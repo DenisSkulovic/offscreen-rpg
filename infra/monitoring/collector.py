@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
 from host import (
+    FAST_MEMORY_GAP_REASON,
     FastSample,
     ObservedPeakTracker,
     RollupBucket,
@@ -664,12 +665,19 @@ class MonitoringCollector:
         """Visit the 200ms slot holding monotonic now; each slot is decided once, read at most once."""
         now_ns = self._clock.mono_ns()
         window_start = now_ns // FAST_WINDOW_NS * FAST_WINDOW_NS
-        slot = (now_ns - window_start) // FAST_TICK_NS
+        gap: Optional[tuple[int, int]] = None
         if window_start != self._fast_window_start_ns:
-            # A later window (after any gap): close the active one and start here, no catch-up.
+            # A later window (after any gap): close the active one and start at the current window,
+            # no catch-up. Closing can block on storage, so read the clock again before deciding.
+            previous = self._fast_window_start_ns
             self._flush_fast_window()
+            now_ns = self._clock.mono_ns()
+            window_start = now_ns // FAST_WINDOW_NS * FAST_WINDOW_NS
+            if previous is not None and window_start > previous + FAST_WINDOW_NS:
+                gap = (previous + FAST_WINDOW_NS, window_start)
             self._fast_window_start_ns = window_start
             self._fast_next_slot = 0
+        slot = (now_ns - window_start) // FAST_TICK_NS
         if slot < self._fast_next_slot:
             return
         self._fast_next_slot = slot + 1
@@ -684,8 +692,34 @@ class MonitoringCollector:
                 self._fast_samples.append(
                     FastSample(scheduled_mono_ns=scheduled_ns, actual_mono_ns=now_ns, values=parse_meminfo(text))
                 )
+        if gap is not None:
+            self._record_fast_gap(*gap)  # written after the read, so it cannot delay it
         if self._fast_next_slot >= FAST_TICKS_PER_WINDOW:
             self._flush_fast_window()
+
+    def _record_fast_gap(self, start_ns: int, end_ns: int) -> None:
+        """One coverage record for whole windows the scheduler never visited; no cause or samples inferred."""
+        self._append(
+            "events",
+            {
+                "schemaVersion": SCHEMA_VERSION,
+                "kind": "coverage",
+                "collectorSession": self._session,
+                "source": "collector.host",
+                "scopeId": self._scope_id,
+                "observedAt": self._clock.observed_at_utc(),
+                "monotonicNs": str(self._clock.mono_ns()),
+                "sequence": self._state.sequence + 1,
+                "units": {"interval": "monotonic-ns", "skippedWindows": "count"},
+                "coverage": {
+                    "fastMemoryGap": True,
+                    "reason": FAST_MEMORY_GAP_REASON,
+                    "missingStartMonotonicNs": str(start_ns),
+                    "missingEndMonotonicNs": str(end_ns),
+                    "skippedWindows": (end_ns - start_ns) // FAST_WINDOW_NS,
+                },
+            },
+        )
 
     def _flush_fast_window(self) -> None:
         """Emit the active window once; slots not observed are recorded as missed."""

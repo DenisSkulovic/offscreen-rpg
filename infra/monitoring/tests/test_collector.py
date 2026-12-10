@@ -25,9 +25,11 @@ from collector import (  # noqa: E402
     WORKER_ERROR_RUNTIME,
     try_import_runtime_module,
 )
+from export import run_export  # noqa: E402
 from host import build_meminfo_text  # noqa: E402
 from processes import FakeProcRoot  # noqa: E402
 from records import FAST_TICK_NS, FAST_WINDOW_NS, InjectableClock, build_scope_id  # noqa: E402
+from report import NetdataClient, QueryWindow, build_report_payload  # noqa: E402
 from storage import PRIVATE_DIR_MODE, read_all_complete_records  # noqa: E402
 
 FAST_TICK_S = FAST_TICK_NS / 1_000_000_000
@@ -416,6 +418,10 @@ W = 5 * FAST_WINDOW_NS  # an aligned window start on the monotonic axis
 MS = 1_000_000
 
 
+def _netdata_refused(_url: str) -> dict:
+    raise OSError("refused")
+
+
 class _Meminfo:
     """Counts reads; read n returns MemAvailable (n + 1) * 1000 KiB."""
 
@@ -544,6 +550,131 @@ class FastCollectionTest(unittest.TestCase):
             self.assertEqual([r["rollup"]["observedWindows"] for r in records], [1])
             self.assertEqual(records[0]["metrics"]["MemAvailable"]["count"], 2)
 
+
+    def delay_previous_window_flush(self, delay_ns: int) -> None:
+        """Advance the clock while the previous raw window is written: blocking storage work in a flush."""
+        store = self.collector._store
+        append = store.append_locked
+
+        def slow_append(writer, record):
+            if record.get("kind") == "host_window" and record.get("source") == "host-fast-meminfo":
+                self.clock._mono_ns += delay_ns
+            return append(writer, record)
+
+        store.append_locked = slow_append
+
+    def gap_records(self) -> list[dict]:
+        return [
+            record
+            for path in sorted(self.state_root.glob("events-*.jsonl"))
+            for record in read_all_complete_records(path)
+            if (record.get("coverage") or {}).get("fastMemoryGap")
+        ]
+
+    def test_flush_delay_past_the_grace_leaves_the_slot_missed(self) -> None:
+        nxt = W + FAST_WINDOW_NS
+        self.visit(W, W + FAST_TICK_NS, W + 2 * FAST_TICK_NS)
+        self.delay_previous_window_flush(150 * MS)
+        self.visit(nxt + 10 * MS)  # closes W; the clock is then nxt + 160ms, past slot 0's grace
+        self.assertEqual(self.meminfo.reads, 3)
+        self.visit(nxt + FAST_TICK_NS + 5 * MS)
+        windows = self.records("fast-raw")
+        self.assertEqual([int(w["window"]["startMonotonicNs"]) for w in windows], [W, nxt])
+        self.assertEqual(self.values(windows[1]), [None, 4000, None, None, None])
+        self.assertEqual(int(windows[1]["samples"][1]["actualMonotonicNs"]), nxt + FAST_TICK_NS + 5 * MS)
+        self.assertEqual(self.meminfo.reads, 4)
+        self.assertEqual(self.gap_records(), [])
+
+    def test_flush_delay_across_a_slot_boundary_reads_in_the_current_slot(self) -> None:
+        nxt = W + FAST_WINDOW_NS
+        self.visit(W, W + FAST_TICK_NS, W + 2 * FAST_TICK_NS)
+        self.delay_previous_window_flush(250 * MS)
+        self.visit(nxt + 10 * MS)  # read happens at nxt + 260ms: slot 1, 60ms after its schedule
+        windows = self.records("fast-raw")
+        self.assertEqual(self.meminfo.reads, 4)
+        self.assertEqual(self.values(windows[1]), [None, 4000, None, None, None])
+        sample = windows[1]["samples"][1]
+        self.assertEqual(int(sample["scheduledMonotonicNs"]), nxt + FAST_TICK_NS)
+        self.assertEqual(int(sample["actualMonotonicNs"]), nxt + 260 * MS)
+        self.assertEqual(self.gap_records(), [])
+
+    def test_flush_delay_across_a_whole_window_starts_the_later_window(self) -> None:
+        later = W + 2 * FAST_WINDOW_NS
+        self.visit(W, W + FAST_TICK_NS, W + 2 * FAST_TICK_NS)
+        self.delay_previous_window_flush(FAST_WINDOW_NS + 250 * MS)
+        self.visit(W + FAST_WINDOW_NS + 10 * MS)  # read happens at later + 260ms
+        windows = self.records("fast-raw")
+        self.assertEqual([int(w["window"]["startMonotonicNs"]) for w in windows], [W, later])
+        self.assertEqual(self.values(windows[1]), [None, 4000, None, None, None])
+        sample = windows[1]["samples"][1]
+        self.assertEqual(int(sample["scheduledMonotonicNs"]), later + FAST_TICK_NS)
+        self.assertEqual(int(sample["actualMonotonicNs"]), later + 260 * MS)
+        self.assertEqual(self.meminfo.reads, 4)
+        [gap] = self.gap_records()
+        self.assertEqual(gap["coverage"]["missingStartMonotonicNs"], str(W + FAST_WINDOW_NS))
+        self.assertEqual(gap["coverage"]["missingEndMonotonicNs"], str(later))
+        self.assertEqual(gap["coverage"]["skippedWindows"], 1)
+
+    def test_skipped_whole_windows_are_one_disclosed_gap(self) -> None:
+        resumed = W + 3 * 3600 * FAST_WINDOW_NS + 7 * FAST_WINDOW_NS
+        self.visit(*(W + slot * FAST_TICK_NS for slot in range(5)))
+        self.visit(*(resumed + slot * FAST_TICK_NS + 2 * MS for slot in range(5)))
+        windows = self.records("fast-raw")
+        self.assertEqual(self.meminfo.reads, 10)
+        self.assertEqual([int(w["window"]["startMonotonicNs"]) for w in windows], [W, resumed])
+        self.assertEqual([w["window"]["observedCount"] for w in windows], [5, 5])
+
+        [gap] = self.gap_records()
+        skipped = (resumed - W - FAST_WINDOW_NS) // FAST_WINDOW_NS
+        self.assertEqual(gap["kind"], "coverage")
+        self.assertEqual(gap["schemaVersion"], 1)
+        self.assertEqual(gap["source"], "collector.host")
+        self.assertEqual(gap["scopeId"], windows[1]["scopeId"])
+        self.assertEqual(gap["collectorSession"], self.collector.session)
+        self.assertEqual(
+            gap["coverage"],
+            {
+                "fastMemoryGap": True,
+                "reason": "fast_memory_scheduling_gap",
+                "missingStartMonotonicNs": str(W + FAST_WINDOW_NS),
+                "missingEndMonotonicNs": str(resumed),
+                "skippedWindows": skipped,
+            },
+        )
+
+        wall = lambda mono_ns: 1_764_000_000.0 + mono_ns / 1e9  # noqa: E731 (FakeClock wall axis)
+        query = QueryWindow(wall(W) - 10, wall(resumed) + 10)
+        report_clock = self.clock.clock()
+        payload = build_report_payload(
+            window=query,
+            state_root=self.state_root,
+            clock=report_clock,
+            netdata=NetdataClient(fetch_json=_netdata_refused),
+        )
+        self.assertEqual(
+            payload["gaps"],
+            [
+                {
+                    "reason": "fast_memory_scheduling_gap",
+                    "scopeId": gap["scopeId"],
+                    "collectorSession": gap["collectorSession"],
+                    "observedAt": gap["observedAt"],
+                    "missingStartMonotonicNs": str(W + FAST_WINDOW_NS),
+                    "missingEndMonotonicNs": str(resumed),
+                    "skippedWindows": skipped,
+                }
+            ],
+        )
+        self.assertTrue(payload["partialRange"])
+        self.assertEqual(payload["host"]["MemAvailable"]["coverage"]["selectedRecords"]["raw"], 2)
+        self.assertEqual(payload["host"]["MemAvailable"]["count"], 10)
+
+        out = Path(tempfile.mkdtemp(prefix="offscreen-export-parent-")) / "incident"
+        run_export(window=query, state_root=self.state_root, out_dir=out, clock=report_clock, repo_root=None)
+        events = [json.loads(line) for line in (out / "events.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([e["coverage"] for e in events if (e.get("coverage") or {}).get("fastMemoryGap")], [gap["coverage"]])
+        manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+        self.assertNotIn("collector.host", manifest["partialSources"]["unknownSources"])
 
 def _collector_on_state(
     state_root: Path,

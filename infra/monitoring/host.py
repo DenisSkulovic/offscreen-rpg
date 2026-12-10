@@ -24,6 +24,8 @@ _MEMINFO_LINE_RE = re.compile(r"^([A-Za-z][A-Za-z0-9()]*):\s+(\d+)\s+kB\s*$")
 
 # Counter-only host_window source: no memory interval or metrics, never memory evidence.
 SLOW_COUNTERS_SOURCE = "host-slow-counters"
+# Reason of the collector coverage record for whole fast windows the scheduler never visited.
+FAST_MEMORY_GAP_REASON = "fast_memory_scheduling_gap"
 
 # Selective slow-path counters for reset/OOM evidence only; Netdata owns broad charts.
 VMSTAT_OOM_FIELDS = ("oom_kill",)

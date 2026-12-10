@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Mapping, Optional, Sequence
 
-from host import SLOW_COUNTERS_SOURCE
+from host import FAST_MEMORY_GAP_REASON, SLOW_COUNTERS_SOURCE
 from records import (
     FAST_WINDOW_NS,
     ROLLUP_HOUR_NS,
@@ -349,6 +349,29 @@ def select_host_evidence(
         "selectionNote": _HOST_SELECTION_NOTE,
     }
     return selected, coverage
+
+
+def fast_memory_gaps(records: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Collector-disclosed fast-memory scheduling gaps: whole windows with no visit and no samples."""
+    gaps: list[dict[str, Any]] = []
+    for record in records:
+        coverage = record.get("coverage")
+        if record.get("kind") != "coverage" or not isinstance(coverage, Mapping):
+            continue
+        if coverage.get("reason") != FAST_MEMORY_GAP_REASON:
+            continue
+        gaps.append(
+            {
+                "reason": FAST_MEMORY_GAP_REASON,
+                "scopeId": record.get("scopeId"),
+                "collectorSession": record.get("collectorSession"),
+                "observedAt": record.get("observedAt"),
+                "missingStartMonotonicNs": coverage.get("missingStartMonotonicNs"),
+                "missingEndMonotonicNs": coverage.get("missingEndMonotonicNs"),
+                "skippedWindows": coverage.get("skippedWindows"),
+            }
+        )
+    return gaps
 
 
 def merge_host_metric_stats(records: Sequence[Mapping[str, Any]], metric: str) -> dict[str, Any]:
@@ -952,6 +975,7 @@ def build_report_payload(
     netdata: Optional[NetdataClient] = None,
 ) -> dict[str, Any]:
     records, segment_gaps = load_records_in_window(state_root, window, clock=clock)
+    gaps = segment_gaps + fast_memory_gaps(records)
     companion = companion_service_state(state_root, clock=clock, records=records)
     host_records = [record for record in records if record.get("kind") in ("host_window", "host_rollup")]
     mem_available = merge_host_metric_stats(host_records, "MemAvailable")
@@ -986,7 +1010,7 @@ def build_report_payload(
         "stateRoot": str(state_root),
         "companion": companion,
         "recordCount": len(records),
-        "gaps": segment_gaps,
+        "gaps": gaps,
         "host": {
             "MemAvailable": mem_available,
         },
@@ -998,7 +1022,7 @@ def build_report_payload(
         "clockJumps": collect_clock_jumps(records),
         "staleSources": detect_stale_summaries(records),
         "partialRange": len(records) == 0
-        or bool(segment_gaps)
+        or bool(gaps)
         or not mem_available["coverage"]["complete"],
         "correlationNote": "temporal evidence only; no automatic causality",
     }
