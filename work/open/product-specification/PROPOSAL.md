@@ -102,4 +102,4 @@ The tree may change as documents are harvested; a change is recorded here and in
 | 4 | `story/participation.md` | Accepted by the owner |
 | 5 | `story/options-and-choices.md` | Accepted by the owner; free-text steering is a later experiment |
 | 6 | `story/knowledge-and-perspective.md` | Accepted by the owner; stance belongs to each option |
-| 7 | `story/worlds-and-entities.md` | Next |
+| 7 | `story/worlds-and-entities.md` | Draft for owner review |
