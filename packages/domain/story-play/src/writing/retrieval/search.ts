@@ -169,6 +169,88 @@ export interface RankLiveWorkingOptions {
   readonly deadlineAt: number;
 }
 
+/** Live candidate files in path order with their stored body sizes, at most one past the bound. */
+async function liveCandidates(tx: Tx, o: RankLiveWorkingOptions) {
+  const rows = await tx
+    .select({
+      documentId: workingFile.documentId,
+      path: workingFile.path,
+      revision: workingFile.revision,
+      digest: storyPlayWorkingRevision.contentDigest,
+      byteLength: storyPlayContent.byteLength,
+    })
+    .from(workingFile)
+    .innerJoin(
+      storyPlayWorkingRevision,
+      and(
+        eq(storyPlayWorkingRevision.workingSetId, workingFile.workingSetId),
+        eq(storyPlayWorkingRevision.documentId, workingFile.documentId),
+        eq(
+          storyPlayWorkingRevision.revisionSeq,
+          workingFile.currentRevisionSeq,
+        ),
+      ),
+    )
+    .leftJoin(
+      storyPlayContent,
+      and(
+        eq(storyPlayContent.storyId, o.storyId),
+        eq(storyPlayContent.digest, storyPlayWorkingRevision.contentDigest),
+      ),
+    )
+    .where(
+      and(
+        eq(workingFile.workingSetId, o.setId),
+        eq(workingFile.area, 'candidate'),
+        eq(workingFile.state, 'live'),
+      ),
+    )
+    .orderBy(sql`${workingFile.path} collate "C"`)
+    .limit(MAX_WORKING_BODIES + 1);
+  return rows.map((r) => {
+    // A live revision always names a content row of this story.
+    if (r.digest === null || r.byteLength === null) {
+      throw new CorruptContentError('content row is missing');
+    }
+    return { ...r, digest: r.digest, byteLength: r.byteLength };
+  });
+}
+
+const DECODE_BATCH = 16;
+
+/**
+ * The prefix's bodies, each digest decoded once in bounded batches; undefined once the call is
+ * aborted or its deadline passes. Missing or corrupt content throws.
+ */
+async function decodeBodies(
+  tx: Tx,
+  o: RankLiveWorkingOptions,
+  prefix: readonly { readonly documentId: string; readonly digest: string }[],
+): Promise<{ id: string; text: string }[] | undefined> {
+  const digests = [...new Set(prefix.map((r) => r.digest))];
+  const texts = new Map<string, string>();
+  for (let i = 0; i < digests.length; i += DECODE_BATCH) {
+    if (o.signal.aborted || performance.now() >= o.deadlineAt) {
+      return undefined;
+    }
+    await boundStatements(tx, o.deadlineAt);
+    const batch = digests.slice(i, i + DECODE_BATCH);
+    const decoded = await readContentTexts(tx, o.storyId, batch);
+    for (const digest of batch) {
+      const text = decoded.get(digest);
+      if (text === undefined) {
+        throw new CorruptContentError('content row is missing');
+      }
+      texts.set(digest, text);
+    }
+  }
+  // Every prefix digest was set above, or the call threw.
+  return prefix.map((r) => ({
+    id: r.documentId,
+    text: texts.get(r.digest) as string,
+  }));
+}
+
 /**
  * Live candidate bodies of the working set, ranked with the base search's per-chunk expression,
  * read from the caller's snapshot. The ranked prefix (path order, within the body and byte
@@ -183,79 +265,20 @@ export async function rankLiveWorking(
   try {
     return await o.tx.transaction(async (tx: Tx): Promise<WorkingRank> => {
       await boundStatements(tx, o.deadlineAt);
-      const rows = await tx
-        .select({
-          documentId: workingFile.documentId,
-          path: workingFile.path,
-          revision: workingFile.revision,
-          digest: storyPlayWorkingRevision.contentDigest,
-          byteLength: storyPlayContent.byteLength,
-        })
-        .from(workingFile)
-        .innerJoin(
-          storyPlayWorkingRevision,
-          and(
-            eq(storyPlayWorkingRevision.workingSetId, workingFile.workingSetId),
-            eq(storyPlayWorkingRevision.documentId, workingFile.documentId),
-            eq(
-              storyPlayWorkingRevision.revisionSeq,
-              workingFile.currentRevisionSeq,
-            ),
-          ),
-        )
-        .leftJoin(
-          storyPlayContent,
-          and(
-            eq(storyPlayContent.storyId, o.storyId),
-            eq(storyPlayContent.digest, storyPlayWorkingRevision.contentDigest),
-          ),
-        )
-        .where(
-          and(
-            eq(workingFile.workingSetId, o.setId),
-            eq(workingFile.area, 'candidate'),
-            eq(workingFile.state, 'live'),
-          ),
-        )
-        .orderBy(sql`${workingFile.path} collate "C"`)
-        .limit(MAX_WORKING_BODIES + 1);
-      const { prefix, incomplete } = rankingPrefix(
-        rows.map((r) => {
-          // A live revision always names a content row of this story.
-          if (r.digest === null || r.byteLength === null) {
-            throw new CorruptContentError('content row is missing');
-          }
-          return { ...r, digest: r.digest, byteLength: r.byteLength };
-        }),
-      );
+      const { prefix, incomplete } = rankingPrefix(await liveCandidates(tx, o));
       if (prefix.length === 0) {
         return { items: [], incomplete };
       }
-      const texts = new Map<string, string>();
-      const digests = [...new Set(prefix.map((r) => r.digest))];
-      for (let i = 0; i < digests.length; i += 16) {
-        if (o.signal.aborted || performance.now() >= o.deadlineAt) {
-          return none;
-        }
-        await boundStatements(tx, o.deadlineAt);
-        for (const [d, t] of await readContentTexts(
-          tx,
-          o.storyId,
-          digests.slice(i, i + 16),
-        )) {
-          texts.set(d, t);
-        }
-      }
-      if (o.signal.aborted || performance.now() >= o.deadlineAt) {
+      const bodies = await decodeBodies(tx, o, prefix);
+      if (
+        bodies === undefined ||
+        o.signal.aborted ||
+        performance.now() >= o.deadlineAt
+      ) {
         return none;
       }
       await boundStatements(tx, o.deadlineAt);
-      // `readContentTexts` returns every digest it was given or throws.
-      const ranked = await rankWorkingBodies(
-        tx,
-        prefix.map((r) => ({ id: r.documentId, text: texts.get(r.digest)! })),
-        o.query,
-      );
+      const ranked = await rankWorkingBodies(tx, bodies, o.query);
       if (ranked.kind !== 'ok') {
         return none;
       }
@@ -291,10 +314,58 @@ export async function rankLiveWorking(
 }
 
 /**
+ * Each live candidate file with the metadata it would be searched by: its path, and the pinned
+ * title and labels of its base version read at the set's own base edition, or the title
+ * publication would give a new document.
+ */
+async function liveMetadata(tx: Tx, setId: string) {
+  const [set] = await tx
+    .select({
+      collectionId: workingSet.collectionId,
+      baseEdition: workingSet.baseEdition,
+    })
+    .from(workingSet)
+    .where(eq(workingSet.id, setId));
+  if (set === undefined) {
+    throw new AuthorityDenied();
+  }
+  const files = await tx
+    .select({
+      documentId: workingFile.documentId,
+      path: workingFile.path,
+      revision: workingFile.revision,
+      baseVersionId: workingFile.baseVersionId,
+    })
+    .from(workingFile)
+    .where(
+      and(
+        eq(workingFile.workingSetId, setId),
+        eq(workingFile.area, 'candidate'),
+        eq(workingFile.state, 'live'),
+      ),
+    );
+  const pinned = await readVersionMetadata(
+    tx,
+    { collectionId: set.collectionId, edition: Number(set.baseEdition) },
+    files.flatMap((f) => (f.baseVersionId === null ? [] : [f.baseVersionId])),
+  );
+  return files.map((file) => {
+    const base =
+      file.baseVersionId === null ? undefined : pinned.get(file.baseVersionId);
+    return {
+      ...file,
+      fields: [
+        file.path,
+        base?.title ?? titleOf(file.path),
+        ...(base?.labels ?? []),
+      ],
+    };
+  });
+}
+
+/**
  * Live candidate documents whose path, title or a label contains the query, case-sensitively
- * and literally, as the base metadata search matches. A document of the base keeps its pinned
- * title and labels, read at the set's own base edition; a new one has the title publication
- * would give it. No body is read.
+ * and literally, as the base metadata search matches. No body is read.
  */
 export async function matchLiveMetadata(o: {
   readonly tx: Tx;
@@ -305,52 +376,11 @@ export async function matchLiveMetadata(o: {
   try {
     return await o.tx.transaction(async (tx: Tx): Promise<WorkingRank> => {
       await boundStatements(tx, o.deadlineAt);
-      const [set] = await tx
-        .select({
-          collectionId: workingSet.collectionId,
-          baseEdition: workingSet.baseEdition,
-        })
-        .from(workingSet)
-        .where(eq(workingSet.id, o.setId));
-      if (set === undefined) {
-        throw new AuthorityDenied();
-      }
-      const files = await tx
-        .select({
-          documentId: workingFile.documentId,
-          path: workingFile.path,
-          revision: workingFile.revision,
-          baseVersionId: workingFile.baseVersionId,
-        })
-        .from(workingFile)
-        .where(
-          and(
-            eq(workingFile.workingSetId, o.setId),
-            eq(workingFile.area, 'candidate'),
-            eq(workingFile.state, 'live'),
-          ),
-        );
-      const pinned = await readVersionMetadata(
-        tx,
-        { collectionId: set.collectionId, edition: Number(set.baseEdition) },
-        files.flatMap((f) =>
-          f.baseVersionId === null ? [] : [f.baseVersionId],
-        ),
-      );
+      const files = await liveMetadata(tx, o.setId);
       return {
         incomplete: false,
         items: files
-          .filter((file) => {
-            const base =
-              file.baseVersionId === null
-                ? undefined
-                : pinned.get(file.baseVersionId);
-            return [
-              file.path,
-              base?.title ?? titleOf(file.path),
-              ...(base?.labels ?? []),
-            ].some((text) => text.includes(o.query));
-          })
+          .filter((file) => file.fields.some((text) => text.includes(o.query)))
           .map((file) => ({
             documentId: file.documentId,
             versionId: `working:${file.revision}`,

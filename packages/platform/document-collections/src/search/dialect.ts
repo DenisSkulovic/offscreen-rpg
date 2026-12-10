@@ -173,3 +173,48 @@ function skipBracket(
   }
   return refuse('unterminated bracket expression');
 }
+
+/**
+ * Whether the PostgreSQL regex may be used as a candidate filter. It must never be
+ * NARROWER than the JavaScript matcher, and two engine differences can make it so:
+ * - PostgreSQL counts an astral character as one character, JavaScript without the `u`
+ *   flag as two code units, so a pattern containing an unescaped `.` or a negated
+ *   bracket (`[^`) can match in JS where PostgreSQL does not;
+ * - case-insensitive matching folds non-ASCII letters differently (`~*` vs `/i`).
+ * In those cases every scope member is a candidate (still bounded by the scan limits).
+ * Brackets are skipped as units: `.` inside `[...]` is a literal in both engines.
+ */
+export function isPgNarrowable(
+  pattern: string,
+  caseSensitive: boolean,
+): boolean {
+  if (
+    !caseSensitive &&
+    [...pattern].some((ch) => (ch.codePointAt(0) ?? 0) > 0x7f)
+  ) {
+    return false;
+  }
+  // Without the `u` flag JavaScript sees an astral character as two code units (a bracket
+  // `[🚀a]{2}` or `🚀{2}` matches one emoji there), PostgreSQL as one character.
+  if (/[\ud800-\udfff]/.test(pattern)) {
+    return false;
+  }
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c === '\\') {
+      i++;
+    } else if (c === '.') {
+      return false;
+    } else if (c === '[') {
+      if (pattern[i + 1] === '^') {
+        return false;
+      }
+      const close = pattern.indexOf(']', i + 1);
+      if (close === -1) {
+        return false;
+      }
+      i = close;
+    }
+  }
+  return true;
+}
