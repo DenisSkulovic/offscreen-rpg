@@ -88,4 +88,4 @@ The tree may change as documents are harvested; a change is recorded here and in
 | --- | --- | --- |
 | 0 | Capability map and harvest ledger | Done |
 | 1 | `foundations/vision.md` | Accepted by the owner; product name Storyhand |
-| 2 | `foundations/stakeholders.md` | Next |
+| 2 | `foundations/stakeholders.md` | Draft for owner review |
