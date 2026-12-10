@@ -11,13 +11,13 @@
 | Validation and redaction | `auth-config.test.ts` | Config validation and secret redaction |
 | Disabled email routes | `auth-email-disabled.test.ts` | Ephemeral listener and admission |
 | API startup | `bootstrap.test.ts` | Ephemeral HTTP, health, removed routes, error redaction |
-| Native authentication | `auth-native.integration.ts` (`test:native`) | Real API, Better Auth and PostgreSQL with a GitHub stand-in on `fetch`: provisioning atomicity and identity stability, session reads, sign-out revocation and origin admission, OAuth parameter refusal, the sanitized raw-mount boundary, provider settlement and shutdown |
+| Native authentication | `auth-native.integration.ts` (`test:native`) | Real API, Better Auth and PostgreSQL with a GitHub stand-in on `fetch`: provisioning atomicity, session failure after provisioning and identity stability, provider failure privacy, cross-replica rate limits, session reads, sign-out revocation (raised, suppressed and lookup failures, concurrency) and origin admission, OAuth parameter refusal, the sanitized raw-mount boundary, telemetry non-transmission, provider settlement and shutdown with a disconnected client |
 
 Helpers live beside them.
 
 ## Side effects
 
-- No live OAuth, no Storyteller execution and no paid provider. Only `test:native` uses SQL: it needs one disposable PostgreSQL superuser URL in `DB_TEST_ADMIN_URL`, creates the exact `game_migrate` and `game_runtime` roles and one uniquely named database there, refuses an instance that already has those roles, and drops what it created.
+- No live OAuth, no Storyteller execution and no paid provider. Only `test:native` uses SQL: it needs one disposable PostgreSQL superuser URL in `DB_TEST_ADMIN_URL`, creates the exact `game_migrate` and `game_runtime` roles and one uniquely named database there, refuses an instance that already has those roles, and drops only what that run created, also after a partial setup (`AUTH_NATIVE_FAILPOINT=after-database` proves that path).
 - Tests start ephemeral loopback listeners only; do not run them against shared or hosted resources.
 - Standalone dependency build only when necessary: `pnpm exec turbo run build --filter=@offscreen/api-integration^...`, then the package `test:integration` script (native `.ts` tests, no package build).
 

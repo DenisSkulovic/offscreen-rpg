@@ -1,14 +1,19 @@
 // The real API, the real Better Auth SDK and real PostgreSQL. Needs ONE disposable PostgreSQL
-// superuser URL in DB_TEST_ADMIN_URL: the suite creates the exact game_migrate/game_runtime roles
-// and one uniquely named database, applies the full migration history and drops all of it.
+// superuser URL in DB_TEST_ADMIN_URL. The suite refuses an instance that already has the exact
+// game_migrate/game_runtime roles, creates them and one uniquely named database, applies the full
+// migration history, and on exit drops only what this run created, also after a partial setup.
+// AUTH_NATIVE_FAILPOINT=after-database stops setup on purpose to prove that cleanup.
 // GitHub is replaced in-process by a stand-in on global fetch; no request leaves the machine.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { createServer, request as httpRequest } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
+import { betterAuth } from 'better-auth';
 import { createApp } from '@offscreen/api/app';
-import { createAuth } from '@offscreen/authn';
+import { authOptions, createAuth } from '@offscreen/authn';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { applyMigrations } from '@offscreen/db/migrate';
 
@@ -24,7 +29,7 @@ const MIGRATIONS = resolve(
 const ORIGIN = 'http://localhost:3000';
 const SECRET = 'native-auth-placeholder-secret-1234567890';
 const SESSION_COOKIE = 'better-auth.session_token';
-const ROLES = ['game_migrate', 'game_runtime'] as const;
+const SENTINEL = 'sentinel-c4e1-do-not-print';
 
 type Sql = ReturnType<typeof createDatabase>;
 const connect = (url: string) =>
@@ -42,33 +47,42 @@ const urlFor = (user: string) => {
   return url.toString();
 };
 
-let admin: Sql; // superuser, on the server's maintenance database
-let inspect: Sql; // superuser, on the test database: triggers and assertions
-let runtime: Sql; // what the API uses: the ordinary runtime role
-let app: Awaited<ReturnType<typeof createApp>>;
+/** Only what this run created; cleanup never touches anything else. */
+const created = { roles: [] as string[], database: false };
+let admin: Sql | undefined; // superuser, on the server's maintenance database
+let inspect: Sql; // superuser, on the test database: faults and assertions
+let app: Awaited<ReturnType<typeof createApp>> | undefined;
 let auth: ReturnType<typeof createAuth>;
 let base = '';
 
-// ---- GitHub stand-in -------------------------------------------------------------------------
+// ---- GitHub stand-in and outbound traffic ----------------------------------------------------
 
-type Identity = { id: number; email: string; stall?: 'token' };
+type Failure = 'stall' | 'token-error' | 'user-invalid' | 'user-500';
+type Identity = { id: number; email: string; fail?: Failure };
 const identities = new Map<string, Identity>(); // authorization code -> identity
-const providerCalls: string[] = [];
+const providerCalls: { path: string; code: string; at: number }[] = [];
+const foreignCalls: string[] = []; // anything that is neither GitHub nor loopback
 const realFetch = globalThis.fetch;
 
-function json(value: unknown): Response {
-  return new Response(JSON.stringify(value), {
+const json = (value: unknown, status = 200) =>
+  new Response(JSON.stringify(value), {
+    status,
     headers: { 'content-type': 'application/json' },
   });
-}
 
 function github(url: URL, init: RequestInit | undefined): Promise<Response> {
-  providerCalls.push(url.pathname);
-  if (url.pathname === '/login/oauth/access_token') {
-    const code =
-      new URLSearchParams(String(init?.body ?? '')).get('code') ?? '';
-    const identity = identities.get(code);
-    if (identity?.stall === 'token') {
+  const tokenCall = url.pathname === '/login/oauth/access_token';
+  const code = tokenCall
+    ? (new URLSearchParams(String(init?.body ?? '')).get('code') ?? '')
+    : String(new Headers(init?.headers).get('authorization')).replace(
+        /^Bearer token-/,
+        '',
+      );
+  providerCalls.push({ path: url.pathname, code, at: performance.now() });
+  const identity = identities.get(code);
+  if (!identity) return Promise.resolve(new Response(null, { status: 401 }));
+  if (tokenCall) {
+    if (identity.fail === 'stall') {
       // Never answers; only the provider's own deadline signal can settle it.
       return new Promise((_, reject) => {
         init?.signal?.addEventListener('abort', () =>
@@ -77,32 +91,31 @@ function github(url: URL, init: RequestInit | undefined): Promise<Response> {
       });
     }
     return Promise.resolve(
-      json({
-        access_token: `token-${code}`,
-        token_type: 'bearer',
-        scope: 'user:email',
+      identity.fail === 'token-error'
+        ? json({ error: 'bad_verification_code', error_description: SENTINEL })
+        : json({ access_token: `token-${code}`, token_type: 'bearer' }),
+    );
+  }
+  if (identity.fail === 'user-invalid') {
+    return Promise.resolve(
+      new Response(`{"id": ${SENTINEL}`, {
+        headers: { 'content-type': 'application/json' },
       }),
     );
   }
-  const code = String(new Headers(init?.headers).get('authorization')).replace(
-    /^Bearer token-/,
-    '',
-  );
-  const identity = identities.get(code);
-  if (!identity) return Promise.resolve(new Response(null, { status: 401 }));
-  if (url.pathname === '/user') {
-    return Promise.resolve(
-      json({
-        id: identity.id,
-        login: `u${identity.id}`,
-        name: `User ${identity.id}`,
-        email: identity.email,
-        avatar_url: null,
-      }),
-    );
+  if (identity.fail === 'user-500') {
+    return Promise.resolve(json({ message: SENTINEL }, 500));
   }
   return Promise.resolve(
-    json([{ email: identity.email, primary: true, verified: true }]),
+    url.pathname === '/user'
+      ? json({
+          id: identity.id,
+          login: `u${identity.id}`,
+          name: `User ${identity.id}`,
+          email: identity.email,
+          avatar_url: null,
+        })
+      : json([{ email: identity.email, primary: true, verified: true }]),
   );
 }
 
@@ -129,27 +142,33 @@ class Jar {
   header() {
     return [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
   }
+  static with(token: string) {
+    const jar = new Jar();
+    jar.cookies.set(SESSION_COOKIE, token);
+    return jar;
+  }
 }
 
 const post = (
   path: string,
   body: unknown,
   headers: Record<string, string> = {},
+  url = base,
 ) =>
-  fetch(`${base}${path}`, {
+  fetch(`${url}${path}`, {
     method: 'POST',
     redirect: 'manual',
     headers: { origin: ORIGIN, 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body),
   });
 
-async function clearRateLimit() {
-  await rows(inspect, 'DELETE FROM rate_limit');
-}
+/** Lifts the native sign-in limit for this test client's own address only. */
+const clearOwnRateLimit = () =>
+  rows(inspect, `DELETE FROM rate_limit WHERE key LIKE '127.0.0.1|%'`);
 
 /** Native sign-in start: answers the GitHub authorization URL; nothing reaches GitHub. */
 async function startSignIn(jar: Jar, body: Record<string, unknown> = {}) {
-  await clearRateLimit();
+  await clearOwnRateLimit();
   const response = await post(
     '/api/auth/sign-in/social',
     { provider: 'github', callbackURL: '/library', ...body },
@@ -159,47 +178,146 @@ async function startSignIn(jar: Jar, body: Record<string, unknown> = {}) {
   return response;
 }
 
-async function signIn(identity: Identity, jar = new Jar()) {
+/** Starts a sign-in for `identity` and returns the callback URL GitHub would redirect to. */
+async function authorize(identity: Identity, jar: Jar, url = base) {
   const code = randomBytes(6).toString('hex');
   identities.set(code, identity);
   const start = await startSignIn(jar);
   assert.equal(start.status, 200);
-  const { url } = (await start.json()) as { url: string };
-  const state = new URL(url).searchParams.get('state') ?? '';
-  const callback = await fetch(
-    `${base}/api/auth/callback/github?code=${code}&state=${encodeURIComponent(state)}`,
-    { redirect: 'manual', headers: { cookie: jar.header() } },
-  );
-  const setCookies = jar.take(callback);
-  return { jar, callback, setCookies };
+  const { url: authorization } = (await start.json()) as { url: string };
+  const state = new URL(authorization).searchParams.get('state') ?? '';
+  return {
+    code,
+    callbackUrl: `${url}/api/auth/callback/github?code=${code}&state=${encodeURIComponent(state)}`,
+  };
+}
+
+const callback = (jar: Jar, callbackUrl: string, signal?: AbortSignal) =>
+  fetch(callbackUrl, {
+    redirect: 'manual',
+    headers: { cookie: jar.header() },
+    ...(signal ? { signal } : {}),
+  });
+
+async function signIn(identity: Identity, jar = new Jar()) {
+  const { callbackUrl } = await authorize(identity, jar);
+  const response = await callback(jar, callbackUrl);
+  const setCookies = jar.take(response);
+  return { jar, callback: response, setCookies };
 }
 
 const me = (jar: Jar) =>
   fetch(`${base}/api/me`, { headers: { cookie: jar.header() } });
+const meId = async (jar: Jar) =>
+  ((await (await me(jar)).json()) as { id: string }).id;
 const signOut = (jar: Jar, headers: Record<string, string> = {}) =>
   post('/api/auth/sign-out', {}, { cookie: jar.header(), ...headers });
 const tokenOf = (jar: Jar) =>
   decodeURIComponent(jar.get(SESSION_COOKIE) ?? '').split('.')[0] ?? '';
 const count = async (query: string) =>
   Number((await rows<{ n: number }>(inspect, query))[0]?.n);
+const users = (email: string) =>
+  count(`SELECT count(*)::int n FROM "user" WHERE email = '${email}'`);
+const sessions = (token: string) =>
+  count(`SELECT count(*)::int n FROM session WHERE token = '${token}'`);
+const sessionCookieSet = (response: Response) =>
+  response.headers
+    .getSetCookie()
+    .some((line) => line.startsWith(`${SESSION_COOKIE}=`));
+/** A failed callback: the native error redirect, or the API's sanitized 500 for an unexpected error. */
+function assertFailedCallback(
+  response: Response,
+  text: string,
+  expected: 302 | 500,
+) {
+  assert.equal(response.status, expected);
+  assert.ok(!sessionCookieSet(response));
+  if (expected === 302) {
+    assert.match(response.headers.get('location') ?? '', /[?&]error=/);
+  } else {
+    assert.deepEqual(JSON.parse(text), {
+      type: 'about:blank',
+      title: 'Internal Server Error',
+      status: 500,
+      code: 'internal_error',
+    });
+  }
+}
+const setFault = (name: string, on: boolean) =>
+  rows(
+    inspect,
+    on
+      ? `INSERT INTO fault VALUES ('${name}') ON CONFLICT DO NOTHING`
+      : `DELETE FROM fault WHERE name = '${name}'`,
+  );
 
-/** Captures everything written to stdout/stderr while `run` executes. */
+/** Records everything written to stdout/stderr while `run` executes; the writes still go out. */
 async function captureOutput<T>(run: () => Promise<T>) {
   const written: string[] = [];
-  const out = process.stdout.write.bind(process.stdout);
-  const err = process.stderr.write.bind(process.stderr);
-  const record = (chunk: unknown) => {
-    written.push(String(chunk));
-    return true;
-  };
-  process.stdout.write = record as typeof process.stdout.write;
-  process.stderr.write = record as typeof process.stderr.write;
+  const streams = [process.stdout, process.stderr];
+  const originals = streams.map((stream) => stream.write.bind(stream));
+  streams.forEach((stream, i) => {
+    stream.write = ((chunk: unknown, ...rest: never[]) => {
+      written.push(String(chunk));
+      return originals[i]!(chunk as string, ...rest);
+    }) as typeof stream.write;
+  });
   try {
     return { result: await run(), output: written.join('') };
   } finally {
-    process.stdout.write = out;
-    process.stderr.write = err;
+    streams.forEach((stream, i) => (stream.write = originals[i]!));
   }
+}
+
+/** Another API replica over the same database, with its own pool. */
+async function replica() {
+  const database = connect(urlFor('game_runtime'));
+  const events: string[] = [];
+  const close = database.close.bind(database);
+  database.close = async () => {
+    events.push('db.close');
+    await close();
+  };
+  const replicaAuth = createAuth(database.db, {
+    origin: ORIGIN,
+    secret: SECRET,
+    githubClientId: 'synthetic-client',
+    githubClientSecret: 'synthetic-secret',
+  });
+  const instance = await createApp(database, replicaAuth, ORIGIN);
+  await instance.listen(0, '127.0.0.1');
+  return { instance, url: await instance.getUrl(), events };
+}
+
+/** A raw request from a chosen loopback source address, which the API takes as the client address. */
+function fromAddress(
+  url: string,
+  path: string,
+  localAddress: string,
+  body: unknown,
+) {
+  return new Promise<number>((done, fail) => {
+    const payload = JSON.stringify(body);
+    const outgoing = httpRequest(
+      `${url}${path}`,
+      {
+        method: 'POST',
+        localAddress,
+        agent: false,
+        headers: {
+          origin: ORIGIN,
+          'content-type': 'application/json',
+          'content-length': Buffer.byteLength(payload),
+        },
+      },
+      (response) => {
+        response.resume();
+        response.on('end', () => done(response.statusCode ?? 0));
+      },
+    );
+    outgoing.on('error', fail);
+    outgoing.end(payload);
+  });
 }
 
 // ---- Lifecycle -------------------------------------------------------------------------------
@@ -217,21 +335,20 @@ before(async () => {
   );
   const ordinary =
     'LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS';
-  for (const role of ROLES) {
+  for (const role of ['game_migrate', 'game_runtime']) {
     await rows(admin, `CREATE ROLE ${role} ${ordinary} PASSWORD '${password}'`);
+    created.roles.push(role);
   }
   await rows(admin, `CREATE DATABASE ${dbName}`);
-  await rows(
-    admin,
-    `REVOKE CONNECT, TEMPORARY ON DATABASE ${dbName} FROM PUBLIC`,
-  );
-  await rows(
-    admin,
-    `GRANT CONNECT, CREATE ON DATABASE ${dbName} TO game_migrate`,
-  );
-  await rows(admin, `GRANT CONNECT ON DATABASE ${dbName} TO game_runtime`);
+  created.database = true;
+  if (process.env.AUTH_NATIVE_FAILPOINT === 'after-database') {
+    throw new Error('AUTH_NATIVE_FAILPOINT: setup stopped after the database');
+  }
   inspect = connect(urlFor('postgres'));
   for (const statement of [
+    `REVOKE CONNECT, TEMPORARY ON DATABASE ${dbName} FROM PUBLIC`,
+    `GRANT CONNECT, CREATE ON DATABASE ${dbName} TO game_migrate`,
+    `GRANT CONNECT ON DATABASE ${dbName} TO game_runtime`,
     'REVOKE CREATE ON SCHEMA public FROM PUBLIC',
     'ALTER SCHEMA public OWNER TO game_migrate',
     'GRANT USAGE ON SCHEMA public TO game_runtime',
@@ -248,55 +365,64 @@ before(async () => {
     },
     MIGRATIONS,
   );
-  // Failure injection, owned by this disposable database only.
-  for (const [table, timing, condition, message] of [
+  // Failure injection, in this disposable database only. A named fault is on while its row exists.
+  await rows(inspect, 'CREATE TABLE fault (name text PRIMARY KEY)');
+  await rows(inspect, 'GRANT SELECT ON fault TO game_runtime');
+  const on = (name: string) =>
+    `EXISTS (SELECT 1 FROM fault WHERE name = '${name}')`;
+  for (const [table, timing, body] of [
     [
       'account',
       'INSERT',
-      `NEW.account_id = '9001'`,
-      'injected-account-failure',
+      `IF NEW.account_id = '9001' THEN RAISE EXCEPTION 'injected-account-failure'; END IF;`,
+    ],
+    [
+      'session',
+      'INSERT',
+      `IF ${on('session-insert')} THEN RAISE EXCEPTION 'injected-session-failure'; END IF;`,
     ],
     [
       'session',
       'DELETE',
-      `OLD.user_agent = 'block-revocation'`,
-      'injected-revocation-failure',
+      `IF OLD.user_agent = 'block-revocation' THEN RAISE EXCEPTION 'injected-revocation-failure'; END IF;
+       IF OLD.user_agent = 'suppress-revocation' THEN RETURN NULL; END IF;`,
     ],
     [
       'verification',
       'INSERT',
-      `current_setting('offscreen.fail_verification', true) = 'on'`,
-      'sensitive-marker-7f3a',
+      `IF ${on('verification')} THEN RAISE EXCEPTION '${SENTINEL}'; END IF;`,
     ],
   ] as const) {
+    const name = `fail_${table}_${timing.toLowerCase()}`;
     await rows(
       inspect,
-      `CREATE FUNCTION fail_${table}() RETURNS trigger LANGUAGE plpgsql AS $$
-       BEGIN
-         IF ${condition} THEN RAISE EXCEPTION '${message}'; END IF;
-         RETURN COALESCE(NEW, OLD);
-       END $$`,
+      `CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$
+       BEGIN ${body} RETURN COALESCE(NEW, OLD); END $$`,
     );
     await rows(
       inspect,
-      `CREATE TRIGGER fail_${table} BEFORE ${timing} ON ${table} FOR EACH ROW EXECUTE FUNCTION fail_${table}()`,
+      `CREATE TRIGGER ${name} BEFORE ${timing} ON ${table} FOR EACH ROW EXECUTE FUNCTION ${name}()`,
     );
   }
 
   globalThis.fetch = (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
-    return url.hostname === 'github.com' || url.hostname === 'api.github.com'
-      ? github(url, init)
-      : realFetch(input, init);
+    if (url.hostname === 'github.com' || url.hostname === 'api.github.com') {
+      return github(url, init);
+    }
+    if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) {
+      foreignCalls.push(url.href);
+    }
+    return realFetch(input, init);
   };
-  runtime = connect(urlFor('game_runtime'));
-  auth = createAuth(runtime.db, {
+  const database = connect(urlFor('game_runtime'));
+  auth = createAuth(database.db, {
     origin: ORIGIN,
     secret: SECRET,
     githubClientId: 'synthetic-client',
     githubClientSecret: 'synthetic-secret',
   });
-  app = await createApp(runtime, auth, ORIGIN);
+  app = await createApp(database, auth, ORIGIN);
   await app.listen(0, '127.0.0.1');
   base = await app.getUrl();
 });
@@ -305,9 +431,13 @@ after(async () => {
   globalThis.fetch = realFetch;
   await app?.close();
   await inspect?.close();
-  await rows(admin, `DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
-  for (const role of ROLES) await rows(admin, `DROP ROLE IF EXISTS ${role}`);
-  await admin.close();
+  if (created.database) {
+    await rows(admin!, `DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+  }
+  for (const role of created.roles.reverse()) {
+    await rows(admin!, `DROP ROLE IF EXISTS ${role}`);
+  }
+  await admin?.close();
 });
 
 // ---- Sign-in ---------------------------------------------------------------------------------
@@ -325,24 +455,14 @@ test('first sign-in provisions one user and one account, then a database session
   assert.ok(
     session && /HttpOnly/i.test(session) && /SameSite=Lax/i.test(session),
   );
-  assert.equal(
-    await count(
-      `SELECT count(*)::int n FROM "user" WHERE email = 'a101@example.test'`,
-    ),
-    1,
-  );
+  assert.equal(await users('a101@example.test'), 1);
   assert.equal(
     await count(
       `SELECT count(*)::int n FROM account WHERE account_id = '101' AND provider_id = 'github'`,
     ),
     1,
   );
-  assert.equal(
-    await count(
-      `SELECT count(*)::int n FROM session WHERE token = '${tokenOf(jar)}'`,
-    ),
-    1,
-  );
+  assert.equal(await sessions(tokenOf(jar)), 1);
   // Stored provider tokens are encrypted, never the raw value.
   assert.equal(
     await count(
@@ -363,64 +483,40 @@ test('first sign-in provisions one user and one account, then a database session
 test('a later sign-in with the same GitHub identity reaches the same user', async () => {
   const first = await signIn({ id: 102, email: 'a102@example.test' });
   const second = await signIn({ id: 102, email: 'a102@example.test' });
-  const a = (await (await me(first.jar)).json()) as { id: string };
-  const b = (await (await me(second.jar)).json()) as { id: string };
-  assert.equal(a.id, b.id);
+  assert.equal(await meId(first.jar), await meId(second.jar));
   assert.notEqual(tokenOf(first.jar), tokenOf(second.jar));
-  assert.equal(
-    await count(
-      `SELECT count(*)::int n FROM "user" WHERE email = 'a102@example.test'`,
-    ),
-    1,
-  );
+  assert.equal(await users('a102@example.test'), 1);
 });
 
-test('concurrent first sign-ins of one GitHub identity leave exactly one user and one account', async () => {
-  // Concurrent starts would trip the native sign-in rate limit; the callbacks race.
-  const starts = [];
+test('concurrent first sign-ins of one GitHub identity leave one user and one account, and at least one is authenticated', async () => {
+  // The starts are sequential (each clears this client's limit); the callbacks race.
+  const flows = [];
   for (let i = 0; i < 4; i += 1) {
     const jar = new Jar();
-    const code = randomBytes(6).toString('hex');
-    identities.set(code, { id: 103, email: 'a103@example.test' });
-    const start = await startSignIn(jar);
-    const { url } = (await start.json()) as { url: string };
-    starts.push({
+    const { callbackUrl } = await authorize(
+      { id: 103, email: 'a103@example.test' },
       jar,
-      code,
-      state: new URL(url).searchParams.get('state') ?? '',
-    });
+    );
+    flows.push({ jar, callbackUrl });
   }
   await Promise.all(
-    starts.map(async ({ jar, code, state }) =>
-      jar.take(
-        await fetch(
-          `${base}/api/auth/callback/github?code=${code}&state=${state}`,
-          {
-            redirect: 'manual',
-            headers: { cookie: jar.header() },
-          },
-        ),
-      ),
+    flows.map(async ({ jar, callbackUrl }) =>
+      jar.take(await callback(jar, callbackUrl)),
     ),
   );
-  assert.equal(
-    await count(
-      `SELECT count(*)::int n FROM "user" WHERE email = 'a103@example.test'`,
-    ),
-    1,
-  );
+  assert.equal(await users('a103@example.test'), 1);
   assert.equal(
     await count(`SELECT count(*)::int n FROM account WHERE account_id = '103'`),
     1,
   );
   const ids = new Set<string>();
-  for (const { jar } of starts) {
+  for (const { jar } of flows) {
     const response = await me(jar);
     if (response.status === 200)
       ids.add(((await response.json()) as { id: string }).id);
     else assert.equal(response.status, 401);
   }
-  assert.ok(ids.size <= 1);
+  assert.equal(ids.size, 1);
 });
 
 test('a failure while provisioning leaves no partial user and no authenticated success', async () => {
@@ -431,18 +527,37 @@ test('a failure while provisioning leaves no partial user and no authenticated s
   assert.equal(callback.status, 302);
   assert.match(callback.headers.get('location') ?? '', /[?&]error=/);
   assert.equal(jar.get(SESSION_COOKIE), undefined);
-  assert.equal(
-    await count(
-      `SELECT count(*)::int n FROM "user" WHERE email = 'a9001@example.test'`,
-    ),
-    0,
-  );
+  assert.equal(await users('a9001@example.test'), 0);
   assert.equal(
     await count(
       `SELECT count(*)::int n FROM account WHERE account_id = '9001'`,
     ),
     0,
   );
+});
+
+test('a session failure after provisioning gives no authenticated success; the identity stays and a later sign-in reaches it', async () => {
+  await setFault('session-insert', true);
+  try {
+    const { result, output } = await captureOutput(() =>
+      signIn({ id: 110, email: 'a110@example.test' }),
+    );
+    // The session insert is not a typed SDK error, so it reaches the sanitized boundary.
+    assertFailedCallback(result.callback, await result.callback.text(), 500);
+    assert.equal(result.jar.get(SESSION_COOKIE), undefined);
+    assert.ok(!output.includes('injected-session-failure'), output);
+  } finally {
+    await setFault('session-insert', false);
+  }
+  const [{ id } = { id: '' }] = await rows<{ id: string }>(
+    inspect,
+    `SELECT u.id FROM "user" u JOIN account a ON a.user_id = u.id
+      WHERE u.email = 'a110@example.test' AND a.account_id = '110'`,
+  );
+  assert.ok(id, 'the provisioned identity remains');
+  const { jar } = await signIn({ id: 110, email: 'a110@example.test' });
+  assert.equal(await meId(jar), id);
+  assert.equal(await users('a110@example.test'), 1);
 });
 
 test('caller OAuth parameters are refused with a typed 400 before any OAuth state or provider call', async () => {
@@ -462,7 +577,9 @@ test('caller OAuth parameters are refused with a typed 400 before any OAuth stat
       'SIGN_IN_PARAMETER_REFUSED',
     );
   }
-  const unsafe = await startSignIn(new Jar(), { callbackURL: '/library x' });
+  const unsafe = await startSignIn(new Jar(), {
+    callbackURL: '/library\u2028x',
+  });
   assert.equal(unsafe.status, 400);
   assert.equal(
     ((await unsafe.json()) as { code: string }).code,
@@ -474,13 +591,85 @@ test('caller OAuth parameters are refused with a typed 400 before any OAuth stat
   assert.equal(foreign.status, 403);
   assert.equal(await count('SELECT count(*)::int n FROM verification'), before);
   assert.equal(providerCalls.length, calls);
-  // The accepted request asks GitHub for exactly the fixed scopes: the provider's defaults and the configured one.
+  // GitHub is asked for exactly the fixed scopes: the provider's defaults and the configured one.
   const ok = await startSignIn(new Jar());
   const { url } = (await ok.json()) as { url: string };
   assert.deepEqual(
     new Set(new URL(url).searchParams.get('scope')?.split(' ')),
     new Set(['read:user', 'user:email']),
   );
+});
+
+test('native provider failures and invalid responses end in an error redirect with nothing echoed or printed', async () => {
+  // A provider error answer is a native error redirect; an unparseable profile is an
+  // unexpected error and reaches the sanitized 500.
+  for (const [fail, expected] of [
+    ['token-error', 302],
+    ['user-invalid', 500],
+    ['user-500', 302],
+  ] as const) {
+    const { result, output } = await captureOutput(async () => {
+      const { jar, callback } = await signIn({
+        id: 111,
+        email: 'a111@example.test',
+        fail,
+      });
+      return { jar, callback, text: await callback.text() };
+    });
+    const { jar, callback, text } = result;
+    assertFailedCallback(callback, text, expected);
+    const location = callback.headers.get('location') ?? '';
+    for (const surface of [location, text, output]) {
+      assert.ok(!surface.includes(SENTINEL), `${fail}: ${surface}`);
+    }
+    assert.equal(jar.get(SESSION_COOKIE), undefined, fail);
+  }
+  assert.equal(await users('a111@example.test'), 0);
+});
+
+// ---- Rate limits across replicas -------------------------------------------------------------
+
+test('native rate limits hold across two replicas: 3 per 10 s for sign-in, 60 per 60 s otherwise', async () => {
+  const second = await replica();
+  try {
+    const urls = [base, second.url];
+    const burst = async (
+      path: string,
+      address: string,
+      n: number,
+      body: unknown,
+    ) => {
+      const statuses = await Promise.all(
+        Array.from({ length: n }, (_, i) =>
+          fromAddress(urls[i % 2]!, path, address, body),
+        ),
+      );
+      return {
+        admitted: statuses.filter((s) => s !== 429).length,
+        limited: statuses.filter((s) => s === 429).length,
+      };
+    };
+    const signInBurst = await burst(
+      '/api/auth/sign-in/social',
+      '127.0.0.2',
+      8,
+      {
+        provider: 'github',
+        callbackURL: '/library',
+      },
+    );
+    assert.deepEqual(signInBurst, { admitted: 3, limited: 5 });
+    const signOutBurst = await burst('/api/auth/sign-out', '127.0.0.3', 70, {});
+    assert.deepEqual(signOutBurst, { admitted: 60, limited: 10 });
+    // Scopes are per address and path: neither burst limited the other or this client.
+    assert.equal(
+      (await burst('/api/auth/sign-out', '127.0.0.2', 1, {})).admitted,
+      1,
+    );
+    assert.equal((await signOut(new Jar())).status, 200);
+  } finally {
+    await second.instance.close();
+  }
 });
 
 // ---- Session read ----------------------------------------------------------------------------
@@ -493,9 +682,14 @@ test('session reads verify the database: revoked, expired and forged sessions ar
     inspect,
     `UPDATE session SET expires_at = now() + interval '1 hour', updated_at = now() - interval '2 days' WHERE token = '${token}'`,
   );
-  const [{ expires_at: was } = { expires_at: '' }] = await rows<{
-    expires_at: string;
-  }>(inspect, `SELECT expires_at::text FROM session WHERE token = '${token}'`);
+  const expiry = async () =>
+    (
+      await rows<{ e: string }>(
+        inspect,
+        `SELECT expires_at::text e FROM session WHERE token = '${token}'`,
+      )
+    )[0]?.e;
+  const was = await expiry();
   for (let i = 0; i < 3; i += 1) assert.equal((await me(jar)).status, 200);
   // A native read without the per-call flag is not renewed either: the instance disables it.
   assert.ok(
@@ -503,22 +697,13 @@ test('session reads verify the database: revoked, expired and forged sessions ar
       headers: new Headers({ cookie: jar.header() }),
     }),
   );
-  const [{ expires_at: is } = { expires_at: '' }] = await rows<{
-    expires_at: string;
-  }>(inspect, `SELECT expires_at::text FROM session WHERE token = '${token}'`);
-  assert.equal(is, was);
+  assert.equal(await expiry(), was);
   await rows(
     inspect,
     `UPDATE session SET expires_at = now() - interval '1 second' WHERE token = '${token}'`,
   );
   assert.equal((await me(jar)).status, 401);
-  const forged = new Jar();
-  forged.take(
-    new Response(null, {
-      headers: { 'set-cookie': `${SESSION_COOKIE}=${token}.forgedsignature` },
-    }),
-  );
-  assert.equal((await me(forged)).status, 401);
+  assert.equal((await me(Jar.with(`${token}.forgedsignature`))).status, 401);
 });
 
 test('an unreachable identity store answers 503, not unauthenticated', async () => {
@@ -533,8 +718,7 @@ test('an unreachable identity store answers 503, not unauthenticated', async () 
   const downApp = await createApp(down, downAuth, ORIGIN);
   try {
     await downApp.listen(0, '127.0.0.1');
-    const url = await downApp.getUrl();
-    const response = await fetch(`${url}/api/me`, {
+    const response = await fetch(`${await downApp.getUrl()}/api/me`, {
       headers: { cookie: jar.header() },
     });
     assert.equal(response.status, 503);
@@ -555,10 +739,7 @@ test('sign-out revokes the current session row, clears the cookie, and the old c
     .getSetCookie()
     .find((l) => l.startsWith(`${SESSION_COOKIE}=`));
   assert.ok(cleared && /Max-Age=0/i.test(cleared));
-  assert.equal(
-    await count(`SELECT count(*)::int n FROM session WHERE token = '${token}'`),
-    0,
-  );
+  assert.equal(await sessions(token), 0);
   assert.equal(
     (await fetch(`${base}/api/me`, { headers: { cookie: old } })).status,
     401,
@@ -567,50 +748,76 @@ test('sign-out revokes the current session row, clears the cookie, and the old c
 
 test('sign-out with no or a stale session succeeds and clears the stale cookie', async () => {
   assert.equal((await signOut(new Jar())).status, 200);
-  const stale = new Jar();
-  stale.take(
-    new Response(null, {
-      headers: { 'set-cookie': `${SESSION_COOKIE}=unknown.signature` },
-    }),
-  );
-  const response = await signOut(stale);
+  const response = await signOut(Jar.with('unknown.signature'));
   assert.equal(response.status, 200);
-  assert.ok(
-    response.headers
-      .getSetCookie()
-      .some((l) => l.startsWith(`${SESSION_COOKIE}=`)),
-  );
+  assert.ok(sessionCookieSet(response));
 });
 
-test('a failed revocation answers 503, keeps the cookie and the session, and a retry succeeds', async () => {
-  const { jar } = await signIn({ id: 107, email: 'a107@example.test' });
-  const token = tokenOf(jar);
-  await rows(
-    inspect,
-    `UPDATE session SET user_agent = 'block-revocation' WHERE token = '${token}'`,
+test('an unconfirmed revocation answers 503 and keeps the cookie and the session; a retry succeeds', async () => {
+  // A raised deletion, a deletion silently suppressed, and a lookup that fails.
+  const faults = [
+    {
+      name: 'deletion raises',
+      on: (token: string) =>
+        `UPDATE session SET user_agent = 'block-revocation' WHERE token = '${token}'`,
+      off: (token: string) =>
+        `UPDATE session SET user_agent = NULL WHERE token = '${token}'`,
+    },
+    {
+      name: 'deletion suppressed',
+      on: (token: string) =>
+        `UPDATE session SET user_agent = 'suppress-revocation' WHERE token = '${token}'`,
+      off: (token: string) =>
+        `UPDATE session SET user_agent = NULL WHERE token = '${token}'`,
+    },
+    {
+      name: 'lookup fails',
+      on: () => 'REVOKE SELECT ON session FROM game_runtime',
+      off: () => 'GRANT SELECT ON session TO game_runtime',
+    },
+  ];
+  for (const [i, fault] of faults.entries()) {
+    const { jar } = await signIn({ id: 107, email: 'a107@example.test' });
+    const token = tokenOf(jar);
+    await rows(inspect, fault.on(token));
+    try {
+      const { result: failed, output } = await captureOutput(() =>
+        signOut(jar),
+      );
+      assert.equal(failed.status, 503, fault.name);
+      assert.equal(
+        ((await failed.json()) as { code: string }).code,
+        'SIGN_OUT_UNAVAILABLE',
+      );
+      assert.deepEqual(failed.headers.getSetCookie(), [], fault.name);
+      assert.ok(!output.includes('injected-revocation-failure'));
+    } finally {
+      await rows(inspect, fault.off(token));
+    }
+    assert.equal(await sessions(token), 1, fault.name);
+    assert.equal((await me(jar)).status, 200, fault.name);
+    assert.equal((await signOut(jar)).status, 200, `${fault.name} retry ${i}`);
+    assert.equal(await sessions(token), 0);
+  }
+});
+
+test('repeated and concurrent sign-out revoke only the current session; another session of the user stays valid', async () => {
+  const current = await signIn({ id: 112, email: 'a112@example.test' });
+  const other = await signIn({ id: 112, email: 'a112@example.test' });
+  const token = tokenOf(current.jar);
+  const responses = await Promise.all(
+    Array.from({ length: 3 }, () => signOut(current.jar)),
   );
-  const { result: failed, output } = await captureOutput(() => signOut(jar));
-  assert.equal(failed.status, 503);
-  assert.equal(
-    ((await failed.json()) as { code: string }).code,
-    'SIGN_OUT_UNAVAILABLE',
-  );
-  assert.deepEqual(failed.headers.getSetCookie(), []);
-  assert.ok(!output.includes('injected-revocation-failure'));
-  assert.equal(
-    await count(`SELECT count(*)::int n FROM session WHERE token = '${token}'`),
-    1,
-  );
-  assert.equal((await me(jar)).status, 200);
-  await rows(
-    inspect,
-    `UPDATE session SET user_agent = NULL WHERE token = '${token}'`,
-  );
-  assert.equal((await signOut(jar)).status, 200);
-  assert.equal(
-    await count(`SELECT count(*)::int n FROM session WHERE token = '${token}'`),
-    0,
-  );
+  for (const response of responses) {
+    assert.ok([200, 503].includes(response.status), String(response.status));
+    if (response.status === 503) assert.ok(!sessionCookieSet(response));
+  }
+  assert.ok(responses.some((response) => response.status === 200));
+  assert.equal(await sessions(token), 0);
+  const again = await signOut(current.jar);
+  assert.equal(again.status, 200);
+  assert.equal((await me(other.jar)).status, 200);
+  assert.equal(await sessions(tokenOf(other.jar)), 1);
 });
 
 test('cookie-authenticated sign-out from an untrusted or missing origin is refused before any revocation', async () => {
@@ -627,38 +834,20 @@ test('cookie-authenticated sign-out from an untrusted or missing origin is refus
     body: '{}',
   });
   assert.equal(noOrigin.status, 403);
-  assert.equal(
-    await count(`SELECT count(*)::int n FROM session WHERE token = '${token}'`),
-    1,
-  );
+  assert.equal(await sessions(token), 1);
   assert.equal((await me(jar)).status, 200);
 });
 
-// ---- Raw mount privacy, provider settlement and shutdown -------------------------------------
+// ---- Raw mount privacy, telemetry, provider settlement and shutdown --------------------------
 
 test('an unexpected SDK failure on the raw mount is a sanitized Problem Details 500 with nothing printed', async () => {
-  await rows(
-    inspect,
-    `ALTER DATABASE ${dbName} SET offscreen.fail_verification = 'on'`,
-  );
-  // Pool connections read the setting when they open; a fresh app gets fresh connections.
-  const fresh = connect(urlFor('game_runtime'));
-  const freshAuth = createAuth(fresh.db, {
-    origin: ORIGIN,
-    secret: SECRET,
-    githubClientId: 'c',
-    githubClientSecret: 's',
-  });
-  const freshApp = await createApp(fresh, freshAuth, ORIGIN);
+  await setFault('verification', true);
   try {
-    await freshApp.listen(0, '127.0.0.1');
-    const url = await freshApp.getUrl();
-    await clearRateLimit();
+    await clearOwnRateLimit();
     const { result, output } = await captureOutput(async () => {
-      const response = await fetch(`${url}/api/auth/sign-in/social`, {
-        method: 'POST',
-        headers: { origin: ORIGIN, 'content-type': 'application/json' },
-        body: JSON.stringify({ provider: 'github', callbackURL: '/library' }),
+      const response = await post('/api/auth/sign-in/social', {
+        provider: 'github',
+        callbackURL: '/library',
       });
       return { response, text: await response.text() };
     });
@@ -676,79 +865,115 @@ test('an unexpected SDK failure on the raw mount is a sanitized Problem Details 
     assert.deepEqual(result.response.headers.getSetCookie(), []);
     assert.equal(result.response.headers.get('location'), null);
     assert.ok(
-      !output.includes('sensitive-marker-7f3a') &&
-        !output.includes('SERVER_ERROR'),
+      !output.includes(SENTINEL) && !output.includes('SERVER_ERROR'),
       output,
     );
   } finally {
-    await rows(
-      inspect,
-      `ALTER DATABASE ${dbName} RESET offscreen.fail_verification`,
-    );
-    await freshApp.close();
+    await setFault('verification', false);
   }
 });
 
-test('a stalled GitHub call settles at its deadline without a session, and close waits for it', async () => {
-  const jar = new Jar();
-  const code = randomBytes(6).toString('hex');
-  identities.set(code, { id: 109, email: 'a109@example.test', stall: 'token' });
-  const start = await startSignIn(jar);
-  const { url } = (await start.json()) as { url: string };
-  const state = new URL(url).searchParams.get('state') ?? '';
-  const fresh = connect(urlFor('game_runtime'));
-  const freshAuth = createAuth(fresh.db, {
-    origin: ORIGIN,
-    secret: SECRET,
-    githubClientId: 'synthetic-client',
-    githubClientSecret: 'synthetic-secret',
+test('the SDK sends no telemetry, though a configured endpoint would receive it if it were enabled', async () => {
+  const received: string[] = [];
+  const sink = createServer((request, response) => {
+    received.push(request.url ?? '');
+    response.end();
   });
-  const events: string[] = [];
-  const close = fresh.close.bind(fresh);
-  fresh.close = async () => {
-    events.push('db.close');
-    await close();
+  await new Promise<void>((done) => sink.listen(0, '127.0.0.1', done));
+  const previous = process.env.BETTER_AUTH_TELEMETRY_ENDPOINT;
+  process.env.BETTER_AUTH_TELEMETRY_ENDPOINT = `http://127.0.0.1:${(sink.address() as AddressInfo).port}/t`;
+  const waitForTraffic = () => new Promise((r) => setTimeout(r, 500));
+  try {
+    const database = connect(urlFor('game_runtime'));
+    const config = {
+      origin: ORIGIN,
+      secret: SECRET,
+      githubClientId: 'c',
+      githubClientSecret: 's',
+    };
+    try {
+      const product = createAuth(database.db, config);
+      await (product as unknown as { $context: Promise<unknown> }).$context;
+      await product.api.getSession({ headers: new Headers() });
+      await waitForTraffic();
+      assert.deepEqual(received, []);
+      // Positive control: the same options with telemetry on do reach the endpoint.
+      const control = betterAuth({
+        ...authOptions(database.db, config),
+        telemetry: { enabled: true },
+      });
+      await control.$context;
+      await waitForTraffic();
+      assert.ok(received.length > 0, 'the telemetry probe is live');
+    } finally {
+      await database.close();
+    }
+  } finally {
+    if (previous === undefined)
+      delete process.env.BETTER_AUTH_TELEMETRY_ENDPOINT;
+    else process.env.BETTER_AUTH_TELEMETRY_ENDPOINT = previous;
+    await new Promise((done) => sink.close(done));
+  }
+});
+
+test('stalled GitHub calls settle at their deadline without a session, and close waits even for a disconnected client', async () => {
+  const second = await replica();
+  const kept = new Jar();
+  const dropped = new Jar();
+  const tokenCallOf = (code: string) =>
+    providerCalls.find(
+      (call) => call.code === code && call.path === '/login/oauth/access_token',
+    );
+  const waitFor = async (code: string) => {
+    const started = performance.now();
+    while (!tokenCallOf(code) && performance.now() - started < 2_000) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    return tokenCallOf(code)!.at;
   };
-  const freshApp = await createApp(fresh, freshAuth, ORIGIN);
-  await freshApp.listen(0, '127.0.0.1');
-  const freshUrl = await freshApp.getUrl();
-  const callsBefore = providerCalls.length;
-  const started = performance.now();
-  let settledAt = 0;
-  const callback = fetch(
-    `${freshUrl}/api/auth/callback/github?code=${code}&state=${state}`,
-    {
-      redirect: 'manual',
-      headers: { cookie: jar.header() },
-    },
-  ).then((response) => {
-    events.push('callback.settled');
-    settledAt = performance.now();
+  const a = await authorize(
+    { id: 109, email: 'a109@example.test', fail: 'stall' },
+    kept,
+    second.url,
+  );
+  const b = await authorize(
+    { id: 113, email: 'a113@example.test', fail: 'stall' },
+    dropped,
+    second.url,
+  );
+  let keptSettledAt = 0;
+  const keptResponse = callback(kept, a.callbackUrl).then((response) => {
+    second.events.push('callback.settled');
+    keptSettledAt = performance.now();
     return response;
   });
-  // Close only once the callback is actually waiting on GitHub.
-  while (
-    providerCalls.length === callsBefore &&
-    performance.now() - started < 2_000
-  ) {
-    await new Promise((r) => setTimeout(r, 10));
-  }
-  await freshApp.close();
-  const response = await callback;
-  const elapsed = settledAt - started;
-  assert.ok(elapsed >= 4_900 && elapsed < 7_500, `${elapsed} ms`);
+  const keptTokenAt = await waitFor(a.code);
+  await new Promise((r) => setTimeout(r, 300));
+  const abort = new AbortController();
+  const droppedResponse = callback(dropped, b.callbackUrl, abort.signal).catch(
+    () => 'disconnected',
+  );
+  const droppedTokenAt = await waitFor(b.code);
+  abort.abort();
+  assert.equal(await droppedResponse, 'disconnected');
+  await second.instance.close();
+  const closedAt = performance.now();
+  const response = await keptResponse;
+  const settled = keptSettledAt - keptTokenAt;
+  assert.ok(settled >= 4_900 && settled < 7_500, `${settled} ms`);
+  // The disconnected callback still held shutdown until its own deadline.
+  assert.ok(
+    closedAt - droppedTokenAt >= 4_900,
+    `${closedAt - droppedTokenAt} ms`,
+  );
   assert.equal(response.status, 302);
   assert.match(response.headers.get('location') ?? '', /[?&]error=/);
-  assert.ok(
-    !response.headers
-      .getSetCookie()
-      .some((l) => l.startsWith(`${SESSION_COOKIE}=`)),
-  );
-  assert.deepEqual(events, ['callback.settled', 'db.close']);
-  assert.equal(
-    await count(
-      `SELECT count(*)::int n FROM "user" WHERE email = 'a109@example.test'`,
-    ),
-    0,
-  );
+  assert.ok(!sessionCookieSet(response));
+  assert.deepEqual(second.events, ['callback.settled', 'db.close']);
+  assert.equal(await users('a109@example.test'), 0);
+  assert.equal(await users('a113@example.test'), 0);
+});
+
+test('no request left for anything but the GitHub stand-in and loopback', () => {
+  assert.deepEqual(foreignCalls, []);
 });
