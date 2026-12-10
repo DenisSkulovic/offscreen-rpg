@@ -1,0 +1,35 @@
+# Settings
+
+**Type:** experience specification. **Owns:** a participant's personal settings and where they reach a story's adjustments. **Does not own:** what a story may adjust and what a prepared experience may restrict (`../storyteller/profiles-and-settings.md`), the accessibility conformance the product owes (`../policies/accessibility.md`), or account and data controls (`../policies/privacy-and-data.md`).
+
+## Purpose
+
+Some preferences belong to the person, not to any story: how text looks, motion, sound, images. A participant sets them once and they hold everywhere.
+
+## Required behavior
+
+### Personal settings
+
+- A participant can set, for themselves: text size, contrast, reduced motion, sound, and a no-art mode that shows stories without images or decorative scenery.
+- Personal settings follow the participant's account, not a story. No story or prepared experience can lock, override or hide them.
+- Before a change takes effect, the participant can see what it changes.
+
+### A story's adjustments
+
+- Inside a story, the adjustments that story allows, such as switching the Storyteller profile or giving a guidance note (`../storyteller/profiles-and-settings.md#adjusting-a-story`), are reached from a menu outside the fiction.
+- The menu shows which adjustments the story allows, and says when an adjustment takes effect: for passages written after it, never for what is already published.
+
+### Accessibility
+
+- Every setting is reachable and operable by keyboard and screen reader, with visible focus.
+
+## Invariants
+
+- **Settings never rewrite the story.** No setting changes a published passage or anything the story has established.
+- **Settings never enlarge spending.** No setting widens what a participant may be charged without their explicit agreement (`../policies/charges-and-spending.md`).
+- **Accessibility is never locked.** No story, prepared experience or styling removes or blocks an accessibility setting.
+
+## Not required
+
+- Notification settings: notifications belonged to real-time life, a backlog idea (`work/backlog/real-time-life/`).
+- Per-story copies of personal settings.

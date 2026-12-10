@@ -1,0 +1,45 @@
+# Stories home
+
+**Type:** experience specification. **Owns:** where a signed-in participant chooses which story to return to: the home view, their list of stories, drafts and stories still being started. **Does not own:** beginning a story (`story-creation.md`), reading a story (`reading-and-choosing.md`), or returning after a break inside a story (`journal-and-return.md`).
+
+## Purpose
+
+Opening Storyhand should feel like returning to a story ([vision](../foundations/vision.md#the-experience-is-a-story-not-a-console)). The stories home gets a participant back into the right story, or into a new one, with one obvious next step.
+
+## Required behavior
+
+### Home
+
+- Home offers one dominant, honest next action:
+  - **Continue** when the participant has exactly one story;
+  - **My stories** when they have several;
+  - **Resume the draft** or **Begin a story** when they have no story yet, depending on whether a draft exists.
+- Home never enters a story by itself, and never claims to know which story was played last unless that is actually recorded.
+
+### My stories
+
+- My stories lists the participant's stories by title, with the Storyteller profile that writes each where it has a name, and an explicit **Open** for each.
+- Drafts, stories still being started and playable stories are shown as distinct things:
+
+| State         | Meaning                                                                                                                                            |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Draft         | An unfinished Story Prompt or customization, kept for convenience. No passage has been written.                                                    |
+| Being started | The first passage has been requested and is being written, or whether it was written is not yet known. It is neither a draft nor a playable story. |
+| Playable      | The first passage has been published.                                                                                                              |
+
+- A participant can recognize a story by its premise, its current situation, whether it is waiting on them and when they last took part. `(not built)`
+
+### States
+
+- **Loading, error or a partial list** is shown as such. It never proves that the participant has no stories or no drafts, and it never leads them into creating a story as if they had none.
+- **Empty** is shown only when the participant verifiably has neither stories nor drafts, and it leads to beginning a story.
+
+## Invariants
+
+- **Opening is navigation.** Opening, listing or browsing stories never continues a story, starts a story or spends anything.
+- **No invented rows.** The list never shows a story, draft or story being started that does not exist.
+
+## Not required
+
+- Internal concepts as places a participant visits: no views of runs, tasks, presets or the Storyteller's workspace.
+- A table of status codes.

@@ -112,3 +112,10 @@ The tree may change as documents are harvested; a change is recorded here and in
 | 13   | `storyteller/profiles-and-settings.md` | Accepted by the owner                                                                                               |
 | 14   | `storyteller/memory-and-research.md`   | Accepted by the owner                                                                                               |
 | 15   | `storyteller/library-and-workbench.md` | Accepted by the owner                                                                                               |
+| 16   | `experience/first-contact.md`          | Drafted; awaiting owner review                                                                                      |
+| 17   | `experience/stories-home.md`           | Drafted; awaiting owner review                                                                                      |
+| 18   | `experience/story-creation.md`         | Drafted; awaiting owner review                                                                                      |
+| 19   | `experience/reading-and-choosing.md`   | Drafted; awaiting owner review                                                                                      |
+| 20   | `experience/story-context.md`          | Drafted; awaiting owner review                                                                                      |
+| 21   | `experience/journal-and-return.md`     | Drafted; awaiting owner review                                                                                      |
+| 22   | `experience/settings.md`               | Drafted; awaiting owner review                                                                                      |
