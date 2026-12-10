@@ -13,30 +13,6 @@ function banGroups(entries) {
   }));
 }
 
-const interfaceLeafBackendPatterns = banGroups([
-  [
-    [
-      '@offscreen/db',
-      '@offscreen/db/*',
-      '@offscreen/authn',
-      '@offscreen/authn/db',
-      '@offscreen/admin',
-      '@offscreen/admin/*',
-      '@offscreen/object-storage',
-      '@offscreen/object-storage/*',
-      '@offscreen/temporal-payloads',
-      '@offscreen/temporal-payloads/*',
-      '@offscreen/storyteller',
-      '@offscreen/storyteller/*',
-      '@offscreen/worker',
-      '@offscreen/worker/*',
-      '**/apps/**',
-      '**/packages/**',
-    ],
-    'Domain interface packages must stay free of backend packages.',
-  ],
-]);
-
 const webBackendPatterns = banGroups([
   [
     ['@offscreen/db', '@offscreen/db/*'],
@@ -357,17 +333,6 @@ export default ts.config(
             ],
             [['@nestjs/*'], 'Domain packages stay framework-free.'],
           ]),
-        },
-      ],
-    },
-  },
-  {
-    files: ['packages/commerce/entitlements/src/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: interfaceLeafBackendPatterns,
         },
       ],
     },

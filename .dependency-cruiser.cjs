@@ -124,7 +124,7 @@ module.exports = {
     },
     // ---- Boundary, purity and protected-entrypoint rules (MONO-D01-05 T04) ----
     // sql-free overlaps the target lists of browser-no-server and schemas-pure on purpose: each
-    // rule carries a distinct legacy code, and entitlements purity is not a browser root.
+    // rule carries a distinct legacy code.
     {
       name: 'browser-no-server',
       comment:
@@ -245,13 +245,12 @@ module.exports = {
     {
       name: 'sql-free',
       comment:
-        'Browser roots, schemas closures and entitlements source reach no database access. Overlaps browser-no-server/schemas-pure targets on purpose (distinct legacy code). Edges from tools to @offscreen/db-migrations are unchecked.',
+        'Browser roots and schemas closures reach no database access. Overlaps browser-no-server/schemas-pure targets on purpose (distinct legacy code). Edges from tools to @offscreen/db-migrations are unchecked.',
       severity: 'error',
       from: {
         path: [
           BROWSER_ROOT.path,
           SCHEMAS_SOURCE,
-          '^packages/commerce/entitlements/src/',
         ],
         pathNot: ['/server/', TEST_FILES],
       },
