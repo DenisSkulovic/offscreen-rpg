@@ -55,6 +55,7 @@ from records import (
 from runtime import (
     DOCKER_SNAPSHOT_INTERVAL_S,
     RELEASE_KUBE_CONTEXT,
+    CommandCleanupError,
     DockerSnapshotCollector,
     RuntimeConfig,
     default_command_runner,
@@ -355,7 +356,12 @@ class MonitoringCollector:
             installation_id=self._config.installation_id,
             boot_id=self._state.boot_id,
         )
-        verification = verify_local_runtime(config, run=run)
+        try:
+            verification = verify_local_runtime(config, run=run)
+        except CommandCleanupError:
+            # Unverified: no Kubernetes or cgroup probe. Each runtime cycle that a still
+            # unconfirmed command refuses is disclosed as a worker gap; host recording continues.
+            verification = {"kubeProbesPermitted": False, "kindNodes": []}
         return RuntimeState(
             config=config,
             kube_probes_permitted=bool(verification["kubeProbesPermitted"]),

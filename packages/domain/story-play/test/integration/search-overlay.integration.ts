@@ -5,7 +5,10 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { SearchItem } from '@offscreen/document-collections';
+import { LocalToolRefusal } from '@offscreen/agents/composition';
+import { applyBatch } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
+import { CorruptContentError } from '@offscreen/text-versioning';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { workingFile } from '../../src/db/tables/index.js';
 import { createFence } from '../../src/writing/attempts/fence.js';
@@ -25,6 +28,7 @@ import {
   replaceExecutor,
   sha256,
   withMigrator,
+  withSuperuser,
   type WorkingHarness,
 } from '../fixtures/rows.js';
 
@@ -293,6 +297,45 @@ test('a ranked working body erased before settlement refuses the whole result', 
   assert.deepEqual(await search.rows(), []);
 });
 
+test('the ranked working prefix is chosen by stored size: later bodies are never decoded; a corrupt one fails', async () => {
+  const h = await oneBaseDocument();
+  for (const [path, text] of [
+    ['w1.md', 'needle one'],
+    ['w2.md', 'needle two'],
+    ['w3.md', 'needle three'],
+  ] as const) {
+    await h.mount().fs.writeFile(path, text);
+  }
+  const corrupt = (text: string, byteLength?: number) =>
+    withMigrator(fx, (c) =>
+      c.query(
+        `update story_play_content set payload = '\\xdeadbeef'::bytea${
+          byteLength === undefined ? '' : `, byte_length = ${byteLength}`
+        } where story_id = $1 and digest = $2`,
+        [h.storyId, sha256(text)],
+      ),
+    );
+  // w2 claims 64 MiB, so with w1 it crosses the bound: w2 and w3 are cut before decoding.
+  // Both are corrupt, so decoding either would fail the read.
+  await corrupt('needle two', 64 * 1024 * 1024);
+  await corrupt('needle three');
+  const run = () =>
+    searchOf(h)(
+      { query: 'needle', mode: 'content', limit: 20 },
+      new AbortController().signal,
+    );
+  const { result } = await run();
+  assert.ok(result.kind === 'ok');
+  assert.equal(result.incomplete, true);
+  assert.deepEqual(
+    result.items.map((i) => [i.path, i.line]),
+    [['w1.md', 1]],
+  );
+  // A corrupt body inside the prefix fails the read; it is never a complete miss.
+  await corrupt('needle one');
+  await assert.rejects(run(), CorruptContentError);
+});
+
 test('metadata search finds new and renamed working documents, literally and case-sensitively', async () => {
   const h = await openWorking(fx, {
     base: { 'lore/harbor.md': 'a', 'lore/gone.md': 'b', 'lore/kept.md': 'c' },
@@ -317,4 +360,109 @@ test('metadata search finds new and renamed working documents, literally and cas
   assert.deepEqual(await paths('_100%'), ['lore/new_100%.md']);
   assert.deepEqual(await paths('NEW_'), []);
   assert.deepEqual(await paths('gone'), []);
+});
+
+test('working metadata: a moved document keeps its pinned title; a base that is not its own exact version is refused', async () => {
+  const h = await openWorking(fx, {
+    base: { 'lore/harbor.md': 'a', 'lore/other.md': 'b' },
+  });
+  const foreign = await openWorking(fx, { base: { 'secret-title.md': 'c' } });
+  await h.mount().fs.moveFile('lore/harbor.md', 'lore/port.md');
+  await h.mount().fs.writeFile('lore/new.md', 'd');
+  // lore/other.md is live too, validly pinned to its own base version.
+  await h.mount().fs.writeFile('lore/other.md', 'b2');
+  const metadata = (query: string) =>
+    searchOf(h)(
+      { query, mode: 'metadata', limit: 20 },
+      new AbortController().signal,
+    );
+  const paths = async (query: string): Promise<string[]> => {
+    const { result } = await metadata(query);
+    assert.ok(result.kind === 'ok' && result.incomplete === undefined);
+    return result.items.map((i) => i.path);
+  };
+  // The moved document keeps its pinned title; the new one is found by its own metadata.
+  assert.deepEqual(await paths('lore/harbor'), ['lore/port.md']);
+  assert.deepEqual(await paths('lore/new'), ['lore/new.md']);
+
+  const harbor = h.base.documents.get('lore/harbor.md')!.documentId;
+  const versionOf = async (documentId: string): Promise<string> =>
+    (
+      await withMigrator(fx, (c) =>
+        c.query(
+          'select version_id from collection_document_version where document_id = $1 and to_edition is null',
+          [documentId],
+        ),
+      )
+    ).rows[0].version_id as string;
+  const own = await versionOf(harbor);
+  const pointAt = (versionId: string) =>
+    withSuperuser(fx, async (superuser) => {
+      await superuser.query("set session_replication_role = 'replica'");
+      const pointed = await superuser.query(
+        `update working_file set base_version_id = $1
+          where working_set_id = $2 and document_id = $3`,
+        [versionId, h.setId, harbor],
+      );
+      assert.equal(pointed.rowCount, 1);
+    });
+  // A later version of the same document, outside the set's base edition.
+  const later = await applyBatch(fx.runtime, h.owner, {
+    collectionId: h.base.collectionId,
+    operationId: crypto.randomUUID(),
+    baseEdition: h.base.edition,
+    changes: [
+      {
+        kind: 'update',
+        documentId: harbor,
+        expectedVersionId: own,
+        title: 'Later title',
+      },
+    ],
+  });
+  assert.equal(later.kind, 'committed');
+  const invalid = {
+    // The version lore/other.md, also live, validly owns: the whole read is refused.
+    'another live document of the same edition': await versionOf(
+      h.base.documents.get('lore/other.md')!.documentId,
+    ),
+    'another collection': await versionOf(
+      foreign.base.documents.get('secret-title.md')!.documentId,
+    ),
+    'another edition': await versionOf(harbor),
+    'a missing version': crypto.randomUUID(),
+  };
+  for (const [name, versionId] of Object.entries(invalid)) {
+    await pointAt(versionId);
+    for (const query of ['secret-title', 'Later title', 'lore/']) {
+      await assert.rejects(
+        metadata(query),
+        (e: unknown) =>
+          e instanceof LocalToolRefusal &&
+          e.refusal === 'failed' &&
+          e.code === 'corrupt',
+        `${name}: "${query}"`,
+      );
+    }
+  }
+
+  // Settled, the refusal records a failed read with nothing served.
+  const invocation = grepInvocation();
+  await assert.rejects(
+    createSettledSearch({ ...optionsOf(h), fence: createFence(identityOf(h)) })(
+      { query: 'lore/', mode: 'metadata', limit: 20 },
+      new AbortController().signal,
+      invocation,
+    ),
+    LocalToolRefusal,
+  );
+  const rows = await effectsFor(fx, h.attemptId, invocation.effectKey);
+  assert.deepEqual(
+    rows.map((r) => [r.status, r.served_observations]),
+    [['failed', null]],
+  );
+
+  // Restored to its own pinned version, the read succeeds again.
+  await pointAt(own);
+  assert.deepEqual(await paths('lore/harbor'), ['lore/port.md']);
 });

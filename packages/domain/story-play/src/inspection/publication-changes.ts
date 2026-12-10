@@ -1,12 +1,12 @@
-import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
-import type { Actor } from '@offscreen/document-collections';
+import { and, eq, inArray } from 'drizzle-orm';
 import {
-  collectionDocumentVersion,
-  collectionEdition,
-} from '@offscreen/document-collections/db';
+  readEditionChanges,
+  type Actor,
+  type EditionChange,
+} from '@offscreen/document-collections';
 import { story } from '@offscreen/stories/db';
 import { z } from 'zod';
-import type { Db } from '@offscreen/db';
+import type { Db, Tx } from '@offscreen/db';
 import {
   storyPublication,
   storyPublicationDocument,
@@ -110,6 +110,48 @@ export function changeOf(row: DeltaRow): PublicationChange | undefined {
     after,
     role: row.role as PublicationChange['role'],
   };
+}
+
+/** The publication role of each added or replaced version, read in one statement. */
+async function withRoles(
+  tx: Tx,
+  publicationId: string,
+  changes: readonly EditionChange[],
+): Promise<DeltaRow[]> {
+  const versionIds = changes.flatMap((c) =>
+    c.after === null ? [] : [c.after.versionId],
+  );
+  const roles =
+    versionIds.length === 0
+      ? []
+      : await tx
+          .select({
+            documentId: storyPublicationDocument.documentId,
+            versionId: storyPublicationDocument.versionId,
+            role: storyPublicationDocument.role,
+          })
+          .from(storyPublicationDocument)
+          .where(
+            and(
+              eq(storyPublicationDocument.publicationId, publicationId),
+              inArray(storyPublicationDocument.versionId, versionIds),
+            ),
+          );
+  const roleOf = new Map(
+    roles.map((r) => [`${r.documentId}/${r.versionId}`, r.role]),
+  );
+  const roleAt = ({ documentId, after }: EditionChange) =>
+    after === null
+      ? null
+      : (roleOf.get(`${documentId}/${after.versionId}`) ?? null);
+  return changes.map((c) => ({
+    documentId: c.documentId,
+    beforeVersionId: c.before?.versionId ?? null,
+    beforePath: c.before?.path ?? null,
+    afterVersionId: c.after?.versionId ?? null,
+    afterPath: c.after?.path ?? null,
+    role: roleAt(c),
+  }));
 }
 
 const unavailable = (publicationId: string): PublicationChangesPage => ({
@@ -272,79 +314,15 @@ export async function readPublicationChanges(
       if (target.edition !== baseEdition + 1) {
         return corrupt;
       }
-      const editions = await tx
-        .select({ edition: collectionEdition.edition })
-        .from(collectionEdition)
-        .where(
-          and(
-            eq(collectionEdition.collectionId, target.collectionId),
-            inArray(collectionEdition.edition, [baseEdition, target.edition]),
-          ),
-        );
-      if (editions.length !== 2) {
+      const delta = await readEditionChanges(
+        tx,
+        { collectionId: target.collectionId, edition: target.edition },
+        { afterDocumentId, limit: PUBLICATION_CHANGES_MAX + 1 },
+      );
+      if (delta.kind !== 'ok') {
         return corrupt;
       }
-
-      // Intervals end exclusively: a version that ends at the edition is the "before"
-      // side, a version that starts at it is the "after" side.
-      const ended = tx.$with('ended').as(
-        tx
-          .select({
-            documentId: collectionDocumentVersion.documentId,
-            versionId: collectionDocumentVersion.versionId,
-            path: collectionDocumentVersion.path,
-          })
-          .from(collectionDocumentVersion)
-          .where(
-            and(
-              eq(collectionDocumentVersion.collectionId, target.collectionId),
-              eq(collectionDocumentVersion.toEdition, target.edition),
-            ),
-          ),
-      );
-      const started = tx.$with('started').as(
-        tx
-          .select({
-            documentId: collectionDocumentVersion.documentId,
-            versionId: collectionDocumentVersion.versionId,
-            path: collectionDocumentVersion.path,
-          })
-          .from(collectionDocumentVersion)
-          .where(
-            and(
-              eq(collectionDocumentVersion.collectionId, target.collectionId),
-              eq(collectionDocumentVersion.fromEdition, target.edition),
-            ),
-          ),
-      );
-      const documentId = sql<string>`coalesce(${ended.documentId}, ${started.documentId})`;
-      const rows = await tx
-        .with(ended, started)
-        .select({
-          documentId,
-          beforeVersionId: ended.versionId,
-          beforePath: ended.path,
-          afterVersionId: started.versionId,
-          afterPath: started.path,
-          role: storyPublicationDocument.role,
-        })
-        .from(ended)
-        .fullJoin(started, eq(started.documentId, ended.documentId))
-        .leftJoin(
-          storyPublicationDocument,
-          and(
-            eq(storyPublicationDocument.publicationId, publicationId),
-            eq(storyPublicationDocument.documentId, started.documentId),
-            eq(storyPublicationDocument.versionId, started.versionId),
-          ),
-        )
-        .where(
-          afterDocumentId === undefined
-            ? undefined
-            : gt(documentId, sql`${afterDocumentId}::uuid`),
-        )
-        .orderBy(asc(documentId))
-        .limit(PUBLICATION_CHANGES_MAX + 1);
+      const rows = await withRoles(tx, publicationId, delta.changes);
 
       const page = pageOf(
         {

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { drizzle } from 'drizzle-orm/pg-proxy';
+import { LocalToolRefusal } from '@offscreen/agents/composition';
 import type { SearchResult } from '@offscreen/document-collections';
 import {
   matchLiveMetadata,
@@ -133,23 +135,35 @@ test('overlaySearch passes a refusal through and reports an aborted call as inco
 });
 
 test('working metadata matches path, pinned title and labels literally, with the exact revision', async () => {
-  const row = (
-    id: string,
-    path: string,
-    title: string | null = null,
-    labels: string[] | null = null,
-  ) => ({ document_id: id, path, revision: '7', title, labels });
-  const sp = {
-    execute: async () => ({
-      rows: [
-        row('1', 'a_100%.md'),
-        row('2', 'moved.md', 'Pinned harbor', []),
-        row('3', 'other.md', 'Other', ['harbor']),
-        row('4', 'aX100Y.md'),
-        row('5', 'Harbor.md', 'Pinned', []),
-      ],
-    }),
-  };
+  // Scripted statements in order: the set's base, its live candidate files, the pinned metadata.
+  const file = (id: string, path: string, base: string | null = null) => [
+    id,
+    path,
+    '7',
+    base,
+  ];
+  const selects: { sql: string; params: unknown[] }[] = [];
+  const sp = drizzle(async (text, params) => {
+    const rows = text.includes('"working_set"')
+      ? [['c', 3]]
+      : text.includes('"working_file"')
+        ? [
+            file('1', 'a_100%.md'),
+            file('2', 'moved.md', 'v2'),
+            file('3', 'other.md', 'v3'),
+            file('4', 'aX100Y.md'),
+            file('5', 'Harbor.md', 'v5'),
+          ]
+        : text.includes('"collection_document_version"')
+          ? [
+              ['2', 'v2', 'Pinned harbor', []],
+              ['3', 'v3', 'Other', ['harbor']],
+              ['5', 'v5', 'Pinned', []],
+            ]
+          : [];
+    selects.push({ sql: text, params });
+    return { rows };
+  });
   const tx = { transaction: (run: (t: unknown) => unknown) => run(sp) };
   const match = async (text: string) =>
     (
@@ -177,4 +191,51 @@ test('working metadata matches path, pinned title and labels literally, with the
     [found!.versionId, found!.line, found!.source],
     ['working:7', null, { revision: 7 }],
   );
+  // The pinned lookup is bound to the set's own collection and base edition.
+  const pinned = selects.find((x) =>
+    x.sql.includes('"collection_document_version"'),
+  )!;
+  assert.match(pinned.sql, /collection_document_version/);
+  assert.ok(pinned.params.includes('c') && pinned.params.includes('v2'));
+});
+
+test("working metadata refuses a recorded base that is not the document's own pinned version", async () => {
+  // Missing; another document's; and a version another live file validly owns.
+  const cases = [
+    { files: [['2', 'moved.md', '7', 'v2']], pinned: [] },
+    {
+      files: [['2', 'moved.md', '7', 'v2']],
+      pinned: [['9', 'v2', 'Other document', []]],
+    },
+    {
+      files: [
+        ['9', 'owner.md', '7', 'v2'],
+        ['2', 'moved.md', '7', 'v2'],
+      ],
+      pinned: [['9', 'v2', 'Other document', []]],
+    },
+  ];
+  for (const { files, pinned } of cases) {
+    const sp = drizzle(async (text) => ({
+      rows: text.includes('"working_set"')
+        ? [['c', 3]]
+        : text.includes('"working_file"')
+          ? files
+          : text.includes('"collection_document_version"')
+            ? pinned
+            : [],
+    }));
+    await assert.rejects(
+      matchLiveMetadata({
+        tx: { transaction: (run: (t: unknown) => unknown) => run(sp) } as never,
+        setId: 'w',
+        query: 'moved',
+        deadlineAt: performance.now() + 60_000,
+      }),
+      (e: unknown) =>
+        e instanceof LocalToolRefusal &&
+        e.refusal === 'failed' &&
+        e.code === 'corrupt',
+    );
+  }
 });

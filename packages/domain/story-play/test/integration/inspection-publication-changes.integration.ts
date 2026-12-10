@@ -332,6 +332,23 @@ async function truthAt(collectionId: string, edition: number) {
   return byDoc;
 }
 
+test('an added version whose publication role is missing makes the page corrupt, not shorter', async () => {
+  const one = await published();
+  await withSuperuser(fx, async (superuser) => {
+    await superuser.query("set session_replication_role = 'replica'");
+    const gone = await superuser.query(
+      `delete from story_publication_document
+        where publication_id = $1
+          and document_id = (select min(document_id::text)::uuid from story_publication_document
+                              where publication_id = $1)`,
+      [one.publicationId],
+    );
+    assert.equal(gone.rowCount, 1);
+  });
+  const result = await read(one.storyId, one.publicationId);
+  assert.equal(result.kind, 'corrupt');
+});
+
 test('each edition of a generated chain lists exactly its added, changed and removed documents', async () => {
   const c = await chain();
   assert.deepEqual(

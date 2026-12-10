@@ -11,6 +11,7 @@ import {
   applyBatch,
   createCollection,
   editDocument,
+  getCurrentEdition,
   readDocument,
   type EditResult,
 } from '../../src/index.js';
@@ -88,6 +89,7 @@ async function createAndEdit(
         await applyBatch(db, alice, {
           collectionId,
           operationId: op(),
+          baseEdition: await headOf(collectionId),
           changes: [createDoc(path, text)],
         }),
       );
@@ -113,6 +115,13 @@ async function createAndEdit(
     versions.push({ edition: result.edition, ...current });
   }
   return versions;
+}
+
+/** The current edition, the base of the next batch. */
+async function headOf(collectionId: string): Promise<number> {
+  const head = await getCurrentEdition(db, alice, collectionId);
+  assert.ok(head.kind === 'ok', JSON.stringify(head));
+  return head.edition;
 }
 
 async function readAt(collectionId: string, v: Version): Promise<string> {
@@ -400,6 +409,7 @@ test('STOR-Q3: concurrent edits of two documents that share one base both commit
     await applyBatch(db, alice, {
       collectionId,
       operationId: op(),
+      baseEdition: await headOf(collectionId),
       changes: [createDoc('one.md', shared), createDoc('two.md', shared)],
     }),
   );

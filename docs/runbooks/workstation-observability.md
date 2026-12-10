@@ -92,6 +92,7 @@ Read current coverage before interpretation. Min/max observed vs kernel peak, so
 ## Coverage notes
 
 - Collector is intended to start on **distro boot**, but **WSL shutdown stops collection**; gaps are recorded as coverage, not zero.
+- If every runtime cycle is a `collector.worker` gap with `errorCode` `runtime` for the rest of a collector session, a runtime command may have been left unconfirmed, possibly with descendants still running after a refused group signal. Host recording continues. Before restarting the collector, find and end leftover Docker, kind, kubectl or cgroup-probe processes it started (for example `ps -eo pid,pgid,etimes,args`).
 - Optional atop raw logging stays **off** until explicit acknowledgement of sensitive argv retention.
 - WSL distro metrics differ from Docker/Kind descendants and from Windows host RAM; do not treat Linux `MemTotal` as physical Windows RAM.
 

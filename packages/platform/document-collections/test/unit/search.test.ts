@@ -17,6 +17,7 @@ import {
   likeContains,
   localizeLine,
   positiveTerms,
+  rankingPrefix,
   rankWorkingBodies,
   searchDocuments,
   validateQuery,
@@ -203,7 +204,10 @@ test('metadata statement escapes, covers path title and labels, and orders by pa
 });
 
 test('working-body bounds and chunk rows', () => {
-  assert.deepEqual(workingChunkRows([{ id: 'a', text: '' }]), { rows: [] });
+  assert.deepEqual(workingChunkRows([{ id: 'a', text: '' }]), {
+    rows: [],
+    chunks: new Map([['a', []]]),
+  });
   const ok = workingChunkRows([{ id: 'a', text: 'x'.repeat(5000) }]);
   assert.ok('rows' in ok && ok.rows.length === 2 && ok.rows[1]?.ord === 1);
   assert.deepEqual(
@@ -727,4 +731,51 @@ test('searchDocuments retries its whole transaction, authorize included, once on
     /Failed query/,
   );
   assert.equal(transactions, 2);
+});
+
+test('rankingPrefix: path-ordered prefix within 500 bodies and 64 MiB, judged before decoding', () => {
+  const MiB = 1024 * 1024;
+  const of = (sizes: number[]) =>
+    sizes.map((byteLength, i) => ({ id: `d${i}`, byteLength }));
+  assert.deepEqual(rankingPrefix([]), { prefix: [], incomplete: false });
+  const fits = rankingPrefix(of([32 * MiB, 32 * MiB]));
+  assert.equal(fits.prefix.length, 2);
+  assert.equal(fits.incomplete, false);
+  // The body that would cross 64 MiB, and everything after it, is excluded.
+  const cut = rankingPrefix(of([40 * MiB, 30 * MiB, 1]));
+  assert.deepEqual(
+    cut.prefix.map((c) => c.id),
+    ['d0'],
+  );
+  assert.equal(cut.incomplete, true);
+  // A duplicate digest is still one more body each time it occurs.
+  const counted = rankingPrefix(
+    Array.from({ length: MAX_WORKING_BODIES + 1 }, () => ({
+      digest: 'same',
+      byteLength: 1,
+    })),
+  );
+  assert.equal(counted.prefix.length, MAX_WORKING_BODIES);
+  assert.equal(counted.incomplete, true);
+  const exact = rankingPrefix(of(Array(MAX_WORKING_BODIES).fill(1)));
+  assert.equal(exact.incomplete, false);
+});
+
+test('rankWorkingBodies localizes the line in a non-first best chunk (CRLF, astral, Unicode)', async () => {
+  const text = `${'🚀 é line\r\n'.repeat(1000)}a dragon here\r\nend`;
+  const chunks = workingChunkRows([{ id: 'w', text }]);
+  assert.ok('chunks' in chunks);
+  const best = chunks.chunks.get('w')!.findIndex((c) => c.includes('dragon'));
+  assert.ok(best >= 1, 'the term is past the first chunk');
+  const tx = {
+    execute: async () => ({
+      rows: [{ id: 'w', score: '0.5', best_chunk: best }],
+    }),
+  } as unknown as Tx;
+  const ranked = await rankWorkingBodies(tx, [{ id: 'w', text }], 'Dragon');
+  assert.ok(ranked.kind === 'ok');
+  assert.deepEqual(ranked.ranked, [{ id: 'w', score: 0.5, line: 1001 }]);
+  const none = await rankWorkingBodies(tx, [{ id: 'w', text }], 'castle');
+  assert.ok(none.kind === 'ok');
+  assert.equal(none.ranked[0]?.line, null);
 });

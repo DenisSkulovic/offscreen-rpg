@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
+import { Client } from 'pg';
 import type { Db } from '@offscreen/db';
 import {
   applyBatch,
-  chunkBounds,
   commitManagedEdition,
   createCollection,
   createManagedCollection,
@@ -18,11 +18,16 @@ import {
   listDocuments,
   prepareManagedEdition,
   readDocument,
+  readEditionChanges,
+  readVersionMetadata,
   requireAdoptableEdition,
   revokeGrant,
   setGrantRole,
   type EditResult,
 } from '../../src/index.js';
+import { chunkBounds } from '../../src/bodies.js';
+import { canonicalDigest } from '../../src/operations.js';
+import { prepareBatch } from '../../src/documents/changes.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 
 let fx: CollectionsFixture;
@@ -67,9 +72,12 @@ async function batch(
   extra: { baseEdition?: number; actor?: { userId: string } } = {},
 ) {
   const { actor, ...rest } = extra;
+  // The base is the head as the owner sees it, unless the case names one.
+  const head = await getCurrentEdition(db, alice, collectionId);
   return applyBatch(db, actor ?? alice, {
     collectionId,
     operationId: op(),
+    baseEdition: head.kind === 'ok' ? head.edition : 0,
     changes,
     ...rest,
   });
@@ -444,6 +452,7 @@ test('Q1 a replayed operation resolves to the stored edition (lost COMMIT) and a
   const input = {
     collectionId: id,
     operationId,
+    baseEdition: 0,
     changes: [create('r.md', 'replay')],
   };
   const first = committed(await applyBatch(db, alice, input));
@@ -463,6 +472,136 @@ test('Q1 a replayed operation resolves to the stored edition (lost COMMIT) and a
       sql`select count(*) n from collection_edition where collection_id = ${id}`,
     ),
     2,
+  );
+});
+
+test('Q1 exact base: a fresh baseless batch is refused without effects; a committed one still replays', async () => {
+  const id = await newCollection();
+  const [a, b] = committed(
+    await batch(id, [create('a.md', 'a0'), create('b.md', 'b0')]),
+  ).changed;
+  const effects = async () => ({
+    editions: await count(
+      sql`select count(*) n from collection_edition where collection_id = ${id}`,
+    ),
+    receipts: await count(
+      sql`select count(*) n from collection_operation where collection_id = ${id}`,
+    ),
+    versions: await count(
+      sql`select count(*) n from collection_document_version where collection_id = ${id}`,
+    ),
+    contents: await count(
+      sql`select count(*) n from collection_content where collection_id = ${id}`,
+    ),
+  });
+  const before = await effects();
+  const update = (doc: typeof a, body: string) => ({
+    kind: 'update',
+    documentId: doc!.documentId,
+    expectedVersionId: doc!.versionId,
+    body,
+  });
+  const baseless = (changes: unknown[], extra: object = {}) =>
+    applyBatch(db, alice, {
+      collectionId: id,
+      operationId: op(),
+      changes,
+      ...extra,
+    });
+  const refused = (result: EditResult) =>
+    assert.equal(result.kind, 'invalid-input', JSON.stringify(result));
+
+  // A multi-document batch, a create, a restore and an edition title have no version CAS.
+  refused(await baseless([update(a, 'a1'), update(b, 'b1')]));
+  refused(await baseless([create('c.md', 'c0')]));
+  refused(await baseless([update(a, 'a1')], { title: 'Renamed' }));
+  assert.deepEqual(await effects(), before, 'a refusal leaves no effect');
+
+  // A valid exact base commits; a stale one conflicts.
+  const both = committed(
+    await batch(id, [update(a, 'a1'), update(b, 'b1')], { baseEdition: 1 }),
+  );
+  assert.deepEqual(
+    await batch(id, [create('d.md', 'd0')], { baseEdition: 1 }),
+    { kind: 'conflict', reason: 'base-edition' },
+  );
+  const [a1, b1] = [
+    both.changed.find((c) => c.documentId === a!.documentId),
+    both.changed.find((c) => c.documentId === b!.documentId),
+  ];
+
+  // A single existing-document edit needs no base: update, rename and remove are independent.
+  const a2 = committed(await baseless([update(a1, 'a2')])).changed[0];
+  committed(
+    await baseless([
+      {
+        kind: 'rename',
+        documentId: b1!.documentId,
+        expectedVersionId: b1!.versionId,
+        path: 'b2.md',
+      },
+    ]),
+  );
+  const removed = committed(
+    await baseless([
+      {
+        kind: 'remove',
+        documentId: a!.documentId,
+        expectedVersionId: a2!.versionId,
+      },
+    ]),
+  );
+  refused(await baseless([{ kind: 'restore', documentId: a!.documentId }]));
+  committed(
+    await batch(id, [{ kind: 'restore', documentId: a!.documentId }], {
+      baseEdition: removed.edition,
+    }),
+  );
+
+  // A baseless batch committed before the rule (receipt digest without a base) replays exactly.
+  const legacyOp = op();
+  const legacy = {
+    collectionId: id,
+    operationId: legacyOp,
+    changes: [create('legacy-1.md', 'l1'), create('legacy-2.md', 'l2')],
+  };
+  const head = await getCurrentEdition(db, alice, id);
+  assert.ok(head.kind === 'ok');
+  const original = committed(
+    await applyBatch(db, alice, { ...legacy, baseEdition: head.edition }),
+  );
+  const prepared = prepareBatch(legacy);
+  assert.ok(prepared.kind === 'ok');
+  const admin = new Client({ connectionString: fx.superUrl });
+  await admin.connect();
+  try {
+    await admin.query(
+      'update collection_operation set digest = $1 where collection_id = $2 and operation_id = $3',
+      [
+        canonicalDigest('edit-batch', alice, prepared.batch.digestInput),
+        id,
+        legacyOp,
+      ],
+    );
+  } finally {
+    await admin.end();
+  }
+  const editions = await effects();
+  const replayed = committed(await applyBatch(db, alice, legacy));
+  assert.equal(replayed.replayed, true);
+  assert.equal(replayed.edition, original.edition);
+  assert.deepEqual(replayed.changed, original.changed);
+  assert.deepEqual(
+    await applyBatch(db, alice, {
+      ...legacy,
+      changes: [create('legacy-1.md', 'other')],
+    }),
+    { kind: 'operation-conflict' },
+  );
+  assert.deepEqual(
+    await effects(),
+    editions,
+    'replay and conflict add nothing',
   );
 });
 
@@ -1016,4 +1155,284 @@ test('chunk storage: the extension and the GIN indexes exist', async () => {
     ),
     2,
   );
+});
+
+test('Q2 edition changes: added, removed, changed and moved in document order, bounded and continued', async () => {
+  const id = await newCollection();
+  const made = committed(
+    await batch(id, [
+      create('a.md', 'a0'),
+      create('b.md', 'b0'),
+      create('c.md', 'c0'),
+    ]),
+  ).changed;
+  const v = (path: string) => made.find((c) => c.path === path)!;
+  const next = committed(
+    await batch(id, [
+      {
+        kind: 'update',
+        documentId: v('a.md').documentId,
+        expectedVersionId: v('a.md').versionId,
+        body: 'a1',
+      },
+      {
+        kind: 'rename',
+        documentId: v('b.md').documentId,
+        expectedVersionId: v('b.md').versionId,
+        path: 'moved/b.md',
+      },
+      {
+        kind: 'remove',
+        documentId: v('c.md').documentId,
+        expectedVersionId: v('c.md').versionId,
+      },
+      create('d.md', 'd0'),
+    ]),
+  );
+  const after = (path: string) => next.changed.find((c) => c.path === path)!;
+  const d = after('d.md');
+  const expected = [
+    {
+      documentId: v('a.md').documentId,
+      before: { versionId: v('a.md').versionId, path: 'a.md' },
+      after: { versionId: after('a.md').versionId, path: 'a.md' },
+    },
+    {
+      documentId: v('b.md').documentId,
+      before: { versionId: v('b.md').versionId, path: 'b.md' },
+      after: { versionId: after('moved/b.md').versionId, path: 'moved/b.md' },
+    },
+    {
+      documentId: v('c.md').documentId,
+      before: { versionId: v('c.md').versionId, path: 'c.md' },
+      after: null,
+    },
+    {
+      documentId: d.documentId,
+      before: null,
+      after: { versionId: d.versionId, path: 'd.md' },
+    },
+  ].sort((x, y) => (x.documentId < y.documentId ? -1 : 1));
+  const at = (
+    edition: number,
+    page: { afterDocumentId?: string; limit: number },
+  ) =>
+    db.transaction((tx) =>
+      readEditionChanges(tx, { collectionId: id, edition }, page),
+    );
+
+  assert.deepEqual(await at(next.edition, { limit: 100 }), {
+    kind: 'ok',
+    changes: expected,
+  });
+  // The first edition lists its creates only; a later edition never leaks into it.
+  const first = await at(1, { limit: 100 });
+  assert.ok(first.kind === 'ok');
+  assert.ok(
+    first.changes.every((c) => c.before === null) && first.changes.length === 3,
+  );
+
+  // Bounded pages continue by document id without duplicates or gaps.
+  const one = await at(next.edition, { limit: 3 });
+  assert.ok(one.kind === 'ok');
+  assert.deepEqual(one.changes, expected.slice(0, 3));
+  const two = await at(next.edition, {
+    afterDocumentId: one.changes[2]!.documentId,
+    limit: 3,
+  });
+  assert.deepEqual(two, { kind: 'ok', changes: expected.slice(3) });
+
+  // Missing editions, and editions of another collection, are not available.
+  assert.deepEqual(
+    await at(next.edition + 1, { limit: 10 }),
+    NOT_AVAILABLE_RESULT,
+  );
+  assert.deepEqual(await at(0, { limit: 10 }), NOT_AVAILABLE_RESULT);
+  const other = await newCollection();
+  assert.deepEqual(
+    await db.transaction((tx) =>
+      readEditionChanges(
+        tx,
+        { collectionId: other, edition: next.edition },
+        { limit: 10 },
+      ),
+    ),
+    NOT_AVAILABLE_RESULT,
+  );
+
+  // An empty managed checkpoint is an edition with no changes.
+  const manager = { scopeId: 'changes-scope', actorId: 'play' };
+  const managed = await db.transaction((tx) =>
+    createManagedCollection(tx, manager, {
+      operationId: op(),
+      title: 'Managed',
+    }),
+  );
+  assert.ok(managed.kind === 'created');
+  const empty = prepareManagedEdition(manager, {
+    collectionId: managed.collectionId,
+    operationId: op(),
+    baseEdition: 0,
+    changes: [],
+  });
+  assert.ok(empty.kind === 'ok');
+  committed(
+    await db.transaction((tx) =>
+      commitManagedEdition(tx, manager, empty.prepared),
+    ),
+  );
+  assert.deepEqual(
+    await db.transaction((tx) =>
+      readEditionChanges(
+        tx,
+        { collectionId: managed.collectionId, edition: 1 },
+        { limit: 10 },
+      ),
+    ),
+    { kind: 'ok', changes: [] },
+  );
+});
+
+test('Q2 version metadata: only exact document versions live at that edition of that collection', async () => {
+  const id = await newCollection();
+  const [a, b] = committed(
+    await batch(id, [
+      { ...create('a.md', 'a0'), title: 'Alpha', labels: ['lore'] },
+      { ...create('b.md', 'b0'), title: 'Bravo' },
+    ]),
+  ).changed;
+  const [a1] = committed(
+    await batch(id, [
+      {
+        kind: 'update',
+        documentId: a!.documentId,
+        expectedVersionId: a!.versionId,
+        title: 'Alpha two',
+      },
+    ]),
+  ).changed;
+  const other = await newCollection();
+  const [foreign] = committed(
+    await batch(other, [create('x.md', 'x')]),
+  ).changed;
+  const pair = (
+    doc: { documentId: string },
+    version: { versionId: string },
+  ) => ({
+    documentId: doc.documentId,
+    versionId: version.versionId,
+  });
+  const lookup = (
+    edition: number,
+    pairs: { documentId: string; versionId: string }[],
+  ) =>
+    db.transaction((tx) =>
+      readVersionMetadata(tx, { collectionId: id, edition }, pairs),
+    );
+
+  // Exact pairs resolve; the version of another edition, another collection, another
+  // document or no version at all does not, and discloses nothing.
+  assert.deepEqual(
+    await lookup(1, [
+      pair(a!, a!),
+      pair(a!, a1!),
+      pair(foreign!, foreign!),
+      pair(b!, a!),
+      { documentId: a!.documentId, versionId: randomUUID() },
+    ]),
+    new Map([
+      [
+        a!.documentId,
+        { versionId: a!.versionId, title: 'Alpha', labels: ['lore'] },
+      ],
+    ]),
+  );
+  // A valid and an invalid pair sharing one version id: only the valid pair resolves.
+  assert.deepEqual(
+    await lookup(1, [pair(b!, a!), pair(a!, a!)]),
+    new Map([
+      [
+        a!.documentId,
+        { versionId: a!.versionId, title: 'Alpha', labels: ['lore'] },
+      ],
+    ]),
+  );
+  assert.deepEqual(await lookup(1, [pair(b!, a!)]), new Map());
+  assert.deepEqual(
+    await lookup(2, [pair(a!, a!), pair(a!, a1!), pair(b!, b!)]),
+    new Map([
+      [
+        a!.documentId,
+        { versionId: a1!.versionId, title: 'Alpha two', labels: ['lore'] },
+      ],
+      [b!.documentId, { versionId: b!.versionId, title: 'Bravo', labels: [] }],
+    ]),
+  );
+  assert.deepEqual(await lookup(2, []), new Map());
+});
+
+test('Q1 a title change with unchanged documents commits an edition; the same title is a no-op', async () => {
+  const id = await newCollection();
+  const [a] = committed(await batch(id, [create('a.md', 'a0')])).changed;
+  const head = async () => {
+    const current = await getCurrentEdition(db, alice, id);
+    assert.ok(current.kind === 'ok');
+    return current.edition;
+  };
+  const rows = async () => ({
+    versions: await count(
+      sql`select count(*) n from collection_document_version where collection_id = ${id}`,
+    ),
+    contents: await count(
+      sql`select count(*) n from collection_content where collection_id = ${id}`,
+    ),
+  });
+  const sameBody = {
+    kind: 'update',
+    documentId: a!.documentId,
+    expectedVersionId: a!.versionId,
+    body: 'a0',
+  };
+  const before = await rows();
+  const base = await head();
+  const retitle = {
+    collectionId: id,
+    operationId: op(),
+    baseEdition: base,
+    title: 'Renamed',
+    changes: [sameBody],
+  };
+  const first = committed(await applyBatch(db, alice, retitle));
+  assert.equal(first.edition, base + 1);
+  assert.deepEqual(first.changed, []);
+  assert.deepEqual(await rows(), before, 'no document version or content row');
+  const [edition] = (
+    await db.execute<{ title: string }>(
+      sql`select title from collection_edition where collection_id = ${id} and edition = ${first.edition}`,
+    )
+  ).rows;
+  assert.equal(edition?.title, 'Renamed');
+  // Replay returns the original outcome.
+  assert.deepEqual(await applyBatch(db, alice, retitle), {
+    ...first,
+    replayed: true,
+  });
+  // The same title again is a no-op, and a stale base conflicts.
+  assert.deepEqual(
+    await applyBatch(db, alice, {
+      ...retitle,
+      operationId: op(),
+      baseEdition: first.edition,
+    }),
+    { kind: 'no-op', replayed: false },
+  );
+  assert.deepEqual(
+    await applyBatch(db, alice, {
+      ...retitle,
+      operationId: op(),
+      title: 'Again',
+    }),
+    { kind: 'conflict', reason: 'base-edition' },
+  );
+  assert.equal(await head(), first.edition);
 });

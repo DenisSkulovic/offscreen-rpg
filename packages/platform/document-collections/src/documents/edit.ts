@@ -206,8 +206,18 @@ export async function commitEdit(
       return RETIRED;
     }
   }
+  // Only a single existing-document edit may omit the base (LIB E1 §4). Checked after the
+  // receipt, so a baseless batch committed before this rule still replays.
+  if (batch.baseEdition === undefined && !isSingleDocumentEdit(batch)) {
+    return {
+      kind: 'invalid-input',
+      issues: [
+        'baseEdition: required unless the batch edits one existing document',
+      ],
+    };
+  }
 
-  // 4. CAS: the base edition (batches) and each document's expected version.
+  // 4. CAS: the base edition and each document's expected version.
   const [head] = await tx
     .select({ edition: max(collectionEdition.edition) })
     .from(collectionEdition)
@@ -222,12 +232,16 @@ export async function commitEdit(
     return plan;
   }
 
-  // 5. Same-content edits are a no-op: no version, but a receipt. A managed batch with no
-  //    changes at all is an intentional empty checkpoint and does advance the edition.
+  // 5. Same-content edits under the same title are a no-op: no version, but a receipt. A
+  //    managed batch with no changes at all is an intentional empty checkpoint and does
+  //    advance the edition.
+  const headTitle = await readEditionTitle(tx, collectionId, headEdition);
+  const title = batch.title ?? headTitle;
   if (
     batch.changes.length > 0 &&
     plan.closes.length === 0 &&
-    plan.opens.length === 0
+    plan.opens.length === 0 &&
+    title === headTitle
   ) {
     await insertReceipt(tx, {
       collectionId,
@@ -266,8 +280,6 @@ export async function commitEdit(
 
   // 8. Receipt, edition, close the old intervals, then open the new ones.
   const edition = headEdition + 1;
-  const title =
-    batch.title ?? (await readEditionTitle(tx, collectionId, headEdition));
   await insertReceipt(tx, {
     collectionId,
     operationId,
@@ -314,6 +326,20 @@ export async function commitEdit(
     ...new Set(plan.closes.map((v) => v.bodySha256)),
   ]);
   return readCommitted(tx, collectionId, edition, false);
+}
+
+/**
+ * One update, rename or remove of an existing document and no edition title: the only batch
+ * whose expected version is its whole precondition. A create, a restore or a title has no
+ * version to compare, so it names the base edition.
+ */
+function isSingleDocumentEdit(batch: PreparedBatch): boolean {
+  const [change, ...rest] = batch.changes;
+  return (
+    rest.length === 0 &&
+    batch.title === undefined &&
+    (change?.kind === 'update' || change?.kind === 'remove')
+  );
 }
 
 async function loadOpenVersions(

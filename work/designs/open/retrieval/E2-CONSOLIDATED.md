@@ -28,7 +28,7 @@
 | --- | --- | --- |
 | List and browse | Mastra `list_files` over the LIB edition and working providers | workspace-reuse E1 |
 | Exact range read | Mastra `read_file` (offset and limit) over the provider at an exact edition or working revision | E1: 2.6 MB document range-read |
-| **Literal and regex search** | **Mastra `grep`, delegating to the provider's native `WorkspaceFilesystem.grep()`.** The provider implements `grep` in PostgreSQL: `pg_trgm` GIN on `collection_search_text.text` narrows candidate bodies in indexed editions (other historical editions decode their candidates on demand, STOR-INV-1), then lines are extracted in the application with Mastra's `maxCountPerFile`, `maxTotalMatches` and `contextLines` bounds. | Upstream source: the grep tool calls `filesystem.grep` when present. Trigram regex acceleration is native PostgreSQL. |
+| **Literal and regex search** | **One Offscreen `grep` tool over the direct structured route, `grepEdition`; Mastra's `grep` tool is not bound.** In PostgreSQL, `pg_trgm` GIN on `collection_search_text.text` narrows candidate bodies in indexed editions (other historical editions decode their candidates on demand, STOR-INV-1); lines are extracted in one bounded worker per operation with per-file and total match limits and context lines. The result is structured and says `incomplete` when a bound stopped it. Mastra's `WorkspaceFilesystem.grep()` interface (at the pin) returns only matches, with no channel for an incomplete result, and Mastra's tool catches any provider error and falls back to its own host-side walk with a 60 s budget, so a provider `grep` cannot keep the incomplete-result contract and the edition filesystem has none. | RET-Q1 native comparison of the direct route with Mastra's local grep. Trigram regex acceleration is native PostgreSQL. |
 | **Keyword (ranked lexical) search** | One Offscreen tool, `search_documents` (`simple` tsvector GIN, `ts_rank`). Results give document id, path, version and line. | RET 46/46 native (E1-NATIVE-RESULTS) |
 | Metadata search | Same tool, `mode: 'metadata'` (path, title, labels) | RET E1 |
 | History | One Offscreen tool, `document_history(path)`: versions of the server `document_id` at authorized editions. A historical read mounts that edition read-only, or reads it by version. | LIB intervals |
@@ -36,7 +36,7 @@
 | Search projection | **Selected ([STOR-INV-1](../library/STORAGE-INVESTIGATION.md) P-1, owner-ratified 2026-12-06).** Eager chunked tsvector rows and a trigram index on the **indexed text** only: digests of open versions and of adopted editions; an adoption with more than 64 MiB or 500 bodies of unindexed text is recorded `on-demand` (OD-W10-1, owner-approved 2026-12-06). Other historical editions are searched on demand by decoding, within the existing 64 MiB scan bounds, the selected 5 s aggregate grep deadline and the 10 s ranked-search budget, with the explicit `incomplete` result beyond them. Replaces the constructed per-body index, which measured 2.8–4.8× the logical bytes. Construction: implemented at source scope by WVW-10 on `implementation/domain-wave-v` (2026-12-06). | Production search systems index current or head content (GitHub code search, Zoekt, CirrusSearch). |
 | Overlay masking | SQL: working-set rows `UNION` base-edition intervals `WHERE NOT EXISTS` a working row for the same `document_id` (including tombstones) | Ordinary query |
 
-**Placement:** `@offscreen/document-collections/src/search/`. That covers the queries, the provider `grep` implementation and the two tool bindings. **No retrieval package.**
+**Placement:** `@offscreen/document-collections/src/search/`: the queries and the grep route. Story Play binds the tools. **No retrieval package.**
 
 ## 2a. Historical memory facade replaced (owner decision 2026-12-05; [product](../../../../docs/product/storyteller/memory-and-continuity.md#selected-retrieval-routes))
 
@@ -62,7 +62,7 @@ The recovered UTF-16 range contract (RF:102) is kept **only where a consumer nee
 
 ## 4. Removed proposed machinery
 
-- **Separate RET tool set:** `list_documents` and `read_document` are replaced by Mastra `list_files` and `read_file`. Literal mode moves into Mastra `grep`.
+- **Separate RET tool set:** `list_documents` and `read_document` are replaced by Mastra `list_files` and `read_file`. Literal mode is the one `grep` tool.
 - **Per-version index rows:** replaced by one per body.
 - **Any retrieval package.**
 
@@ -70,7 +70,7 @@ The recovered UTF-16 range contract (RF:102) is kept **only where a consumer nee
 
 | ID | Item |
 | --- | --- |
-| RET-E2-D1 | **Selected:** ordinary `path:line:column` as the writer-facing locator. **Coordinate convention**, as in Mastra at the pin:<ul><li>`line` is 1-based.</li><li>`column` is 1-based and counted in **UTF-16 code units** (JS string index + 1). The provider `grep()` returns a 0-based UTF-16 `column`.</li><li>`read_file` offset and limit count **lines**.</li><li>None of these are UTF-8 byte offsets.</li></ul>The PostgreSQL provider must convert database character positions to UTF-16 (astral characters count as 2). The server keeps the exact `document_id` and version. UTF-16 ranges for byte-exact citation consumers stay server-side. Lexical search is the current baseline; semantic, conceptual and hybrid retrieval stay at their future horizon. |
-| RET-E2-Q1 | Provider `grep` on PostgreSQL: regex correctness and **identical line and UTF-16 column** vs Mastra's local grep on the same corpus, including astral characters; bounds; overlay masking; authorization before counts; p95 at 5k documents. NOT RUN. |
+| RET-E2-D1 | **Selected:** ordinary `path:line:column` as the writer-facing locator. **Coordinate convention**, as in Mastra at the pin:<ul><li>`line` is 1-based.</li><li>`column` is 1-based and counted in **UTF-16 code units** (JS string index + 1). `grepEdition` returns a 0-based UTF-16 `column`.</li><li>`read_file` offset and limit count **lines**.</li><li>None of these are UTF-8 byte offsets.</li></ul>Grep must report positions in UTF-16 (astral characters count as 2). The server keeps the exact `document_id` and version. UTF-16 ranges for byte-exact citation consumers stay server-side. Lexical search is the current baseline; semantic, conceptual and hybrid retrieval stay at their future horizon. |
+| RET-E2-Q1 | `grepEdition` on PostgreSQL: regex correctness and **identical line and UTF-16 column** vs Mastra's local grep on the same corpus, including astral characters; bounds; overlay masking; authorization before counts; p95 at 5k documents. NOT RUN. |
 | RET-E2-Q2 | Trigram index size and write cost on large bodies (2.6 MB) |
 | RET-E2-Q3 | Re-run the existing 46/46 lexical suite against the per-body projection |

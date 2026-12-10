@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -19,6 +18,7 @@ from runtime import (
     KubeProbeState,
     RuntimeConfig,
     default_command_runner,
+    run_bounded_command,
     verify_kubeconfig_identity,
 )
 
@@ -1001,38 +1001,8 @@ def default_cgroup_stdin_runner(
     timeout_s: float,
     stdin_text: str,
 ) -> CommandOutcome:
-    try:
-        completed = subprocess.run(
-            [command, *args],
-            input=stdin_text,
-            capture_output=True,
-            text=True,
-            timeout=timeout_s,
-            check=False,
-        )
-    except subprocess.TimeoutExpired as exc:
-        stdout_text = (exc.stdout or b"").decode("utf-8", errors="replace")
-        stderr_text = (exc.stderr or b"").decode("utf-8", errors="replace")
-        return CommandOutcome(
-            ok=False,
-            status=None,
-            stdout=stdout_text,
-            stderr=stderr_text,
-            timed_out=True,
-        )
-    except FileNotFoundError:
-        return CommandOutcome(
-            ok=False,
-            status=None,
-            stdout="",
-            stderr="",
-            missing=True,
-        )
-    return CommandOutcome(
-        ok=completed.returncode == 0,
-        status=completed.returncode,
-        stdout=completed.stdout or "",
-        stderr=completed.stderr or "",
+    return run_bounded_command(
+        [command, *args], timeout_s=timeout_s, stdin_bytes=stdin_text.encode("utf-8")
     )
 
 
@@ -1058,9 +1028,11 @@ def fetch_cgroup_probe(
         return None, CgroupAccessState.UNREADABLE, "docker CLI missing"
     if outcome.timed_out:
         return None, CgroupAccessState.TIMEOUT, "cgroup probe timed out"
+    if outcome.output_truncated:
+        return None, CgroupAccessState.UNREADABLE, "cgroup probe output exceeded limit"
     if "permission denied" in (outcome.stderr or "").lower():
         return None, CgroupAccessState.DENIED, "cgroup probe denied"
-    if not outcome.stdout and not outcome.ok:
+    if not outcome.ok:
         return None, CgroupAccessState.UNREADABLE, "cgroup probe unreadable"
     return outcome.stdout, CgroupAccessState.OK, ""
 

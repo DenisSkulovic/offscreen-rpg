@@ -84,7 +84,7 @@ The two views have **separate path namespaces**: path uniqueness is per area, an
 | Rename | `move_file A→B` on base document D inserts `(W, B, D, base V1, same body)`. Base path A disappears because D now has a row. |
 | Reused path | A new file later written at A gets a new `document_id`. |
 | Path uniqueness | Enforced over the effective view at write and move. A collision with an unmasked base path is a `FileExistsError` (recoverable). |
-| One query | `read_file`, `stat`, `list_files`, provider `grep`, `search_documents`, `list_changes` and `captureSelected` all use the same SQL function `effective_documents(W)`. |
+| One query | `read_file`, `stat`, `list_files`, `grep`, `search_documents`, `list_changes` and `captureSelected` all use the same SQL function `effective_documents(W)`. |
 
 **Fencing.** Every write transaction calls the consumer-supplied `fence(tx)` first: the live attempt, its epoch and the exact Run (FND E1-MULTISTEP §2.1). This guard pattern was **attempted in the specimen but not qualified** (recovery-discriminators S2 inconclusive).
 
