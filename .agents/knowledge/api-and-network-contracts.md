@@ -2,7 +2,7 @@
 
 **For:** API architect, backend/frontend engineer, network/platform specialist, reviewer and test strategist. **Trigger:** designing or changing a client/server interface, pagination, caching, long-running operations, streaming, third-party integrations, proxies, API compatibility or transport behavior. This is **coding-agent expertise**, not a new Offscreen RPG API specification.
 
-**Route:** [what is the contract](#1-begin-with-the-observable-promise) · [interface styles](#2-choose-rest-rpc-graphql-or-events-by-what-the-client-needs) · [HTTP semantics](#3-method-status-identity-and-retry-semantics) · [data compatibility](#4-serialization-validation-pagination-and-evolution) · [transport/proxy](#5-networks-proxies-and-caches-are-part-of-the-system) · [sync/async/streaming](#6-communication-and-delivery-shapes) · [verification](#7-professional-design-receipt-and-contract-proof).
+**Route:** [what is the contract](#1-begin-with-the-observable-promise) · [interface styles](#2-choose-rest-rpc-graphql-or-events-by-what-the-client-needs) · [HTTP semantics](#3-method-status-identity-and-retry-semantics) · [data compatibility](#4-serialization-validation-pagination-and-evolution) · [transport/proxy](#5-networks-proxies-and-caches-are-part-of-the-system) · [sync/async/streaming](#6-communication-and-delivery-shapes) · [verification](#7-design-checklist-and-contract-proof).
 
 ## The central model
 
@@ -133,7 +133,7 @@ A user-visible request may travel through browser, DNS, TLS, CDN, reverse proxy,
 
 `Cache-Control`, `ETag`, `Vary` and personalized response semantics determine when a cached response can be used. The correct policy depends on whether the representation is public/static, authenticated/user-specific, immutable revision or current mutable view.
 
-A cache key is a declaration of **which responses may be treated as equal**. If two principals are not authorized to see the same value, don't make them share an improperly keyed public cache. See [security manual](security-and-trust.md) and [durable operations caching](durable-operations.md) for the authorization/invalidation dimensions.
+A cache key is a declaration of **which responses may be treated as equal**. If two principals are not authorized to see the same value, don't make them share an improperly keyed public cache. See [security and trust](security-and-trust.md) and [durable operations caching](durable-operations.md) for the authorization/invalidation dimensions.
 
 **Deep study:** [proxies/load balancers/CDNs](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS230-computer-networks/CS230-L09-proxies-load-balancers-and-cdns.md), [HTTP protocol](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS230-computer-networks/CS230-L03-http-the-protocol-that-runs-the-web.md).
 
@@ -159,7 +159,7 @@ A finite timeout limits how long the caller waits. It does not declare the busin
 
 Bound per-request size, fan-out, concurrency, queue depth and expensive work by meaningful tenant/account scope. Request rate is not the same as concurrent occupancy or cumulative resource cost. A streaming endpoint needs slow-consumer policy; a background queue needs backlog/retention and cancellation policy.
 
-## 7. Professional design receipt and contract proof
+## 7. Design checklist and contract proof
 
 A strong API-design proposal names:
 
@@ -178,4 +178,4 @@ A strong API-design proposal names:
 
 **Primary reference:** [HTTP RFC 9110](https://www.rfc-editor.org/rfc/rfc9110), [MDN HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP). **Deep study:** [Frontend–backend contract](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE310-web-apis-and-security/SE310-L01-the-frontend-backend-contract.md), [third-party integrations](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE325-backends-in-the-wild/SE325-L05-surviving-third-party-integrations.md).
 
-**Scope:** This manual enriches design judgment. It does not authorize application code changes, new endpoints, traffic tests or live provider calls.
+**Scope:** This guide enriches design judgment. It does not authorize application code changes, new endpoints, traffic tests or live provider calls.

@@ -142,14 +142,14 @@ Work management organizes effort; it is not the engineering method. We use the o
 
 **Issue types** say what kind of outcome is expected, not how it is done.
 
-| Type          | Outcome                                                                                                                           |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Feature       | New or changed required behavior, built to an updated baseline                                                                    |
-| Fix           | Corrective maintenance: restore conformance to an unchanged requirement                                                           |
-| Improvement   | Adaptive, perfective or preventive maintenance: simplification, refactoring, upgrades                                             |
-| Documentation | A change to a maintained specification or standard, with no executable edit                                                       |
-| Spike         | A time-boxed investigation that answers a question; the output is knowledge, not code                                             |
-| Operation     | A bounded action with no intended lasting diff: run a qualification, apply a migration to a named database, execute an experiment |
+| Type          | Outcome                                                                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Feature       | New or changed required behavior, built to an updated baseline                                                                               |
+| Fix           | Corrective maintenance: restore conformance to an unchanged requirement                                                                      |
+| Improvement   | Adaptive, perfective or preventive maintenance: simplification, refactoring, upgrades                                                        |
+| Documentation | A change to a maintained specification or standard, with no executable edit                                                                  |
+| Spike         | A time-boxed investigation that answers a question; the output is knowledge, not code                                                        |
+| Operation     | A bounded action with no intended lasting diff: run a qualification test suite, apply a migration to a named database, execute an experiment |
 
 Classify by outcome, not by verb. "Test the Storyteller" may be a feature (add a maintained test), an operation (run an existing suite as a tracked action) or a spike (find a cause). An operation that reveals a needed repair produces a new issue; it does not quietly become one.
 
@@ -179,16 +179,16 @@ Classify by outcome, not by verb. "Test the Storyteller" may be a feature (add a
 
 Roles are responsibilities, not people, clients or models. One agent may hold several; the owner holds several.
 
-| Role                    | Owns                                                                                                                                                                                                                                                           |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Owner**               | What the system must accomplish: product requirements and intended capabilities, material architecture, guarantees, external and persisted contracts, priorities, spending, permissions and these standards. Approves baselines, selects work, accepts results |
-| **Designer**            | Exploring requirements and design for significant work; proposing the baseline                                                                                                                                                                                 |
-| **Tech lead (planner)** | The simplest sufficient mechanism: source investigation, work breakdown, dependencies and the verification plan                                                                                                                                                |
-| **Developer**           | The quality of the implementation: building it, simplifying inside the approved outcome, focused tests                                                                                                                                                         |
-| **Coordinator**         | Carrying a selected issue or epic through its subtasks, integration and closure                                                                                                                                                                                |
-| **Reviewer**            | An independent verdict on a design, plan or built result they did not author                                                                                                                                                                                   |
-| **Test lead**           | Heavy verification and acceptance runs on an exact revision                                                                                                                                                                                                    |
-| **Integrator**          | Serialized merges to shared branches and edits to shared records                                                                                                                                                                                               |
+| Role            | Owns                                                                                                                                                                                                                                                           |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Owner**       | What the system must accomplish: product requirements and intended capabilities, material architecture, guarantees, external and persisted contracts, priorities, spending, permissions and these standards. Approves baselines, selects work, accepts results |
+| **Designer**    | Exploring requirements and design for significant work; proposing the baseline                                                                                                                                                                                 |
+| **Tech lead**   | The simplest sufficient mechanism: source investigation, work breakdown, dependencies and the verification plan                                                                                                                                                |
+| **Developer**   | The quality of the implementation: building it, simplifying inside the approved outcome, focused tests                                                                                                                                                         |
+| **Coordinator** | Carrying a selected issue or epic through its subtasks, integration and closure                                                                                                                                                                                |
+| **Reviewer**    | An independent verdict on a design, plan or built result they did not author                                                                                                                                                                                   |
+| **Test lead**   | Heavy verification and acceptance runs on an exact revision                                                                                                                                                                                                    |
+| **Integrator**  | Serialized merges to shared branches and edits to shared records                                                                                                                                                                                               |
 
 [Decision rights](.agents/rules/decision-rights.md) owns the detail: what may be simplified without approval, what needs the owner, and which operations need explicit permission.
 
@@ -231,38 +231,36 @@ Roles are responsibilities, not people, clients or models. One agent may hold se
 
 ## Glossary
 
-Older records (archived work, ledgers, session logs, branch and file names) use earlier names. The right-hand column maps them.
-
-| Term                        | Meaning                                                                                     | Earlier name in older records                          |
-| --------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| ADR                         | Architecture decision record: one selected trade-off with rationale and consequences        | Decision                                               |
-| Architecturally significant | Work whose requirements shape the architecture; rigor level 3                               | Material new architecture                              |
-| Baseline                    | The approved requirements and decisions that construction and acceptance are judged against | Ratified scope, promoted to canonical owners           |
-| Baseline approval           | The owner's acceptance of a baseline                                                        | Ratification                                           |
-| Coordinator                 | The agent carrying a selected issue or epic through subtasks to merge                       | Implementation coordinator, parent                     |
-| Definition of Ready / Done  | The entry and exit criteria of an issue                                                     | Packet readiness, Change closure                       |
-| Design proposal             | The work item that explores and proposes a baseline for significant work (an RFC)           | Design, design dossier                                 |
-| Design review               | An independent technical review of a design proposal                                        | Design committee, committee pass                       |
-| Developer                   | The role that builds and simplifies the implementation                                      | Implementer, worker                                    |
-| Epic                        | The issues implementing one approved design increment, with an integration branch           | Design implementation batch, design group              |
-| Epic branch                 | The integration branch of an epic                                                           | Design implementation branch (`implementation/<slug>`) |
-| Increment                   | The smallest coherent useful outcome delivered by one pass through the lifecycle            | Evolution, progressive resolution                      |
-| Initiative                  | A large outcome reached through several epics or design proposals                           | Undertaking, programme                                 |
-| Integrator                  | The role that serializes merges to shared branches and edits to shared records              | Integration custodian, custodian                       |
-| Issue                       | One independently mergeable, verifiable outcome; the basic unit of work                     | Change; standalone Task (now type Operation)           |
-| Issue branch                | The short-lived branch of one issue, still named `change/<id>-<slug>`                       | Change branch                                          |
-| Issue record                | The document describing an issue's outcome, plan and closure                                | Packet, `CHANGE.md`                                    |
-| Main checkpoint             | A coherent merge of an epic branch into `main` before the epic is Done                      | Main source checkpoint                                 |
-| Merge                       | Integrating a branch into its target                                                        | Join                                                   |
-| Plan review                 | An independent check that a plan meets the Definition of Ready                              | Packet readiness review                                |
-| Prototype                   | A small executable experiment that settles an uncertain design question                     | Specimen                                               |
-| Qualification testing       | System-level verification of an integrated increment (12207)                                | Qualification                                          |
-| Rigor level                 | The tailored depth of process for a piece of work                                           | Investigation depth                                    |
-| Selected                    | Authorized by the owner to start                                                            | Commissioned                                           |
-| Self-review                 | The designer's own adversarial examination of a design before independent review            | Formal defense, self-defense                           |
-| Spike                       | A time-boxed investigation issue                                                            | Investigation, evaluation                              |
-| Subtask                     | One bounded piece of an issue, assigned to one agent                                        | Card, task card, mechanism card, T-ID                  |
-| Tech lead                   | The role that plans the simplest sufficient mechanism and the work breakdown                | Planner                                                |
-| Test lead                   | The role that runs heavy verification and acceptance                                        | Acceptance lead                                        |
-| Verification point          | The stage at which a given piece of evidence must exist                                     | Proof boundary                                         |
-| Verification record         | A factual account of what ran, where, with which result and limits                          | Receipt                                                |
+| Term                        | Meaning                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------- |
+| ADR                         | Architecture decision record: one selected trade-off with rationale and consequences        |
+| Architecturally significant | Work whose requirements shape the architecture; rigor level 3                               |
+| Baseline                    | The approved requirements and decisions that construction and acceptance are judged against |
+| Baseline approval           | The owner's acceptance of a baseline                                                        |
+| Coordinator                 | The agent carrying a selected issue or epic through subtasks to merge                       |
+| Definition of Ready / Done  | The entry and exit criteria of an issue                                                     |
+| Design proposal             | The work item that explores and proposes a baseline for significant work (an RFC)           |
+| Design review               | An independent technical review of a design proposal                                        |
+| Developer                   | The role that builds and simplifies the implementation                                      |
+| Epic                        | The issues implementing one approved design increment, with an integration branch           |
+| Epic branch                 | The integration branch of an epic                                                           |
+| Increment                   | The smallest coherent useful outcome delivered by one pass through the lifecycle            |
+| Initiative                  | A large outcome reached through several epics or design proposals                           |
+| Integrator                  | The role that serializes merges to shared branches and edits to shared records              |
+| Issue                       | One independently mergeable, verifiable outcome; the basic unit of work                     |
+| Issue branch                | The short-lived branch of one issue, named `change/<id>-<slug>`                             |
+| Issue record                | The document describing an issue's outcome, plan and closure                                |
+| Main checkpoint             | A coherent merge of an epic branch into `main` before the epic is Done                      |
+| Merge                       | Integrating a branch into its target                                                        |
+| Plan review                 | An independent check that a plan meets the Definition of Ready                              |
+| Prototype                   | A small executable experiment that settles an uncertain design question                     |
+| Qualification testing       | System-level verification of an integrated increment (12207)                                |
+| Rigor level                 | The tailored depth of process for a piece of work                                           |
+| Selected                    | Authorized by the owner to start                                                            |
+| Self-review                 | The designer's own adversarial examination of a design before independent review            |
+| Spike                       | A time-boxed investigation issue                                                            |
+| Subtask                     | One bounded piece of an issue, assigned to one agent                                        |
+| Tech lead                   | The role that plans the simplest sufficient mechanism and the work breakdown                |
+| Test lead                   | The role that runs heavy verification and acceptance                                        |
+| Verification point          | The stage at which a given piece of evidence must exist                                     |
+| Verification record         | A factual account of what ran, where, with which result and limits                          |

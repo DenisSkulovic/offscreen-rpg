@@ -1,12 +1,12 @@
 # Server stack conventions | Nest, HTTP, authorization, async, SDKs, Temporal, configuration, observability
 
-**Standing:** repository convention, 2026-12-03 ([conventions renewal](../../work/sessions/entries/2026-12-03/repo--engineering-conventions--6b0d3e2a9c4f4e1b8a7d5c3f2e1a9b04.md)). **Load when** writing, planning or reviewing server-side TypeScript: `apps/api`, `apps/worker`, a Node package, an HTTP contract, a Temporal workflow/activity, an external SDK integration or process configuration. Placement is owned by [architecture boundaries](architecture-boundaries.md); general TypeScript and test craft by [code quality](code-quality.md); persistence and Redis by [stack data](stack-data.md). Selected designs (API-D01, AUTHN-D01, OBS-D01, TMP-D01, WRK-D01) own their specific contracts and win over the defaults here.
+**Standing:** repository convention. **Load when** writing, planning or reviewing server-side TypeScript: `apps/api`, `apps/worker`, a Node package, an HTTP contract, a Temporal workflow/activity, an external SDK integration or process configuration. Placement is owned by [architecture boundaries](architecture-boundaries.md); general TypeScript and test craft by [code quality](code-quality.md); persistence and Redis by [stack data](stack-data.md). The maintained [technical specifications](../../docs/technical/README.md) (HTTP API and client contracts, identities and access, observability, Temporal, agent worker) own their specific contracts and win over the defaults here.
 
-**Tiers** ([definitions](code-quality.md#convention-tiers)): **B** binding invariant (violation is a finding at the severity its consequence earns), **D** selected project default (deviate only with a stated reason in the Design/Change), **A** advisory pattern.
+**Tiers** ([definitions](code-quality.md#convention-tiers)): **B** binding invariant (violation is a finding at the severity its consequence earns), **D** selected project default (deviate only with a stated reason in the design proposal, issue record or PR), **A** advisory pattern.
 
 ## NestJS (`apps/api`)
 
-**Shape (D)**, consistent with [API-D01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/designs/archive/api-app-foundation/README.md):
+**Shape (D):**
 
 ```text
 apps/api/src/
@@ -29,7 +29,7 @@ apps/api/src/
 - **(D)** One Nest module per capability. Bind package operations with native providers: `@Injectable()` classes when they carry real HTTP-adjacent responsibility; `Symbol` or string tokens with `useValue` / `useFactory` for operation tables and runtime dependency bags. Straightforward one-off registrations stay in the feature module. Use `<capability>.providers.ts` when operation bindings, tokens and dependency types are shared across controllers or are substantial enough to distract from routing. Controllers are not the home of unrelated feature-wide provider configuration. Process-wide connection composition belongs in `bootstrap/` (for example `createStoryRuntime`), not in feature modules. No dependency registries, command buses, or provider factories that exist only to hide a readable `useValue`.
 - **(D)** Use native Nest mechanisms by name: guards for authentication/coarse access, pipes for parsing, exception filters for error mapping, interceptors only for real cross-cutting response concerns, validated config parsed once outside packages, lifecycle hooks (`onModuleInit`, `beforeApplicationShutdown`, `enableShutdownHooks`) and `@nestjs/terminus` for health. Vocabulary: controller, guard, filter, provider, runtime, configuration, dependencies — not vague architecture nouns.
 - **(D)** Validation: Nest's built-in `StandardSchemaValidationPipe` (via `http/validation.ts` `VALIDATE` / `VALIDATE_SEMANTIC`) with the owning package's Zod schema. Zod implements Standard Schema; schemas live once in the package's browser-safe `./schemas` export. No parallel class-validator DTO for the same payload. The global Problem Details filter maps validation and domain refusals.
-- **(D)** Tests: existing `createApp` option seams stay until a later maintenance case revises them. Future Nest tests should prefer native provider overrides when that avoids adding a production option whose only purpose is test substitution. This convention does not require installing `@nestjs/testing` or migrating the current suite.
+- **(D)** Tests: existing `createApp` option seams stay until a maintenance issue revises them. Future Nest tests should prefer native provider overrides when that avoids adding a production option whose only purpose is test substitution. This convention does not require installing `@nestjs/testing` or migrating the current suite.
 - **(A)** File names follow Nest suffixes (`*.module.ts`, `*.controller.ts`, `*.guard.ts`, `*.filter.ts`) plus honest job names (`*.providers.ts`, `story-runtime.ts`, `command-dependencies.ts`). These are vocabulary, not dumping grounds.
 - **(A)** Review expectations: the controller delegates rather than implementing domain behavior; a new provider names a real responsibility; another service layer would add meaningful value; a human can find the route, dependency token and owning package operation from the module and controller; file names match contents.
 
@@ -45,18 +45,18 @@ A handler should be understandable from its decorators and function body alone.
 ## HTTP contracts and errors
 
 - **(D)** Resource-oriented paths, plural nouns, kebab-case segments, camelCase JSON fields, ISO-8601 UTC timestamps, string IDs. Status codes carry meaning: 201 + `Location` for creation, 204 for empty success, 400 malformed, 401 unauthenticated, 403 authenticated but forbidden, 404 for both absent and not-visible-to-caller resources when existence is private, 409 state conflict, 412/428 for revision preconditions when used, 422 only if the contract distinguishes semantic validation, 429 limits, 503 dependency unavailable.
-- **(D)** Error bodies use **RFC 9457 Problem Details** (`application/problem+json`, `type`, `title`, `status`, `detail`, plus a stable machine `code` extension) produced by one global exception filter. Owner decision 2026-12-03; this fills API-D01's open error model. Never return stack traces, SQL, provider messages or internal identifiers in `detail`.
+- **(D)** Error bodies use **RFC 9457 Problem Details** (`application/problem+json`, `type`, `title`, `status`, `detail`, plus a stable machine `code` extension) produced by one global exception filter. Never return stack traces, SQL, provider messages or internal identifiers in `detail`.
 - **(B)** Every request body, query and param is parsed at the boundary; size limits are explicit; unknown keys in mutation bodies are rejected (`.strict()`) unless the contract says otherwise.
 - **(D)** Lists are bounded: `limit` with a server maximum and an opaque cursor (see [stack data](stack-data.md#queries)). Mutations that a client may retry carry an idempotency key or a natural idempotent identity (`PUT` to a client-chosen UUID).
-- **(D)** OpenAPI is generated from the code (API-D01 `configure-swagger.ts`), not hand-maintained. Deeper API decisions: [api-contract-design](../skills/api-contract-design/SKILL.md) skill.
+- **(D)** OpenAPI is generated from the code, not hand-maintained. Deeper API decisions: [api-contract-design](../skills/api-contract-design/SKILL.md) skill.
 
 ## Security and authorization
 
 - **(B)** Deny by default. Authentication (who) is a guard; **authorization (may this principal do this to this object) is enforced in the owning package operation**, scoped in the query itself (`where owner_id = $principal`), not by a pre-check followed by an unscoped read. A route without an explicit public marker requires a session.
 - **(B)** Object-level checks on every object reference from the client (IDs in path, body and query). Return 404 rather than 403 when revealing existence would leak information.
-- **(B)** [AUTHZ-D01 E1](../../docs/technical/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1): protect nested/aggregate/cache and independently mounted resource reads, domain effects and publication in the owning operation. Durable tasks carry scoped admitted identity, not user impersonation; recheck current rights at each sensitive effect. AuthN, object authorization, ENT, domain invariants and financial admission are distinct; no generic AuthZ workspace, browser or model authority.
+- **(B)** [Resource authorization](../../docs/technical/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1): protect nested/aggregate/cache and independently mounted resource reads, domain effects and publication in the owning operation. Durable tasks carry scoped admitted identity, not user impersonation; recheck current rights at each sensitive effect. AuthN, object authorization, ENT, domain invariants and financial admission are distinct; no generic AuthZ workspace, browser or model authority.
 - **(B)** Secrets come from the environment/secret store, are parsed once in config and never logged, put in URLs, cache keys, error bodies or client bundles.
-- **(B)** Better Auth (AUTHN-D01) owns sessions, OAuth, CSRF and cookies. No homemade session, token or password handling.
+- **(B)** Better Auth owns sessions, OAuth, CSRF and cookies ([identities and access](../../docs/technical/platform/identities-and-access.md)). No homemade session, token or password handling.
 - **(D)** Cookies `HttpOnly`, `Secure`, `SameSite=Lax` unless the auth library sets stricter values; CORS is an explicit origin allowlist; `helmet` defaults; trust client IP only through configured trusted proxies.
 - Depth: [security-architecture-review](../skills/security-architecture-review/SKILL.md), [OWASP Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html).
 
@@ -72,7 +72,7 @@ A handler should be understandable from its decorators and function body alone.
 
 - **(B)** Workflows are deterministic: no I/O, `node:*`, DOM or package SQL/provider imports; activities are imported as types only (`proxyActivities<typeof activities>`); use `@temporalio/workflow` APIs (`sleep`, `condition`, `uuid4`, `patched`). Workflows live in `src/workflows/` behind a `./workflows` export; the worker uses `workflowsPath` in development and a prebuilt `bundleWorkflowCode` bundle in production.
 - **(B)** Activities are idempotent or guarded by the operation's own idempotency key (Temporal's guidance: workflow run ID + activity ID, enforced by the service the activity calls); they call ordinary package functions and carry explicit `startToCloseTimeout` and retry policy. Business logic never lives only inside an activity.
-- **(D)** Use the SDK directly (`Client`, `NativeConnection`, `Worker.create`, `worker.run()`), as TMP-D01 selects. Workflow IDs are meaningful business keys (`story-<id>-generate-<operationId>`) so duplicate starts are rejected natively. Version workflow changes with `patched`/worker versioning, never by editing in-flight logic.
+- **(D)** Use the SDK directly (`Client`, `NativeConnection`, `Worker.create`, `worker.run()`), as the [Temporal infrastructure](../../docs/technical/platform/temporal-infrastructure.md) specification selects. Workflow IDs are meaningful business keys (`story-<id>-generate-<operationId>`) so duplicate starts are rejected natively. Version workflow changes with `patched`/worker versioning, never by editing in-flight logic.
 - **(D)** No message broker until a real consumer exists. When one does, use the broker's native client and semantics (consumer groups, ack after commit, dead-letter) from the owning package; publish from the database transaction through an outbox only when the publish must be atomic with a state change. No universal job/envelope/bus layer.
 - Depth: [durable operations](../knowledge/durable-operations.md), [transactional-correctness-review](../skills/transactional-correctness-review/SKILL.md).
 
@@ -88,14 +88,14 @@ A handler should be understandable from its decorators and function body alone.
 
 ## Observability
 
-- **(D)** One shared Pino logger and OpenTelemetry setup per process (OBS-D01). Log structured objects with a stable message (`logger.info({ storyId, durationMs }, 'story created')`); never interpolate data into the message string.
+- **(D)** One shared Pino logger and OpenTelemetry setup per process ([native observability](../../docs/technical/platform/observability-native-infrastructure.md)). Log structured objects with a stable message (`logger.info({ storyId, durationMs }, 'story created')`); never interpolate data into the message string.
 - **(B)** Never log secrets, tokens, cookies, full prompts, provider payloads, player-authored text or personal data; redact at the logger configuration. Metric labels are low-cardinality (no user/story IDs).
 - **(D)** Log at boundaries and decisions, not every function: request completion (pino-http), job start/finish, refused authorization, retries, and unexpected errors with `err`. Expected domain refusals are `info`/`warn`, not `error`.
 - Depth: [observability-design-review](../skills/observability-design-review/SKILL.md).
 
 ## Infrastructure and delivery
 
-- **(D)** Native tooling first: official `Dockerfile` patterns (multi-stage, non-root, `turbo prune` for workspace closure), Helm for Kubernetes manifests, health probes that never depend on remote services for liveness, migrations as a separate release step. Selected and under-review designs (INFRA-D01, DEV-D01, [committee pass 04](../../work/designs/committee/foundation-renewal/pass-04.md)) own the actual platform; this file adds no platform requirement.
+- **(D)** Native tooling first: official `Dockerfile` patterns (multi-stage, non-root, `turbo prune` for workspace closure), Helm for Kubernetes manifests, health probes that never depend on remote services for liveness, migrations as a separate release step. The [deployment and compatibility](../../docs/technical/platform/deployment-and-compatibility.md) and [developer environments](../../docs/technical/platform/developer-environments.md) specifications own the actual platform; this file adds no platform requirement.
 - **(D)** Each installed infrastructure component has a named owner and an intended consumer in the roadmap; a component with neither is a candidate for removal, decided by the owner, never by an agent.
 
 ## Recognizable anti-patterns (review triggers)

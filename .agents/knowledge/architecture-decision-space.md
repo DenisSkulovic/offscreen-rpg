@@ -1,8 +1,8 @@
 # Software architecture: design space and consequences
 
-**For:** product-to-technical architects, backend/frontend solution designers, independent design critics and senior reviewers. **Not:** a mandated architecture style or a copy of the Offscreen RPG technical specification. Use when a decision crosses components, changes responsibilities or has a consequential long-term cost. No need for a trivial local edit.
+**For:** designers, tech leads, independent design reviewers and code reviewers. **Not:** a mandated architecture style or a copy of the Offscreen RPG technical specification. Use when a decision crosses components, changes responsibilities or has a consequential long-term cost. A small local edit needs none of it.
 
-**Quick route:** [frame the decision](#1-design-the-problem-before-the-solution) · [architecture patterns](#2-architectural-patterns-solve-different-problems) · [boundary decisions](#3-ownership-cohesion-and-change-coupling) · [data and communication](#4-data-communication-and-deployment-choices) · [change economics](#5-reversibility-evolution-and-delivery-economics) · [decision examples](#6-case-studies-that-defeat-automatic-answers) · [role obligations](#7-how-roles-use-this-manual).
+**Quick route:** [frame the decision](#1-design-the-problem-before-the-solution) · [architecture patterns](#2-architectural-patterns-solve-different-problems) · [boundary decisions](#3-ownership-cohesion-and-change-coupling) · [data and communication](#4-data-communication-and-deployment-choices) · [change economics](#5-reversibility-evolution-and-delivery-economics) · [decision examples](#6-case-studies-that-defeat-automatic-answers) · [how roles use it](#7-how-roles-use-this-guide).
 
 ## Central model
 
@@ -17,7 +17,7 @@ Before proposing a subsystem or pattern, record the relevant _decision variables
 | Dimension                | Decision-defining question                                        | Example of why it changes the architecture                                    |
 | ------------------------ | ----------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | Outcome                  | What visible/user/business result must exist?                     | A notification is not a requirement for a distributed event bus               |
-| Invariants               | What may never be false, even under concurrency?                  | One reward per accepted action requires authoritative receipt identity        |
+| Invariants               | What may never be false, even under concurrency?                  | One reward per accepted action requires an authoritative result identity      |
 | Workload                 | Request rate, fan-out, burstiness, input size, hot keys?          | A read-heavy catalogue and transactional inventory need different read models |
 | Consistency              | Which observations must be immediately current, which may lag?    | Async search indexing is acceptable; a booking confirmation cannot be guessed |
 | Latency and availability | Is the action interactive? How much waiting/failure is tolerable? | A long export may need a durable job, not a longer HTTP timeout               |
@@ -28,7 +28,7 @@ Before proposing a subsystem or pattern, record the relevant _decision variables
 | Constraints              | Repo size, available engineers, existing stack, budget, on-call?  | A solo pre-POC shouldn't inherit a large-company distributed platform         |
 | Uncertainty              | Which choices are known, reversible, speculative?                 | An adapter may preserve a valuable option; a generic plugin framework may not |
 
-Turn vague qualities into scenarios: **“When two browser tabs submit the same action with the same intent ID, one receipt exists and the second observes the original result.”** That's a stronger architecture input than "high reliability." Don't invent a performance SLO if one hasn't been specified.
+Turn vague qualities into scenarios: **“When two browser tabs submit the same action with the same intent ID, one accepted result exists and the second observes the original result.”** That's a stronger architecture input than "high reliability." Don't invent a performance SLO if one hasn't been specified.
 
 ### Quality attributes conflict
 
@@ -99,19 +99,19 @@ Choose by present and forecast change cost, not a style rule. A refactor must no
 
 Use scenarios to test **where change lands**, not to demonstrate familiarity with acronyms. First ask what should stay true even if the product evolves, then vary a credible independent requirement and follow it through the actual boundary. These principles are diagnostic lenses for useful modularity:
 
-| Principle | Concrete challenge | Failure signal |
-| --- | --- | --- |
-| Single responsibility | Which actors or independently changing policies can cause this module to change? | A new commercial tier changes a provider adapter or transaction protocol. |
-| Open/closed | Can a new supported variant be added through the owning contract or a narrow extension without rewriting unrelated stable behavior? | Every new provider, format or rule requires coordinated core edits, data reinterpretation or bypassing guards. |
-| Liskov substitution | Can an alternative implementation honor the same preconditions, postconditions, errors and lifecycle guarantees? | An async job adapter pretends to be a synchronous completed result, or a cache substitutes stale data for authoritative reads. |
-| Interface segregation | Does this consumer need every capability it is required to depend on? | A read-only consumer must accept mutation, provider credentials or unrelated lifecycle interfaces. |
-| Dependency inversion | Is stable domain policy coupled to volatile provider, framework, storage or delivery details? | Switching a replaceable mechanism requires rewriting the authoritative rules. |
+| Principle             | Concrete challenge                                                                                                                  | Failure signal                                                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Single responsibility | Which actors or independently changing policies can cause this module to change?                                                    | A new commercial tier changes a provider adapter or transaction protocol.                                                      |
+| Open/closed           | Can a new supported variant be added through the owning contract or a narrow extension without rewriting unrelated stable behavior? | Every new provider, format or rule requires coordinated core edits, data reinterpretation or bypassing guards.                 |
+| Liskov substitution   | Can an alternative implementation honor the same preconditions, postconditions, errors and lifecycle guarantees?                    | An async job adapter pretends to be a synchronous completed result, or a cache substitutes stale data for authoritative reads. |
+| Interface segregation | Does this consumer need every capability it is required to depend on?                                                               | A read-only consumer must accept mutation, provider credentials or unrelated lifecycle interfaces.                             |
+| Dependency inversion  | Is stable domain policy coupled to volatile provider, framework, storage or delivery details?                                       | Switching a replaceable mechanism requires rewriting the authoritative rules.                                                  |
 
 Prefer explicit, typed, cohesive contracts, composition, encapsulated state and a narrow stable owner. Apply YAGNI/KISS alongside SOLID: an interface per class, generalized plugin registry, event bus or configurable interpreter can add more change cost than it removes. Avoid premature unification of different lifecycle/consistency guarantees. Small local duplication can be cheaper than a wrong shared abstraction; preserve a single source of truth for actual invariants. Neither extensibility nor brevity excuses weaker authorization, atomicity, compatibility or failure handling.
 
 **Example changed requirements, not product commitments:** a second provider meters a different unit; a subscription adds overlapping model and modality quotas; a new document representation must coexist with historical revisions; a previously immediate operation becomes asynchronous; another client needs a narrower read surface. Follow the concrete scenario: what can be configuration or an added adapter, what requires a local change, what changes persisted authority or requires migration, and what would force unrelated consumers to change? Compare those impacts against the cost of introducing an extension seam now. A new modality may need a distinct job lifecycle while still sharing a financial ledger; shared responsibility does not imply identical transport or result types. Conversely, an unlikely new use case with cheap future adaptation does not warrant a framework today.
 
-See the normative [design-for-change rule](../rules/design.md#design-for-change) for designer and committee obligations. Use this lens with the relevant data, trust, operations and product contracts; it is not a separate review phase.
+See the normative [design-for-change rule](../rules/design.md#design-for-change) for designer and design reviewer obligations. Use this lens with the relevant data, trust, operations and product contracts; it is not a separate review phase.
 
 ## 4. Data, communication and deployment choices
 
@@ -165,11 +165,11 @@ An ADR is valuable when a future agent would otherwise relitigate a consequentia
 
 Maybe the components share _presentation_ state; maybe they show cached server data; maybe some values should live in the URL; maybe each feature's editable draft must remain separate. Map ownership, identity, lifetime and update frequency first. Too much context can also rerender unrelated consumers.
 
-**Options:** props/local state; feature store; context; query cache; URL state; server component data. Compare distribution/consistency cost, not only prop drilling. See [frontend state manual](frontend-state-and-async.md).
+**Options:** props/local state; feature store; context; query cache; URL state; server component data. Compare distribution/consistency cost, not only prop drilling. See the [frontend state guide](frontend-state-and-async.md).
 
 ### Case C: “The worker can retry, so build an event-driven service.”
 
-A retry can duplicate a business effect unless a stable durable operation/receipt fence exists. But forcing all commands into long-lived workflows may add needless orchestration for simple synchronous checks. Compare app transaction, outbox/worker, workflow engine and event subscription by the lifecycle, side effect and recovery requirement.
+A retry can duplicate a business effect unless a stable durable operation identity with a result fence exists. But forcing all commands into long-lived workflows may add needless orchestration for simple synchronous checks. Compare app transaction, outbox/worker, workflow engine and event subscription by the lifecycle, side effect and recovery requirement.
 
 **Relevant knowledge:** [durable operations](durable-operations.md). A scheduler is not a substitute for the state owner.
 
@@ -177,19 +177,19 @@ A retry can duplicate a business effect unless a stable durable operation/receip
 
 First ask which responsibilities are changing together, whether one transaction should remain contiguous, where agent navigation breaks, and whether extracted modules create a maze. **Option zero** (keep and improve navigation) must compete with extraction. Clean source structure is not a product feature.
 
-## 7. How roles use this manual
+## 7. How roles use this guide
 
-| Role                    | What to produce before committing to a design                                                       |
-| ----------------------- | --------------------------------------------------------------------------------------------------- |
-| Product strategist / UX | Clear outcome, quality priorities and constraints; not a nominated technical pattern                |
-| Solution architect      | 2–3 credible alternatives, selection criteria, ownership diagram, trade-offs, reversibility         |
-| Data architect          | Truth/identity model, data access and query patterns, constraints and migration considerations      |
-| Frontend architect      | State owner/lifetime, server/client boundary, feature cohesion and user-state semantics             |
-| Backend architect       | Use-case boundaries, synchronous vs durable async, failure/ops costs and compatibility              |
-| Design challenger       | One credible omitted option and a changed-constraint case that could reverse the recommendation     |
-| Test strategist         | Tests that distinguish chosen design from plausible defective alternatives                          |
-| Implementer             | Approved contract and small responsible slice, not an invitation to choose a different architecture |
+| Role                    | What to produce before committing to a design                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| Product strategist / UX | Clear outcome, quality priorities and constraints; not a nominated technical pattern             |
+| Solution architect      | 2–3 credible alternatives, selection criteria, ownership diagram, trade-offs, reversibility      |
+| Data architect          | Truth/identity model, data access and query patterns, constraints and migration considerations   |
+| Frontend architect      | State owner/lifetime, server/client boundary, feature cohesion and user-state semantics          |
+| Backend architect       | Use-case boundaries, synchronous vs durable async, failure/ops costs and compatibility           |
+| Design reviewer         | One credible omitted option and a changed-constraint case that could reverse the recommendation  |
+| Test strategist         | Tests that distinguish chosen design from plausible defective alternatives                       |
+| Developer               | Approved contract and the assigned subtask, not an invitation to choose a different architecture |
 
-**Role receipt:** decision and scope → considered alternatives and criteria → chosen owner/contract → key interaction costs → falsifying case → verification strategy → unresolved human decision.
+**A design recommendation states:** decision and scope → considered alternatives and criteria → chosen owner/contract → key interaction costs → falsifying case → verification strategy → unresolved owner decision.
 
 **Deep study / sources:** [SE330 Architecture art](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE330-software-architecture/SE330-L01-the-art-of-software-architecture.md), [SE330 Patterns and consequences](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE330-software-architecture/SE330-L02-architecture-patterns-and-their-consequences.md), [SE330 Evolution](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE330-software-architecture/SE330-L03-maintaining-and-evolving-real-software.md), [data workshop](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS340-data-systems-beyond-relational/CS340-L07-the-data-architecture-workshop.md). These are deeper explanations, not required next reads for every task.

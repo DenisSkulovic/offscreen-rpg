@@ -13,7 +13,7 @@ Before acting, verify the scope and relevant paths. Read only what the mission n
 
 If the mission becomes ambiguous or reveals a real design/diagnostic question, **stop immediately** and return one precise blocker with the smallest useful evidence. Do not compensate for Auto by reading more.
 
-Return a compact receipt, normally no more than six lines:
+Return a compact report, normally no more than six lines:
 
 ```text
 UTILITY | PASS/FAIL/NOT-RUN | <one achieved outcome>

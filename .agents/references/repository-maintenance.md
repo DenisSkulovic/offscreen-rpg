@@ -1,26 +1,82 @@
-# Repository maintenance
+# Repository maintenance | periodic code health assessment
 
-`pnpm docs:check` is the only automated documentation check. A pass proves that links resolve, not that a page is current or true. Product pages stay the bible. Technical pages stay the guarantees.
+AI-assisted construction must stay ownable by a human engineer. This assessment finds accumulated low-quality code, unnecessary abstraction, stale code, redundant tests and tooling, and planning noise before they need another large cleanup. It is preventive maintenance in the [ISO/IEC 14764](../../WORKFLOW.md#two-kinds-of-change) sense.
 
-## Close a Change
+A green build, an approved design, a high test count or a reassuring handoff report does not replace reading the code. `pnpm docs:check` proves that links resolve, not that a page is current or true.
 
-1. Fill the reconciliation ledger.
-2. Run `pnpm docs:check`.
-3. Archive a terminal packet and update the queue. `Current work: none` in work/QUEUE.md is valid. An open standalone Task must have TASK.md and its own index route; a terminal Task belongs under work/tasks/archive. The Change catalog is not a second selector.
+**Cadence.**
 
-## Recurring repository cleanliness assessment
+- At the next working session after a substantial construction period.
+- Then periodically: a short trend check daily during rapid growth, and a deeper review every few working days or on abnormal growth.
 
-**Owner direction, 2026-12-07:** AI-assisted construction must remain human-ownable. Look for accumulated low-quality code, unnecessary abstraction, stale legacy, redundant tests and tooling, and planning noise before they require another demolition. A green build, accepted design, high test count or reassuring agent receipt is not a substitute for reading actual code. This is a lightweight owner-requested maintenance investigation, normally at the next working session after a substantial construction interval and periodically thereafter (a short daily trend check during rapid growth, a focused deeper review every few working days or on abnormal growth). It is not a new CI gate, quota, standing construction commission or mandatory report from every worker.
+It is an owner-requested investigation. It is not a CI gate, a quota, a standing selection of construction work or a report every developer must produce.
 
-1. **Establish the baseline.** Refresh main and relevant active construction refs; record full SHAs, observed local dirty state or unavailability, period and timezone, applicable rules, owners and intended outcomes. Use the actual integrated tree and separately identified incoming source; never add branch counts together as if they were a merged tree. Prefer the previous assessed revision and the last several working-day snapshots. In Europe/Vilnius, use a consistent 08:00 local boundary by default to keep overnight work with the preceding session; adjust and disclose boundaries if evidence warrants. Commit gaps do not prove sleep or personal working hours.
-2. **Measure and classify before judging.** Use read-only Git tree counts (`git grep -I -c -e '^' <ref> -- <paths>`), endpoint `git diff --numstat --no-renames <before> <after> -- <paths>`, first-parent gross integration churn, and optionally non-merge all-ref churn deduplicated by commit hash. Keep these non-additive views separate; check endpoint net against snapshot change; report incomplete history. Use `git diff -M --summary` to diagnose moves. Split production source, tests/fixtures, infrastructure, operational tooling, current prose, experiment artifacts, lockfiles, generated/vendored content and migration/schema history. Show retained size, added/removed/net lines, largest subtrees/files, and trends relative to actual functionality. Text lines include blanks, not complexity; verify ambiguous classifications. Reuse existing local census receipts, native Git, `pnpm repo:footprint` and the `pnpm check:structure` magnitude report ([structure gate](../rules/code-quality.md#structure-gate)).
-3. **Exclude the archive cache from active-health figures.** Separately report `work/{designs,changes,tasks,undertakings}/archive/` as retained historical volume, including any nested archives discovered under work; exclude these paths consistently from both sides of snapshot and diff comparisons. For example, from the repository root, append `-- . ':(exclude)work/designs/archive/**' ':(exclude)work/changes/archive/**' ':(exclude)work/tasks/archive/**' ':(exclude)work/undertakings/archive/**'` to the Git tree-count and endpoint-diff commands. Reconcile any additional discovered archive paths rather than hide current executable source. A move to archive is retirement of active coordination material, not proof of semantic retirement or physical deletion. Keep backlog and live design/Change material visible, separately if useful. Archives are a temporary review cache (the owner's “Recycle Bin™” analogy), not current specifications. Review pruning every few working days, following existing archive lifecycle, explicit authorized pruning, unique evidence preservation, immutable provenance and backlink repair; never delete necessary proof or applied migration history to improve a metric.
-4. **Read the actual code.** Triage sustained retained growth, abrupt churn, high addition/deletion imbalance, unchanged legacy estates after claimed cutover, mixed-responsibility files, repetitive scaffolding, duplicated abstractions and disproportionate tests or planning. Then independently trace real entrypoints, callers/imports/exports, ownership, data and transaction boundaries, dependencies, failure paths and representative tests. Sample recently integrated ordinary small/medium modules as well as hotspots, including at least one product execution path, to avoid a size-only bias. Inspect actual diffs and source, not just generated summaries. Challenge native-library substitutions, dead or speculative paths, silent fallbacks, needless wrappers, poor naming/cohesion, readability, weak error handling, unsafe concurrency, ineffective tests and repeated prose. For material alternatives compare credible maintained upstream mechanisms and preserve required production capacity, security, financial, recovery and data guarantees. Large schemas, generated manifests, necessary tests and legitimate recovery may be justified; small code may still be bad. Use targeted experiments or focused tests only where they discriminate a consequential claim. Judge each sampled subsystem with the [review method](../rules/review-policy.md#what-every-review-checks): completeness against its requirement set, and necessity of its retained machinery. Where the subsystem has no usable [requirement set](../rules/documentation.md#requirement-sets) (missing, stale, contradictory or buried in history), say so and route it to the owner of that boundary; this is orientation for existing owners, not a new backlog.
-5. **Record a compact, actionable result.** For each material finding identify exact SHA/path/symbol, observed evidence and scope, why it matters, affected guarantee/consumer, candidate simpler or corrective direction, responsible owner, existing successor overlap, and whether a further proof or owner decision is needed. Distinguish confirmed defects from suspicious volume, justified complexity, and unclassified mass. Report actual sample coverage and omitted areas; no invented percentage of quality or savings. Summarize the few most important findings and trends in the existing owning dossier or relevant session entry, not a second registry; replace stale current dispositions in place and preserve unique historical evidence. Show the owner representative real code and before/after alternatives for significant human-readability decisions.
-6. **Act proportionately.** Route confirmed problems to the existing owner, avoid duplicate Changes, and request a bounded correction or explicit simplification decision under existing authority when required. Reuse accepted verification, but independently challenge material premises. Do not pause unrelated delivery for a volume warning. Do not mass-delete, mechanically split files, rewrite migrations, weaken proof, or infer permission to change product/architecture or execute live operations. Stop the investigation when the highest-value evidence has a disposition and the next useful action is clear; do not audit the entire repository every day. Recheck affected metrics and actual source after corrections, not just the number of deleted lines.
+## Procedure
 
-## Interpretation and safe disposition
+1. **Establish the baseline.**
+   - Refresh `main` and the relevant active branches. Record full SHAs, local uncommitted state or its unavailability, the period and time zone, and the applicable rules, owners and intended outcomes.
+   - Measure the actual integrated tree, and identify incoming branches separately. Never add branch counts together as if they were merged.
+   - Prefer comparing against the previous assessed revision and the last several working-day snapshots. Use a consistent 08:00 Europe/Vilnius boundary, so overnight work stays with the preceding session. Adjust the boundary, and say so, if the evidence warrants it. Commit gaps say nothing about working hours.
+2. **Measure and classify before judging.**
+   - Use read-only Git counts. Count lines in the tree with `git grep -I -c -e '^' <ref> -- <paths>` and measure the net change with `git diff --numstat --no-renames <before> <after> -- <paths>`.
+   - Optionally add first-parent gross churn, and all-ref churn deduplicated by commit hash. Keep these views separate, because they are not additive.
+   - Check the net change against the snapshot difference, and report incomplete history. Use `git diff -M --summary` to diagnose moves.
+   - Split the counts into these categories:
+     - production source;
+     - tests and fixtures;
+     - infrastructure;
+     - operational tooling;
+     - maintained prose;
+     - experiment artifacts;
+     - lockfiles;
+     - generated or vendored content;
+     - migration and schema history.
+   - Show retained size, lines added, removed and net, the largest subtrees and files, and trends relative to actual functionality. Line counts include blanks and do not measure complexity.
+   - Reuse `pnpm repo:footprint` and the size report from `pnpm check:structure` ([structure gate](../rules/code-quality.md#structure-gate)).
+3. **Keep archives out of the health figures.**
+   - Report the `archive/` folders of the work-item locations in [artifacts](../../WORKFLOW.md#artifacts) separately, as retained historical volume, and exclude them consistently on both sides of every comparison. Example: append `-- . ':(exclude)work/designs/archive/**' ':(exclude)work/changes/archive/**' ':(exclude)work/tasks/archive/**' ':(exclude)work/undertakings/archive/**'`.
+   - Account for any other archive paths you discover rather than hiding current source.
+   - Moving to an archive retires coordination material; it does not prove a capability is retired.
+   - Archives are a temporary review cache, not current specifications. Review pruning every few working days under the [retention rules](../../REPOSITORY-STRUCTURE.md). Never delete needed evidence or applied migration history to improve a metric.
+4. **Read the code.**
+   - **Triage** sustained growth, abrupt churn, large addition and deletion imbalances, old code left after a claimed cutover, mixed-responsibility files, repetitive scaffolding, duplicated abstractions, and disproportionate tests or planning.
+   - **Trace for real:** entry points, callers, imports and exports, ownership, data and transaction boundaries, dependencies, failure paths and representative tests.
+   - **Sample beyond hotspots.** Include ordinary recently merged small and medium modules, and at least one product execution path, so the sample is not biased toward size.
+   - **Challenge** hand-written code where a native or library feature exists, dead or speculative paths, silent fallbacks, needless wrappers, poor naming and cohesion, weak error handling, unsafe concurrency, ineffective tests and repeated prose.
+   - **Compare alternatives.** For material alternatives, compare credible maintained upstream mechanisms while preserving required capacity, security, financial, recovery and data guarantees. Large schemas, generated manifests, needed tests and legitimate recovery code can be justified; small code can still be bad.
+   - **Experiment narrowly.** Run a focused experiment or test only where it discriminates a consequential claim.
+   - **Judge each sampled subsystem** with the [review method](../rules/review-policy.md#what-every-review-checks): completeness against its requirement set, and the necessity of what it retains.
+   - **Missing requirements.** Where a subsystem has no usable [requirement set](../rules/documentation.md#requirement-sets), say so and route it to that boundary's owner.
+5. **Record a compact, actionable result.**
+   - For each material finding give:
+     - the exact SHA, path and symbol;
+     - the observed evidence and its scope;
+     - why it matters, and the affected guarantee or consumer;
+     - a candidate simpler or corrective direction;
+     - the responsible owner;
+     - any overlap with existing work;
+     - whether further evidence or an owner decision is needed.
+   - Separate confirmed defects from suspicious volume, justified complexity and unclassified mass.
+   - Report the actual sample coverage and what was omitted. Never invent a quality percentage or a savings figure.
+   - Summarize the main findings in the owning design proposal or the relevant session entry, not in a new registry. For significant readability decisions, show the owner representative code with before-and-after alternatives.
+6. **Act proportionately.**
+   - Route confirmed problems to their existing owner as an issue, and avoid duplicates.
+   - Do not pause unrelated delivery for a volume warning.
+   - Never do any of the following:
+     - mass-delete;
+     - split files mechanically;
+     - rewrite migrations;
+     - weaken verification;
+     - infer permission for product or architecture changes or live operations.
+   - Stop when the most valuable evidence has a disposition and the next action is clear. After corrections, recheck the metrics and the actual source, not just the deleted line count.
 
-A design-group directory is valid when its README indexes child packets. It is not an orphan Change. Partial Done is not terminal. A changed cited dependency requires review, not an automatic contract rewrite; a stable old document may be correct. Findings need an owner and a disposition, not a second execution queue.
+## Safe disposition
 
-Before removing executable tooling, inspect actual imports, operational entrypoints, scripts, consumers and unique recovery capability; replace and verify required behavior first, including negative and authorization cases. For test extraction retain existing assertions, isolation and known failures; diagnostic shared sessions do not replace independent acceptance. Preserve migrations, active fixtures, thin adapters and unique evidence when consumers or authority still require them. See [repository geography and retirement](../../REPOSITORY-STRUCTURE.md). No warning authorizes mutation, deletion, provider spend or a weakened gate.
+- A design proposal folder whose README indexes its child issues is not an orphan.
+- A partially done issue is not Done.
+- A changed dependency calls for review, not an automatic rewrite; a stable old document may still be correct.
+- Every finding gets an owner and a disposition, not a second work queue.
+
+**Before removing executable tooling,** inspect its imports, operational entry points, scripts, consumers and any unique recovery capability. Replace and verify required behavior first, including negative and authorization cases. When extracting tests, keep the existing assertions, isolation and known failures. Keep migrations, active fixtures, thin adapters and unique evidence while consumers still need them.
+
+No finding authorizes changing code or documents, deleting anything, spending on providers or weakening a gate.

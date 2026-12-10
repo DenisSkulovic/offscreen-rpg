@@ -1,6 +1,6 @@
-# Interface design craft: a professional decision manual
+# Interface design craft: a professional decision guide
 
-**Audience:** UX/visual designers, design-system stewards, UI critics, frontend architects and implementers. **Use for:** an important screen, new design direction, major visual revision, or a review of generic-looking UI. **Not for:** tiny CSS corrections or changes where the visual contract is already settled. This is development-agent expertise, not a new Offscreen RPG product requirement.
+**Audience:** UX/visual designers, design-system stewards, UI critics, frontend architects and developers. **Use for:** an important screen, new design direction, major visual revision, or a review of generic-looking UI. **Not for:** tiny CSS corrections or changes where the visual contract is already settled. This is development-agent expertise, not a new Offscreen RPG product requirement.
 
 **Read selectively:** [Design brief](#1-form-a-visual-thesis) · [Information architecture](#2-select-the-right-interface-pattern) · [Hierarchy](#3-compose-attention-and-content) · [Design language](#4-type-color-spacing-and-surface) · [Interaction](#5-behavior-feedback-and-accessibility) · [Systems](#6-design-system-economics) · [Critique](#7-critique-before-implementation) · [Role evidence](#8-professional-handoff-and-proof).
 
@@ -42,7 +42,7 @@ Produce **one sentence of visual direction with consequences**, not “make it s
 
 Ask which pattern best supports **the next meaningful user action**, and which information must remain accessible without dominating the screen. A hybrid may be appropriate; “mix them all” isn't a design rationale.
 
-For Offscreen RPG, don't assume every world uses a human body, inventory, combat, a map or medieval atmosphere. Product authority: [player experience](../../docs/product/experience/README.md), [storytelling](../../docs/product/storyteller/behavior-and-quality.md). This manual supplies options, not game rules.
+For Offscreen RPG, don't assume every world uses a human body, inventory, combat, a map or medieval atmosphere. Product authority: [player experience](../../docs/product/experience/README.md), [storytelling](../../docs/product/storyteller/behavior-and-quality.md). This guide supplies options, not game rules.
 
 ## 3. Compose attention and content
 
@@ -88,7 +88,7 @@ A beautiful static screen can still be an incoherent interaction. Distinguish:
 
 Motion should express causality or tone; it has latency, comfort and accessibility costs. Respect reduced-motion preferences. Keyboard focus, target size, semantic controls, labels and announcements are part of design quality, not optional backend chores.
 
-Check [Vercel Web Interface Guidelines](https://vercel.com/design/guidelines) and [WCAG 2.2](https://www.w3.org/WAI/WCAG22/quickref/) for applicable details. React state, concurrency and server authority belong to [frontend state knowledge](frontend-state-and-async.md), not to a visual critique alone.
+Check [Vercel Web Interface Guidelines](https://vercel.com/design/guidelines) and [WCAG 2.2](https://www.w3.org/WAI/WCAG22/quickref/) for applicable details. React state, concurrency and server authority belong to [frontend state and async](frontend-state-and-async.md), not to a visual critique alone.
 
 ## 6. Design-system economics
 
@@ -114,7 +114,7 @@ The first plausible visual idea is a candidate, not an accepted outcome.
 4. Choose a direction conditionally, stating what would reverse that choice.
 5. Specify what is **deliberately omitted**, secondary or progressively disclosed.
 6. Challenge the design with unusual actual content, narrow screen, keyboard flow, loading/blocked/uncertain state.
-7. Hand the approved direction to the frontend implementer, keeping actual data/permission semantics explicit.
+7. Hand the approved direction to the frontend developer, keeping actual data/permission semantics explicit.
 
 **Example:** A designer proposes sidebar + central scene card + right statistics column + floating progress indicator. It may be excellent for a simulation manager, but wrong if the player visits occasionally to inhabit one scene and choose one action. Compare a reading-first layout with collapsible state. Reverse the preference if the product becomes a multi-character planning console. A professional critique explains _why_.
 
@@ -124,9 +124,9 @@ The first plausible visual idea is a candidate, not an accepted outcome.
 | ---------------------------- | ------------------------------------------------------------------------------------- |
 | Product/interaction designer | Actual task, journey, hierarchy, approved state semantics                             |
 | Visual designer              | Chosen visual thesis, distinct alternative, composition/type/color approach           |
-| Independent critic           | One credible competing hierarchy, a content/state stress case and recommendation      |
+| Independent reviewer         | One credible competing hierarchy, a content/state stress case and recommendation      |
 | Design-system steward        | Reuse/exception choice with maintenance implications                                  |
-| Frontend implementer         | Specific components and accepted visual contract, not “make it pretty”                |
+| Frontend developer           | Specific components and accepted visual contract, not “make it pretty”                |
 | A11y reviewer                | Keyboard, focus, semantics, contrast and recovery evidence                            |
 | Visual acceptance reviewer   | **Rendered** desktop/mobile content, actual long/error/pending states, human judgment |
 

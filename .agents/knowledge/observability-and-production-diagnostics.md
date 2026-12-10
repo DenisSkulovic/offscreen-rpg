@@ -1,6 +1,6 @@
 # Observability, performance and operations: engineer for explanation and recovery
 
-**Audience:** observability specialist, backend/platform architect, on-call investigator, performance reviewer, test strategist and independent critic. **Trigger:** new async/external integration, difficult failure diagnosis, meaningful scale/latency requirement, telemetry design, deployment risk or unreproducible incident. Not a mandate to instrument every helper or deploy monitoring products in a pre-POC.
+**Audience:** observability specialist, backend/platform architect, on-call investigator, performance reviewer, test strategist and independent reviewer. **Trigger:** new async/external integration, difficult failure diagnosis, meaningful scale/latency requirement, telemetry design, deployment risk or unreproducible incident. Not a mandate to instrument every helper or deploy monitoring products in a pre-POC.
 
 **Route:** [questions first](#1-begin-with-operational-questions) · [signals](#2-choose-logs-metrics-traces-and-profiles-for-different-jobs) · [correlation](#3-track-one-business-operation-across-boundaries) · [performance](#4-understand-latency-capacity-and-queueing) · [instrumentation](#5-design-telemetry-with-semantic-meaning-and-limits) · [operations](#6-alerting-deployment-and-recovery-choices) · [proof](#7-diagnostic-exercises-and-role-evidence).
 
@@ -177,4 +177,4 @@ One account experiences uncertain external billing; the dashboard shows a platfo
 
 **Primary references:** [OpenTelemetry conventions](https://opentelemetry.io/docs/concepts/semantic-conventions/), [OpenTelemetry documentation](https://opentelemetry.io/docs/). **Deeper study:** [Observability and production systems](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE440-production-reliability/SE440-L01-observability-understanding-production-systems.md), [Production data repair and audit](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE325-backends-in-the-wild/SE325-L04-production-data-repair-audit-and-lifecycle.md), [Distributed partial failures](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS430-distributed-systems/CS430-L01-distributed-systems-and-partial-failure.md).
 
-**Status:** professional knowledge for design and review roles, not a new monitoring deployment plan. No application code, hosted infrastructure, new subscription or paid provider call is authorized by reading it.
+**Scope:** professional knowledge for design and review, not a new monitoring deployment plan. No application code, hosted infrastructure, new subscription or paid provider call is authorized by reading it.

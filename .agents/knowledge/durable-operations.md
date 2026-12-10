@@ -1,6 +1,6 @@
 # Stateful systems and durable operations: design decisions and real consequences
 
-**For:** backend architects, data engineers, Temporal/queue designers, API integrators, reviewers and test strategists. **Scope:** data authority, concurrency, persistence, caching, async coordination and external systems. It is **not** the game's Storyteller cost policy. Read the relevant section, not the entire manual, when the design involves shared state or uncertain effects.
+**For:** backend architects, data engineers, Temporal/queue designers, API integrators, reviewers and test strategists. **Scope:** data authority, concurrency, persistence, caching, async coordination and external systems. It is **not** the game's Storyteller cost policy. Read the relevant section, not the entire guide, when the design involves shared state or uncertain effects.
 
 **Route:** [data ownership](#1-design-the-state-and-data-lifecycle) · [SQL choice](#2-choose-concurrency-control-from-the-invariant) · [cache trade-offs](#3-caches-and-read-models-are-consistency-choices) · [async design](#4-synchronous-async-and-workflow-patterns) · [external integration](#5-third-party-protocols-are-products-to-maintain) · [operations](#6-operability-scale-and-security-are-design-inputs) · [proofs](#7-design-choices-through-concrete-cases).
 
@@ -27,7 +27,7 @@ The central objects are not “database tables” or “queues.” They are **in
 
 A “flexible” field without validation makes writes cheap but interpretation uncertain; dozens of normalized tables for rarely read descriptive fields make queries and migrations expensive. Choose the representation from _access patterns, invariant enforcement and evolution_, not a universal favorite database.
 
-**Offscreen RPG:** [technical data](../../docs/technical/platform/persistence-and-caching.md) owns current SQL semantics. A manual must not pretend migration to a file-based target is complete.
+**Offscreen RPG:** [technical data](../../docs/technical/platform/persistence-and-caching.md) owns current SQL semantics. This guide does not claim that any migration to a file-based target is complete.
 
 ## 2. Choose concurrency control from the invariant
 
@@ -199,7 +199,7 @@ Demand a measured scaling limit, request/tenant routing scheme, cross-shard inva
 | Async/Temporal specialist  | Delivery, retry, waits, fences, cancellation and recurrence semantics                     |
 | Cache/performance reviewer | Actual bottleneck, identity, acceptable staleness, invalidation and failure fallback      |
 | Security reviewer          | Tenant boundaries, authorization, secrets, external trust and abuse limits                |
-| Independent critic         | One alternative design that wins under different constraints, one falsifying interleaving |
+| Independent reviewer       | One alternative design that wins under different constraints, one falsifying interleaving |
 | Test strategist            | Minimal deterministic plus real DB/worker/fault-injection evidence tied to the guarantee  |
 
 **Don't mechanically demand every consideration for every task.** Identify which design dimensions might plausibly change the choice. An expert makes the decision _conditional on the right facts_, not indefinitely complicated.

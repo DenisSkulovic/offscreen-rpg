@@ -148,7 +148,7 @@ A developer never spawns other agents, stages or commits in a shared checkout, m
 ### Subtask verification record
 
 ```text
-<T-ID> | PASS / FAIL / NOT RUN | achieved outcome
+<subtask ID> | PASS / FAIL / NOT RUN | achieved outcome
 Changed: <paths>; worktree/commit or none
 Removed: <code, state, interfaces, tests removed, and why>
 Kept despite expectation: <what stayed and why, or none>
@@ -162,7 +162,7 @@ Keep raw logs out. Never report an unrun check as PASS; source inspection is not
 
 ## Artifact handoff
 
-When the assigned designer, tech lead or reviewer cannot write to the repository, deliver a complete scoped artifact for the integrator. For read-only ChatGPT edits the default is the downloadable Python helper in [the client adapter](../../CHATGPT.md#local-git-patch-delivery); that adapter owns the commands and refusal rules. Other clients may use an inline artifact, ZIP or patch. State repository, base branch and full SHA, target branch, scope, additions, modifications, explicit removals, assumptions, validation actually run and limitations.
+When the assigned designer, tech lead or reviewer cannot write to the repository, deliver a complete scoped artifact for the integrator. For read-only ChatGPT edits the default is the downloadable Python helper in [the client adapter](../../CHATGPT.md#delivering-repository-edits); that adapter owns the commands and refusal rules. Other clients may use an inline artifact, ZIP or patch. State repository, base branch and full SHA, target branch, scope, additions, modifications, explicit removals, assumptions, validation actually run and limitations.
 
 The integrator verifies the target branch and affected paths. A moving tip, unrelated commits and nonoverlapping edits in the same file are not reasons to refuse; actual overlap, ambiguity, lost authority or semantic drift are. Preserve unrelated work, apply only authorized edits, run focused checks, commit under policy and report the resulting SHA. An artifact is not integration, approval or permission for live operations.
 

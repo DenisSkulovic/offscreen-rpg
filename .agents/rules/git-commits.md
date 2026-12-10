@@ -1,29 +1,57 @@
-# Commit messages | history as an evidence index
+# Commit messages
 
-**Authority:** This rule governs **new commits** by humans or agents, including direct GitHub API writes. Selected after [reviewing 1,040 historical commit messages](https://github.com/DenisSkulovic/offscreen-rpg/blob/1575d0aa7c3d8e2305255d976eb21526583819a5/.agents/references/commit-history-audit-2026-11-20.md). Do not rewrite history. This rule does not authorize an implementation Change or override product/technical design.
+Every new commit, by a person or an agent, including writes through the GitHub API, follows this format. It builds on [Conventional Commits](https://www.conventionalcommits.org/) and adds evidence trailers, so the history works as an index of what was done, why, and what was proved. Never rewrite published history to apply it.
 
-## Required shape
+## Format
 
 ```text
 fix(STORY03/control): publish saved results through Game Authority
 
 Why: Direct SQL adoption in the control worker bypassed publication authority.
 Evidence: focused publish/replay checks PASS; browser NOT RUN (no kind cluster).
-Remaining: TURN03 cold browser proof remains unverified.
+Remaining: TURN03 cold browser verification is still open.
 Refs: STORY03 T07
 ```
 
-**Subject: `type(scope): achieved outcome` (maximum 100 characters).** Scope names an actual system/subsystem (`web`, `worker`, `api/auth`, `repo`) or an actual selected issue identifier (`STORY03`, `STORY03/control`). State the *achieved effect*, not “work on,” “update,” “misc changes,” or the intended future. Use an active verb plus an object, preferably with its effect or failure mode. No trailing period. If the outcome cannot be coherently summarized, consider splitting the commit.
+**Subject: `type(scope): achieved outcome`,** at most 100 characters, with no trailing period.
 
-**Blank line, then mandatory `Why:`.** Give a concrete reason for the change, distinct from merely restating the subject. A future reviewer should understand the problem or rationale without opening the diff.
+- The scope names a real system or subsystem (`web`, `worker`, `api/auth`, `repo`) or a real issue ID (`STORY03`, `STORY03/control`).
+- State the achieved effect with an active verb and an object, preferably with its effect or failure mode. Never "work on", "update", "misc changes" or an intended future.
+- If the outcome cannot be summarized coherently, split the commit.
 
-**Mandatory `Evidence:`.** Name the check and *actual observed outcome*, or give `NOT RUN (reason)`. For documentation/rules, say what was reviewed. Existing tests, previously reported successes, and copied verification records are not claims that *this* change was verified. Never fabricate a PASS to satisfy the hook. The parser verifies syntax, **not** the truth of evidence.
+**`Why:` (required),** after a blank line. Give the concrete reason, not a restatement of the subject. A future reviewer should understand the problem without opening the diff.
 
-**`Remaining:` when material.** Explicitly name unproven integration, failure cases, partial completions or known blockers. This is what distinguished the strongest older commits from broad false-positive “done” claims. Optional if there is no meaningful remainder. `Refs:` may identify a real Change/T-ID, issue or decision; do not invent tracking codes.
+**`Evidence:` (required).**
 
-**Allowed types:** `feat` observable new behavior; `fix` bug; `refactor` behavior-preserving structure; `perf` measured performance; `test` evidence/fixtures; `docs` design, product/technical docs, indexes and links; `policy` agent/process rules; `build` dependencies/toolchain; `ci` automation; `infra` deployment; `lab` controlled experiment/instrumentation; `chore` maintenance; `revert` undo. Older `app`, `tools` and `design` are not good semantic types; translate by *effect* and use the scope for the component. No hardcoded list of scopes: names will evolve.
+- Name the check and the outcome actually observed, or write `NOT RUN (reason)`. For documentation and rules, say what was reviewed.
+- Existing tests, earlier reported successes and copied verification records are not evidence that this change was verified.
+- Never fabricate a PASS to satisfy the hook. The hook checks syntax, not truth.
 
-**Git compatibility:** preserve `Co-authored-by`, `Signed-off-by` and `BREAKING CHANGE` trailers. Built-in merge (`Merge ...`), revert (`Revert "..."`) and autosquash (`fixup!`/`squash!`/`amend!`/`reword!`) messages are exempt, so normal Git machinery is not obstructed.
+**`Remaining:` (when material).** Name unproved integration, failure cases, partial completion or known blockers.
+
+**`Refs:` (optional).** Name a real issue, subtask or decision. Never invent tracking codes.
+
+**Types:**
+
+| Type       | Use for                                             |
+| ---------- | --------------------------------------------------- |
+| `feat`     | Observable new behavior                             |
+| `fix`      | A bug                                               |
+| `refactor` | Behavior-preserving structure                       |
+| `perf`     | Measured performance                                |
+| `test`     | Tests and fixtures                                  |
+| `docs`     | Specifications, design proposals, indexes and links |
+| `policy`   | Agent and process rules                             |
+| `build`    | Dependencies and toolchain                          |
+| `ci`       | Automation                                          |
+| `infra`    | Deployment                                          |
+| `lab`      | Controlled experiments and instrumentation          |
+| `chore`    | Maintenance                                         |
+| `revert`   | Undo                                                |
+
+Choose the type by effect and name the component in the scope. There is no fixed list of scopes.
+
+**Git compatibility.** Keep `Co-authored-by`, `Signed-off-by` and `BREAKING CHANGE` trailers. Git's own merge (`Merge ...`), revert (`Revert "..."`) and autosquash (`fixup!`, `squash!`, `amend!`, `reword!`) messages are exempt.
 
 ## Examples
 
@@ -39,14 +67,22 @@ Refs: HK03
 docs(repo): clarify how to install the commit-message hook
 
 Why: Commit formats varied between agents and omitted failure boundaries.
-Evidence: audited sampled history and tested local hook acceptance/rejection.
+Evidence: sampled history reviewed; local hook acceptance and rejection tested.
 ```
 
 ## Enforcement and its limits
 
-1. Run `node scripts/repo-tools/check-commit-message.mjs <message-file>` to check one proposed message manually.
-2. `pnpm repo:hooks:install` sets local `core.hooksPath=.githooks`. This installs the *correct* `commit-msg` hook, not `pre-commit`; it uses Node with no third-party dependencies and preserves an existing custom hooks path unless `--force` is explicitly supplied. The tracked hook has executable Git mode. Each clone must install its own hook.
-3. A local hook is **not server-side enforcement**. `--no-verify` and direct GitHub API writes bypass it. A connector client that commits through an API must self-check message shape and truthfulness before calling that API. True remote rejection would require a configured mandatory status or server rule; no new paid GitHub Actions/branch-protection requirement was introduced.
-4. Historical commits remain unchanged, and the check must not reject a new PR merely because an ancestor predates this policy.
+1. Check a proposed message with `node scripts/repo-tools/check-commit-message.mjs <message-file>`.
+2. `pnpm repo:hooks:install` sets the local `core.hooksPath=.githooks`.
+   - This installs the `commit-msg` hook, which runs on Node with no third-party dependencies.
+   - It keeps an existing custom hooks path unless `--force` is given.
+   - Each clone installs its own hook.
+3. **The hook is local, not server-side enforcement.** `--no-verify` and direct GitHub API writes bypass it. A client that commits through an API must check the message's shape and truthfulness itself. Remote rejection would need a server rule or a required status check, and neither is configured.
+4. **Older commits are unaffected.** The check never rejects a branch because an ancestor commit predates it.
 
-**Human judgment after the parser:** From subject + Why, can you tell what was done and why? From Evidence + Remaining, do you know what was actually proved and what was not? A tiny honest message beats an elaborate fabricated receipt.
+**Final test.**
+
+- From the subject and `Why:`, can a reader tell what was done and why?
+- From `Evidence:` and `Remaining:`, do they know what was proved and what was not?
+
+A short honest message beats an elaborate fabricated one.

@@ -1,28 +1,41 @@
-# Claude Code execution and model policy
+# Claude Code | model routing and native agents
 
-**Scope:** this file applies only when Claude Code is the selected client. It does not redefine engineering roles, acceptance, architectural authority or repository safety. Those stay in [AGENTS.md](../AGENTS.md). Shared dispatch and task cards stay in [implementation coordination](../.agents/references/coordination.md) and the [task execution standard](../.agents/references/planning.md#subtasks).
+This file applies only when Claude Code is the selected client. It sets model routing, native agents and session launch for this client. It does not redefine roles, acceptance, architecture or safety; those stay in [AGENTS.md](../AGENTS.md) and [WORKFLOW.md](../WORKFLOW.md). Delegated work follows [coordination](../.agents/references/coordination.md) and [subtasks](../.agents/references/planning.md#subtasks).
 
-**Status:** owner-directed defaults for this client, recorded 2026-11-27. These are routing preferences, not measured costs and not a comparison of model quality. Claude Code 2.1.332 help and the local binary accept the stable aliases `haiku`, `sonnet`, `opus` and `fable` (plus a full model id). This policy uses `haiku`, `sonnet` and `opus` only.
+These are the owner's routing defaults, not measured costs or a comparison of model quality. Claude Code accepts the stable aliases `haiku`, `sonnet`, `opus` and `fable` as well as a full model id. This policy uses `haiku`, `sonnet` and `opus`.
 
 ## Model routing
 
-| Responsibility | Alias | When |
-| --- | --- | --- |
-| Implementation coordinator | `sonnet` | One commissioned Change: sequencing, diff review, receipts, closure. |
-| Substantive implementation worker | `sonnet` | One mechanism card: reads its requirements, then the whole mechanism, chooses the implementation inside it, keeps `pnpm check:structure` green. Consequential algorithms arrive settled on the card. |
-| Mechanical utility worker | `haiku` | Deterministic chores: status, link sweeps, pre-specified edits, exact command sequences. Stop on ambiguity. |
-| Focused evidence runner | `haiku` | Run an exact authorized command and report the factual result. If judging the result needs interpretation beyond the card, the Sonnet coordinator does that judgment. |
-| Narrow failure localization | `sonnet` | One failing command or assertion. Read-only. No patch. |
-| Documentation integration | `haiku` or `sonnet` | Haiku for a mechanical link or wording edit that is already specified. Sonnet when the edit changes a technical claim. Use the utility worker or the implementer. There is no separate documentation agent. |
-| Exceptional advanced reasoning | `opus` | One named task the owner explicitly approves. Never the default. |
+| Responsibility                 | Alias               | When                                                                                                                                                                                            |
+| ------------------------------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Coordinator                    | `sonnet`            | One selected issue: sequencing, diff review, verification records, closure                                                                                                                      |
+| Developer                      | `sonnet`            | One subtask: reads its requirements, then the whole mechanism, chooses the implementation inside it, keeps `pnpm check:structure` green. Consequential algorithms arrive settled in the subtask |
+| Utility worker                 | `haiku`             | Deterministic chores: status, link sweeps, pre-specified edits, exact command sequences. Stops on ambiguity                                                                                     |
+| Evidence runner                | `haiku`             | Runs an exact authorized command and reports the result. Judging the result beyond the subtask belongs to the coordinator                                                                       |
+| Failure localization           | `sonnet`            | One failing command or assertion. Read-only; no patch                                                                                                                                           |
+| Documentation edits            | `haiku` or `sonnet` | Haiku for an already-specified link or wording edit; Sonnet when the edit changes a technical claim. Use the utility worker or the developer                                                    |
+| Exceptional advanced reasoning | `opus`              | One named task the owner explicitly approves. Never the default                                                                                                                                 |
 
-Do not silently substitute `fable`, a full dated model id, or an inherited parent model for the rows above. If the selected alias is unavailable in the running Claude Code build, stop and report the limitation. Do not guess a replacement.
+Do not silently substitute `fable`, a full dated model id or an inherited parent model for these rows. If an alias is unavailable in the running build, stop and report it; do not guess a replacement.
 
-## Next-run implementation experiment (2026-11-27)
+## Running a selected issue or batch
 
-Use a fresh Sonnet terminal session for a named implementation batch. The main session owns sequencing, shared factual preflight if useful, diff acceptance, and Git/closure; follow [named multi-Change dispatch](../.agents/references/coordination.md#parallel-dispatch). Use the existing native `implementer` for one mechanism card, `utility-worker` for nontrivial deterministic chores and `evidence-runner` for assigned factual checks. Do trivial commands/edits directly. Do not use `general-purpose`, `Explore`, teams or a second supervisor as the routine implementation route; choose an exception only for a concrete task whose needs the named agents cannot meet and explain it before dispatch. Do not silently substitute a different model, or delegate the whole Change packet to a worker. If a named agent is unavailable, report it and use permitted bounded direct work or stop the affected assignment.
+Start the coordinator in a fresh Sonnet session. The coordinator owns:
 
-For this experiment, use the following session-local launch from the repository root (Claude Code v2.1.217 or later; confirm the installed version and loaded agent roster). Fill the three slots whenever independent tasks are ready, under [named multi-Change dispatch](../.agents/references/coordination.md#parallel-dispatch). No nesting. Avoid queuing more workers behind the cap or spawning replacements for routine receipts. For assigned deterministic checks, use a direct command or the existing Haiku evidence runner, retaining output, exit status and resource custody. For a long-running check, use a completion notification or bounded wait; inspect progress when needed for a material failure, resource risk or meaningful scheduling decision, rather than spending repeated Sonnet turns polling or restating progress. Preserve assigned proof and timeouts.
+- sequencing;
+- any shared factual preflight;
+- diff acceptance;
+- Git operations and closure.
+
+It dispatches under [parallel dispatch](../.agents/references/coordination.md#parallel-dispatch):
+
+- `developer` for one subtask;
+- `utility-worker` for non-trivial deterministic chores;
+- `evidence-runner` for assigned factual checks.
+
+Trivial commands and edits it does directly. It does not use `general-purpose`, `Explore`, agent teams or a second coordinator as the routine implementation route. An exception needs a concrete need the named agents cannot meet, explained before dispatch. Never delegate a whole issue record to one developer. If a named agent is unavailable, report it and do bounded direct work, or stop that assignment.
+
+Launch from the repository root (Claude Code v2.1.217 or later; confirm the installed version and the loaded agent roster):
 
 ```bash
 CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=3 \
@@ -30,29 +43,61 @@ CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1 \
 claude --model sonnet
 ```
 
-These documented environment variables constrain ordinary Agent-tool spawning, not total session tokens, spending, resumed workers or other sessions. Do not enable agent teams or bypass permission controls for this experiment. Do not change global settings, add hooks or use arbitrary token/time cutoffs to skip required proof. If the batch uses existing worktrees created before this policy revision, read the updated policy in the primary checkout, apply its execution guidance to the existing authorized branches, and do not merge or copy policy files into those branches merely to refresh instructions.
+**Dispatch.**
 
-For this opt-in comparison, capture `/usage` before and after the assignment and include the actual model/agent types, number of launches and repair passes, accepted outcomes, elapsed time and unavailable measurements in the ordinary final receipt or chat. Do not create a metrics file or another review gate. Compare similar accepted work and distinguish five-hour/weekly allowance from API-equivalent estimates. For a resumed or transferred assignment, distinguish the inherited committed and partial work from the new contribution, and record the starting and ending acceptance boundaries. One smaller follow-up is not a controlled A/B benchmark. Revisit the experiment after observing actual quality and usage; the cap does not establish savings.
+- Fill the three slots whenever independent subtasks are ready.
+- Do not nest agents, queue workers behind the cap, or spawn replacements for routine reports.
+- Wait on long checks through a completion notification or a bounded wait, not repeated polling turns. Look at progress only for a material failure, a resource risk or a scheduling decision.
+- Keep the assigned verification and its timeouts.
+
+These environment variables limit ordinary agent spawning. They do not limit total tokens, spending, resumed agents or other sessions.
+
+**Do not:**
+
+- enable agent teams;
+- bypass permission controls;
+- change global settings or add hooks;
+- use arbitrary token or time cutoffs to skip required verification.
+
+Existing worktrees on older branches follow this policy as read from the primary checkout. Do not merge or copy policy files into those branches to refresh them.
+
+**Measuring a batch (optional).** Capture `/usage` before and after. In the ordinary final report, record:
+
+- the model and agent types actually used;
+- the number of launches and repair passes;
+- the accepted outcomes and the elapsed time;
+- which measurements were unavailable.
+
+Distinguish five-hour and weekly allowance from API-equivalent estimates. For resumed work, separate inherited from new contribution. One follow-up is not a controlled comparison, and no extra metrics file or review gate is created.
 
 ## What this client does not enforce
 
-Claude Code's subagent `model` field selects an alias when the product honors it. This repository does not install a hook that rejects other models, and it does not observe billing. A frontmatter alias is policy, not proof that a session was billed at that alias. Parent model selection remains a manual session choice. Start a coordinator session on Sonnet; an owner may explicitly select Opus for exceptional advanced reasoning. The temporary session-local spawn limits above do not enforce a token budget.
+**Model choice.** The subagent `model` field selects an alias when the product honors it. No hook here rejects other models, and nothing here observes billing. A frontmatter alias is policy, not proof of what was billed. The parent model is a manual session choice: start coordinators on Sonnet, and use Opus only when the owner selects it.
 
-Official subagent notes warn that a parent in an automatic or bypass permission mode can override a subagent's `permissionMode`. Tool allowlists are the control this repository actually sets. No agent here uses `bypassPermissions`.
+**Permissions.** A parent in an automatic or bypass permission mode can override a subagent's `permissionMode`. Tool allowlists are the control this repository actually sets, and no agent here uses `bypassPermissions`. Bash-capable agents are not OS-level read-only sandboxes: lacking Edit and Write does not prevent shell mutation.
 
 ## Native agents
 
-| Agent | Model | Tools | Writes |
-| --- | --- | --- | --- |
-| `implementer` | sonnet | Read, Grep, Glob, Edit, Write, Bash | Its assigned mechanism and that mechanism's tests only; never another assignment's mechanism or the quality controls. |
-| `utility-worker` | haiku | Read, Grep, Glob, Edit, Write, Bash | Pre-specified mechanical edits only. |
-| `evidence-runner` | haiku | Read, Grep, Glob, Bash | No file edits. |
-| `failure-localizer` | sonnet | Read, Grep, Glob, Bash | No file edits. |
-| `design-challenger` | sonnet | Read, Glob, Grep | No. Explicit request only. |
-| `test-strategist` | sonnet | Read, Glob, Grep | No. Explicit request only. |
+| Agent               | Model  | Tools                               | Writes                                                                                                            |
+| ------------------- | ------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `developer`         | sonnet | Read, Grep, Glob, Edit, Write, Bash | Its assigned mechanism and that mechanism's tests only; never another subtask's mechanism or the quality controls |
+| `utility-worker`    | haiku  | Read, Grep, Glob, Edit, Write, Bash | Pre-specified mechanical edits only                                                                               |
+| `evidence-runner`   | haiku  | Read, Grep, Glob, Bash              | No file edits                                                                                                     |
+| `failure-localizer` | sonnet | Read, Grep, Glob, Bash              | No file edits                                                                                                     |
+| `design-reviewer`   | sonnet | Read, Glob, Grep                    | None. Explicit request only                                                                                       |
+| `test-strategist`   | sonnet | Read, Glob, Grep                    | None. Explicit request only                                                                                       |
 
-Workers do not commission more work, merge branches, run heavy acceptance, read secrets, authorize paid application calls, or perform destructive operations. A client limitation is not permission to skip ownership, correctness or safety gates. Independent review still needs an independent context when the shared procedure requires one.
+**Limits on native agents.** They never:
 
-Direct execution by the coordinator is the right path for a trivial edit. Do not spawn a worker to satisfy a ritual.
+- select work;
+- merge branches;
+- run heavy verification;
+- read secrets;
+- authorize paid application calls;
+- perform destructive operations.
 
-A native bounded critic receipt is not a formal committee verdict. The reviewer must have independent context, adequate actual access and the complete [review contract](../.agents/rules/review-policy.md#review-identity-and-evidence-reuse). Bash-capable evidence/localization agents are not OS-level read-only sandboxes; no Edit/Write does not preclude shell mutation. Respect existing tool ceilings, effective permission, named command authority and stop rather than silently substitute models. No expanded roster or automatic additional launch.
+**Respect the gates.** A client limitation is not permission to skip ownership, correctness or safety gates. Respect tool ceilings, effective permissions and named command authority. Stop rather than silently substitute a model, and do not launch extra agents automatically.
+
+**Native agents are not independent reviewers.** A native agent's handoff report is not a formal review verdict. A formal review needs an independent context with adequate access, following the [review policy](../.agents/rules/review-policy.md#review-identity-and-evidence-reuse).
+
+**Trivial work.** Do a trivial edit directly. Never spawn an agent to satisfy a ritual.

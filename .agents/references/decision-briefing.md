@@ -1,6 +1,6 @@
 # Decision briefing | presenting a decision to the owner
 
-**Owner direction (2026-12-01): a decision request is a presentation obligation, not a checkbox.** The owner supervises several concurrent pieces of work and must understand the particular decision without reconstructing the design proposal. Whoever asks for a material owner decision (baseline approval, selection, acceptance, an exceptional permission) delivers this briefing first, unprompted. It is how the existing approvals are presented, not an extra gate or a new file.
+**A decision request is a presentation obligation, not a checkbox.** The owner supervises several concurrent pieces of work and must understand the particular decision without reconstructing the design proposal. Whoever asks for a material owner decision (baseline approval, selection, acceptance, an exceptional permission) delivers this briefing first, unprompted. It is how the existing approvals are presented, not an extra gate or a new file.
 
 ## Which decision is it?
 

@@ -5,7 +5,7 @@ description: Review a consequential Offscreen RPG architectural change, oversize
 
 # Architecture boundary review
 
-**Trigger:** A feature crosses packages, a module grows unclear, two paths mutate the same state, new infrastructure is proposed, or refactoring risks Temporal/SQL/document/Storyteller boundaries. This is a **read-only design procedure** unless a separate implementation slice is authorized. For a simple defect use the codebase-investigation skill instead.
+**Trigger:** A feature crosses packages, a module grows unclear, two paths mutate the same state, new infrastructure is proposed, or refactoring risks Temporal/SQL/document/Storyteller boundaries. This is a **read-only design procedure** unless a separate implementation issue is selected. For a simple defect use the codebase-investigation skill instead.
 
 ## Activate the relevant architectural design space
 
@@ -17,24 +17,23 @@ For a nontrivial change, review the needed section in [architecture decision spa
 2. Trace one real input to authoritative operation, mutation, publication/public projection and the relevant duplicate/stale/failure path. Record source **paths and symbols**, not 2,000 lines of copied code. Search filenames/symbols first. One concrete trace beats multiple general architecture essays.
 3. Check these actual boundaries before inventing new abstractions:
 
-| Owner                     | Must not become                                                                                      |
-| ------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `apps/api`, `apps/worker` | A second game resolver, transaction policy or state writer                                           |
-| `packages/application`    | An opaque catch-all; operations own admission, SQL/root fences and atomic use cases                  |
-| `packages/game`           | A network/persistence adapter, LLM decision maker or world-specific plot engine                      |
-| `packages/storyteller`    | The authority for dice, effects, committed time or published facts                                   |
-| `packages/documents`      | A second live command ledger; immutable bodies/root manifests are committed under application fences |
-| `packages/workflows`      | Business-state truth independent of application/database rechecks                                    |
-| `apps/web`                | A local simulation of authoritative mechanics inferred from presentation                             |
+| Owner                                                                           | Must not become                                                                                  |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `apps/api`, `apps/worker`                                                       | A second game resolver, transaction policy or state writer                                       |
+| Domain packages (`packages/domain/*`)                                           | An opaque catch-all; each operation owns its admission, SQL fences and atomic use case           |
+| `packages/domain/storyteller`                                                   | The authority for dice, effects, committed time or published facts                               |
+| `packages/platform/document-collections`, `packages/foundation/text-versioning` | A second live command ledger; immutable bodies are committed under the owning operation's fences |
+| Temporal workflows (`src/workflows/` of the owning package)                     | Business-state truth independent of the owning operation's database rechecks                     |
+| `apps/web`, `packages/web/*`                                                    | A local simulation of authoritative mechanics inferred from presentation                         |
 
 ## Questions that discriminate good designs
 
 - **Authority:** For each state field, who can change it, when, and under which revision/transaction? Are there two writers or a speculative result masquerading as committed?
 - **Execution:** What happens after duplicate HTTP requests, repeated workflow wakes, a process crash, timeout, stale plan, failed provider bill or partial document staging?
-- **Information boundaries:** Which inputs must be exact? Which are derived views, optional memory candidates or untrusted model suggestions? Do not conflate storage, retrieval, final packet and publication.
+- **Information boundaries:** Which inputs must be exact? Which are derived views, optional memory candidates or untrusted model suggestions? Do not conflate storage, retrieval, the final model request and publication.
 - **Complexity:** Is the code hard to reason about because one module owns several independently changing responsibilities, or merely long due to cohesive schemas/tests? Count unrelated reasons-to-change and caller fanout, not lines alone.
 - **Operational cost:** Does a new abstraction require another service, another model read, more cross-package builds or recurring broad context discovery? What can existing operations support?
-- **Player outcome:** Would the proposed refactor improve an actually tested flow, or are we optimizing infrastructure while the 10–15-turn proof remains missing?
+- **Player outcome:** Would the proposed refactor improve an actually tested flow, or are we optimizing infrastructure while the player journey it serves is still not demonstrated?
 
 ## Produce a decision, not another system
 
@@ -45,6 +44,6 @@ Deliver at most:
 - **Verdict:** chosen option with two specific reasons and one serious alternative.
 - **Evidence:** 3–8 path/symbol anchors and the exact broken or risky invariant.
 - **Contract change:** product/technical owner and what remains unchanged.
-- **Execution handoff:** one bounded implementation slice, exclusions, smallest safe regression/trace, and any meaningful unresolved decision.
+- **Execution handoff:** one bounded implementation issue, exclusions, smallest safe regression/trace, and any meaningful unresolved decision.
 
 Do not launch autonomous parallel refactors, modify unrelated packages, or equate green tests with a coherent architecture. Expensive reviewers are reserved for contested state/transaction boundaries. Never dispatch a paid Storyteller call for architecture inspection.

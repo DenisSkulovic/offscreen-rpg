@@ -1,6 +1,6 @@
 # Release and delivery engineering: move correct artifacts into a running system
 
-**Roles:** release manager, platform/SRE architect, backend/DB migration designer, security reviewer, test strategist and developer shipping a consequential change. **Trigger:** first hosted deploy, persistent schema change, background worker rollout, secrets/config, release compatibility, rollback, CI/CD, feature flags or operational readiness. Not a mandate to install Kubernetes, paid CI or a release committee for local prototype edits.
+**Roles:** release manager, platform/SRE architect, backend/DB migration designer, security reviewer, test strategist and developer shipping a consequential change. **Trigger:** first hosted deploy, persistent schema change, background worker rollout, secrets/config, release compatibility, rollback, CI/CD, feature flags or operational readiness. Not a mandate to install Kubernetes, paid CI or a release approval board for local prototype edits.
 
 **Route:** [release semantics](#1-distinguish-code-build-deploy-and-release) · [delivery models](#2-choose-a-delivery-model-that-fits-the-product) · [artifact chain](#3-build-provenance-identity-and-environment) · [rollout](#4-progressive-rollout-and-mixed-version-compatibility) · [data and workers](#5-migrations-background-work-and-external-side-effects) · [rollback and recovery](#6-rollback-is-a-business-and-data-protocol) · [evidence](#7-release-gates-and-operational-proof).
 
@@ -37,7 +37,7 @@ A **Git tag, image tag and container digest** are different identifiers. A mutab
 | Rolling update              | Need availability during app process replacement                                   | Old/new versions overlap; readiness, connection draining and compatibility essential |
 | Blue/green                  | Two environments can run; quick traffic switch and reversible app release valuable | Double capacity, shared DB/state compatibility, switching complexity                 |
 | Canary/progressive exposure | Large enough traffic and risk to measure before all users see change               | Routing and observation infrastructure; statistical power and rollback policy        |
-| Feature flag                | Need to separate deployment from exposing functionality                            | Flag lifecycle, combinatorial states and hidden legacy paths                         |
+| Feature flag                | Need to separate deployment from exposing functionality                            | Flag lifecycle, combinatorial states and hidden stale code paths                     |
 | Trunk-based delivery        | Frequent small integration, straightforward code coordination                      | Requires reliable review/verification and temporary compatibility choices            |
 | Release branch/train        | Coordinated versions, external consumers or deliberate schedule                    | Long-lived divergence, cherry-pick/hotfix complexity                                 |
 | GitOps                      | Desired deployed configuration is reconciled from Git                              | Drift/incident override rules, permissions, controller complexity                    |
@@ -45,7 +45,7 @@ A **Git tag, image tag and container digest** are different identifiers. A mutab
 
 **Do not prescribe Kubernetes as proof of seriousness.** A pre-POC monorepo may be better served by Docker Compose and a small hosted environment. An AI coding agent should be able to explain what reliability or scaling need justifies each extra moving part, and the _smaller valid alternative_.
 
-For a future hosted Offscreen RPG, [delivery and validation](../../docs/technical/platform/deployment-and-compatibility.md) defines current intended directions. This manual doesn't authorize changing that architecture.
+For a future hosted Offscreen RPG, [delivery and validation](../../docs/technical/platform/deployment-and-compatibility.md) defines current intended directions. This guide doesn't authorize changing that architecture.
 
 ## 3. Build provenance, identity and environment
 
@@ -167,4 +167,4 @@ For a consequential release, the responsible role should produce:
 
 **Deep study:** [SE360 CI/CD in real systems](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE360-practical-terraform/SE360-L01-cicd-in-the-real-world.md), [SE215 release and version ownership](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE215-software-engineering-ecosystem/SE215-L11-release-management-versioning-and-change-ownership.md), [SE450 Kubernetes rolling delivery](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE450-kubernetes-and-platform/SE450-L07-releases-gitops-and-platform-observability.md). Primary: [Google SRE Release Engineering](https://sre.google/resources/book-update/release-engineering/), [Kubernetes Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/), [Drizzle migrations](https://orm.drizzle.team/docs/migrations).
 
-**Safety and scope:** This is an on-demand knowledge manual for coding agents; **not** permission to start GitHub Actions, provision infrastructure, run migrations, alter workflows, pay for providers or deploy code.
+**Safety and scope:** This is an on-demand engineering guide for coding agents; **not** permission to start GitHub Actions, provision infrastructure, run migrations, alter workflows, pay for providers or deploy code.
