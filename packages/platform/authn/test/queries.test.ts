@@ -5,7 +5,7 @@ import {
   findLocalAdminUserIdByEmail,
   readAdminAccount,
   readAdminAccounts,
-} from '../src/admin-accounts.js';
+} from '../src/db/queries.js';
 
 /** The real query builder; `rows` stands in for PostgreSQL. */
 function recordingDb(rows: unknown[][]) {

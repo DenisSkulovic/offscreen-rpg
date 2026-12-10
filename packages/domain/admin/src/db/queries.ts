@@ -9,7 +9,7 @@ import { accessAudit } from './tables.js';
  * `@offscreen/db` is compiled as CommonJS and this package as an ES module, so TypeScript
  * loads Drizzle's declarations twice and cannot match that client with this package's
  * tables or `sql` queries. This is the one place that crosses the gap; AuthN's
- * `admin-accounts.ts` does the same. It goes when `@offscreen/db` is an ES module.
+ * `db/queries.ts` does the same. It goes when `@offscreen/db` is an ES module.
  */
 export const drizzleOf = (db: Executor) =>
   db as unknown as PgDatabase<NodePgQueryResultHKT>;

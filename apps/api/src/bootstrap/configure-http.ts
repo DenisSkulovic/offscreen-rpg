@@ -42,7 +42,7 @@ export function configureHttp(
       next();
     },
   );
-  mountAuthRoutes(express, input.auth, app.get(AuthOperations));
+  mountAuthRoutes(express, input.auth, app.get(AuthOperations), input.logger);
   mountLaunchBodyParser(express);
   app.useBodyParser('json', { limit: '64kb' });
   app.useGlobalFilters(
