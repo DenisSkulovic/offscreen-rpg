@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Db } from '@offscreen/db';
 import {
   CHUNK_MAX_CP,
   chunkBounds,
@@ -7,10 +8,10 @@ import {
   prepareBody,
 } from '../../src/bodies.js';
 import { prepareBatch } from '../../src/documents/changes.js';
-import { pathSetCollision, pathViolation } from '../../src/documents/path.js';
-import { sliceUtf16 } from '../../src/editions/range.js';
+import { applyBatch, pathSetCollision } from '../../src/index.js';
 
 const uuid = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
+const alice = { userId: 'alice' };
 const create = (path: string, body = 'x') => ({
   kind: 'create',
   path,
@@ -24,43 +25,68 @@ const batch = (changes: unknown[]) => ({
   changes,
 });
 
-test('valid paths pass and the envelope rules each reject', () => {
-  assert.equal(pathViolation('a/b/c.md'), undefined);
-  assert.equal(pathViolation('Ünï/ça.md'), undefined);
-  const bad: [string, string][] = [
-    ['', 'empty-segment'],
-    ['/a', 'empty-segment'],
-    ['a/', 'empty-segment'],
-    ['a//b', 'empty-segment'],
-    ['a/./b', 'dot-segment'],
-    ['a/../b', 'dot-segment'],
-    ['a\\b', 'forbidden-character'],
-    ['a:b', 'forbidden-character'],
-    ['a\0b', 'forbidden-character'],
-    ['a\tb', 'forbidden-character'],
-    ['a\u0085b', 'forbidden-character'],
-    ['x/'.repeat(16) + 'y', 'too-many-segments'],
-    ['a'.repeat(321), 'too-long'],
-    ['\ud800', 'ill-formed'],
-  ];
-  for (const [path, reason] of bad) {
-    assert.equal(pathViolation(path), reason, JSON.stringify(path));
+/**
+ * Runs applyBatch against a database double that records whether a transaction was
+ * requested: a refused batch must be refused before one opens.
+ */
+async function apply(input: unknown) {
+  let opened = false;
+  const db = {
+    transaction: async () => {
+      opened = true;
+      return { kind: 'reached-transaction' };
+    },
+  } as unknown as Db;
+  const result = await applyBatch(db, alice, input);
+  return { kind: result.kind, opened, result };
+}
+
+/** Asserts the batch is refused as invalid-input with no transaction. */
+async function refused(input: unknown, label: string) {
+  const { kind, opened } = await apply(input);
+  assert.equal(kind, 'invalid-input', label);
+  assert.equal(opened, false, label);
+}
+
+/** Asserts the batch passes validation and reaches its transaction. */
+async function admitted(input: unknown, label: string) {
+  assert.equal((await apply(input)).opened, true, label);
+}
+
+test('DC-17 DC-86 an invalid or non-NFC path is invalid-input before any transaction, never normalized; valid paths are admitted', async () => {
+  for (const path of [
+    '',
+    '/a',
+    'a/',
+    'a//b',
+    'a/./b',
+    'a/../b',
+    'a\\b',
+    'a:b',
+    'a\0b',
+    'a\tb',
+    'a\u0085b',
+    'x/'.repeat(16) + 'y', // 17 segments
+    'a'.repeat(321), // 321 UTF-16 units
+    '😀'.repeat(161), // 322 UTF-16 units
+    '\ud800',
+    'e\u0301.md', // decomposed: not NFC
+  ]) {
+    await refused(batch([create(path)]), JSON.stringify(path));
   }
-  assert.equal(pathViolation('x/'.repeat(15) + 'y'), undefined);
-  // 161 astral characters are 322 UTF-16 units; 300 two-byte characters fit.
-  assert.equal(pathViolation('😀'.repeat(161)), 'too-long');
-  assert.equal(pathViolation('é'.repeat(300)), undefined);
-  // 320 three-byte characters are 960 bytes: the 1024-byte bound is implied by the unit bound.
-  assert.equal(pathViolation('世'.repeat(320)), undefined);
+  for (const path of [
+    'a/b/c.md',
+    'Ünï/ça.md',
+    'e\u0301.md'.normalize('NFC'),
+    'x/'.repeat(15) + 'y', // 16 segments
+    'é'.repeat(300),
+    '世'.repeat(320), // 960 UTF-8 bytes
+  ]) {
+    await admitted(batch([create(path)]), JSON.stringify(path));
+  }
 });
 
-test('a non-NFC path is rejected, never normalized', () => {
-  const decomposed = 'é.md';
-  assert.equal(pathViolation(decomposed), 'not-nfc');
-  assert.equal(pathViolation(decomposed.normalize('NFC')), undefined);
-});
-
-test('path sets reject duplicates and file/ancestor collisions but accept swaps', () => {
+test('DC-18 the final path set refuses duplicates and a path that is the folder of another, and accepts a swap', () => {
   assert.equal(pathSetCollision(['a/b', 'a/c', 'b']), undefined);
   assert.equal(pathSetCollision(['a', 'b']), undefined); // result of swapping a<->b
   assert.deepEqual(pathSetCollision(['a', 'a']), {
@@ -82,23 +108,75 @@ test('path sets reject duplicates and file/ancestor collisions but accept swaps'
   assert.equal(pathSetCollision(['a', 'A', 'B/b']), undefined);
 });
 
-test('bodies: NUL, ill-formed text and the 8 MiB bound are refused, never truncated', () => {
-  assert.deepEqual(prepareBody('a\0b'), { kind: 'invalid', reason: 'nul' });
-  assert.deepEqual(prepareBody('\ud800'), {
-    kind: 'invalid',
-    reason: 'ill-formed',
-  });
-  const atLimit = prepareBody('a'.repeat(8_388_608));
-  assert.equal(atLimit.kind, 'ok');
-  assert.deepEqual(prepareBody('a'.repeat(8_388_609)), {
-    kind: 'invalid',
-    reason: 'too-large',
-  });
+test('DC-19 DC-84 an ill-formed body or one over 8 MiB of UTF-8 is invalid-input; 8 MiB is admitted, never truncated', async () => {
+  await refused(batch([create('a', 'ok\ud800')]), 'lone surrogate');
+  await admitted(batch([create('a', 'a'.repeat(8_388_608))]), 'at the limit');
+  await refused(batch([create('a', 'a'.repeat(8_388_609))]), 'one byte over');
   // 3-byte characters count in bytes, not characters.
-  assert.deepEqual(prepareBody('世'.repeat(2_796_203)), {
-    kind: 'invalid',
-    reason: 'too-large',
-  });
+  await refused(batch([create('a', '世'.repeat(2_796_203))]), '3-byte over');
+  await admitted(
+    batch([create('a', '\uFEFFline\r\nlast\r\n')]),
+    'BOM and CRLF',
+  );
+});
+
+test('bodies containing NUL are refused', async () => {
+  // Not stated by DC-19, which admits every well-formed body; PostgreSQL text cannot hold NUL.
+  await refused(batch([create('a', 'a\0b')]), 'NUL body');
+});
+
+test('DC-27 DC-85 two changes to one document, an empty batch or more than 256 changes is invalid-input', async () => {
+  await admitted(batch([create('a.md'), create('b.md')]), 'two creates');
+  await refused(
+    batch([
+      { kind: 'remove', documentId: uuid, expectedVersionId: uuid },
+      { kind: 'rename', documentId: uuid, expectedVersionId: uuid, path: 'z' },
+    ]),
+    'two changes to one document',
+  );
+  await refused(batch([]), 'empty');
+  await admitted(
+    batch(Array.from({ length: 256 }, (_, i) => create(`f${i}`))),
+    '256 changes',
+  );
+  await refused(
+    batch(Array.from({ length: 257 }, (_, i) => create(`f${i}`))),
+    '257 changes',
+  );
+  const half = 'a'.repeat(4 * 1024 * 1024);
+  await refused(
+    batch([create('a', half), create('b', `${half}a`)]),
+    'bodies over 8 MiB together',
+  );
+});
+
+test('DC-86 a title over 200 characters, a media type over 255, more than 32 labels or a label over 64 is invalid-input', async () => {
+  const withFields = (fields: object) =>
+    batch([{ ...create('a.md'), ...fields }]);
+  await admitted(
+    withFields({
+      title: 't'.repeat(200),
+      mediaType: 'm'.repeat(255),
+      labels: Array.from({ length: 32 }, () => 'l'.repeat(64)),
+    }),
+    'at every limit',
+  );
+  for (const [label, fields] of [
+    ['title', { title: 't'.repeat(201) }],
+    ['media type', { mediaType: 'm'.repeat(256) }],
+    ['label count', { labels: Array.from({ length: 33 }, () => 'l') }],
+    ['label length', { labels: ['l'.repeat(65)] }],
+  ] as const) {
+    await refused(withFields(fields), label);
+  }
+});
+
+test('DC-83 a refusal names fields and rules, never document text', async () => {
+  const { result } = await apply(
+    batch([create('a', 'secret-body\ud800'), create('a/../b', 'secret-two')]),
+  );
+  assert.equal(result.kind, 'invalid-input');
+  assert.doesNotMatch(JSON.stringify(result), /secret/);
 });
 
 test('body hashes are the known SHA-256 of the UTF-8 bytes', () => {
@@ -109,19 +187,6 @@ test('body hashes are the known SHA-256 of the UTF-8 bytes', () => {
     'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
   );
   assert.equal(empty.body.utf8Bytes, 0);
-});
-
-test('UTF-16 range math handles astral characters and refuses split pairs', () => {
-  const text = 'a😀b'; // UTF-16 length 4
-  assert.deepEqual(sliceUtf16(text, 0, 4), { kind: 'ok', text });
-  assert.deepEqual(sliceUtf16(text, 1, 3), { kind: 'ok', text: '😀' });
-  assert.deepEqual(sliceUtf16(text, 3), { kind: 'ok', text: 'b' });
-  assert.deepEqual(sliceUtf16(text, 2, 4), { kind: 'invalid-range' });
-  assert.deepEqual(sliceUtf16(text, 0, 2), { kind: 'invalid-range' });
-  assert.deepEqual(sliceUtf16(text, 3, 2), { kind: 'invalid-range' });
-  assert.deepEqual(sliceUtf16(text, 0, 5), { kind: 'invalid-range' });
-  assert.deepEqual(sliceUtf16(text, -1, 2), { kind: 'invalid-range' });
-  assert.deepEqual(sliceUtf16(text, 0.5, 2), { kind: 'invalid-range' });
 });
 
 const cover = (text: string) => {
@@ -182,29 +247,6 @@ test('chunkBounds covers a text with a break exactly at the window edge', () => 
   cover('a'.repeat(4095) + '\n' + 'b'.repeat(10));
   cover('a'.repeat(4095) + '\n\n' + 'b'.repeat(10));
   cover('a'.repeat(4094) + '\n\n' + 'b'.repeat(10));
-});
-
-test('batches: one change per document, bounded size, valid paths', () => {
-  const ok = prepareBatch(batch([create('a.md'), create('b.md')]));
-  assert.equal(ok.kind, 'ok');
-  const twice = prepareBatch(
-    batch([
-      { kind: 'remove', documentId: uuid, expectedVersionId: uuid },
-      { kind: 'rename', documentId: uuid, expectedVersionId: uuid, path: 'z' },
-    ]),
-  );
-  assert.equal(twice.kind, 'invalid-input');
-  assert.equal(prepareBatch(batch([create('a/../b')])).kind, 'invalid-input');
-  assert.equal(
-    prepareBatch(batch([create('a.md', 'a\0')])).kind,
-    'invalid-input',
-  );
-  assert.equal(prepareBatch(batch([])).kind, 'invalid-input');
-  assert.equal(
-    prepareBatch(batch(Array.from({ length: 257 }, (_, i) => create(`f${i}`))))
-      .kind,
-    'invalid-input',
-  );
 });
 
 test('the batch digest input holds body hashes, not bodies, and is stable across retries', () => {

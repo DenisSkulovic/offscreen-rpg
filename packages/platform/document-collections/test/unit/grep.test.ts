@@ -350,7 +350,7 @@ test('on-demand page query: sizes from collection_content, no text and no collec
   );
 });
 
-test('grepEdition: a non-REPEATABLE READ transaction throws before any data query', async () => {
+test('DC-77 grepEdition refuses a transaction that is not one REPEATABLE READ snapshot before any data query', async () => {
   let fetcherBuilt = false;
   for (const level of ['read committed', 'serializable']) {
     await assert.rejects(
@@ -387,52 +387,48 @@ test('grepEdition: an on-demand edition is never narrowed and never reads collec
   assert.ok(!seen?.params.includes('(?n)^foo'));
 });
 
-test('grepEdition: over-long pattern is unsupported; masked ids and scope reach the query', async () => {
+/** A transaction that records every statement, to prove a refusal reads nothing. */
+function recordingTx() {
   const tx = snapshotTx();
-  await assert.rejects(
-    grepEdition(tx, ref, {
-      pattern: 'a'.repeat(1001),
-      path: '',
-      caseSensitive: true,
-      ...bound(),
-    }),
-    UnsupportedGrepPatternError,
-  );
-  let seen = '';
-  const out = await grepEdition(
+  const statements = { count: 0 };
+  const recorded = {
+    select: () => {
+      statements.count += 1;
+      return tx.select();
+    },
+    execute: (query: never) => {
+      statements.count += 1;
+      return tx.execute(query);
+    },
+  } as unknown as Tx;
+  return { tx: recorded, statements };
+}
+
+test('DC-55 DC-88 a pattern over 1,000 characters, with NUL or outside the dialect is refused before any read', async () => {
+  const { tx, statements } = recordingTx();
+  for (const pattern of ['a'.repeat(1001), 'a\0b', '\\w+', '(foo)\\1']) {
+    await assert.rejects(
+      grepEdition(tx, ref, {
+        pattern,
+        path: '',
+        caseSensitive: true,
+        ...bound(),
+      }),
+      UnsupportedGrepPatternError,
+      pattern.slice(0, 20),
+    );
+  }
+  assert.equal(statements.count, 0);
+  await grepEdition(
     tx,
     ref,
-    {
-      pattern: 'a.b',
-      path: 'dir',
-      caseSensitive: true,
-      maskedDocumentIds: new Set([MID]),
-      ...bound(),
-    },
-    (_tx, { where }) => {
-      seen = new PgDialect().sqlToQuery(where as never).sql;
-      return stubFetcher([row('dir/x', 'a-b')]).fetch;
-    },
-  );
-  assert.match(seen, /<> all/i);
-  assert.doesNotMatch(seen, / ~\*? /, '`.` is not narrowed (astral gap)');
-  assert.deepEqual(
-    out.results.map((r) => r.path),
-    ['dir/x'],
+    { pattern: 'a'.repeat(1000), path: '', caseSensitive: true, ...bound() },
+    () => stubFetcher([]).fetch,
   );
 });
 
-test('grepEdition: NUL pattern, non-UUID mask and over-cap mask are explicit refusals, not driver errors', async () => {
-  const tx = snapshotTx();
-  await assert.rejects(
-    grepEdition(tx, ref, {
-      pattern: 'a\0b',
-      path: '',
-      caseSensitive: true,
-      ...bound(),
-    }),
-    UnsupportedGrepPatternError,
-  );
+test('DC-58 DC-88 grep refuses a mask over 5,000 ids or with a non-UUID id before any read', async () => {
+  const { tx, statements } = recordingTx();
   for (const [ids, reason] of [
     [new Set(['not-a-uuid']), 'invalid-masked-id'],
     [
@@ -456,6 +452,7 @@ test('grepEdition: NUL pattern, non-UUID mask and over-cap mask are explicit ref
       (e: unknown) => e instanceof GrepMaskError && e.reason === reason,
     );
   }
+  assert.equal(statements.count, 0);
 });
 
 test('grepEdition: a narrowable pattern is passed to PostgreSQL with the (?n) source', async () => {
@@ -473,10 +470,12 @@ test('grepEdition: a narrowable pattern is passed to PostgreSQL with the (?n) so
   assert.match(seen?.sql ?? '', / ~\* /);
 });
 
-test('grepEdition: an edition that does not exist is refused, never searched', async () => {
-  let fetcherBuilt = false;
-  await assert.rejects(
-    grepEdition(
+test(
+  'DC-57 a grep of an edition that does not exist returns not-available and is never searched',
+  { todo: 'DC-57 not built: grepEdition throws' },
+  async () => {
+    let fetcherBuilt = false;
+    const outcome: unknown = await grepEdition(
       snapshotTx('repeatable read', true, false),
       ref,
       { pattern: 'foo', path: '', caseSensitive: true, ...bound() },
@@ -484,11 +483,11 @@ test('grepEdition: an edition that does not exist is refused, never searched', a
         fetcherBuilt = true;
         return stubFetcher([]).fetch;
       },
-    ),
-    /edition does not exist/,
-  );
-  assert.equal(fetcherBuilt, false);
-});
+    );
+    assert.deepEqual(outcome, { kind: 'not-available' });
+    assert.equal(fetcherBuilt, false);
+  },
+);
 
 test('on-demand decode batches hold at most 8 MiB each, keep path order and never split a body', () => {
   const MiB = 1024 * 1024;

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Tx } from '@offscreen/db';
-import { requireAdoptableEdition } from '../../src/adoption/require-adoptable-edition.js';
-import { NOT_AVAILABLE, type Actor } from '../../src/operations.js';
+import { requireAdoptableEdition, type Actor } from '../../src/index.js';
 
 const alice: Actor = { userId: 'alice' };
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const pin = { collectionId: ID, edition: 0 };
 
+/** A query chain that resolves to `value` whether awaited or ended with `.for(...)`. */
 function chain<T>(value: T) {
   const link: unknown = new Proxy(() => link, {
     get: (_target, key) => {
@@ -23,62 +23,65 @@ function chain<T>(value: T) {
   return link;
 }
 
-test('a missing or ineligible root refuses before the grant is read', async () => {
-  const log: string[] = [];
+/**
+ * A transaction double. Selects answer in order: the locked root, the actor's grant, the
+ * edition. Writes are recorded; the isolation probe answers READ COMMITTED and no text is
+ * left to index.
+ */
+function fakeTx(selects: unknown[][]) {
+  const writes: string[] = [];
+  const queue = [...selects];
+  let probes = 0;
   const tx = {
-    select: () => {
-      log.push('select');
-      return chain(
-        log.length === 1
-          ? [{ id: ID, mode: 'managed', retiredAt: null, managerScopeId: 'x' }]
-          : [{ role: 'owner' }],
-      );
-    },
-  } as unknown as Tx;
-  assert.deepEqual(
-    await requireAdoptableEdition(tx, alice, pin),
-    NOT_AVAILABLE,
-  );
-  assert.deepEqual(
-    log,
-    ['select'],
-    'grant select must not run after a managed root',
-  );
-});
-
-test('a missing grant refuses after the root lock without pinning', async () => {
-  const log: string[] = [];
-  const tx = {
-    select: () => {
-      log.push('select');
-      return chain(
-        log.length === 1
-          ? [
-              {
-                id: ID,
-                mode: 'ordinary',
-                retiredAt: null,
-                managerScopeId: null,
-              },
-            ]
-          : log.length === 2
-            ? []
-            : [{ edition: 0 }],
-      );
-    },
+    select: () => chain(queue.shift() ?? []),
     insert: () => {
-      log.push('insert');
-      return chain([]);
+      writes.push('insert');
+      return chain([{ edition: pin.edition }]);
     },
     execute: async () => {
-      log.push('execute');
-      return { rows: [{ level: 'read committed' }] };
+      probes += 1;
+      return probes === 1
+        ? { rows: [{ level: 'read committed' }] }
+        : { rows: [] };
     },
   } as unknown as Tx;
-  assert.deepEqual(
-    await requireAdoptableEdition(tx, alice, pin),
-    NOT_AVAILABLE,
-  );
-  assert.ok(!log.includes('insert'));
-  assert.ok(!log.includes('execute'));
+  return { tx, writes };
+}
+
+const root = (mode: string, retiredAt: string | null = null) => ({
+  id: ID,
+  mode,
+  retiredAt,
+  managerScopeId: mode === 'managed' ? 'scope' : null,
+});
+
+test('DC-63 a member of an active ordinary collection is admitted to an existing exact edition', async () => {
+  const fake = fakeTx([[root('ordinary')], [{ role: 'reader' }], [{ edition: 0 }]]);
+  assert.deepEqual(await requireAdoptableEdition(fake.tx, alice, pin), {
+    kind: 'ok',
+    pin,
+  });
+});
+
+test('DC-64 DC-35 DC-9 a missing, managed, retired, private or editionless source is not available and records nothing', async () => {
+  const cases: Record<string, unknown[][]> = {
+    missing: [[]],
+    managed: [[root('managed')], [{ role: 'owner' }], [{ edition: 0 }]],
+    retired: [
+      [root('ordinary', '2026-12-01T00:00:00Z')],
+      [{ role: 'owner' }],
+      [{ edition: 0 }],
+    ],
+    'no membership': [[root('ordinary')], [], [{ edition: 0 }]],
+    'no such edition': [[root('ordinary')], [{ role: 'owner' }], []],
+  };
+  for (const [name, selects] of Object.entries(cases)) {
+    const fake = fakeTx(selects);
+    assert.deepEqual(
+      await requireAdoptableEdition(fake.tx, alice, pin),
+      { kind: 'not-available' },
+      name,
+    );
+    assert.deepEqual(fake.writes, [], name);
+  }
 });

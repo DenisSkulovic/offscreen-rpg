@@ -5,12 +5,12 @@ import type { Db, Tx } from '@offscreen/db';
 import { normalizeMaskedIds } from '../../src/search/mask.js';
 import { documentHistory } from '../../src/search/history.js';
 import {
+  MAX_MASKED_DOCUMENTS,
   MAX_QUERY_LENGTH,
   MAX_WORKING_BODIES,
   buildContentStatement,
   buildOnDemandSelection,
   buildMetadataStatement,
-  buildWorkingStatement,
   cursorBinding,
   decodeCursor,
   encodeCursor,
@@ -20,7 +20,6 @@ import {
   rankingPrefix,
   rankWorkingBodies,
   searchDocuments,
-  validateQuery,
   workingChunkRows,
 } from '../../src/search/search.js';
 import { retryOnSerializationFailure } from '../../src/operations.js';
@@ -50,32 +49,6 @@ test('positive terms follow websearch syntax', () => {
   assert.deepEqual(positiveTerms('"open ended'), ['open', 'ended']);
   assert.deepEqual(positiveTerms('well-known'), ['well', 'known']);
   assert.deepEqual(positiveTerms('OR'), []);
-});
-
-test('empty, negation-only and symbol-only content queries are refused before SQL', () => {
-  for (const query of [
-    '',
-    '   ',
-    '-castle',
-    '-a -b',
-    '"-"',
-    '!!! ???',
-    '-"red dragon"',
-    'or',
-  ]) {
-    assert.deepEqual(validateQuery(query, 'content'), {
-      kind: 'invalid-query',
-      reason: query.trim() === '' ? 'empty' : 'no-positive-terms',
-    });
-  }
-  assert.equal(validateQuery('dragon -castle', 'content'), undefined);
-  assert.equal(validateQuery('-castle', 'metadata'), undefined);
-  assert.equal(
-    validateQuery('x'.repeat(MAX_QUERY_LENGTH + 1), 'content')?.reason,
-    'too-long',
-  );
-  assert.equal(validateQuery('a\0b', 'metadata')?.reason, 'nul');
-  assert.equal(validateQuery('a\ud800', 'metadata')?.reason, 'nul');
 });
 
 test('LIKE metacharacters are escaped', () => {
@@ -203,59 +176,59 @@ test('metadata statement escapes, covers path title and labels, and orders by pa
   assert.ok(!params.includes('50%_x'));
 });
 
-test('working-body bounds and chunk rows', () => {
-  assert.deepEqual(workingChunkRows([{ id: 'a', text: '' }]), {
-    rows: [],
-    chunks: new Map([['a', []]]),
-  });
-  const ok = workingChunkRows([{ id: 'a', text: 'x'.repeat(5000) }]);
-  assert.ok('rows' in ok && ok.rows.length === 2 && ok.rows[1]?.ord === 1);
-  assert.deepEqual(
-    workingChunkRows([
-      { id: 'a', text: 'x' },
-      { id: 'a', text: 'y' },
-    ]),
-    {
-      kind: 'invalid-bodies',
-      reason: 'duplicate-id',
+test('DC-59 DC-89 rankWorkingBodies refuses ill-formed, duplicate, over 500 or over 64 MiB working texts before SQL', async () => {
+  let statements = 0;
+  const tx = {
+    execute: async () => {
+      statements += 1;
+      return { rows: [] };
     },
+  } as unknown as Tx;
+  const refused = async (bodies: { id: string; text: string }[]) =>
+    rankWorkingBodies(tx, bodies, 'x');
+  const reason = (r: Awaited<ReturnType<typeof refused>>) =>
+    r.kind === 'invalid-bodies' ? r.reason : r.kind;
+  assert.equal(
+    reason(
+      await refused([
+        { id: 'a', text: 'x' },
+        { id: 'a', text: 'y' },
+      ]),
+    ),
+    'duplicate-id',
   );
-  assert.deepEqual(workingChunkRows([{ id: 'a', text: 'a\0' }]), {
-    kind: 'invalid-bodies',
-    reason: 'nul',
-  });
-  assert.deepEqual(workingChunkRows([{ id: 'a', text: '\ud800' }]), {
-    kind: 'invalid-bodies',
-    reason: 'ill-formed',
-  });
-  assert.deepEqual(
-    workingChunkRows([{ id: 'a', text: 'x'.repeat(8 * 1024 * 1024 + 1) }]),
-    {
-      kind: 'invalid-bodies',
-      reason: 'too-large',
-    },
+  assert.equal(reason(await refused([{ id: 'a', text: 'a\0' }])), 'nul');
+  assert.equal(
+    reason(await refused([{ id: 'a', text: '\ud800' }])),
+    'ill-formed',
   );
-  const many = Array.from({ length: MAX_WORKING_BODIES + 1 }, (_, i) => ({
-    id: String(i),
-    text: 'x',
-  }));
-  assert.deepEqual(workingChunkRows(many), {
-    kind: 'invalid-bodies',
-    reason: 'too-many',
-  });
-  const heavy = Array.from({ length: 9 }, (_, i) => ({
-    id: String(i),
-    text: 'x'.repeat(8 * 1024 * 1024),
-  }));
-  assert.deepEqual(workingChunkRows(heavy), {
-    kind: 'invalid-bodies',
-    reason: 'total-too-large',
-  });
-  const { sql: text } = render(
-    buildWorkingStatement([{ id: 'a', ord: 0, chunk: 'x' }], 'q'),
+  assert.equal(
+    reason(await refused([{ id: 'a', text: 'x'.repeat(8 * 1024 * 1024 + 1) }])),
+    'too-large',
   );
-  assert.match(text, /to_tsvector\('simple', t\.chunk\)/);
-  assert.match(text, /websearch_to_tsquery\('simple'/);
+  assert.equal(
+    reason(
+      await refused(
+        Array.from({ length: MAX_WORKING_BODIES + 1 }, (_, i) => ({
+          id: String(i),
+          text: 'x',
+        })),
+      ),
+    ),
+    'too-many',
+  );
+  assert.equal(
+    reason(
+      await refused(
+        Array.from({ length: 9 }, (_, i) => ({
+          id: String(i),
+          text: 'x'.repeat(8 * 1024 * 1024),
+        })),
+      ),
+    ),
+    'total-too-large',
+  );
+  assert.equal(statements, 0);
 });
 
 test('line localization is document-relative and null when absent', () => {
@@ -300,12 +273,35 @@ function fakeDb(editionRows: unknown[], executeRows: unknown[][] = []) {
 
 const authorizeOk = async () => undefined;
 
-test('invalid inputs return typed refusals without touching the database', async () => {
+test('DC-53 DC-88 an empty, too-long, NUL or no-positive-term query and a malformed cursor are refused before any read', async () => {
   const fake = fakeDb([{ edition: 3 }]);
   const base = { mode: 'content' as const, limit: 10, authorize: authorizeOk };
-  assert.deepEqual(
-    await searchDocuments(fake.db, ref, { ...base, query: '-x' }),
-    { kind: 'invalid-query', reason: 'no-positive-terms' },
+  for (const [query, reason] of [
+    ['', 'empty'],
+    ['   ', 'empty'],
+    ['-castle', 'no-positive-terms'],
+    ['-a -b', 'no-positive-terms'],
+    ['!!! ???', 'no-positive-terms'],
+    ['-"red dragon"', 'no-positive-terms'],
+    ['or', 'no-positive-terms'],
+    ['x'.repeat(MAX_QUERY_LENGTH + 1), 'too-long'],
+    ['a\0b', 'nul'],
+  ] as const) {
+    assert.deepEqual(
+      await searchDocuments(fake.db, ref, { ...base, query }),
+      { kind: 'invalid-query', reason },
+      JSON.stringify(query.slice(0, 20)),
+    );
+  }
+  assert.equal(
+    (
+      await searchDocuments(fake.db, ref, {
+        ...base,
+        query: 'a\ud800',
+        mode: 'metadata',
+      })
+    ).kind,
+    'invalid-query',
   );
   assert.deepEqual(
     await searchDocuments(fake.db, ref, {
@@ -316,9 +312,74 @@ test('invalid inputs return typed refusals without touching the database', async
     { kind: 'invalid-cursor' },
   );
   assert.deepEqual(fake.log, []);
+  // A query of exactly the limit and a negation-only metadata query are accepted.
+  for (const [query, mode] of [
+    ['x'.repeat(MAX_QUERY_LENGTH), 'content'],
+    ['-castle', 'metadata'],
+  ] as const) {
+    assert.equal(
+      (
+        await searchDocuments(fakeDb([{ edition: 3 }]).db, ref, {
+          ...base,
+          query,
+          mode,
+        })
+      ).kind,
+      'ok',
+    );
+  }
 });
 
-test('authorize runs first; a throw reads nothing; a missing edition is not-available', async () => {
+test('DC-58 DC-88 search and history refuse a mask over 5,000 ids or with a non-UUID id before any read', async () => {
+  const tooMany = new Set(
+    Array.from(
+      { length: MAX_MASKED_DOCUMENTS + 1 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+    ),
+  );
+  for (const [maskedDocumentIds, reason] of [
+    [tooMany, 'too-many-masked'],
+    [new Set(['not-a-uuid']), 'invalid-masked-id'],
+  ] as const) {
+    const fake = fakeDb([{ edition: 3 }]);
+    for (const mode of ['content', 'metadata'] as const) {
+      assert.deepEqual(
+        await searchDocuments(fake.db, ref, {
+          query: 'x',
+          mode,
+          limit: 5,
+          maskedDocumentIds,
+          authorize: authorizeOk,
+        }),
+        { kind: 'invalid-query', reason },
+      );
+    }
+    assert.deepEqual(
+      await documentHistory(fake.db, ref, ID, {
+        authorize: authorizeOk,
+        maskedDocumentIds,
+      }),
+      { kind: 'invalid-query', reason },
+    );
+    assert.deepEqual(fake.log, []);
+  }
+  const atLimit = fakeDb([{ edition: 3 }]);
+  const limitIds = new Set([...tooMany].slice(0, MAX_MASKED_DOCUMENTS));
+  assert.equal(
+    (
+      await searchDocuments(atLimit.db, ref, {
+        query: 'x',
+        mode: 'metadata',
+        limit: 5,
+        maskedDocumentIds: limitIds,
+        authorize: authorizeOk,
+      })
+    ).kind,
+    'ok',
+  );
+});
+
+test('DC-47 DC-39 authorize runs first; a throw reads nothing and reaches the caller; a missing edition is not-available', async () => {
   const denied = fakeDb([{ edition: 3 }]);
   await assert.rejects(
     searchDocuments(denied.db, ref, {
@@ -350,7 +411,7 @@ test('authorize runs first; a throw reads nothing; a missing edition is not-avai
   );
 });
 
-test('a page gets a next cursor from the limit-th row; limit clamps to 100', async () => {
+test('DC-50 a page gets a next cursor from the limit-th row; a limit over 100 returns 100 items', async () => {
   const rows = [1, 2, 3].map((n) => ({
     document_id: ID,
     version_id: ID,
@@ -374,9 +435,24 @@ test('a page gets a next cursor from the limit-th row; limit clamps to 100', asy
     decodeCursor(result.nextCursor ?? '', binding, 'content')?.path,
     'p2',
   );
+  const many = Array.from({ length: 150 }, (_, n) => ({
+    ...rows[0],
+    path: `q${String(n).padStart(3, '0')}`,
+  }));
+  const clamped = await searchDocuments(
+    fakeDb([{ edition: 3 }], [[{ indexed: true }], [], many]).db,
+    ref,
+    { query: 'dragon', mode: 'content', limit: 1000, authorize: authorizeOk },
+  );
+  assert.ok(clamped.kind === 'ok');
+  assert.equal(clamped.items.length, 100);
+  assert.equal(
+    decodeCursor(clamped.nextCursor ?? '', binding, 'content')?.path,
+    'q099',
+  );
 });
 
-test('a statement timeout is reported as incomplete, not as no matches', async () => {
+test('DC-78 DC-89 a statement timeout is reported as incomplete, not as no matches', async () => {
   const fake = fakeDb([{ edition: 3 }]);
   const tx = {
     select: () => ({
@@ -418,7 +494,7 @@ test('a statement timeout is reported as incomplete, not as no matches', async (
   );
 });
 
-test('rankWorkingBodies refuses bad queries and bodies before SQL; ranks by score then id', async () => {
+test('DC-59 rankWorkingBodies refuses bad queries and bodies; ranks by score then id', async () => {
   const fake = fakeDb([]);
   const tx = {
     execute: async () => ({
@@ -447,7 +523,7 @@ test('rankWorkingBodies refuses bad queries and bodies before SQL; ranks by scor
   void fake;
 });
 
-test('documentHistory authorizes first, validates the edition and the cursor', async () => {
+test('DC-42 DC-47 documentHistory authorizes first, validates the edition and the cursor', async () => {
   const denied = fakeDb([{ edition: 3 }]);
   await assert.rejects(
     documentHistory(denied.db, ref, ID, {
@@ -577,7 +653,7 @@ const onDemandVersions = [
   },
 ];
 
-test('on-demand ranked search: localized line, score/path/id order, cursor and incomplete on every page', async () => {
+test('DC-50 DC-52 DC-78 DC-89 on-demand ranked search: localized line, score/path/id order, cursor and incomplete on every page', async () => {
   const fake = onDemandDb({
     versions: onDemandVersions,
     scores: { 1: 0.5, 2: 0.5, 3: 0.9 },
@@ -623,7 +699,7 @@ test('on-demand ranked search: localized line, score/path/id order, cursor and i
   assert.ok(!fake.statements.some((s) => s.includes('d4')));
 });
 
-test('on-demand ranked search: a lone full prefix is not incomplete', async () => {
+test('DC-78 on-demand ranked search: a whole edition within the bounds is not incomplete', async () => {
   const fake = onDemandDb({
     versions: onDemandVersions.slice(0, 3),
     scores: { 1: 0.5, 2: 0.5, 3: 0.9 },
@@ -639,7 +715,7 @@ test('on-demand ranked search: a lone full prefix is not incomplete', async () =
   assert.equal('incomplete' in result, false);
 });
 
-test('on-demand ranked search: the wall-clock deadline returns incomplete instead of ranking', async () => {
+test('DC-78 DC-89 on-demand ranked search: the statement budget returns incomplete instead of ranking', async () => {
   const fake = onDemandDb({
     versions: onDemandVersions.slice(0, 3),
     scores: { 1: 0.5 },
@@ -710,9 +786,8 @@ test('a serialization failure (40001, also wrapped as a cause) retries the whole
   assert.equal(calls, 2);
 });
 
-test('searchDocuments retries its whole transaction, authorize included, once on 40001', async () => {
+test('searchDocuments retries its whole transaction once on a serialization failure, then throws', async () => {
   let transactions = 0;
-  let authorizations = 0;
   const db = {
     transaction: async () => {
       transactions += 1;
@@ -726,14 +801,14 @@ test('searchDocuments retries its whole transaction, authorize included, once on
       query: 'x',
       mode: 'metadata',
       limit: 5,
-      authorize: async () => void (authorizations += 1),
+      authorize: authorizeOk,
     }),
     /Failed query/,
   );
   assert.equal(transactions, 2);
 });
 
-test('rankingPrefix: path-ordered prefix within 500 bodies and 64 MiB, judged before decoding', () => {
+test('DC-89 rankingPrefix: path-ordered prefix within 500 bodies and 64 MiB, judged before decoding', () => {
   const MiB = 1024 * 1024;
   const of = (sizes: number[]) =>
     sizes.map((byteLength, i) => ({ id: `d${i}`, byteLength }));
@@ -761,7 +836,7 @@ test('rankingPrefix: path-ordered prefix within 500 bodies and 64 MiB, judged be
   assert.equal(exact.incomplete, false);
 });
 
-test('rankWorkingBodies localizes the line in a non-first best chunk (CRLF, astral, Unicode)', async () => {
+test('DC-59 rankWorkingBodies localizes the line in a non-first best chunk (CRLF, astral, Unicode)', async () => {
   const text = `${'🚀 é line\r\n'.repeat(1000)}a dragon here\r\nend`;
   const chunks = workingChunkRows([{ id: 'w', text }]);
   assert.ok('chunks' in chunks);

@@ -182,7 +182,7 @@ export async function listCollections(
   const head = db
     .select({
       collectionId: collectionEdition.collectionId,
-      edition: max(collectionEdition.edition).as('edition'),
+      edition: max(collectionEdition.edition).as('head_edition'),
     })
     .from(collectionEdition)
     .groupBy(collectionEdition.collectionId)

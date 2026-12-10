@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PermissionError } from '@mastra/core/workspace';
-import type { Db, Tx } from '@offscreen/db';
 import {
-  editionFilesystem,
-  toLogicalPath,
-} from '../../src/adapters/mastra-filesystem/edition-filesystem.js';
+  FileNotFoundError,
+  PermissionError,
+} from '@mastra/core/workspace';
+import type { Db, Tx } from '@offscreen/db';
+import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
+import { editionFilesystem } from '../../src/index.js';
 
 /** A transaction double: every query chain is recorded and resolves to canned rows. */
 function fakeDb(rows: unknown[] = []) {
@@ -27,10 +28,15 @@ function fakeDb(rows: unknown[] = []) {
       };
     },
   });
+  const isolation: unknown[] = [];
   const db = {
-    transaction: async (fn: (tx: Tx) => Promise<unknown>) => {
+    transaction: async (
+      fn: (tx: Tx) => Promise<unknown>,
+      config?: { isolationLevel?: string },
+    ) => {
       log.push('begin');
       txs.push(tx);
+      isolation.push(config?.isolationLevel);
       return fn(tx as Tx);
     },
   } as unknown as Db;
@@ -38,6 +44,7 @@ function fakeDb(rows: unknown[] = []) {
     db,
     log,
     txs,
+    isolation,
     tx,
     reset: (next: unknown[]) => (queue = [...next]),
   };
@@ -48,7 +55,7 @@ const ref = {
   edition: 2,
 };
 
-test('a throwing authorize refuses every read with no data query', async () => {
+test('DC-47 a throwing authorize refuses every read with no data query', async () => {
   const fake = fakeDb();
   const fs = editionFilesystem({
     db: fake.db,
@@ -73,12 +80,22 @@ test('a throwing authorize refuses every read with no data query', async () => {
   assert.equal(fake.log.filter((entry) => entry === 'begin').length, 5);
 });
 
-test('authorize receives the same transaction as the data read, first', async () => {
-  const fake = fakeDb([
-    [{ edition: 2 }],
-    [{ digest: 'd1', utf8Bytes: 5, modifiedAt: '2026-01-01T00:00:00Z' }],
-    { rows: [{ digest: 'd1', text: 'hello' }] },
-  ]);
+/** Canned answers for one readFile of `text` stored at a document of the edition. */
+const fileRead = (text: string, indexed = text): unknown[] => [
+  [{ edition: 2 }],
+  [
+    {
+      documentId: 'doc-1',
+      digest: digestOf(text),
+      utf8Bytes: Buffer.byteLength(text),
+      modifiedAt: '2026-01-01T00:00:00Z',
+    },
+  ],
+  { rows: [{ digest: digestOf(text), text: indexed }] },
+];
+
+test('DC-47 DC-60 DC-77 authorize runs first in the one repeatable-read transaction that reads the whole file', async () => {
+  const fake = fakeDb(fileRead('hello'));
   const seen: unknown[] = [];
   const fs = editionFilesystem({
     db: fake.db,
@@ -94,9 +111,36 @@ test('authorize receives the same transaction as the data read, first', async ()
   assert.equal(await fs.readFile('/a.md'), 'hello');
   assert.deepEqual(seen, [fake.tx]);
   assert.equal(fake.txs.length, 1);
+  assert.deepEqual(fake.isolation, ['repeatable read']);
 });
 
-test('writes refuse with PermissionError and no transaction opens', async () => {
+test('DC-62 the view reports the document id of the body a read returned', async () => {
+  const fake = fakeDb(fileRead('hello'));
+  const reads: unknown[] = [];
+  const fs = editionFilesystem({
+    db: fake.db,
+    edition: ref,
+    authorize: async () => {},
+    onRead: (read) => reads.push(read),
+  });
+  assert.equal(await fs.readFile('/a.md'), 'hello');
+  assert.deepEqual(reads, [{ documentId: 'doc-1', path: 'a.md' }]);
+});
+
+test(
+  'DC-76 indexed text that does not match the body digest fails the file read',
+  { todo: 'DC-76 indexed text is returned without verification' },
+  async () => {
+    const fs = editionFilesystem({
+      db: fakeDb(fileRead('original', 'tampered')).db,
+      edition: ref,
+      authorize: async () => {},
+    });
+    await assert.rejects(fs.readFile('/a.md'), CorruptContentError);
+  },
+);
+
+test('DC-61 writes refuse with PermissionError and no transaction opens', async () => {
   const fake = fakeDb();
   const fs = editionFilesystem({
     db: fake.db,
@@ -118,7 +162,7 @@ test('writes refuse with PermissionError and no transaction opens', async () => 
   assert.deepEqual(fake.log, []);
 });
 
-test('there is no resolveAbsolutePath or host path surface', async () => {
+test('DC-61 there is no resolveAbsolutePath or host path surface', async () => {
   const fake = fakeDb([[{ edition: 2 }]]);
   const fs = editionFilesystem({
     db: fake.db,
@@ -132,7 +176,7 @@ test('there is no resolveAbsolutePath or host path surface', async () => {
   assert.doesNotMatch(JSON.stringify(info), /\/home|\/tmp|[A-Z]:\\/);
 });
 
-test('readdir derives immediate children and directories from document paths', async () => {
+test('DC-60 readdir derives immediate children and directories from document paths', async () => {
   const stamp = '2026-01-01T00:00:00Z';
   const fake = fakeDb([
     [{ edition: 2 }],
@@ -153,11 +197,43 @@ test('readdir derives immediate children and directories from document paths', a
   ]);
 });
 
-test('paths that no document can have are not found, never resolved', () => {
-  assert.equal(toLogicalPath('/'), '');
-  assert.equal(toLogicalPath('a/b.md'), 'a/b.md');
-  assert.equal(toLogicalPath('/a/b.md'), 'a/b.md');
+test('DC-61 a path that is not a valid document path is not found, never resolved', async () => {
   for (const bad of ['../etc/passwd', '/a/../b', 'a\\b', 'C:\\x', 'a\0b']) {
-    assert.equal(toLogicalPath(bad), undefined, bad);
+    const fake = fakeDb([[{ edition: 2 }], [{ edition: 2 }]]);
+    const fs = editionFilesystem({
+      db: fake.db,
+      edition: ref,
+      authorize: async () => {},
+    });
+    await assert.rejects(fs.readFile(bad), FileNotFoundError, bad);
+    assert.equal(await fs.exists(bad), false, bad);
+    // Only the edition check ran: no document was looked up by that path.
+    assert.equal(
+      fake.log.filter((entry) => entry.startsWith('query:')).length,
+      2,
+      bad,
+    );
   }
+});
+
+test('DC-60 exists and stat answer for a file and for a directory derived from paths', async () => {
+  const stamp = '2026-01-01T00:00:00Z';
+  const file = { documentId: 'doc-1', digest: 'd', utf8Bytes: 5, modifiedAt: stamp };
+  const fs = (rows: unknown[]) =>
+    editionFilesystem({
+      db: fakeDb(rows).db,
+      edition: ref,
+      authorize: async () => {},
+    });
+  const stat = await fs([[{ edition: 2 }], [file]]).stat('/notes/a.md');
+  assert.equal(stat.type, 'file');
+  assert.equal(stat.size, 5);
+  assert.equal(
+    await fs([[{ edition: 2 }], [], [{ path: 'notes/a.md' }]]).exists('/notes'),
+    true,
+  );
+  assert.equal(
+    await fs([[{ edition: 2 }], [], []]).exists('/missing'),
+    false,
+  );
 });

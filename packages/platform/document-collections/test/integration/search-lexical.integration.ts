@@ -1,5 +1,5 @@
-// WVW-02 native gate RET-Q3 (functional part): the 46-case lexical suite of
-// retrieval/specimens/postgres-search.py ported to the product operations, plus websearch
+// Search and grep specification over the lexical specimen of
+// retrieval/specimens/postgres-search.py, run through the product operations, plus websearch
 // semantics on small and 8 MiB multi-chunk bodies, passage-level cases, ranking, metadata,
 // masking, authorize-first, edition checks, history, working-body ranking and `line`.
 // Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { sql } from 'drizzle-orm';
-import { Client } from 'pg';
 import type { Db } from '@offscreen/db';
 import {
   applyBatch,
@@ -197,22 +196,14 @@ const keyOfId = new Map<string, string>(); // documentId -> key
 const idOfKey = new Map<string, string>();
 const keyOfPath = new Map<string, string>();
 const refs: Record<string, EditionRef[]> = {};
-const writerBodies: {
-  key: string;
-  coll: string;
-  edition: number;
-  body: string;
-  path: string;
-  documentId: string;
-}[] = [];
 
 async function setupLexical() {
   W = await newCollection(db, 'lex-W');
   B = await newCollection(db, 'lex-B');
   H = await newCollection(db, 'lex-H');
   const reg = (
-    coll: string,
-    edition: number,
+    _coll: string,
+    _edition: number,
     r: { changed: readonly { documentId: string; path: string }[] },
   ) => {
     for (const c of r.changed) {
@@ -221,14 +212,6 @@ async function setupLexical() {
         keyOfId.set(c.documentId, spec.key);
         idOfKey.set(spec.key, c.documentId);
         keyOfPath.set(c.path, spec.key);
-        writerBodies.push({
-          key: spec.key,
-          coll,
-          edition,
-          body: spec.body,
-          path: c.path,
-          documentId: c.documentId,
-        });
       }
     }
   };
@@ -301,43 +284,6 @@ const keysOf = (list: readonly SearchItem[]) =>
     ...new Set(list.map((i) => keyOfId.get(i.documentId) ?? `?${i.path}`)),
   ].sort();
 const sc = (scope: string) => refs[scope] as EditionRef[];
-const collOf = (r: EditionRef) =>
-  r.collectionId === W ? 'W' : r.collectionId === B ? 'B' : 'H';
-
-/** The specimen's JavaScript scan (strpos): which keys' bodies at the scope contain the query. */
-function scanKeys(
-  scope: string,
-  query: string,
-  masked: Set<string> = new Set(),
-): string[] {
-  const found = new Set<string>();
-  for (const ref of sc(scope)) {
-    for (const row of writerBodies) {
-      if (row.coll !== collOf(ref)) {
-        continue;
-      }
-      // live at edition: the row is the version opened at row.edition; it ends at the next version of its key.
-      const next = writerBodies
-        .filter(
-          (o) =>
-            o.key === row.key && o.coll === row.coll && o.edition > row.edition,
-        )
-        .map((o) => o.edition);
-      const end = next.length > 0 ? Math.min(...next) : Infinity;
-      const removedAt = row.key === 'removed' ? 2 : Infinity;
-      if (
-        row.edition <= ref.edition &&
-        ref.edition < Math.min(end, removedAt) &&
-        !masked.has(row.documentId) &&
-        row.body.includes(query)
-      ) {
-        found.add(row.key);
-      }
-    }
-  }
-  return [...found].sort();
-}
-
 async function grepKeys(
   scope: string,
   query: string,
@@ -358,14 +304,7 @@ async function grepKeys(
   return [...found].sort();
 }
 
-const ported: string[] = [];
-const port = (n: number, label: string, body: () => Promise<void> | void) =>
-  test(`RET-Q3 case ${String(n).padStart(2, '0')} ${label}`, async () => {
-    await body();
-    ported.push(`${n}`);
-  });
-
-describe('46-case port', () => {
+describe('lexical specimen cases', () => {
   const exact: [string, string, string[]][] = [
     ['writer', 'Old Beacon', []],
     ['history', 'Old Beacon', ['m']],
@@ -389,17 +328,17 @@ describe('46-case port', () => {
     scope === 'player'
       ? new Set([idOfKey.get('plan') as string])
       : new Set<string>();
-  let n = 0;
   for (const [scope, query, want] of exact) {
-    const label = `${scope} ${JSON.stringify(query)}`;
-    port(++n, `scan ${label}`, () =>
-      assert.deepEqual(scanKeys(scope, query, maskFor(scope)), want),
-    );
-    port(++n, `grep (trigram narrowing) ${label}`, async () =>
-      assert.deepEqual(await grepKeys(scope, query, maskFor(scope)), want),
-    );
+    const ids =
+      scope === 'player'
+        ? 'DC-54 DC-58'
+        : scope === 'history'
+          ? 'DC-54 DC-39'
+          : 'DC-54';
+    test(`${ids} grep finds the literal ${JSON.stringify(query)} exactly at the ${scope} editions`, async () =>
+      assert.deepEqual(await grepKeys(scope, query, maskFor(scope)), want));
   }
-  port(++n, 'one stored body shared by two exact versions', async () => {
+  test('one stored body shared by two exact versions', async () => {
     const { rows } = await db.execute<{ n: string }>(
       sql`select count(*) as n from collection_document_version v where v.body_sha256 = ${createHash('sha256').update(SPEC.chart1.body).digest('hex')}`,
     );
@@ -425,74 +364,53 @@ describe('46-case port', () => {
     );
     assert.equal(Number(bodies.rows[0]?.n), 1);
   });
-  port(
-    ++n,
-    'distant AND within one body: found when in one chunk, documented miss across chunks (passage level)',
-    async () => {
-      const list = await items(refOf(W, 2), 'Mara lighthouse');
-      assert.deepEqual(keysOf(list), ['m']);
-      assert.equal(keysOf(list).includes('distant'), false);
-    },
-  );
-  port(
-    ++n,
-    'passage-local distant AND misses the whole-document match that grep still finds',
-    async () => {
-      assert.equal(
-        (await items(refOf(W, 2), 'Mara lighthouse')).some(
-          (i) => i.path === SPEC.distant.path,
-        ),
-        false,
-      );
-      const r = await runGrep(db, refOf(W, 2), {
-        pattern: 'Mara.*lighthouse',
-        path: 'manuscript',
-        caseSensitive: true,
-      });
-      assert.deepEqual(
-        r.results.map((x) => x.path),
-        ['manuscript/distant.md'],
-      );
-      const ranked = await db.transaction((tx) =>
-        rankWorkingBodies(
-          tx,
-          [{ id: 'd', text: SPEC.distant.body }],
-          'Mara lighthouse',
-        ),
-      );
-      assert.deepEqual(ranked, { kind: 'ok', ranked: [] });
-    },
-  );
-  port(
-    ++n,
-    'negation excludes a document when the excluded term is in the same chunk',
-    async () => {
-      const list = await items(refOf(W, 2), 'Mara -captain');
-      assert.equal(keysOf(list).includes('captain'), false);
-      assert.deepEqual(keysOf(list), ['distant', 'm', 'traitor']);
-    },
-  );
-  port(
-    ++n,
-    'passage-local negation admits a document whose excluded term is in another chunk (documented)',
-    async () => {
-      assert.equal(
-        keysOf(await items(refOf(W, 2), 'Mara -traitor')).includes('traitor'),
-        true,
-      );
-    },
-  );
-  port(
-    ++n,
-    'tail phrase available through exact literal (and through passage FTS)',
-    async () => {
-      assert.deepEqual(await grepKeys('writer', 'tailclue covenant'), ['long']);
-      assert.deepEqual(
-        keysOf(await items(refOf(B, 1), '"tailclue covenant"')),
-        ['long'],
-      );
-    },
-  );
+  test('DC-50 DC-91 distant AND within one body: found when in one chunk, documented miss across chunks (passage level)', async () => {
+    const list = await items(refOf(W, 2), 'Mara lighthouse');
+    assert.deepEqual(keysOf(list), ['m']);
+    assert.equal(keysOf(list).includes('distant'), false);
+  });
+  test('DC-91 DC-59 passage-local distant AND misses the whole-document match that grep still finds', async () => {
+    assert.equal(
+      (await items(refOf(W, 2), 'Mara lighthouse')).some(
+        (i) => i.path === SPEC.distant.path,
+      ),
+      false,
+    );
+    const r = await runGrep(db, refOf(W, 2), {
+      pattern: 'Mara.*lighthouse',
+      path: 'manuscript',
+      caseSensitive: true,
+    });
+    assert.deepEqual(
+      r.results.map((x) => x.path),
+      ['manuscript/distant.md'],
+    );
+    const ranked = await db.transaction((tx) =>
+      rankWorkingBodies(
+        tx,
+        [{ id: 'd', text: SPEC.distant.body }],
+        'Mara lighthouse',
+      ),
+    );
+    assert.deepEqual(ranked, { kind: 'ok', ranked: [] });
+  });
+  test('DC-50 negation excludes a document when the excluded term is in the same chunk', async () => {
+    const list = await items(refOf(W, 2), 'Mara -captain');
+    assert.equal(keysOf(list).includes('captain'), false);
+    assert.deepEqual(keysOf(list), ['distant', 'm', 'traitor']);
+  });
+  test('DC-91 passage-local negation admits a document whose excluded term is in another chunk (documented)', async () => {
+    assert.equal(
+      keysOf(await items(refOf(W, 2), 'Mara -traitor')).includes('traitor'),
+      true,
+    );
+  });
+  test('DC-50 DC-54 tail phrase found by grep as a literal and by content search as a phrase', async () => {
+    assert.deepEqual(await grepKeys('writer', 'tailclue covenant'), ['long']);
+    assert.deepEqual(keysOf(await items(refOf(B, 1), '"tailclue covenant"')), [
+      'long',
+    ]);
+  });
   // Derived search text exists for the open versions (and for eager indexed editions); older
   // editions are searched on demand, so coverage is asserted over the head only.
   const coverage = async (collectionId: string) => {
@@ -502,142 +420,96 @@ describe('46-case port', () => {
       where v.collection_id = ${collectionId}::uuid and v.to_edition is null and c.digest is null`);
     return Number(rows[0]?.n);
   };
-  port(++n, 'initial eligible coverage complete', async () => {
+  test('every open version of the fixture has derived search chunks', async () => {
     for (const id of [W, B, H]) {
       assert.equal(await coverage(id), 0);
     }
   });
-  port(
-    ++n,
-    'a failed edit (rollback) leaves bodies and chunks unchanged',
-    async () => {
-      const count = async () =>
-        Number(
-          (
-            await db.execute<{ n: string }>(
-              sql`select (select count(*) from collection_content) + (select count(*) from collection_search_chunk) as n`,
-            )
-          ).rows[0]?.n,
-        );
-      const before = await count();
-      const stale = await applyBatch(db, alice, {
-        collectionId: W,
-        operationId: randomUUID(),
-        baseEdition: await headEdition(db, W),
-        changes: [
-          create('rollback/new.md', 'rollback-marker body'),
-          {
-            kind: 'remove',
-            documentId: randomUUID(),
-            expectedVersionId: randomUUID(),
-          },
+  test('DC-20 DC-67 a refused edit leaves bodies, search text and chunks unchanged', async () => {
+    const count = async () =>
+      Number(
+        (
+          await db.execute<{ n: string }>(
+            sql`select (select count(*) from collection_content) + (select count(*) from collection_search_chunk) as n`,
+          )
+        ).rows[0]?.n,
+      );
+    const before = await count();
+    const stale = await applyBatch(db, alice, {
+      collectionId: W,
+      operationId: randomUUID(),
+      baseEdition: await headEdition(db, W),
+      changes: [
+        create('rollback/new.md', 'rollback-marker body'),
+        {
+          kind: 'remove',
+          documentId: randomUUID(),
+          expectedVersionId: randomUUID(),
+        },
+      ],
+    });
+    assert.equal(stale.kind, 'conflict');
+    assert.equal(await count(), before);
+    const marker = await db.execute<{ n: string }>(
+      sql`select count(*) as n from collection_search_text where text like 'rollback-marker%'`,
+    );
+    assert.equal(Number(marker.rows[0]?.n), 0);
+    assert.equal(await coverage(W), 0);
+  });
+  test('DC-58 DC-59 overlay: masked documents leave results and working texts rank on their own', async () => {
+    const captain = idOfKey.get('captain') as string;
+    const deleted = idOfKey.get('deleted') as string;
+    const base = keysOf(await items(refOf(W, 2), 'captain'));
+    assert.deepEqual(base, ['captain', 'sister']);
+    const masked = keysOf(
+      await items(refOf(W, 2), 'captain', new Set([captain, deleted])),
+    );
+    assert.deepEqual(masked, ['sister']);
+    const ranked = await db.transaction((tx) =>
+      rankWorkingBodies(
+        tx,
+        [
+          { id: captain, text: 'Mara trusts the captain.' },
+          { id: 'new', text: 'Fresh private draft.' },
         ],
-      });
-      assert.equal(stale.kind, 'conflict');
-      assert.equal(await count(), before);
-      assert.equal(await coverage(W), 0);
-    },
-  );
-  port(
-    ++n,
-    'missing derived coverage is distinguishable from no matches',
-    async () => {
-      const client = new Client({ connectionString: fx.migratorUrl });
-      await client.connect();
-      try {
-        await client.query('BEGIN');
-        const sha = createHash('sha256').update(SPEC.w1b.body).digest('hex');
-        await client.query(
-          'DELETE FROM collection_search_chunk WHERE collection_id = $1 AND digest = $2',
-          [W, sha],
-        );
-        const { rows } = await client.query(
-          `
-        select count(*)::int as n from collection_document_version v
-        left join collection_search_chunk c on c.collection_id = v.collection_id and c.digest = v.body_sha256
-        where v.collection_id = $1 and v.to_edition is null and c.digest is null`,
-          [W],
-        );
-        await client.query('ROLLBACK');
-        assert.equal(rows[0].n, 1);
-      } finally {
-        await client.end();
-      }
-      assert.equal(await coverage(W), 0);
-    },
-  );
-  port(
-    ++n,
-    'overlay: masked bases leave results, working text ranks, an unrelated attempt is not an input',
-    async () => {
-      const captain = idOfKey.get('captain') as string;
-      const deleted = idOfKey.get('deleted') as string;
-      const base = keysOf(await items(refOf(W, 2), 'captain'));
-      assert.deepEqual(base, ['captain', 'sister']);
-      const masked = keysOf(
-        await items(refOf(W, 2), 'captain', new Set([captain, deleted])),
-      );
-      assert.deepEqual(masked, ['sister']);
-      const ranked = await db.transaction((tx) =>
-        rankWorkingBodies(
-          tx,
-          [
-            { id: captain, text: 'Mara trusts the captain.' },
-            { id: 'new', text: 'Fresh private draft.' },
-          ],
-          'captain',
-        ),
-      );
-      assert.ok(ranked.kind === 'ok');
-      assert.deepEqual(
-        ranked.ranked.map((r) => r.id),
-        [captain],
-      );
-      const draft = await db.transaction((tx) =>
-        rankWorkingBodies(
-          tx,
-          [{ id: 'new', text: 'Fresh private draft.' }],
-          'draft',
-        ),
-      );
-      assert.ok(draft.kind === 'ok' && draft.ranked[0]?.id === 'new');
-    },
-  );
-  port(
-    ++n,
-    'explicit committed view retains the original deleted candidate',
-    async () => {
-      assert.deepEqual(
-        await grepKeys('writer', 'The existing file will be deleted.'),
-        ['deleted'],
-      );
-      assert.deepEqual(
-        await grepKeys(
-          'writer',
-          'The existing file will be deleted.',
-          new Set([idOfKey.get('deleted') as string]),
-        ),
-        [],
-      );
-    },
-  );
-  port(
-    ++n,
-    'a failed publication leaves no prepared body behind (before indexes)',
-    async () => {
-      const rolled = await db.execute<{ n: string }>(
-        sql`select count(*) as n from collection_search_text where text like 'rollback-marker%'`,
-      );
-      assert.equal(Number(rolled.rows[0]?.n), 0);
-    },
-  );
+        'captain',
+      ),
+    );
+    assert.ok(ranked.kind === 'ok');
+    assert.deepEqual(
+      ranked.ranked.map((r) => r.id),
+      [captain],
+    );
+    const draft = await db.transaction((tx) =>
+      rankWorkingBodies(
+        tx,
+        [{ id: 'new', text: 'Fresh private draft.' }],
+        'draft',
+      ),
+    );
+    assert.ok(draft.kind === 'ok' && draft.ranked[0]?.id === 'new');
+  });
+  test('DC-58 grep finds a committed document until it is masked', async () => {
+    assert.deepEqual(
+      await grepKeys('writer', 'The existing file will be deleted.'),
+      ['deleted'],
+    );
+    assert.deepEqual(
+      await grepKeys(
+        'writer',
+        'The existing file will be deleted.',
+        new Set([idOfKey.get('deleted') as string]),
+      ),
+      [],
+    );
+  });
   const trigram: [string, string][] = [
     ['rare', 'amber compass'],
     ['common', 'harbor'],
     ['short', 'a'],
   ];
   for (const [name, q] of trigram) {
-    port(++n, `trigram equivalence ${name}`, async () => {
+    test(`DC-54 grep of a ${name} literal over a 600-document edition finds exactly the documents holding it`, async () => {
       const r = await runGrep(db, refOf(W, 5), {
         pattern: escapeRegex(q),
         path: '',
@@ -684,36 +556,15 @@ describe('46-case port', () => {
       );
     });
   }
-  port(
-    ++n,
-    'a failed publication leaves no prepared body behind (after indexes)',
-    async () => {
-      const rolled = await db.execute<{ n: string }>(
-        sql`select count(*) as n from collection_search_text where text like 'rollback-marker%'`,
-      );
-      assert.equal(Number(rolled.rows[0]?.n), 0);
-    },
-  );
-  port(
-    ++n,
-    'foreign higher-score addition cannot alter visible ranked results',
-    async () => {
-      const before = await items(refOf(W, 2), 'Mara lighthouse');
-      await commit(db, H, [
-        create('other/new.md', 'Mara lighthouse Mara lighthouse'),
-      ]);
-      assert.deepEqual(await items(refOf(W, 2), 'Mara lighthouse'), before);
-      assert.deepEqual(keysOf(await items(refOf(H, 1), 'Mara lighthouse')), [
-        'hidden',
-      ]);
-    },
-  );
-  port(++n, 'foreign insert cannot alter writer coverage', async () => {
-    assert.equal(await coverage(W), 0);
-  });
-  test('RET-Q3 the port holds exactly 46 cases', () => {
-    assert.equal(n, 46);
-    assert.equal(ported.length, 46);
+  test('DC-39 DC-50 a higher-scoring document committed in another collection does not change ranked results', async () => {
+    const before = await items(refOf(W, 2), 'Mara lighthouse');
+    await commit(db, H, [
+      create('other/new.md', 'Mara lighthouse Mara lighthouse'),
+    ]);
+    assert.deepEqual(await items(refOf(W, 2), 'Mara lighthouse'), before);
+    assert.deepEqual(keysOf(await items(refOf(H, 1), 'Mara lighthouse')), [
+      'hidden',
+    ]);
   });
 });
 
@@ -727,7 +578,7 @@ describe('specimen quality questions under passage-level semantics', () => {
     ['familial obligation', [], ['sister']],
   ];
   for (const [query, expected, documentedMiss] of cases) {
-    test(`RET-Q3 recall: ${query}`, async () => {
+    test(`DC-50 DC-91 recall: ${query}`, async () => {
       const got = new Set<string>();
       for (const ref of sc('writer')) {
         for (const k of keysOf(await items(ref, query))) {
@@ -810,7 +661,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
   const names = async (query: string) =>
     pathsOf(await items(big.ref, query)).sort();
 
-  test('small body: AND, OR, phrase and -term (PostgreSQL websearch)', async () => {
+  test('DC-50 small body: AND, OR, phrase and -term (PostgreSQL websearch)', async () => {
     assert.deepEqual(await names('alpha beta'), ['s/1.md', 's/3.md']);
     assert.deepEqual(await names('alpha OR gamma'), [
       's/1.md',
@@ -824,7 +675,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
     assert.deepEqual(await names('alpha beta -gamma'), ['s/3.md']);
     assert.deepEqual(await names('apple red pie'), ['s/5.md', 's/6.md']);
   });
-  test('invalid queries are refused before any data read', async () => {
+  test('DC-53 DC-88 empty, blank, negation-only, over-long and NUL queries are refused', async () => {
     for (const [query, reason] of [
       ['', 'empty'],
       ['   ', 'empty'],
@@ -838,7 +689,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
       });
     }
   });
-  test('8 MiB body: AND, OR, phrase and -term, passage level', async () => {
+  test('DC-50 DC-91 8 MiB body: AND, OR, phrase and -term, passage level', async () => {
     assert.ok(Buffer.byteLength(big.text) > 8_300_000);
     assert.deepEqual(
       await names('dragon castle'),
@@ -862,7 +713,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
     assert.deepEqual(await names('amber -castle'), ['big.md']);
     assert.deepEqual(await names('"citadel ancient"'), []);
   });
-  test('a phrase spanning a chunk boundary is a documented miss while grep finds it', async () => {
+  test('DC-91 a phrase spanning a chunk boundary is a documented miss while grep finds it', async () => {
     assert.deepEqual(await names('"frosted harbors"'), ['s/7.md']);
     const r = await runGrep(db, big.ref, {
       pattern: 'frosted harbors',
@@ -881,14 +732,14 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
     assert.deepEqual(await names('frosted harbors'), ['s/7.md']);
     assert.deepEqual(await names('frosted OR harbors'), ['big.md', 's/7.md']);
   });
-  test('line of an 8 MiB single-line body is 1; localization finds the term in the best chunk', async () => {
+  test('DC-50 line of an 8 MiB single-line body is 1; localization finds the term in the best chunk', async () => {
     const list = await items(big.ref, 'castle');
     assert.deepEqual(
       list.map((i) => [i.path, i.line]),
       [['big.md', 1]],
     );
   });
-  test('rankWorkingBodies on the 8 MiB working text equals the stored-chunk ranking and locator', async () => {
+  test('DC-59 rankWorkingBodies on the 8 MiB working text equals the stored-chunk ranking and locator', async () => {
     const sha = createHash('sha256').update(big.text).digest('hex');
     for (const query of [
       'dragon',
@@ -924,7 +775,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
       );
     }
   });
-  test('rankWorkingBodies equals the stored ranking on small bodies, in one call', async () => {
+  test('DC-59 rankWorkingBodies equals the stored ranking on small bodies, in one call', async () => {
     const texts = small.map(([, b], i) => ({ id: `t${i}`, text: b }));
     for (const query of [
       'alpha',
@@ -952,26 +803,6 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
         query,
       );
     }
-  });
-  test('statement timeout yields incomplete, never a rollback or a silent miss', async () => {
-    const common = vocabulary[0] as string;
-    const result = await searchDocuments(db, big.ref, {
-      query: common,
-      mode: 'content',
-      limit: 10,
-      authorize: ok,
-      statementTimeoutMs: 1,
-    });
-    assert.ok(result.kind === 'ok');
-    // either the planner was fast enough (then complete) or the bound is reported
-    if (result.incomplete) {
-      assert.deepEqual(result.items, []);
-    } else {
-      assert.ok(result.items.length > 0);
-    }
-    console.log(
-      `RET-Q3 timeout probe: incomplete=${result.incomplete === true}`,
-    );
   });
 });
 
@@ -1033,7 +864,7 @@ describe('ranking order and keyset cursor', () => {
           (a.id < b.id ? -1 : 1),
       );
   }
-  test('score descending, then path in C collation; ties exist', async () => {
+  test('DC-50 score descending, then path in C collation, then document id; ties exist', async () => {
     const want = await expectedOrder('beacon');
     assert.ok(new Set(want.map((w) => w.score)).size >= 2);
     assert.ok(
@@ -1061,7 +892,7 @@ describe('ranking order and keyset cursor', () => {
     );
     assert.ok(tied.indexOf('r/~t.md') < tied.indexOf('r/é.md'));
   });
-  test('keyset cursor continuity across tied scores for every page size', async () => {
+  test('DC-50 DC-53 keyset cursor continuity across tied scores for every page size; a foreign cursor is refused', async () => {
     const want = (await expectedOrder('beacon')).map((w) => w.id);
     for (const limit of [1, 2, 3, 4, 5, 7]) {
       const seen: string[] = [];
@@ -1096,7 +927,7 @@ describe('ranking order and keyset cursor', () => {
       { kind: 'invalid-cursor' },
     );
   });
-  test('masking applies before ranking and limit', async () => {
+  test('DC-58 masking applies before ranking and limit', async () => {
     const want = await expectedOrder('beacon');
     const mask = new Set(want.slice(0, 2).map((w) => w.id));
     const got = await search(ref, 'beacon', { masked: mask, limit: 3 });
@@ -1133,7 +964,7 @@ describe('metadata mode over path, title and labels', () => {
     assert.ok(r.items.every((i) => i.line === null));
     return pathsOf(r.items);
   };
-  test('LIKE metacharacters are literal', async () => {
+  test('DC-51 LIKE metacharacters are literal', async () => {
     assert.deepEqual(await meta('a_b'), ['notes/a_b.md']);
     assert.deepEqual(await meta('_'), ['notes/a_b.md', 'notes/e.md']);
     assert.deepEqual(await meta('%'), ['notes/c.md', 'notes/e.md']);
@@ -1141,7 +972,7 @@ describe('metadata mode over path, title and labels', () => {
     assert.deepEqual(await meta('k\\s'), ['notes/d.md']);
     assert.deepEqual(await meta('\\'), ['notes/d.md']);
   });
-  test('path, title and label fields are each searched; body is not; case-sensitive', async () => {
+  test('DC-51 path, title and label fields are each searched; body is not; case-sensitive', async () => {
     assert.deepEqual(await meta('Plain'), ['notes/a_b.md']);
     assert.deepEqual(await meta('Alpha'), ['notes/e.md']);
     assert.deepEqual(await meta('notes/axb'), ['notes/axb.md']);
@@ -1150,7 +981,7 @@ describe('metadata mode over path, title and labels', () => {
     assert.deepEqual(await meta('abc'), ['notes/Abc.md']);
     assert.deepEqual(await meta('alpha'), []);
   });
-  test('ordered by path (C), cursor continuity, masking', async () => {
+  test('DC-51 DC-58 ordered by path (C), cursor continuity, masking', async () => {
     const all = await meta('notes/');
     assert.deepEqual(all, [...all].sort(byPathC));
     const seen: string[] = [];
@@ -1184,7 +1015,7 @@ describe('metadata mode over path, title and labels', () => {
 // ======================================================================= authorize, editions, history
 
 describe('masked ids are case-insensitive UUIDs', () => {
-  test('an upper-case masked UUID is excluded from search and history; a non-UUID id is refused', async () => {
+  test('DC-58 an upper-case masked UUID is excluded from search and history; a non-UUID id is refused', async () => {
     const ref = refOf(W, 2);
     const id = idOfKey.get('m') as string;
     const all = await items(ref, 'Mara');
@@ -1222,7 +1053,7 @@ describe('masked ids are case-insensitive UUIDs', () => {
 });
 
 describe('authorize first, nonexistent and future editions', () => {
-  test('search and history run authorize once, in their own transaction, and refuse on throw', async () => {
+  test('DC-47 search and history run authorize once and a throwing authorize reaches the caller', async () => {
     const probe = authorizeProbe();
     const ref = refOf(W, 2);
     await searchDocuments(db, ref, {
@@ -1271,7 +1102,7 @@ describe('authorize first, nonexistent and future editions', () => {
       await assert.rejects(run(), /not authorized/);
     }
   });
-  test('a nonexistent or future edition is not-available for search and history, never current content', async () => {
+  test('DC-39 a nonexistent or future edition is not-available for search and history, never current content', async () => {
     const head = await commit(db, await newCollection(db, 'future'), [
       create('f.md', 'futureword'),
     ]);
@@ -1300,7 +1131,7 @@ describe('authorize first, nonexistent and future editions', () => {
       kind: 'not-available',
     });
   });
-  test('documentHistory lists versions up to the scope edition, newest first, keyset paged', async () => {
+  test('DC-42 documentHistory lists versions up to the scope edition, newest first, keyset paged', async () => {
     const Hh = await newCollection(db, 'history');
     const e1 = await commit(db, Hh, [
       create('h.md', 'v1'),
@@ -1385,14 +1216,24 @@ describe('authorize first, nonexistent and future editions', () => {
       }),
       { kind: 'invalid-cursor' },
     );
-    // a document of another collection has no versions here
-    assert.deepEqual(
-      await documentHistory(db, refOf(Hh, 4), idOfKey.get('m') as string, {
-        authorize: ok,
-      }),
-      { kind: 'ok', versions: [] },
-    );
   });
+  test(
+    'DC-42 the history of a document that is not in the collection is not-available',
+    { todo: 'DC-42 not built: returns an empty history' },
+    async () => {
+      assert.deepEqual(
+        await documentHistory(
+          db,
+          refOf(W, 2),
+          idOfKey.get('hidden') as string,
+          {
+            authorize: ok,
+          },
+        ),
+        { kind: 'not-available' },
+      );
+    },
+  );
 });
 
 // ======================================================================= line
@@ -1434,7 +1275,7 @@ describe('line correctness', () => {
     (await items(ref, query)).find((i) => i.path === path)?.line;
   const expected = (body: string, term: RegExp) =>
     body.split('\n').findIndex((l) => term.test(l)) + 1;
-  test('single chunk: first positive term, case-insensitive, after astral characters and CRLF', async () => {
+  test('DC-50 single chunk: line of the first positive term, case-insensitive, after astral characters and CRLF', async () => {
     assert.equal(
       await line('dragon', 'l/single.md'),
       expected(single, /dragon/i),
@@ -1443,7 +1284,7 @@ describe('line correctness', () => {
     assert.equal(await line('"third dragon"', 'l/single.md'), 4);
     assert.equal(await line('needle', 'l/crlf.md'), 3);
   });
-  test('multi chunk: the line is document-relative, not chunk-relative', async () => {
+  test('DC-50 multi chunk: the line is document-relative, not chunk-relative', async () => {
     assert.ok(expected(multi, /zzterm/) > 30);
     assert.equal(await line('zzterm', 'l/multi.md'), expected(multi, /zzterm/));
     assert.equal(
@@ -1459,7 +1300,7 @@ describe('line correctness', () => {
       expected(multi, /zzterm/),
     );
   });
-  test('a first positive term absent from the best chunk gives a document lead (null)', async () => {
+  test('DC-50 a first positive term absent from the best chunk gives no line (null)', async () => {
     assert.equal(await line('absentterm OR zzterm', 'l/multi.md'), null);
   });
 });

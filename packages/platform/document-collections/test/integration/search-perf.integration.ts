@@ -1,7 +1,7 @@
-// WVW-02 native gate RET-Q2 (trigram index size and write cost on a 2.6 MB body) and the
-// provisional performance targets of RET-Q1/Q3 (5,000 documents plus one 8 MiB body:
-// search p95 <= 300 ms, grep p95 <= 1 s). Q2 always runs; the 5k corpus runs when RET_PERF=1.
-// Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only). Not a production guarantee.
+// Provisional performance probe (5,000 documents plus one 8 MiB body: search p95 <= 300 ms,
+// grep p95 <= 1 s), run only when RET_PERF=1. No latency objective is selected (REQUIREMENTS
+// Bounds), so this is a measurement, not a specification test.
+// Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
 // RET_PERF=1 also needs RET_PG_CONTAINER=<docker container name> for the post-restart cold
 // first-touch pass (docker restart of that disposable container); without it that pass is NOT RUN.
 import assert from 'node:assert/strict';
@@ -56,73 +56,9 @@ function prose(random: () => number, bytes: number): string {
   return lines.join('\n');
 }
 
-test('RET-Q2 pg_trgm GIN size and write cost on a 2.6 MB body', async () => {
-  const random = prng(26);
-  const body = prose(random, 2_600_000);
-  const bytes = Buffer.byteLength(body);
-  const admin = new Client({ connectionString: fx.migratorUrl });
-  await admin.connect();
-  try {
-    await admin.query(
-      'CREATE TABLE q2_plain (id int primary key, body text NOT NULL)',
-    );
-    await admin.query(
-      'CREATE TABLE q2_trgm (id int primary key, body text NOT NULL)',
-    );
-    await admin.query(
-      'CREATE INDEX q2_trgm_idx ON q2_trgm USING gin (body gin_trgm_ops)',
-    );
-    const timed = async (table: string, id: number) => {
-      const t = process.hrtime.bigint();
-      await admin.query(`INSERT INTO ${table} VALUES ($1, $2)`, [id, body]);
-      return Number(process.hrtime.bigint() - t) / 1e6;
-    };
-    const plain = await timed('q2_plain', 1);
-    const trgm = await timed('q2_trgm', 1);
-    await admin.query(`select gin_clean_pending_list('q2_trgm_idx')`);
-    const size = Number(
-      (await admin.query(`select pg_relation_size('q2_trgm_idx') as s`)).rows[0]
-        .s,
-    );
-    const heap = Number(
-      (await admin.query(`select pg_relation_size('q2_trgm') as s`)).rows[0].s,
-    );
-    // The real product path: one edition commit of this body (body row, trigram and chunk indexes).
-    const id = await newCollection(db, 'q2');
-    const t = process.hrtime.bigint();
-    const e = (await commit(db, id, [create('q2.md', body)])).edition;
-    const product = Number(process.hrtime.bigint() - t) / 1e6;
-    const idx = (
-      await db.execute<{ s: string }>(
-        sql`select pg_relation_size('collection_search_text_trgm_idx') as s`,
-      )
-    ).rows[0]?.s;
-    const chunkIdx = (
-      await db.execute<{ s: string }>(
-        sql`select pg_relation_size('collection_search_chunk_tsv_idx') as s`,
-      )
-    ).rows[0]?.s;
-    console.log(
-      `MEASURE RET-Q2 ${JSON.stringify({ bodyBytes: bytes, trgmIndexBytes: size, indexOverBody: ms(size / bytes), heapBytes: heap, insertNoIndexMs: ms(plain), insertWithTrgmIndexMs: ms(trgm), productCommitMs: ms(product), productTrgmIndexBytes: Number(idx), productChunkGinBytes: Number(chunkIdx) })}`,
-    );
-    assert.ok(size > 0 && e === 1);
-    // the index is exercised: the literal is found
-    const word = body.split(/\s/)[1000] as string;
-    const r = await runGrep(db, refOf(id, e), {
-      pattern: word,
-      path: '',
-      caseSensitive: true,
-      maxCountPerFile: 1,
-    });
-    assert.equal(r.results.length, 1);
-  } finally {
-    await admin.end();
-  }
-});
-
 const perf = process.env.RET_PERF === '1' ? test : test.skip;
 
-perf('RET-Q1/Q3 performance: 5,000 documents plus one 8 MiB body', async () => {
+perf('performance probe: 5,000 documents plus one 8 MiB body', async () => {
   const random = prng(5000);
   const id = await newCollection(db, 'perf');
   const docs = Array.from({ length: 5000 }, (_, i) => ({

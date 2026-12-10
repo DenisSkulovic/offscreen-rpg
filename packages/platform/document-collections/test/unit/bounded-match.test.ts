@@ -45,7 +45,7 @@ test('a lone surrogate matches as on the main thread', async () => {
   }
 });
 
-test('a catastrophic pattern ends as deadline without blocking the event loop', async () => {
+test('DC-56 a catastrophic pattern ends as deadline without blocking the event loop', async () => {
   const matcher = await boundedMatch({
     source: 'a*a*a*a*b',
     flags: 'g',

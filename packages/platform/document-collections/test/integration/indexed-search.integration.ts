@@ -99,7 +99,7 @@ const update = (versionId: string, documentId: string, body: string) => ({
 
 // ---------------------------------------------------------------- Migration
 
-test('MIG 0005 migrates bodies, pins, shared bodies and chunks of a populated 0004 database', async () => {
+test('migration 0005 migrates bodies, pins, shared bodies and chunks of a populated 0004 database', async () => {
   const old = await provision({ stopAfter: '0004_stories' });
   const seed = new Client({ connectionString: old.superUrl });
   try {
@@ -290,7 +290,7 @@ test('MIG 0005 migrates bodies, pins, shared bodies and chunks of a populated 00
 
 // ---------------------------------------------------------------- Indexed text
 
-test('IDX an edit indexes the new digest and prunes the old one', async () => {
+test('an edit indexes the new digest and prunes the old one', async () => {
   await main();
   const id = await newCollection(db, 'idx-edit');
   const first = await commit(db, id, [create('a.md', 'edit one text')]);
@@ -313,7 +313,7 @@ test('IDX an edit indexes the new digest and prunes the old one', async () => {
   );
 });
 
-test('IDX adopting an older edition indexes its digests and a later edit does not prune them; adopting the head indexes nothing', async () => {
+test('adopting an older edition indexes its digests and a later edit does not prune them; adopting the head indexes nothing', async () => {
   await main();
   const id = await newCollection(db, 'idx-adopt');
   const first = await commit(db, id, [create('a.md', 'adopt one text')]);
@@ -386,7 +386,7 @@ test('IDX adopting an older edition indexes its digests and a later edit does no
   );
 });
 
-test('IDX restoring an unindexed version indexes it', async () => {
+test('restoring an unindexed version indexes it', async () => {
   await main();
   const id = await newCollection(db, 'idx-restore');
   const made = await commit(db, id, [create('r.md', 'restore me text')]);
@@ -447,7 +447,7 @@ async function saturateCodec(): Promise<() => Promise<void>> {
   return halt;
 }
 
-test('IDX a CodecBusyError while indexing an adopted edition rolls back the caller transaction', async () => {
+test('DC-81 a CodecBusyError while indexing an adopted edition rolls back the caller transaction', async () => {
   await main();
   const id = await newCollection(db, 'idx-busy');
   const big = randomText(2 * 1024 * 1024);
@@ -530,7 +530,7 @@ const bulkBody = (seed: string, bytes: number, tail = '') => {
   return head + tail;
 };
 
-test('IDX an edition over 64 MiB of unindexed text is pinned on-demand, indexes nothing and still searches', async () => {
+test('DC-52 DC-78 DC-89 DC-90 an edition over 64 MiB of unindexed text is searched on demand and grep and search say incomplete', async () => {
   await main();
   const id = await newCollection(db, 'idx-ondemand');
   const bodies: string[] = [];
@@ -598,7 +598,7 @@ test('IDX an edition over 64 MiB of unindexed text is pinned on-demand, indexes 
 
 // ---------------------------------------------------------------- Retry and consistency
 
-test('RETRY a grant revoked between the snapshot and the grant FOR SHARE fails 40001 once; the retry refuses', async () => {
+test('DC-74 a grant revoked between the snapshot and the grant FOR SHARE fails 40001 once; the retry refuses', async () => {
   await main();
   const id = await newCollection(db, 'retry');
   await commit(db, id, [create('a.md', 'retry body text')]);
@@ -668,7 +668,7 @@ test('RETRY a grant revoked between the snapshot and the grant FOR SHARE fails 4
   assert.deepEqual(attempts, ['40001', undefined]);
 });
 
-test('CONSIST a concurrent edit that commits and prunes does not change the old head results of an open snapshot', async () => {
+test('DC-77 a concurrent edit that commits and prunes does not change the old head results of an open snapshot', async () => {
   await main();
   const id = await newCollection(db, 'consist');
   const made = await commit(
@@ -729,7 +729,7 @@ test('CONSIST a concurrent edit that commits and prunes does not change the old 
 
 // ---------------------------------------------------------------- On-demand search
 
-test('OND grep and ranked search over a non-indexed historical edition find a historical-only term; bounded grep returns the deterministic prefix', async () => {
+test('DC-52 DC-78 DC-90 grep and ranked search over a non-indexed historical edition find a historical-only term; bounded grep returns the deterministic prefix', async () => {
   await main();
   const id = await newCollection(db, 'ondemand');
   const made = await commit(
@@ -795,7 +795,7 @@ test('OND grep and ranked search over a non-indexed historical edition find a hi
   );
 });
 
-test('OND indexed, on-demand and working ranking give the same score and line; a corrupt body fails', async () => {
+test('DC-52 DC-59 DC-76 indexed, on-demand and working ranking give the same score and line; a corrupt stored body fails', async () => {
   await main();
   const id = await newCollection(db, 'ondemand-parity');
   // Several chunks, CRLF and astral text; the term is in a later chunk. a.md and b.md share
@@ -853,7 +853,7 @@ test('OND indexed, on-demand and working ranking give the same score and line; a
   );
 });
 
-test('OND ranked search over a historical edition of more than 500 documents is incomplete', async () => {
+test('DC-78 DC-89 ranked search over a historical edition of more than 500 documents is incomplete', async () => {
   await main();
   const id = await newCollection(db, 'ondemand-many');
   const docsOf = Array.from({ length: 501 }, (_, i) => ({

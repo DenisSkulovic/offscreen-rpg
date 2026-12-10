@@ -1,8 +1,10 @@
-// WVW-08 T05a native cases: exact managed-edition reads. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+// Specification tests of consumer-authorized exact reads and body integrity (DC-n titles).
+// Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, test } from 'node:test';
 import { Client } from 'pg';
+import { CorruptContentError } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
 import {
   commitManagedEdition,
@@ -58,7 +60,7 @@ async function managed(files: Record<string, string>) {
   return { id: created.collectionId, edition: done.edition };
 }
 
-test('a managed root is read exactly; the ordinary pair still refuses it', async () => {
+test('DC-35 DC-47 a consumer reads a managed edition exactly; the ordinary reads refuse it', async () => {
   await main();
   const { id, edition } = await managed({ 'a.md': 'alpha' });
   const ref = refOf(id, edition);
@@ -81,7 +83,7 @@ test('a managed root is read exactly; the ordinary pair still refuses it', async
   );
 });
 
-test('a version not live at the edition is not available, with no latest fallback', async () => {
+test('DC-39 a version not live at the named edition is not available, with no fallback to another edition', async () => {
   await main();
   const id = await newCollection(db);
   const first = await commit(db, id, [create('a.md', 'one')]);
@@ -118,34 +120,63 @@ test('a version not live at the edition is not available, with no latest fallbac
   );
 });
 
-test('a corrupt body reads as not available', async () => {
-  await main();
-  const id = await newCollection(db);
-  const { changed, edition } = await commit(db, id, [
-    create('c.md', 'x'.repeat(2000)),
-  ]);
+/** Overwrites stored rows of one collection as the fixture superuser. */
+async function tamper(statements: [string, unknown[]][]): Promise<void> {
   const admin = new Client({ connectionString: fx!.superUrl });
   await admin.connect();
   try {
-    await admin.query(
-      'delete from collection_search_text where collection_id = $1',
-      [id],
-    );
-    await admin.query(
-      "update collection_content set payload = '\\x00'::bytea where collection_id = $1",
-      [id],
-    );
+    for (const [text, values] of statements) {
+      await admin.query(text, values);
+    }
   } finally {
     await admin.end();
   }
-  assert.deepEqual(
-    await db.transaction((tx) =>
-      readDocumentAt(tx, {
-        ref: refOf(id, edition),
-        documentId: changed[0]!.documentId,
-        authorize: allow,
-      }),
-    ),
-    { kind: 'not-available' },
+}
+
+const readExact = (ref: ReturnType<typeof refOf>, documentId: string) =>
+  db.transaction((tx) =>
+    readDocumentAt(tx, { ref, documentId, authorize: allow }),
   );
-});
+
+test(
+  'DC-76 a corrupt body fails the read with an integrity error, never not-available',
+  { todo: 'DC-76 not built' },
+  async () => {
+    await main();
+    const id = await newCollection(db);
+    const { changed, edition } = await commit(db, id, [
+      create('c.md', 'x'.repeat(2000)),
+    ]);
+    await tamper([
+      [
+        "update collection_content set payload = '\\x00'::bytea where collection_id = $1",
+        [id],
+      ],
+    ]);
+    await assert.rejects(
+      readExact(refOf(id, edition), changed[0]!.documentId),
+      CorruptContentError,
+    );
+  },
+);
+
+test(
+  'DC-67 DC-76 a read returns the verified committed body, never the derived search text',
+  { todo: 'DC-76 not built' },
+  async () => {
+    await main();
+    const id = await newCollection(db);
+    const { changed, edition } = await commit(db, id, [
+      create('d.md', 'committed text'),
+    ]);
+    await tamper([
+      [
+        "update collection_search_text set text = 'substituted!!!' where collection_id = $1",
+        [id],
+      ],
+    ]);
+    const read = await readExact(refOf(id, edition), changed[0]!.documentId);
+    assert.ok(read.kind === 'ok');
+    assert.equal(read.text, 'committed text');
+  },
+);

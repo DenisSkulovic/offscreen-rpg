@@ -156,7 +156,7 @@ test('search text, chunk and indexed edition carry their constraints and GIN ind
   ]);
 });
 
-test('the document version body reference is collection-scoped', () => {
+test('DC-69 a version body reference is scoped to its own collection', () => {
   const version = configOf(tables.collectionDocumentVersion);
   const body = version.foreignKeys.find(
     (f) => f.getName() === 'collection_document_version_body_sha256_fkey',

@@ -155,7 +155,7 @@ test('readTexts decodes a chain root first and verifies every step', async () =>
   );
 });
 
-test('readTexts serves indexed texts without decoding and skips the chain query', async () => {
+test('readTexts serves an indexed text stored under its own digest without the chain query', async () => {
   const text = body(2);
   const { tx, statements } = fakeTx([], { [digestOf(text)]: text });
   const got = await readTexts(tx, COLLECTION, [digestOf(text), digestOf(text)]);

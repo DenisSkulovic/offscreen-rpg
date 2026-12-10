@@ -1,19 +1,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Db } from '@offscreen/db';
+import { canonicalDigest } from '../../src/operations.js';
 import {
-  FORBIDDEN,
-  NOT_AVAILABLE,
-  canonicalDigest,
-} from '../../src/operations.js';
-import {
-  createCollectionSchema,
-  revokeGrantSchema,
-  setGrantRoleSchema,
-  titleWithinBounds,
-} from '../../src/collections/validation.js';
+  createCollection,
+  revokeGrant,
+  setGrantRole,
+} from '../../src/index.js';
 
 const uuid = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const alice = { userId: 'alice' };
+
+/** A database double that records each transaction it is asked to open and runs none. */
+function fakeDb() {
+  const opened: string[] = [];
+  const db = {
+    transaction: async () => {
+      opened.push('begin');
+      return { kind: 'reached-transaction' };
+    },
+  } as unknown as Db;
+  return { db, opened };
+}
 
 test('the digest ignores key order and undefined members', () => {
   const left = canonicalDigest('set-grant-role', alice, {
@@ -58,67 +66,61 @@ test('the digest rejects undefined input rather than hashing it silently', () =>
   assert.throws(() => canonicalDigest('revoke-grant', alice, undefined));
 });
 
-test('grant roles are exactly owner, editor and reader', () => {
-  for (const role of ['owner', 'editor', 'reader']) {
-    assert.ok(
-      setGrantRoleSchema.safeParse({
-        collectionId: uuid,
-        operationId: uuid,
-        userId: 'bob',
-        role,
-      }).success,
-    );
+test('DC-2 DC-86 an empty, overlong or NUL title or a non-UUID operation id is invalid-input and opens no transaction', async () => {
+  for (const input of [
+    { operationId: uuid, title: '' },
+    { operationId: uuid, title: 'a'.repeat(201) },
+    { operationId: uuid, title: 'a\0b' },
+    { operationId: 'not-a-uuid', title: 'Folklore' },
+  ]) {
+    const fake = fakeDb();
+    const result = await createCollection(fake.db, alice, input);
+    assert.equal(result.kind, 'invalid-input', JSON.stringify(input));
+    assert.deepEqual(fake.opened, []);
   }
+  // 200 characters, counted in code points, are accepted and reach the write.
+  for (const title of ['a'.repeat(200), '😀'.repeat(200)]) {
+    const fake = fakeDb();
+    await createCollection(fake.db, alice, { operationId: uuid, title });
+    assert.deepEqual(fake.opened, ['begin']);
+  }
+});
+
+test('DC-3 a role other than owner, editor or reader is invalid-input and opens no transaction', async () => {
+  const grant = (role: string) => ({
+    collectionId: uuid,
+    operationId: uuid,
+    userId: 'bob',
+    role,
+  });
   for (const role of ['admin', 'Owner', '', 'public']) {
-    assert.ok(
-      !setGrantRoleSchema.safeParse({
-        collectionId: uuid,
-        operationId: uuid,
-        userId: 'bob',
-        role,
-      }).success,
+    const fake = fakeDb();
+    assert.equal(
+      (await setGrantRole(fake.db, alice, grant(role))).kind,
+      'invalid-input',
+      role,
     );
+    assert.deepEqual(fake.opened, []);
+  }
+  for (const role of ['owner', 'editor', 'reader']) {
+    const fake = fakeDb();
+    await setGrantRole(fake.db, alice, grant(role));
+    assert.deepEqual(fake.opened, ['begin'], role);
   }
 });
 
-test('commands reject unknown members, bad ids and empty users', () => {
-  assert.ok(
-    !revokeGrantSchema.safeParse({
-      collectionId: uuid,
-      operationId: uuid,
-      userId: 'bob',
-      role: 'owner',
-    }).success,
-  );
-  assert.ok(
-    !revokeGrantSchema.safeParse({
-      collectionId: 'nope',
-      operationId: uuid,
-      userId: 'bob',
-    }).success,
-  );
-  assert.ok(
-    !revokeGrantSchema.safeParse({
-      collectionId: uuid,
-      operationId: uuid,
-      userId: '',
-    }).success,
-  );
-});
-
-test('titles count code points and refuse NUL and empty text', () => {
-  assert.ok(titleWithinBounds('a'.repeat(200)));
-  assert.ok(!titleWithinBounds('a'.repeat(201)));
-  assert.ok(titleWithinBounds('😀'.repeat(200)));
-  assert.ok(!titleWithinBounds(''));
-  assert.ok(
-    !createCollectionSchema.safeParse({ operationId: uuid, title: 'a\0b' })
-      .success,
-  );
-});
-
-test('a non-member and a missing collection share one identical shape', () => {
-  // Both paths return the NOT_AVAILABLE constant; a reader's refusal is distinct.
-  assert.deepEqual(NOT_AVAILABLE, { kind: 'not-available' });
-  assert.notDeepEqual(NOT_AVAILABLE, FORBIDDEN);
+test('membership commands reject unknown members, bad ids and empty users before any transaction', async () => {
+  for (const input of [
+    { collectionId: uuid, operationId: uuid, userId: 'bob', role: 'owner' },
+    { collectionId: 'nope', operationId: uuid, userId: 'bob' },
+    { collectionId: uuid, operationId: uuid, userId: '' },
+  ]) {
+    const fake = fakeDb();
+    assert.equal(
+      (await revokeGrant(fake.db, alice, input)).kind,
+      'invalid-input',
+      JSON.stringify(input),
+    );
+    assert.deepEqual(fake.opened, []);
+  }
 });

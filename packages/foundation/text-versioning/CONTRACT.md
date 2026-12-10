@@ -4,7 +4,7 @@ Component requirements of `@offscreen/text-versioning`, ID prefix `TV`. **Owns:*
 
 ## Purpose
 
-A storage-free codec for versioned UTF-8 text: it encodes a text as a self-describing frame, optionally as a delta against a base text, and rebuilds the exact text from a chain of frames. [Document Collections](../../platform/document-collections/README.md#requirements) and [Story Play](../../domain/story-play/REQUIREMENTS.md) persist the frames and digests it produces and rebuild texts from them.
+A storage-free codec for versioned UTF-8 text: it encodes a text as a self-describing frame, optionally as a delta against a base text, and rebuilds the exact text from a chain of frames. [Document Collections](../../platform/document-collections/REQUIREMENTS.md) and [Story Play](../../domain/story-play/REQUIREMENTS.md) persist the frames and digests it produces and rebuild texts from them.
 
 ## Required behavior
 
@@ -64,7 +64,7 @@ A storage-free codec for versioned UTF-8 text: it encodes a text as a self-descr
 
 ## Not required
 
-- Storing frames, digests, chain metadata and content tables, and deciding which version is a delta's base: the consumers ([Document Collections](../../platform/document-collections/README.md#requirements), [Story Play](../../domain/story-play/REQUIREMENTS.md)).
+- Storing frames, digests, chain metadata and content tables, and deciding which version is a delta's base: the consumers ([Document Collections](../../platform/document-collections/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md)).
 - Authorization, SQL and any other I/O.
 - Deletion, retention or erasure of stored text: the consumer that stores it ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure)).
 - Bounding memory the caller holds (texts, frames, results), the inputs of waiting callers, unmetered calls, or a caller's operation that makes several codec calls. Such an operation takes a permit per call and can be refused partway through; the consumer bounds it.

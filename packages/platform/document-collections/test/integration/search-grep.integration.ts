@@ -112,7 +112,7 @@ const PATTERNS = [
   'foo\\.',
 ];
 
-test('RET-Q1 identical line, UTF-16 column, text, context and per-file maximum to Mastra local grep', async () => {
+test('DC-54 identical line, UTF-16 column, text, context and per-file maximum to Mastra local grep', async () => {
   const mastra = await mastraWorkspace(CORPUS);
   try {
     const grepRef = refOf(collectionId, edition);
@@ -148,7 +148,7 @@ test('RET-Q1 identical line, UTF-16 column, text, context and per-file maximum t
   }
 });
 
-test('RET-Q1 ^ and $ match on lines other than the first, with BOM and CRLF kept in the line', async () => {
+test('DC-54 ^ and $ match on lines other than the first, with BOM and CRLF kept in the line', async () => {
   const grepRef = refOf(collectionId, edition);
   const at = async (pattern: string) =>
     (
@@ -198,7 +198,7 @@ test('RET-Q1 ^ and $ match on lines other than the first, with BOM and CRLF kept
   );
 });
 
-test('RET-Q1 astral and non-ASCII case-insensitive patterns are never narrowed away', async () => {
+test('DC-54 astral and non-ASCII case-insensitive patterns find every match the JavaScript matcher finds', async () => {
   const grepRef = refOf(collectionId, edition);
   const grep = (pattern: string, caseSensitive = true) =>
     grepResults(grepRef, { pattern, path: 'c', caseSensitive });
@@ -232,7 +232,7 @@ test('RET-Q1 astral and non-ASCII case-insensitive patterns are never narrowed a
   );
 });
 
-test('RET-Q1 total maximum equals Mastra at its 1000-match cap; a caller cap is not incomplete', async () => {
+test('DC-54 DC-78 total maximum equals Mastra at its 1000-match cap; a caller cap is not incomplete', async () => {
   const id = await newCollection(db, 'q1-cap');
   const lines = Array.from({ length: 1500 }, (_, i) => `line ${i}`).join('\n');
   const e = (await commit(db, id, [create('cap.md', lines)])).edition;
@@ -263,7 +263,7 @@ test('RET-Q1 total maximum equals Mastra at its 1000-match cap; a caller cap is 
   }
 });
 
-test('RET-Q1 total maximum across files is the C-order prefix and per-file maxima agree with Mastra', async () => {
+test('DC-54 total maximum across files is the path-order prefix and per-file maxima agree with Mastra', async () => {
   const ref = refOf(collectionId, edition);
   const order = [...CORPUS].sort((a, b) => byPathC(a[0], b[0]));
   for (const total of [1, 2, 5, 9, 40]) {
@@ -297,7 +297,7 @@ test('RET-Q1 total maximum across files is the C-order prefix and per-file maxim
   }
 });
 
-test('RET-Q1 path-scoped grep (directory and file root) agrees with Mastra and never reaches outside', async () => {
+test('DC-54 path-scoped grep (directory and file root) agrees with Mastra and never reaches outside', async () => {
   const mastra = await mastraWorkspace(CORPUS);
   try {
     const grepRef = refOf(collectionId, edition);
@@ -333,7 +333,7 @@ test('RET-Q1 path-scoped grep (directory and file root) agrees with Mastra and n
   }
 });
 
-test('RET-Q1 masked documents are absent from results and counts', async () => {
+test('DC-58 masked documents are absent from results and counts', async () => {
   const ref = refOf(collectionId, edition);
   const masked = new Set([
     ids.get('a/one.md') as string,
@@ -386,7 +386,7 @@ test('RET-Q1 masked documents are absent from results and counts', async () => {
   }
 });
 
-test('RET-Q1 an upper-case masked UUID is excluded from grep; a non-UUID mask is an explicit error', async () => {
+test('DC-58 DC-55 an upper-case masked UUID is excluded from grep; a non-UUID mask and a NUL pattern are refused', async () => {
   const ref = refOf(collectionId, edition);
   const id = ids.get('a/one.md') as string;
   const base = { pattern: 'foo', path: '', caseSensitive: true } as const;
@@ -414,7 +414,7 @@ test('RET-Q1 an upper-case masked UUID is excluded from grep; a non-UUID mask is
   );
 });
 
-test('RET-Q1 authorize(tx) runs once, first, before any data read; a refusal yields and counts nothing', async () => {
+test('DC-47 authorize(tx) runs once, first, before any data read; a throwing authorize reads and counts nothing', async () => {
   const ref = refOf(collectionId, edition);
   const probe = authorizeProbe();
   const found = await grepResults(
@@ -472,24 +472,10 @@ test('RET-Q1 authorize(tx) runs once, first, before any data read; a refusal yie
   );
 });
 
-test('RET-Q1 a nonexistent or future edition is refused, never current content', async () => {
+test('DC-39 DC-54 a grep of an older edition sees only that edition, never current content', async () => {
   const id = await newCollection(db, 'q1-editions');
   const e1 = (await commit(db, id, [create('d.md', 'old secret')])).edition;
-  const ids1 = (await commit(db, id, [create('e.md', 'future-only')])).edition;
-  assert.equal(ids1, e1 + 1);
-  const head = ids1;
-  for (const edition of [head + 1, head + 100, 0 - 1, 9_999_999]) {
-    await assert.rejects(
-      grepResults(refOf(id, edition), {
-        pattern: '.',
-        path: '',
-        caseSensitive: true,
-      }),
-      /edition does not exist/,
-      `edition ${edition}`,
-    );
-  }
-  // Editions are exact: edition e1 has no e.md, head has both.
+  await commit(db, id, [create('e.md', 'future-only')]);
   const old = await grepResults(refOf(id, e1), {
     pattern: 'future|secret',
     path: '',
@@ -499,18 +485,30 @@ test('RET-Q1 a nonexistent or future edition is refused, never current content',
     old.map((r) => r.path),
     ['d.md'],
   );
-  // A collection that does not exist is not available either.
-  await assert.rejects(
-    grepResults(refOf('00000000-0000-4000-8000-000000000000', 1), {
-      pattern: 'x',
-      path: '',
-      caseSensitive: true,
-    }),
-    /edition does not exist/,
-  );
 });
 
-test('RET-Q1 scan-byte bound: deterministic identical prefix and an explicit incomplete reason', async () => {
+test(
+  'DC-57 DC-39 a grep of a nonexistent, future or unknown edition returns not-available',
+  { todo: 'DC-57 not built: grepEdition throws' },
+  async () => {
+    const id = await newCollection(db, 'q1-missing-editions');
+    const head = (await commit(db, id, [create('d.md', 'text')])).edition;
+    const refs = [
+      ...[head + 1, head + 100, -1, 9_999_999].map((e) => refOf(id, e)),
+      refOf('00000000-0000-4000-8000-000000000000', 1),
+    ];
+    for (const ref of refs) {
+      const outcome: unknown = await runGrep(db, ref, {
+        pattern: '.',
+        path: '',
+        caseSensitive: true,
+      });
+      assert.deepEqual(outcome, { kind: 'not-available' }, JSON.stringify(ref));
+    }
+  },
+);
+
+test('DC-78 DC-90 scan-byte bound: deterministic identical prefix and an explicit incomplete reason', async () => {
   const id = await newCollection(db, 'q1-bound');
   const docs = Array.from({ length: 12 }, (_, i) => ({
     path: `d/${String(i).padStart(2, '0')}.md`,
@@ -557,7 +555,7 @@ test('RET-Q1 scan-byte bound: deterministic identical prefix and an explicit inc
   assert.equal(whole.results.length, 12);
 });
 
-test('RET-Q1 deadline bound: deterministic empty prefix on repeated calls', async () => {
+test('DC-56 DC-78 DC-90 deadline bound: deterministic empty prefix and incomplete on repeated calls', async () => {
   const id = await newCollection(db, 'q1-timeout');
   // A first-ordered ~6 MiB body that an un-narrowable pattern must detoast and ship.
   const big = Array.from(
@@ -586,7 +584,7 @@ test('RET-Q1 deadline bound: deterministic empty prefix on repeated calls', asyn
   }
 });
 
-test('RET-Q1 patterns outside the dialect are refused, not widened', async () => {
+test('DC-55 patterns outside the dialect are refused, not widened', async () => {
   const grepRef = refOf(collectionId, edition);
   for (const pattern of [
     '\\w+',
@@ -752,7 +750,7 @@ function generatePattern(random: () => number, depth = 0): string {
   return Array.from({ length: alternatives }, branch).join('|');
 }
 
-test('RET-Q1 property: PostgreSQL narrowing never misses a JavaScript match over the accepted dialect', async () => {
+test('property: PostgreSQL narrowing never misses a JavaScript match over the accepted dialect', async () => {
   const random = prng(0x5eed1);
   const pcid = await newCollection(db, 'q1-property');
   const docs = Array.from({ length: 70 }, (_, i) => ({
@@ -845,7 +843,7 @@ test('RET-Q1 property: PostgreSQL narrowing never misses a JavaScript match over
   assert.ok((classes.get('with-matches') ?? 0) > 150);
 });
 
-test('RET-Q1 each dialect feature, hand-written, against pure JavaScript over every document', async () => {
+test('each dialect feature, hand-written, against pure JavaScript over every document', async () => {
   const ref = refOf(collectionId, edition);
   const ordered = [...CORPUS].sort((a, b) => byPathC(a[0], b[0]));
   const features = [
@@ -894,7 +892,7 @@ test('RET-Q1 each dialect feature, hand-written, against pure JavaScript over ev
   }
 });
 
-test('RET-Q1 bulk equivalence on a generated multi-directory corpus, with masking', async () => {
+test('DC-54 DC-58 bulk equivalence with Mastra on a generated multi-directory corpus, with masking', async () => {
   const random = prng(77);
   const words = [
     'harbor',

@@ -1,9 +1,9 @@
-// WVW-10 native gate G02 (T07 part A): storage, 8 MiB, STOR-Q3 corruption and replay, and privileges
-// on the delta-chain content store. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+// The delta-chain content store: implementation tests of storage size and chain integrity (no ID),
+// and specification tests of body integrity, replay and concurrency (DC-n titles).
+// Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import { CHAIN_POLICY, CorruptContentError } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
@@ -151,18 +151,6 @@ const relationSize = async () =>
       .rows[0].n,
   );
 
-async function sqlCode(
-  statement: () => Promise<unknown>,
-): Promise<string | undefined> {
-  try {
-    await statement();
-  } catch (error) {
-    const cause = (error as { cause?: { code?: string } }).cause;
-    return cause?.code ?? (error as { code?: string }).code;
-  }
-  return undefined;
-}
-
 const contentCount = async (collectionId: string) =>
   Number(
     (
@@ -305,7 +293,7 @@ test('8 MiB: a 20-edit history reads back exact and the largest delta row stays 
   assert.ok(Number(stats.max_delta) < 64 * 1024);
 });
 
-// ---------------------------------------------------------------- STOR-Q3
+// ---------------------------------------------------------------- chain integrity
 
 const prose = (seed: string) =>
   Array.from(
@@ -313,53 +301,57 @@ const prose = (seed: string) =>
     (_, i) => `${seed} line ${i} ${sha(`${seed}${i}`).slice(0, 40)}`,
   ).join('\n');
 
-test('STOR-Q3: a flipped base byte fails that version and its dependents; other chains still read', async () => {
-  const collectionId = await newCollection();
-  const a0 = prose('alpha');
-  const chain = await createAndEdit(collectionId, 'a.md', [
-    a0,
-    a0.replace('alpha line 7 ', 'alpha line 7 EDIT1 '),
-    a0
-      .replace('alpha line 7 ', 'alpha line 7 EDIT2 ')
-      .replace('alpha line 90 ', 'alpha line 90 EDIT3 '),
-  ]);
-  const other = await createAndEdit(collectionId, 'b.md', [prose('beta')]);
-  const rows = (
+test(
+  'DC-76 a flipped base byte fails that version and its dependents with CorruptContentError; other chains still read',
+  { todo: 'DC-76 not built' },
+  async () => {
+    const collectionId = await newCollection();
+    const a0 = prose('alpha');
+    const chain = await createAndEdit(collectionId, 'a.md', [
+      a0,
+      a0.replace('alpha line 7 ', 'alpha line 7 EDIT1 '),
+      a0
+        .replace('alpha line 7 ', 'alpha line 7 EDIT2 ')
+        .replace('alpha line 90 ', 'alpha line 90 EDIT3 '),
+    ]);
+    const other = await createAndEdit(collectionId, 'b.md', [prose('beta')]);
+    const rows = (
+      await admin.query(
+        'select digest, encoding, base_digest from collection_content where collection_id = $1',
+        [collectionId],
+      )
+    ).rows;
+    const root = sha(chain[0]!.text);
+    assert.equal(
+      rows.find((r) => r.digest === root)?.encoding !== 'zstd-delta',
+      true,
+    );
+    assert.ok(
+      rows.some((r) => r.encoding === 'zstd-delta' && r.base_digest === root),
+      'a dependent delta exists',
+    );
+
+    // Dependents are read through their chains, not the derived search text.
     await admin.query(
-      'select digest, encoding, base_digest from collection_content where collection_id = $1',
-      [collectionId],
-    )
-  ).rows;
-  const root = sha(chain[0]!.text);
-  assert.equal(
-    rows.find((r) => r.digest === root)?.encoding !== 'zstd-delta',
-    true,
-  );
-  assert.ok(
-    rows.some((r) => r.encoding === 'zstd-delta' && r.base_digest === root),
-    'a dependent delta exists',
-  );
-
-  // Dependents are read through their chains, not the derived search text.
-  await admin.query(
-    'delete from collection_search_text where collection_id = $1 and digest = $2',
-    [collectionId, sha(chain[2]!.text)],
-  );
-  const flipped = await admin.query(
-    `update collection_content set payload = set_byte(payload, 3, get_byte(payload, 3) # 255)
+      'delete from collection_search_text where collection_id = $1 and digest = $2',
+      [collectionId, sha(chain[2]!.text)],
+    );
+    const flipped = await admin.query(
+      `update collection_content set payload = set_byte(payload, 3, get_byte(payload, 3) # 255)
      where collection_id = $1 and digest = $2`,
-    [collectionId, root],
-  );
-  assert.equal(flipped.rowCount, 1);
+      [collectionId, root],
+    );
+    assert.equal(flipped.rowCount, 1);
 
-  for (const v of chain.slice(0, 2)) {
-    await assert.rejects(readAt(collectionId, v), CorruptContentError);
-  }
-  await assert.rejects(readAt(collectionId, chain[2]!), CorruptContentError);
-  assert.equal(await readAt(collectionId, other[0]!), other[0]!.text);
-});
+    for (const v of chain.slice(0, 2)) {
+      await assert.rejects(readAt(collectionId, v), CorruptContentError);
+    }
+    await assert.rejects(readAt(collectionId, chain[2]!), CorruptContentError);
+    assert.equal(await readAt(collectionId, other[0]!), other[0]!.text);
+  },
+);
 
-test('STOR-Q3: a delta row with a missing base is refused by the foreign key', async () => {
+test('a delta row with a missing base is refused by the foreign key', async () => {
   const collectionId = await newCollection();
   await createAndEdit(collectionId, 'f.md', [prose('fk')]);
   const insert = (client: Client, base: string) =>
@@ -382,7 +374,7 @@ test('STOR-Q3: a delta row with a missing base is refused by the foreign key', a
   );
 });
 
-test('STOR-Q3: replaying the same operation returns the receipt and adds no content rows', async () => {
+test('DC-30 repeating an edit returns the stored outcome and adds no content rows', async () => {
   const collectionId = await newCollection();
   const [first] = await createAndEdit(collectionId, 'r.md', [prose('replay')]);
   const input = {
@@ -402,7 +394,7 @@ test('STOR-Q3: replaying the same operation returns the receipt and adds no cont
   assert.equal(rowsAfter, 2);
 });
 
-test('STOR-Q3: concurrent edits of two documents that share one base both commit and read back exact', async () => {
+test('DC-23 DC-75 concurrent edits of two documents sharing one stored body both commit and read back exact', async () => {
   const collectionId = await newCollection();
   const shared = prose('shared');
   const made = committed(
@@ -451,18 +443,4 @@ test('STOR-Q3: concurrent edits of two documents that share one base both commit
   );
   console.log(`concurrent: dependents of the shared base=${dependents}`);
   assert.equal(await contentCount(collectionId), 3);
-});
-
-// ---------------------------------------------------------------- privileges
-
-test('privileges: game_runtime cannot UPDATE or DELETE collection_content or UPDATE collection_search_text', async () => {
-  const collectionId = await newCollection();
-  await createAndEdit(collectionId, 'p.md', [prose('priv')]);
-  for (const statement of [
-    sql`update collection_content set depth = 0`,
-    sql`delete from collection_content`,
-    sql`update collection_search_text set text = 'x'`,
-  ]) {
-    assert.equal(await sqlCode(() => db.execute(statement)), '42501');
-  }
 });

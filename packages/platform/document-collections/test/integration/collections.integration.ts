@@ -1,5 +1,6 @@
-// WVW-01 native gate N01: LIB-Q1 (invariants), LIB-Q2 (provider and reads) and chunk storage; the
-// LIB-Q3 storage case is replaced by storage.integration.ts. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+// Specification tests of REQUIREMENTS.md (DC-n titles) for collections, membership, edits, managed
+// publication, adoption and exact reads, plus implementation tests of chunk storage (no ID).
+// Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
@@ -91,6 +92,17 @@ function committed(result: EditResult) {
   return result;
 }
 
+/** Runs one statement as the fixture superuser, for state no operation can set yet. */
+async function asSuperuser(text: string, values: unknown[]): Promise<void> {
+  const admin = new Client({ connectionString: fx.superUrl });
+  await admin.connect();
+  try {
+    await admin.query(text, values);
+  } finally {
+    await admin.end();
+  }
+}
+
 async function sqlCode(
   statement: () => Promise<unknown>,
 ): Promise<string | undefined> {
@@ -106,9 +118,15 @@ async function sqlCode(
 const count = async (query: ReturnType<typeof sql>) =>
   Number((await db.execute<{ n: string }>(query)).rows[0]?.n);
 
-// ---------------------------------------------------------------- LIB-Q1
+/** The collection's memberships as [user, role] pairs, read back from the table. */
+const members = async (collectionId: string) =>
+  (
+    await db.execute<{ user_id: string; role: string }>(
+      sql`select user_id, role from collection_grant where collection_id = ${collectionId} order by user_id`,
+    )
+  ).rows.map((row) => [row.user_id, row.role]);
 
-test('Q1 creation is atomic and replays; a different digest conflicts', async () => {
+test('DC-1 DC-30 creation makes a private collection at genesis edition 0 with the actor as only Owner; a repeat replays, a different title conflicts', async () => {
   const operationId = op();
   const first = await createCollection(db, alice, {
     operationId,
@@ -129,7 +147,12 @@ test('Q1 creation is atomic and replays; a different digest conflicts', async ()
   );
   const head = await getCurrentEdition(db, alice, first.collectionId);
   assert.ok(head.kind === 'ok');
-  assert.equal(head.edition, 0);
+  assert.deepEqual([head.edition, head.title], [0, 'One']);
+  assert.deepEqual(await members(first.collectionId), [['alice', 'owner']]);
+  assert.deepEqual(
+    await getCurrentEdition(db, mallory, first.collectionId),
+    NOT_AVAILABLE_RESULT,
+  );
   // Concurrent identical creations settle on one root.
   const shared = op();
   const raced = await Promise.all(
@@ -144,7 +167,7 @@ test('Q1 creation is atomic and replays; a different digest conflicts', async ()
   );
 });
 
-test('Q1 non-member and missing collection are indistinguishable', async () => {
+test('DC-73 a non-member and a missing collection get the same not-available answer', async () => {
   const id = await newCollection();
   const missing = randomUUID();
   const read = (actor: { userId: string }, collectionId: string) =>
@@ -166,7 +189,7 @@ test('Q1 non-member and missing collection are indistinguishable', async () => {
   );
 });
 
-test('Q1 last-owner rule and the concurrent demotion race', async () => {
+test('DC-7 DC-75 demoting or revoking the last Owner returns last-owner and changes nothing, also under concurrent demotions', async () => {
   const id = await newCollection();
   const self = await revokeGrant(db, alice, {
     collectionId: id,
@@ -182,6 +205,11 @@ test('Q1 last-owner rule and the concurrent demotion race', async () => {
       role: 'reader',
     }),
     { kind: 'last-owner' },
+  );
+  assert.deepEqual(
+    await members(id),
+    [['alice', 'owner']],
+    'refusals change nothing',
   );
   const added = await setGrantRole(db, alice, {
     collectionId: id,
@@ -219,47 +247,178 @@ test('Q1 last-owner rule and the concurrent demotion race', async () => {
   );
 });
 
-test('Q1 grant replay survives the actor losing owner rights; roles gate writes', async () => {
+test('DC-3 DC-4 DC-30 an Owner adds, changes and revokes a role; a repeat replays and a different input under the same id conflicts', async () => {
   const id = await newCollection();
+  const grant = (operationId: string, userId: string, role: string) =>
+    setGrantRole(db, alice, { collectionId: id, operationId, userId, role });
   const operationId = op();
-  const input = {
-    collectionId: id,
-    operationId,
-    userId: 'bob',
-    role: 'editor',
-  };
-  assert.equal((await setGrantRole(db, alice, input)).kind, 'grant-added');
-  const replay = await setGrantRole(db, alice, input);
-  assert.deepEqual(replay, { kind: 'grant-added', replayed: true });
-  assert.deepEqual(
-    await setGrantRole(db, alice, { ...input, role: 'reader' }),
-    { kind: 'operation-conflict' },
-  );
-  assert.deepEqual(
-    await setGrantRole(db, bob, {
-      ...input,
-      operationId: op(),
-      userId: 'carol',
-    }),
-    { kind: 'forbidden' },
-  );
-  await setGrantRole(db, alice, {
-    collectionId: id,
-    operationId: op(),
-    userId: 'carl',
-    role: 'reader',
+  assert.deepEqual(await grant(operationId, 'bob', 'editor'), {
+    kind: 'grant-added',
+    replayed: false,
   });
+  assert.deepEqual(await grant(operationId, 'bob', 'editor'), {
+    kind: 'grant-added',
+    replayed: true,
+  });
+  assert.deepEqual(await grant(operationId, 'bob', 'reader'), {
+    kind: 'operation-conflict',
+  });
+  assert.deepEqual(await members(id), [
+    ['alice', 'owner'],
+    ['bob', 'editor'],
+  ]);
+  assert.deepEqual(await grant(op(), 'bob', 'reader'), {
+    kind: 'grant-role-changed',
+    replayed: false,
+  });
+  assert.deepEqual(await grant(op(), 'bob', 'reader'), {
+    kind: 'grant-unchanged',
+    replayed: false,
+  });
+  const revokeId = op();
+  const revoke = (userId: string, operationId = op()) =>
+    revokeGrant(db, alice, { collectionId: id, operationId, userId });
+  assert.deepEqual(await revoke('bob', revokeId), {
+    kind: 'grant-revoked',
+    replayed: false,
+  });
+  assert.deepEqual(await revoke('bob', revokeId), {
+    kind: 'grant-revoked',
+    replayed: true,
+  });
+  assert.deepEqual(await revoke('bob'), {
+    kind: 'grant-unchanged',
+    replayed: false,
+  });
+  assert.deepEqual(await members(id), [['alice', 'owner']]);
+});
+
+test('DC-5 DC-6 an Editor changes content; a non-Owner changing membership or a Reader editing gets forbidden and nothing changes', async () => {
+  const id = await newCollection();
+  for (const [userId, role] of [
+    ['bob', 'editor'],
+    ['carl', 'reader'],
+  ] as const) {
+    await setGrantRole(db, alice, {
+      collectionId: id,
+      operationId: op(),
+      userId,
+      role,
+    });
+  }
+  const before = await members(id);
+  for (const actor of [bob, { userId: 'carl' }]) {
+    assert.deepEqual(
+      await setGrantRole(db, actor, {
+        collectionId: id,
+        operationId: op(),
+        userId: 'carol',
+        role: 'reader',
+      }),
+      { kind: 'forbidden' },
+    );
+    assert.deepEqual(
+      await revokeGrant(db, actor, {
+        collectionId: id,
+        operationId: op(),
+        userId: 'alice',
+      }),
+      { kind: 'forbidden' },
+    );
+  }
+  assert.deepEqual(await members(id), before);
   assert.deepEqual(
     await batch(id, [create('a.md', 'x')], { actor: { userId: 'carl' } }),
     { kind: 'forbidden' },
   );
+  const head = await getCurrentEdition(db, alice, id);
+  assert.ok(head.kind === 'ok' && head.edition === 0, 'nothing committed');
   assert.equal(
     (await batch(id, [create('a.md', 'x')], { actor: bob })).kind,
     'committed',
   );
 });
 
-test('Q1 interval invariants hold across edits, renames and removals', async () => {
+test('DC-31 a repeat resolves for a demoted member and after retirement; a former member gets not-available', async () => {
+  const id = await newCollection();
+  await setGrantRole(db, alice, {
+    collectionId: id,
+    operationId: op(),
+    userId: 'bob',
+    role: 'owner',
+  });
+  // Bob writes a grant and an edit while he is an Owner.
+  const grantInput = {
+    collectionId: id,
+    operationId: op(),
+    userId: 'carol',
+    role: 'reader',
+  };
+  assert.equal((await setGrantRole(db, bob, grantInput)).kind, 'grant-added');
+  const editInput = {
+    collectionId: id,
+    operationId: op(),
+    baseEdition: 0,
+    changes: [create('b.md', 'by bob')],
+  };
+  const edited = committed(await applyBatch(db, bob, editInput));
+
+  // Demoted to Reader: both repeats still resolve to the stored outcome.
+  await setGrantRole(db, alice, {
+    collectionId: id,
+    operationId: op(),
+    userId: 'bob',
+    role: 'reader',
+  });
+  assert.deepEqual(await setGrantRole(db, bob, grantInput), {
+    kind: 'grant-added',
+    replayed: true,
+  });
+  assert.deepEqual(await applyBatch(db, bob, editInput), {
+    ...edited,
+    replayed: true,
+  });
+
+  // Retired: the Owner's own repeat still resolves.
+  const aliceInput = {
+    collectionId: id,
+    operationId: op(),
+    baseEdition: edited.edition,
+    changes: [create('a.md', 'by alice')],
+  };
+  const aliceEdit = committed(await applyBatch(db, alice, aliceInput));
+  await asSuperuser(
+    'update document_collection set retired_at = now() where id = $1',
+    [id],
+  );
+  assert.deepEqual(await applyBatch(db, alice, aliceInput), {
+    ...aliceEdit,
+    replayed: true,
+  });
+  await asSuperuser(
+    'update document_collection set retired_at = null where id = $1',
+    [id],
+  );
+
+  // Revoked: a former member's repeat is not available.
+  assert.equal(
+    (
+      await revokeGrant(db, alice, {
+        collectionId: id,
+        operationId: op(),
+        userId: 'bob',
+      })
+    ).kind,
+    'grant-revoked',
+  );
+  assert.deepEqual(
+    await setGrantRole(db, bob, grantInput),
+    NOT_AVAILABLE_RESULT,
+  );
+  assert.deepEqual(await applyBatch(db, bob, editInput), NOT_AVAILABLE_RESULT);
+});
+
+test('DC-18 DC-20 DC-25 DC-26 DC-69 swaps, path conflicts, remove and restore keep one live version per document and path', async () => {
   const id = await newCollection();
   const one = committed(
     await batch(id, [create('a.md', 'one'), create('b.md', 'two')]),
@@ -321,6 +480,15 @@ test('Q1 interval invariants hold across edits, renames and removals', async () 
     ),
   );
   assert.deepEqual(removed.removed, [a.documentId]);
+  // Remove ends the current version only: the earlier edition still holds the text.
+  const readA = (edition: number) =>
+    readDocument(db, alice, {
+      ref: { collectionId: id, edition },
+      documentId: a.documentId,
+    });
+  const earlier = await readA(2);
+  assert.ok(earlier.kind === 'ok' && earlier.text === 'one');
+  assert.deepEqual(await readA(removed.edition), NOT_AVAILABLE_RESULT);
   const restored = committed(
     await batch(
       id,
@@ -344,16 +512,56 @@ test('Q1 interval invariants hold across edits, renames and removals', async () 
     ),
     0,
   );
-  // Restoring onto an occupied path is refused, never overwritten.
+  // A live document cannot be restored.
+  assert.deepEqual(
+    await batch(id, [{ kind: 'restore', documentId: b.documentId }], {
+      baseEdition: 4,
+    }),
+    { kind: 'conflict', reason: 'not-removed', documentId: b.documentId },
+  );
+  const bNow = swapped.changed.find((c) => c.documentId === b.documentId)!;
+  committed(
+    await batch(
+      id,
+      [
+        {
+          kind: 'remove',
+          documentId: b.documentId,
+          expectedVersionId: bNow.versionId,
+        },
+      ],
+      { baseEdition: 4 },
+    ),
+  );
+  // An unknown version conflicts; an occupied destination is a path conflict, never overwritten.
+  assert.deepEqual(
+    await batch(
+      id,
+      [
+        {
+          kind: 'restore',
+          documentId: b.documentId,
+          fromVersionId: randomUUID(),
+        },
+      ],
+      { baseEdition: 5 },
+    ),
+    { kind: 'conflict', reason: 'version', documentId: b.documentId },
+  );
   const occupied = await batch(
     id,
     [{ kind: 'restore', documentId: b.documentId, path: 'restored.md' }],
-    { baseEdition: 4 },
+    { baseEdition: 5 },
   );
-  assert.equal(occupied.kind, 'conflict');
+  assert.equal(occupied.kind, 'path-conflict');
+  const head = await getCurrentEdition(db, alice, id);
+  assert.ok(
+    head.kind === 'ok' && head.edition === 5,
+    'refusals commit nothing',
+  );
 });
 
-test('Q1 version ABA: A to B to A makes a new version and the old CAS fails; same body is a no-op', async () => {
+test('DC-21 DC-24 DC-28 A to B to A makes a third version, the first expectation fails, and the same body is a recorded no-op', async () => {
   const id = await newCollection();
   const first = committed(await batch(id, [create('n.md', 'A')])).changed[0]!;
   const toB = committed(
@@ -387,18 +595,29 @@ test('Q1 version ABA: A to B to A makes a new version and the old CAS fails; sam
     reason: 'version',
     documentId: first.documentId,
   });
-  const noop = await editDocument(db, alice, {
+  const sameBody = {
     collectionId: id,
     operationId: op(),
     documentId: first.documentId,
     expectedVersionId: backToA.versionId,
     body: 'A',
+  };
+  assert.deepEqual(await editDocument(db, alice, sameBody), {
+    kind: 'no-op',
+    replayed: false,
   });
-  assert.deepEqual(noop, { kind: 'no-op', replayed: false });
+  // The operation id is spent on the no-op outcome.
+  assert.deepEqual(await editDocument(db, alice, sameBody), {
+    kind: 'no-op',
+    replayed: true,
+  });
+  assert.deepEqual(await editDocument(db, alice, { ...sameBody, body: 'D' }), {
+    kind: 'operation-conflict',
+  });
   const head = await getCurrentEdition(db, alice, id);
   assert.ok(head.kind === 'ok');
   assert.equal(head.edition, 3);
-  // One content row per distinct body: A and B only; the three versions reference them.
+  // Three versions, each with its body; untraced: equal bodies share one content row (A and B only).
   assert.equal(
     await count(
       sql`select count(*) n from collection_document_version v join collection_content c on c.collection_id = v.collection_id and c.digest = v.body_sha256 where v.collection_id = ${id}`,
@@ -413,7 +632,7 @@ test('Q1 version ABA: A to B to A makes a new version and the old CAS fails; sam
   );
 });
 
-test('Q1 concurrent edits on one version: exactly one wins; unrelated documents do not conflict', async () => {
+test('DC-21 DC-23 DC-75 concurrent edits of one version: exactly one wins; an edit of another document commits', async () => {
   const id = await newCollection();
   const made = committed(
     await batch(id, [create('x.md', 'x0'), create('y.md', 'y0')]),
@@ -446,7 +665,7 @@ test('Q1 concurrent edits on one version: exactly one wins; unrelated documents 
   assert.equal(editions, 4); // genesis, create, one winning x edit, y edit
 });
 
-test('Q1 a replayed operation resolves to the stored edition (lost COMMIT) and a changed digest conflicts', async () => {
+test('DC-30 DC-80 a repeated operation returns the stored edition and a different input under the same id conflicts', async () => {
   const id = await newCollection();
   const operationId = op();
   const input = {
@@ -475,7 +694,7 @@ test('Q1 a replayed operation resolves to the stored edition (lost COMMIT) and a
   );
 });
 
-test('Q1 exact base: a fresh baseless batch is refused without effects; a committed one still replays', async () => {
+test('DC-22 DC-23 DC-30 a batch needs its exact base unless it edits one existing document; a committed batch replays after its base moved', async () => {
   const id = await newCollection();
   const [a, b] = committed(
     await batch(id, [create('a.md', 'a0'), create('b.md', 'b0')]),
@@ -518,9 +737,13 @@ test('Q1 exact base: a fresh baseless batch is refused without effects; a commit
   assert.deepEqual(await effects(), before, 'a refusal leaves no effect');
 
   // A valid exact base commits; a stale one conflicts.
-  const both = committed(
-    await batch(id, [update(a, 'a1'), update(b, 'b1')], { baseEdition: 1 }),
-  );
+  const bothInput = {
+    collectionId: id,
+    operationId: op(),
+    baseEdition: 1,
+    changes: [update(a, 'a1'), update(b, 'b1')],
+  };
+  const both = committed(await applyBatch(db, alice, bothInput));
   assert.deepEqual(
     await batch(id, [create('d.md', 'd0')], { baseEdition: 1 }),
     { kind: 'conflict', reason: 'base-edition' },
@@ -557,8 +780,24 @@ test('Q1 exact base: a fresh baseless batch is refused without effects; a commit
       baseEdition: removed.edition,
     }),
   );
+  // The base edition 1 is long gone; the repeat still returns the committed edition.
+  assert.deepEqual(await applyBatch(db, alice, bothInput), {
+    ...both,
+    replayed: true,
+  });
+});
 
-  // A baseless batch committed before the rule (receipt digest without a base) replays exactly.
+// Untraced (no statement): a receipt written before the exact-base rule existed still replays.
+test('a baseless batch committed before the exact-base rule replays exactly and conflicts on a change', async () => {
+  const id = await newCollection();
+  const effects = async () => ({
+    editions: await count(
+      sql`select count(*) n from collection_edition where collection_id = ${id}`,
+    ),
+    receipts: await count(
+      sql`select count(*) n from collection_operation where collection_id = ${id}`,
+    ),
+  });
   const legacyOp = op();
   const legacy = {
     collectionId: id,
@@ -572,20 +811,14 @@ test('Q1 exact base: a fresh baseless batch is refused without effects; a commit
   );
   const prepared = prepareBatch(legacy);
   assert.ok(prepared.kind === 'ok');
-  const admin = new Client({ connectionString: fx.superUrl });
-  await admin.connect();
-  try {
-    await admin.query(
-      'update collection_operation set digest = $1 where collection_id = $2 and operation_id = $3',
-      [
-        canonicalDigest('edit-batch', alice, prepared.batch.digestInput),
-        id,
-        legacyOp,
-      ],
-    );
-  } finally {
-    await admin.end();
-  }
+  await asSuperuser(
+    'update collection_operation set digest = $1 where collection_id = $2 and operation_id = $3',
+    [
+      canonicalDigest('edit-batch', alice, prepared.batch.digestInput),
+      id,
+      legacyOp,
+    ],
+  );
   const editions = await effects();
   const replayed = committed(await applyBatch(db, alice, legacy));
   assert.equal(replayed.replayed, true);
@@ -605,22 +838,42 @@ test('Q1 exact base: a fresh baseless batch is refused without effects; a commit
   );
 });
 
-test('Q1 managed publication: exact base, scope, ordinary refusal and rollback leaves nothing', async () => {
+test('DC-30 DC-32 DC-34 DC-35 managed creation and publication: scope, exact base, rollback with the consumer, replay, ordinary refusal', async () => {
   const manager = { scopeId: 'story-1', actorId: 'play' };
+  const createInput = { operationId: op(), title: 'Managed' };
   const created = await db.transaction((tx) =>
-    createManagedCollection(tx, manager, {
-      operationId: op(),
-      title: 'Managed',
-    }),
+    createManagedCollection(tx, manager, createInput),
   );
   assert.ok(created.kind === 'created');
   const id = created.collectionId;
+  assert.deepEqual(
+    await db.transaction((tx) =>
+      createManagedCollection(tx, manager, createInput),
+    ),
+    { kind: 'created', collectionId: id, replayed: true },
+  );
+  // Every ordinary operation refuses a managed collection.
   assert.deepEqual(await getCurrentEdition(db, alice, id), {
     kind: 'not-available',
   });
   assert.deepEqual(await batch(id, [create('a.md', 'x')]), {
     kind: 'not-available',
   });
+  assert.deepEqual(
+    await setGrantRole(db, alice, {
+      collectionId: id,
+      operationId: op(),
+      userId: 'alice',
+      role: 'owner',
+    }),
+    NOT_AVAILABLE_RESULT,
+  );
+  assert.deepEqual(
+    await db.transaction((tx) =>
+      requireAdoptableEdition(tx, alice, { collectionId: id, edition: 0 }),
+    ),
+    NOT_AVAILABLE_RESULT,
+  );
   assert.equal(
     await count(
       sql`select count(*) n from collection_grant where collection_id = ${id}`,
@@ -669,6 +922,12 @@ test('Q1 managed publication: exact base, scope, ordinary refusal and rollback l
     commitManagedEdition(tx, manager, prepared.prepared),
   );
   assert.equal(committed(ok).edition, 1);
+  assert.deepEqual(
+    await db.transaction((tx) =>
+      commitManagedEdition(tx, manager, prepared.prepared),
+    ),
+    { ...committed(ok), replayed: true },
+  );
   const stale = prepareManagedEdition(manager, {
     collectionId: id,
     operationId: op(),
@@ -714,14 +973,18 @@ test('Q1 managed publication: exact base, scope, ordinary refusal and rollback l
   );
 });
 
-test('Q1 adoption admission needs current active ordinary access to an existing edition', async () => {
+test('DC-63 DC-64 adoption admission needs a current role on an active ordinary collection and an existing edition', async () => {
   const id = await newCollection();
   const pin = { collectionId: id, edition: 0 };
-  assert.equal(
-    (await db.transaction((tx) => requireAdoptableEdition(tx, alice, pin)))
-      .kind,
-    'ok',
+  assert.deepEqual(
+    await db.transaction((tx) => requireAdoptableEdition(tx, alice, pin)),
+    { kind: 'ok', pin },
   );
+  const pins = () =>
+    count(
+      sql`select count(*) n from collection_indexed_edition where collection_id = ${id}`,
+    );
+  const recorded = await pins();
   assert.deepEqual(
     await db.transaction((tx) => requireAdoptableEdition(tx, mallory, pin)),
     { kind: 'not-available' },
@@ -732,9 +995,10 @@ test('Q1 adoption admission needs current active ordinary access to an existing 
     ),
     { kind: 'not-available' },
   );
+  assert.equal(await pins(), recorded, 'a refusal records nothing');
 });
 
-test('Q1 the runtime role cannot rewrite immutable rows', async () => {
+test('DC-68 the application runtime cannot rewrite or delete committed rows; only a version end may be set', async () => {
   const id = await newCollection();
   const made = committed(await batch(id, [create('i.md', 'immutable')]))
     .changed[0]!;
@@ -768,9 +1032,7 @@ test('Q1 the runtime role cannot rewrite immutable rows', async () => {
   );
 });
 
-// ---------------------------------------------------------------- LIB-Q2
-
-test('Q2 exact edition reads, history and a UTF-16 range over a 2.6 MB body', async () => {
+test('DC-39 DC-40 DC-41 exact edition reads, listing and a UTF-16 range over a 2.6 MB body; a missing edition is not available', async () => {
   const id = await newCollection();
   const body = 'prose line 😀 with text\n'.repeat(110_000); // about 2.6 MB
   assert.ok(Buffer.byteLength(body) > 2_500_000);
@@ -833,21 +1095,30 @@ test('Q2 exact edition reads, history and a UTF-16 range over a 2.6 MB body', as
     await listDocuments(db, alice, { ref: { collectionId: id, edition: 99 } }),
     { kind: 'not-available' },
   );
+  assert.deepEqual(
+    await readDocument(db, alice, {
+      ref: { collectionId: id, edition: 99 },
+      documentId: big.documentId,
+    }),
+    { kind: 'not-available' },
+  );
 });
 
-test('Q2 the edition provider reads through its own repeatable-read transaction after authorize', async () => {
+test('DC-47 DC-60 DC-61 DC-62 DC-77 the filesystem view reads after authorize in one repeatable-read transaction, refuses writes and reports read documents', async () => {
   const id = await newCollection();
-  committed(
+  const made = committed(
     await batch(id, [
       create('top.md', 'top'),
       create('dir/a.md', 'aa'),
       create('dir/sub/b.md', 'bbb'),
     ]),
-  );
+  ).changed;
   const seen: string[] = [];
+  const reads: { documentId: string; path: string }[] = [];
   const fs = editionFilesystem({
     db,
     edition: { collectionId: id, edition: 1 },
+    onRead: (read) => reads.push({ ...read }),
     authorize: async (tx) => {
       const mode = await tx.execute<{
         transaction_read_only: string;
@@ -861,6 +1132,8 @@ test('Q2 the edition provider reads through its own repeatable-read transaction 
     },
   });
   assert.equal(await fs.readFile('/dir/a.md'), 'aa');
+  const a = made.find((c) => c.path === 'dir/a.md')!;
+  assert.deepEqual(reads, [{ documentId: a.documentId, path: 'dir/a.md' }]);
   assert.equal(await fs.exists('/dir'), true);
   assert.equal(await fs.exists('/nope'), false);
   const stat = await fs.stat('/dir/sub/b.md');
@@ -943,7 +1216,7 @@ const revokeBob = (id: string) =>
     userId: 'bob',
   });
 
-test('R01 a locking authorize runs inside the provider; a concurrent revoke waits for the read, and a revoke committed first refuses', async () => {
+test('DC-74 a revocation waits for an admitted filesystem read and refuses every read admitted after it commits', async () => {
   const id = await sharedReader();
   let revoke: ReturnType<typeof revokeBob> | undefined;
   let blockedDuringRead = false;
@@ -982,25 +1255,7 @@ test('R01 a locking authorize runs inside the provider; a concurrent revoke wait
   assert.deepEqual(await getCurrentEdition(db, bob, id), NOT_AVAILABLE_RESULT);
 });
 
-test('R01 readDocument at a nonexistent future edition is not available', async () => {
-  const id = await newCollection();
-  const made = committed(await batch(id, [create('a.md', 'now')])).changed;
-  const doc = made[0]!;
-  const ok = await readDocument(db, alice, {
-    ref: { collectionId: id, edition: 1 },
-    documentId: doc.documentId,
-  });
-  assert.equal(ok.kind, 'ok');
-  assert.deepEqual(
-    await readDocument(db, alice, {
-      ref: { collectionId: id, edition: 999 },
-      documentId: doc.documentId,
-    }),
-    NOT_AVAILABLE_RESULT,
-  );
-});
-
-test('R01 an ordinary read racing a revocation never returns content committed after the revoke', async () => {
+test('DC-74 an ordinary read racing a revocation never returns content committed after the revocation', async () => {
   const id = await sharedReader();
   const first = committed(await batch(id, [create('b.md', 'before')])).changed;
   const doc = first[0]!;
@@ -1036,8 +1291,6 @@ test('R01 an ordinary read racing a revocation never returns content committed a
   await revoking;
   assert.deepEqual(await read, NOT_AVAILABLE_RESULT);
 });
-
-// Storage (the former LIB-Q3 case) is qualified by test/integration/storage.integration.ts.
 
 // ---------------------------------------------------------------- chunk storage
 
@@ -1157,7 +1410,7 @@ test('chunk storage: the extension and the GIN indexes exist', async () => {
   );
 });
 
-test('Q2 edition changes: added, removed, changed and moved in document order, bounded and continued', async () => {
+test('DC-43 edition changes list added, removed, changed and moved documents in document-id order, a page at a time', async () => {
   const id = await newCollection();
   const made = committed(
     await batch(id, [
@@ -1293,7 +1546,7 @@ test('Q2 edition changes: added, removed, changed and moved in document order, b
   );
 });
 
-test('Q2 version metadata: only exact document versions live at that edition of that collection', async () => {
+test('DC-44 version metadata resolves only exact pairs live at the named edition of that collection', async () => {
   const id = await newCollection();
   const [a, b] = committed(
     await batch(id, [
@@ -1371,7 +1624,7 @@ test('Q2 version metadata: only exact document versions live at that edition of 
   assert.deepEqual(await lookup(2, []), new Map());
 });
 
-test('Q1 a title change with unchanged documents commits an edition; the same title is a no-op', async () => {
+test('DC-28 DC-30 a title change alone commits an edition; the same title again is a no-op', async () => {
   const id = await newCollection();
   const [a] = committed(await batch(id, [create('a.md', 'a0')])).changed;
   const head = async () => {

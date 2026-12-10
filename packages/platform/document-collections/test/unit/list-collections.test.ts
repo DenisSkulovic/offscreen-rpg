@@ -1,25 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Db } from '@offscreen/db';
-import {
-  decodeListCursor,
-  encodeListCursor,
-  listCollections,
-  listCursorBinding,
-  MAX_NAME_QUERY_LENGTH,
-  utf16UnitLength,
-  validateNameQuery,
-} from '../../src/collections/list-collections.js';
-import {
-  hasCurrentGrant,
-  isAdoptableRoot,
-} from '../../src/adoption/eligibility.js';
-import { NOT_AVAILABLE, type Actor } from '../../src/operations.js';
+import { listCollections, type Actor } from '../../src/index.js';
 
 const alice: Actor = { userId: 'alice' };
+const bob: Actor = { userId: 'bob' };
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const ID2 = '4f3a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6d';
+const ID3 = '55555555-5555-4555-8555-555555555555';
+/** The catalogue's name filter bound, in UTF-16 units. */
+const MAX_FILTER_UNITS = 200;
 
+/** A database double whose every select resolves to `rows`; each call is recorded. */
 function listFakeDb(rows: unknown[]) {
   const log: string[] = [];
   const chain: unknown = new Proxy(() => chain, {
@@ -47,164 +39,127 @@ function listFakeDb(rows: unknown[]) {
   return { db, log };
 }
 
-test('public scope is refused before any database access', async () => {
-  const fake = listFakeDb([]);
-  assert.deepEqual(
-    await listCollections(fake.db, alice, { scope: 'public' }),
-    NOT_AVAILABLE,
-  );
-  assert.deepEqual(fake.log, []);
-});
+const rows = [
+  { collectionId: ID, edition: 2, title: 'Alpha' },
+  { collectionId: ID2, edition: 0, title: 'Beta' },
+  { collectionId: ID3, edition: 1, title: 'Gamma' },
+];
 
-test('overlong and nul name queries are refused without SQL', async () => {
-  const fake = listFakeDb([]);
-  const long = 'a'.repeat(MAX_NAME_QUERY_LENGTH + 1);
-  assert.deepEqual(
-    await listCollections(fake.db, alice, { scope: 'mine', q: long }),
-    { kind: 'invalid-query', reason: 'too-long' },
-  );
-  assert.deepEqual(
-    await listCollections(fake.db, alice, { scope: 'mine', q: 'a\0b' }),
-    { kind: 'invalid-query', reason: 'nul' },
-  );
-  assert.deepEqual(fake.log, []);
-  assert.equal(utf16UnitLength('a\ud83d\ude00'), 'a\ud83d\ude00'.length);
-});
-
-test('name queries accept valid supplementary characters and reject lone surrogates', async () => {
-  const valid = ['\u{10000}', '\u{1f3ff}', '\u{10ffff}', 'a\u{1f600}'];
-  for (const q of valid) {
-    assert.deepEqual(validateNameQuery(q), { ok: true, q });
-    const fake = listFakeDb([]);
-    assert.equal(
-      (await listCollections(fake.db, alice, { scope: 'mine', q })).kind,
-      'ok',
-    );
-    assert.ok(fake.log.includes('select'));
-  }
-  for (const q of [
-    '\ud800',
-    '\ud801',
-    '\udbff',
-    '\udc00',
-    '\udffe',
-    '\udfff',
-    '\udc00\ud800',
-    'a\ud801b',
-  ]) {
-    const fake = listFakeDb([]);
-    assert.deepEqual(
-      await listCollections(fake.db, alice, { scope: 'mine', q }),
-      { kind: 'invalid-query', reason: 'nul' },
-    );
-    assert.deepEqual(fake.log, []);
-  }
-  const limit = 'a'.repeat(MAX_NAME_QUERY_LENGTH - 2) + '\u{10000}';
-  assert.deepEqual(validateNameQuery(limit), { ok: true, q: limit });
-  assert.deepEqual(validateNameQuery(limit + 'a'), {
-    ok: false,
-    result: { kind: 'invalid-query', reason: 'too-long' },
-  });
-});
-
-test('cursors round-trip and malformed forms are rejected', () => {
-  const binding = listCursorBinding(alice, 'mine', 'dragon');
-  const key = { title: 'Folklore', collectionId: ID };
-  const cursor = encodeListCursor(binding, key);
-  assert.deepEqual(decodeListCursor(cursor, binding), key);
-  assert.equal(
-    decodeListCursor(cursor, listCursorBinding(alice, 'shared', 'dragon')),
-    undefined,
-  );
-  assert.equal(
-    decodeListCursor(cursor, listCursorBinding(alice, 'mine', 'other')),
-    undefined,
-  );
-  for (const bad of ['', '!!!', 'e30', encodeListCursor('short', key)]) {
-    assert.equal(decodeListCursor(bad, binding), undefined, String(bad));
-  }
-});
-
-test('a malformed cursor is refused before listing', async () => {
-  const fake = listFakeDb([]);
-  assert.deepEqual(
-    await listCollections(fake.db, alice, {
-      scope: 'mine',
-      cursor: 'not-valid!!!',
-    }),
-    { kind: 'invalid-cursor' },
-  );
-  assert.deepEqual(fake.log, []);
-});
-
-test('listing is select-only and maps rows with keyset continuation', async () => {
-  const rows = [
-    { collectionId: ID, edition: 2, title: 'Alpha' },
-    { collectionId: ID2, edition: 0, title: 'Beta' },
-    {
-      collectionId: '55555555-5555-4555-8555-555555555555',
-      edition: 1,
-      title: 'Gamma',
-    },
-  ];
+test('DC-48 a page holds the limit and a continuation, and listing only reads', async () => {
   const fake = listFakeDb(rows);
   const first = await listCollections(fake.db, alice, {
     scope: 'mine',
     limit: 2,
   });
-  assert.equal(first.kind, 'ok');
-  if (first.kind !== 'ok') {
-    return;
-  }
+  assert.ok(first.kind === 'ok');
   assert.deepEqual(first.items, rows.slice(0, 2));
-  assert.equal(
-    first.nextCursor,
-    encodeListCursor(listCursorBinding(alice, 'mine', ''), {
-      title: 'Beta',
-      collectionId: ID2,
-    }),
-  );
+  assert.equal(typeof first.nextCursor, 'string');
   assert.ok(!fake.log.includes('insert'));
   assert.ok(!fake.log.includes('execute'));
+
+  const last = await listCollections(listFakeDb(rows).db, alice, {
+    scope: 'mine',
+    limit: 3,
+  });
+  assert.ok(last.kind === 'ok');
+  assert.equal(last.nextCursor, undefined);
 });
 
-test('listed rows satisfy the shared adoption eligibility predicates', () => {
-  const catalogueRows = [
-    { collectionId: ID, edition: 1, title: 'Mine' },
-    { collectionId: ID2, edition: 0, title: 'Shared' },
-  ];
-  for (const row of catalogueRows) {
-    assert.ok(
-      isAdoptableRoot({
-        id: row.collectionId,
-        mode: 'ordinary',
-        retiredAt: null,
-        managerScopeId: null,
-      }),
-      row.collectionId,
+test('DC-87 a catalogue page holds at most 100 items', async () => {
+  const many = Array.from({ length: 150 }, (_, i) => ({
+    collectionId: ID,
+    edition: 0,
+    title: `t${String(i).padStart(3, '0')}`,
+  }));
+  const page = await listCollections(listFakeDb(many).db, alice, {
+    scope: 'shared',
+    limit: 1000,
+  });
+  assert.ok(page.kind === 'ok');
+  assert.equal(page.items.length, 100);
+});
+
+test('DC-48 a continuation is bound to the actor, scope and filter', async () => {
+  const first = await listCollections(listFakeDb(rows).db, alice, {
+    scope: 'mine',
+    q: 'a',
+    limit: 1,
+  });
+  assert.ok(first.kind === 'ok' && first.nextCursor !== undefined);
+  const cursor = first.nextCursor;
+  const resumed = await listCollections(listFakeDb(rows).db, alice, {
+    scope: 'mine',
+    q: 'a',
+    cursor,
+  });
+  assert.equal(resumed.kind, 'ok');
+  for (const [label, actor, options] of [
+    ['other actor', bob, { scope: 'mine', q: 'a', cursor }],
+    ['other scope', alice, { scope: 'shared', q: 'a', cursor }],
+    ['other filter', alice, { scope: 'mine', q: 'b', cursor }],
+  ] as const) {
+    const fake = listFakeDb(rows);
+    assert.deepEqual(
+      await listCollections(fake.db, actor, options),
+      { kind: 'invalid-cursor' },
+      label,
     );
-    assert.ok(hasCurrentGrant('owner'), row.collectionId);
+    assert.deepEqual(fake.log, [], label);
   }
-  assert.ok(
-    !isAdoptableRoot({
-      id: ID,
-      mode: 'managed',
-      retiredAt: null,
-      managerScopeId: 'scope',
-    }),
-  );
-  assert.ok(
-    !isAdoptableRoot({
-      id: ID,
-      mode: 'ordinary',
-      retiredAt: '2024',
-      managerScopeId: null,
-    }),
-  );
-  assert.ok(!hasCurrentGrant(undefined));
 });
 
-test('validateNameQuery accepts an empty filter', () => {
-  assert.deepEqual(validateNameQuery(undefined), { ok: true, q: '' });
-  assert.deepEqual(validateNameQuery(''), { ok: true, q: '' });
+test('DC-48 a malformed continuation is invalid-cursor before any database access', async () => {
+  for (const cursor of ['not-valid!!!', '', 'e30']) {
+    const fake = listFakeDb([]);
+    assert.deepEqual(
+      await listCollections(fake.db, alice, { scope: 'mine', cursor }),
+      { kind: 'invalid-cursor' },
+      cursor,
+    );
+    assert.deepEqual(fake.log, []);
+  }
 });
+
+test('DC-48 an overlong filter, NUL or a lone surrogate is invalid-query before any database access', async () => {
+  for (const q of [
+    'a'.repeat(MAX_FILTER_UNITS + 1),
+    'a'.repeat(MAX_FILTER_UNITS - 1) + '\u{10000}',
+    'a\0b',
+    '\ud800',
+    '\udfff',
+    '\udc00\ud800',
+    'a\ud801b',
+  ]) {
+    const fake = listFakeDb([]);
+    const result = await listCollections(fake.db, alice, { scope: 'mine', q });
+    assert.equal(result.kind, 'invalid-query', JSON.stringify(q));
+    assert.deepEqual(fake.log, []);
+  }
+});
+
+test('DC-48 an empty filter, supplementary characters and a filter at the bound are accepted', async () => {
+  for (const q of [
+    undefined,
+    '',
+    '\u{10000}',
+    '\u{10ffff}',
+    'a\u{1f600}',
+    'a'.repeat(MAX_FILTER_UNITS - 2) + '\u{10000}',
+  ]) {
+    const fake = listFakeDb([]);
+    const result = await listCollections(fake.db, alice, { scope: 'mine', q });
+    assert.equal(result.kind, 'ok', JSON.stringify(q));
+    assert.ok(fake.log.includes('select'));
+  }
+});
+
+test(
+  'DC-49 the catalogue lists active public collections for discovery',
+  { todo: 'DC-49 not built: the public scope is refused' },
+  async () => {
+    const fake = listFakeDb(rows);
+    const result = await listCollections(fake.db, alice, { scope: 'public' });
+    assert.ok(result.kind === 'ok');
+    assert.deepEqual(result.items, rows);
+  },
+);
