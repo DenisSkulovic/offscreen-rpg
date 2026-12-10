@@ -1,0 +1,61 @@
+# Library and workbench
+
+**Type:** Storyteller specification. **Owns:** what a story's Library holds, the Storyteller's private workspace, writing skills and research assistants, how the Storyteller's work becomes part of the story, and who can see the Library. **Does not own:** how the Storyteller researches and records (`memory-and-research.md`), what a story treats as established ([continuity and history](../story/continuity-and-history.md)), how the Storyteller's activity is shown while it works (`../experience/reading-and-choosing.md`), or what operators can inspect (`../admin/investigation.md`).
+
+## Purpose
+
+The manuscript tells the story; the Library holds the world from which the story emerges. The Storyteller authors both ([vision](../foundations/vision.md#the-storyteller-is-an-investigative-author)). This document states what the Library holds, where the Storyteller prepares its work, and how that work becomes part of the story.
+
+## Required behavior
+
+### The Library
+
+- Each story has its own Library: a persistent, versioned body of knowledge holding its published passages, its world material, the Storyteller's supporting documents and the participant's Story Prompt, kept as intent.
+- Supporting documents hold whatever the story benefits from: mythology, history, geography, characters, relationships, cultures, possibilities the Storyteller is keeping open. Much of it may never appear in a passage, yet it shapes every passage it touches.
+- The Storyteller decides what documents to keep, how to organize them and how much detail they deserve. There is no required set of documents and no required structure.
+- At the start of a story, the Storyteller establishes as much foundation as the premise warrants. Over the story it keeps developing that material. A quiet passage may change none of it.
+- The Library keeps established facts, attributed accounts and possibilities apart. A rumor is recorded as something someone claimed, and a possibility as something the Storyteller is considering, never as an event.
+
+### Reference material
+
+- A story may draw on reference material it does not own, such as a prepared experience's world or a rules family. Reading it is not adding to the story: the story's own developments stay its own, and nothing a story does changes the reference material.
+- Material imported into the product, such as a world or rules from outside, must be licensed for this use or supplied by someone authorized to supply it, and keeps a record of where it came from. `(not built)`
+- What a model remembers of an existing work is never a substitute for supplied material (`role-and-authority.md`).
+
+### The workspace
+
+- The Storyteller prepares each passage in its own private workspace: research notes, drafts and proposed changes to the Library. The workspace survives a retried attempt at the same passage.
+- Nothing in the workspace is part of the story. Drafts the Storyteller does not publish stay private, and a rejected or failed attempt leaves the story as it was.
+
+### Publication
+
+- The Storyteller publishes a passage together with its changes to the Library, as one. Either both become part of the story or neither does, and both are available to every later passage.
+- Publication happens once. If it is uncertain whether a passage was published, that is settled from the story's record before anything else is published.
+
+### Writing skills and research assistants
+
+- A **writing skill** is versioned craft guidance, such as rhythm, tone examples or how to approach a kind of passage, that the Storyteller may load when useful.
+- A **research assistant** is a bounded helper for one separable question (`memory-and-research.md`). It returns evidence or a draft; it never publishes.
+
+### What participants see
+
+- Participants see the published passages and what the Storyteller is doing while it works (`../experience/reading-and-choosing.md`). They never see the workspace.
+- A participant can explore the story's committed supporting documents in a story archive. `(not built)`
+  - Each document version is either ordinary or spoiler-sensitive. A new document is spoiler-sensitive unless the Storyteller decides otherwise, and a revised document keeps its classification.
+  - Spoiler-sensitive documents stay hidden until the participant deliberately chooses to reveal them for that story.
+  - The archive shows committed documents and their history, never drafts.
+
+## Invariants
+
+- **The workspace is never the story.** Nothing becomes part of a story except by publication.
+- **Publication is whole.** A passage is never published without its Library changes, or the changes without the passage.
+- **Skills and assistants grant nothing.** No writing skill, assistant or document grants authority, access, tools or spending, and no assistant publishes.
+- **A story never changes its sources.** Nothing a story does changes reference material or another story's Library.
+
+## Not required
+
+- A file browser over the Library, or editing it, for participants.
+- A fixed set of documents, folder structure or ontology.
+- Executable content in documents, or a marketplace of imported material.
+- Archive access for people the story's fiction is later shared with: a later decision.
+- How the Library is stored: the system requirements.
