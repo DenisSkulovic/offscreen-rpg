@@ -22,7 +22,7 @@ A story moves forward one passage at a time. After each passage the Storyteller 
 - An option discloses what the participant's side of the story already knows about its cost and risk, without revealing what it does not know.
 - The options belong to the passage they follow. Once the story has continued past that passage, they can no longer be chosen.
 
-> **Needs clarification:** whether a participant can ever steer in their own words instead of choosing an offered option, and if so, how that is bounded. Until settled, steering is by offered options and by reading on only.
+- Participants steer by choosing offered options and by reading on. Options keep the Storyteller in charge of what is plausible in the story, so a participant cannot break their own story by declaring something it does not allow.
 
 ## Invariants
 
@@ -35,5 +35,6 @@ A story moves forward one passage at a time. After each passage the Storyteller 
 
 - A fixed number of options, or options after every passage.
 - A separate mechanism for each kind of attempt: talking, travelling, fighting and waiting all continue the story the same way.
+- Steering in a participant's own words. It may be tried later as a developer experiment, in which case the Storyteller would still decide what actually happens; nothing in how a story continues may rule that experiment out.
 - Real elapsed time between a choice and its result. Actions that take real time are a backlog idea (`work/backlog/real-time-life/`), not part of the product.
 - Rules for several participants choosing in one story: [participation](participation.md).
