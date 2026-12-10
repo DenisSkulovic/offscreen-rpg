@@ -7,7 +7,7 @@
 - The draft specification is written under [`product/`](product/), mirroring the final `docs/product/` layout. `docs/product/` stays authoritative until cutover.
 - Every legacy section has a row in the [harvest ledger](HARVEST.md) naming where its content goes. Accepted intent moves to its owning document with its meaning unchanged. Increment scope goes to ROADMAP, standing to STATUS, mechanism to system or component requirements, visual language to the design system, and open items become `Needs clarification` notes in their owning document. Only history and standing narration are dropped; Git keeps them.
 - Documents are written one at a time in derivation order (vision, stakeholders, glossary, story, Storyteller, experience, policies, admin, scenarios). Before each one, every legacy section that feeds it is read in full. Nothing becomes requirement text without the owner's acceptance.
-- **Cutover** is one change: the draft replaces `docs/product/`, inbound links are repointed, and the legacy files are deleted. It is allowed only when every ledger row is done and the draft passes the product documentation audit.
+- **Cutover** is one change: the draft replaces `docs/product/`, inbound links (to the legacy pages and to this draft, such as the design system's visual language) are repointed, ROADMAP is rewritten in the new vocabulary, and the legacy files are deleted. It is allowed only when every ledger row is done and the draft passes the product documentation audit.
 
 ## Owner decisions
 

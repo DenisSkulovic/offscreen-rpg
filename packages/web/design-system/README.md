@@ -24,6 +24,22 @@ pnpm --filter @offscreen/design-system typecheck
 pnpm --filter @offscreen/design-system test
 ```
 
+## Visual language
+
+Storyhand is one stable reading and choosing surface whose atmosphere may change with the story. Whatever the world (a harbor, a cave, a ship, a galaxy), a participant recognizes the same reading roles, controls, statuses and navigation. What the product must do for readers is in the [reading and choosing experience](../../../work/open/product-specification/product/experience/reading-and-choosing.md) and the [accessibility policy](../../../work/open/product-specification/product/policies/accessibility.md); this section is how the interface looks while doing it. The final art direction is not selected.
+
+- **One foundation.** Typography, spacing, focus, disabled and pending controls, panels, menus, notifications and motion share one deliberate identity across every surface. A one-off that contradicts the rest is a design failure.
+- **Layers, from most to least authority:**
+  1. The participant's own display and accessibility preferences (enlarged text, contrast, reduced motion, no art, keyboard, screen reader). They override everything below.
+  2. The platform: reading roles, controls, navigation and system status. They never take a story's colors.
+  3. The story's identity: an optional, persistent look tied to one story, which does not drift from passage to passage.
+  4. The scene: optional light, background, image or motion tied to the exact passage. A quiet scene may carry none.
+  5. Passage and option accents: optional, sparse emphasis, only once a supported format exists.
+- **Atmosphere stays subordinate.** A story's suggested look may tint ambience, backdrop and illustration. It never changes what a control means, the order or availability of options, system status, focus, permissions or the published text. A missing, stale or invalid suggestion falls back to the neutral platform look; a failed image never blocks reading or leaves an empty frame.
+- **No generated layout.** The Storyteller never authors HTML, layout or commands. A dramatic scene does not bring huge headers, glowing borders or a HUD; a few intentional details beat everything competing for attention.
+- **Components serve jobs.** A component is built when a surface needs it: the reading surface, the passage text, the option group, navigation between the current passage, the journal and stories, the read-only past passage, system feedback (waiting, accepted, blocked, uncertain, failed, recovered: never by color or animation alone), scene media, and ordinary forms.
+- **Quality bar.** Each component documents its usage, its states (idle, hover, focus, selected, disabled, pending, error), spacing and type, reduced-motion and forced-colors fallbacks, narrow-width and zoom behavior, and a Storybook specimen. The same passage and options are shown across contrasting atmospheres (an ordinary life, a dark cave, a spacecraft, an abstract nonhuman story, no art) and must keep the same roles, options and behavior in each.
+
 ## Import boundary enforcement
 
 `pnpm lint:web` applies a strict `no-restricted-imports` block to `src/**`: no `@offscreen/*`, `@/`, `next`, `better-auth`, server-only or Node built-in specifiers. Known limitation (UI-D01-01 M04): a direct relative import that escapes the package, such as `../../authn/src/sign-in-screen`, is not matched by that block, and static lint does not cover dynamic or transitive imports. Explicit package dependencies and public exports remain the boundary; a focused relative-import negative is deferred to the next selected lint change.
