@@ -1,4 +1,5 @@
-// Test hooks on pooled clients, armed by the transaction that sends `marker`.
+// Test hooks on pooled clients. The commit hooks are armed by the transaction
+// that sends `marker`.
 // `loseCommitAcknowledgement` really sends COMMIT, then kills that socket before
 // the server's acknowledgement can be read. `rollBackAtCommit` first aborts the
 // transaction with a failing statement whose error it swallows, so the server
@@ -64,4 +65,41 @@ export function rollBackAtCommit(db: Database['db'], marker: string): void {
     await query('select 1 / 0').catch(() => undefined);
     return query(...args);
   });
+}
+
+/**
+ * Record the text of every data statement sent through `db` until `stop()`;
+ * transaction control (BEGIN, COMMIT, ROLLBACK) is left out.
+ */
+export function recordStatements(db: Database['db']): {
+  statements: string[];
+  stop(): void;
+} {
+  const pool = (db as Database['db'] & { $client: Pool }).$client;
+  const statements: string[] = [];
+  let recording = true;
+  const hooked = new WeakSet<PoolClient>();
+  const listener = (acquired: PoolClient) => {
+    if (hooked.has(acquired)) {
+      return;
+    }
+    hooked.add(acquired);
+    const query = acquired.query.bind(acquired) as Query;
+    acquired.query = ((...args: unknown[]) => {
+      const first = args[0] as string | { text: string };
+      const text = typeof first === 'string' ? first : first.text;
+      if (recording && !/^(begin|commit|rollback)\b/i.test(text.trim())) {
+        statements.push(text);
+      }
+      return query(...args);
+    }) as PoolClient['query'];
+  };
+  pool.on('acquire', listener);
+  return {
+    statements,
+    stop() {
+      recording = false;
+      pool.off('acquire', listener);
+    },
+  };
 }

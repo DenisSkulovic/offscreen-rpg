@@ -5,12 +5,12 @@ import { InMemoryBlobStore } from '@mastra/core/storage';
 import { CompositeVersionedSkillSource } from '@mastra/core/workspace';
 import type { Db } from '@offscreen/db';
 import { persistPreparedSkill } from '../../src/skills/persist.js';
-import { prepareSkill, SKILL_LIMITS } from '../../src/skills/publish.js';
+import { prepareSkill, SKILL_LIMITS } from '../../src/skills/prepare.js';
 import {
   PostgresBlobStore,
   verifySkillTreeBlobs,
 } from '../../src/skills/blob-store.js';
-import { skillVersion } from '../../src/db/tables.js';
+import { skillVersion } from '../../src/db/tables/index.js';
 import { memorySource, skillMd } from '../fixtures/skills/memory-source.js';
 
 const bundle = (extra: Record<string, string> = {}, name = 'pacing') => ({

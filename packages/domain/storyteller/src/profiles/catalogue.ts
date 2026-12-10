@@ -6,11 +6,11 @@ import {
   storytellerProfileRevision,
   type MemberRole,
   type ProfileKind,
-} from '../db/tables.js';
+} from '../db/tables/index.js';
 import { builtinRootId } from '../builtins/digest.js';
-import type { ProfilePin } from '../profile-use.js';
+import type { ProfilePin } from './selection.js';
 import type { WriterFacingSettingsV1 } from '../settings/writer-facing.js';
-import { creativeDefaultsOf } from './queries.js';
+import { creativeDefaultsOf } from './content.js';
 import {
   cataloguePage,
   decodeCatalogueCursor,

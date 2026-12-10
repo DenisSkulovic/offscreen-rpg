@@ -1,4 +1,5 @@
-import type { MemberRole, ProfileKind } from './db/tables.js';
+import type { ProfileRoot } from '../db/queries.js';
+import type { MemberRole, ProfileKind } from '../db/tables/index.js';
 
 /** What the verified actor currently holds on one locked profile root (STO E1 §4). */
 export interface ProfileAccess {
@@ -8,6 +9,17 @@ export interface ProfileAccess {
   /** Current named membership of the actor; null when none. */
   readonly role: MemberRole | null;
 }
+
+/** The actor's access to a locked root, from the root row and the actor's role. */
+export const accessOf = (
+  root: ProfileRoot,
+  role: MemberRole | null,
+): ProfileAccess => ({
+  kind: root.kind,
+  isPublic: root.isPublic,
+  isArchived: root.isArchived,
+  role,
+});
 
 /** Platform built-ins are readable and selectable by everyone. */
 const isOpenToAll = (a: ProfileAccess): boolean =>

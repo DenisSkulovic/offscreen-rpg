@@ -1,9 +1,12 @@
 import type { Db, Tx } from '@offscreen/db';
-import { and, count, eq } from 'drizzle-orm';
-import { storytellerProfileMember, type MemberRole } from '../db/tables.js';
-import { canManage } from '../sharing.js';
+import { and, eq, ne } from 'drizzle-orm';
+import {
+  storytellerProfileMember,
+  type MemberRole,
+} from '../db/tables/index.js';
+import { canManage } from './sharing.js';
 import { mutateExisting, parseScope } from './mutation.js';
-import { roleOf } from './queries.js';
+import { roleOf } from '../db/queries.js';
 import type { MutationResult } from './results.js';
 import { requestDigest } from './schemas.js';
 
@@ -98,22 +101,22 @@ export async function removeProfileMember(
   );
 }
 
+/** Whether an owner other than `targetUserId` exists; callers hold the root lock. */
 async function hasOtherOwner(
   tx: Tx,
   profileId: string,
-  exceptUserId: string,
+  targetUserId: string,
 ): Promise<boolean> {
   const rows = await tx
-    .select({ owners: count() })
+    .select({ userId: storytellerProfileMember.userId })
     .from(storytellerProfileMember)
     .where(
       and(
         eq(storytellerProfileMember.profileId, profileId),
         eq(storytellerProfileMember.role, 'OWNER'),
+        ne(storytellerProfileMember.userId, targetUserId),
       ),
-    );
-  const owners = rows[0]?.owners ?? 0;
-  const targetIsOwner =
-    (await roleOf(tx, profileId, exceptUserId)) === 'OWNER' ? 1 : 0;
-  return owners - targetIsOwner >= 1;
+    )
+    .limit(1);
+  return rows.length > 0;
 }

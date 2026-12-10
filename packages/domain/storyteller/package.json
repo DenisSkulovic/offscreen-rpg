@@ -8,8 +8,8 @@
       "default": "./dist/src/index.js"
     },
     "./db": {
-      "types": "./dist/src/db/tables.d.ts",
-      "default": "./dist/src/db/tables.js"
+      "types": "./dist/src/db/tables/index.d.ts",
+      "default": "./dist/src/db/tables/index.js"
     },
     "./schemas": {
       "types": "./dist/src/schemas.d.ts",

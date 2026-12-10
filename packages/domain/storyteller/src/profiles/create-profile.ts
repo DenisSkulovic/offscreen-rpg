@@ -1,16 +1,18 @@
 import type { Db, Tx } from '@offscreen/db';
 import { canonicalJson } from '../canonical.js';
-import { storytellerProfile, storytellerProfileMember } from '../db/tables.js';
-import { canReadHistory } from '../sharing.js';
 import {
-  accessOf,
+  storytellerProfile,
+  storytellerProfileMember,
+} from '../db/tables/index.js';
+import { accessOf, canReadHistory } from './sharing.js';
+import {
   findReceipt,
   insertReceipt,
   appendRevision,
-  skillSetRefusal,
   lockRoot,
   roleOf,
-} from './queries.js';
+} from '../db/queries.js';
+import { skillSetRefusal } from './content.js';
 import { inTransaction, Rollback, type MutationResult } from './results.js';
 import {
   PROFILE_ROOT_NAMESPACE,
