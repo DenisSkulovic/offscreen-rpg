@@ -33,17 +33,37 @@ Explicit owner ratification, relayed through the coordinating ChatGPT session on
 
 The owner's direction for this consolidation also settles the following. Protected recovery is required wherever conclusive evidence permits it, and unresolved uncertainty stays held. The current nonrenewing sponsored allowance, platform safety ceilings and future renewable customer usage are distinct, and no renewal period is selected. Retired story-budget and mission-permission machinery are historical compatibility obligations eligible for safe retirement. E2's proposed projections, incident classifications, tables and concurrency mechanisms are not selected; they belong to the successor target design. C01, H01, H02, DBF-H03/G2, G03 and G04 and every other gate above are unchanged.
 
-## E2 simplified revision decisions (2026-12-10)
+## E2 planner clarifications (2026-12-10)
 
-Owner decisions relayed through the coordinating ChatGPT session on 2026-12-10, completing the 2026-12-09 commission to replace the online staged-generation build with two projection relations and protected single-transaction reconstruction under the finance lock (the simpler alternative of pass-03 M04). They settle mechanism choices in the [E2 candidate](E2-CANDIDATE.md). They do not ratify that candidate, promote it or commission construction, migrations, production grants or paid calls.
+**Attribution correction.** An earlier version of this section, at `e2b6a2fdb4223b83d8260fafadf456d6be8fcaba`, recorded the six items below as owner decisions. They are **planner clarifications from the coordinating ChatGPT session**, not direct owner ratification. They guide the E2 candidate; owner ratification is pending.
 
-1. **First-time sponsored allowance.** Initializing an account's `sponsored-lifetime` rule is an additive rule publication, using bounded account-scope reconstruction. Ordinary changes to an existing allowance stay immediate and need no rebuild. Lane-bound Admin authorization, receipt identity, revision and historical replay are preserved.
-2. **Administrative lifetime read.** When no sponsored allowance rule exists, `account-administration.ts` `readLifetimeUsage` keeps its exact raw-fact fallback under its existing bounded read transaction. That figure is a read-only administrative result and never an admission authority. A missing or faulted projection of an existing effective rule must not silently use the fallback.
-3. **Projection semantics and settlement.** `usage_rule_total` stores the immutable canonical selector and window semantics alongside their digest, as derived projection metadata, not a competing policy authority. Admission checks them against trusted current policy. Settlement and closure maintain the matching projections without needing successful current-policy authorization or validation. A logical projection fault invalidates the affected accounting and denies new funded work while preserving authoritative liability recovery. Unexpected SQL or storage failures keep the existing failure behavior.
-4. **Lane statement corrected.** The schema allows more than one lane of a transport; administration refuses that ambiguous configuration. Projection identities are policy-lane-specific, with the existing transport-pooled monetary attribution. No additional supplier lane is activated.
-5. **Rule bounds.** The existing 20 rules per scope and 100 per admission are kept. An ordinary two-scope admission therefore has at most 40 rules. This does not authorize narrowing the persisted vector or historical compatibility contracts.
-6. **Incident predicates.** Reuse USG-SIMP-01's exact `unresolvedIncident` and `readAttemptHolds`. Pass-03 H01 is partly realized; the class-aware incident, complete attempt inventory and clearance obligations still need successor proof.
+1. **Ordinary allowance change** stays immediate. A first-time `sponsored-lifetime` rule needs initialization. Lane-bound Admin authorization, receipt identity, revision and historical replay are preserved.
+2. **Administrative lifetime read.** `readLifetimeUsage`'s exact raw-fact fallback is kept when no rule exists. It is read-only, never an admission authority, and never used for a missing or faulted projection of an existing rule.
+3. **Projection semantics.** Stored selector and window semantics are derived metadata, not policy authority. Admission checks them against current policy. Settlement and closure maintain projections without current-policy authorization or validation. A logical fault denies new funded work and preserves liability recovery.
+4. **Lanes.** The schema allows more than one lane of a transport, and administration refuses that configuration. Projection identity is policy-lane-specific, and attribution stays transport-pooled. No additional lane is activated.
+5. **Rule bounds** stay 20 per scope and 100 per admission (at most 40 for a two-scope admission); the persisted vector and historical contracts are not narrowed.
+6. **Incident predicates.** Reuse USG-SIMP-01's exact `unresolvedIncident` and `readAttemptHolds`.
 
-The 20k development run was accepted as preliminary evidence only. The owner required one run of the existing 1M maintenance discriminator under the exact 5 s transaction and 1 s lock-acquisition constraints. If reconstruction failed the bound, the instruction was to stop experimental tuning, mark the selected mechanism blocked, design no other mechanism, not increase the timeout, not restore the online generation lifecycle, and still publish the dossier with the independently useful sections.
+The single-transaction reconstruction those clarifications accompanied was measured once at 1M operations ([receipt](specimens/e2/receipts/2026-12-10-pg18-maintenance-1m.json)). Platform reconstruction was terminated by `transaction_timeout`. ChatGPT then **rejected** that mechanism.
 
-**Outcome (2026-12-10).** The run happened once ([receipt](specimens/e2/receipts/2026-12-10-pg18-maintenance-1m.json)). Account-scope reconstruction stayed within the bound. Platform-scope reconstruction of the two mandatory rules was terminated by `transaction_timeout`. **The selected single-transaction maintenance mechanism is BLOCKED for platform scope**; the details are in candidate §5 and §7. Open for the owner: how to resolve the blocker, payer quarantine and the unknown-threshold trade-off (M02), and the growth envelope (M01). Every gate above (C01, H01, H02, DBF-H03/G2, G03, G04) and the 2026-12-09 target requirements are unchanged.
+## E2 snapshot maintenance (2026-12-10)
+
+**Owner decision (direct, 2026-12-10, given in the Claude Code session).** Protected accounting maintenance may pause fresh funded work for the affected scope only: the transport for platform maintenance, and only that account on its transport for account maintenance. Settlement, release, closure and authenticated recovery always stay available. This is the owner's answer to pass-03 M04 (online versus maintenance availability). It is canonical in the [Usage requirements](../../../../packages/commerce/usage/REQUIREMENTS.md#required-behavior).
+
+**Engineering proposals (ChatGPT, for independent defense; not owner-ratified).**
+
+- Protected snapshot maintenance: off-lock REPEATABLE READ reconstruction into inactive rows of the same two relations, fenced by durable lane and account fact epochs, with a short separately locked activation.
+- Allowance initialization through that mechanism, or atomically for an empty history.
+- The incident reconciliation: operation-scoped unknown, payer or systemic escalation, no unknown thresholds, no separate local-clear command.
+- The growth direction: keep all raw financial facts with no automatic expiry; qualify the ratified envelope plus the 100k-operation account stress case; monitor growth without ever denying settlement.
+
+Their realization is [E2-CANDIDATE](E2-CANDIDATE.md).
+
+**Open for the owner.**
+
+- Ratify or change the incident restriction policy (M02).
+- Ratify or change the growth direction (M01).
+- Decide the external Admin and Usage outcome for preparing a first-time allowance on an account with history. Today `toAllowanceResult` has no truthful outcome for it.
+- Decide liveness under steady settlement traffic if qualification shows that rebuilds keep going stale.
+
+Every gate above (C01, H01, H02, DBF-H03/G2, G03, G04) and the 2026-12-09 target requirements are unchanged. No construction, migration, grant, paid call or activation is authorized.

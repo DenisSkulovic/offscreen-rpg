@@ -1,0 +1,929 @@
+{
+ "question": "Question: with the reconstruction moved off the finance lock into one bounded\nREPEATABLE READ transaction, and a short separately locked activation that checks a\ndurable fact epoch, does platform and account maintenance complete at 1M historical\noperations, does a settlement committed during reconstruction stay fast and make the\nstale reconstruction unactivatable, and does activation fit the 5 s finance budget?",
+ "operations": 1000000,
+ "cases": [
+  {
+   "case": "1 platform mandatory initialization",
+   "name": "1 platform mandatory initialization build",
+   "exit": 0,
+   "steps_ms": {
+    "begin": 0.268,
+    "identity": 4.416,
+    "reconstruct": 3850.715,
+    "oracle": 4986.543,
+    "compare": 1.174,
+    "stage": 2.001,
+    "commit": 2.47
+   },
+   "statement_ms_total": 8847.587,
+   "after_lock_ms": 8847.319,
+   "client_wall_s": 9.002,
+   "temp_bytes": 213497260,
+   "stderr": "",
+   "outputs": [
+    "no prior stage ok",
+    "held ok",
+    "buckets ok",
+    "rule coverage ok",
+    "compared|2|32",
+    "staged|0|2|32"
+   ]
+  },
+  {
+   "case": "1 platform mandatory initialization",
+   "name": "1 platform mandatory initialization activation",
+   "exit": 0,
+   "steps_ms": {
+    "begin": 0.166,
+    "lock": 0.291,
+    "verify": 3.789,
+    "switch": 0.433,
+    "receipt": 0.63,
+    "commit": 1.138
+   },
+   "statement_ms_total": 6.447,
+   "after_lock_ms": 5.99,
+   "client_wall_s": 0.107,
+   "temp_bytes": 0,
+   "stderr": "",
+   "outputs": [
+    "command id free ok",
+    "session active ok",
+    "single lane of transport ok",
+    "expected revision ok",
+    "complete verified stage ok",
+    "fresh epoch ok"
+   ]
+  },
+  {
+   "case": "2 platform 20-rule repair",
+   "name": "2 platform 20-rule repair build",
+   "exit": 0,
+   "steps_ms": {
+    "begin": 0.241,
+    "identity": 4.666,
+    "reconstruct": 5266.019,
+    "oracle": 19752.705,
+    "compare": 4.16,
+    "stage": 19.806,
+    "commit": 8.477
+   },
+   "statement_ms_total": 25056.074,
+   "after_lock_ms": 25055.833,
+   "client_wall_s": 25.168,
+   "temp_bytes": 699119020,
+   "stderr": "",
+   "outputs": [
+    "no prior stage ok",
+    "held ok",
+    "buckets ok",
+    "rule coverage ok",
+    "compared|20|5093",
+    "staged|0|20|5093"
+   ]
+  },
+  {
+   "case": "2 platform 20-rule repair",
+   "name": "2 platform 20-rule repair activation",
+   "exit": 0,
+   "steps_ms": {
+    "begin": 0.196,
+    "lock": 0.31,
+    "verify": 3.809,
+    "switch": 0.499,
+    "receipt": 0.244,
+    "commit": 1.081
+   },
+   "statement_ms_total": 6.139,
+   "after_lock_ms": 5.633,
+   "client_wall_s": 0.108,
+   "temp_bytes": 0,
+   "stderr": "",
+   "outputs": [
+    "command id free ok",
+    "session active ok",
+    "single lane of transport ok",
+    "expected revision ok",
+    "complete verified stage ok",
+    "fresh epoch ok"
+   ]
+  },
+  {
+   "case": "3 late settlement during platform rebuild",
+   "name": "3 late settlement during platform rebuild concurrent second builder",
+   "exit": 3,
+   "steps_ms": {
+    "begin": 0.108,
+    "identity": 1.344
+   },
+   "statement_ms_total": 1.452,
+   "after_lock_ms": 1.344,
+   "client_wall_s": 0.115,
+   "temp_bytes": 0,
+   "stderr": "ERROR:  comparison refused: build lock free mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": []
+  },
+  {
+   "case": "3 late settlement during platform rebuild",
+   "name": "3 late settlement during platform rebuild build",
+   "exit": 0,
+   "steps_ms": {
+    "begin": 0.28,
+    "identity": 4.266,
+    "reconstruct": 5344.772,
+    "oracle": 19699.052,
+    "compare": 4.327,
+    "stage": 22.322,
+    "commit": 3.626
+   },
+   "statement_ms_total": 25078.645,
+   "after_lock_ms": 25078.365,
+   "client_wall_s": 25.186,
+   "temp_bytes": 699119020,
+   "stderr": "",
+   "outputs": [
+    "no prior stage ok",
+    "held ok",
+    "buckets ok",
+    "rule coverage ok",
+    "compared|20|5093",
+    "staged|0|20|5093"
+   ]
+  },
+  {
+   "case": "3 late settlement during platform rebuild",
+   "name": "3 late settlement during platform rebuild stale activation",
+   "exit": 3,
+   "steps_ms": {
+    "begin": 0.218,
+    "lock": 0.29,
+    "verify": 4.043
+   },
+   "statement_ms_total": 4.551,
+   "after_lock_ms": 4.043,
+   "client_wall_s": 0.109,
+   "temp_bytes": 0,
+   "stderr": "ERROR:  comparison refused: fresh epoch mismatches=20\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "",
+    "command id free ok",
+    "session active ok",
+    "single lane of transport ok",
+    "expected revision ok",
+    "complete verified stage ok"
+   ]
+  },
+  {
+   "case": "4 fresh rebuild after settlement",
+   "name": "4 fresh rebuild after settlement build",
+   "exit": 0,
+   "steps_ms": {
+    "begin": 0.265,
+    "identity": 4.6,
+    "reconstruct": 5232.618,
+    "oracle": 19910.139,
+    "compare": 4.387,
+    "stage": 24.721,
+    "commit": 4.004
+   },
+   "statement_ms_total": 25180.734,
+   "after_lock_ms": 25180.469,
+   "client_wall_s": 25.297,
+   "temp_bytes": 699119077,
+   "stderr": "",
+   "outputs": [
+    "no prior stage ok",
+    "held ok",
+    "buckets ok",
+    "rule coverage ok",
+    "compared|20|5093",
+    "staged|1|20|5093"
+   ]
+  },
+  {
+   "case": "4 fresh rebuild after settlement",
+   "name": "4 fresh rebuild after settlement activation",
+   "exit": 0,
+   "steps_ms": {
+    "begin": 0.206,
+    "lock": 0.275,
+    "verify": 3.824,
+    "switch": 0.509,
+    "receipt": 0.2,
+    "commit": 1.086
+   },
+   "statement_ms_total": 6.1,
+   "after_lock_ms": 5.619,
+   "client_wall_s": 0.109,
+   "temp_bytes": 0,
+   "stderr": "",
+   "outputs": [
+    "command id free ok",
+    "session active ok",
+    "single lane of transport ok",
+    "expected revision ok",
+    "complete verified stage ok",
+    "fresh epoch ok"
+   ]
+  },
+  {
+   "case": "5 heavy account build with omitted bucket",
+   "name": "5 heavy account build with omitted bucket build",
+   "exit": 3,
+   "steps_ms": {
+    "begin": 0.229,
+    "identity": 4.198,
+    "reconstruct": 966.015,
+    "oracle": 569.475,
+    "compare": 5.903
+   },
+   "statement_ms_total": 1545.82,
+   "after_lock_ms": 1545.591,
+   "client_wall_s": 1.67,
+   "temp_bytes": 0,
+   "stderr": "ERROR:  comparison refused: buckets mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "build lock free ok",
+    "session active ok",
+    "expected revision ok",
+    "no prior stage ok",
+    "held ok"
+   ]
+  },
+  {
+   "case": "5 heavy account build with omitted bucket",
+   "name": "5 heavy account build with omitted bucket activation attempt",
+   "exit": 3,
+   "steps_ms": {
+    "begin": 0.246,
+    "lock": 0.485,
+    "verify": 8.7
+   },
+   "statement_ms_total": 9.431,
+   "after_lock_ms": 8.7,
+   "client_wall_s": 0.18,
+   "temp_bytes": 0,
+   "stderr": "ERROR:  comparison refused: complete verified stage mismatches=20\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "",
+    "command id free ok",
+    "session active ok",
+    "single lane of transport ok",
+    "expected revision ok"
+   ]
+  },
+  {
+   "case": "5 heavy account build with incorrect bucket amount",
+   "name": "5 heavy account build with incorrect bucket amount build",
+   "exit": 3,
+   "steps_ms": {
+    "begin": 0.273,
+    "identity": 3.685,
+    "reconstruct": 903.05,
+    "oracle": 502.13,
+    "compare": 3.951
+   },
+   "statement_ms_total": 1413.089,
+   "after_lock_ms": 1412.816,
+   "client_wall_s": 1.509,
+   "temp_bytes": 0,
+   "stderr": "ERROR:  comparison refused: buckets mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "build lock free ok",
+    "session active ok",
+    "expected revision ok",
+    "no prior stage ok",
+    "held ok"
+   ]
+  },
+  {
+   "case": "5 heavy account build with incorrect bucket amount",
+   "name": "5 heavy account build with incorrect bucket amount activation attempt",
+   "exit": 3,
+   "steps_ms": {
+    "begin": 0.182,
+    "lock": 0.287,
+    "verify": 4.165
+   },
+   "statement_ms_total": 4.634,
+   "after_lock_ms": 4.165,
+   "client_wall_s": 0.107,
+   "temp_bytes": 0,
+   "stderr": "ERROR:  comparison refused: complete verified stage mismatches=20\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "",
+    "command id free ok",
+    "session active ok",
+    "single lane of transport ok",
+    "expected revision ok"
+   ]
+  },
+  {
+   "case": "6a limit-only revision during maintenance",
+   "name": "6a limit-only revision during maintenance build",
+   "exit": 0,
+   "steps_ms": {
+    "begin": 0.262,
+    "identity": 4.083,
+    "reconstruct": 935.53,
+    "oracle": 539.804,
+    "compare": 3.974,
+    "stage": 20.14,
+    "commit": 2.574
+   },
+   "statement_ms_total": 1506.367,
+   "after_lock_ms": 1506.105,
+   "client_wall_s": 1.616,
+   "temp_bytes": 0,
+   "stderr": "",
+   "outputs": [
+    "no prior stage ok",
+    "held ok",
+    "buckets ok",
+    "rule coverage ok",
+    "compared|20|4574",
+    "staged|0|20|4574"
+   ]
+  },
+  {
+   "case": "6a limit-only revision during maintenance",
+   "name": "6a limit-only revision during maintenance activation",
+   "exit": 3,
+   "steps_ms": {
+    "begin": 0.241,
+    "lock": 0.29,
+    "verify": 2.41
+   },
+   "statement_ms_total": 2.941,
+   "after_lock_ms": 2.41,
+   "client_wall_s": 0.107,
+   "temp_bytes": 0,
+   "stderr": "ERROR:  comparison refused: expected revision mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "",
+    "command id free ok",
+    "session active ok",
+    "single lane of transport ok"
+   ]
+  },
+  {
+   "case": "6b abandoned maintenance",
+   "name": "6b abandoned maintenance build",
+   "exit": 0,
+   "steps_ms": {
+    "begin": 0.249,
+    "identity": 3.74,
+    "reconstruct": 868.828,
+    "oracle": 521.496,
+    "compare": 3.687,
+    "stage": 19.607,
+    "commit": 2.278
+   },
+   "statement_ms_total": 1419.885,
+   "after_lock_ms": 1419.636,
+   "client_wall_s": 1.516,
+   "temp_bytes": 0,
+   "stderr": "",
+   "outputs": [
+    "no prior stage ok",
+    "held ok",
+    "buckets ok",
+    "rule coverage ok",
+    "compared|20|4574",
+    "staged|0|20|4574"
+   ]
+  },
+  {
+   "case": "6b abandoned maintenance",
+   "name": "6b abandoned maintenance activation",
+   "exit": 3,
+   "steps_ms": {
+    "begin": 0.179,
+    "lock": 0.28,
+    "verify": 1.884
+   },
+   "statement_ms_total": 2.343,
+   "after_lock_ms": 1.884,
+   "client_wall_s": 0.105,
+   "temp_bytes": 0,
+   "stderr": "ERROR:  comparison refused: session active mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "",
+    "command id free ok"
+   ]
+  },
+  {
+   "case": "8a unrelated-account settlement",
+   "name": "8a unrelated-account settlement build",
+   "exit": 0,
+   "steps_ms": {
+    "begin": 0.26,
+    "identity": 4.001,
+    "reconstruct": 85.459,
+    "oracle": 4.126,
+    "compare": 0.93,
+    "stage": 3.192,
+    "commit": 1.868
+   },
+   "statement_ms_total": 99.836,
+   "after_lock_ms": 99.576,
+   "client_wall_s": 0.203,
+   "temp_bytes": 0,
+   "stderr": "",
+   "outputs": [
+    "no prior stage ok",
+    "held ok",
+    "buckets ok",
+    "rule coverage ok",
+    "compared|20|427",
+    "staged|0|20|427"
+   ]
+  },
+  {
+   "case": "8a unrelated-account settlement",
+   "name": "8a unrelated-account settlement activation",
+   "exit": 0,
+   "steps_ms": {
+    "begin": 0.262,
+    "lock": 0.326,
+    "verify": 5.314,
+    "switch": 0.522,
+    "receipt": 0.211,
+    "commit": 1.542
+   },
+   "statement_ms_total": 8.177,
+   "after_lock_ms": 7.589,
+   "client_wall_s": 0.116,
+   "temp_bytes": 0,
+   "stderr": "",
+   "outputs": [
+    "command id free ok",
+    "session active ok",
+    "single lane of transport ok",
+    "expected revision ok",
+    "complete verified stage ok",
+    "fresh epoch ok"
+   ]
+  },
+  {
+   "case": "8b same-account settlement",
+   "name": "8b same-account settlement build",
+   "exit": 0,
+   "steps_ms": {
+    "begin": 0.293,
+    "identity": 4.516,
+    "reconstruct": 1025.268,
+    "oracle": 584.376,
+    "compare": 4.541,
+    "stage": 18.358,
+    "commit": 2.484
+   },
+   "statement_ms_total": 1639.836,
+   "after_lock_ms": 1639.543,
+   "client_wall_s": 1.752,
+   "temp_bytes": 0,
+   "stderr": "",
+   "outputs": [
+    "no prior stage ok",
+    "held ok",
+    "buckets ok",
+    "rule coverage ok",
+    "compared|20|4574",
+    "staged|0|20|4574"
+   ]
+  },
+  {
+   "case": "8b same-account settlement",
+   "name": "8b same-account settlement activation",
+   "exit": 3,
+   "steps_ms": {
+    "begin": 0.45,
+    "lock": 0.84,
+    "verify": 5.915
+   },
+   "statement_ms_total": 7.205,
+   "after_lock_ms": 5.915,
+   "client_wall_s": 0.122,
+   "temp_bytes": 0,
+   "stderr": "ERROR:  comparison refused: fresh epoch mismatches=20\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE",
+   "outputs": [
+    "",
+    "command id free ok",
+    "session active ok",
+    "single lane of transport ok",
+    "expected revision ok",
+    "complete verified stage ok"
+   ]
+  }
+ ],
+ "checks": [
+  {
+   "case": "1 platform mandatory initialization",
+   "label": "off-lock build verified and staged",
+   "pass": true,
+   "detail": {
+    "begin": 0.268,
+    "identity": 4.416,
+    "reconstruct": 3850.715,
+    "oracle": 4986.543,
+    "compare": 1.174,
+    "stage": 2.001,
+    "commit": 2.47
+   }
+  },
+  {
+   "case": "1 platform mandatory initialization",
+   "label": "activation committed within the 5 s finance budget",
+   "pass": true,
+   "detail": 5.99
+  },
+  {
+   "case": "1 platform mandatory initialization",
+   "label": "audit platform mandatory: active projections equal raw facts",
+   "pass": true,
+   "detail": {
+    "rules": 2,
+    "held_mismatch": 0,
+    "bucket_mismatch": 0
+   }
+  },
+  {
+   "case": "2 platform 20-rule repair",
+   "label": "off-lock build verified and staged",
+   "pass": true,
+   "detail": {
+    "begin": 0.241,
+    "identity": 4.666,
+    "reconstruct": 5266.019,
+    "oracle": 19752.705,
+    "compare": 4.16,
+    "stage": 19.806,
+    "commit": 8.477
+   }
+  },
+  {
+   "case": "2 platform 20-rule repair",
+   "label": "activation committed within the 5 s finance budget",
+   "pass": true,
+   "detail": 5.633
+  },
+  {
+   "case": "2 platform 20-rule repair",
+   "label": "audit platform 20 rules: active projections equal raw facts",
+   "pass": true,
+   "detail": {
+    "rules": 20,
+    "held_mismatch": 0,
+    "bucket_mismatch": 0
+   }
+  },
+  {
+   "case": "3 late settlement during platform rebuild",
+   "label": "second concurrent builder refused by the build lock",
+   "pass": true,
+   "detail": "  comparison refused: build lock free mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE"
+  },
+  {
+   "case": "3 late settlement during platform rebuild",
+   "label": "settlement committed while the rebuild was running, without waiting for it",
+   "pass": true,
+   "detail": {
+    "client_s": 0.132,
+    "server_ms": 7.028,
+    "result": [
+     "settled"
+    ]
+   }
+  },
+  {
+   "case": "3 late settlement during platform rebuild",
+   "label": "stale build still verified and staged",
+   "pass": true,
+   "detail": {
+    "begin": 0.28,
+    "identity": 4.266,
+    "reconstruct": 5344.772,
+    "oracle": 19699.052,
+    "compare": 4.327,
+    "stage": 22.322,
+    "commit": 3.626
+   }
+  },
+  {
+   "case": "3 late settlement during platform rebuild",
+   "label": "activation refuses the stale epoch and writes nothing",
+   "pass": true,
+   "detail": "ERROR:  comparison refused: fresh epoch mismatches=20\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE"
+  },
+  {
+   "case": "3 late settlement during platform rebuild",
+   "label": "abandonment then cleanup reclaims the stale stage",
+   "pass": true,
+   "detail": "build lock free ok\ncleaned|20"
+  },
+  {
+   "case": "4 fresh rebuild after settlement",
+   "label": "fresh build verified and staged",
+   "pass": true,
+   "detail": {
+    "begin": 0.265,
+    "identity": 4.6,
+    "reconstruct": 5232.618,
+    "oracle": 19910.139,
+    "compare": 4.387,
+    "stage": 24.721,
+    "commit": 4.004
+   }
+  },
+  {
+   "case": "4 fresh rebuild after settlement",
+   "label": "fresh activation committed within the 5 s finance budget",
+   "pass": true,
+   "detail": 5.619
+  },
+  {
+   "case": "4 fresh rebuild after settlement",
+   "label": "audit platform after settlement and fresh rebuild: active projections equal raw facts",
+   "pass": true,
+   "detail": {
+    "rules": 20,
+    "held_mismatch": 0,
+    "bucket_mismatch": 0
+   }
+  },
+  {
+   "case": "5 heavy account build with omitted bucket",
+   "label": "comparison refuses completion and nothing is staged",
+   "pass": true,
+   "detail": "ERROR:  comparison refused: buckets mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE"
+  },
+  {
+   "case": "5 heavy account build with omitted bucket",
+   "label": "activation without a verified stage refuses",
+   "pass": true,
+   "detail": "son refused: complete verified stage mismatches=20\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE"
+  },
+  {
+   "case": "5 heavy account build with incorrect bucket amount",
+   "label": "comparison refuses completion and nothing is staged",
+   "pass": true,
+   "detail": "ERROR:  comparison refused: buckets mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE"
+  },
+  {
+   "case": "5 heavy account build with incorrect bucket amount",
+   "label": "activation without a verified stage refuses",
+   "pass": true,
+   "detail": "son refused: complete verified stage mismatches=20\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE"
+  },
+  {
+   "case": "6a limit-only revision during maintenance",
+   "label": "build staged, then activation refuses the changed revision",
+   "pass": true,
+   "detail": "comparison refused: expected revision mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE"
+  },
+  {
+   "case": "6b abandoned maintenance",
+   "label": "verified stage of an abandoned session refuses activation",
+   "pass": true,
+   "detail": ":  comparison refused: session active mismatches=1\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE"
+  },
+  {
+   "case": "8a unrelated-account settlement",
+   "label": "platform epoch advanced, account epoch unchanged, activation succeeds",
+   "pass": true,
+   "detail": {
+    "before": "1|0",
+    "after": "2|0",
+    "activation": ""
+   }
+  },
+  {
+   "case": "8a unrelated-account settlement",
+   "label": "audit typical account: active projections equal raw facts",
+   "pass": true,
+   "detail": {
+    "rules": 20,
+    "held_mismatch": 0,
+    "bucket_mismatch": 0
+   }
+  },
+  {
+   "case": "8b same-account settlement",
+   "label": "account epoch advanced and activation refuses the stale epoch",
+   "pass": true,
+   "detail": {
+    "before": "2|0",
+    "after": "3|1",
+    "activation": "sed: fresh epoch mismatches=20\nCONTEXT:  PL/pgSQL function assert_zero(numeric,text) line 2 at RAISE"
+   }
+  }
+ ],
+ "not_run": [],
+ "resources": [
+  {
+   "label": "1 platform mandatory initialization: 1 platform mandatory initialization build",
+   "samples": [
+    "883MiB / 2GiB|141.64%",
+    "918MiB / 2GiB|134.10%",
+    "897.7MiB / 2GiB|96.32%",
+    "877.7MiB / 2GiB|99.05%",
+    "679.5MiB / 2GiB|104.06%",
+    "620.3MiB / 2GiB|0.09%"
+   ]
+  },
+  {
+   "label": "2 platform 20-rule repair: 2 platform 20-rule repair build",
+   "samples": [
+    "889.9MiB / 2GiB|157.53%",
+    "914.6MiB / 2GiB|129.53%",
+    "709.6MiB / 2GiB|98.79%",
+    "903MiB / 2GiB|98.48%",
+    "914.3MiB / 2GiB|101.40%",
+    "911.8MiB / 2GiB|99.33%",
+    "938.6MiB / 2GiB|99.21%",
+    "967.5MiB / 2GiB|100.37%",
+    "969.2MiB / 2GiB|99.53%",
+    "967.8MiB / 2GiB|98.80%",
+    "968.7MiB / 2GiB|98.01%",
+    "967.3MiB / 2GiB|98.23%",
+    "969.6MiB / 2GiB|97.96%",
+    "623.6MiB / 2GiB|0.04%"
+   ]
+  },
+  {
+   "label": "3 late settlement during platform rebuild: 3 late settlement during platform rebuild build",
+   "samples": [
+    "902.8MiB / 2GiB|159.83%",
+    "918.1MiB / 2GiB|141.18%",
+    "712.6MiB / 2GiB|98.71%",
+    "900.5MiB / 2GiB|96.73%",
+    "918.4MiB / 2GiB|96.29%",
+    "916.9MiB / 2GiB|96.72%",
+    "943.9MiB / 2GiB|98.80%",
+    "972MiB / 2GiB|98.59%",
+    "973.6MiB / 2GiB|99.82%",
+    "972.2MiB / 2GiB|99.32%",
+    "973.5MiB / 2GiB|100.01%",
+    "972MiB / 2GiB|99.40%",
+    "974.2MiB / 2GiB|97.20%",
+    "629.1MiB / 2GiB|0.06%"
+   ]
+  },
+  {
+   "label": "4 fresh rebuild after settlement: 4 fresh rebuild after settlement build",
+   "samples": [
+    "890.3MiB / 2GiB|146.72%",
+    "923.4MiB / 2GiB|140.66%",
+    "718.8MiB / 2GiB|100.42%",
+    "905.2MiB / 2GiB|99.82%",
+    "919.5MiB / 2GiB|99.69%",
+    "918MiB / 2GiB|98.99%",
+    "973.9MiB / 2GiB|99.86%",
+    "973.8MiB / 2GiB|98.13%",
+    "977MiB / 2GiB|99.28%",
+    "973.9MiB / 2GiB|99.40%",
+    "976.1MiB / 2GiB|100.09%",
+    "974.1MiB / 2GiB|96.91%",
+    "976MiB / 2GiB|98.56%",
+    "628.9MiB / 2GiB|0.04%"
+   ]
+  },
+  {
+   "label": "5 heavy account build with omitted bucket: 5 heavy account build with omitted bucket build",
+   "samples": [
+    "674.8MiB / 2GiB|131.42%",
+    "629.7MiB / 2GiB|0.07%"
+   ]
+  },
+  {
+   "label": "5 heavy account build with incorrect bucket amount: 5 heavy account build with incorrect bucket amount build",
+   "samples": [
+    "674.4MiB / 2GiB|129.03%",
+    "630.1MiB / 2GiB|0.08%"
+   ]
+  },
+  {
+   "label": "6a limit-only revision during maintenance: 6a limit-only revision during maintenance build",
+   "samples": [
+    "673.6MiB / 2GiB|128.68%",
+    "630.2MiB / 2GiB|0.05%"
+   ]
+  },
+  {
+   "label": "6b abandoned maintenance: 6b abandoned maintenance build",
+   "samples": [
+    "674.6MiB / 2GiB|133.26%",
+    "630.6MiB / 2GiB|0.11%"
+   ]
+  },
+  {
+   "label": "8a unrelated-account settlement: 8a unrelated-account settlement build",
+   "samples": [
+    "630.8MiB / 2GiB|22.55%"
+   ]
+  },
+  {
+   "label": "8b same-account settlement: 8b same-account settlement build",
+   "samples": [
+    "745.3MiB / 2GiB|139.00%",
+    "630.7MiB / 2GiB|0.08%"
+   ]
+  }
+ ],
+ "image": {
+  "ref": "postgres:18.7-trixie",
+  "id": "sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+ },
+ "specimen_sha256": "3194c3a486a363ab8ffd70c0a8724ce6af0475696503d1e4ac4697603b43f9e5",
+ "reused_09_sha256": "0e29d451839927cbb5a48eda06037e4afe5a8a3dd9fab276ecc6d1d1fac2c431",
+ "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+ "limits": {
+  "network": "none",
+  "nano_cpus": 2000000000,
+  "memory": 2147483648,
+  "ports": {}
+ },
+ "settings": {
+  "default_transaction_isolation": "read committed",
+  "jit": "on",
+  "max_parallel_workers_per_gather": "2",
+  "shared_buffers": "163848kB",
+  "work_mem": "4096kB"
+ },
+ "fixture_seconds": 37.6,
+ "fixture": {
+  "operations": 1000000,
+  "attempts": 1142842,
+  "settled": 1109529,
+  "possibly_sent": 1057,
+  "heavy_account_operations": 100000,
+  "database_bytes": 609769151
+ },
+ "accounts": {
+  "heavy": "809d7aea-9eac-f339-b2e3-5e3c8ae0a57c",
+  "typical": "93189e2c-4c7b-1a2c-7b16-a24d5daa98a9"
+ },
+ "1 platform mandatory initialization": {
+  "stage": "2|32"
+ },
+ "2 platform 20-rule repair": {
+  "stage": "20|5093"
+ },
+ "3 late settlement during platform rebuild interleaving": {
+  "builder_observed_holding_lock": true,
+  "builder_alive": true
+ },
+ "3 late settlement during platform rebuild": {
+  "settlement": {
+   "exit": 0,
+   "client_s": 0.132,
+   "server_ms": 7.028,
+   "result": [
+    "settled"
+   ],
+   "stderr": "",
+   "ended_at": 1907.400721242
+  },
+  "epochs_before": "0|0",
+  "epochs_after": "1|0",
+  "stage": "20|5093"
+ },
+ "8a unrelated-account settlement": {
+  "settlement": {
+   "exit": 0,
+   "client_s": 0.109,
+   "server_ms": 7.218,
+   "result": [
+    "settled"
+   ],
+   "stderr": "",
+   "ended_at": 1985.903139094
+  },
+  "epochs_before": "1|0",
+  "epochs_after": "2|0"
+ },
+ "8b same-account settlement": {
+  "settlement": {
+   "exit": 0,
+   "client_s": 0.12,
+   "server_ms": 8.071,
+   "result": [
+    "settled"
+   ],
+   "stderr": "",
+   "ended_at": 1990.566031902
+  },
+  "epochs_before": "2|0",
+  "epochs_after": "3|1"
+ },
+ "final": "{\"active\" : 40, \"staged\" : 20, \"sessions_active\" : 1, \"settled\" : 1109532}",
+ "cleanup": {
+  "removed": true
+ },
+ "summary": {
+  "checks": 23,
+  "passed": 23,
+  "failed": [],
+  "not_run": []
+ }
+}
