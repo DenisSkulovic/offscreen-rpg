@@ -14,23 +14,26 @@ MONITORING_ROOT = Path(__file__).resolve().parents[1]
 if str(MONITORING_ROOT) not in sys.path:
     sys.path.insert(0, str(MONITORING_ROOT))
 
-from collector import (  # noqa: E402
-    CollectorConfig,
-    FAST_TICK_S,
-    MonitoringCollector,
-    RuntimeExtensionStatus,
-)
+from collector import CollectorConfig, MonitoringCollector  # noqa: E402
 from host import build_meminfo_text  # noqa: E402
 from processes import FakeProcRoot  # noqa: E402
-from records import InjectableClock, build_scope_id  # noqa: E402
+from records import FAST_TICK_NS, InjectableClock, build_scope_id  # noqa: E402
 from runtime import (  # noqa: E402
+    DOCKER_INSPECT_FORMAT,
+    DOCKER_PS_FORMAT,
     RELEASE_API_PORT,
+    RELEASE_KUBE_CONTEXT,
     CommandOutcome,
 )
 from storage import PRIVATE_DIR_MODE, read_all_complete_records  # noqa: E402
 
+FAST_TICK_S = FAST_TICK_NS / 1_000_000_000
 INSTALLATION_ID = "install-runtime-collector"
-CONTAINER_ID = "a" * 64
+BOOT_ID = "boot-runtime-collector"
+CONTAINER_ID = "a" * 64  # Docker container (a Kind node) seen by `docker ps`
+POD_CONTAINER_ID = "b" * 64  # CRI container of the release pod
+CONTROL_PLANE = "offscreen-release-control-plane"
+WORKER = "offscreen-release-worker"
 
 
 def _pod_item(node_name: str, *, context_marker: str) -> dict[str, Any]:
@@ -44,7 +47,7 @@ def _pod_item(node_name: str, *, context_marker: str) -> dict[str, Any]:
             "containerStatuses": [
                 {
                     "name": "app",
-                    "containerID": f"cri-containerd://{CONTAINER_ID}",
+                    "containerID": f"cri-containerd://{POD_CONTAINER_ID}",
                     "restartCount": 0,
                     "state": {"running": {"startedAt": "2026-01-01T00:00:00Z"}},
                 }
@@ -76,6 +79,55 @@ class RecordingRunner:
             if len(pattern) <= len(args) and args[: len(pattern)] == list(pattern):
                 return outcome
         return CommandOutcome(ok=False, status=1, stdout="", stderr="unmocked")
+
+    def kubectl_verbs(self) -> list[str]:
+        """The kubectl operation of each call: `config` or `get` (after the pinned flags)."""
+        verbs = []
+        for command, args, _ in self.calls:
+            if command != "kubectl":
+                continue
+            rest = args[4:]
+            if rest[:2] == ["--request-timeout", "3s"]:
+                rest = rest[2:]
+            verbs.append(rest[0])
+        return verbs
+
+
+class MissingCommandRunner(RecordingRunner):
+    """No docker, kind or kubectl on PATH."""
+
+    def __init__(self) -> None:
+        super().__init__({})
+
+    def __call__(self, command: str, args: list[str], *, timeout_s: float = 2.5) -> CommandOutcome:
+        self.calls.append((command, list(args), timeout_s))
+        return CommandOutcome(ok=False, status=None, stdout="", stderr="", missing=True)
+
+
+class CgroupProbeRunner:
+    """The bounded `docker exec -i` cgroup probe; container IDs arrive on stdin only."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, list[str], str]] = []
+
+    def __call__(
+        self, command: str, args: list[str], *, timeout_s: float, stdin_text: str
+    ) -> CommandOutcome:
+        self.calls.append((command, list(args), stdin_text))
+        rows = [
+            json.dumps(
+                {
+                    "containerId": container_id,
+                    "state": "ok",
+                    "cgroupPath": f"/kubepods/cri-containerd-{container_id}.scope",
+                    "memory": {"current": 10, "peak": 50},
+                    "processes": [],
+                    "processTruncated": False,
+                }
+            )
+            for container_id in stdin_text.split()
+        ]
+        return CommandOutcome(ok=True, status=0, stdout="\n".join(rows) + "\n", stderr="")
 
 
 def _stat_line(pid: int, comm: str, *, starttime: int = 42_000, rss: int = 512) -> bytes:
@@ -197,7 +249,19 @@ def _bootstrap_runner(kube_path: Path) -> RecordingRunner:
             ): CommandOutcome(
                 ok=True,
                 status=0,
-                stdout=json.dumps({"pods": [], "node": {"nodeName": node.split("-control")[0]}}),
+                stdout=json.dumps(
+                    {
+                        "pods": [],
+                        "node": {
+                            "nodeName": node,
+                            "memory": {
+                                "time": "2026-01-01T00:00:00Z",
+                                "usageBytes": 100,
+                                "workingSetBytes": 80,
+                            },
+                        },
+                    }
+                ),
                 stderr="",
             )
             for context, node in (
@@ -260,7 +324,21 @@ def _bootstrap_runner(kube_path: Path) -> RecordingRunner:
             ): CommandOutcome(
                 ok=True,
                 status=0,
-                stdout=json.dumps({"items": [], "metadata": {"resourceVersion": "1"}}),
+                stdout=json.dumps(
+                    {
+                        "items": [
+                            {
+                                "metadata": {"uid": "event-1", "resourceVersion": "7"},
+                                "involvedObject": {"uid": "pod-release"},
+                                "type": "Normal",
+                                "reason": "Started",
+                                "lastTimestamp": "2026-01-01T00:00:00Z",
+                                "message": "free-form text is never persisted",
+                            }
+                        ],
+                        "metadata": {"resourceVersion": "7"},
+                    }
+                ),
                 stderr="",
             )
             for context in ("kind-offscreen-release",)
@@ -268,10 +346,50 @@ def _bootstrap_runner(kube_path: Path) -> RecordingRunner:
         | {
             (
                 "docker",
-                ("--context", "fixture", "ps", "--no-trunc", "--format", "{{.ID}}\t{{.Names}}\t{{.State}}"),
-            ): CommandOutcome(ok=True, status=0, stdout="", stderr=""),
+                ("--context", "fixture", "ps", "--no-trunc", "--format", DOCKER_PS_FORMAT),
+            ): CommandOutcome(
+                ok=True, status=0, stdout=f"{CONTAINER_ID}\tapp\trunning\n", stderr=""
+            ),
+            (
+                "docker",
+                (
+                    "--context",
+                    "fixture",
+                    "inspect",
+                    "--format",
+                    DOCKER_INSPECT_FORMAT,
+                    CONTAINER_ID,
+                ),
+            ): CommandOutcome(
+                ok=True,
+                status=0,
+                stdout=f"{CONTAINER_ID}\t/app\t2026-01-01T00:00:00Z\trunning\tkindest/node\n",
+                stderr="",
+            ),
+            ("docker", ("--context", "fixture", "stats", "--no-stream")): CommandOutcome(
+                ok=True,
+                status=0,
+                stdout=json.dumps({"MemUsage": "10MiB / 1GiB", "CPUPerc": "1.5%", "PIDs": "3"}),
+                stderr="",
+            ),
         }
     )
+
+
+def _records(state_root: Path, stream: str) -> list[dict[str, Any]]:
+    return [
+        record
+        for path in state_root.glob(f"{stream}-*.jsonl")
+        for record in read_all_complete_records(path)
+    ]
+
+
+def _host_windows(state_root: Path) -> list[dict[str, Any]]:
+    return [
+        record
+        for record in _records(state_root, "fast-raw")
+        if record.get("source") == "host-fast-meminfo"
+    ]
 
 
 class RuntimeCollectorFixtureTest(unittest.TestCase):
@@ -281,23 +399,24 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         self.state_root.chmod(PRIVATE_DIR_MODE)
         self.kube_path = self.state_root / "kubeconfig.json"
         self.kube_path.write_text("{}", encoding="utf-8")
+        self.cgroup_runner = CgroupProbeRunner()
 
-    def _collector(
+    def _build(
         self,
         *,
+        config: CollectorConfig | None = None,
         runner: RecordingRunner | None = None,
         mem_kib: int = 8_000_000,
-        max_ticks: int = 800,
         mono_step_s: float = FAST_TICK_S,
-    ) -> tuple[MonitoringCollector, Path]:
+    ) -> tuple[MonitoringCollector, _FakeClock]:
         fake_clock = _FakeClock()
-        runner = runner or _bootstrap_runner(self.kube_path)
-        config = CollectorConfig(
+        config = config or CollectorConfig(
             installation_id=INSTALLATION_ID,
             state_root=str(self.state_root),
             docker_context="fixture",
             kubeconfig_path=str(self.kube_path),
         )
+        runner = runner if runner is not None else _bootstrap_runner(self.kube_path)
         collector = MonitoringCollector(
             config,
             clock=fake_clock.clock(),
@@ -310,74 +429,144 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
             ),
             read_meminfo=lambda: build_meminfo_text({"MemAvailable": mem_kib}),
             read_self_status=lambda: "VmRSS:\t2048 kB\n",
-            read_boot_text=lambda: "boot-runtime-collector\n",
+            read_boot_text=lambda: f"{BOOT_ID}\n",
             sleep=lambda _: fake_clock.advance(mono_step_s),
             mono=lambda: fake_clock._mono_ns / 1e9,
             collector_pid=4242,
             runtime_command_runner=runner,
+            runtime_cgroup_runner=self.cgroup_runner,
         )
+        return collector, fake_clock
+
+    def _run(self, max_ticks: int = 800, **kwargs: Any) -> MonitoringCollector:
+        collector, _ = self._build(**kwargs)
         collector.run_until(max_ticks=max_ticks)
-        return collector, self.state_root
+        return collector
 
-    def test_empty_runtime_paths_unsupported(self) -> None:
-        config = CollectorConfig(
-            installation_id=INSTALLATION_ID,
-            state_root=str(self.state_root),
-            docker_context="",
-            kubeconfig_path="",
-        )
-        fake_clock = _FakeClock()
-        collector = MonitoringCollector(
-            config,
-            clock=fake_clock.clock(),
-            proc=FakeProcRoot({}),
-            store=__import__("storage").RecordStore(
-                str(self.state_root),
-                build_scope_id(INSTALLATION_ID, fake_clock.boot_id),
-                fake_clock.clock(),
-                create_root=True,
-            ),
-            read_meminfo=lambda: build_meminfo_text({"MemAvailable": 8_000_000}),
-            read_self_status=lambda: "VmRSS:\t2048 kB\n",
-            read_boot_text=lambda: "boot\n",
-            sleep=lambda _: fake_clock.advance(FAST_TICK_S),
-            mono=lambda: fake_clock._mono_ns / 1e9,
-            collector_pid=1,
-        )
-        self.assertEqual(collector.state.runtime_status, RuntimeExtensionStatus.UNSUPPORTED)
-        self.assertFalse(list(self.state_root.glob("runtime-*.jsonl")))
-
-    def test_fixture_emits_runtime_records_for_release(self) -> None:
-        _, state_root = self._collector()
-        runtime_paths = list(state_root.glob("runtime-*.jsonl"))
-        self.assertTrue(runtime_paths)
-        records = [
+    def _health(self) -> dict[str, Any]:
+        health = [
             record
-            for path in runtime_paths
-            for record in read_all_complete_records(path)
+            for record in _records(self.state_root, "health")
+            if record.get("source") == "collector.status"
         ]
-        scope_ids = {record.get("scopeId") for record in records}
-        self.assertTrue(
-            any("kind-offscreen-release" in sid for sid in scope_ids if isinstance(sid, str))
-        )
-        kinds = {record.get("kind") for record in records}
-        self.assertIn("coverage", kinds)
-        sources = {record.get("source") for record in records}
-        self.assertTrue(any(str(source).startswith("runtime.") for source in sources))
+        self.assertTrue(health)
+        return health[-1]["collector"]
 
-    def test_invalid_kube_identity_refuses_probes(self) -> None:
-        bad_path = self.state_root / "kube-bad.json"
-        bad_path.write_text("{}", encoding="utf-8")
-        runner = _bootstrap_runner(bad_path)
-        # Release context on a non-release loopback port.
+    def test_disabled_or_unconfigured_runtime_runs_no_commands(self) -> None:
+        configs = {
+            "disabled": CollectorConfig(
+                installation_id=INSTALLATION_ID,
+                state_root=str(self.state_root),
+                enable_runtime_extension=False,
+                docker_context="fixture",
+                kubeconfig_path=str(self.kube_path),
+            ),
+            "no docker context": CollectorConfig(
+                installation_id=INSTALLATION_ID,
+                state_root=str(self.state_root),
+                docker_context="",
+                kubeconfig_path=str(self.kube_path),
+            ),
+            "no kubeconfig": CollectorConfig(
+                installation_id=INSTALLATION_ID,
+                state_root=str(self.state_root),
+                docker_context="fixture",
+                kubeconfig_path="  ",
+            ),
+        }
+        for label, config in configs.items():
+            with self.subTest(label):
+                self.setUp()
+                runner = _bootstrap_runner(self.kube_path)
+                self._run(config=config, runner=runner, max_ticks=400)
+                self.assertEqual(runner.calls, [])
+                self.assertEqual(self.cgroup_runner.calls, [])
+                self.assertEqual(_records(self.state_root, "runtime"), [])
+                self.assertGreater(len(_host_windows(self.state_root)), 2)
+                health = self._health()
+                self.assertEqual(health["runtimeExtension"], "unsupported")
+                self.assertEqual(health["runtimeProfiles"], 0)
+
+    def test_release_runtime_is_one_state_with_one_boot_identity(self) -> None:
+        collector, _ = self._build()
+        runtime = collector._runtime
+        assert runtime is not None
+        self.assertEqual(runtime.config.kube_context, RELEASE_KUBE_CONTEXT)
+        self.assertEqual(runtime.config.boot_id, BOOT_ID)
+        self.assertEqual(collector.state.boot_id, BOOT_ID)
+        for sampler in (runtime.docker, runtime.kube, runtime.cgroup):
+            self.assertIs(sampler.config, runtime.config)
+        self.assertTrue(runtime.kube_probes_permitted)
+        self.assertEqual(runtime.kind_nodes, [CONTROL_PLANE, WORKER])
+
+        collector.run_until(max_ticks=800)
+        self.assertIs(collector._runtime, runtime)
+        expected_scopes = {
+            build_scope_id(INSTALLATION_ID, BOOT_ID, boundary)
+            for boundary in (
+                "docker:fixture",
+                f"kube:{RELEASE_KUBE_CONTEXT}",
+                f"cgroup:{RELEASE_KUBE_CONTEXT}",
+            )
+        }
+        runtime_scopes = {record["scopeId"] for record in _records(self.state_root, "runtime")}
+        self.assertEqual(runtime_scopes, expected_scopes)
+        heartbeat_boots = {
+            record["coverage"]["bootId"]
+            for record in _records(self.state_root, "events")
+            if record.get("source") == "collector.heartbeat"
+        }
+        self.assertEqual(heartbeat_boots, {BOOT_ID})
+        health = self._health()
+        self.assertEqual(health["runtimeExtension"], "supported")
+        self.assertEqual(health["runtimeProfiles"], 1)
+
+    def test_release_runtime_records_real_samples(self) -> None:
+        self._run(max_ticks=800)
+        records = _records(self.state_root, "runtime")
+
+        docker = [r for r in records if r["kind"] == "docker_snapshot"]
+        self.assertTrue(docker)
+        self.assertEqual(docker[0]["docker"]["containerId"], CONTAINER_ID)
+        self.assertEqual(docker[0]["stats"]["memUsageUsedBytes"], 10 * 1024 * 1024)
+        self.assertFalse(docker[0]["target"]["kubeProbesSkipped"])
+
+        kubelet = [r for r in records if r.get("source") == "runtime.kubelet"]
+        self.assertEqual({r["target"]["nodeName"] for r in kubelet}, {CONTROL_PLANE, WORKER})
+        self.assertEqual(kubelet[0]["kubelet"]["memory"]["workingSetBytes"], 80)
+
+        pods = [r for r in records if r.get("source") == "runtime.kube.pods"]
+        self.assertTrue(pods)
+        self.assertEqual(pods[0]["pod"]["podUid"], "pod-release")
+
+        events = [r for r in records if r.get("source") == "runtime.kube.events"]
+        self.assertEqual(len(events), 1)  # deduplicated across cycles
+        self.assertEqual(events[0]["event"]["reason"], "Started")
+        self.assertNotIn("free-form", json.dumps(events[0]))
+
+        cgroups = [r for r in records if r["kind"] == "cgroup_snapshot"]
+        self.assertTrue(cgroups)
+        self.assertEqual(
+            cgroups[0]["target"], {"nodeName": CONTROL_PLANE, "containerId": POD_CONTAINER_ID}
+        )
+        self.assertEqual(cgroups[0]["cgroup"]["memory"]["peak"], 50)
+        self.assertTrue(self.cgroup_runner.calls)
+        for _, args, stdin_text in self.cgroup_runner.calls:
+            self.assertEqual(args[:5], ["--context", "fixture", "exec", "-i", CONTROL_PLANE])
+            self.assertNotIn(POD_CONTAINER_ID, " ".join(args))
+            self.assertEqual(stdin_text.split(), [POD_CONTAINER_ID])
+
+    def test_invalid_kube_identity_refuses_kube_and_cgroup_probes(self) -> None:
+        runner = _bootstrap_runner(self.kube_path)
+        # Release context pointing at a non-release loopback port.
         runner.responses[
             (
                 "kubectl",
                 (
                     "--kubeconfig",
-                    str(bad_path.resolve()),
+                    str(self.kube_path.resolve()),
                     "--context",
-                    "kind-offscreen-release",
+                    RELEASE_KUBE_CONTEXT,
                     "config",
                     "view",
                     "--minify",
@@ -389,63 +578,51 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
             ok=True,
             status=0,
             stdout=_kubeconfig_view(
-                "kind-offscreen-release", "kind-offscreen-release", RELEASE_API_PORT + 1
+                RELEASE_KUBE_CONTEXT, RELEASE_KUBE_CONTEXT, RELEASE_API_PORT + 1
             ),
             stderr="",
         )
-        _, state_root = self._collector(runner=runner, max_ticks=400)
-        runtime_paths = list(state_root.glob("runtime-*.jsonl"))
-        records = [
-            record
-            for path in runtime_paths
-            for record in read_all_complete_records(path)
+        collector = self._run(runner=runner, max_ticks=400)
+        self.assertFalse(collector._runtime.kube_probes_permitted)
+        self.assertEqual(runner.kubectl_verbs(), ["config"])  # the startup identity check only
+        self.assertEqual(self.cgroup_runner.calls, [])
+        runtime_records = _records(self.state_root, "runtime")
+        coverage = [r["coverage"] for r in runtime_records if r["kind"] == "coverage"]
+        self.assertIn("refused", {c.get("kubeAccessState") for c in coverage})
+        self.assertIn("skipped", {c.get("cgroupAccessState") for c in coverage})
+        sampled = {"pod_snapshot", "cgroup_snapshot"}
+        self.assertFalse([r for r in runtime_records if r["kind"] in sampled])
+        self.assertGreater(len(_host_windows(self.state_root)), 2)
+
+    def test_missing_commands_keep_host_collection(self) -> None:
+        runner = MissingCommandRunner()
+        collector = self._run(runner=runner, max_ticks=400)
+        self.assertFalse(collector._runtime.kube_probes_permitted)
+        self.assertEqual(runner.kubectl_verbs(), ["config"])
+        self.assertEqual(self.cgroup_runner.calls, [])
+        docker_coverage = [
+            r["coverage"]
+            for r in _records(self.state_root, "runtime")
+            if r["kind"] == "coverage" and r["source"] == "runtime.docker"
         ]
-        refused = [
-            record
-            for record in records
-            if record.get("kind") == "coverage"
-            and record.get("coverage", {}).get("kubeAccessState") == "refused"
-        ]
-        self.assertTrue(refused)
+        self.assertTrue(docker_coverage)
+        self.assertEqual({c["dockerAccessState"] for c in docker_coverage}, {"daemon_absent"})
+        self.assertGreater(len(_host_windows(self.state_root)), 2)
 
     def test_low_memory_suspends_runtime_cgroup(self) -> None:
-        _, state_root = self._collector(mem_kib=500_000, max_ticks=1200)
-        event_paths = list(state_root.glob("events-*.jsonl"))
-        suspended = False
-        for path in event_paths:
-            for record in read_all_complete_records(path):
-                coverage = record.get("coverage", {})
-                if coverage.get("runtimeCgroupSuspended"):
-                    suspended = True
+        self._run(mem_kib=500_000, max_ticks=1200)
+        suspended = [
+            record
+            for record in _records(self.state_root, "events")
+            if record.get("coverage", {}).get("runtimeCgroupSuspended")
+        ]
         self.assertTrue(suspended)
+        self.assertEqual(self.cgroup_runner.calls, [])
+        runtime_kinds = {r["kind"] for r in _records(self.state_root, "runtime")}
+        self.assertNotIn("cgroup_snapshot", runtime_kinds)
 
     def test_slow_runtime_does_not_stall_fast_sampler(self) -> None:
-        fake_clock = _FakeClock()
-        config = CollectorConfig(
-            installation_id=INSTALLATION_ID,
-            state_root=str(self.state_root),
-            docker_context="fixture",
-            kubeconfig_path=str(self.kube_path),
-        )
-        runner = _bootstrap_runner(self.kube_path)
-        collector = MonitoringCollector(
-            config,
-            clock=fake_clock.clock(),
-            proc=FakeProcRoot({1001: _proc_bundle(1001, "node")}),
-            store=__import__("storage").RecordStore(
-                str(self.state_root),
-                build_scope_id(INSTALLATION_ID, fake_clock.boot_id),
-                fake_clock.clock(),
-                create_root=True,
-            ),
-            read_meminfo=lambda: build_meminfo_text({"MemAvailable": 8_000_000}),
-            read_self_status=lambda: "VmRSS:\t1024 kB\n",
-            read_boot_text=lambda: "boot-runtime-collector\n",
-            sleep=lambda _: fake_clock.advance(FAST_TICK_S),
-            mono=lambda: fake_clock._mono_ns / 1e9,
-            collector_pid=9001,
-            runtime_command_runner=runner,
-        )
+        collector, fake_clock = self._build()
 
         def slow_docker() -> None:
             fake_clock.advance(2.0)
@@ -455,21 +632,13 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
             if worker.name == "runtime-docker":
                 worker.callback = slow_docker  # type: ignore[method-assign]
         collector.run_until(max_ticks=400)
-        fast_paths = list(self.state_root.glob("fast-raw-*.jsonl"))
-        self.assertTrue(fast_paths)
-        host_windows = [
-            record
-            for path in fast_paths
-            for record in read_all_complete_records(path)
-            if record.get("source") == "host-fast-meminfo"
-        ]
-        self.assertGreater(len(host_windows), 2)
+        self.assertGreater(len(_host_windows(self.state_root)), 2)
 
 
 class _FakeClock:
     def __init__(self) -> None:
         self._mono_ns = 0
-        self.boot_id = "boot-runtime-collector"
+        self.boot_id = BOOT_ID
 
     def advance(self, seconds: float) -> None:
         self._mono_ns += int(seconds * 1_000_000_000)

@@ -125,16 +125,18 @@ Selected policy values. Changing one is a policy change through this package, wi
 
 ## How it is built
 
-- **Tables.** Eight tables in [`db/tables.ts`](src/db/tables.ts): profile root, revision, member, receipt, skill version, skill blob, revision-skill link and built-in release. Foreign keys restrict deletes, and the runtime role cannot update or delete revisions, revision-skill links or releases.
+- **Tables.** Eight tables in [`db/tables/`](src/db/tables): profile root, revision, member, receipt and built-in release in `profiles.ts`; skill version, skill blob and revision-skill link in `skills.ts`; `index.ts` is the `./db` entrypoint. Foreign keys restrict deletes, and the runtime role cannot update or delete revisions, revision-skill links or releases.
+- **Persistence primitives.** [`db/queries.ts`](src/db/queries.ts) holds the root lock, revision and role lookups, revision-skill reads, the revision writer and receipts. Business transactions stay with their operations. History reads load the skill links of a whole page in one statement.
 - **Concurrency.** Every mutation of an existing profile locks the root row `FOR UPDATE`, then authorizes, then checks its receipt, then writes ([`profiles/mutation.ts`](src/profiles/mutation.ts)). Single-profile reads, new selection and copy sources lock it `FOR SHARE`. There is no head column: the head is the highest revision number, read under the lock.
 - **Receipts.** Create and copy receipts are keyed by actor, action and key; others also by profile. A new custom root's id is a UUID v5 over actor, action, key and request digest; a built-in root's id is a UUID v5 over its key.
 - **Catalogue.** [`profiles/catalogue.ts`](src/profiles/catalogue.ts): each page is one SQL statement at the default isolation level, with eligibility filtered and the head revision joined before the keyset limit. No explicit transaction or root lock. The opaque cursor is canonical Base64URL of `[created_at, id]` (the exact PostgreSQL timestamp text, so microseconds survive), at most 512 characters, validated before SQL in [`profiles/pages.ts`](src/profiles/pages.ts), which also owns the history cursor and the page-size rule.
 - **History pages** use an opaque cursor over the immutable revision number (canonical Base64URL, at most 14 characters) and lock the root `FOR SHARE` per page. Page sizes are integers from 1 to 50 for every list.
 - **Visibility.** `setProfileVisibility` is a `mutateExisting` action: under the root lock, enabling compares the expected revision with the head before writing `is_public` and its receipt.
 - **Receipt replay.** Create and copy replays lock the resulting root and require current history access to it (`canReadHistory`) before revealing the stored result or a conflict.
-- **Rules.** Who may do what is decided in [`sharing.ts`](src/sharing.ts). New selection requires the `OWNER` role, not just membership.
-- **Built-ins** are published, archived and restored from [`content/storyteller/`](../../../content/storyteller) by [`storyteller-publish`](../../../tools/storyteller-publish/README.md). Skills are prepared in [`skills/publish.ts`](src/skills/publish.ts) and stored in [`skills/persist.ts`](src/skills/persist.ts). Transaction outcomes are classified in [`builtins/transaction-outcome.ts`](src/builtins/transaction-outcome.ts), relying on the pinned Drizzle patch ([`patches/drizzle-orm@0.45.2.patch`](../../../patches/drizzle-orm@0.45.2.patch)): COMMIT is sent only after the callback returns, and an acknowledged rollback throws `TransactionRollbackError`.
-- **Skills.** Skill trees and blobs live in PostgreSQL behind Mastra's `VersionedSkillSource` ([`skills/`](src/skills)); version numbering per name is serialized by an advisory lock.
+- **Rules.** Who may do what is decided in [`profiles/sharing.ts`](src/profiles/sharing.ts). New selection requires the `OWNER` role, not just membership.
+- **Built-ins** are published, archived and restored from [`content/storyteller/`](../../../content/storyteller) by [`storyteller-publish`](../../../tools/storyteller-publish/README.md). Skills are prepared in [`skills/prepare.ts`](src/skills/prepare.ts) and stored in [`skills/persist.ts`](src/skills/persist.ts). Transaction outcomes are classified in [`builtins/transaction-outcome.ts`](src/builtins/transaction-outcome.ts), relying on the pinned Drizzle patch ([`patches/drizzle-orm@0.45.2.patch`](../../../patches/drizzle-orm@0.45.2.patch)): COMMIT is sent only after the callback returns, and an acknowledged rollback throws `TransactionRollbackError`.
+- **Skills.** Skill trees and blobs live in PostgreSQL behind Mastra's `VersionedSkillSource` ([`skills/`](src/skills)); version numbering per name is serialized by an advisory lock. Each skill version commits with its blobs in its own Drizzle transaction; the profile revision and its revision-skill links (and, for a built-in, its release record) then commit together in the subsequent profile transaction. At runtime `skillSourceFor` mounts the pinned versions over the small `PostgresBlobStore`, which reads a blob only when a file is read and refuses deletion. Publication and reuse verify blob hashes and sizes; runtime reads through Mastra return the stored text without recomputing its hash. Inherited limitation: a lone UTF-16 surrogate in skill text is stored as U+FFFD, the replacement node-postgres sends, and Mastra's `TextEncoder` hash covers the same replaced bytes, so nothing refuses it; only an in-memory source, not files on disk, can produce such text.
+- **Why this storage stays** (STO-SIMP-02 evidence, [record](../../../work/changes/archive/2026-12/other/2026-12-09--sto-simp-02-architecture-first-simplification/SKILL-STORAGE-EVIDENCE.md)): `@mastra/pg` cannot join the Drizzle transaction, has no digest identity, uses text ids that the `uuid` foreign keys cannot target and exposes public delete and update operations, so it would need custom integration to keep these contracts. Hydrating each mission's complete skill bundles eagerly cost about 30 MiB of retained heap for 16 and 94 MiB for 64 sources of maximum-size skills, against under 1 MiB lazily; a cache to offset that is not wanted.
 
 ## Public entrypoints and consumers
 
@@ -156,18 +158,18 @@ The custom profile lifecycle (create, save, restore, copy, members, archive, vis
 | Task | Source |
 | --- | --- |
 | Create a profile | [`profiles/create-profile.ts`](src/profiles/create-profile.ts) |
-| Copy a profile | [`clone-profile.ts`](src/clone-profile.ts) (shares `createRoot` with creation) |
-| Save or restore a revision | [`profiles/revisions.ts`](src/profiles/revisions.ts); the shared append, head comparison and skill-set check are in [`profiles/queries.ts`](src/profiles/queries.ts) |
+| Copy a profile | [`profiles/copy.ts`](src/profiles/copy.ts) (shares `createRoot` with creation) |
+| Save or restore a revision | [`profiles/revisions.ts`](src/profiles/revisions.ts); the revision writer is in [`db/queries.ts`](src/db/queries.ts); head comparison and the skill-set check are in [`profiles/content.ts`](src/profiles/content.ts) |
 | Add, change or remove members | [`profiles/members.ts`](src/profiles/members.ts) |
 | Archive, restore or change public visibility | [`profiles/availability.ts`](src/profiles/availability.ts), [`builtins/availability.ts`](src/builtins/availability.ts) |
 | Lock, authorize and receipt order shared by mutations | [`profiles/mutation.ts`](src/profiles/mutation.ts) |
-| Queries; profile, revision and history reads; catalogue and default | [`profiles/queries.ts`](src/profiles/queries.ts), [`profiles/reads.ts`](src/profiles/reads.ts), [`profiles/catalogue.ts`](src/profiles/catalogue.ts) |
-| Selection and captured-revision read | [`profile-use.ts`](src/profile-use.ts) |
+| Queries; profile, revision and history reads; catalogue and default | [`db/queries.ts`](src/db/queries.ts), [`profiles/reads.ts`](src/profiles/reads.ts), [`profiles/catalogue.ts`](src/profiles/catalogue.ts) |
+| Selection and captured-revision read | [`profiles/selection.ts`](src/profiles/selection.ts) |
 | Built-ins and skills | [`builtins/`](src/builtins), [`skills/`](src/skills) |
 
 ## Status and remaining obligations
 
-Assessed at the end of the Storyteller renewal (STO-REQ-01, SIMP-01, LIFE-01, CAT-01, PUB-01, META-01; 2026-12-09) against these requirements, the source, reverse production imports and the tests. Package-scope proof: unit 34/34, publisher tool 23/23, native integration 46/46 on a disposable PostgreSQL 18, at the STO-META-01 candidate.
+Assessed at the end of the Storyteller renewal (STO-REQ-01, SIMP-01, LIFE-01, CAT-01, PUB-01, META-01; 2026-12-09) and the architecture-first simplification (STO-SIMP-02) against these requirements, the source, reverse production imports and the tests. Package-scope proof: unit 34/34, publisher tool 23/23, native integration 48/48 on a disposable PostgreSQL 18, at the STO-SIMP-02 candidate.
 
 "Connected" below means called by production source in `apps`, `packages` or `tools`; it does not claim deployed production execution.
 
@@ -193,6 +195,7 @@ Intended product operations, kept although nothing calls them yet: create, save,
 - **Verified membership.** [`setProfileMember`](src/profiles/members.ts) accepts any 1–256 character `targetUserId`. The verified-account boundary that will call it owns verification ([AuthN](../../platform/authn/README.md)); no such route exists yet.
 - **Exceptional data lifecycle.** Lawful erasure, account closure, abuse takedown, security withdrawal and retention have no selected owner (Not required, above).
 - **Durable operator audit.** Built-in archive and restore print their operator label; no requirement selects a durable record.
+- **Catalogue order index.** No index serves the `(created_at, id)` keyset. On a synthetic 200,000-profile catalogue an ordered index cut `listProfiles` from about 30 ms to 5 ms but made the connected sparse `listSelectableProfiles` about six times slower (about 100 ms against 17 ms), because the planner walked the index in order. Reconsider it together with an eligibility-first selectable query when `listProfiles` gets its production consumer ([STO-SIMP-02 record](../../../work/changes/archive/2026-12/other/2026-12-09--sto-simp-02-architecture-first-simplification/CHANGE.md)).
 
 **5. Remaining proof gaps**
 
@@ -202,8 +205,7 @@ Intended product operations, kept although nothing calls them yet: create, save,
 
 **Structure and ownership**
 
-- **Inherited structural debt**, with baseline suppressions: [`skills/publish.ts`](src/skills/publish.ts) `prepareSkill` (complexity and length); `create-profile.ts` and `profiles/mutation.ts` (one long function each); `db/tables.ts` (eight tables in one file, over the length limit). Owner: this package; none blocks a requirement.
-- **Misleading name.** `skills/publish.ts` holds only preparation; persistence and `publishSkill` are in [`skills/persist.ts`](src/skills/persist.ts). Rename it when `prepareSkill` is simplified, since its suppressions are keyed by the path.
+- **Inherited structural debt**, with baseline suppressions: `profiles/create-profile.ts` (`createRoot`) and `profiles/mutation.ts` (`mutateExisting`), one long function each. Both are cohesive transaction sequences and are not split to meet the limit. Owner: this package; neither blocks a requirement.
 - **Direct cross-package reads.** Only the documented read-only joins above (the Stories composite foreign key and Story Play's context metadata). The migrations live in `packages/foundation/db/migrations`, registered by `tools/db-migrations`.
 
 ## Build and test

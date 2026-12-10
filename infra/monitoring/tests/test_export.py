@@ -13,6 +13,7 @@ from unittest import mock
 MONITORING_ROOT = Path(__file__).resolve().parents[1]
 if str(MONITORING_ROOT) not in sys.path:
     sys.path.insert(0, str(MONITORING_ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from export import (  # noqa: E402
     EXPORT_MANIFEST_SCHEMA_VERSION,
@@ -22,7 +23,8 @@ from export import (  # noqa: E402
     sanitize_record_for_export,
     validate_export_output_dir,
 )
-from host import FAST_TICK_NS, build_meminfo_text, observe_fast_window, rollup_minute  # noqa: E402
+from host import observe_fast_window  # noqa: E402
+from host_fixtures import rollup_minute, uniform_slots  # noqa: E402
 from records import (  # noqa: E402
     InjectableClock,
     SCHEMA_VERSION,
@@ -61,8 +63,7 @@ def _host_window(wall_s: float, mem_kib: int, *, sequence: int = 1) -> dict:
         scope_id=scope,
         collector_session=new_collector_session(),
         sequence=sequence,
-        read_meminfo=lambda: build_meminfo_text({"MemAvailable": mem_kib}),
-        tick_times_ns=[start + index * FAST_TICK_NS for index in range(5)],
+        observations=uniform_slots(start, mem_kib),
     )
 
 

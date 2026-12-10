@@ -16,7 +16,8 @@ LOOPBACK_API_ADDRESS = "127.0.0.1"
 RELEASE_API_PORT = 6443
 KIND_CLUSTER_LABEL = "io.x-k8s.kind.cluster"
 
-ALLOWED_KUBE_CONTEXTS = frozenset({"kind-offscreen-release"})
+RELEASE_KUBE_CONTEXT = "kind-offscreen-release"
+ALLOWED_KUBE_CONTEXTS = frozenset({RELEASE_KUBE_CONTEXT})
 
 COMMAND_TIMEOUT_S = 2.5
 STATS_COMMAND_TIMEOUT_S = 2.0
@@ -84,10 +85,10 @@ class KindProfile:
 
 
 KIND_PROFILE_BY_CONTEXT: dict[str, KindProfile] = {
-    "kind-offscreen-release": KindProfile(
+    RELEASE_KUBE_CONTEXT: KindProfile(
         profile_id="release",
         cluster_name="offscreen-release",
-        context_name="kind-offscreen-release",
+        context_name=RELEASE_KUBE_CONTEXT,
         node_roles=("control-plane", "worker"),
         node_count=2,
     ),

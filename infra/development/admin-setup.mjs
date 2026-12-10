@@ -6,7 +6,6 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
@@ -108,50 +107,15 @@ function containerPsql(root) {
   };
 }
 
-async function connectWithPg(root, connectionString) {
-  const { Client } = createRequire(
-    join(root, 'packages/foundation/db/package.json'),
-  )('pg');
-  const client = new Client({
-    connectionString,
-    connectionTimeoutMillis: 2000,
-    statement_timeout: 5000,
-  });
-  await client.connect();
-  return client;
-}
-
-async function findUserIdWithAuthn(root, databaseUrl, email) {
+/* The built packages setup needs: the database client, AuthN and Admin's two login checks. */
+async function loadPackages(root) {
   const load = (path) => import(pathToFileURL(join(root, path)).href);
-  const { createDatabase, readDatabaseConfig } = await load(
-    'packages/foundation/db/dist/src/index.js',
-  );
-  const { findLocalAdminUserIdByEmail } = await load(
-    'packages/platform/authn/dist/src/index.js',
-  );
-  const database = createDatabase(
-    readDatabaseConfig({ DATABASE_URL: databaseUrl, DB_POOL_MAX: '1' }),
-    () => undefined,
-  );
-  try {
-    return await findLocalAdminUserIdByEmail(database.db, email);
-  } finally {
-    await database.close();
-  }
-}
-
-/* The same two checks the Admin API runs at startup, from the built Admin package. */
-const adminPackage = (root) =>
-  import(
-    pathToFileURL(join(root, 'packages/domain/admin/dist/src/index.js')).href
-  );
-async function compareWithAdminPackage(root, query, grantSql) {
-  const { compareAllowanceRights } = await adminPackage(root);
-  return compareAllowanceRights(query, grantSql);
-}
-async function findRuntimeProblemsWithAdminPackage(root, query) {
-  const { findRuntimeLoginProblems } = await adminPackage(root);
-  return findRuntimeLoginProblems(query);
+  const [db, authn, admin] = await Promise.all([
+    load('packages/foundation/db/dist/src/index.js'),
+    load('packages/platform/authn/dist/src/index.js'),
+    load('packages/domain/admin/dist/src/index.js'),
+  ]);
+  return { db, authn, admin };
 }
 
 /**
@@ -166,31 +130,39 @@ export function safeMessage(error) {
 
 /**
  * The database work of setup. Reads use the ordinary API login; only role creation uses the
- * bootstrap superuser, which never leaves the container. Tests replace the `io` functions.
+ * bootstrap superuser, which never leaves the container. Tests replace `psql` and `packages`.
  */
 export function localDatabase(root, io = {}) {
-  const {
-    psql = containerPsql(root),
-    connect = (url) => connectWithPg(root, url),
-    findUserId = findUserIdWithAuthn,
-    compareRights = compareWithAdminPackage,
-    findRuntimeProblems = findRuntimeProblemsWithAdminPackage,
-  } = io;
-  const runtimeUrl = () => readRole(root, 'api').DATABASE_URL;
-  const query = async (url, text) => {
-    const client = await connect(url);
+  const { psql = containerPsql(root) } = io;
+  let loaded;
+  const packages = () => (loaded ??= io.packages ?? loadPackages(root));
+  const grantSql = () => readFileSync(GRANTS_FILE, 'utf8');
+  /** Opens one connection as `url`, runs `work` with it and always closes it. */
+  const withDatabase = async (url, work) => {
+    const { db } = await packages();
+    const database = db.createDatabase(
+      db.readDatabaseConfig({
+        DATABASE_URL: url,
+        DB_POOL_MAX: '1',
+        DB_CONNECT_TIMEOUT_MS: '2000',
+        DB_STATEMENT_TIMEOUT_MS: '5000',
+      }),
+      () => undefined,
+    );
     try {
-      return (await client.query(text)).rows;
+      return await work(database.db, await packages());
     } finally {
-      await client.end();
+      await database.close();
     }
   };
+  const asRuntime = (work) =>
+    withDatabase(readRole(root, 'api').DATABASE_URL, work);
 
   return {
     /** The audit table is there, and the ordinary API login is not more than it should be. */
     async checkMigrated() {
-      const problems = await findRuntimeProblems(root, (text) =>
-        query(runtimeUrl(), text),
+      const problems = await asRuntime((db, { admin }) =>
+        admin.checkRuntimeDatabaseRole(db),
       );
       if (problems.length > 0)
         throw new Error(
@@ -198,23 +170,24 @@ export function localDatabase(root, io = {}) {
         );
     },
 
-    findUserIdByEmail: (email) => findUserId(root, runtimeUrl(), email),
+    findUserIdByEmail: (email) =>
+      asRuntime((db, { authn }) =>
+        authn.findLocalAdminUserIdByEmail(db, email),
+      ),
 
-    async adminRoleExists() {
-      const rows = await query(
-        runtimeUrl(),
-        `SELECT 1 FROM pg_roles WHERE rolname = '${ROLE}'`,
-      );
-      return rows.length > 0;
-    },
+    adminRoleExists: () =>
+      asRuntime((db, { admin }) => admin.allowanceRoleExists(db)),
 
     /** The login stays disabled until the role, its grants and its password are all in place. */
     async createAdminRole(password) {
+      const grants = grantSql();
+      // Refuses a grant file the login check could not verify, before anything is created.
+      (await packages()).admin.expectedAllowanceRights(grants);
       psql(
         [],
         `BEGIN;
 CREATE ROLE ${ROLE} NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 2;
-${readFileSync(GRANTS_FILE, 'utf8')}
+${grants}
 COMMIT;
 `,
       );
@@ -225,10 +198,8 @@ COMMIT;
 
     /** Logs in with the stored password and requires exactly the expected rights. */
     async checkAdminLogin(url) {
-      const { unexpected, missing } = await compareRights(
-        root,
-        (text) => query(url, text),
-        readFileSync(GRANTS_FILE, 'utf8'),
+      const { unexpected, missing } = await withDatabase(url, (db, { admin }) =>
+        admin.checkAllowanceDatabaseRole(db, grantSql()),
       );
       if (unexpected.length > 0 || missing.length > 0)
         throw new Error(

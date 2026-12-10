@@ -1,21 +1,16 @@
 import { randomUUID } from 'node:crypto';
+import { readAdminAccount, readAdminAccounts } from '@offscreen/authn';
 import {
-  readAdminAccount,
-  readAdminAccounts,
-  type AuthDatabase,
-} from '@offscreen/authn';
-import type { AccountAdministration } from '@offscreen/usage/administration';
-import {
+  checkTarget,
   ENTER_CONTROL,
   refused,
+  refuseTarget,
   succeeded,
-  type AccessRules,
   type AdminCaller,
-  type AdminRefusal,
+  type AdminDependencies,
   type AdminResult,
-  type Permission,
-} from './access.js';
-import { writeAccessAudit, type AuditEntry } from './audit.js';
+} from './authorization.js';
+import { writeAccessAudit, type AuditEntry } from './db/queries.js';
 import { inStep } from './failures.js';
 import {
   accountUsageSchema,
@@ -24,7 +19,6 @@ import {
   type AccountUsage,
   type AdminAccount,
   type AdminAccounts,
-  type AdminAction,
   type AdminGrant,
 } from './schemas.js';
 
@@ -33,69 +27,14 @@ import {
  * saved, then checks the session and grants again before returning anything.
  */
 
-export type AdminDependencies = Readonly<{
-  /** The ordinary runtime database: AuthN reads and audit inserts. */
-  db: AuthDatabase;
-  accountAdministration: AccountAdministration;
-  environment: string;
-  access: AccessRules;
-  now: () => Date;
-}>;
-
-type TargetedAction = Exclude<AdminAction, 'control.enter'>;
-
-/**
- * A staff member asked about a user they may not touch, or who does not exist.
- * The audit row does not name that user, and the answer hides which it was.
- */
-export async function refuseTarget(
-  { db, environment }: AdminDependencies,
-  caller: AdminCaller,
-  action: TargetedAction,
-  shell: AdminGrant,
-): Promise<AdminRefusal> {
-  await writeAccessAudit(db, environment, [
-    {
-      actorUserId: caller.actorId,
-      action,
-      outcome: 'denied',
-      coverage: 'denial',
-      designationId: shell.designationId,
-      subjectUserId: null,
-      correlationId: randomUUID(),
-    },
-  ]);
-  return refused('not_available');
-}
-
-/** The grants for one action on one user. Nothing about the user is read yet. */
-export async function checkTarget(
-  dependencies: AdminDependencies,
-  caller: AdminCaller,
-  action: TargetedAction,
-  targetUserId: string,
-) {
-  const { access } = dependencies;
-  const shell = access.findGrant(caller.actorId, ENTER_CONTROL);
-  if (!shell) {
-    return refused('forbidden');
-  }
-  const permission: Permission = { action, resourceUserId: targetUserId };
-  const grant = access.findGrant(caller.actorId, permission);
-  if (!grant) {
-    return refuseTarget(dependencies, caller, action, shell);
-  }
-  return { ok: true as const, shell, grant, permission };
-}
-
+/** The grant is the caller's own: grants are only ever looked up by actor. */
 const disclosureOf = (
-  caller: AdminCaller,
   grant: AdminGrant,
   action: 'account.summary.read' | 'account.usage.read',
   subjectUserId: string,
   correlationId: string,
 ): AuditEntry => ({
-  actorUserId: caller.actorId,
+  actorUserId: grant.actorUserId,
   action,
   outcome: 'disclosure-authorized',
   coverage: 'subject',
@@ -137,13 +76,7 @@ export async function listAccounts(
     if (!grant) {
       throw new Error('AuthN returned a user that was not asked for');
     }
-    return disclosureOf(
-      caller,
-      grant,
-      'account.summary.read',
-      userId,
-      correlationId,
-    );
+    return disclosureOf(grant, 'account.summary.read', userId, correlationId);
   });
   const emptyList: AuditEntry = {
     actorUserId: caller.actorId,
@@ -193,7 +126,7 @@ export async function readAccount(
     observedAt: now().toISOString(),
   });
   await writeAccessAudit(db, environment, [
-    disclosureOf(caller, allowed.grant, action, targetUserId, randomUUID()),
+    disclosureOf(allowed.grant, action, targetUserId, randomUUID()),
   ]);
   const refusal = await access.whyNoLongerAllowed(caller, [
     ENTER_CONTROL,
@@ -229,7 +162,7 @@ export async function readUsage(
   }
   const response = accountUsageSchema.parse(usage);
   await writeAccessAudit(db, environment, [
-    disclosureOf(caller, allowed.grant, action, targetUserId, randomUUID()),
+    disclosureOf(allowed.grant, action, targetUserId, randomUUID()),
   ]);
   const refusal = await access.whyNoLongerAllowed(caller, [
     ENTER_CONTROL,

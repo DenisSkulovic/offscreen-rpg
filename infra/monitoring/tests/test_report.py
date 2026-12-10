@@ -11,15 +11,10 @@ from pathlib import Path
 MONITORING_ROOT = Path(__file__).resolve().parents[1]
 if str(MONITORING_ROOT) not in sys.path:
     sys.path.insert(0, str(MONITORING_ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from host import (  # noqa: E402
-    FAST_TICK_NS,
-    FAST_WINDOW_NS,
-    build_meminfo_text,
-    observe_fast_window,
-    rollup_hour,
-    rollup_minute,
-)
+from host import FAST_WINDOW_NS, observe_fast_window, observe_slow_counters  # noqa: E402
+from host_fixtures import rollup_hour, rollup_minute, uniform_slots  # noqa: E402
 from records import (  # noqa: E402
     InjectableClock,
     MetricStats,
@@ -82,8 +77,7 @@ def _host_window(wall_s: float, mem_kib: int, *, sequence: int = 1) -> dict:
         scope_id=scope,
         collector_session=new_collector_session(),
         sequence=sequence,
-        read_meminfo=lambda: build_meminfo_text({"MemAvailable": mem_kib}),
-        tick_times_ns=[start + index * FAST_TICK_NS for index in range(5)],
+        observations=uniform_slots(start, mem_kib),
     )
 
 
@@ -114,8 +108,7 @@ class ReportAggregationTest(unittest.TestCase):
             scope_id=build_scope_id(INSTALLATION_ID, "boot", "host"),
             collector_session=new_collector_session(),
             sequence=1,
-            read_meminfo=lambda: build_meminfo_text({"MemAvailable": 1000}),
-            tick_times_ns=[0, FAST_TICK_NS, 10 * FAST_TICK_NS, 11 * FAST_TICK_NS, 12 * FAST_TICK_NS],
+            observations=uniform_slots(0, 1000, slots=(0, 1)),
         )
         dense = _host_window(20.0, 2000, sequence=2)
         merged = merge_host_metric_stats([sparse, dense], "MemAvailable")
@@ -262,8 +255,7 @@ def _session_windows(
                 scope_id=scope,
                 collector_session=session,
                 sequence=index + 1,
-                read_meminfo=lambda: build_meminfo_text({"MemAvailable": mem_kib}),
-                tick_times_ns=[start + tick * FAST_TICK_NS for tick in range(ticks)],
+                observations=uniform_slots(start, mem_kib, slots=range(ticks)),
             )
         )
     return windows
@@ -384,6 +376,26 @@ class HostEvidenceSelectionTest(unittest.TestCase):
         window = _session_windows(0, 1, 1000)[0]
         window["window"]["startMonotonicNs"] = "-1"
         self.assertEqual(merge_host_metric_stats([window], "MemAvailable")["coverage"]["unusableRecords"], 1)
+
+    def test_slow_counter_records_are_not_memory_evidence(self) -> None:
+        raw = _session_windows(0, 5, 1000)
+        counters = observe_slow_counters(
+            clock=_clock_at(2.0),
+            scope_id=SCOPE_A,
+            collector_session=SESSION_A,
+            sequence=99,
+            vmstat_text="oom_kill 2\n",
+            stat_text="cpu  10 0 5 2 0 0 0 0 0 0\n",
+        )
+        self.assertEqual(counters["kind"], "host_window")
+        merged = merge_host_metric_stats([*raw, counters], "MemAvailable")
+        self.assertEqual(merged["count"], 25)
+        self.assertEqual(merged["coverage"]["unusableRecords"], 0)
+        self.assertTrue(merged["coverage"]["complete"])
+        malformed = {**raw[0], "collectorSession": "session-malformed", "window": {**raw[0]["window"], "startMonotonicNs": "x"}}
+        merged = merge_host_metric_stats([*raw, counters, malformed], "MemAvailable")
+        self.assertEqual(merged["coverage"]["unusableRecords"], 1)
+        self.assertFalse(merged["coverage"]["complete"])
 
     def test_distinct_session_and_boot_identities_are_not_deduplicated(self) -> None:
         raw_a = _session_windows(0, 60, 1000)

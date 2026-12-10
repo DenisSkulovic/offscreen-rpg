@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import os
 import signal
@@ -14,13 +13,23 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
 from host import (
+    FAST_MEMORY_GAP_REASON,
+    FastSample,
     ObservedPeakTracker,
+    RollupBucket,
     TICK_MISS_GRACE_NS,
     observe_fast_window,
     observe_slow_counters,
     parse_meminfo,
-    rollup_hour,
-    rollup_minute,
+)
+from kube import (
+    CGROUP_PROBE_INTERVAL_S,
+    KUBELET_SUMMARY_INTERVAL_S,
+    CgroupCollectionState,
+    CgroupCollector,
+    KubeCollectionState,
+    KubeCollector,
+    default_cgroup_stdin_runner,
 )
 from processes import (
     PROCESS_SNAPSHOT_INTERVAL_S,
@@ -43,14 +52,20 @@ from records import (
     build_scope_id,
     new_collector_session,
 )
+from runtime import (
+    DOCKER_SNAPSHOT_INTERVAL_S,
+    RELEASE_KUBE_CONTEXT,
+    DockerSnapshotCollector,
+    RuntimeConfig,
+    default_command_runner,
+    verify_local_runtime,
+)
 from storage import FSYNC_INTERVAL_S, RecordStore, StorageLimitedError
 
 HEARTBEAT_INTERVAL_S = 5.0
 STATUS_INTERVAL_S = 60.0
-FAST_TICK_S = FAST_TICK_NS / 1_000_000_000.0
 SLOW_COUNTER_INTERVAL_S = 1.0
-WINDOWS_PER_MINUTE_ROLLUP = ROLLUP_MINUTE_NS // FAST_WINDOW_NS
-WINDOWS_PER_HOUR_ROLLUP = ROLLUP_HOUR_NS // FAST_WINDOW_NS
+ROLLUP_TIERS = (("minute", ROLLUP_MINUTE_NS), ("hour", ROLLUP_HOUR_NS))
 
 WORKER_ERROR_IO = "io"
 WORKER_ERROR_PARSE = "parse"
@@ -60,8 +75,9 @@ WORKER_ERROR_UNKNOWN = "unknown"
 
 PRESSURE_KINDS = ("cpu", "memory", "io")
 LOW_MEMORY_SUSPEND_BYTES_DEFAULT = 4 * 1024 * 1024 * 1024
-RUNTIME_MODULE_NAME = "runtime"
-KUBE_MODULE_NAME = "kube"
+# v1 health values of `collector.runtimeExtension`: the release runtime is configured or not.
+RUNTIME_EXTENSION_SUPPORTED = "supported"
+RUNTIME_EXTENSION_UNSUPPORTED = "unsupported"
 
 
 @dataclass(frozen=True)
@@ -97,12 +113,6 @@ class CollectorConfig:
         )
 
 
-class RuntimeExtensionStatus:
-    SUPPORTED = "supported"
-    UNSUPPORTED = "unsupported"
-    ERROR = "error"
-
-
 def sanitize_worker_error(exc: BaseException) -> str:
     if isinstance(exc, StorageLimitedError):
         return WORKER_ERROR_STORAGE
@@ -115,34 +125,20 @@ def sanitize_worker_error(exc: BaseException) -> str:
     return WORKER_ERROR_UNKNOWN
 
 
-def try_import_runtime_module() -> tuple[Optional[Any], str]:
-    """Optional runtime seam; missing package must not stop the collector."""
-    if importlib.util.find_spec(RUNTIME_MODULE_NAME) is None:
-        return None, RuntimeExtensionStatus.UNSUPPORTED
-    if importlib.util.find_spec(KUBE_MODULE_NAME) is None:
-        return None, RuntimeExtensionStatus.UNSUPPORTED
-    try:
-        runtime_module = importlib.import_module(RUNTIME_MODULE_NAME)
-        importlib.import_module(KUBE_MODULE_NAME)
-    except Exception:
-        return None, RuntimeExtensionStatus.ERROR
-    return runtime_module, RuntimeExtensionStatus.SUPPORTED
-
-
 @dataclass
-class RuntimeProfileState:
-    kube_context: str
-    docker_context: str
-    kubeconfig_path: str
+class RuntimeState:
+    """The configured release runtime: its verified configuration and its three samplers."""
+
+    config: RuntimeConfig
     kube_probes_permitted: bool
     kind_nodes: list[str]
-    verification_gaps: list[str]
-    kube_state: Any
-    cgroup_state: Any
+    docker: DockerSnapshotCollector
+    kube: KubeCollector
+    cgroup: CgroupCollector
+    kube_state: KubeCollectionState = field(default_factory=KubeCollectionState)
+    cgroup_state: CgroupCollectionState = field(default_factory=CgroupCollectionState)
     prior_container_started_at: dict[str, str] = field(default_factory=dict)
     last_pods: list[dict[str, Any]] = field(default_factory=list)
-    kube_collector: Any = None
-    cgroup_collector: Any = None
 
 
 def map_pod_containers_to_kind_nodes(
@@ -242,7 +238,6 @@ class CollectorRunState:
     worker_gaps: list[str] = field(default_factory=list)
     collector_restarts: int = 0
     boot_id: str = "unknown-boot"
-    runtime_status: str = RuntimeExtensionStatus.UNSUPPORTED
 
 
 class MonitoringCollector:
@@ -271,7 +266,6 @@ class MonitoringCollector:
         self._store = store
         self._read_meminfo = read_meminfo
         self._read_self_status = read_self_status
-        self._read_boot_text = read_boot_text
         self._read_vmstat = read_vmstat
         self._read_stat = read_stat
         self._read_pressure = read_pressure or (lambda _kind: "")
@@ -282,9 +276,8 @@ class MonitoringCollector:
         self._session = new_collector_session()
         self._state = CollectorRunState()
         self._clock_jump = ClockJumpDetector()
-        self._scope_id = build_scope_id(
-            config.installation_id, read_boot_id(read_boot_text), "host"
-        )
+        self._state.boot_id = read_boot_id(read_boot_text)
+        self._scope_id = build_scope_id(config.installation_id, self._state.boot_id, "host")
         self._fast_raw_writer = store.open_stream("fast-raw", collector_session=self._session)
         self._fast_minute_writer = store.open_stream(
             "fast-minute", collector_session=self._session
@@ -296,48 +289,28 @@ class MonitoringCollector:
         self._runtime_writer = store.open_stream("runtime", collector_session=self._session)
         self._optional_pss_suspended = False
         self._runtime_cgroup_suspended = False
-        self._runtime_module: Optional[Any] = None
-        self._runtime_command_runner = runtime_command_runner
-        self._runtime_cgroup_runner = runtime_cgroup_runner
-        self._runtime_profiles: list[RuntimeProfileState] = []
-        self._docker_collector: Optional[Any] = None
-        self._docker_kube_verified = False
-        self._configure_runtime_extension()
+        self._runtime = self._build_runtime(runtime_command_runner, runtime_cgroup_runner)
 
         self._host_peak = ObservedPeakTracker()
-        self._host_windows_minute: list[dict[str, Any]] = []
-        self._host_windows_hour: list[dict[str, Any]] = []
-        self._minute_bucket_start_ns: Optional[int] = None
-        self._hour_bucket_start_ns: Optional[int] = None
+        self._rollup_buckets: dict[str, Optional[RollupBucket]] = {
+            label: None for label, _ in ROLLUP_TIERS
+        }
+        # Active 1s window on the aligned monotonic axis: observed slots, next undecided slot,
+        # and whether it still has to be emitted.
         self._fast_window_start_ns: Optional[int] = None
-        self._fast_tick_slot = 0
-        self._fast_tick_times_ns: list[int] = []
-        self._fast_meminfo_texts: list[str] = []
-        self._fast_next_tick_deadline_s = 0.0
-        self._fast_skipped_ticks = 0
+        self._fast_samples: list[FastSample] = []
+        self._fast_next_slot = 0
+        self._fast_window_open = False
         self._slow_counter_state: dict[str, int] = {}
-
-        runtime_docker_interval_s = 5.0
-        runtime_kube_interval_s = 10.0
-        runtime_cgroup_interval_s = 10.0
-        if self._runtime_module is not None:
-            from kube import CGROUP_PROBE_INTERVAL_S, KUBELET_SUMMARY_INTERVAL_S
-            from runtime import DOCKER_SNAPSHOT_INTERVAL_S
-
-            runtime_docker_interval_s = DOCKER_SNAPSHOT_INTERVAL_S
-            runtime_kube_interval_s = KUBELET_SUMMARY_INTERVAL_S
-            runtime_cgroup_interval_s = CGROUP_PROBE_INTERVAL_S
 
         self._workers = [
             MonotonicWorker("process-fast", PROCESS_SNAPSHOT_INTERVAL_S, self._run_process_snapshot),
             MonotonicWorker("process-pss", PSS_SAMPLE_INTERVAL_S, self._run_optional_pss),
             MonotonicWorker(
-                "runtime-docker", runtime_docker_interval_s, self._run_runtime_docker
+                "runtime-docker", DOCKER_SNAPSHOT_INTERVAL_S, self._run_runtime_docker
             ),
-            MonotonicWorker("runtime-kube", runtime_kube_interval_s, self._run_runtime_kube),
-            MonotonicWorker(
-                "runtime-cgroup", runtime_cgroup_interval_s, self._run_runtime_cgroup
-            ),
+            MonotonicWorker("runtime-kube", KUBELET_SUMMARY_INTERVAL_S, self._run_runtime_kube),
+            MonotonicWorker("runtime-cgroup", CGROUP_PROBE_INTERVAL_S, self._run_runtime_cgroup),
             MonotonicWorker("host-slow", SLOW_COUNTER_INTERVAL_S, self._run_slow_counters),
             MonotonicWorker("status", STATUS_INTERVAL_S, self._run_status),
             MonotonicWorker("heartbeat", HEARTBEAT_INTERVAL_S, self._run_heartbeat),
@@ -364,168 +337,106 @@ class MonitoringCollector:
         signal.signal(signal.SIGTERM, _handle_stop)
         signal.signal(signal.SIGINT, _handle_stop)
 
-    def _configure_runtime_extension(self) -> None:
-        if not self._config.enable_runtime_extension:
-            self._state.runtime_status = RuntimeExtensionStatus.UNSUPPORTED
-            return
-        module, status = try_import_runtime_module()
-        self._runtime_module = module
-        self._state.runtime_status = status
-        if module is None or status != RuntimeExtensionStatus.SUPPORTED:
-            return
-
+    def _build_runtime(
+        self,
+        command_runner: Optional[Callable[..., Any]],
+        cgroup_runner: Optional[Callable[..., Any]],
+    ) -> Optional[RuntimeState]:
+        """Verify the release runtime once; none when the config disabled it or lacks its paths."""
         docker_context = self._config.docker_context.strip()
         kubeconfig_path = self._config.kubeconfig_path.strip()
-        if not docker_context or not kubeconfig_path:
-            self._state.runtime_status = RuntimeExtensionStatus.UNSUPPORTED
-            return
-
-        from kube import CgroupCollectionState, CgroupCollector, KubeCollectionState, KubeCollector
-        from runtime import (
-            ALLOWED_KUBE_CONTEXTS,
-            DockerSnapshotCollector,
-            RuntimeConfig,
-            default_command_runner,
-            verify_local_runtime,
-        )
-
-        runner = self._runtime_command_runner or default_command_runner
-        boot_id = read_boot_id(self._read_boot_text)
-        profiles: list[RuntimeProfileState] = []
-        for kube_context in sorted(ALLOWED_KUBE_CONTEXTS):
-            runtime_config = RuntimeConfig(
-                docker_context=docker_context,
-                kubeconfig_path=kubeconfig_path,
-                kube_context=kube_context,
-                installation_id=self._config.installation_id,
-                boot_id=boot_id,
-            )
-            verification = verify_local_runtime(runtime_config, run=runner)
-            profiles.append(
-                RuntimeProfileState(
-                    kube_context=kube_context,
-                    docker_context=docker_context,
-                    kubeconfig_path=kubeconfig_path,
-                    kube_probes_permitted=bool(verification.get("kubeProbesPermitted")),
-                    kind_nodes=list(verification.get("kindNodes") or []),
-                    verification_gaps=list(verification.get("gaps") or []),
-                    kube_state=KubeCollectionState(),
-                    cgroup_state=CgroupCollectionState(),
-                    kube_collector=KubeCollector(runtime_config, run=runner),
-                    cgroup_collector=CgroupCollector(
-                        runtime_config,
-                        run=runner,
-                        run_stdin=self._runtime_cgroup_runner
-                        or __import__("kube").default_cgroup_stdin_runner,
-                    ),
-                )
-            )
-
-        self._runtime_profiles = profiles
-        self._docker_kube_verified = any(profile.kube_probes_permitted for profile in profiles)
-        primary_config = RuntimeConfig(
+        if not self._config.enable_runtime_extension or not docker_context or not kubeconfig_path:
+            return None
+        run = command_runner or default_command_runner
+        config = RuntimeConfig(
             docker_context=docker_context,
             kubeconfig_path=kubeconfig_path,
-            kube_context=profiles[0].kube_context if profiles else "kind-offscreen-release",
-            installation_id=self._config.installation_id,
-            boot_id=boot_id,
-        )
-        self._docker_collector = DockerSnapshotCollector(primary_config, run=runner)
-
-    def _runtime_config_for(self, profile: RuntimeProfileState) -> Any:
-        from runtime import RuntimeConfig
-
-        return RuntimeConfig(
-            docker_context=profile.docker_context,
-            kubeconfig_path=profile.kubeconfig_path,
-            kube_context=profile.kube_context,
+            kube_context=RELEASE_KUBE_CONTEXT,
             installation_id=self._config.installation_id,
             boot_id=self._state.boot_id,
         )
-
-    def _sync_runtime_profile_collectors(self) -> None:
-        from kube import CgroupCollector, KubeCollector
-        from runtime import default_command_runner
-
-        runner = self._runtime_command_runner or default_command_runner
-        for profile in self._runtime_profiles:
-            runtime_config = self._runtime_config_for(profile)
-            profile.kube_collector = KubeCollector(runtime_config, run=runner)
-            profile.cgroup_collector = CgroupCollector(
-                runtime_config,
-                run=runner,
-                run_stdin=self._runtime_cgroup_runner
-                or __import__("kube").default_cgroup_stdin_runner,
-            )
-        if self._docker_collector is not None and self._runtime_profiles:
-            from runtime import DockerSnapshotCollector
-
-            self._docker_collector = DockerSnapshotCollector(
-                self._runtime_config_for(self._runtime_profiles[0]),
-                run=runner,
-            )
+        verification = verify_local_runtime(config, run=run)
+        return RuntimeState(
+            config=config,
+            kube_probes_permitted=bool(verification["kubeProbesPermitted"]),
+            kind_nodes=list(verification["kindNodes"]),
+            docker=DockerSnapshotCollector(config, run=run),
+            kube=KubeCollector(config, run=run),
+            cgroup=CgroupCollector(
+                config, run=run, run_stdin=cgroup_runner or default_cgroup_stdin_runner
+            ),
+        )
 
     def _append_runtime_records(self, records: list[dict[str, Any]]) -> None:
         for record in records:
             self._append("runtime", record)
 
     def _run_runtime_docker(self) -> None:
-        if self._docker_collector is None or not self._runtime_profiles:
+        runtime = self._runtime
+        if runtime is None:
             return
-        self._docker_kube_verified = any(
-            profile.kube_probes_permitted for profile in self._runtime_profiles
-        )
-        prior: dict[str, str] = {}
-        for profile in self._runtime_profiles:
-            prior.update(profile.prior_container_started_at)
-        records, sequence, _, _ = self._docker_collector.collect_snapshots(
+        records, self._state.sequence, _, _ = runtime.docker.collect_snapshots(
             clock=self._clock,
             collector_session=self._session,
             sequence_start=self._state.sequence,
-            kube_verified=self._docker_kube_verified,
-            prior_container_started_at=prior,
+            kube_verified=runtime.kube_probes_permitted,
+            prior_container_started_at=runtime.prior_container_started_at,
         )
-        self._state.sequence = sequence
-        started_at: dict[str, str] = dict(prior)
         for record in records:
             if record.get("kind") == "docker_snapshot":
                 docker = record.get("docker") or {}
                 container_id = docker.get("containerId")
                 started = docker.get("startedAt")
                 if isinstance(container_id, str) and isinstance(started, str):
-                    started_at[container_id] = started
-        for profile in self._runtime_profiles:
-            profile.prior_container_started_at = dict(started_at)
+                    runtime.prior_container_started_at[container_id] = started
         self._append_runtime_records(records)
 
     def _run_runtime_kube(self) -> None:
-        if not self._runtime_profiles:
+        runtime = self._runtime
+        if runtime is None:
             return
-        now_mono_s = self._mono()
-        for profile in self._runtime_profiles:
-            profile.kube_state.sequence = self._state.sequence
-            records, _ = profile.kube_collector.collect_cycle(
-                clock=self._clock,
-                collector_session=self._session,
-                kind_nodes=profile.kind_nodes,
-                kube_probes_permitted=profile.kube_probes_permitted,
-                state=profile.kube_state,
-                now_mono_s=now_mono_s,
-            )
-            self._state.sequence = profile.kube_state.sequence
-            pod_snapshots = [
-                record["pod"]
-                for record in records
-                if record.get("kind") == "pod_snapshot"
-                and record.get("source") == "runtime.kube.pods"
-                and isinstance(record.get("pod"), dict)
-            ]
-            if pod_snapshots:
-                profile.last_pods = pod_snapshots
-            self._append_runtime_records(records)
+        runtime.kube_state.sequence = self._state.sequence
+        records, _ = runtime.kube.collect_cycle(
+            clock=self._clock,
+            collector_session=self._session,
+            kind_nodes=runtime.kind_nodes,
+            kube_probes_permitted=runtime.kube_probes_permitted,
+            state=runtime.kube_state,
+            now_mono_s=self._mono(),
+        )
+        self._state.sequence = runtime.kube_state.sequence
+        pod_snapshots = [
+            record["pod"]
+            for record in records
+            if record.get("kind") == "pod_snapshot"
+            and record.get("source") == "runtime.kube.pods"
+            and isinstance(record.get("pod"), dict)
+        ]
+        if pod_snapshots:
+            runtime.last_pods = pod_snapshots
+        self._append_runtime_records(records)
+
+    def _append_cgroup_mapping_gap(self, scope_id: str, gap: dict[str, str]) -> None:
+        self._state.sequence += 1
+        self._append(
+            "runtime",
+            {
+                "schemaVersion": SCHEMA_VERSION,
+                "kind": "coverage",
+                "collectorSession": self._session,
+                "source": "runtime.cgroup",
+                "scopeId": scope_id,
+                "observedAt": self._clock.observed_at_utc(),
+                "monotonicNs": str(self._clock.mono_ns()),
+                "sequence": self._state.sequence,
+                "units": {"reason": "plain-text"},
+                "coverage": {"cgroupMappingGap": True, **gap},
+            },
+        )
 
     def _run_runtime_cgroup(self) -> None:
-        if not self._runtime_profiles:
+        runtime = self._runtime
+        if runtime is None:
             return
         self._update_low_memory_suspend()
         if self._runtime_cgroup_suspended:
@@ -551,76 +462,30 @@ class MonitoringCollector:
             return
 
         now_mono_s = self._mono()
-        for profile in self._runtime_profiles:
-            if profile.kube_probes_permitted and not profile.last_pods:
-                cgroup_scope_id = build_scope_id(
-                    self._config.installation_id,
-                    self._state.boot_id,
-                    f"cgroup:{profile.kube_context}",
-                )
-                self._state.sequence += 1
-                self._append_runtime_records(
-                    [
-                        {
-                            "schemaVersion": SCHEMA_VERSION,
-                            "kind": "coverage",
-                            "collectorSession": self._session,
-                            "source": "runtime.cgroup",
-                            "scopeId": cgroup_scope_id,
-                            "observedAt": self._clock.observed_at_utc(),
-                            "monotonicNs": str(self._clock.mono_ns()),
-                            "sequence": self._state.sequence,
-                            "units": {"reason": "plain-text"},
-                            "coverage": {
-                                "cgroupMappingGap": True,
-                                "gapReason": "pod snapshot unavailable",
-                            },
-                        }
-                    ]
-                )
-            container_map, mapping_gaps = map_pod_containers_to_kind_nodes(
-                profile.kind_nodes,
-                profile.last_pods,
-            )
-            cgroup_scope_id = build_scope_id(
-                self._config.installation_id,
-                self._state.boot_id,
-                f"cgroup:{profile.kube_context}",
-            )
-            for gap in mapping_gaps:
-                self._state.sequence += 1
-                self._append_runtime_records(
-                    [
-                        {
-                            "schemaVersion": SCHEMA_VERSION,
-                            "kind": "coverage",
-                            "collectorSession": self._session,
-                            "source": "runtime.cgroup",
-                            "scopeId": cgroup_scope_id,
-                            "observedAt": self._clock.observed_at_utc(),
-                            "monotonicNs": str(self._clock.mono_ns()),
-                            "sequence": self._state.sequence,
-                            "units": {"reason": "plain-text"},
-                            "coverage": {
-                                "cgroupMappingGap": True,
-                                **gap,
-                            },
-                        }
-                    ]
-                )
-
-            profile.cgroup_state.sequence = self._state.sequence
-            records, _ = profile.cgroup_collector.collect_cycle(
-                clock=self._clock,
-                collector_session=self._session,
-                kind_nodes=profile.kind_nodes,
-                container_ids_by_node=container_map,
-                state=profile.cgroup_state,
-                now_mono_s=now_mono_s,
-                kube_probes_permitted=profile.kube_probes_permitted,
-            )
-            self._state.sequence = profile.cgroup_state.sequence
-            self._append_runtime_records(records)
+        scope_id = build_scope_id(
+            self._config.installation_id,
+            self._state.boot_id,
+            f"cgroup:{runtime.config.kube_context}",
+        )
+        if runtime.kube_probes_permitted and not runtime.last_pods:
+            self._append_cgroup_mapping_gap(scope_id, {"gapReason": "pod snapshot unavailable"})
+        container_map, mapping_gaps = map_pod_containers_to_kind_nodes(
+            runtime.kind_nodes, runtime.last_pods
+        )
+        for gap in mapping_gaps:
+            self._append_cgroup_mapping_gap(scope_id, gap)
+        runtime.cgroup_state.sequence = self._state.sequence
+        records, _ = runtime.cgroup.collect_cycle(
+            clock=self._clock,
+            collector_session=self._session,
+            kind_nodes=runtime.kind_nodes,
+            container_ids_by_node=container_map,
+            state=runtime.cgroup_state,
+            now_mono_s=now_mono_s,
+            kube_probes_permitted=runtime.kube_probes_permitted,
+        )
+        self._state.sequence = runtime.cgroup_state.sequence
+        self._append_runtime_records(records)
 
     def _append(self, writer_name: str, record: dict[str, Any]) -> None:
         writers: dict[str, Any] = {
@@ -663,116 +528,115 @@ class MonitoringCollector:
         except StorageLimitedError:
             pass
 
-    def _start_fast_cadence(self) -> None:
-        start_ns = self._clock.mono_ns()
-        start_mono_s = self._mono()
-        self._fast_window_start_ns = start_ns
-        self._fast_tick_slot = 0
-        self._fast_next_tick_deadline_s = start_mono_s + FAST_TICK_S
-        self._minute_bucket_start_ns = (start_ns // ROLLUP_MINUTE_NS) * ROLLUP_MINUTE_NS
-        self._hour_bucket_start_ns = (start_ns // ROLLUP_HOUR_NS) * ROLLUP_HOUR_NS
-        self._host_windows_minute.clear()
-        self._host_windows_hour.clear()
-
-    def _maybe_fast_tick(self, now_mono_s: float) -> None:
-        if self._fast_window_start_ns is None:
-            return
-        if self._fast_tick_slot >= FAST_TICKS_PER_WINDOW:
-            self._flush_fast_window()
-        if now_mono_s < self._fast_next_tick_deadline_s:
-            return
-        window_start = self._fast_window_start_ns
-        scheduled_ns = window_start + self._fast_tick_slot * FAST_TICK_NS
+    def _maybe_fast_tick(self) -> None:
+        """Visit the 200ms slot holding monotonic now; each slot is decided once, read at most once."""
         now_ns = self._clock.mono_ns()
-        missed = now_ns > scheduled_ns + TICK_MISS_GRACE_NS
-        if not missed:
+        window_start = now_ns // FAST_WINDOW_NS * FAST_WINDOW_NS
+        gap: Optional[tuple[int, int]] = None
+        if window_start != self._fast_window_start_ns:
+            # A later window (after any gap): close the active one and start at the current window,
+            # no catch-up. Closing can block on storage, so read the clock again before deciding.
+            previous = self._fast_window_start_ns
+            self._flush_fast_window()
+            now_ns = self._clock.mono_ns()
+            window_start = now_ns // FAST_WINDOW_NS * FAST_WINDOW_NS
+            if previous is not None and window_start > previous + FAST_WINDOW_NS:
+                gap = (previous + FAST_WINDOW_NS, window_start)
+            self._fast_window_start_ns = window_start
+            self._fast_next_slot = 0
+        slot = (now_ns - window_start) // FAST_TICK_NS
+        if slot < self._fast_next_slot:
+            return
+        self._fast_next_slot = slot + 1
+        self._fast_window_open = True
+        scheduled_ns = window_start + slot * FAST_TICK_NS
+        if now_ns <= scheduled_ns + TICK_MISS_GRACE_NS:
             try:
-                self._fast_meminfo_texts.append(self._read_meminfo())
-                self._fast_tick_times_ns.append(now_ns)
+                text = self._read_meminfo()
             except OSError:
-                missed = True
-                self._fast_skipped_ticks += 1
-        else:
-            self._fast_skipped_ticks += 1
-        self._fast_tick_slot += 1
-        self._fast_next_tick_deadline_s += FAST_TICK_S
-        if self._fast_tick_slot >= FAST_TICKS_PER_WINDOW:
+                pass  # unreadable: the slot stays missed
+            else:
+                self._fast_samples.append(
+                    FastSample(scheduled_mono_ns=scheduled_ns, actual_mono_ns=now_ns, values=parse_meminfo(text))
+                )
+        if gap is not None:
+            self._record_fast_gap(*gap)  # written after the read, so it cannot delay it
+        if self._fast_next_slot >= FAST_TICKS_PER_WINDOW:
             self._flush_fast_window()
 
-    def _flush_fast_window(self, *, force_partial: bool = False) -> None:
-        if self._fast_window_start_ns is None:
-            return
-        if not self._fast_tick_times_ns and not force_partial and self._fast_tick_slot == 0:
-            return
-        mem_queue = list(self._fast_meminfo_texts)
+    def _record_fast_gap(self, start_ns: int, end_ns: int) -> None:
+        """One coverage record for whole windows the scheduler never visited; no cause or samples inferred."""
+        self._append(
+            "events",
+            {
+                "schemaVersion": SCHEMA_VERSION,
+                "kind": "coverage",
+                "collectorSession": self._session,
+                "source": "collector.host",
+                "scopeId": self._scope_id,
+                "observedAt": self._clock.observed_at_utc(),
+                "monotonicNs": str(self._clock.mono_ns()),
+                "sequence": self._state.sequence + 1,
+                "units": {"interval": "monotonic-ns", "skippedWindows": "count"},
+                "coverage": {
+                    "fastMemoryGap": True,
+                    "reason": FAST_MEMORY_GAP_REASON,
+                    "missingStartMonotonicNs": str(start_ns),
+                    "missingEndMonotonicNs": str(end_ns),
+                    "skippedWindows": (end_ns - start_ns) // FAST_WINDOW_NS,
+                },
+            },
+        )
 
-        def read_meminfo() -> str:
-            if mem_queue:
-                return mem_queue.pop(0)
-            return ""
-
+    def _flush_fast_window(self) -> None:
+        """Emit the active window once; slots not observed are recorded as missed."""
+        if not self._fast_window_open:
+            return
         jumped, delta = self._clock_jump.observe(
             self._clock.wall_time(), self._clock.mono_ns()
         )
         record = observe_fast_window(
             window_start_mono_ns=self._fast_window_start_ns,
+            observations=self._fast_samples,
             clock=self._clock,
             scope_id=self._scope_id,
             collector_session=self._session,
             sequence=self._state.sequence + 1,
-            read_meminfo=read_meminfo,
-            tick_times_ns=list(self._fast_tick_times_ns),
             clock_jump=(jumped, delta) if jumped else None,
         )
+        self._fast_samples = []
+        self._fast_window_open = False
         self._append("fast-raw", record)
         self._host_peak.observe_window(record)
         self._accumulate_rollups(record)
-        next_start = self._fast_window_start_ns + FAST_WINDOW_NS
-        self._fast_window_start_ns = next_start
-        self._fast_tick_slot = 0
-        self._fast_tick_times_ns.clear()
-        self._fast_meminfo_texts.clear()
-        self._fast_next_tick_deadline_s = (next_start / 1_000_000_000.0) + FAST_TICK_S
 
     def _accumulate_rollups(self, window: dict[str, Any]) -> None:
-        self._host_windows_minute.append(window)
-        self._host_windows_hour.append(window)
-        if len(self._host_windows_minute) >= WINDOWS_PER_MINUTE_ROLLUP:
-            self._flush_minute_rollup()
-        if len(self._host_windows_hour) >= WINDOWS_PER_HOUR_ROLLUP:
-            self._flush_hour_rollup()
+        """Add the window to the bucket holding its start in each tier, closing an earlier bucket first."""
+        window_start = int(window["window"]["startMonotonicNs"])
+        for label, width_ns in ROLLUP_TIERS:
+            bucket_start = window_start // width_ns * width_ns
+            bucket = self._rollup_buckets[label]
+            if bucket is not None and bucket.start_ns != bucket_start:
+                self._flush_rollup(label)
+                bucket = None
+            if bucket is None:
+                bucket = RollupBucket(start_ns=bucket_start, width_ns=width_ns, label=label)
+                self._rollup_buckets[label] = bucket
+            bucket.add(window)
 
-    def _flush_minute_rollup(self, *, force: bool = False) -> None:
-        if not self._host_windows_minute or self._minute_bucket_start_ns is None:
+    def _flush_rollup(self, label: str) -> None:
+        bucket = self._rollup_buckets[label]
+        if bucket is None:
             return
-        record = rollup_minute(
-            list(self._host_windows_minute),
-            bucket_start_mono_ns=self._minute_bucket_start_ns,
+        self._rollup_buckets[label] = None
+        record = bucket.record(
             clock=self._clock,
             scope_id=self._scope_id,
             collector_session=self._session,
             sequence=self._state.sequence + 1,
             peak_tracker=self._host_peak,
         )
-        self._append("fast-minute", record)
-        self._host_windows_minute.clear()
-        self._minute_bucket_start_ns += ROLLUP_MINUTE_NS
-
-    def _flush_hour_rollup(self, *, force: bool = False) -> None:
-        if not self._host_windows_hour or self._hour_bucket_start_ns is None:
-            return
-        record = rollup_hour(
-            list(self._host_windows_hour),
-            bucket_start_mono_ns=self._hour_bucket_start_ns,
-            clock=self._clock,
-            scope_id=self._scope_id,
-            collector_session=self._session,
-            sequence=self._state.sequence + 1,
-            peak_tracker=self._host_peak,
-        )
-        self._append("fast-hour", record)
-        self._host_windows_hour.clear()
-        self._hour_bucket_start_ns += ROLLUP_HOUR_NS
+        self._append(f"fast-{label}", record)
 
     def _run_slow_counters(self) -> None:
         pressure = {kind: self._read_pressure(kind) for kind in PRESSURE_KINDS}
@@ -790,8 +654,8 @@ class MonitoringCollector:
         self._append("fast-raw", record)
 
     def _mem_available_bytes(self) -> Optional[int]:
-        if self._fast_meminfo_texts:
-            return parse_meminfo(self._fast_meminfo_texts[-1]).get("MemAvailable")
+        if self._fast_samples:
+            return self._fast_samples[-1].values.get("MemAvailable")
         return parse_meminfo(self._read_meminfo()).get("MemAvailable")
 
     def _update_low_memory_suspend(self) -> None:
@@ -884,12 +748,16 @@ class MonitoringCollector:
             "collector": {
                 "pid": self._collector_pid,
                 "rssBytes": self._parse_self_rss_bytes(),
-                "runtimeExtension": self._state.runtime_status,
+                "runtimeExtension": (
+                    RUNTIME_EXTENSION_UNSUPPORTED
+                    if self._runtime is None
+                    else RUNTIME_EXTENSION_SUPPORTED
+                ),
                 "heartbeats": self._state.heartbeats,
                 "workerGaps": list(self._state.worker_gaps),
                 "optionalPssSuspended": self._optional_pss_suspended,
                 "runtimeCgroupSuspended": self._runtime_cgroup_suspended,
-                "runtimeProfiles": len(self._runtime_profiles),
+                "runtimeProfiles": 0 if self._runtime is None else 1,
             },
             "storage": {
                 "streams": {
@@ -967,17 +835,10 @@ class MonitoringCollector:
         max_ticks: int = 0,
         idle_sleep_s: float = 0.01,
     ) -> None:
-        self._state.boot_id = read_boot_id(self._read_boot_text)
-        self._scope_id = build_scope_id(
-            self._config.installation_id, self._state.boot_id, "host"
-        )
-        self._sync_runtime_profile_collectors()
-        self._start_fast_cadence()
         ticks = 0
         while not self._stop_requested:
-            now = self._mono()
-            self._maybe_fast_tick(now)
-            self._dispatch_due_workers(now)
+            self._maybe_fast_tick()
+            self._dispatch_due_workers(self._mono())
             ticks += 1
             if max_ticks and ticks >= max_ticks:
                 break
@@ -985,14 +846,9 @@ class MonitoringCollector:
         self.shutdown()
 
     def shutdown(self, *, flush_deadline_s: float = FSYNC_INTERVAL_S) -> None:
-        if self._fast_tick_times_ns or (
-            self._fast_tick_slot > 0 and self._fast_window_start_ns is not None
-        ):
-            self._flush_fast_window(force_partial=True)
-        if self._host_windows_minute:
-            self._flush_minute_rollup(force=True)
-        if self._host_windows_hour:
-            self._flush_hour_rollup(force=True)
+        self._flush_fast_window()
+        for label, _ in ROLLUP_TIERS:
+            self._flush_rollup(label)
         started = self._mono()
         self._store.shutdown()
         elapsed = self._mono() - started
@@ -1012,11 +868,6 @@ class MonitoringCollector:
             self._runtime_writer,
         ):
             writer._collector_session = self._session  # narrow session rollover for tests
-
-
-def _production_clock(read_boot_text: Callable[[], str]) -> InjectableClock:
-    boot_id = read_boot_id(read_boot_text)
-    return InjectableClock(boot_id=boot_id)
 
 
 def build_collector_from_config(
@@ -1045,7 +896,6 @@ def build_collector_from_config(
 
     if fixture:
         read_boot = read_boot_text or (lambda: "boot-fixture")
-        clock = clock or InjectableClock(boot_id=read_boot_id(read_boot))
         proc_fixture = proc or FakeProcRoot()
         meminfo_reader = read_meminfo or (lambda: "")
         status_reader = read_self_status or (lambda: "VmRSS:\t12345 kB\n")
@@ -1056,7 +906,6 @@ def build_collector_from_config(
         read_boot = read_boot_text or (
             lambda: boot_path.read_text(encoding="utf-8", errors="replace")
         )
-        clock = clock or _production_clock(read_boot)
         proc_fixture = proc or LiveProcRoot()
         meminfo_reader = read_meminfo or (
             lambda: meminfo_path.read_text(encoding="utf-8", errors="replace")
@@ -1068,10 +917,13 @@ def build_collector_from_config(
         stat_reader = lambda: stat_path.read_text(encoding="utf-8", errors="replace")
         pressure_reader = read_pressure
 
-    scope_boot = read_boot_id(read_boot)
-    if clock.boot_id == "unknown-boot" and scope_boot != "unknown-boot":
+    # One boot identity for the session: clock, store scope and collector use this reading.
+    boot_id = read_boot_id(read_boot)
+    if clock is None:
+        clock = InjectableClock(boot_id=boot_id)
+    elif clock.boot_id == "unknown-boot" and boot_id != "unknown-boot":
         clock = InjectableClock(
-            boot_id=scope_boot,
+            boot_id=boot_id,
             wall_seconds=clock.wall_seconds,
             monotonic_ns=clock.monotonic_ns,
         )
@@ -1082,13 +934,13 @@ def build_collector_from_config(
         proc=proc_fixture,
         store=RecordStore(
             config.state_root,
-            build_scope_id(config.installation_id, scope_boot, "host"),
+            build_scope_id(config.installation_id, boot_id, "host"),
             clock,
             create_root=True,
         ),
         read_meminfo=meminfo_reader,
         read_self_status=status_reader,
-        read_boot_text=read_boot,
+        read_boot_text=lambda: boot_id,
         read_vmstat=vmstat_reader,
         read_stat=stat_reader,
         read_pressure=pressure_reader,
@@ -1115,10 +967,6 @@ def main(argv: Optional[list[str]] = None) -> int:
         help="Exit after N scheduler ticks (0 = run until signal)",
     )
     args = parser.parse_args(argv)
-
-    install_root = Path(__file__).resolve().parent
-    if str(install_root) not in sys.path:
-        sys.path.insert(0, str(install_root))
 
     try:
         config = CollectorConfig.load_once(args.config)

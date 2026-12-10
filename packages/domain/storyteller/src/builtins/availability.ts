@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
-import { storytellerProfile } from '../db/tables.js';
-import { lockRoot } from '../profiles/queries.js';
+import { storytellerProfile } from '../db/tables/index.js';
+import { lockRoot } from '../db/queries.js';
 import { builtinRootId } from './digest.js';
 import {
   transactionFailure,

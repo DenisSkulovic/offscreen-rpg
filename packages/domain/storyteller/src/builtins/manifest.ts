@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SKILL_NAME_PATTERN } from '../skills/publish.js';
+import { SKILL_NAME_PATTERN } from '../skills/prepare.js';
 import {
   creativeDefaultsSchema,
   PROFILE_LIMITS,

@@ -5,7 +5,8 @@ import type {
   AccountAdministration,
   SetAccountAllowanceResult,
 } from '@offscreen/usage/administration';
-import type { AdminCaller, SessionCheck } from '../src/access.js';
+import type { Db } from '@offscreen/db';
+import type { AdminCaller, SessionCheck } from '../src/authorization.js';
 import { errorCode } from '../src/failures.js';
 import { createAdminOperations } from '../src/operations.js';
 import type { AdminAction, AdminGrant } from '../src/schemas.js';
@@ -64,6 +65,7 @@ function setup({
   auditFails = false,
   write = async (): Promise<SetAccountAllowanceResult> => applied,
   now = () => NOW,
+  reportThrows = false,
 } = {}) {
   const events: string[] = [];
   const audit: AuditRow[][] = [];
@@ -87,7 +89,7 @@ function setup({
         audit.push(rows);
       },
     }),
-  };
+  } as unknown as Db;
   const written: Record<string, unknown>[] = [];
   const accountAdministration: AccountAdministration = {
     async readAccountUsage() {
@@ -102,8 +104,12 @@ function setup({
   };
   const failures: string[] = [];
   const operations = createAdminOperations({
-    reportFailure: (step, error) =>
-      failures.push(`${step} ${errorCode(error)}`),
+    reportFailure: (step, error) => {
+      failures.push(`${step} ${errorCode(error)}`);
+      if (reportThrows) {
+        throw new Error('the log is gone');
+      }
+    },
     db,
     accountAdministration,
     environment: ENVIRONMENT,
@@ -388,6 +394,53 @@ test('Usage answers map to stable refusal codes', async () => {
     code(await thrown.operations.setAllowance(thrown.caller, command)),
     'outcome_unknown',
   );
+});
+
+test('a failure once Usage was called is never answered as "nothing saved"', async () => {
+  // The clock fails only after the write, inside the final grant check.
+  let written = false;
+  const clockFails = setup({
+    now: () => {
+      if (written) {
+        throw new Error('clock gone');
+      }
+      return NOW;
+    },
+    write: async () => {
+      written = true;
+      return applied;
+    },
+  });
+  assert.equal(
+    code(await clockFails.operations.setAllowance(clockFails.caller, command)),
+    'outcome_unknown',
+  );
+  assert.deepEqual(clockFails.failures, ['allowance-write unknown']);
+
+  // A reporter that throws changes no answer, before or after the write.
+  for (const [write, expected] of [
+    [async () => ({ status: 'commitUnknown' }) as const, 'outcome_unknown'],
+    [
+      async () => {
+        throw new Error('socket closed');
+      },
+      'outcome_unknown',
+    ],
+  ] as const) {
+    const { operations, caller } = setup({ reportThrows: true, write });
+    assert.equal(
+      code(await operations.setAllowance(caller, command)),
+      expected,
+    );
+  }
+  const beforeWrite = setup({ reportThrows: true, auditFails: true });
+  assert.equal(
+    code(
+      await beforeWrite.operations.setAllowance(beforeWrite.caller, command),
+    ),
+    'unavailable',
+  );
+  assert.deepEqual(beforeWrite.written, []);
 });
 
 test('four requests run at once, and shutdown waits for them', async () => {

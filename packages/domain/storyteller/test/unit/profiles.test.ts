@@ -6,9 +6,9 @@ import { canonicalDigest, canonicalJson } from '../../src/canonical.js';
 import {
   storytellerProfile,
   storytellerProfileRevision,
-} from '../../src/db/tables.js';
+} from '../../src/db/tables/index.js';
 import { builtinRootId } from '../../src/builtins/digest.js';
-import { contentOf, creativeDefaultsOf } from '../../src/profiles/queries.js';
+import { contentOf, creativeDefaultsOf } from '../../src/profiles/content.js';
 import { DEFAULT_BUILTIN_KEY } from '../../src/profiles/catalogue.js';
 import {
   PROFILE_LIMITS,

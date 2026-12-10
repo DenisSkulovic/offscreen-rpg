@@ -10,6 +10,7 @@ from pathlib import Path
 MONITORING_ROOT = Path(__file__).resolve().parents[1]
 if str(MONITORING_ROOT) not in sys.path:
     sys.path.insert(0, str(MONITORING_ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from host import (  # noqa: E402
     ObservedPeakTracker,
@@ -18,9 +19,8 @@ from host import (  # noqa: E402
     observe_fast_window,
     observe_slow_counters,
     parse_meminfo,
-    rollup_hour,
-    rollup_minute,
 )
+from host_fixtures import observed_slots, rollup_hour, rollup_minute, uniform_slots  # noqa: E402
 from records import (  # noqa: E402
     FAST_TICKS_PER_WINDOW,
     FAST_TICK_NS,
@@ -44,28 +44,22 @@ def _clock_at_mono_ns(mono_ns: int, wall_s: float = 1_764_000_000.0) -> Injectab
     )
 
 
-def _base_window(window_start: int, mem_kib_sequence: list[dict[str, int]], **kwargs: object) -> dict:
+def _window(window_start: int, observations: list, **kwargs: object) -> dict:
     clock = kwargs.pop("clock", _clock_at_mono_ns(window_start + FAST_WINDOW_NS))
-    scope = build_scope_id(INSTALLATION_ID, clock.boot_id, "host")
-    session = new_collector_session()
-    tick_times = [window_start + index * FAST_TICK_NS for index in range(FAST_TICKS_PER_WINDOW)]
-    queue = list(mem_kib_sequence)
-
-    def read_meminfo() -> str:
-        if not queue:
-            return build_meminfo_text({"MemAvailable": mem_kib_sequence[-1]["MemAvailable"]})
-        return build_meminfo_text(queue.pop(0))
-
     return observe_fast_window(
         window_start_mono_ns=window_start,
+        observations=observations,
         clock=clock,
-        scope_id=scope,
-        collector_session=session,
+        scope_id=build_scope_id(INSTALLATION_ID, clock.boot_id, "host"),
+        collector_session=new_collector_session(),
         sequence=1,
-        read_meminfo=read_meminfo,
-        tick_times_ns=tick_times,
         **kwargs,
     )
+
+
+def _base_window(window_start: int, mem_kib_sequence: list[dict[str, int]]) -> dict:
+    """Five observed slots, slot i reading mem_kib_sequence[i]."""
+    return _window(window_start, observed_slots(window_start, dict(enumerate(mem_kib_sequence))))
 
 
 class ParseMeminfoTest(unittest.TestCase):
@@ -92,258 +86,127 @@ class ParseMeminfoTest(unittest.TestCase):
 
 class FastWindowTest(unittest.TestCase):
     def test_five_hundred_ms_pulse_captured_by_two_hundred_ms_samples(self) -> None:
-        start = 0
         baseline = 4_000_000
         pulse = 1_000_000
-        # Ticks at 0,200,400,600,800ms — pulse present at 500ms affects 600ms sample.
-        sequence = [
-            {"MemAvailable": baseline},
-            {"MemAvailable": baseline},
-            {"MemAvailable": baseline},
-            {"MemAvailable": pulse},
-            {"MemAvailable": baseline},
-        ]
-        window = _base_window(start, sequence)
+        # Slots at 0,200,400,600,800ms: a pulse present at 500-700ms affects the 600ms sample.
+        window = _base_window(0, [{"MemAvailable": value} for value in (baseline, baseline, baseline, pulse, baseline)])
         stats = window["metrics"]["MemAvailable"]
         self.assertEqual(stats["min"], pulse * 1024)
         self.assertEqual(stats["max"], baseline * 1024)
         self.assertEqual(window["window"]["observedCount"], FAST_TICKS_PER_WINDOW)
+        self.assertFalse(window["window"]["partial"])
 
     def test_short_intersample_pulse_missed_between_samples(self) -> None:
-        start = 0
-        baseline = 4_000_000
-        # Spike only between 220ms and 280ms — samples at 200ms and 400ms see baseline only.
-        sequence = [
-            {"MemAvailable": baseline},
-            {"MemAvailable": baseline},
-            {"MemAvailable": baseline},
-            {"MemAvailable": baseline},
-            {"MemAvailable": baseline},
-        ]
-        window = _base_window(start, sequence)
+        # Spike only between 220ms and 280ms: the 200ms and 400ms samples see baseline only.
+        window = _base_window(0, [{"MemAvailable": 4_000_000}] * 5)
         stats = window["metrics"]["MemAvailable"]
         self.assertEqual(stats["min"], stats["max"])
-        self.assertEqual(stats["max"], baseline * 1024)
+        self.assertEqual(stats["max"], 4_000_000 * 1024)
 
-    def test_missing_tick_marks_partial_window(self) -> None:
-        start = 0
-        clock = _clock_at_mono_ns(start)
-        scope = build_scope_id(INSTALLATION_ID, clock.boot_id, "host")
-        # Second tick arrives too late — skipped by grace policy.
-        tick_times = [
-            start,
-            start + FAST_TICK_NS + FAST_TICK_NS,  # missed (scheduled +200ms, actual +400ms ok)
-            start + 2 * FAST_TICK_NS + FAST_TICK_NS * 2,  # too late for tick 2
-            start + 3 * FAST_TICK_NS,
-            start + 4 * FAST_TICK_NS,
-        ]
-        calls = {"n": 0}
-
-        def read_meminfo() -> str:
-            calls["n"] += 1
-            return build_meminfo_text({"MemAvailable": 1_000_000})
-
-        window = observe_fast_window(
-            window_start_mono_ns=start,
-            clock=clock,
-            scope_id=scope,
-            collector_session=new_collector_session(),
-            sequence=2,
-            read_meminfo=read_meminfo,
-            tick_times_ns=tick_times,
+    def test_unobserved_slots_are_missed_and_later_slots_keep_their_values(self) -> None:
+        start = 7 * FAST_WINDOW_NS
+        observations = observed_slots(start, {0: {"MemAvailable": 100}, 2: {"MemAvailable": 300}, 4: {"MemAvailable": 500}}, offset_ns=5)
+        window = _window(start, observations)
+        samples = window["samples"]
+        self.assertEqual([sample["missed"] for sample in samples], [False, True, False, True, False])
+        self.assertEqual(
+            [sample["values"]["MemAvailable"] if sample["values"] else None for sample in samples],
+            [100 * 1024, None, 300 * 1024, None, 500 * 1024],
         )
+        self.assertEqual([int(sample["scheduledMonotonicNs"]) for sample in samples], [start + i * FAST_TICK_NS for i in range(5)])
+        self.assertEqual(samples[4]["actualMonotonicNs"], str(start + 4 * FAST_TICK_NS + 5))
+        self.assertEqual(window["window"]["observedCount"], 3)
         self.assertTrue(window["window"]["partial"])
-        self.assertLess(window["window"]["observedCount"], FAST_TICKS_PER_WINDOW)
         self.assertEqual(window["window"]["partialReason"], "missed_ticks")
+        self.assertEqual(window["window"]["endMonotonicNs"], str(start + 4 * FAST_TICK_NS + 5))
 
     def test_max_intersample_gap_recorded(self) -> None:
-        start = 10_000_000
-        tick_times = [
-            start,
-            start + FAST_TICK_NS,
-            start + 3 * FAST_TICK_NS,  # gap skips one scheduled tick
-            start + 4 * FAST_TICK_NS,
-            start + 5 * FAST_TICK_NS,
-        ]
-        window = _base_window(
-            start,
-            [{"MemAvailable": 100}] * 5,
-            clock=_clock_at_mono_ns(start + FAST_WINDOW_NS),
-        )
-        window = observe_fast_window(
-            window_start_mono_ns=start,
-            clock=_clock_at_mono_ns(start + FAST_WINDOW_NS),
-            scope_id=build_scope_id(INSTALLATION_ID, "boot", "host"),
-            collector_session=new_collector_session(),
-            sequence=3,
-            read_meminfo=lambda: build_meminfo_text({"MemAvailable": 100}),
-            tick_times_ns=tick_times,
-        )
-        gap = int(window["window"]["maxIntersampleGapNs"])
-        self.assertGreaterEqual(gap, FAST_TICK_NS)
+        window = _window(0, uniform_slots(0, 100, slots=(0, 1, 3, 4)))
+        self.assertEqual(int(window["window"]["maxIntersampleGapNs"]), 2 * FAST_TICK_NS)
+
+    def test_window_without_observations_is_fully_missed(self) -> None:
+        window = _window(0, [])
+        self.assertEqual(window["window"]["observedCount"], 0)
+        self.assertTrue(all(sample["missed"] for sample in window["samples"]))
+        self.assertEqual(window["metrics"]["MemAvailable"]["count"], 0)
+        encode_record(window)
 
     def test_wall_clock_jump_metadata_on_window(self) -> None:
-        start = 0
         wall = 1_000.0
-        mono = start
-        clock = InjectableClock(
-            boot_id="boot-jump",
-            wall_seconds=lambda: wall,
-            monotonic_ns=lambda: mono,
-        )
+        clock = InjectableClock(boot_id="boot-jump", wall_seconds=lambda: wall, monotonic_ns=lambda: 0)
         detector = ClockJumpDetector()
-        jumped, delta = detector.observe(wall, mono)
+        detector.observe(wall, 0)
         wall = 1_020.0  # 20s jump with mono unchanged
-        jumped, delta = detector.observe(wall, mono)
+        jumped, delta = detector.observe(wall, 0)
         self.assertTrue(jumped)
-
-        window = observe_fast_window(
-            window_start_mono_ns=start,
-            clock=clock,
-            scope_id=build_scope_id(INSTALLATION_ID, clock.boot_id, "host"),
-            collector_session=new_collector_session(),
-            sequence=4,
-            read_meminfo=lambda: build_meminfo_text({"MemAvailable": 100}),
-            tick_times_ns=[start + index * FAST_TICK_NS for index in range(5)],
-            clock_jump=(jumped, delta),
-        )
+        window = _window(0, uniform_slots(0, 100), clock=clock, clock_jump=(jumped, delta))
         self.assertTrue(window.get("clockJump", {}).get("detected"))
         encode_record(window)
 
 
 class RollupTest(unittest.TestCase):
-    def _make_windows(
-        self,
-        start: int,
-        count: int,
-        available_kib: list[int],
-    ) -> list[dict]:
-        windows: list[dict] = []
-        for index in range(count):
-            window_start = start + index * FAST_WINDOW_NS
-            clock = _clock_at_mono_ns(window_start + FAST_WINDOW_NS)
-            value = available_kib[index % len(available_kib)]
-            window = _base_window(window_start, [{"MemAvailable": value}] * 5)
-            windows.append(window)
-        return windows
+    def _make_windows(self, start: int, count: int, available_kib: list[int]) -> list[dict]:
+        return [
+            _base_window(start + index * FAST_WINDOW_NS, [{"MemAvailable": available_kib[index % len(available_kib)]}] * 5)
+            for index in range(count)
+        ]
 
     def test_minute_rollup_uses_sum_count_not_mean_of_means(self) -> None:
-        start = 0
-        # One window with only 2 samples and one with 5 — unweighted mean-of-means must differ.
-        scope_one = build_scope_id(INSTALLATION_ID, "boot-sparse", "host")
-        sparse = observe_fast_window(
-            window_start_mono_ns=start,
-            clock=_clock_at_mono_ns(start + FAST_WINDOW_NS),
-            scope_id=scope_one,
-            collector_session=new_collector_session(),
-            sequence=0,
-            read_meminfo=lambda: build_meminfo_text({"MemAvailable": 1000}),
-            tick_times_ns=[
-                start,
-                start + FAST_TICK_NS,
-                start + 10 * FAST_TICK_NS,
-                start + 11 * FAST_TICK_NS,
-                start + 12 * FAST_TICK_NS,
-            ],
-        )
+        # One window with only 2 samples and one with 5: an unweighted mean of means must differ.
+        sparse = _window(0, uniform_slots(0, 1000, slots=(0, 1)))
         dense = _base_window(FAST_WINDOW_NS, [{"MemAvailable": 2000}] * 5)
-        windows = [sparse, dense]
-        clock = _clock_at_mono_ns(start + 60 * FAST_WINDOW_NS)
-        scope = build_scope_id(INSTALLATION_ID, clock.boot_id, "host")
-        tracker = ObservedPeakTracker()
+        clock = _clock_at_mono_ns(60 * FAST_WINDOW_NS)
         rollup = rollup_minute(
-            windows,
-            bucket_start_mono_ns=start,
+            [sparse, dense],
+            bucket_start_mono_ns=0,
             clock=clock,
-            scope_id=scope,
+            scope_id=build_scope_id(INSTALLATION_ID, clock.boot_id, "host"),
             collector_session=new_collector_session(),
             sequence=10,
-            peak_tracker=tracker,
         )
         stats = rollup["metrics"]["MemAvailable"]
         expected_sum = sparse["metrics"]["MemAvailable"]["sum"] + dense["metrics"]["MemAvailable"]["sum"]
         expected_count = sparse["metrics"]["MemAvailable"]["count"] + dense["metrics"]["MemAvailable"]["count"]
         self.assertEqual(stats["sum"], expected_sum)
         self.assertEqual(stats["count"], expected_count)
-        mean_of_means = (
-            sparse["metrics"]["MemAvailable"]["mean"] + dense["metrics"]["MemAvailable"]["mean"]
-        ) / 2
+        mean_of_means = (sparse["metrics"]["MemAvailable"]["mean"] + dense["metrics"]["MemAvailable"]["mean"]) / 2
         self.assertNotAlmostEqual(stats["mean"], mean_of_means)
         self.assertAlmostEqual(stats["mean"], expected_sum / expected_count)
         self.assertEqual(rollup["rollup"]["observedWindows"], 2)
         self.assertTrue(rollup["rollup"]["partial"])
         encode_record(rollup)
 
-    def test_hour_rollup_preserves_extrema(self) -> None:
-        start = 0
-        pattern = [100, 500, 100, 50]
-        windows = self._make_windows(start, 120, pattern)
-        clock = _clock_at_mono_ns(start + 3600 * FAST_WINDOW_NS)
+    def test_hour_rollup_preserves_extrema_and_reports_observed_peaks(self) -> None:
+        windows = self._make_windows(0, 120, [100, 500, 100, 50])
+        clock = _clock_at_mono_ns(3600 * FAST_WINDOW_NS)
         scope = build_scope_id(INSTALLATION_ID, clock.boot_id, "host")
         tracker = ObservedPeakTracker()
         for window in windows:
             tracker.observe_window(window)
-        minute = rollup_minute(
-            windows[:60],
-            bucket_start_mono_ns=start,
-            clock=clock,
-            scope_id=scope,
-            collector_session=new_collector_session(),
-            sequence=11,
-            peak_tracker=tracker,
-        )
-        hour = rollup_hour(
-            windows,
-            bucket_start_mono_ns=start,
-            clock=clock,
-            scope_id=scope,
-            collector_session=new_collector_session(),
-            sequence=12,
-            peak_tracker=tracker,
-        )
+        common = {"clock": clock, "scope_id": scope, "collector_session": new_collector_session(), "peak_tracker": tracker}
+        minute = rollup_minute(windows[:60], bucket_start_mono_ns=0, sequence=11, **common)
+        hour = rollup_hour(windows, bucket_start_mono_ns=0, sequence=12, **common)
         self.assertEqual(minute["metrics"]["MemAvailable"]["max"], 500 * 1024)
         self.assertEqual(hour["metrics"]["MemAvailable"]["max"], 500 * 1024)
         self.assertEqual(hour["metrics"]["MemAvailable"]["min"], 50 * 1024)
-        self.assertIn("observed", hour["peaks"])
         self.assertEqual(hour["peaks"]["observed"]["MemAvailable"], 500 * 1024)
+        self.assertEqual(hour["peaks"]["lifetime"], {})
 
     def test_unequal_sample_counts_preserve_partial_and_coverage(self) -> None:
-        start = 0
-        full = _base_window(start, [{"MemAvailable": 100}] * 5)
-        partial_start = FAST_WINDOW_NS
-        clock = _clock_at_mono_ns(partial_start)
-        scope = build_scope_id(INSTALLATION_ID, clock.boot_id, "host")
-        late_ticks = [
-            partial_start,
-            partial_start + FAST_TICK_NS * 3,
-            partial_start + FAST_TICK_NS * 4,
-            partial_start + FAST_TICK_NS * 5,
-            partial_start + FAST_TICK_NS * 6,
-        ]
-        partial = observe_fast_window(
-            window_start_mono_ns=partial_start,
-            clock=clock,
-            scope_id=scope,
-            collector_session=new_collector_session(),
-            sequence=5,
-            read_meminfo=lambda: build_meminfo_text({"MemAvailable": 100}),
-            tick_times_ns=late_ticks,
-        )
-        windows = [full, partial]
+        full = _base_window(0, [{"MemAvailable": 100}] * 5)
+        partial = _window(FAST_WINDOW_NS, uniform_slots(FAST_WINDOW_NS, 100, slots=(0, 3, 4)))
+        clock = _clock_at_mono_ns(60 * FAST_WINDOW_NS)
         rollup = rollup_minute(
-            windows,
+            [full, partial],
             bucket_start_mono_ns=0,
-            clock=_clock_at_mono_ns(60 * FAST_WINDOW_NS),
-            scope_id=scope,
+            clock=clock,
+            scope_id=build_scope_id(INSTALLATION_ID, clock.boot_id, "host"),
             collector_session=new_collector_session(),
             sequence=13,
         )
         self.assertTrue(rollup["rollup"]["partial"])
         self.assertLess(rollup["rollup"]["coverage"], 1.0)
-        self.assertEqual(
-            rollup["metrics"]["MemAvailable"]["count"],
-            full["metrics"]["MemAvailable"]["count"] + partial["metrics"]["MemAvailable"]["count"],
-        )
+        self.assertEqual(rollup["metrics"]["MemAvailable"]["count"], 5 + 3)
 
 
 class SlowCountersTest(unittest.TestCase):

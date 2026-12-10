@@ -1,4 +1,5 @@
 import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
+import { z } from 'zod';
 import {
   adminGrantsSchema,
   environmentSchema,
@@ -12,19 +13,31 @@ import {
  */
 
 const MAX_PROFILE_BYTES = 64 * 1024;
-const KEYS = [
-  'ADMIN_PROJECT',
-  'ADMIN_USER_ID',
-  'ADMIN_DESIGNATION_ID',
-  'ADMIN_EXPIRES_AT',
-  'ADMIN_DATABASE_URL',
-];
-const ADMIN_DATABASE_URL =
-  /^postgresql:\/\/game_admin_allowance:[A-Za-z0-9_-]{43}@127\.0\.0\.1:([1-9][0-9]{3,4})\/game$/;
 
 /* The same rules as infra/development/config.mjs, which reads this file for the launcher. */
-const DESIGNATION_ID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const profileSchema = z.strictObject({
+  ADMIN_PROJECT: environmentSchema,
+  ADMIN_USER_ID: userIdSchema,
+  // The launcher refuses the nil and max UUIDs, which `z.uuid()` accepts.
+  ADMIN_DESIGNATION_ID: z
+    .string()
+    .regex(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    ),
+  ADMIN_EXPIRES_AT: z.iso.datetime(),
+  ADMIN_DATABASE_URL: z.string(),
+});
+
+const OTHER_CHECKOUT = 'belongs to another checkout';
+const OTHER_DATABASE = 'the admin database URL does not match this checkout';
+/** Fixed text for each field; a refusal never shows a file value. */
+const PROBLEMS = new Map([
+  ['ADMIN_PROJECT', OTHER_CHECKOUT],
+  ['ADMIN_USER_ID', 'bad user ID'],
+  ['ADMIN_DESIGNATION_ID', 'bad designation ID'],
+  ['ADMIN_EXPIRES_AT', 'bad expiry time'],
+  ['ADMIN_DATABASE_URL', OTHER_DATABASE],
+]);
 
 /** What the running API already knows; the file must agree with all of it. */
 export type ExpectedLocalAdmin = Readonly<{
@@ -34,7 +47,7 @@ export type ExpectedLocalAdmin = Readonly<{
   runtimeDatabaseUrl: string;
 }>;
 
-export type LocalAdminProfile = Readonly<{
+type LocalAdminProfile = Readonly<{
   environment: string;
   userId: string;
   designationId: string;
@@ -48,6 +61,7 @@ function refuse(problem: string): never {
   throw new Error(`Local admin profile: ${problem}`);
 }
 
+/** Literal `KEY=value` lines, each key once; no quoting, expansion or comments. */
 function parseLines(text: string): Map<string, string> {
   if (Buffer.byteLength(text, 'utf8') > MAX_PROFILE_BYTES) {
     refuse('too large');
@@ -67,67 +81,82 @@ function parseLines(text: string): Map<string, string> {
     }
     values.set(key, value);
   }
-  if (values.size !== KEYS.length || !KEYS.every((key) => values.has(key))) {
-    refuse('must contain exactly the expected keys');
-  }
   return values;
 }
 
-/** The port of the ordinary database: this checkout's loopback one, as `game_runtime`. */
-function runtimeDatabasePort(databaseUrl: string): string {
-  const url = URL.canParse(databaseUrl) ? new URL(databaseUrl) : undefined;
-  if (
-    !url ||
-    !['postgres:', 'postgresql:'].includes(url.protocol) ||
-    url.username !== 'game_runtime' ||
-    url.hostname !== '127.0.0.1' ||
-    url.pathname !== '/game' ||
-    // Query parameters can redirect the driver to another server.
-    url.search !== '' ||
-    url.hash !== ''
-  ) {
+/** Exactly the five keys, each well formed. */
+function checkFields(values: Map<string, string>) {
+  const profile = profileSchema.safeParse(Object.fromEntries(values));
+  if (profile.success) {
+    return profile.data;
+  }
+  // An extra or missing key has no value of its own to blame.
+  const key = String(profile.error.issues[0]?.path[0]);
+  return refuse(
+    (values.has(key) && PROBLEMS.get(key)) ||
+      'must contain exactly the expected keys',
+  );
+}
+
+/**
+ * The port of a URL to this checkout's loopback `game` database as `username`, or
+ * undefined. Query parameters and fragments are refused: they can redirect the driver.
+ */
+function localGamePort(value: string, username: string) {
+  const url = URL.parse(value);
+  const matches =
+    url !== null &&
+    ['postgres:', 'postgresql:'].includes(url.protocol) &&
+    url.username === username &&
+    url.hostname === '127.0.0.1' &&
+    url.port !== '' &&
+    url.pathname === '/game' &&
+    url.search === '' &&
+    url.hash === '';
+  return matches ? url.port : undefined;
+}
+
+/** The Admin login's URL exactly as setup writes it, on the ordinary login's port. */
+function checkAdminDatabaseUrl(value: string, runtimeDatabaseUrl: string) {
+  const runtimePort = localGamePort(runtimeDatabaseUrl, 'game_runtime');
+  if (runtimePort === undefined) {
     refuse('the API database is not the local game database as game_runtime');
   }
-  return url.port;
+  const url = URL.parse(value);
+  if (
+    localGamePort(value, 'game_admin_allowance') !== runtimePort ||
+    url?.protocol !== 'postgresql:' ||
+    // Setup writes a 43-character base64url password and nothing that needs escaping.
+    !/^[A-Za-z0-9_-]{43}$/.test(url.password) ||
+    url.href !== value
+  ) {
+    refuse(OTHER_DATABASE);
+  }
 }
 
 export function parseLocalAdminProfile(
   text: string,
   expected: ExpectedLocalAdmin,
 ): LocalAdminProfile {
-  const values = parseLines(text);
-  const value = (key: string) => values.get(key) as string;
-
-  const environment = value('ADMIN_PROJECT');
+  const {
+    ADMIN_PROJECT: environment,
+    ADMIN_USER_ID: userId,
+    ADMIN_DESIGNATION_ID: designationId,
+    ADMIN_EXPIRES_AT: expiresAt,
+    ADMIN_DATABASE_URL: databaseUrl,
+  } = checkFields(parseLines(text));
   if (
-    !environmentSchema.safeParse(environment).success ||
     environment !== expected.environment ||
     environment !== expected.cookiePrefix
   ) {
-    refuse('belongs to another checkout');
+    refuse(OTHER_CHECKOUT);
   }
-  const userId = value('ADMIN_USER_ID');
-  if (!userIdSchema.safeParse(userId).success) {
-    refuse('bad user ID');
-  }
-  const designationId = value('ADMIN_DESIGNATION_ID');
-  if (!DESIGNATION_ID.test(designationId)) {
-    refuse('bad designation ID');
-  }
-  const databaseUrl = value('ADMIN_DATABASE_URL');
-  const port = ADMIN_DATABASE_URL.exec(databaseUrl)?.[1];
-  if (
-    port === undefined ||
-    port !== runtimeDatabasePort(expected.runtimeDatabaseUrl)
-  ) {
-    refuse('the admin database URL does not match this checkout');
-  }
+  checkAdminDatabaseUrl(databaseUrl, expected.runtimeDatabaseUrl);
 
-  const expiresAt = value('ADMIN_EXPIRES_AT');
   const grant = (
     action: AdminGrant['action'],
     resourceUserId: string | null,
-  ) => ({
+  ): AdminGrant => ({
     designationId,
     actorUserId: userId,
     action,
@@ -142,9 +171,9 @@ export function parseLocalAdminProfile(
     grant('account.usage.read', userId),
     grant('account.allowance.set', userId),
   ]);
-  // Every other field is already checked, so only the expiry can fail here.
+  // Every field is already checked; this only keeps Zod's text out of the error.
   if (!grants.success) {
-    refuse('bad expiry time');
+    refuse('bad grants');
   }
 
   return Object.freeze({

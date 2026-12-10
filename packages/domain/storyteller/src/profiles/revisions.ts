@@ -1,15 +1,13 @@
 import type { Db } from '@offscreen/db';
-import { canEdit } from '../sharing.js';
+import { canEdit } from './sharing.js';
 import { mutateExisting, parseScope } from './mutation.js';
 import {
   appendRevision,
-  contentOf,
   exactRevision,
   headRevision,
-  matchesHead,
   skillIdsOf,
-  skillSetRefusal,
-} from './queries.js';
+} from '../db/queries.js';
+import { contentOf, matchesHead, skillSetRefusal } from './content.js';
 import type { MutationResult } from './results.js';
 import {
   normalizeContent,

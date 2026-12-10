@@ -1,10 +1,10 @@
 import type { Db } from '@offscreen/db';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { storytellerProfile } from '../db/tables.js';
-import { canChangeVisibility, canManage } from '../sharing.js';
+import { storytellerProfile } from '../db/tables/index.js';
+import { canChangeVisibility, canManage } from './sharing.js';
 import { mutateExisting, parseScope } from './mutation.js';
-import { headRevision } from './queries.js';
+import { headRevision } from '../db/queries.js';
 import type { MutationResult } from './results.js';
 import { requestDigest, uuidSchema } from './schemas.js';
 
