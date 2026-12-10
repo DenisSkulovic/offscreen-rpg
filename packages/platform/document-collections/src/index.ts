@@ -1,5 +1,6 @@
-// Public root. Trusted composition operations (adoption, managed publication, provider)
-// are added by later WVW-01 tasks.
+// Public root: collection management, exact reads and edits, managed publication, adoption,
+// the read-only Mastra filesystem view, grep and ranked search. Table declarations are on the
+// `./db` subpath for migrations and foreign keys only.
 export { createCollection } from './collections/create-collection.js';
 export { listCollections } from './collections/list-collections.js';
 export type {
@@ -23,7 +24,7 @@ export {
 export type { DocumentSummary, EditionRef } from './editions/read.js';
 export { previewDocument, previewDocuments } from './editions/preview.js';
 export { decodePathCursor, encodePathCursor } from './editions/path-cursor.js';
-export { MAX_WINDOW_UNITS, windowUtf16 } from './editions/range.js';
+export { windowUtf16 } from './editions/range.js';
 export {
   listDocumentsAt,
   readDocumentAt,
@@ -47,8 +48,8 @@ export type {
 export { editionFilesystem } from './adapters/mastra-filesystem/edition-filesystem.js';
 export type { EditionFilesystemOptions } from './adapters/mastra-filesystem/edition-filesystem.js';
 export { grepEdition } from './search/grep.js';
-export type { GrepEditionOptions, GrepEditionResult } from './search/grep.js';
-export { extractLines } from './search/lines.js';
+export type { GrepEditionOptions } from './search/grep.js';
+export type { GrepEditionResult } from './search/grep-scan.js';
 export type {
   ExtractedLines,
   GrepLineMatch,

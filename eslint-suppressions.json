@@ -834,14 +834,11 @@
     }
   },
   "packages/domain/story-play/src/writing/retrieval/search.ts": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/domain/story-play/src/writing/steps/authorize.ts": {
@@ -1045,23 +1042,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "packages/platform/document-collections/src/adapters/mastra-filesystem/grep.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 4
-    },
-    "max-params": {
-      "count": 5
     }
   },
   "packages/platform/document-collections/src/adoption/eligibility.ts": {

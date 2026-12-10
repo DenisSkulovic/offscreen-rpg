@@ -3,7 +3,8 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { boundedMatch } from '../../src/search/bounded-match.js';
-import { scanPages, type CandidateRow } from '../../src/search/grep.js';
+import { scanPages } from '../../src/search/grep-scan.js';
+import type { CandidateRow } from '../../src/search/grep-pages.js';
 
 const soon = (ms: number): number => performance.now() + ms;
 

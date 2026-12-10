@@ -140,16 +140,17 @@ async function withRoles(
   const roleOf = new Map(
     roles.map((r) => [`${r.documentId}/${r.versionId}`, r.role]),
   );
+  const roleAt = ({ documentId, after }: EditionChange) =>
+    after === null
+      ? null
+      : (roleOf.get(`${documentId}/${after.versionId}`) ?? null);
   return changes.map((c) => ({
     documentId: c.documentId,
     beforeVersionId: c.before?.versionId ?? null,
     beforePath: c.before?.path ?? null,
     afterVersionId: c.after?.versionId ?? null,
     afterPath: c.after?.path ?? null,
-    role:
-      c.after === null
-        ? null
-        : (roleOf.get(`${c.documentId}/${c.after.versionId}`) ?? null),
+    role: roleAt(c),
   }));
 }
 

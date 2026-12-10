@@ -35,16 +35,7 @@ export async function readEditionChanges(
 ): Promise<
   { readonly kind: 'ok'; readonly changes: EditionChange[] } | NotAvailable
 > {
-  const editions = await tx
-    .select({ edition: collectionEdition.edition })
-    .from(collectionEdition)
-    .where(
-      and(
-        eq(collectionEdition.collectionId, ref.collectionId),
-        inArray(collectionEdition.edition, [ref.edition - 1, ref.edition]),
-      ),
-    );
-  if (ref.edition < 1 || editions.length !== 2) {
+  if (!(await withPredecessor(tx, ref))) {
     return NOT_AVAILABLE;
   }
 
@@ -91,14 +82,31 @@ export async function readEditionChanges(
     kind: 'ok',
     changes: rows.map((row) => ({
       documentId: row.documentId,
-      before:
-        row.beforeVersionId === null || row.beforePath === null
-          ? null
-          : { versionId: row.beforeVersionId, path: row.beforePath },
-      after:
-        row.afterVersionId === null || row.afterPath === null
-          ? null
-          : { versionId: row.afterVersionId, path: row.afterPath },
+      before: versionAt(row.beforeVersionId, row.beforePath),
+      after: versionAt(row.afterVersionId, row.afterPath),
     })),
   };
 }
+
+/** Whether the edition and the one before it both exist in that collection. */
+async function withPredecessor(tx: Tx, ref: EditionRef): Promise<boolean> {
+  if (ref.edition < 1) {
+    return false;
+  }
+  const editions = await tx
+    .select({ edition: collectionEdition.edition })
+    .from(collectionEdition)
+    .where(
+      and(
+        eq(collectionEdition.collectionId, ref.collectionId),
+        inArray(collectionEdition.edition, [ref.edition - 1, ref.edition]),
+      ),
+    );
+  return editions.length === 2;
+}
+
+const versionAt = (
+  versionId: string | null,
+  path: string | null,
+): VersionAt | null =>
+  versionId === null || path === null ? null : { versionId, path };

@@ -4,20 +4,21 @@ import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { Tx } from '@offscreen/db';
+import { GrepMaskError, grepEdition } from '../../src/search/grep.js';
 import {
-  GrepMaskError,
+  scanPages,
+  type BodyMatcher,
+  type ScanOptions,
+} from '../../src/search/grep-scan.js';
+import {
   buildCandidateWhere,
   buildOnDemandPageQuery,
   buildPageQuery,
   decodeBatches,
-  grepEdition,
-  isPgNarrowable,
-  scanPages,
-  type BodyMatcher,
   type CandidateRow,
   type PageFetcher,
-  type ScanOptions,
-} from '../../src/search/grep.js';
+} from '../../src/search/grep-pages.js';
+import { isPgNarrowable } from '../../src/search/dialect.js';
 import { extractLines } from '../../src/search/lines.js';
 import { normalizeMaskedIds } from '../../src/search/mask.js';
 
@@ -199,13 +200,12 @@ test('the same call yields the same prefix whatever the page size or page byte b
 
 test('page statement: keyset order, window byte cap, first row always kept', () => {
   const q = new PgDialect().sqlToQuery(
-    buildPageQuery(
-      drizzle.mock() as unknown as Tx,
-      undefined,
-      { path: 'a', documentId: '00000000-0000-4000-8000-000000000009' },
-      500,
-      1234,
-    ).getSQL(),
+    buildPageQuery(drizzle.mock() as unknown as Tx, {
+      where: undefined,
+      after: { path: 'a', documentId: '00000000-0000-4000-8000-000000000009' },
+      size: 500,
+      maxBytes: 1234,
+    }).getSQL(),
   );
   assert.match(
     q.sql,
@@ -326,13 +326,12 @@ function snapshotTx(
 
 test('on-demand page query: sizes from collection_content, no text and no collection_search_*', () => {
   const q = new PgDialect().sqlToQuery(
-    buildOnDemandPageQuery(
-      drizzle.mock() as unknown as Tx,
-      undefined,
-      undefined,
-      500,
-      1234,
-    ).getSQL(),
+    buildOnDemandPageQuery(drizzle.mock() as unknown as Tx, {
+      where: undefined,
+      after: undefined,
+      size: 500,
+      maxBytes: 1234,
+    }).getSQL(),
   );
   assert.match(q.sql, /"collection_content"\."byte_length"/);
   assert.match(
@@ -377,7 +376,7 @@ test('grepEdition: an on-demand edition is never narrowed and never reads collec
     snapshotTx('repeatable read', false),
     ref,
     { pattern: '^foo', path: '', caseSensitive: false, ...bound() },
-    (_tx, where, pageSource) => {
+    (_tx, { where, source: pageSource }) => {
       seen = new PgDialect().sqlToQuery(where as never);
       source = pageSource;
       return stubFetcher([]).fetch;
@@ -410,7 +409,7 @@ test('grepEdition: over-long pattern is unsupported; masked ids and scope reach 
       maskedDocumentIds: new Set([MID]),
       ...bound(),
     },
-    (_tx, where) => {
+    (_tx, { where }) => {
       seen = new PgDialect().sqlToQuery(where as never).sql;
       return stubFetcher([row('dir/x', 'a-b')]).fetch;
     },
@@ -465,7 +464,7 @@ test('grepEdition: a narrowable pattern is passed to PostgreSQL with the (?n) so
     snapshotTx(),
     ref,
     { pattern: '^foo', path: '', caseSensitive: false, ...bound() },
-    (_tx, where) => {
+    (_tx, { where }) => {
       seen = new PgDialect().sqlToQuery(where as never);
       return stubFetcher([]).fetch;
     },
