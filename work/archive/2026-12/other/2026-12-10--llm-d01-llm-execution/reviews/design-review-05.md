@@ -5,7 +5,7 @@
 - **DEFENDED:** complete generation (text/object/array/choice), the shared logical owner loop (deadline, attempt/physical caps, validation, regeneration, sticky stop, owner vs observer) and the isolated native harness.
 - **REVISE AND RE-DEFEND (focused):** the §6 streaming resource admission, under one new High, **LLM-PF-H01**.
 
-Streaming direction, the single-projection discipline and the preview cutoff are defended. Zero Critical findings. C01/H01/H02 and LLM-IR-H02 remain held. Owner ratification is separate. Part of the [Wave III portfolio review 01](../../../reviews/foundation-wave-iii/portfolio-review-01.md), which owns the full evidence list.
+Streaming direction, the single-projection discipline and the preview cutoff are defended. Zero Critical findings. C01/H01/H02 and LLM-IR-H02 remain held. Owner ratification is separate. Part of the [Wave III portfolio review 01](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/reviews/foundation-wave-iii/portfolio-review-01.md), which owns the full evidence list.
 
 ## Identity
 
@@ -35,7 +35,7 @@ That loop is a justified exception, and passes 03/04 reasoning is confirmed. No 
 
 ## Finding LLM-PF-H01 (HIGH, streaming resource admission only)
 
-The full evidence, arithmetic, required correction and closure are in [portfolio review 01 §5](../../../reviews/foundation-wave-iii/portfolio-review-01.md#5-findings). In summary:
+The full evidence, arithmetic, required correction and closure are in [portfolio review 01 §5](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/reviews/foundation-wave-iii/portfolio-review-01.md#5-findings). In summary:
 
 - **(1) The native mechanism already exists.** The installed SDK exports `experimental_streamTextLowMemory`. In `dist/index.js` 7064–7096 it uses a single reader with `highWaterMark: 0`, no tee, and a `cancel` that reaches the reader. Its `StreamTextSingleConsumerResult` type (d.ts 3533) exposes one projection and no getters. This removes the replay-branch retention premise that §6 accounts for.
 - **(2) The charge cannot admit realistic streams.** The §6 charge `R` grows with N·T. A 1,024-code-unit answer streamed as about 256 token deltas charges 549.6 MiB, against a 128 MiB cap. 4,096/1,024 charges 8.3 GiB. Real chat or narrative streams can never be admitted, so the mechanism must be replaced rather than tuned.

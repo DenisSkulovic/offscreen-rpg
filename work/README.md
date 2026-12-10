@@ -37,7 +37,7 @@ open/<issue>/ISSUE.md                        a standalone issue
 
 Supporting folders inside an item: `reviews/` (design and plan reviews, each bound to the revision it reviewed), `prototypes/` (throwaway code that answers a design question; never imported by production code) and `evidence/`.
 
-**State.** The folder (`open/`, `backlog/`, `archive/`) gives the state of the top-level item. A nested item records its own state in its record; a Done issue stays inside its open epic until the epic closes. When a top-level item closes, its whole folder moves to `archive/`. After its results are reconciled into the maintained specifications it is deleted with a [ledger](ledger/) entry. Git keeps every version; age alone is never a reason to delete.
+**State.** The folder (`open/`, `backlog/`, `archive/`) gives the state of the top-level item. A nested item records its own state in its record; a Done issue stays inside its open epic until the epic closes. When a top-level item closes, its whole folder moves to `archive/`. Two days after closing it is deleted with a [ledger](ledger/) entry; Git keeps every version. Move anything it still owns to a maintained home before it closes.
 
 ## Open
 

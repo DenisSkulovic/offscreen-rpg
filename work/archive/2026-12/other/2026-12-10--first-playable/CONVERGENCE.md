@@ -2,7 +2,7 @@
 
 **Standing:** current central candidate, 2026-12-06. Owned by the Wave VI central design coordinator (Claude Code) under the owner assignment of 2026-12-06.
 
-- **Basis:** source facts inspected at `main` `678d3a522` and `implementation/domain-wave-v` `99bc9b8db` (WVW-04 Stories joined at `566e8972b`). Body storage follows the owner-ratified [STOR-INV-1](../2026-12-10--domain-capabilities/document-collections/STORAGE-INVESTIGATION.md) and the commissioned [WVW-10](../2026-12-06--wvw-10-text-storage/ISSUE.md) packet (`4c9a4235d`, joined `10aaebc81`).
+- **Basis:** source facts inspected at `main` `678d3a522` and `implementation/domain-wave-v` `99bc9b8db` (WVW-04 Stories joined at `566e8972b`). Body storage follows the owner-ratified [STOR-INV-1](../2026-12-10--domain-capabilities/document-collections/STORAGE-INVESTIGATION.md) and the commissioned [WVW-10](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/other/2026-12-06--wvw-10-text-storage/ISSUE.md) packet (`4c9a4235d`, joined `10aaebc81`).
 - **Scope:** the contracts that span the six Wave VI dossiers. Each dossier's own contract lives in its current candidate (§9).
 - **Status:** independently defended and ratified by the owner 2026-12-06 at `7aa286d42` (scope: design and canon promotion and construction planning). Not commissioned, not run.
 - **Reviews:** verdicts are evidence bound to the revisions they reviewed, kept in the [review record](reviews/2026-12-06-independent-review.md). Changes after those revisions are covered by the focused reviews listed there.
@@ -330,7 +330,7 @@ The provider-free part of §1–§4 is planned in the amended [WVW-07/08/09 pack
 - WVW-08 owns publication, the admission-to-publication FKs, drafts, at-hand and archive.
 - WVW-09 is the native joint proof.
 
-**Text storage (owner ratification 2026-12-06):** [STOR-INV-1](../2026-12-10--domain-capabilities/document-collections/STORAGE-INVESTIGATION.md) selects the physical encoding above (§3.3, §4.1, §4.3). WVW-07/08 body work depends on [WVW-10](../2026-12-06--wvw-10-text-storage/ISSUE.md) (shared codec and Collections storage) joining first; it stays held until then and until the amended packets pass their focused review. Grep safety (WVW-07 T05 executor and tool) and the WVW-07 relations, fence and effect records (T01, T02 fence, T04) do not depend on it; admission (T02) stores free-text intent fields as content and therefore does.
+**Text storage (owner ratification 2026-12-06):** [STOR-INV-1](../2026-12-10--domain-capabilities/document-collections/STORAGE-INVESTIGATION.md) selects the physical encoding above (§3.3, §4.1, §4.3). WVW-07/08 body work depends on [WVW-10](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/other/2026-12-06--wvw-10-text-storage/ISSUE.md) (shared codec and Collections storage) joining first; it stays held until then and until the amended packets pass their focused review. Grep safety (WVW-07 T05 executor and tool) and the WVW-07 relations, fence and effect records (T01, T02 fence, T04) do not depend on it; admission (T02) stores free-text intent fields as content and therefore does.
 
 The packets own the task-level detail. Their release does not wait for ratification of the other Wave VI designs. **WVW-04 needs no amendment** (§2.2). The settings and provenance columns go to a Stories successor after ratification (§5, [SCP](starter-content/E2-CANDIDATE.md)).
 
@@ -366,7 +366,7 @@ All six candidates and these shared contracts have independent review verdicts o
 | Lifecycle, launch identity, T0, status recovery | this record §1–2 | A, B, Usage counterpart | DB-owner preconditions (§2.2); T0 lock-hold measurement (DUR §5); native proof 10.1–10.3 |
 | Historical checkpoint, body store, erasure | this record §3 | C, focused storage, impact | native proof 10.6; player-data-lifecycle authority for erasure; Collections withdrawal and fork copy owned by future Changes (§3.3) |
 | Evidence and retention | this record §4 | C, impact | measurement 10.7 (physical bytes by content class) |
-| Creative settings | this record §5 | A, D, Stories counterpart | Stories successor implemented at source scope ([W6-01](../2026-12-07--w6-01-stories-successor/ISSUE.md)); Stories acceptance open |
+| Creative settings | this record §5 | A, D, Stories counterpart | Stories successor implemented at source scope ([W6-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/other/2026-12-07--w6-01-stories-successor/ISSUE.md)); Stories acceptance open |
 | Durable execution, funding, Temporal | [DUR](durable-agent-execution/E2-CANDIDATE.md) | B, Usage, Models, Agents counterparts | **Usage lane concurrency** before multi-user funded activation, with OD-W6-10; effect-id wire proof; construction proof |
 | Live progress | [LWP](live-writer-progress/E2-CANDIDATE.md) | C, Models counterpart, impact | exact-pin AI SDK proof before paid streaming; Redis ACL proof |
 | Developer workbench | [DWB](story-workbench/E2-CANDIDATE.md) | C, impact | none beyond proof (the security-canon exception is in this candidate) |

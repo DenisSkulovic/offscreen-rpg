@@ -176,7 +176,7 @@ Classify by outcome, not by verb. "Test the Storyteller" may be a feature (add a
 
 **Selection.** [work/QUEUE.md](work/QUEUE.md) names the currently selected work; the owner may also select a named issue or batch directly. Catalogs, Ready status and roadmap position never select anything, and selection never grants a permission that needs separate authority: spending, live systems, destructive operations.
 
-**Retiring work artifacts.** A top-level item lives under `work/open/` while current and under `work/backlog/` while deferred, with a reason and a trigger to revisit. Nested items stay inside their parent and record their own state. When a top-level item closes, its folder moves to `work/archive/` until its results are reconciled, then it is deleted with a ledger entry. Age is a prompt to look, never permission to delete. [Repository structure](REPOSITORY-STRUCTURE.md) owns retention.
+**Retiring work artifacts.** A top-level item lives under `work/open/` while current and under `work/backlog/` while deferred, with a reason and a trigger to revisit. Nested items stay inside their parent and record their own state. When a top-level item closes, its folder moves to `work/archive/`. Two days after closing it is deleted with a ledger entry that keeps its Git locator (owner decision 2026-12-10); anything it still owns moves to a maintained home before it closes. [Repository structure](REPOSITORY-STRUCTURE.md) owns retention.
 
 ## Roles and decision rights
 

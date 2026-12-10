@@ -28,7 +28,7 @@ Correct the identified defects of Wave V retrieval:
 
 Out of scope: a general retrieval rewrite, schema or storage format changes, new dependencies. The historical WVW-07, WVW-08 and WVW-09 records and receipts stay as they are.
 
-Contract: [WVW-07 "Read fence"](../../../2026-12-06--wvw-07-story-play-working/ISSUE.md).
+Contract: [WVW-07 "Read fence"](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/other/2026-12-06--wvw-07-story-play-working/ISSUE.md).
 
 ## Tasks
 

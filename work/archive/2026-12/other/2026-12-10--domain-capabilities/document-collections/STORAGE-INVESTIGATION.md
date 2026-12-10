@@ -3,7 +3,7 @@
 **Standing:** owner-commissioned architecture investigation, 2026-12-06. Reopens [LIB-E2-D2](E2-CONSOLIDATED.md#6-remaining-decisions-and-qualification) and [DOM-E2-D3](../game-domain-decomposition/E2-CONSOLIDATED.md#5-remaining-decisions), and affects the Story Play body store ([Wave VI CONVERGENCE](../../2026-12-10--first-playable/CONVERGENCE.md) §3.3, §4).
 
 - **Status: RATIFIED by the owner on 2026-12-06** against `baab6829d`: STOR-D1, STOR-D2, P-1 and synchronous transactional erasure. The focused confirmation corrections (§11) followed.
-- **Realized at source scope:** the [WVW-10 storage correction](../../2026-12-06--wvw-10-text-storage/ISSUE.md) was owner-commissioned (with OD-W10-1), independently reviewed, and joined on `implementation/domain-wave-v` on 2026-12-06 (native G02 128/128; storage 29.6× below logical). Production migrations and integration into main are not authorized.
+- **Realized at source scope:** the [WVW-10 storage correction](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/other/2026-12-06--wvw-10-text-storage/ISSUE.md) was owner-commissioned (with OD-W10-1), independently reviewed, and joined on `implementation/domain-wave-v` on 2026-12-06 (native G02 128/128; storage 29.6× below logical). Production migrations and integration into main are not authorized.
 - **Open proof:** STOR-Q1 and STOR-Q4 (acceptance lead), STOR-Q2 (WVW-07/09) and STOR-Q5 (retained); see §10.
 - **Lab:** [specimens/storage-lab](prototypes/storage-lab/), with scripts and raw results.
 - **Review:** two independent reviews, both DEFENDED WITH CHANGES. This revision corrects every finding from both (§11).
@@ -460,7 +460,7 @@ Story Play current text:                       the current working revision's co
 - WVW-02's tools and locator contract.
 - All evidence and branches.
 
-**Corrected by [WVW-10](../../2026-12-06--wvw-10-text-storage/ISSUE.md) (joined on `implementation/domain-wave-v`, 2026-12-06):**
+**Corrected by [WVW-10](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/other/2026-12-06--wvw-10-text-storage/ISSUE.md) (joined on `implementation/domain-wave-v`, 2026-12-06):**
 - **Schema:** a new migration on top of 0003, which is not edited, because migration history is preserved:
   - `document_body` → collection-scoped `collection_content`.
   - `document_search_chunk` → `collection_search_text` and `collection_search_chunk` (indexed text only), plus `collection_indexed_edition`.
@@ -496,7 +496,7 @@ Story Play current text:                       the current working revision's co
 | STOR-Q3 | Corruption and missing-base detection; conflict and upgrade rules; idempotent replay |
 
 **Proof owners.**
-- [WVW-10 PROOF](../../2026-12-06--wvw-10-text-storage/VERIFICATION.md) proved STOR-Q3 natively for the codec and Collections. Its G03 (STOR-Q1) and G04 (STOR-Q4) remain with the acceptance lead and are NOT RUN.
+- [WVW-10 PROOF](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/other/2026-12-06--wvw-10-text-storage/VERIFICATION.md) proved STOR-Q3 natively for the codec and Collections. Its G03 (STOR-Q1) and G04 (STOR-Q4) remain with the acceptance lead and are NOT RUN.
 - STOR-Q2 (erasure), and the Story Play parts of Q1 and Q3, belong to the Story Play erasure and content Changes (WVW-07, proven jointly in WVW-09), because Collections has no erasure operation.
 - STOR-Q5 is retained for real-agent workload calibration after first playable.
 | STOR-Q4 | Backup/restore round trip and logical replication of content rows |

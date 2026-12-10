@@ -2,7 +2,7 @@
 
 **Standing:** independent committee verdict, 2026-12-04, at `main` `b0b8c098713125778bc1779a51ef9df433914aed`. Not owner ratification or commission.
 
-Delivered [portfolio review 01](../../../archive/2026-12/reviews/foundation-wave-iii/portfolio-review-01.md) and [LLM pass 05](../../../archive/2026-12/other/2026-12-10--llm-d01-llm-execution/reviews/design-review-05.md).
+Delivered [portfolio review 01](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/reviews/foundation-wave-iii/portfolio-review-01.md) and [LLM pass 05](../../../archive/2026-12/other/2026-12-10--llm-d01-llm-execution/reviews/design-review-05.md).
 
 **Readiness verdicts:**
 

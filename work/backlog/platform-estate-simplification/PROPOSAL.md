@@ -1,6 +1,6 @@
 # Platform-estate simplification | deferred design proposal
 
-**State:** candidate recorded 2026-12-03 from foundation-renewal [pass 03](../../archive/2026-12/reviews/foundation-renewal/pass-03.md) finding X-05 (reviewed `93000a81e`). **Not selected, not designed, not commissioned.** No owner decision, no scope, no successor Design or Change exists. Ordinary product development does not wait on it.
+**State:** candidate recorded 2026-12-03 from foundation-renewal [pass 03](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/reviews/foundation-renewal/pass-03.md) finding X-05 (reviewed `93000a81e`). **Not selected, not designed, not commissioned.** No owner decision, no scope, no successor Design or Change exists. Ordinary product development does not wait on it.
 
 **Observation (pass-03 measurement, not re-measured here):** custom platform and verification estate outside the nine foundation designs: `infra/platform` about 78k lines (about 16k non-test lines of observability custody/receipt/identity installer under `infra/platform/observability/`; about 16k lines for `redis` and `rabbitmq` with no application consumer), `infra/verification` about 38k, `tools/dev-environments` about 60k (the last is DEV-D01's scope). INFRA-D01 E1 deliberately keeps the existing platform Helm releases.
 

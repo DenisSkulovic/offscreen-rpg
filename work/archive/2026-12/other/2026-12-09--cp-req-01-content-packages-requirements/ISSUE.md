@@ -20,7 +20,7 @@ The removal is a separate compact Change, CP-RET-01, released after this candida
 ## Authority
 
 - **Product:** [entry and onboarding](../../../../../docs/product/experience/entry-and-onboarding.md), [Library and Workbench](../../../../../docs/product/storyteller/library-and-workbench.md), [profiles and settings](../../../../../docs/product/storyteller/profiles-and-settings.md), [rules](../../../../../docs/product/gameplay/rules.md).
-- **Design:** [SCP-D01 E2](../../../../designs/open/starter-content/E2-CANDIDATE.md) §4–§6; [W6-03](../2026-12-07--w6-03-starter-content/ISSUE.md) and its proof and residual findings.
+- **Design:** [SCP-D01 E2](../../../../designs/open/starter-content/E2-CANDIDATE.md) §4–§6; [W6-03](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/other/2026-12-07--w6-03-starter-content/ISSUE.md) and its proof and residual findings.
 - **Adjacent requirement sets:** [Stories](../../../../../packages/domain/stories/REQUIREMENTS.md) for the invention vocabulary, locks and direction bound.
 - **Source:** `packages/domain/content-packages` and its consumers at `19de59dea`, inspected for realization and gaps only.
 

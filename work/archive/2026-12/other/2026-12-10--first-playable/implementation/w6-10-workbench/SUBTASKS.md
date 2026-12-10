@@ -54,7 +54,7 @@
   - `apps/api/src/modules/story-play/story-play.module.ts` (the `holdPermitted` and `designate` providers, bound to T01 with the parsed inspection config);
   - `apps/api/test/story-play-providers.test.mjs`.
 - **Read:**
-  - W6-06 [T04](../../../2026-12-07--w6-06-launch-admission/SUBTASKS.md#t04--launch-transaction-t0--released);
+  - W6-06 [T04](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/other/2026-12-07--w6-06-launch-admission/SUBTASKS.md#t04--launch-transaction-t0--released);
   - [shared contracts §2.2](../../CONVERGENCE.md#22-launch-transaction-t0).
 - **Algorithm:**
   - Provide `designate = (tx, actor, storyId) => designateInTransaction(tx, cfg, actor, storyId)` and `holdPermitted = (tx, actor) => holdPermitted(cfg, actor)` to the W6-06 composers. W6-06 T04 already calls `deps.designate` after Stories creates the story (step 5) when `inspect` is true, and `inspect` is already in its selection digest.
@@ -175,7 +175,7 @@
   - `test/{unit,integration}/dev-stream*`.
 - **Read:**
   - [LWP §2–§7](../../live-writer-progress/E2-CANDIDATE.md#2-truth-and-the-three-streams);
-  - W6-05 [T03](../../../2026-12-06--w6-05-models-agents-execution/SUBTASKS.md#t03--preview-handoff-and-the-emit-amendment--planner-ready).
+  - W6-05 [T03](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/other/2026-12-06--w6-05-models-agents-execution/SUBTASKS.md#t03--preview-handoff-and-the-emit-amendment--planner-ready).
 - **Algorithm:**
   - **`createPreviewPublisher(redis, canDisclose)`** publishes to `story:{id}:dev`. `canDisclose(storyId)` checks the designation, cached for at most 2 s. When the check is absent or fails, nothing is published and the handoff turns off.
     - The Worker installs it only when the configuration is `development-poc` **and** the preview transport is enabled after ACL proof. Otherwise no preview sink is installed.
