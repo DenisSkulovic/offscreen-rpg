@@ -96,4 +96,4 @@ The tree may change as documents are harvested; a change is recorded here and in
 | 3 | `foundations/glossary.md` | Accepted by the owner; passages decoupled from options |
 | 4 | `story/participation.md` | Accepted by the owner |
 | 5 | `story/options-and-choices.md` | Accepted by the owner; free-text steering is a later experiment |
-| 6 | `story/knowledge-and-perspective.md` | Next |
+| 6 | `story/knowledge-and-perspective.md` | Draft for owner review |
