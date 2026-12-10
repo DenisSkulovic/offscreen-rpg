@@ -127,15 +127,18 @@ async function run(call: Call, stall: Stall) {
   return { scenario, result, elapsed };
 }
 
-const cases: Array<[Call, Stall]> = (['token', 'user', 'emails'] as const).flatMap(
-  (call) =>
-    (['headers', 'success-body', 'error-body'] as const).map(
-      (stall) => [call, stall] as [Call, Stall],
-    ),
+const cases: Array<[Call, Stall]> = (
+  ['token', 'user', 'emails'] as const
+).flatMap((call) =>
+  (['headers', 'success-body', 'error-body'] as const).map(
+    (stall) => [call, stall] as [Call, Stall],
+  ),
 );
 
 test('each GitHub provider call settles at its 5 s deadline, once, with no result', async () => {
-  const runs = await Promise.all(cases.map(([call, stall]) => run(call, stall)));
+  const runs = await Promise.all(
+    cases.map(([call, stall]) => run(call, stall)),
+  );
   for (const { scenario, result, elapsed } of runs) {
     const label = `${scenario.call} stalled at ${scenario.stall}`;
     assert.notEqual(result, 'hung', `${label}: never settled`);

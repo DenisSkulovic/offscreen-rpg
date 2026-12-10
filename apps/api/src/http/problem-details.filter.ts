@@ -104,7 +104,7 @@ const fallbackLogger = new NestCommonLogger('ProblemDetails');
 /**
  * The one error renderer of `/api`: RFC 9457 Problem Details with a stable `code` and nothing
  * taken from the error's text. Also used by the raw Better Auth mount, which Nest filters do not
- * reach. A header set before the failure (a cookie, a redirect) is dropped.
+ * reach; that mount writes nothing before its handler settles, so a failure carries no auth header.
  */
 export function sendProblem(
   exception: unknown,
@@ -119,8 +119,6 @@ export function sendProblem(
     response.end();
     return;
   }
-  response.removeHeader('Set-Cookie');
-  response.removeHeader('Location');
   const retryAfter = RETRY_AFTER_SECONDS[problem.code];
   if (retryAfter !== undefined) {
     response.setHeader('Retry-After', String(retryAfter));
