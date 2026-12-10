@@ -1,0 +1,41 @@
+# Privacy and data lifecycle
+
+**Type:** system requirements. **Owns:** how personal data and story content are kept private across the system: what responses, telemetry and diagnostics may contain, and how erasure reaches every copy. **Does not own:** who may access a resource ([identity and access](identity-and-access.md)), secrets and credentials ([security boundaries](security-boundaries.md)), or the promises made to participants ([privacy and data](../product/policies/privacy-and-data.md)), which constrain this set.
+
+## Purpose
+
+A participant's account details, Story Prompts, guidance, stories and Library are personal data ([what is personal data](../product/policies/privacy-and-data.md#what-is-personal-data)). Every unit that stores, returns, logs or traces them must keep them within the story's participants and the authorized operators, and an authorized erasure must reach every copy. Where data lives is in the [information view](../architecture/information.md); how telemetry stays content-free is in [telemetry](../architecture/concepts/telemetry.md).
+
+## Required behavior
+
+### What a response carries
+
+- A response is an authorized projection for its reader, defined by a strict public schema, never a stored row. Adding a field is an explicit projection change.
+- Reading a story discloses its published passages and Library, never the Storyteller's workspace ([what participants see](../product/storyteller/library-and-workbench.md#what-participants-see)): no drafts, unpublished proposals, research notes, raw prompts, execution internals, tool identifiers, financial receipts, token details or provider diagnostics.
+- A progress hint names only the resource and its version. It carries no passage, draft or other private text.
+- Private responses are never stored in a public or shared cache.
+- Developer inspection is a separate projection with its own authorization ([identity and access](identity-and-access.md#operator-and-developer-access)); no ordinary route returns its content.
+
+### Erasure
+
+- An authorized erasure of story content reaches every copy the system holds: the story's passages and Library, the Story Prompt and creative guidance in every configuration revision, and free text retained in request receipts. Reaching the configuration revisions and receipts is `(not built)` ([Stories](../../packages/domain/stories/REQUIREMENTS.md#invariants), [Story Play erasure](../../packages/domain/story-play/REQUIREMENTS.md#erasure)).
+- What remains after erasure is only what is permitted to remain, such as identities, digests, states and financial or recovery records, and the system states plainly what remains ([requests about personal data](../product/policies/privacy-and-data.md#requests-about-personal-data)).
+- Derived copies (open inspection, captured diagnostics, pending exports) are disposed of before erasure is reported complete, and a queued or in-flight export cannot restore erased content. While disposal is uncertain, inspection stays closed.
+- Encrypted copies held by durable execution expire within their lifecycle bound; erasure does not promise immediate physical deletion of every infrastructure copy.
+
+## Invariants
+
+- **No private content in ordinary telemetry.** Logs, metrics, traces, worker events, operator reports and verification receipts never contain story or account content, prompts, instructions, messages, model output, tool inputs or results, raw requests, headers, URLs carrying identifying markers, query strings, SQL or its parameters, exception messages, credentials, or user identifiers. They carry bounded identifiers, sizes, digests and outcome labels.
+- **No private data in keys.** Cache keys and other derived identifiers never contain credentials, private text or email addresses.
+- **Omission grants nothing.** A body omitted from a trace or diagnostic grants no right to read the stored body.
+- **Erasure is not undone.** No replay, carried-forward save, recovery or later read restores erased text, and settlement never depends on erased content.
+- **Telemetry never blocks erasure.** Unavailable observability never holds an erasure pending.
+
+## Not required
+
+- Retention periods, export formats and legal deadlines: undecided (below).
+- Sharing a story beyond its participants: not part of the product ([privacy and data](../product/policies/privacy-and-data.md#not-required)).
+
+> **Needs clarification:** the data lifecycle policy is undecided in the product ([privacy and data](../product/policies/privacy-and-data.md#requests-about-personal-data)): how a request to see, correct, export or delete personal data is verified and by whom it is invoked, in what form data is handed over, how long each kind of data (including durable execution evidence kept for a story's lifetime) is retained, and whether a participant can delete a single story or whole account themselves. Until it is decided, no unit exposes erasure to any caller, and deferral is no exemption: the decision is required before external participants are onboarded or personal data is materially processed.
+
+> **Needs clarification:** whether proxies and the ingress in front of the API log the event-stream URL, which carries the session-change marker. The owner of release infrastructure decides.

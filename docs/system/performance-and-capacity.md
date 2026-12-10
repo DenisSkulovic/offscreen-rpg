@@ -1,0 +1,34 @@
+# Performance and capacity
+
+**Type:** system requirements. **Owns:** the bounds on work and resources that hold across Storyhand's units, and the workload assumptions behind them. **Does not own:** spending limits and allowances ([financial integrity](financial-integrity.md)), the waiting experience promised to participants ([responsiveness](../product/policies/responsiveness.md)), or the bounds of a single unit (that unit's requirements).
+
+## Purpose
+
+Keep the work any one participant, story, process or local environment can demand bounded, so that shared capacity, the authoritative store and the developer's workstation are never exhausted, and claim no capacity that has not been measured.
+
+## Required behavior
+
+- **Expensive work is limited per account and per network origin.** Creating a story and every command that starts Storyteller work are rate-limited by account and by network origin before any work is admitted. A refused request starts no work.
+- **Submitted input is size-bounded.** Every submitted text and payload has a size limit, checked before work is admitted.
+- **Capacity admission counts every consumer of the authoritative store.** Admitting a deployment or a change in sizing counts every application process's connections, durable execution's own stores, independent sessions, migrations, reconnects and the overlap of old and new versions during rollout.
+- **Local environments keep the workstation's headroom.** An operation that adds resident services or load to a workstation is admitted only when the workstation keeps its memory and disk headroom. It refuses when capacity is insufficient or cannot be read, and it never evicts or shrinks another checkout's resources.
+- **Capacity is claimed only from measurement.** No environment, preset or sizing is described as having a capacity, or as leak-free, until it has been measured under a stated workload. An admission threshold is a floor, not a capacity certificate.
+
+## Invariants
+
+- **Work is bounded by construction.** History is read in pages, every process holds a bounded connection pool, and concurrent Storyteller work is bounded. No request is served by an unbounded read or an unbounded fan-out of model calls.
+- **Telemetry cannot exhaust resources.** Every telemetry queue and exporter is bounded in size and time, telemetry services run under memory ceilings, and local telemetry is activated only with enough free disk ([observability and operability](observability-and-operability.md#invariants) owns why its loss is harmless).
+
+## Bounds
+
+- **Limit:** the per-account and per-origin rates on story creation and expensive commands, and the submitted-size caps. The values are policy, kept in the source of the units that enforce them.
+- **Limit (current):** at most one possibly sent provider attempt per lane. While one is unresolved, every account on that lane waits for it. [Financial integrity](financial-integrity.md) owns the rule and its successor, bounded concurrent funded execution.
+
+> **Needs clarification:** objectives for how long the first passage of a new story and an ordinary next passage may take. The product leaves the same question open in [responsiveness](../product/policies/responsiveness.md#required-behavior).
+
+> **Needs clarification:** whether fairness is required: that one busy account or story can never monopolize Storyteller work or delay control operations such as cancellation. Bounded concurrency is stated; fair admission across accounts and stories is not yet decided or measured.
+
+## Not required
+
+- A capacity target for the number of stories or participants, autoscaling, or production capacity certification.
+- Quantitative objectives for check duration or local resource use of the engineering system ([engineering environment](engineering-environment.md#bounds)).

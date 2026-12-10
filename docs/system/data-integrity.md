@@ -1,0 +1,55 @@
+# Data integrity
+
+System requirements. **Owns:** which record is authoritative for each kind of state, how changes commit together, and why repeating a request never repeats its effect. **Does not own:** interrupted work and unknown outcomes ([durability and recovery](durability-and-recovery.md)), money ([financial integrity](financial-integrity.md)), or who may read or change what ([identity and access](identity-and-access.md)).
+
+## Purpose
+
+Every unit that reads or changes a story, an account or its spending relies on one answer to "what is true now" and on commands that take effect once. These guarantees keep that answer single and exact across the applications, packages and stores that make up Storyhand. The [information view](../architecture/information.md) shows which unit owns each kind of data; [transactions and idempotency](../architecture/concepts/transactions-and-idempotency.md) shows how the guarantees are met.
+
+## Required behavior
+
+**Command identity.** Constrained by [never charged twice](../product/policies/charges-and-spending.md#invariants) and [starting a story](../product/experience/story-creation.md#starting).
+
+- Every command that changes state carries a stable operation identity, supplied once and frozen together with its complete intent.
+- The same identity with an equal intent returns the original result and has no new effect. The same identity with a different intent is refused and changes nothing.
+- A replay checks authority, the exact intent and the original result before any check of current freshness.
+- A lost response, a conflict, a refusal or unavailability never permits a new identity for the same intent, on any client. A genuinely new attempt is a new, explicitly consented operation.
+
+**Reads and progress hints.** Constrained by [reading is not steering](../product/experience/reading-and-choosing.md#invariants).
+
+- A read scoped to its owner is the only source of committed truth for a client. Reads are observational: they never enqueue work, retry, call a provider or change state.
+- A progress hint names what changed and carries no content. It is advisory: a missed hint is recovered by a read, and that read never creates a command, a regeneration or a fork.
+
+**Forks.** Constrained by [forks](../product/story/continuity-and-history.md#forks) and [nothing crosses a fork](../product/storyteller/memory-and-research.md#invariants).
+
+- A fork begins with exactly the state established at its starting passage, reconstructed from the committed record, and nothing established later in the story it came from, including derived knowledge, retrieval aids and the Storyteller's records. After the fork, nothing passes between the two stories. `(not built)`
+
+## Invariants
+
+**One authority per fact.**
+
+- Each authoritative fact has exactly one owning unit, which is its only writer. Sharing a store, a reference between records or a deployment gives no other unit write authority, and splitting or combining processes never moves ownership of a fact.
+- Committed state in the authoritative store is the only truth. Execution history, telemetry, caches, search indexes, retrieval aids, progress hints and object listings are derived or transient: they are rebuildable, never the sole copy of anything, and never consulted as authority for permissions, spending, preconditions or committed state. Losing any of them loses no truth.
+- The model is not an authority. Its output is a proposal; only the Storyteller's authorized publication changes what a story has established, and publication rechecks current authority and the expected story state within its own commit ([what the Storyteller never decides](../product/storyteller/role-and-authority.md#what-the-storyteller-never-decides), [publication](../product/storyteller/library-and-workbench.md#publication)).
+
+**Commits.**
+
+- Changes that must agree commit together or not at all: a state change with its recorded facts, its command receipt and its intents for follow-up work; a passage with its changes to the Library. A failure leaves nothing half-written.
+- Follow-up work runs only after its commit and rechecks authority when it starts.
+- An acknowledgement that a command was received is a persisted receipt, not a committed result, and is never presented as one ([states](../product/experience/reading-and-choosing.md#states)).
+- A transaction in the authoritative store contains only store work. No network call, provider call, object write, message or durable-execution effect happens inside it or while its locks are held.
+- There is no atomicity across stores. Writing bytes to another store or completing durable work is not a committed business transition; the owning unit commits a durable reference to the result in the authoritative store.
+- Concurrent writers whose changes affect the same authority serialize on the same facts, so no interleaving can break an invariant that a serial order would keep.
+
+**Effects happen once.**
+
+- A command takes effect at most once per operation identity, whatever retries come from clients, services or durable execution. A service-to-service retry never applies a committed effect twice.
+- Every side effect outside the authoritative store has a stable effect identity, recorded before the effect happens, by which its owner deduplicates it. A provider-assigned call identifier never identifies an effect, and durable execution's deduplication of its own work identities is not business-effect idempotency.
+- A refusal that had no effect never consumes the effect identity of a committed write.
+- A business event is an immutable fact recorded after its owner's commit. Replaying it is not a new command.
+
+## Not required
+
+- Atomic transactions spanning more than one store; consumers commit durable references instead.
+- Resolving an unknown commit or effect outcome: [durability and recovery](durability-and-recovery.md#required-behavior).
+- Concealing whether a resource exists from a caller who may not read it: [identity and access](identity-and-access.md).

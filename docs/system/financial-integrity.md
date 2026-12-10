@@ -1,0 +1,69 @@
+# Financial integrity
+
+System requirements. **Owns:** the guarantees every unit must keep about provider spending: who pays, admission before a send, one send per authorization, exact settlement, uncertain expense and liability. **Does not own:** Usage's own accounting, windows, incidents and administration ([Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md)), what participants are promised ([charges and spending](../product/policies/charges-and-spending.md)), or resource authorization ([identity and access](identity-and-access.md)).
+
+## Purpose
+
+The Storyteller's work costs real money. Every provider charge must stay within what the paying account and the platform allow, be counted exactly once, and be known or held until known. Usage is the sole authority over provider expense; these guarantees bind the units around it that compose, execute and report funded work. [Cost control](../architecture/concepts/cost-control.md) shows how they are met.
+
+## Required behavior
+
+**Who pays.** Constrained by [who pays and how much](../product/policies/charges-and-spending.md#who-pays-and-how-much).
+
+- Spending belongs to an account. An account's allowance and limit are shared across all its stories and other eligible activities. A story attributes expense and names the authorized resource; it is never a budget.
+- The server resolves the payer as the actor's single enabled payer account. None, several or a disabled one refuses.
+- Nothing the Storyteller writes, no prompt, model output, tool result, profile, Story Prompt, setting or client field selects the payer, the amount or the limit, or widens what may be spent ([only accounts decide spending](../product/policies/charges-and-spending.md#invariants)).
+- Platform safety ceilings apply independently of any account's allowance; both apply to every admission.
+- Scripted and live spending have separate allowances and policies. Neither reads, consumes or stands in for the other, and scripted spending never spends real money ([reading spending](../product/admin/accounts-and-spending.md#reading-spending)).
+
+**Admission.**
+
+- One stable application task is one financial operation, whatever retries, replays, steps or physical sends happen inside it. A fresh attempt the participant explicitly consents to after a conclusively resolved failure is a new task with its own consent, quote and limit check ([never charged twice](../product/policies/charges-and-spending.md#invariants)).
+- Before any provider send, the task's whole cap is held against every applicable account and platform limit at once. If any limit lacks room, or any required fact is missing, stale or ambiguous, nothing is admitted and nothing is sent.
+- Paid admission checks the authenticated actor, the resource authorization, the payer, the approved route, the applicable allowance and limits, and any restrictions. Permission to use a capability is not funding, and an available allowance is not permission.
+- The amount held for a send is derived from the exact final request, the approved immutable price and conservative maxima, rounded up.
+
+**Dispatch.**
+
+- Each physical provider send is authorized individually, immediately before it happens, and at most once. A duplicate request, restart, readback or lost acknowledgement never authorizes a second send of the same attempt.
+- Authorization is bound to the exact execution that was admitted. A replacement or duplicate execution inherits no permission and never closes or releases another execution's operation.
+- The committed dispatch authorization is the revocation cutoff: a revocation committed first refuses the send; an authorization committed first allows only its one send.
+- Every provider call goes through the guarded, admitted path, including a nominally free route. No client or model can invoke a provider directly.
+
+**Settlement and delivery.**
+
+- A known charge is recorded once, at the exact supplier amount, matched by the supplier's durable identity for the effect.
+- A result is delivered or published only after Usage reports the operation financially clear. A financial record never reconstructs a missing result and never grants regeneration or publication.
+- An account's allowance bears an operation's expense only when the operation publishes its result. The expense of an operation that ends in a resolved failure without publishing is borne by the platform and counts against its safety ceilings only. Until it is known whether the operation published, the expense is held against both ([failures are free](../product/policies/charges-and-spending.md#invariants)). `(not built)`
+
+**Incidents, refusals and recovery.**
+
+- Recovery of uncertain expense is explicit, protected and based on evidence. It never resends, delivers a result, debits money or resets a limit. Correcting a supplier invoice needs a separately approved adjustment; there are no refunds.
+- Independent tasks spend concurrently up to a bound, and a financial incident restricts only the narrowest demonstrably safe scope: its attempt, operation or payer, and the supplier lane only when evidence requires it ([concurrent funded execution](../../packages/commerce/usage/REQUIREMENTS.md#required-behavior)). `(not built)`
+- A refusal of funded work, for a limit, an incident or maintenance, is typed, is never a reason to resend, and never promises an automatic resumption.
+- Live funded execution requires an explicit, bounded live permission from the owner. A test, fixture, document or source review is not that permission, and a test result is not a price, a charge or a receipt.
+
+## Invariants
+
+- **Never beyond the limit.** Concurrent admissions, however they interleave, never together allocate more than any account or platform limit allows ([never beyond the limit](../product/policies/charges-and-spending.md#invariants)).
+- **Unknown is never zero.** An unknown amount, effect identity or finality holds the original conservative exposure until resolved by evidence. Absent, not found, expired or missing metering is not zero. Nothing is charged or refunded blindly, and an uncertain expense never becomes a safe retry without reconciliation ([uncertain stays uncertain](../product/policies/charges-and-spending.md#invariants), [unknown outcomes](durability-and-recovery.md#required-behavior)).
+- **Exact amounts.** Money is exact decimal, never floating point and never clipped; each charge is rounded up individually to the accounting unit.
+- **Counted once.** Each supplier charge, and each conservative amount held for an outstanding attempt, is counted exactly once against every applicable limit. A charge above its held amount is booked in full and held for review. The scope, window and rule a charge was counted under stay attributed to it across later policy revisions.
+- **Expense is independent of the result.** A known charge stays a charge when the result is invalid, cancelled or abandoned, or the participant logs out or loses access. Evidence that conflicts with recorded facts never refunds; it keeps the original charge and raises a hold.
+- **Liabilities survive.** Charges, holds and liabilities survive cancellation, failure, revocation, loss of access, story erasure, policy changes and retirement of the code that incurred them. Settling after access is lost grants no reads, retry, task ownership or publication. Records of an earlier implementation are never imported by guess, replayed, reset or deleted, and funded execution is not enabled while any of its liabilities is unaccounted for.
+- **Distinct quantities.** Supplier expense, the participant's allowance and any customer valuation are separate quantities. A cost estimate from telemetry is diagnostic, never a charge ([derived data is never authority](data-integrity.md#invariants)). A story's fictional resources never represent or draw on real spending.
+
+## Bounds
+
+- **Limit:** a task never spends beyond its admitted cap, except a supplier overrun, which is booked in full and held.
+- **Limit:** cumulative input and output tokens for a writing task, and the reserve kept for its final step, come from one admitted allowance. A monetary limit never replaces these work limits.
+
+> **Needs clarification:** which unit is authoritative for cumulative token accounting for a writing task: Agents, Models or Story Play.
+
+## Not required
+
+- Per-story budgets, allowances or spending limits.
+- Payments, subscriptions, tiers, offers, top-ups or refunds ([charges and spending](../product/policies/charges-and-spending.md#not-required)).
+- Continuing automatically once an allowance is replenished: backlog.
+- The mechanism of admission, dispatch authorization and settlement (locks, transaction composition, roles, tables): Usage's design and [cost control](../architecture/concepts/cost-control.md).
+- Usage's windows, arithmetic, incident reasons, recovery commands and administration: [Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md).
