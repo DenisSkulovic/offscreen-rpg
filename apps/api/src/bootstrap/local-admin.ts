@@ -108,13 +108,16 @@ export async function openLocalAdmin(
   }
 
   const pool = openDatabase(
-    readDatabaseConfig({
-      DATABASE_URL: profile.databaseUrl,
-      DB_POOL_MAX: '2',
-      DB_CONNECT_TIMEOUT_MS: '2000',
-      DB_STATEMENT_TIMEOUT_MS: '5000',
-      DB_IDLE_TRANSACTION_TIMEOUT_MS: '5000',
-    }),
+    readDatabaseConfig(
+      {
+        DATABASE_URL: profile.databaseUrl,
+        DB_POOL_MAX: '2',
+        DB_CONNECT_TIMEOUT_MS: '2000',
+        DB_STATEMENT_TIMEOUT_MS: '5000',
+        DB_IDLE_TRANSACTION_TIMEOUT_MS: '5000',
+      },
+      'api-admin',
+    ),
     () => {
       logger.error('admin database connection error outside a request');
     },

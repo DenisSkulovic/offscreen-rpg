@@ -139,7 +139,7 @@ async function runAvailability(
 function openDatabase() {
   let config;
   try {
-    config = readDatabaseConfig(process.env);
+    config = readDatabaseConfig(process.env, 'storyteller-publish');
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     return undefined;

@@ -4,7 +4,7 @@ Drizzle migration generation and schema review helpers for Storyhand.
 
 ## Requirements
 
-The requirement set of this tool, in the [requirement-set shape](../../.agents/rules/documentation.md#requirement-sets). That applied migration history is never rewritten and that removing source never drops data are system requirements in [compatibility and delivery](../../docs/system/compatibility-and-delivery.md#invariants). Applying migrations belongs to the [`@offscreen/db` runner](../../packages/foundation/db/README.md#requirements).
+The requirement set of this tool, in the [requirement-set shape](../../.agents/rules/documentation.md#requirement-sets). That applied migration history is never rewritten and that removing source never drops data are system requirements in [compatibility and delivery](../../docs/system/compatibility-and-delivery.md#invariants). Applying migrations belongs to the [`@offscreen/db` runner](../../packages/foundation/db/REQUIREMENTS.md).
 
 ### Purpose
 
@@ -26,7 +26,7 @@ Generate schema migrations from the explicit registry of server-owned schema dec
 
 ### Not required
 
-- Applying migrations, migration locking and ledger checks: [`@offscreen/db`](../../packages/foundation/db/README.md#requirements).
+- Applying migrations, migration locking and ledger checks: [`@offscreen/db`](../../packages/foundation/db/REQUIREMENTS.md).
 - An enforced approval gate: recovery and compatibility review remain human-owned.
 
 ## Commands

@@ -2,67 +2,74 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readDatabaseConfig } from '../../src/config';
 
-test('requires an explicit PostgreSQL database and never echoes its URL', () => {
+const url = 'postgresql://user:supersecret@localhost/secret_db';
+
+test('DB-1 unset optional variables take the policy defaults', () => {
+  assert.deepEqual(readDatabaseConfig({ DATABASE_URL: url }), {
+    connectionString: url,
+    max: 5,
+    connectionTimeoutMillis: 2000,
+    statement_timeout: 10000,
+    idle_in_transaction_session_timeout: 10000,
+    query_timeout: 11000,
+    idleTimeoutMillis: 30000,
+    maxLifetimeSeconds: 1800,
+  });
+});
+
+test('DB-42 the host-given application name is set on the connection settings', () => {
+  assert.equal(
+    readDatabaseConfig({ DATABASE_URL: url }, 'api').application_name,
+    'api',
+  );
+});
+
+test('DB-1 set optional variables are used', () => {
+  const config = readDatabaseConfig({
+    DATABASE_URL: url,
+    DB_POOL_MAX: '2',
+    DB_CONNECT_TIMEOUT_MS: '500',
+    DB_STATEMENT_TIMEOUT_MS: '300',
+    DB_IDLE_TRANSACTION_TIMEOUT_MS: '400',
+  });
+  assert.equal(config.max, 2);
+  assert.equal(config.connectionTimeoutMillis, 500);
+  assert.equal(config.statement_timeout, 300);
+  assert.equal(config.idle_in_transaction_session_timeout, 400);
+});
+
+test('DB-2 a missing or non-PostgreSQL URL is refused by name, never by value', () => {
   for (const value of [
     undefined,
     '',
-    'https://user:secret@host/db',
+    'https://user:supersecret@host/db',
     'postgres://host',
-    'secret',
+    'supersecret',
   ]) {
     assert.throws(() => readDatabaseConfig({ DATABASE_URL: value }), {
       message: 'Invalid database configuration: DATABASE_URL',
     });
   }
-  assert.equal(
-    readDatabaseConfig({
-      DATABASE_URL: 'postgresql://user:password@localhost/db',
-    }).max,
-    5,
-  );
 });
 
-test('pool and timeout limits reject unbounded or malformed settings', () => {
-  const base = { DATABASE_URL: 'postgres://localhost/db' };
-  for (const value of ['0', '-1', '101', '1.2', '', 'unlimited']) {
-    assert.throws(() => readDatabaseConfig({ ...base, DB_POOL_MAX: value }));
+test('DB-2 pool and timeout values outside their range are refused by name, never by value', () => {
+  for (const [name, value] of [
+    ['DB_POOL_MAX', '0'],
+    ['DB_POOL_MAX', '-1'],
+    ['DB_POOL_MAX', '101'],
+    ['DB_POOL_MAX', '1.2'],
+    ['DB_POOL_MAX', 'unlimited'],
+    ['DB_CONNECT_TIMEOUT_MS', '0'],
+    ['DB_STATEMENT_TIMEOUT_MS', '0'],
+    ['DB_IDLE_TRANSACTION_TIMEOUT_MS', '0'],
+  ] as const) {
+    assert.throws(
+      () => readDatabaseConfig({ DATABASE_URL: url, [name]: value }),
+      (error: Error) => {
+        assert.equal(error.message, `Invalid database configuration: ${name}`);
+        assert.doesNotMatch(error.message, /supersecret|secret_db/);
+        return true;
+      },
+    );
   }
-  for (const key of [
-    'DB_CONNECT_TIMEOUT_MS',
-    'DB_STATEMENT_TIMEOUT_MS',
-    'DB_IDLE_TRANSACTION_TIMEOUT_MS',
-  ]) {
-    assert.throws(() => readDatabaseConfig({ ...base, [key]: '0' }));
-  }
-});
-
-test('native pool defaults: 5 connections, 2s connect, 10s statement and idle-in-transaction, 30s idle', () => {
-  const config = readDatabaseConfig({
-    DATABASE_URL: 'postgres://localhost/db',
-  });
-  assert.deepEqual(config, {
-    connectionString: 'postgres://localhost/db',
-    max: 5,
-    connectionTimeoutMillis: 2000,
-    statement_timeout: 10000,
-    idle_in_transaction_session_timeout: 10000,
-    idleTimeoutMillis: 30000,
-  });
-});
-
-test('readDatabaseConfig does not echo the connection string in validation errors', () => {
-  const secret = 'postgresql://user:supersecret@localhost/secret-db';
-  assert.throws(
-    () =>
-      readDatabaseConfig({
-        DATABASE_URL: secret,
-        DB_POOL_MAX: '0',
-      }),
-    (error: unknown) => {
-      assert.ok(error instanceof Error);
-      assert.doesNotMatch(error.message, /supersecret/);
-      assert.doesNotMatch(error.message, /secret-db/);
-      return true;
-    },
-  );
 });

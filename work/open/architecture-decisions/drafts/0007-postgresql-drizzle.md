@@ -77,4 +77,4 @@ The database foundation package provides the pool, the Drizzle client and the mi
 - [Solution strategy: one owner for each kind of state](../architecture/solution-strategy.md#p4-one-owner-for-each-kind-of-state)
 - [Transactions and idempotency](../architecture/concepts/transactions-and-idempotency.md)
 - [Data integrity: invariants](../system/data-integrity.md#invariants)
-- [Where domain SQL lives](../../packages/foundation/db/README.md#where-domain-sql-lives)
+- [Data ownership](../../../../.agents/rules/stack-data.md#ownership)

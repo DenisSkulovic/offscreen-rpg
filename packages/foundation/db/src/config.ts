@@ -9,6 +9,11 @@ function positiveInteger(defaultValue: string, maximum: number) {
     .prefault(defaultValue);
 }
 
+/** A query that has had no answer this long after the statement timeout rejects, and its connection is discarded. */
+const QUERY_DEADLINE_MARGIN_MS = 1000;
+/** Connections are recycled after this long, so server failover and DNS changes are picked up. */
+const MAX_LIFETIME_SECONDS = 1800;
+
 const schema = z.object({
   DATABASE_URL: z.string().refine((value) => {
     try {
@@ -34,10 +39,16 @@ export type DatabaseConfig = {
   connectionTimeoutMillis: number;
   statement_timeout: number;
   idle_in_transaction_session_timeout: number;
+  query_timeout: number;
   idleTimeoutMillis: number;
+  maxLifetimeSeconds: number;
+  application_name?: string;
 };
 
-export function readDatabaseConfig(env: Record<string, string | undefined>) {
+export function readDatabaseConfig(
+  env: Record<string, string | undefined>,
+  applicationName?: string,
+): DatabaseConfig {
   const parsed = schema.safeParse(env);
   if (!parsed.success) {
     throw new Error(
@@ -51,6 +62,12 @@ export function readDatabaseConfig(env: Record<string, string | undefined>) {
     statement_timeout: parsed.data.DB_STATEMENT_TIMEOUT_MS,
     idle_in_transaction_session_timeout:
       parsed.data.DB_IDLE_TRANSACTION_TIMEOUT_MS,
+    query_timeout:
+      parsed.data.DB_STATEMENT_TIMEOUT_MS + QUERY_DEADLINE_MARGIN_MS,
     idleTimeoutMillis: 30000,
+    maxLifetimeSeconds: MAX_LIFETIME_SECONDS,
+    ...(applicationName === undefined
+      ? {}
+      : { application_name: applicationName }),
   };
 }

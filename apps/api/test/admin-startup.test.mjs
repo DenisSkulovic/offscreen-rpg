@@ -110,7 +110,10 @@ test('a matching profile and login open one small dedicated pool', async () => {
       connectionTimeoutMillis: 2000,
       statement_timeout: 5000,
       idle_in_transaction_session_timeout: 5000,
+      query_timeout: 6000,
       idleTimeoutMillis: 30000,
+      maxLifetimeSeconds: 1800,
+      application_name: 'api-admin',
     },
   ]);
   assert.equal(pool.closed, false);

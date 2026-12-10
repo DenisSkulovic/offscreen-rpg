@@ -30,7 +30,7 @@ export async function run(
     const authConfig = readAuthConfig(process.env);
     story = await createStoryRuntime(process.env, logger);
     database = withPoolMetrics(
-      createDatabase(readDatabaseConfig(process.env), () => {
+      createDatabase(readDatabaseConfig(process.env, 'api'), () => {
         logger.error('database connection error outside a request');
       }),
       'runtime',

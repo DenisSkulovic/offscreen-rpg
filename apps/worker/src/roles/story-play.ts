@@ -143,7 +143,7 @@ async function shutDownTracing(
 /** The database package's refusal names variables only, so it is safe to print. */
 function databaseSettings() {
   try {
-    return readDatabaseConfig(process.env);
+    return readDatabaseConfig(process.env, 'worker-story-play');
   } catch (error) {
     throw new ConfigurationError((error as Error).message);
   }

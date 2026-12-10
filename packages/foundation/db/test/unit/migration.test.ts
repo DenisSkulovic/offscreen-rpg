@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { test } from 'node:test';
+import { readMigrationFiles } from 'drizzle-orm/migrator';
+import {
+  applyMigrations,
+  MigrationRefusedError,
+} from '../../src/migrations/migrate';
+import { assertLedgerPrefix } from '../../src/migrations/history';
+
+// Port 1 refuses connections at once: a run that tried to connect would fail with a
+// connection error, not a refusal.
+const target = {
+  connectionString: 'postgresql://game_migrate:supersecret@127.0.0.1:1/game',
+  expectedDatabase: 'game',
+  expectedRole: 'game_migrate',
+};
+const FIXTURE = resolve(__dirname, '../../../test/fixtures/migrations');
+const CLI = resolve(__dirname, '../../src/migrations/cli.js');
+
+function refusal(reason: string, entry?: number) {
+  return (error: unknown) => {
+    assert.ok(error instanceof MigrationRefusedError);
+    assert.equal(error.reason, reason);
+    assert.equal(error.entry, entry);
+    return true;
+  };
+}
+
+/** The fixture history with one more entry, whose timestamp is `when`. */
+function historyWithSecondEntry(when: number): string {
+  const dir = mkdtempSync(join(tmpdir(), 'db-history-'));
+  cpSync(FIXTURE, dir, { recursive: true });
+  writeFileSync(join(dir, '0001_second.sql'), 'SELECT 1;\n');
+  const journalPath = join(dir, 'meta/_journal.json');
+  const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
+  journal.entries.push({
+    idx: 1,
+    version: '7',
+    when,
+    tag: '0001_second',
+    breakpoints: true,
+  });
+  writeFileSync(journalPath, JSON.stringify(journal));
+  return dir;
+}
+
+test('DB-20 DB-22 a URL that is not PostgreSQL is refused before connecting', async () => {
+  for (const connectionString of [
+    'mysql://game_migrate:x@h/game',
+    'not a url',
+  ]) {
+    await assert.rejects(
+      applyMigrations({ ...target, connectionString }, FIXTURE),
+      refusal('url'),
+    );
+  }
+});
+
+test('DB-20 DB-22 a URL parameter that could change the role, schema or bounds is refused before connecting', async () => {
+  for (const parameter of [
+    'options=-c%20role%3Dpostgres',
+    'role=postgres',
+    'statement_timeout=0',
+  ]) {
+    await assert.rejects(
+      applyMigrations(
+        {
+          ...target,
+          connectionString: `${target.connectionString}?${parameter}`,
+        },
+        FIXTURE,
+      ),
+      refusal('url-option'),
+    );
+  }
+});
+
+test('DB-20 DB-21 an unreadable history is refused before connecting', async () => {
+  await assert.rejects(
+    applyMigrations(target, join(tmpdir(), 'no-such-history')),
+    refusal('history'),
+  );
+});
+
+test('DB-21 a history whose timestamps do not strictly increase is refused before connecting', async () => {
+  for (const when of [1, 0]) {
+    await assert.rejects(
+      applyMigrations(target, historyWithSecondEntry(when)),
+      refusal('history', 1),
+    );
+  }
+});
+
+// Implementation test of the ledger comparison; DB-26 itself is proved against PostgreSQL.
+test('the ledger must be an exact prefix of the history', () => {
+  const history = readMigrationFiles({
+    migrationsFolder: historyWithSecondEntry(2),
+  });
+  const rows = history.map((m) => ({
+    hash: m.hash,
+    created_at: String(m.folderMillis),
+  }));
+  assertLedgerPrefix(history, []);
+  assertLedgerPrefix(history, rows.slice(0, 1));
+  assertLedgerPrefix(history, rows);
+  assert.throws(
+    () => assertLedgerPrefix(history, [...rows, rows[0]!]),
+    refusal('ledger-mismatch', 2),
+  );
+  assert.throws(
+    () => assertLedgerPrefix(history, [{ ...rows[0]!, hash: 'x' }]),
+    refusal('ledger-mismatch', 0),
+  );
+  assert.throws(
+    () =>
+      assertLedgerPrefix(history, [
+        rows[0]!,
+        { ...rows[1]!, created_at: null },
+      ]),
+    refusal('ledger-mismatch', 1),
+  );
+  assert.throws(
+    () => assertLedgerPrefix(history, [rows[1]!]),
+    refusal('ledger-mismatch', 0),
+  );
+});
+
+function migrateCommand(env: Record<string, string>) {
+  const { PATH, HOME } = process.env;
+  return spawnSync(process.execPath, [CLI], {
+    env: { PATH, HOME, ...env },
+    encoding: 'utf8',
+    timeout: 20_000,
+  });
+}
+
+test('DB-31 a missing variable fails the command before connecting and is named', () => {
+  const run = migrateCommand({ DATABASE_URL: target.connectionString });
+  assert.equal(run.status, 1);
+  assert.equal(
+    run.stderr.trim(),
+    'Migration not started: DB_MIGRATE_EXPECTED_DATABASE, DB_MIGRATE_EXPECTED_ROLE not set.',
+  );
+});
+
+test('DB-31 DB-32 a failed command exits 1 with one line that carries no URL, credential or driver message', () => {
+  const env = {
+    DB_MIGRATE_EXPECTED_DATABASE: target.expectedDatabase,
+    DB_MIGRATE_EXPECTED_ROLE: target.expectedRole,
+  };
+  const unreachable = migrateCommand({
+    ...env,
+    DATABASE_URL: target.connectionString,
+  });
+  assert.equal(unreachable.status, 1);
+  assert.equal(
+    unreachable.stderr.trim(),
+    'Migration failed before applying anything: the database could not be reached or did not answer.',
+  );
+  const refused = migrateCommand({
+    ...env,
+    DATABASE_URL: `${target.connectionString}?options=x`,
+  });
+  assert.equal(refused.status, 1);
+  assert.equal(
+    refused.stderr.trim(),
+    'Migration refused: url-option. Nothing was changed.',
+  );
+  for (const output of [unreachable.stderr, refused.stderr]) {
+    assert.doesNotMatch(
+      output,
+      /supersecret|127\.0\.0\.1|game_migrate|ECONNREFUSED/,
+    );
+  }
+});

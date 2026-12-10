@@ -1,29 +1,36 @@
 import { resolve } from 'node:path';
 import { applyMigrations } from './migrate';
-import { formatMigrationFailure } from './diagnostics';
+import { describeMigrationFailure } from './errors';
 
-/** Explicit migrator target: nothing is inferred from runtime credentials or defaults. */
-function requiredEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`${name} is required`);
-  }
-  return value;
-}
+/** The explicit migrator target: nothing is inferred from runtime credentials or defaults. */
+const VARIABLES = [
+  'DATABASE_URL',
+  'DB_MIGRATE_EXPECTED_DATABASE',
+  'DB_MIGRATE_EXPECTED_ROLE',
+] as const;
 
 async function main(): Promise<void> {
-  await applyMigrations(
-    {
-      connectionString: requiredEnv('DATABASE_URL'),
-      expectedDatabase: requiredEnv('DB_MIGRATE_EXPECTED_DATABASE'),
-      expectedRole: requiredEnv('DB_MIGRATE_EXPECTED_ROLE'),
-    },
-    resolve(__dirname, '../../../migrations'),
-  );
-  console.log('Database migrations applied.');
+  const {
+    DATABASE_URL: connectionString,
+    DB_MIGRATE_EXPECTED_DATABASE: expectedDatabase,
+    DB_MIGRATE_EXPECTED_ROLE: expectedRole,
+  } = process.env;
+  if (!connectionString || !expectedDatabase || !expectedRole) {
+    const missing = VARIABLES.filter((name) => !process.env[name]);
+    console.error(`Migration not started: ${missing.join(', ')} not set.`);
+    process.exitCode = 1;
+    return;
+  }
+  try {
+    await applyMigrations(
+      { connectionString, expectedDatabase, expectedRole },
+      resolve(__dirname, '../../../migrations'),
+    );
+    console.log('Database migrations applied.');
+  } catch (error) {
+    console.error(describeMigrationFailure(error));
+    process.exitCode = 1;
+  }
 }
 
-main().catch((error: unknown) => {
-  console.error(formatMigrationFailure(error));
-  process.exitCode = 1;
-});
+void main();
