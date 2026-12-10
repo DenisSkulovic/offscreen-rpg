@@ -1,0 +1,39 @@
+# Options and choices
+
+**Type:** story specification. **Owns:** how a story continues from one passage to the next: the options the Storyteller offers, what a participant's choice means, and what holds when a continuation is repeated, interrupted or out of date. **Does not own:** who may choose in a shared story ([participation](participation.md)), how the Storyteller decides what to offer and write (`../storyteller/creative-behavior.md`), what rules decide when a story enables a rules family (`mechanics.md`), or how choosing and waiting look on screen (`../experience/reading-and-choosing.md`).
+
+## Purpose
+
+A story moves forward one passage at a time. After each passage the Storyteller may offer options; a participant either chooses one or, when none is offered, reads on, and the Storyteller writes the next passage. This document states what holds for that step in every story.
+
+## Required behavior
+
+### Continuing a story
+
+- After a passage, a participant can continue the story by choosing one of the options offered or, when the passage offers none, by reading on.
+- The Storyteller writes the next passage in response. A choice expresses what the participant wants to attempt; the next passage tells what came of it. Where the story enables a rules family, those rules decide what they govern (`mechanics.md`).
+- When a continuation fails before its passage is published, the story stays as it was, and the participant can try the same choice again.
+
+### Options
+
+- The Storyteller decides whether to offer options after a passage and how many. There is no required number.
+- Options are meaningful and distinct, and they follow the story's actual situation. A cautious, a direct, a strange or a deliberately passive response is a legitimate option when it makes sense.
+- An option names what is attempted, not a promised result.
+- An option discloses what the participant's side of the story already knows about its cost and risk, without revealing what it does not know.
+- The options belong to the passage they follow. Once the story has continued past that passage, they can no longer be chosen.
+
+> **Needs clarification:** whether a participant can ever steer in their own words instead of choosing an offered option, and if so, how that is bounded. Until settled, steering is by offered options and by reading on only.
+
+## Invariants
+
+- **One choice, one continuation.** Repeating a choice, reloading, reconnecting or retrying never produces a second continuation of the same passage, a second roll of the dice, or a fresh set of options for the same passage.
+- **Nothing is part of the story until it is published.** A continuation that fails, is abandoned or is still being written changes nothing the story has established.
+- **Options are honest.** The Storyteller never offers an option the story has made impossible, such as using an ability the character has lost or an item they no longer hold, and never inflates the options with equivalent choices to look richer.
+- **Reading is not steering.** Reading, rereading history and moving around the product never continue the story or change it.
+
+## Not required
+
+- A fixed number of options, or options after every passage.
+- A separate mechanism for each kind of attempt: talking, travelling, fighting and waiting all continue the story the same way.
+- Real elapsed time between a choice and its result. Actions that take real time are a backlog idea (`work/backlog/real-time-life/`), not part of the product.
+- Rules for several participants choosing in one story: [participation](participation.md).

@@ -1,6 +1,6 @@
 # Participation
 
-**Type:** story specification. **Owns:** who takes part in a story, from where they steer it, and how the story continues as its cast and focus change. **Does not own:** the options offered and how a choice continues the story (choices and interventions (`choices-and-interventions.md`)), what characters and participants know (knowledge and perspective (`knowledge-and-perspective.md`)), which people, places and things the story records (worlds and entities (`worlds-and-entities.md`)), or how a story is set up (configuration (`configuration.md`)).
+**Type:** story specification. **Owns:** who takes part in a story, from where they steer it, and how the story continues as its cast and focus change. **Does not own:** the options offered and how a choice continues the story (options and choices (`options-and-choices.md`)), what characters and participants know (knowledge and perspective (`knowledge-and-perspective.md`)), which people, places and things the story records (worlds and entities (`worlds-and-entities.md`)), or how a story is set up (configuration (`configuration.md`)).
 
 ## Purpose
 

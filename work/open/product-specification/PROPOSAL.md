@@ -37,7 +37,7 @@ foundations/
 
 story/
   participation.md                the story as the continuing unit; participants (at most one at first); steering through a character, a group or as the hand of god
-  choices-and-interventions.md    the options a participant is offered, choosing, how a choice becomes the published continuation
+  options-and-choices.md          the options a participant is offered, choosing, how a choice becomes the published continuation
   worlds-and-entities.md          settings, sparse identity, when a person, place or object becomes part of the story's record
   knowledge-and-perspective.md    who knows what; a viewpoint never transfers knowledge or decisions
   continuity-and-history.md       what is recorded, consequences, published history, revisiting the past
@@ -94,4 +94,5 @@ The tree may change as documents are harvested; a change is recorded here and in
 | 1 | `foundations/vision.md` | Accepted by the owner; product name Storyhand |
 | 2 | `foundations/stakeholders.md` | Accepted by the owner; desktop browser first, phones and tablets later |
 | 3 | `foundations/glossary.md` | Accepted by the owner; passages decoupled from options |
-| 4 | `story/participation.md` | Draft for owner review |
+| 4 | `story/participation.md` | Accepted by the owner |
+| 5 | `story/options-and-choices.md` | Draft for owner review |

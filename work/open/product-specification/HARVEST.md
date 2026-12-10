@@ -97,7 +97,7 @@ Every section of the legacy `docs/product/` has one row. **Proposed destination*
 | `foundations/concepts.md` | The Storyteller and Game Authority | foundations/glossary.md + owning story and Storyteller docs | |
 | `foundations/concepts.md` | Player and world concepts | foundations/glossary.md + owning story and Storyteller docs | |
 | `foundations/concepts.md` | Execution and storage concepts | system requirements (mechanism) | |
-| `foundations/concepts.md` | Worked example: one conversation, several decisions | labelled example in story/choices-and-interventions.md | |
+| `foundations/concepts.md` | Worked example: one conversation, several decisions | labelled example in story/options-and-choices.md | |
 | `foundations/concepts.md` | What the game does not assume | foundations/vision.md (non-goals) | |
 | `foundations/vision.md` | (opening) | foundations/vision.md | |
 | `foundations/vision.md` | The product promise | foundations/vision.md (pillars) + owning gameplay docs | |
@@ -127,10 +127,10 @@ Every section of the legacy `docs/product/` has one row. **Proposed destination*
 | `gameplay/acceptance-scenarios.md` | 6. Return and conclude | work/backlog/real-time-life (idea) | |
 | `gameplay/acceptance-scenarios.md` | What the first playable build should demonstrate | ROADMAP (increment scope) | |
 | `gameplay/acceptance-scenarios.md` | Long-life benchmark playthroughs | work/backlog/real-time-life (idea) | |
-| `gameplay/actions-and-commitments.md` | (opening) | story/choices-and-interventions.md | |
-| `gameplay/actions-and-commitments.md` | Stable meanings | story/choices-and-interventions.md + foundations/glossary.md | |
-| `gameplay/actions-and-commitments.md` | One generic progression flow | story/choices-and-interventions.md | |
-| `gameplay/actions-and-commitments.md` | From intention to continuation | story/choices-and-interventions.md | |
+| `gameplay/actions-and-commitments.md` | (opening) | story/options-and-choices.md | |
+| `gameplay/actions-and-commitments.md` | Stable meanings | story/options-and-choices.md + foundations/glossary.md | |
+| `gameplay/actions-and-commitments.md` | One generic progression flow | story/options-and-choices.md | |
+| `gameplay/actions-and-commitments.md` | From intention to continuation | story/options-and-choices.md | |
 | `gameplay/actions-and-commitments.md` | Activity history and resumption | work/backlog/real-time-life (idea) | |
 | `gameplay/actions-and-commitments.md` | Prepared local life while the Storyteller is dormant | work/backlog/real-time-life (idea) | |
 | `gameplay/actions-and-commitments.md` | Storyteller-directed pace | storyteller/creative-behavior.md (rhythm of narration and choices) | |
