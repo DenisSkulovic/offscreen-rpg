@@ -8,7 +8,7 @@ Local-development administration: which staff member may see or change which acc
 
 | Entry | Contents | Consumers |
 | --- | --- | --- |
-| `@offscreen/admin` | Server only: `createAdminOperations` and the `AdminOperations`, `AdminCaller` and `AdminResult` types; `readLocalAdminProfile`; the two database login checks `checkRuntimeDatabaseRole` and `checkAllowanceDatabaseRole`, and `expectedAllowanceRights`; `errorCode`; `createAccountAdministration`, re-exported from Usage because only this package may import `@offscreen/usage/administration` | `apps/api` local Admin entry; `infra/development/admin-setup.mjs` (built files) |
+| `@offscreen/admin` | Server only: `createAdminOperations` and the `AdminOperations`, `AdminCaller` and `AdminResult` types; `readLocalAdminProfile`; the two database login checks `checkRuntimeDatabaseRole` and `checkAllowanceDatabaseRole`, `expectedAllowanceRights` and the role lookup `allowanceRoleExists`; `errorCode`; `createAccountAdministration`, re-exported from Usage because only this package may import `@offscreen/usage/administration` | `apps/api` local Admin entry; `infra/development/admin-setup.mjs` (built files) |
 | `@offscreen/admin/schemas` | Browser-safe request, response and grant shapes | `apps/api` Admin controller, `@offscreen/admin-web` |
 | `@offscreen/admin/db` | The `admin.access_audit` table | `tools/db-migrations` schema registry |
 
@@ -25,11 +25,11 @@ Local-development administration: which staff member may see or change which acc
 | `src/schemas.ts` | The shapes shared with the API and the browser |
 | `src/db/tables.ts` | The `admin.access_audit` table |
 | `src/db/queries.ts` | The audit insert |
-| `src/db/permissions.ts` | What the two database logins really are and may do, read from PostgreSQL's catalogs; the allowance login is compared with [`admin-allowance-grants.sql`](../../../infra/development/admin-allowance-grants.sql), whose small grammar it reads strictly |
+| `src/db/permissions.ts` | What the two database logins really are and may do, read from PostgreSQL's catalogs; the allowance login is compared with [`admin-allowance-grants.sql`](../../../infra/development/admin-allowance-grants.sql), whose small grammar it reads strictly; `allowanceRoleExists` tells setup whether the allowance login exists |
 
 Host: `apps/api/src/admin-dev-main.ts`, `apps/api/src/bootstrap/local-admin.ts` and `apps/api/src/modules/admin/`. Setup and use: [local Admin access](../../../docs/runbooks/development.md#local-admin-access). Local setup and API startup both run the two login checks.
 
-`src/db/queries.ts` holds the package's one type conversion. Observed cause: `@offscreen/db` is compiled as CommonJS and this package as an ES module, and TypeScript then reports Drizzle's declarations as incompatible. AuthN's `admin-accounts.ts` has the same one. Building `@offscreen/db` as an ES module is one candidate fix, not an established requirement.
+`src/db/queries.ts` holds the package's one type conversion. Observed cause: `@offscreen/db` is compiled as CommonJS and this package as an ES module, and TypeScript then reports Drizzle's declarations as incompatible. AuthN's `admin-accounts.ts` has the same one. Removing it belongs to the Foundation DB and AuthN boundary; building `@offscreen/db` as an ES module is one candidate fix, not an established requirement, and no module-format migration is commissioned.
 
 ## Verification
 
@@ -52,4 +52,4 @@ The API's `admin-startup` and `admin-routes` tests, the setup tests in `infra/de
 - Account reads slow down as platform history grows; see [Usage](../../commerce/usage/README.md#known-gaps).
 - Only unit or source tests cover an unacknowledged audit insert, cleanup after a failed startup, symlinked or malformed profile files and two payer accounts in the browser.
 - Unexpected failures answer `unavailable` or `outcome_unknown`. The API log names the step (`session-check`, `account-lookup`, `audit`, `usage-read`, `allowance-write` or the operation) and an error code such as a SQLSTATE, never the message, SQL or values.
-- The local Admin journey (`pnpm test:admin:e2e`) refuses a wrong login natively: on the allowance login an extra table right, a grant option, a parameter privilege and a missing column right; on the ordinary login an audit read, audit `REFERENCES` and `MAINTAIN`, a finance column write directly and through PUBLIC, a membership, a trigger right, an audit grant option, ownership of a finance table and an executable security-definer function. A wrong database or role was verified once by ADM-SIMP-01 ([evidence](../../../work/changes/open/adm-simp-01-admin-renewal/evidence/native-permissions.md)), not by a retained test.
+- The local Admin journey (`pnpm test:admin:e2e`) refuses a wrong login natively: on the allowance login an extra table right, a grant option, a parameter privilege and a missing column right; on the ordinary login an audit read, audit `REFERENCES` and `MAINTAIN`, a finance column write directly and through PUBLIC, a membership, a trigger right, an audit grant option, ownership of a finance table and an executable security-definer function. A wrong database or role was verified once by ADM-SIMP-01 ([evidence](../../../work/changes/archive/2026-12/other/2026-12-09--adm-simp-01-admin-renewal/evidence/native-permissions.md)), not by a retained test.

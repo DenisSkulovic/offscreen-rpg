@@ -1,13 +1,13 @@
 # ADM-SIMP-01 | Admin structural and implementation renewal
 
-**State:** corrected candidate after the built-result review ([REVIEW.md](REVIEW.md), REVISE); awaiting focused confirmation. Not joined.
+**State: Done at source scope (2026-12-10).** Built-result review of `f385bb9a8` REVISE (H01, H02 and local corrections); focused confirmation ACCEPT of `198dea349` ([review](REVIEW.md)); squash-joined to `main` at `PENDING-SHA`. Not operationally qualified or deployed.
 **Kind:** implementation (compact direct Change).
 **Approval and owner:** the owner requested the simplification and conventional organization of the retained Admin subsystem; ChatGPT commissioned this bounded renewal and holds review authority. ADM-REQ-01 and ADM-02 stay accepted and their guarantees are kept.
-**Integration:** `main`, rebased onto `dfad7142a` (built on `1484e630a`). `main` has since moved to `edc476c39` (STO-SIMP-02, MON-COL-01: Storyteller, monitoring, records and two Storyteller suppression entries); it touches nothing this Change uses, and the candidate merges with it without conflict. The published branch is not rebased again, to avoid a force push; the join reconciles it. Branch `change/adm-simp-01-admin-renewal`.
+**Integration:** `main`, squash join. Built on `1484e630a`, rebased onto `dfad7142a`, then `main` `edc476c39` (STO-SIMP-02, MON-COL-01: Storyteller, monitoring, records) merged into the published branch without rewriting it; no conflict, and Admin's four and Storyteller's two retired suppression entries are both kept. Branch `change/adm-simp-01-admin-renewal`.
 
 ## Outcome
 
-The same Admin behavior in a conventional shape: one file per responsibility, the native database executor instead of SQL callbacks, a strict reading of the grant file, an explicit financial-uncertainty boundary, intentional exports and dedicated requirement sets. Requirements: [Admin](../../../../packages/domain/admin/REQUIREMENTS.md), [Admin Web](../../../../packages/web/admin/REQUIREMENTS.md).
+The same Admin behavior in a conventional shape: one file per responsibility, the native database executor instead of SQL callbacks, a strict reading of the grant file, an explicit financial-uncertainty boundary, intentional exports and dedicated requirement sets. Requirements: [Admin](../../../../../../packages/domain/admin/REQUIREMENTS.md), [Admin Web](../../../../../../packages/web/admin/REQUIREMENTS.md).
 
 ## Mechanism
 
@@ -30,12 +30,12 @@ Unchanged: tables, columns, migrations, grants, roles, the two-connection allowa
 
 ## Planned impact | planned-impact.v1
 
-| Plane     | Selected authority and exact change/no-op                                                                                                                        | Related documents/maps to inspect                         | Evidence/decision                           |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------- |
-| Product   | no-op                                                                                                                                                            | [Admin product](../../../../docs/product/admin/README.md) | —                                           |
-| Technical | moved: Admin and Admin Web requirement sets to `REQUIREMENTS.md`; credential-isolation scope stated                                                              | security boundary page links                              | `pnpm docs:links` (Admin warnings resolved) |
-| Code      | changed: Admin domain files, `local-admin.ts`, `admin-setup.mjs`; tests adapted. Negative: no schema, migration, grant, role, dependency, endpoint or Web change | —                                                         | `git diff --stat`                           |
-| Related   | changed: Usage README check reference, Administration design links, Admin READMEs                                                                                | —                                                         | link check                                  |
+| Plane     | Selected authority and exact change/no-op                                                                                                                        | Related documents/maps to inspect                               | Evidence/decision                           |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------- |
+| Product   | no-op                                                                                                                                                            | [Admin product](../../../../../../docs/product/admin/README.md) | —                                           |
+| Technical | moved: Admin and Admin Web requirement sets to `REQUIREMENTS.md`; credential-isolation scope stated                                                              | security boundary page links                                    | `pnpm docs:links` (Admin warnings resolved) |
+| Code      | changed: Admin domain files, `local-admin.ts`, `admin-setup.mjs`; tests adapted. Negative: no schema, migration, grant, role, dependency, endpoint or Web change | —                                                               | `git diff --stat`                           |
+| Related   | changed: Usage README check reference, Administration design links, Admin READMEs                                                                                | —                                                               | link check                                  |
 
 ## Proof
 
@@ -61,7 +61,7 @@ Negative witnesses: the 14 journey cases above refuse (retained); a wrong databa
 
 - **Cross-owner, Foundation DB and AuthN:** Admin and AuthN each keep one Drizzle type conversion (`db/queries.ts`, `admin-accounts.ts`). The observed cause is the module-format mismatch between the CommonJS `@offscreen/db` and these ES-module packages; building `@offscreen/db` as an ES module is one candidate fix, not a proven requirement. Not in this commission.
 - **Tool lead:** Knip reports `apps/api/src/bootstrap/local-admin.ts` and so Admin's root exports as unused, because `admin-dev-main.ts` loads it with a lazy `import()`. Not blocking; not a dead-code finding.
-- A wrong database or role has one-off native evidence only; see the [Admin known gaps](../../../../packages/domain/admin/README.md#known-gaps).
+- A wrong database or role has one-off native evidence only; see the [Admin known gaps](../../../../../../packages/domain/admin/README.md#known-gaps).
 
 ## Source growth by mechanism
 
