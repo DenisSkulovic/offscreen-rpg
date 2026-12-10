@@ -157,7 +157,7 @@ test('provider toolCallId is ignored; identity is the code-owned effect key and 
   );
 });
 
-test('unknown, unsafe, duplicate-key, not-object and over-size inputs are refused before the provider', async () => {
+test('unknown, unsafe, not-object and over-size inputs are refused before the provider', async () => {
   const { by, calls } = await harness({
     tools: { read_file: { maxInputBytes: 64 } },
   });
