@@ -1,6 +1,6 @@
 # USG-SIMP-03 | Simplify Usage E1 transactions, release, close and operator commands
 
-**State:** Done at source scope (2026-12-10). Candidate `176ac58aa`; independent built-result review ACCEPTED, no Critical or High, no corrective iteration ([review](REVIEW.md)); squash-joined to `main` ([archive ledger](../../README.md)).
+**State:** Done at source scope (2026-12-10). Candidate `176ac58aa`; independent built-result review ACCEPTED, no Critical or High, no corrective iteration ([review](REVIEW.md)); squash-joined to `main` at `81972e460` ([archive ledger](../../README.md)).
 **Kind:** implementation correction (simplification), compact direct route.
 **Approval and owner:** ChatGPT commission of 2026-12-10 ("Usage | Priority change: simplification before completeness", T01–T04), following the owner's priority decision to simplify before completing (see the [session entry](../../../../../sessions/entries/2026-12-10/usage--usg-simp-03-priority-change--a3c81e5f07d94b6c9e2d4f18b6a07c51.md)).
 **Requirements:** the [Usage requirement set](../../../../../../packages/commerce/usage/REQUIREMENTS.md), unchanged. No persisted schema, migration, grant, public contract or E2 change.
