@@ -1,23 +1,13 @@
-export * from './schemas.js';
+/* Server only. The browser imports `@offscreen/admin/schemas`. */
+export type { AdminCaller, AdminResult } from './authorization.js';
 export {
-  compareAllowanceRights,
+  allowanceRoleExists,
+  checkAllowanceDatabaseRole,
+  checkRuntimeDatabaseRole,
   expectedAllowanceRights,
-} from './allowance-login-check.js';
-export { findRuntimeLoginProblems } from './runtime-login-check.js';
-export type {
-  AdminCaller,
-  AdminRefusal,
-  AdminRefusalCode,
-  AdminResult,
-  SessionCheck,
-} from './access.js';
-export { errorCode, type ReportFailure } from './failures.js';
-export { createAdminOperations } from './operations.js';
-export type { AdminOperations, SetAllowanceCommand } from './operations.js';
-export {
-  parseLocalAdminProfile,
-  readLocalAdminProfile,
-} from './local-profile.js';
-export type { ExpectedLocalAdmin, LocalAdminProfile } from './local-profile.js';
+} from './db/permissions.js';
+export { errorCode } from './failures.js';
+export { readLocalAdminProfile } from './local-profile.js';
+export { createAdminOperations, type AdminOperations } from './operations.js';
 /* The API builds the Usage side through here; only this package imports it. */
 export { createAccountAdministration } from '@offscreen/usage/administration';

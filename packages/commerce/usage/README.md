@@ -19,7 +19,7 @@ Operator commands (`executeAdminCommand`: create and configure lanes, create and
 Other consumers of the tables and commands:
 
 - **Migrations** in `packages/foundation/db/migrations/`: `0001_provider_expense_custody` creates the tables and revokes PUBLIC and `game_runtime`; `0014` adds lane transport and mode; `0015_live_permission_association`; `0017`; `0018_usage_policy_lane` fills `lane_id` from each revision's unique publish receipt and refuses a missing or ambiguous one.
-- **Grants, local development only:** [usage-custody-grants.sql](../../../infra/development/usage-custody-grants.sql) for the composed gameplay runtime, [admin-allowance-grants.sql](../../../infra/development/admin-allowance-grants.sql) for the `game_admin_allowance` login. `@offscreen/admin` checks both logins at startup (`allowance-login-check.ts`, `runtime-login-check.ts`).
+- **Grants, local development only:** [usage-custody-grants.sql](../../../infra/development/usage-custody-grants.sql) for the composed gameplay runtime, [admin-allowance-grants.sql](../../../infra/development/admin-allowance-grants.sql) for the `game_admin_allowance` login. `@offscreen/admin` checks both logins at startup (`src/db/permissions.ts`).
 - **Local provisioning:** `infra/development/synthetic-funding.mjs` (scripted lane and sponsored accounts); `live-funding.mjs`, `provision-live.mjs`, `activate-live-lane.mjs`, `live-operator.mjs` (live lane, payer with zero allowance, resume).
 - **Story Play erasure** locks funded attempts by `usage_operation_id` and never deletes Usage rows.
 

@@ -1,0 +1,198 @@
+import { randomUUID } from 'node:crypto';
+import type { Db } from '@offscreen/db';
+import type { AccountAdministration } from '@offscreen/usage/administration';
+import { writeAccessAudit } from './db/queries.js';
+import type { ReportFailure } from './failures.js';
+import {
+  adminGrantsSchema,
+  environmentSchema,
+  type AdminAction,
+  type AdminGrant,
+} from './schemas.js';
+
+/* Who may do what, and the answers given when they may not. */
+
+/** The host's fresh look at the request's own session. */
+export type SessionCheck =
+  'current' | 'changed' | 'unauthenticated' | 'unavailable';
+
+/** Built by the host from its verified session, never from request input. */
+export type AdminCaller = Readonly<{
+  actorId: string;
+  recheckSession: () => Promise<SessionCheck>;
+}>;
+
+/** The API's refusal codes, so the host only has to pick the HTTP status. */
+export type AdminRefusalCode =
+  | 'invalid_request'
+  | 'unauthenticated'
+  | 'forbidden'
+  | 'not_available'
+  | 'web_owner_changed'
+  | 'unavailable'
+  /** A change may or may not have been saved. */
+  | 'outcome_unknown'
+  | 'allowance_revision_mismatch'
+  | 'allowance_command_conflict'
+  | 'allowance_unavailable';
+
+export type AdminRefusal = Readonly<{ ok: false; code: AdminRefusalCode }>;
+export type AdminResult<T> = Readonly<{ ok: true; value: T }> | AdminRefusal;
+
+export const succeeded = <T>(value: T): AdminResult<T> => ({
+  ok: true,
+  value,
+});
+export const refused = (code: AdminRefusalCode): AdminRefusal => ({
+  ok: false,
+  code,
+});
+
+/** One permission: an action on one user, or `control.enter` on nobody. */
+type Permission = Readonly<{
+  action: AdminAction;
+  resourceUserId: string | null;
+}>;
+
+export const ENTER_CONTROL: Permission = {
+  action: 'control.enter',
+  resourceUserId: null,
+};
+
+/** Why the request's session no longer allows anything, or undefined while it is current. */
+async function sessionRefusal(
+  caller: AdminCaller,
+  reportFailure: ReportFailure,
+): Promise<AdminRefusalCode | undefined> {
+  let session: SessionCheck;
+  try {
+    session = await caller.recheckSession();
+  } catch (error) {
+    reportFailure('session-check', error);
+    return 'unavailable';
+  }
+  if (session === 'current') {
+    return undefined;
+  }
+  if (session === 'changed') {
+    return 'web_owner_changed';
+  }
+  if (session === 'unauthenticated') {
+    return 'unauthenticated';
+  }
+  reportFailure('session-check', undefined);
+  return 'unavailable';
+}
+
+/**
+ * The trusted grants of one environment, copied and frozen. Throws on a malformed
+ * list. A grant stops working at the instant it expires.
+ */
+export function createAccessRules(
+  environment: string,
+  grants: readonly AdminGrant[],
+  now: () => Date,
+  reportFailure: ReportFailure,
+) {
+  environmentSchema.parse(environment);
+  const trusted = adminGrantsSchema
+    .parse(grants)
+    .map((grant) => Object.freeze(grant));
+  if (trusted.some((grant) => grant.environment !== environment)) {
+    throw new Error('A staff grant belongs to another environment');
+  }
+
+  const unexpiredGrantsOf = (actorId: string) => {
+    const time = now().getTime();
+    return trusted.filter(
+      (grant) =>
+        grant.actorUserId === actorId && time < Date.parse(grant.expiresAt),
+    );
+  };
+  const findGrant = (actorId: string, { action, resourceUserId }: Permission) =>
+    unexpiredGrantsOf(actorId).find(
+      (grant) =>
+        grant.action === action && grant.resourceUserId === resourceUserId,
+    );
+
+  return {
+    findGrant,
+    unexpiredGrantsOf,
+
+    /** Check again, right before releasing a result or starting a change. */
+    async whyNoLongerAllowed(
+      caller: AdminCaller,
+      permissions: readonly Permission[],
+    ): Promise<AdminRefusalCode | undefined> {
+      const refusal = await sessionRefusal(caller, reportFailure);
+      if (refusal) {
+        return refusal;
+      }
+      const lapsed = permissions.find(
+        (permission) => !findGrant(caller.actorId, permission),
+      );
+      if (!lapsed) {
+        return undefined;
+      }
+      return lapsed.action === 'control.enter' ? 'forbidden' : 'not_available';
+    },
+  };
+}
+
+type AccessRules = ReturnType<typeof createAccessRules>;
+
+/** What every Admin operation works with, fixed for the life of the process. */
+export type AdminDependencies = Readonly<{
+  /** The ordinary runtime database: AuthN reads and audit inserts. */
+  db: Db;
+  accountAdministration: AccountAdministration;
+  environment: string;
+  access: AccessRules;
+  now: () => Date;
+}>;
+
+type TargetedAction = Exclude<AdminAction, 'control.enter'>;
+
+/**
+ * A staff member asked about a user they may not touch, or who does not exist.
+ * The audit row does not name that user, and the answer hides which it was.
+ */
+export async function refuseTarget(
+  { db, environment }: AdminDependencies,
+  caller: AdminCaller,
+  action: TargetedAction,
+  shell: AdminGrant,
+): Promise<AdminRefusal> {
+  await writeAccessAudit(db, environment, [
+    {
+      actorUserId: caller.actorId,
+      action,
+      outcome: 'denied',
+      coverage: 'denial',
+      designationId: shell.designationId,
+      subjectUserId: null,
+      correlationId: randomUUID(),
+    },
+  ]);
+  return refused('not_available');
+}
+
+/** The grants for one action on one user. Nothing about the user is read yet. */
+export async function checkTarget(
+  dependencies: AdminDependencies,
+  caller: AdminCaller,
+  action: TargetedAction,
+  targetUserId: string,
+) {
+  const { access } = dependencies;
+  const shell = access.findGrant(caller.actorId, ENTER_CONTROL);
+  if (!shell) {
+    return refused('forbidden');
+  }
+  const permission: Permission = { action, resourceUserId: targetUserId };
+  const grant = access.findGrant(caller.actorId, permission);
+  if (!grant) {
+    return refuseTarget(dependencies, caller, action, shell);
+  }
+  return { ok: true as const, shell, grant, permission };
+}

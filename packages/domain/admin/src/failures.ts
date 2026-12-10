@@ -6,6 +6,17 @@
 /** Called with the raw error; log only the step and `errorCode(error)`. */
 export type ReportFailure = (step: string, error: unknown) => void;
 
+/** Reporting is best effort: a reporter that throws never changes an answer. */
+export const nonThrowing =
+  (report: ReportFailure): ReportFailure =>
+  (step, error) => {
+    try {
+      report(step, error);
+    } catch {
+      // Nothing else can be done with a failure to report a failure.
+    }
+  };
+
 /** A SQLSTATE or system code such as `57014` or `ECONNREFUSED`, else `unknown`. */
 export function errorCode(error: unknown): string {
   let current = error;

@@ -449,17 +449,43 @@ test('setup, renew, disable and set up again through the launcher', () => {
   assert.match(dev('admin', 'setup', EMAIL), /renewed until/);
 });
 
-test('an allowance login with an extra grant is refused', () => {
-  asSuperuser('grant delete on usage_account to game_admin_allowance');
-  try {
-    assert.throws(() => dev('admin', 'setup', EMAIL), /usage_account DELETE/);
-  } finally {
-    asSuperuser('revoke delete on usage_account from game_admin_allowance');
+test('an allowance login with an extra or missing grant is refused', () => {
+  for (const [change, undo, problem] of [
+    [
+      'grant delete on usage_account to game_admin_allowance',
+      'revoke delete on usage_account from game_admin_allowance',
+      /usage_account DELETE/,
+    ],
+    [
+      'grant select (id) on usage_account to game_admin_allowance with grant option',
+      'revoke grant option for select (id) on usage_account from game_admin_allowance',
+      /usage_account\.id SELECT WITH GRANT OPTION/,
+    ],
+    [
+      'grant set on parameter work_mem to game_admin_allowance',
+      'revoke set on parameter work_mem from game_admin_allowance',
+      /parameter privilege/,
+    ],
+    [
+      'revoke select (revision) on usage_account from game_admin_allowance',
+      'grant select (revision) on usage_account to game_admin_allowance',
+      /missing: \[column public\.usage_account\.revision SELECT\]/,
+    ],
+  ]) {
+    asSuperuser(change);
+    try {
+      assert.throws(() => dev('admin', 'setup', EMAIL), problem);
+    } finally {
+      asSuperuser(undo);
+    }
   }
 });
 
 test('an ordinary login with more than it should have stops the Admin API', async () => {
-  for (const [grant, revoke, problem] of [
+  const owner = asSuperuser(
+    `select relowner::regrole from pg_class where oid = 'usage_admin_action'::regclass`,
+  ).trim();
+  for (const [change, undo, problem] of [
     [
       'grant select on admin.access_audit to game_runtime',
       'revoke select on admin.access_audit from game_runtime',
@@ -475,14 +501,49 @@ test('an ordinary login with more than it should have stops the Admin API', asyn
       'revoke game_migrate from game_runtime',
       /member of another role/,
     ],
+    [
+      'grant trigger on usage_policy_revision to game_runtime',
+      'revoke trigger on usage_policy_revision from game_runtime',
+      /usage_policy_revision can be written/,
+    ],
+    [
+      'grant insert on admin.access_audit to game_runtime with grant option',
+      'revoke grant option for insert on admin.access_audit from game_runtime',
+      /audit insert right can be passed on/,
+    ],
+    [
+      'alter table usage_admin_action owner to game_runtime',
+      `alter table usage_admin_action owner to ${owner}`,
+      /usage_admin_action is owned by the login/,
+    ],
+    [
+      'create function public.e2e_definer() returns int language sql security definer as $$select 1$$',
+      'drop function public.e2e_definer()',
+      /security definer function e2e_definer\(\) can be run/,
+    ],
+    [
+      'grant references (id) on admin.access_audit to game_runtime',
+      'revoke references (id) on admin.access_audit from game_runtime',
+      /audit table can be read, changed, emptied, referenced or maintained/,
+    ],
+    [
+      'grant maintain on admin.access_audit to game_runtime',
+      'revoke maintain on admin.access_audit from game_runtime',
+      /audit table can be read, changed, emptied, referenced or maintained/,
+    ],
+    [
+      'grant update (reason) on usage_admin_action to public',
+      'revoke update (reason) on usage_admin_action from public',
+      /usage_admin_action can be written/,
+    ],
   ]) {
-    asSuperuser(grant);
+    asSuperuser(change);
     try {
       const refused = start('api-start');
       assert.notEqual(await refused.exited, 0);
       assert.match(refused.log, problem);
     } finally {
-      asSuperuser(revoke);
+      asSuperuser(undo);
     }
   }
 });
