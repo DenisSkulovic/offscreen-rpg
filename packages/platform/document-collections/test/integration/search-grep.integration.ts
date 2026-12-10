@@ -22,6 +22,7 @@ import {
   prng,
   refOf,
   refusingAuthorize,
+  grepOutcome,
   runGrep,
 } from '../fixtures/search.js';
 
@@ -487,26 +488,22 @@ test('DC-39 DC-54 a grep of an older edition sees only that edition, never curre
   );
 });
 
-test(
-  'DC-57 DC-39 a grep of a nonexistent, future or unknown edition returns not-available',
-  { todo: 'DC-57 not built: grepEdition throws' },
-  async () => {
-    const id = await newCollection(db, 'q1-missing-editions');
-    const head = (await commit(db, id, [create('d.md', 'text')])).edition;
-    const refs = [
-      ...[head + 1, head + 100, -1, 9_999_999].map((e) => refOf(id, e)),
-      refOf('00000000-0000-4000-8000-000000000000', 1),
-    ];
-    for (const ref of refs) {
-      const outcome: unknown = await runGrep(db, ref, {
-        pattern: '.',
-        path: '',
-        caseSensitive: true,
-      });
-      assert.deepEqual(outcome, { kind: 'not-available' }, JSON.stringify(ref));
-    }
-  },
-);
+test('DC-57 DC-39 a grep of a nonexistent, future or unknown edition returns not-available', async () => {
+  const id = await newCollection(db, 'q1-missing-editions');
+  const head = (await commit(db, id, [create('d.md', 'text')])).edition;
+  const refs = [
+    ...[head + 1, head + 100, -1, 9_999_999].map((e) => refOf(id, e)),
+    refOf('00000000-0000-4000-8000-000000000000', 1),
+  ];
+  for (const ref of refs) {
+    const outcome: unknown = await grepOutcome(db, ref, {
+      pattern: '.',
+      path: '',
+      caseSensitive: true,
+    });
+    assert.deepEqual(outcome, { kind: 'not-available' }, JSON.stringify(ref));
+  }
+});
 
 test('DC-78 DC-90 scan-byte bound: deterministic identical prefix and an explicit incomplete reason', async () => {
   const id = await newCollection(db, 'q1-bound');

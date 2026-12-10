@@ -779,11 +779,6 @@
       "count": 2
     }
   },
-  "packages/platform/document-collections/src/collections/grants.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "packages/platform/document-collections/src/collections/list-collections.ts": {
     "complexity": {
       "count": 2

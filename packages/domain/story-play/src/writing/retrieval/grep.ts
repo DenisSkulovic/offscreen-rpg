@@ -462,6 +462,10 @@ export async function editionCandidates(
         matcher: scan.matcher,
       }),
     );
+    if (out.kind !== 'ok') {
+      // A mounted edition comes from Story Play's own record; its absence is an integrity failure.
+      throw new Error('grep: a mounted edition is not available');
+    }
     if (out.incomplete === 'scan-bytes') {
       scan.stop('scan-limit');
     } else if (out.incomplete === 'statement-timeout') {

@@ -149,14 +149,31 @@ export const GREP_DEADLINE_MS = 5000;
  * `authorize` first, one operation deadline and one bounded worker matcher (opened on first
  * use and closed after).
  */
+type GrepRunOptions = Omit<GrepEditionOptions, 'deadlineAt' | 'matcher'> & {
+  readonly deadlineAt?: number;
+};
+
+/** Greps an edition that exists; a `not-available` outcome fails the test. */
 export async function runGrep(
   db: Db,
   ref: EditionRef,
-  options: Omit<GrepEditionOptions, 'deadlineAt' | 'matcher'> & {
-    readonly deadlineAt?: number;
-  },
-  authorize: (tx: Tx) => Promise<void> = async () => undefined,
+  options: GrepRunOptions,
+  authorize?: (tx: Tx) => Promise<void>,
 ): Promise<GrepEditionResult> {
+  const outcome = await grepOutcome(db, ref, options, authorize);
+  if (outcome.kind !== 'ok') {
+    throw new Error(`grep outcome ${outcome.kind}`);
+  }
+  return outcome;
+}
+
+/** The whole grep outcome, `not-available` included. */
+export async function grepOutcome(
+  db: Db,
+  ref: EditionRef,
+  options: GrepRunOptions,
+  authorize: (tx: Tx) => Promise<void> = async () => undefined,
+): Promise<GrepEditionResult | { readonly kind: 'not-available' }> {
   const deadlineAt = options.deadlineAt ?? performance.now() + GREP_DEADLINE_MS;
   let opened: Promise<BoundedMatcher> | undefined;
   const matcher = {

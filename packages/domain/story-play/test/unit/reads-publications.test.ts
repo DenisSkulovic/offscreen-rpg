@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { CodecBusyError } from '@offscreen/text-versioning';
+import {
+  CodecBusyError,
+  CorruptContentError,
+} from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
 import {
   encodePublicationCursor,
@@ -93,6 +96,12 @@ test('the cursor pages older sequences of its own story only', async () => {
 test('an erased or corrupt body is content_unavailable and a busy codec content_busy', async () => {
   await assert.rejects(
     passageText(async () => ({ kind: 'not-available' })),
+    { code: 'content_unavailable' },
+  );
+  await assert.rejects(
+    passageText(async () => {
+      throw new CorruptContentError('chain does not end in a full frame');
+    }),
     { code: 'content_unavailable' },
   );
   await assert.rejects(

@@ -137,9 +137,16 @@ test('deadline wait and abort release a permit without over-release on repeated 
 
 test('scanPages keeps collected matches and reports the incomplete shape: deadline, abort, resource', async () => {
   const rows: CandidateRow[] = [
-    { documentId: 'd1', path: 'a.md', text: 'hit', utf8Bytes: 3 },
+    {
+      documentId: 'd1',
+      versionId: 'v1',
+      path: 'a.md',
+      text: 'hit',
+      utf8Bytes: 3,
+    },
     {
       documentId: 'd2',
+      versionId: 'v2',
       path: 'b.md',
       text: 'x'.repeat(50_000),
       utf8Bytes: 50_000,

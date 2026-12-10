@@ -53,6 +53,8 @@ export const OPERATION_ACTIONS = [
   'revoke-grant',
   'edit-batch',
   'publish-managed-edition',
+  'retire-collection',
+  'restore-collection',
 ] as const;
 export const OPERATION_RESULT_KINDS = [
   'grant-added',
@@ -61,6 +63,9 @@ export const OPERATION_RESULT_KINDS = [
   'grant-revoked',
   'edition-created',
   'no-op',
+  'collection-retired',
+  'collection-restored',
+  'unchanged',
 ] as const;
 
 /** Maximum UTF-8 size of one document body (LIB-E2-D1). */

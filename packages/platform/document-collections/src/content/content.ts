@@ -15,6 +15,7 @@ import {
 import { sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { collectionContent } from '../db/tables.js';
+import { sha256Hex } from '../bodies.js';
 
 /**
  * Collection content store (STOR-INV-1 §7.1). Rows of `collection_content` are write-once and
@@ -64,7 +65,11 @@ class TextMemo {
   }
 }
 
-/** Texts already indexed for search (derived rows; no decoding needed). */
+/**
+ * Texts already indexed for search (derived rows; no decoding needed). A derived text that
+ * does not hash to its digest is left out, so it is decoded from its content row instead:
+ * the projection is never the authority for returned text (DC-67, DC-76).
+ */
 async function indexedTexts(
   tx: Tx,
   collectionId: string,
@@ -73,7 +78,11 @@ async function indexedTexts(
   const { rows } = await tx.execute<{ digest: string; text: string }>(sql`
     select digest, text from collection_search_text
     where collection_id = ${collectionId} and digest = any(${textArray(digests)})`);
-  return new Map(rows.map((row) => [row.digest, row.text]));
+  return new Map(
+    rows
+      .filter((row) => sha256Hex(row.text) === row.digest)
+      .map((row) => [row.digest, row.text]),
+  );
 }
 
 /**

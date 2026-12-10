@@ -1217,23 +1217,14 @@ describe('authorize first, nonexistent and future editions', () => {
       { kind: 'invalid-cursor' },
     );
   });
-  test(
-    'DC-42 the history of a document that is not in the collection is not-available',
-    { todo: 'DC-42 not built: returns an empty history' },
-    async () => {
-      assert.deepEqual(
-        await documentHistory(
-          db,
-          refOf(W, 2),
-          idOfKey.get('hidden') as string,
-          {
-            authorize: ok,
-          },
-        ),
-        { kind: 'not-available' },
-      );
-    },
-  );
+  test('DC-42 the history of a document that is not in the collection is not-available', async () => {
+    assert.deepEqual(
+      await documentHistory(db, refOf(W, 2), idOfKey.get('hidden') as string, {
+        authorize: ok,
+      }),
+      { kind: 'not-available' },
+    );
+  });
 });
 
 // ======================================================================= line

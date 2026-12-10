@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
-import { Client } from 'pg';
 import type { Db } from '@offscreen/db';
 import {
   MAX_BATCH_BYTES,
@@ -26,6 +25,8 @@ import {
   readDocumentAt,
   readEditionChanges,
   requireAdoptableEdition,
+  restoreCollection,
+  retireCollection,
   revokeGrant,
   setGrantRole,
   type EditResult,
@@ -111,18 +112,12 @@ async function grant(
   assert.equal(result.kind, 'grant-added');
 }
 
-/** No operation retires a collection yet (DC-8), so the effects are set up directly. */
-async function retire(collectionId: string): Promise<void> {
-  const admin = new Client({ connectionString: fx.superUrl });
-  await admin.connect();
-  try {
-    await admin.query(
-      'update document_collection set retired_at = now() where id = $1',
-      [collectionId],
-    );
-  } finally {
-    await admin.end();
-  }
+async function retire(owner: Actor, collectionId: string): Promise<void> {
+  const result = await retireCollection(db, owner, {
+    collectionId,
+    operationId: op(),
+  });
+  assert.equal(result.kind, 'collection-retired', JSON.stringify(result));
 }
 
 const count = async (query: ReturnType<typeof sql>) =>
@@ -266,6 +261,92 @@ test('DC-5 DC-29 DC-46 Readers and Editors read every retained edition; an Edito
   );
 });
 
+test('DC-8 DC-30 an Owner retires and restores a collection; restoration keeps its editions, members and visibility', async () => {
+  const owner = user('owner');
+  const reader = user('reader');
+  const id = await newCollection(owner);
+  await grant(owner, id, reader, 'reader');
+  committed(await commitAs(owner, id, [create('a.md', 'kept')]));
+  const before = await footprint(id);
+  const retiring = { collectionId: id, operationId: op() };
+
+  const retired = await retireCollection(db, owner, retiring);
+  assert.deepEqual(retired, { kind: 'collection-retired', replayed: false });
+  assert.deepEqual(await getCurrentEdition(db, reader, id), NOT_AVAILABLE);
+  // A repeat returns the original outcome and has no new effect.
+  assert.deepEqual(await retireCollection(db, owner, retiring), {
+    kind: 'collection-retired',
+    replayed: true,
+  });
+
+  const restored = await restoreCollection(db, owner, {
+    collectionId: id,
+    operationId: op(),
+  });
+  assert.deepEqual(restored, { kind: 'collection-restored', replayed: false });
+  assert.equal(await headOf(reader, id), 1);
+  const listed = await listDocuments(db, reader, {
+    ref: { collectionId: id, edition: 1 },
+  });
+  assert.ok(listed.kind === 'ok');
+  assert.deepEqual(
+    listed.documents.map((d) => d.path),
+    ['a.md'],
+  );
+  // Retiring and restoring add only their two receipts.
+  assert.deepEqual(await footprint(id), {
+    ...before,
+    receipts: before.receipts + 2,
+  });
+  const [root] = (
+    await db.execute<{ is_public: boolean; retired_at: string | null }>(
+      sql`select is_public, retired_at from document_collection where id = ${id}`,
+    )
+  ).rows;
+  assert.deepEqual(root, { is_public: false, retired_at: null });
+});
+
+test('DC-8 DC-6 retiring a retired or restoring an active collection is unchanged; a non-Owner member is forbidden; a non-member gets not-available', async () => {
+  const owner = user('owner');
+  const editor = user('editor');
+  const id = await newCollection(owner);
+  await grant(owner, id, editor, 'editor');
+  const lifecycle = (
+    run: typeof retireCollection | typeof restoreCollection,
+    actor: Actor,
+    collectionId = id,
+  ) => run(db, actor, { collectionId, operationId: op() });
+
+  assert.deepEqual(await lifecycle(restoreCollection, owner), {
+    kind: 'unchanged',
+    replayed: false,
+  });
+  assert.deepEqual(await lifecycle(retireCollection, editor), {
+    kind: 'forbidden',
+  });
+  assert.deepEqual(
+    await lifecycle(retireCollection, user('stranger')),
+    NOT_AVAILABLE,
+  );
+  assert.deepEqual(
+    await lifecycle(retireCollection, owner, randomUUID()),
+    NOT_AVAILABLE,
+  );
+  await retire(owner, id);
+  assert.deepEqual(await lifecycle(retireCollection, owner), {
+    kind: 'unchanged',
+    replayed: false,
+  });
+  assert.deepEqual(await lifecycle(restoreCollection, editor), {
+    kind: 'forbidden',
+  });
+  assert.equal(
+    (await retireCollection(db, owner, { collectionId: id, operationId: 'x' }))
+      .kind,
+    'invalid-input',
+  );
+});
+
 test('DC-9 a retired collection: Owners read, other members get not-available, writes get retired, no adoption, out of the catalogue, nothing deleted', async () => {
   const owner = user('owner');
   const editor = user('editor');
@@ -275,7 +356,7 @@ test('DC-9 a retired collection: Owners read, other members get not-available, w
   await grant(owner, id, reader, 'reader');
   const doc = committed(await commitAs(owner, id, [create('a.md', 'kept')]))
     .changed[0]!;
-  await retire(id);
+  await retire(owner, id);
   const before = await footprint(id);
   const ref = { collectionId: id, edition: 1 };
 
@@ -547,43 +628,39 @@ test('DC-24 a change of media type, labels or title alone gives the document a n
   }
 });
 
-test(
-  'DC-42 the history of a document that is not in the collection is not available',
-  { todo: 'DC-42 not built' },
-  async () => {
-    const owner = user('owner');
-    const home = await newCollection(owner);
-    const doc = committed(await commitAs(owner, home, [create('a.md', 'a')]))
-      .changed[0]!;
-    const other = await newCollection(owner);
-    const otherHead = committed(
-      await commitAs(owner, other, [create('b.md', 'b')]),
-    ).edition;
-    assert.deepEqual(
-      await listDocumentHistory(db, owner, {
-        collectionId: other,
-        documentId: doc.documentId,
-      }),
-      NOT_AVAILABLE,
-    );
-    assert.deepEqual(
-      await documentHistory(
-        db,
-        { collectionId: other, edition: otherHead },
-        doc.documentId,
-        { authorize: allow },
-      ),
-      NOT_AVAILABLE,
-    );
-  },
-);
+test('DC-42 the history of a document that is not in the collection is not available', async () => {
+  const owner = user('owner');
+  const home = await newCollection(owner);
+  const doc = committed(await commitAs(owner, home, [create('a.md', 'a')]))
+    .changed[0]!;
+  const other = await newCollection(owner);
+  const otherHead = committed(
+    await commitAs(owner, other, [create('b.md', 'b')]),
+  ).edition;
+  assert.deepEqual(
+    await listDocumentHistory(db, owner, {
+      collectionId: other,
+      documentId: doc.documentId,
+    }),
+    NOT_AVAILABLE,
+  );
+  assert.deepEqual(
+    await documentHistory(
+      db,
+      { collectionId: other, edition: otherHead },
+      doc.documentId,
+      { authorize: allow },
+    ),
+    NOT_AVAILABLE,
+  );
+});
 
 test('DC-48 DC-88 the catalogue lists active ordinary collections as mine or shared, filtered, ordered by title, a page at a time', async () => {
   const me = user('me');
   const other = user('other');
   const alpha = await newCollection(me, 'Alpha');
   const bravo = await newCollection(me, 'Bravo');
-  await retire(await newCollection(me, 'Charlie'));
+  await retire(me, await newCollection(me, 'Charlie'));
   const delta = await newCollection(other, 'Delta');
   const echo = await newCollection(other, 'Echo');
   await newCollection(other, 'Foxtrot');
@@ -684,7 +761,7 @@ test('DC-79 a committed adoption keeps reading its exact edition after a later e
   });
   assert.deepEqual(admitted, { kind: 'ok', pin });
   assert.equal((await revocation!).kind, 'grant-revoked');
-  await retire(id);
+  await retire(owner, id);
 
   // The consumer's own authorization still reads the adopted edition exactly.
   const read = await db.transaction((tx) =>

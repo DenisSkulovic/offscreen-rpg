@@ -1,0 +1,4 @@
+ALTER TABLE "collection_operation" DROP CONSTRAINT "collection_operation_action_check";--> statement-breakpoint
+ALTER TABLE "collection_operation" DROP CONSTRAINT "collection_operation_result_kind_check";--> statement-breakpoint
+ALTER TABLE "collection_operation" ADD CONSTRAINT "collection_operation_action_check" CHECK (action in ('set-grant-role', 'revoke-grant', 'edit-batch', 'publish-managed-edition', 'retire-collection', 'restore-collection'));--> statement-breakpoint
+ALTER TABLE "collection_operation" ADD CONSTRAINT "collection_operation_result_kind_check" CHECK (result_kind in ('grant-added', 'grant-role-changed', 'grant-unchanged', 'grant-revoked', 'edition-created', 'no-op', 'collection-retired', 'collection-restored', 'unchanged'));

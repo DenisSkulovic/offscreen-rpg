@@ -14,10 +14,10 @@ import {
   buildCandidateWhere,
   buildOnDemandPageQuery,
   buildPageQuery,
-  decodeBatches,
   type CandidateRow,
   type PageFetcher,
 } from '../../src/search/grep-pages.js';
+import { decodeBatches } from '../../src/search/grep-fetch.js';
 import { isPgNarrowable } from '../../src/search/dialect.js';
 import { extractLines } from '../../src/search/lines.js';
 import { normalizeMaskedIds } from '../../src/search/mask.js';
@@ -29,6 +29,7 @@ const ref = {
 };
 const row = (path: string, text: string, id = path): CandidateRow => ({
   documentId: id,
+  versionId: `v-${id}`,
   path,
   text,
   utf8Bytes: Buffer.byteLength(text),
@@ -224,7 +225,7 @@ test('page statement: keyset order, window byte cap, first row always kept', () 
   const lastFrom = q.sql.lastIndexOf(' from ');
   assert.match(
     q.sql.slice(0, lastFrom),
-    /^select "page_running"."document_id", "page_running"."path", "collection_search_text"."text"/,
+    /^select "page_running"."document_id", "page_running"."version_id", "page_running"."path", "page_running"."body_sha256", "collection_search_text"."text"/,
   );
   assert.match(
     q.sql.slice(lastFrom),
@@ -346,7 +347,7 @@ test('on-demand page query: sizes from collection_content, no text and no collec
   assert.doesNotMatch(q.sql, /"text"/);
   assert.match(
     q.sql,
-    /select "document_id", "path", "body_sha256", "byte_length", /,
+    /select "document_id", "version_id", "path", "body_sha256", "byte_length", /,
   );
 });
 
@@ -470,24 +471,20 @@ test('grepEdition: a narrowable pattern is passed to PostgreSQL with the (?n) so
   assert.match(seen?.sql ?? '', / ~\* /);
 });
 
-test(
-  'DC-57 a grep of an edition that does not exist returns not-available and is never searched',
-  { todo: 'DC-57 not built: grepEdition throws' },
-  async () => {
-    let fetcherBuilt = false;
-    const outcome: unknown = await grepEdition(
-      snapshotTx('repeatable read', true, false),
-      ref,
-      { pattern: 'foo', path: '', caseSensitive: true, ...bound() },
-      () => {
-        fetcherBuilt = true;
-        return stubFetcher([]).fetch;
-      },
-    );
-    assert.deepEqual(outcome, { kind: 'not-available' });
-    assert.equal(fetcherBuilt, false);
-  },
-);
+test('DC-57 a grep of an edition that does not exist returns not-available and is never searched', async () => {
+  let fetcherBuilt = false;
+  const outcome: unknown = await grepEdition(
+    snapshotTx('repeatable read', true, false),
+    ref,
+    { pattern: 'foo', path: '', caseSensitive: true, ...bound() },
+    () => {
+      fetcherBuilt = true;
+      return stubFetcher([]).fetch;
+    },
+  );
+  assert.deepEqual(outcome, { kind: 'not-available' });
+  assert.equal(fetcherBuilt, false);
+});
 
 test('on-demand decode batches hold at most 8 MiB each, keep path order and never split a body', () => {
   const MiB = 1024 * 1024;

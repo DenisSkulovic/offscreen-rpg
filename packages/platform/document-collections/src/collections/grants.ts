@@ -2,24 +2,14 @@ import { and, count, eq } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { collectionGrant } from '../db/tables.js';
 import {
-  FORBIDDEN,
-  NOT_AVAILABLE,
-  OPERATION_CONFLICT,
   RETIRED,
   canonicalDigest,
-  findReceipt,
-  insertReceipt,
-  lockRoot,
   readGrantRole,
   type Actor,
-  type Forbidden,
   type GrantRole,
-  type NotAvailable,
-  type OperationAction,
-  type OperationConflict,
-  type OperationResultKind,
   type Retired,
 } from '../operations.js';
+import { runOwnerWrite, type OwnerWriteResult } from './owner-write.js';
 import {
   invalidInput,
   revokeGrantSchema,
@@ -27,23 +17,18 @@ import {
   type InvalidInput,
 } from './validation.js';
 
+type GrantKind =
+  'grant-added' | 'grant-role-changed' | 'grant-unchanged' | 'grant-revoked';
+
 export type GrantResult =
-  | {
-      readonly kind:
-        | 'grant-added'
-        | 'grant-role-changed'
-        | 'grant-unchanged'
-        | 'grant-revoked';
-      readonly replayed: boolean;
-    }
+  | OwnerWriteResult<GrantKind>
   | { readonly kind: 'last-owner' }
-  | NotAvailable
-  | Forbidden
   | Retired
-  | OperationConflict
   | InvalidInput;
 
-const GRANT_KINDS: readonly OperationResultKind[] = [
+const LAST_OWNER = { kind: 'last-owner' } as const;
+
+const GRANT_KINDS: readonly GrantKind[] = [
   'grant-added',
   'grant-role-changed',
   'grant-unchanged',
@@ -68,24 +53,33 @@ export async function setGrantRole(
   });
 
   return db.transaction((tx) =>
-    runGrantWrite(
+    runOwnerWrite<GrantKind, Retired | typeof LAST_OWNER>(
       tx,
       actor,
-      'set-grant-role',
-      { collectionId, operationId, digest },
-      async () => {
+      {
+        action: 'set-grant-role',
+        collectionId,
+        operationId,
+        digest,
+        kinds: GRANT_KINDS,
+      },
+      async (root) => {
+        // Membership of a retired collection is frozen until it is restored (DC-9).
+        if (root.retiredAt !== null) {
+          return RETIRED;
+        }
         const target = await readGrantRole(tx, collectionId, userId);
         if (target === role) {
-          return { kind: 'grant-unchanged' } as const;
+          return 'grant-unchanged';
         }
         if (target === undefined) {
           await tx
             .insert(collectionGrant)
             .values({ collectionId, userId, role });
-          return { kind: 'grant-added' } as const;
+          return 'grant-added';
         }
         if (target === 'owner' && (await ownerCount(tx, collectionId)) < 2) {
-          return { kind: 'last-owner' } as const;
+          return LAST_OWNER;
         }
         await tx
           .update(collectionGrant)
@@ -96,7 +90,7 @@ export async function setGrantRole(
               eq(collectionGrant.userId, userId),
             ),
           );
-        return { kind: 'grant-role-changed' } as const;
+        return 'grant-role-changed';
       },
     ),
   );
@@ -119,18 +113,27 @@ export async function revokeGrant(
   });
 
   return db.transaction((tx) =>
-    runGrantWrite(
+    runOwnerWrite<GrantKind, Retired | typeof LAST_OWNER>(
       tx,
       actor,
-      'revoke-grant',
-      { collectionId, operationId, digest },
-      async () => {
+      {
+        action: 'revoke-grant',
+        collectionId,
+        operationId,
+        digest,
+        kinds: GRANT_KINDS,
+      },
+      async (root) => {
+        // Membership of a retired collection is frozen until it is restored (DC-9).
+        if (root.retiredAt !== null) {
+          return RETIRED;
+        }
         const target = await readGrantRole(tx, collectionId, userId);
         if (target === undefined) {
-          return { kind: 'grant-unchanged' } as const;
+          return 'grant-unchanged';
         }
         if (target === 'owner' && (await ownerCount(tx, collectionId)) < 2) {
-          return { kind: 'last-owner' } as const;
+          return LAST_OWNER;
         }
         await tx
           .delete(collectionGrant)
@@ -140,81 +143,10 @@ export async function revokeGrant(
               eq(collectionGrant.userId, userId),
             ),
           );
-        return { kind: 'grant-revoked' } as const;
+        return 'grant-revoked';
       },
     ),
   );
-}
-
-type Change =
-  | {
-      kind:
-        | 'grant-added'
-        | 'grant-role-changed'
-        | 'grant-unchanged'
-        | 'grant-revoked';
-    }
-  | { kind: 'last-owner' };
-
-/**
- * Shared grant-writer skeleton. Order: root lock, actor membership, replay by
- * receipt (so a retry after the actor's own demotion still resolves), actor is
- * owner, the change with its last-owner rule, then the receipt. Ownership is
- * counted under the root lock, so concurrent demotions cannot remove the last owner.
- */
-async function runGrantWrite(
-  tx: Tx,
-  actor: Actor,
-  action: OperationAction,
-  command: { collectionId: string; operationId: string; digest: string },
-  change: () => Promise<Change>,
-): Promise<GrantResult> {
-  const { collectionId, operationId, digest } = command;
-
-  // 1. Serialize all membership writers on the root; hide absence and non-membership alike.
-  const root = await lockRoot(tx, collectionId);
-  if (root?.mode !== 'ordinary') {
-    return NOT_AVAILABLE;
-  }
-  const actorRole = await readGrantRole(tx, collectionId, actor.userId);
-  if (actorRole === undefined) {
-    return NOT_AVAILABLE;
-  }
-
-  // 2. Replay: same digest returns the stored result, otherwise a conflict.
-  const receipt = await findReceipt(tx, collectionId, operationId);
-  if (receipt !== undefined) {
-    if (
-      receipt.digest !== digest ||
-      !GRANT_KINDS.includes(receipt.resultKind)
-    ) {
-      return OPERATION_CONFLICT;
-    }
-    return { kind: receipt.resultKind as 'grant-added', replayed: true };
-  }
-
-  // 3. Only a current owner of an active collection changes membership.
-  if (actorRole !== 'owner') {
-    return FORBIDDEN;
-  }
-  if (root.retiredAt !== null) {
-    return RETIRED;
-  }
-
-  // 4. Apply the change (last-owner rule inside), then record the receipt.
-  const outcome = await change();
-  if (outcome.kind === 'last-owner') {
-    return outcome;
-  }
-  await insertReceipt(tx, {
-    collectionId,
-    operationId,
-    actor,
-    action,
-    digest,
-    resultKind: outcome.kind,
-  });
-  return { kind: outcome.kind, replayed: false };
 }
 
 async function ownerCount(tx: Tx, collectionId: string): Promise<number> {

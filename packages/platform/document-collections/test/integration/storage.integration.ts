@@ -301,55 +301,51 @@ const prose = (seed: string) =>
     (_, i) => `${seed} line ${i} ${sha(`${seed}${i}`).slice(0, 40)}`,
   ).join('\n');
 
-test(
-  'DC-76 a flipped base byte fails that version and its dependents with CorruptContentError; other chains still read',
-  { todo: 'DC-76 not built' },
-  async () => {
-    const collectionId = await newCollection();
-    const a0 = prose('alpha');
-    const chain = await createAndEdit(collectionId, 'a.md', [
-      a0,
-      a0.replace('alpha line 7 ', 'alpha line 7 EDIT1 '),
-      a0
-        .replace('alpha line 7 ', 'alpha line 7 EDIT2 ')
-        .replace('alpha line 90 ', 'alpha line 90 EDIT3 '),
-    ]);
-    const other = await createAndEdit(collectionId, 'b.md', [prose('beta')]);
-    const rows = (
-      await admin.query(
-        'select digest, encoding, base_digest from collection_content where collection_id = $1',
-        [collectionId],
-      )
-    ).rows;
-    const root = sha(chain[0]!.text);
-    assert.equal(
-      rows.find((r) => r.digest === root)?.encoding !== 'zstd-delta',
-      true,
-    );
-    assert.ok(
-      rows.some((r) => r.encoding === 'zstd-delta' && r.base_digest === root),
-      'a dependent delta exists',
-    );
-
-    // Dependents are read through their chains, not the derived search text.
+test('DC-76 a flipped base byte fails that version and its dependents with CorruptContentError; other chains still read', async () => {
+  const collectionId = await newCollection();
+  const a0 = prose('alpha');
+  const chain = await createAndEdit(collectionId, 'a.md', [
+    a0,
+    a0.replace('alpha line 7 ', 'alpha line 7 EDIT1 '),
+    a0
+      .replace('alpha line 7 ', 'alpha line 7 EDIT2 ')
+      .replace('alpha line 90 ', 'alpha line 90 EDIT3 '),
+  ]);
+  const other = await createAndEdit(collectionId, 'b.md', [prose('beta')]);
+  const rows = (
     await admin.query(
-      'delete from collection_search_text where collection_id = $1 and digest = $2',
-      [collectionId, sha(chain[2]!.text)],
-    );
-    const flipped = await admin.query(
-      `update collection_content set payload = set_byte(payload, 3, get_byte(payload, 3) # 255)
-     where collection_id = $1 and digest = $2`,
-      [collectionId, root],
-    );
-    assert.equal(flipped.rowCount, 1);
+      'select digest, encoding, base_digest from collection_content where collection_id = $1',
+      [collectionId],
+    )
+  ).rows;
+  const root = sha(chain[0]!.text);
+  assert.equal(
+    rows.find((r) => r.digest === root)?.encoding !== 'zstd-delta',
+    true,
+  );
+  assert.ok(
+    rows.some((r) => r.encoding === 'zstd-delta' && r.base_digest === root),
+    'a dependent delta exists',
+  );
 
-    for (const v of chain.slice(0, 2)) {
-      await assert.rejects(readAt(collectionId, v), CorruptContentError);
-    }
-    await assert.rejects(readAt(collectionId, chain[2]!), CorruptContentError);
-    assert.equal(await readAt(collectionId, other[0]!), other[0]!.text);
-  },
-);
+  // Dependents are read through their chains, not the derived search text.
+  await admin.query(
+    'delete from collection_search_text where collection_id = $1 and digest = $2',
+    [collectionId, sha(chain[2]!.text)],
+  );
+  const flipped = await admin.query(
+    `update collection_content set payload = set_byte(payload, 3, get_byte(payload, 3) # 255)
+     where collection_id = $1 and digest = $2`,
+    [collectionId, root],
+  );
+  assert.equal(flipped.rowCount, 1);
+
+  for (const v of chain.slice(0, 2)) {
+    await assert.rejects(readAt(collectionId, v), CorruptContentError);
+  }
+  await assert.rejects(readAt(collectionId, chain[2]!), CorruptContentError);
+  assert.equal(await readAt(collectionId, other[0]!), other[0]!.text);
+});
 
 test('a delta row with a missing base is refused by the foreign key', async () => {
   const collectionId = await newCollection();

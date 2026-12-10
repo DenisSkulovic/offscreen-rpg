@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 import { MAX_BODY_BYTES } from './db/tables.js';
 
+/** The lowercase hex SHA-256 of a text's UTF-8 bytes: a body's identity. */
+export function sha256Hex(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
 /** Maximum Unicode code points of one search chunk (PostgreSQL `substr` unit). */
 export const CHUNK_MAX_CP = 4096;
 
@@ -32,7 +37,7 @@ export function prepareBody(text: string): BodyCheck {
   if (text.includes('\0')) {
     return { kind: 'invalid', reason: 'nul' };
   }
-  const sha256 = createHash('sha256').update(text, 'utf8').digest('hex');
+  const sha256 = sha256Hex(text);
   return { kind: 'ok', body: { sha256, utf8Bytes, text } };
 }
 

@@ -27,7 +27,7 @@ Every operation returns a business refusal as a typed result (`not-available`, `
 
 **Retirement.** Constrained by LIB (reversible retirement, not erasure).
 
-- **DC-8** An Owner retires an active ordinary collection and restores a retired one; restoration brings it back with its editions, members and visibility unchanged. `(not built)`
+- **DC-8** An Owner retires an active ordinary collection and restores a retired one; restoration brings it back with its editions, members and visibility unchanged. Retiring a retired collection, or restoring an active one, returns `unchanged`. A member who is not an Owner gets `forbidden`.
 - **DC-9** While a collection is retired, its Owners read every retained edition; edits and membership changes return `retired`; other members' reads and every new adoption, copy and public read return `not-available`; it leaves the catalogue. Nothing is deleted.
 
 **Public current head.** Constrained by LIB.
@@ -83,10 +83,10 @@ Every operation returns a business refusal as a typed result (`not-available`, `
 - **DC-40** Listing returns the documents live at the edition in bytewise path order, a page at a time, with a continuation that resumes after the last path. Where the continuation is opaque (previews), an invalid one returns `invalid-cursor`.
 - **DC-41** A document is read whole or as a UTF-16 range `[start, end)`; a range without an end runs to the end of the document. An explicit end is exact; a range out of bounds or splitting a surrogate pair returns `invalid-range`.
 - **DC-92** A preview read returns at most one window: without an end it stops at the window limit on a character boundary and returns the offset to continue from.
-- **DC-42** A document's history lists the versions that began at or before the named edition, newest first, a page at a time; nothing later is listed. A document that is not in the collection returns `not-available`. `(not built: returns an empty history)`
+- **DC-42** A document's history lists the versions that began at or before the named edition, newest first, a page at a time; nothing later is listed. A document that is not in the collection returns `not-available`.
 - **DC-43** The changes of an edition list the documents whose version ended, began or was replaced at it, against the previous edition, with document ids, version ids and paths, a page at a time in document-id order.
 - **DC-44** Given exact (document, version) pairs, the metadata read returns the title and labels of each pair live at the named edition, with the version it resolved; any other pair is absent from the result. Nothing outside that edition is read.
-- **DC-45** Every document, version and hit a read returns carries its document id and version id; it comes from the edition the read named. `(not built: grep matches carry no version id)`
+- **DC-45** Every document, version and hit a read returns carries its document id and version id; it comes from the edition the read named.
 - **DC-46** An ordinary read is admitted for a current member, for an Owner of a retired collection (DC-9), and for a public reader of the current edition (DC-11); every other reader gets `not-available`.
 
 **Consumer-authorized reads.** Constrained by [adopted sources](../../../docs/system/identity-and-access.md#adopted-sources).
@@ -110,7 +110,7 @@ Every operation returns a business refusal as a typed result (`not-available`, `
 - **DC-54** Grep finds a literal or regular expression in the documents live at an exact edition, under an optional path, in path then document-id order. Each match names its document id and path, its 1-based line and its 0-based UTF-16 column within that line, with the requested context lines, within the caller's per-document and total match limits.
 - **DC-55** If a pattern is longer than its limit or outside the accepted dialect, grep refuses it before reading any document.
 - **DC-56** Matching runs off the calling thread and is bounded in time, so a pathological pattern cannot block the process; a body the matcher cannot finish within its bound ends the grep as `incomplete`.
-- **DC-57** If the named edition does not exist, grep returns `not-available`, as search does. `(not built: throws)`
+- **DC-57** If the named edition does not exist, grep returns `not-available`, as search does.
 
 **Working overlay.** Constrained by Story Play's [writing execution](../../domain/story-play/REQUIREMENTS.md#writing-execution), which merges its private working files into search and grep results.
 
@@ -139,7 +139,7 @@ Every operation returns a business refusal as a typed result (`not-available`, `
 
 The interface specification is the schema module [`src/db/tables.ts`](src/db/tables.ts) and the migrations of [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 
-- **DC-67** Document Collections is the only writer of collections, editions, documents, document versions, content, memberships and operation receipts. Search text and chunks are derived from committed content, rebuildable, and never consulted for existence, authorization or returned content.
+- **DC-67** Document Collections is the only writer of collections, editions, documents, document versions, content, memberships and operation receipts. Search text and chunks are a derived index of committed content and rebuildable. Search and grep select and rank their candidates by it; it is never consulted for a document's existence in reads, for authorization or for provenance, and text is returned from it only when it hashes to the body's digest (DC-76).
 - **DC-68** Edition numbers of a collection are consecutive from 0. A committed edition, document version and content body never change; a version's end is set once. Only erasure (DC-66) rewrites content.
 - **DC-69** At every edition, each live path and each document has at most one live version, and every version's body exists in the same collection.
 - **DC-70** Collections, editions, documents, versions and content are kept for the collection's lifetime; nothing is deleted except by erasure ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md)). The application runtime cannot update or delete content. (inspection)
@@ -151,7 +151,7 @@ The interface specification is the schema module [`src/db/tables.ts`](src/db/tab
 - **DC-73** **Authorization.** Every operation is admitted in exactly one form, checked inside its own transaction: a current named role on an active ordinary collection; the public current edition (DC-11); retired-Owner inspection (DC-9); a trusted manager context matching the collection's immutable scope, never a membership; or a consumer's own authorization (DC-47). A missing collection and one the actor may not access give the same answer, `not-available`. A path, id, edition, cursor or mount grants nothing.
 - **DC-74** A membership or visibility change applies to every operation admitted after it commits; an operation already admitted may complete. It never changes a committed adoption or copy.
 - **DC-75** Concurrent writes to one collection behave as if serial: no committed change is lost or overwritten, and a write whose expected version or base is stale is refused. The last-owner rule (DC-7) holds under concurrent demotions and revocations.
-- **DC-76** Every read verifies the digest of every body it returns. A missing or corrupt body fails the operation with an integrity error and returns no text; it is never reported as `not-available` or replaced. `(not built: a corrupt body reads as not-available, and indexed text is returned without verification)`
+- **DC-76** Every read verifies the digest of every body it returns. A missing or corrupt body fails the operation with an integrity error and returns no text; it is never reported as `not-available` or replaced.
 - **DC-77** Search, grep and each filesystem read see one consistent snapshot of the edition.
 - **DC-78** A search or grep that cannot examine its whole scope within its bounds returns `incomplete`; it never presents partial coverage as complete. What it returns is authorized, carries correct provenance and keeps the promised order and continuation. A page size or match limit the caller chose is not incompleteness.
 - **DC-79** A committed adoption keeps reading its exact edition after every later edit, membership change, visibility change and retirement of the source, and is never moved to another edition. A retirement or revocation either precedes an adoption's admission or follows the consumer's commit.
@@ -171,6 +171,7 @@ Every limit is enforced: a request beyond it is refused before any effect, or a 
 - **DC-88** **Limit:** a search query and a grep pattern are at most 1,000 characters, a catalogue title filter 200 UTF-16 units; an exclusion set at most `MAX_MASKED_DOCUMENTS` (5,000) ids ([`src/search/mask.ts`](src/search/mask.ts)).
 - **DC-89** **Limit:** one ranked search runs within its statement budget (`DEFAULT_SEARCH_TIMEOUT_MS`, 10 s), and ranks at most `MAX_WORKING_BODIES` (500) bodies and `MAX_WORKING_TOTAL_BYTES` (64 MiB) of unindexed or working text ([`src/search/search.ts`](src/search/search.ts)).
 - **DC-90** **Limit:** one grep examines at most `MAX_SCAN_BYTES` (64 MiB) of bodies and ends by the caller's deadline ([`src/search/grep.ts`](src/search/grep.ts)).
+- **DC-93** **Limit:** a copy holds at most `MAX_COPY_DOCUMENTS` (5,000) documents; a larger source edition returns `too-large` and creates nothing. `(not built)`
 - **Policy:** an adopted edition whose unindexed text is within 64 MiB and 500 bodies is indexed at admission; a larger one is searched on demand under DC-89 (`requireAdoptableEdition` in [`src/adoption/`](src/adoption/require-adoptable-edition.ts)).
 
 > **Needs clarification:** latency, capacity and lock-hold objectives for search, grep, edits and adoption. None is selected or measured; the owner selects them with a stated workload ([performance and capacity](../../../docs/system/performance-and-capacity.md)).

@@ -138,45 +138,39 @@ const readExact = (ref: ReturnType<typeof refOf>, documentId: string) =>
     readDocumentAt(tx, { ref, documentId, authorize: allow }),
   );
 
-test(
-  'DC-76 a corrupt body fails the read with an integrity error, never not-available',
-  { todo: 'DC-76 not built' },
-  async () => {
-    await main();
-    const id = await newCollection(db);
-    const { changed, edition } = await commit(db, id, [
-      create('c.md', 'x'.repeat(2000)),
-    ]);
-    await tamper([
-      [
-        "update collection_content set payload = '\\x00'::bytea where collection_id = $1",
-        [id],
-      ],
-    ]);
-    await assert.rejects(
-      readExact(refOf(id, edition), changed[0]!.documentId),
-      CorruptContentError,
-    );
-  },
-);
+test('DC-76 a corrupt body fails the read with an integrity error, never not-available', async () => {
+  await main();
+  const id = await newCollection(db);
+  const { changed, edition } = await commit(db, id, [
+    create('c.md', 'x'.repeat(2000)),
+  ]);
+  await tamper([
+    [
+      "update collection_content set payload = '\\x00'::bytea where collection_id = $1",
+      [id],
+    ],
+    // Without its derived copy, the read must decode the corrupt committed body.
+    ['delete from collection_search_text where collection_id = $1', [id]],
+  ]);
+  await assert.rejects(
+    readExact(refOf(id, edition), changed[0]!.documentId),
+    CorruptContentError,
+  );
+});
 
-test(
-  'DC-67 DC-76 a read returns the verified committed body, never the derived search text',
-  { todo: 'DC-76 not built' },
-  async () => {
-    await main();
-    const id = await newCollection(db);
-    const { changed, edition } = await commit(db, id, [
-      create('d.md', 'committed text'),
-    ]);
-    await tamper([
-      [
-        "update collection_search_text set text = 'substituted!!!' where collection_id = $1",
-        [id],
-      ],
-    ]);
-    const read = await readExact(refOf(id, edition), changed[0]!.documentId);
-    assert.ok(read.kind === 'ok');
-    assert.equal(read.text, 'committed text');
-  },
-);
+test('DC-67 DC-76 a read returns the verified committed body, never the derived search text', async () => {
+  await main();
+  const id = await newCollection(db);
+  const { changed, edition } = await commit(db, id, [
+    create('d.md', 'committed text'),
+  ]);
+  await tamper([
+    [
+      "update collection_search_text set text = 'substituted!!!' where collection_id = $1",
+      [id],
+    ],
+  ]);
+  const read = await readExact(refOf(id, edition), changed[0]!.documentId);
+  assert.ok(read.kind === 'ok');
+  assert.equal(read.text, 'committed text');
+});

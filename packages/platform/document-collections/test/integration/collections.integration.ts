@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import type { Db } from '@offscreen/db';
 import {
+  retireCollection,
   applyBatch,
   commitManagedEdition,
   createCollection,
@@ -387,9 +388,10 @@ test('DC-31 a repeat resolves for a demoted member and after retirement; a forme
     changes: [create('a.md', 'by alice')],
   };
   const aliceEdit = committed(await applyBatch(db, alice, aliceInput));
-  await asSuperuser(
-    'update document_collection set retired_at = now() where id = $1',
-    [id],
+  assert.equal(
+    (await retireCollection(db, alice, { collectionId: id, operationId: op() }))
+      .kind,
+    'collection-retired',
   );
   assert.deepEqual(await applyBatch(db, alice, aliceInput), {
     ...aliceEdit,

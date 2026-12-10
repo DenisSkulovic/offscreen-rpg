@@ -87,6 +87,10 @@ export async function documentHistory(
       )
       .orderBy(desc(collectionDocumentVersion.fromEdition))
       .limit(limit + 1);
+    // A first page with no version: the document is not in this collection at `scope` (DC-42).
+    if (rows.length === 0 && beforeEdition === undefined) {
+      return NOT_AVAILABLE;
+    }
     const versions = rows.slice(0, limit);
     const last = versions[versions.length - 1];
     return rows.length > limit && last !== undefined

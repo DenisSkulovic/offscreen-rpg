@@ -10,6 +10,11 @@ export type {
   ListCollectionsScope,
 } from './collections/list-collections.js';
 export { revokeGrant, setGrantRole } from './collections/grants.js';
+export {
+  restoreCollection,
+  retireCollection,
+} from './collections/lifecycle.js';
+export type { RestoreResult, RetireResult } from './collections/lifecycle.js';
 export { applyBatch, editDocument } from './documents/edit.js';
 export type { EditResult } from './documents/edit.js';
 // Pure edition rules, for a consumer that checks a batch before it commits one.

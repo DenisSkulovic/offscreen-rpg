@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PgDialect } from 'drizzle-orm/pg-core';
@@ -583,7 +584,10 @@ function onDemandDb(opts: {
   decodeDelayMs?: number;
 }) {
   const statements: string[] = [];
-  const digest = (id: number) => `d${id}`;
+  // The fake serves indexed text, which a read verifies against the body digest (DC-76).
+  const texts = new Map(opts.versions.map((v) => [v.id, v.text]));
+  const digest = (id: number) =>
+    createHash('sha256').update(texts.get(id)!).digest('hex');
   const chain: Record<string, unknown> = {
     then: (resolve: (v: unknown) => void) => resolve([{ edition: 3 }]),
   };

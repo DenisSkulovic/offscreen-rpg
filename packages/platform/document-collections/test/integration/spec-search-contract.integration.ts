@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { Client } from 'pg';
-import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
+import { digestOf } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
 import { listDocuments, searchDocuments } from '../../src/index.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
@@ -79,59 +79,55 @@ test('DC-45 DC-50 DC-51 every search hit carries the document id and version id 
   }
 });
 
-test(
-  'DC-45 every grep match carries the document id and version id live at the grepped edition',
-  { todo: 'DC-45 not built: grep results carry no version id' },
-  async () => {
-    const id = await newCollection(db, 'provenance-grep');
-    const made = await commit(db, id, [create('a.md', 'the dragon sleeps')]);
-    const live = await liveAt(id, made.edition);
-    const out = await runGrep(db, refOf(id, made.edition), {
-      pattern: 'dragon',
-      path: '',
-      caseSensitive: true,
-    });
-    assert.equal(out.results.length, 1);
-    for (const result of out.results) {
-      const { documentId, path } = result;
-      const versionId = (result as { versionId?: string }).versionId;
-      assert.deepEqual([documentId, versionId], live.get(path));
-    }
-  },
-);
+test('DC-45 every grep match carries the document id and version id live at the grepped edition', async () => {
+  const id = await newCollection(db, 'provenance-grep');
+  const made = await commit(db, id, [create('a.md', 'the dragon sleeps')]);
+  const live = await liveAt(id, made.edition);
+  const out = await runGrep(db, refOf(id, made.edition), {
+    pattern: 'dragon',
+    path: '',
+    caseSensitive: true,
+  });
+  assert.equal(out.results.length, 1);
+  for (const result of out.results) {
+    const { documentId, path } = result;
+    const versionId = (result as { versionId?: string }).versionId;
+    assert.deepEqual([documentId, versionId], live.get(path));
+  }
+});
 
-test(
-  'DC-76 search and grep over indexed text whose digest does not match fail with an integrity error',
-  { todo: 'DC-76 not built: indexed text is returned without verification' },
-  async () => {
-    const id = await newCollection(db, 'indexed-integrity');
-    const body = 'the dragon sleeps\nsecret line';
-    const made = await commit(db, id, [create('a.md', body)]);
-    // Same byte length, different text: only a digest check can tell.
-    const admin = new Client({ connectionString: fx.superUrl });
-    await admin.connect();
-    try {
-      const { rowCount } = await admin.query(
-        'update collection_search_text set text = upper(text) where collection_id = $1 and digest = $2',
-        [id, digestOf(body)],
-      );
-      assert.equal(rowCount, 1);
-    } finally {
-      await admin.end();
-    }
-    const ref = refOf(id, made.edition);
-    await assert.rejects(
-      searchDocuments(db, ref, {
-        query: 'dragon',
-        mode: 'content',
-        limit: 10,
-        authorize: allow,
-      }),
-      (error: unknown) => error instanceof CorruptContentError,
+test('DC-67 DC-76 grep over indexed text that does not match its digest matches the committed text', async () => {
+  const id = await newCollection(db, 'indexed-integrity');
+  const body = 'the dragon sleeps\nsecret line';
+  const made = await commit(db, id, [create('a.md', body)]);
+  // Same byte length, different text: only a digest check can tell.
+  const admin = new Client({ connectionString: fx.superUrl });
+  await admin.connect();
+  try {
+    const { rowCount } = await admin.query(
+      'update collection_search_text set text = upper(text) where collection_id = $1 and digest = $2',
+      [id, digestOf(body)],
     );
-    await assert.rejects(
-      runGrep(db, ref, { pattern: 'DRAGON', path: '', caseSensitive: true }),
-      (error: unknown) => error instanceof CorruptContentError,
-    );
-  },
-);
+    assert.equal(rowCount, 1);
+  } finally {
+    await admin.end();
+  }
+  const ref = refOf(id, made.edition);
+  const tampered = await runGrep(db, ref, {
+    pattern: 'DRAGON',
+    path: '',
+    caseSensitive: true,
+  });
+  assert.deepEqual(tampered.results, []);
+  // Case-insensitive, so narrowing on the derived text keeps the row: what is verified
+  // and matched is the committed body.
+  const committed = await runGrep(db, ref, {
+    pattern: 'dragon',
+    path: '',
+    caseSensitive: false,
+  });
+  assert.deepEqual(
+    committed.results.map((r) => r.path),
+    ['a.md'],
+  );
+});

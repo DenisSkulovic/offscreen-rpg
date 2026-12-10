@@ -2,7 +2,10 @@ import { and, desc, eq, lt } from 'drizzle-orm';
 import { readDocumentAt, type Actor } from '@offscreen/document-collections';
 import { requireCurrentParticipant } from '@offscreen/stories';
 import { story } from '@offscreen/stories/db';
-import { CodecBusyError } from '@offscreen/text-versioning';
+import {
+  CodecBusyError,
+  CorruptContentError,
+} from '@offscreen/text-versioning';
 import { z } from 'zod';
 import type { Db, Tx } from '@offscreen/db';
 import { storyPublication } from '../db/tables/index.js';
@@ -43,9 +46,11 @@ export async function passageText(
     if (error instanceof CodecBusyError) {
       throw new StoryReadRefusal('content_busy');
     }
+    if (error instanceof CorruptContentError) {
+      throw new StoryReadRefusal('content_unavailable');
+    }
     throw error;
   }
-  // Collections reports an erased or corrupt body as not available.
   if (result.kind !== 'ok') {
     throw new StoryReadRefusal('content_unavailable');
   }

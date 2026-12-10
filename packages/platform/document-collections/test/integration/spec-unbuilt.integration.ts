@@ -1,15 +1,13 @@
 // Specification tests of statements marked `(not built)` in REQUIREMENTS.md whose operation has no
-// export yet: retirement (DC-8), public current head (DC-10..DC-12, DC-49, DC-65), copy (DC-13..DC-15),
+// export yet: public current head (DC-10..DC-12, DC-49, DC-65), copy (DC-13..DC-15),
 // story forks (DC-36..DC-38) and erasure (DC-66). Each is a node:test `todo` until conformance work
-// builds it. The operation names and input and result shapes used here (retireCollection,
-// restoreCollection, setPublicVisibility, copyCollection, readCopySource, forkManagedCollection,
+// builds it. The operation names and input and result shapes used here (setPublicVisibility, copyCollection, readCopySource, forkManagedCollection,
 // eraseVersion) are PROVISIONAL until the conformance issue builds them; that issue adjusts the
 // names and shapes and keeps the asserted outcomes. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
-import { Client } from 'pg';
 import type { Db, Tx } from '@offscreen/db';
 import * as collections from '../../src/index.js';
 import {
@@ -26,6 +24,7 @@ import {
   readDocument,
   readDocumentAt,
   requireAdoptableEdition,
+  retireCollection,
   setGrantRole,
   type EditResult,
   type ManagerContext,
@@ -167,53 +166,13 @@ async function readAs(actor: Actor, collectionId: string, edition: number) {
   return listed.kind === 'ok' ? listed.documents.map((d) => d.path) : listed;
 }
 
-/** Sets state no operation can set: a retired root. */
-async function retireDirectly(collectionId: string): Promise<void> {
-  const admin = new Client({ connectionString: fx.superUrl });
-  await admin.connect();
-  try {
-    await admin.query(
-      'update document_collection set retired_at = now() where id = $1',
-      [collectionId],
-    );
-  } finally {
-    await admin.end();
-  }
+async function retire(owner: Actor, collectionId: string): Promise<void> {
+  const result = await retireCollection(db, owner, {
+    collectionId,
+    operationId: op(),
+  });
+  assert.equal(result.kind, 'collection-retired', JSON.stringify(result));
 }
-
-// ---------------------------------------------------------------- retirement
-
-test(
-  'DC-8 an Owner retires and restores a collection; restoration keeps its editions and members',
-  { todo: 'DC-8 not built' },
-  async () => {
-    const owner = user('owner');
-    const reader = user('reader');
-    const id = await newCollection(owner);
-    await grant(owner, id, reader, 'reader');
-    committed(await commitAs(owner, id, [create('a.md', 'kept')]));
-    const before = await members(id);
-    const lifecycle = (name: string, actor: Actor) =>
-      operation(name)(db, actor, { collectionId: id, operationId: op() });
-
-    assert.equal(
-      (await lifecycle('retireCollection', reader)).kind,
-      'forbidden',
-    );
-    assert.equal(
-      (await lifecycle('retireCollection', owner)).kind,
-      'collection-retired',
-    );
-    assert.deepEqual(await getCurrentEdition(db, reader, id), NOT_AVAILABLE);
-    assert.equal(
-      (await lifecycle('restoreCollection', owner)).kind,
-      'collection-restored',
-    );
-    assert.equal(await headOf(reader, id), 1);
-    assert.deepEqual(await readAs(reader, id, 1), ['a.md']);
-    assert.deepEqual(await members(id), before);
-  },
-);
 
 // ---------------------------------------------------------------- public current head
 
@@ -458,7 +417,7 @@ test(
     const privateId = await newCollection(owner);
     const retiredId = await newCollection(owner);
     await grant(owner, retiredId, stranger, 'reader');
-    await retireDirectly(retiredId);
+    await retire(owner, retiredId);
     const manager = { scopeId: `scope-${op()}`, actorId: 'play' };
     const managed = await db.transaction((tx) =>
       createManagedCollection(tx, manager, { operationId: op(), title: 'M' }),
@@ -480,6 +439,29 @@ test(
     }
     assert.equal((await copy(stranger, publicId, 1)).kind, 'conflict');
     assert.equal(await createdBy(stranger), 0);
+  },
+);
+
+test(
+  'DC-93 a copy of an edition over 5,000 documents is too-large and creates nothing',
+  { todo: 'DC-93 not built' },
+  async () => {
+    const owner = user('owner');
+    const id = await newCollection(owner);
+    // 20 batches of 251 changes: 5,020 documents, each batch within DC-85.
+    for (let batch = 0; batch < 20; batch += 1) {
+      committed(
+        await commitAs(
+          owner,
+          id,
+          Array.from({ length: 251 }, (_, n) =>
+            create(`b${batch}/d${n}.md`, `${batch}-${n}`),
+          ),
+        ),
+      );
+    }
+    assert.equal((await copy(owner, id, 20)).kind, 'too-large');
+    assert.equal(await createdBy(owner), 1);
   },
 );
 

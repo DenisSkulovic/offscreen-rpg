@@ -6,7 +6,8 @@ import { sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { editionExists, type EditionRef } from '../editions/read.js';
 import { isPgNarrowable, toCandidateSql } from './dialect.js';
-import { buildCandidateWhere, pgFetcher } from './grep-pages.js';
+import { pgFetcher } from './grep-fetch.js';
+import { buildCandidateWhere } from './grep-pages.js';
 import {
   scanPages,
   type BodyMatcher,
@@ -14,6 +15,7 @@ import {
   type ScanOptions,
 } from './grep-scan.js';
 import { normalizeMaskedIds } from './mask.js';
+import { NOT_AVAILABLE, type NotAvailable } from '../operations.js';
 import { isIndexedEdition } from './search.js';
 
 /** The longest accepted pattern (the dialect bound). */
@@ -69,8 +71,8 @@ export class GrepMaskError extends FilesystemError {
   }
 }
 
-/** Refuses anything but the REPEATABLE READ snapshot of an existing edition. */
-async function requireSnapshot(tx: Tx, ref: EditionRef): Promise<void> {
+/** Refuses anything but a REPEATABLE READ snapshot; false when the edition does not exist. */
+async function requireSnapshot(tx: Tx, ref: EditionRef): Promise<boolean> {
   const { rows } = await tx.execute<{ level: string }>(
     sql`select current_setting('transaction_isolation') as level`,
   );
@@ -79,9 +81,7 @@ async function requireSnapshot(tx: Tx, ref: EditionRef): Promise<void> {
       `grepEdition requires a REPEATABLE READ transaction, found ${rows[0]?.level ?? 'unknown'}`,
     );
   }
-  if (!(await editionExists(tx, ref))) {
-    throw new Error('grepEdition: the edition does not exist');
-  }
+  return editionExists(tx, ref);
 }
 
 const scanOptionsOf = (options: GrepEditionOptions): ScanOptions => ({
@@ -102,7 +102,8 @@ const scanOptionsOf = (options: GrepEditionOptions): ScanOptions => ({
 /**
  * Greps one exact edition. The caller holds the REPEATABLE READ transaction in which it
  * authorized the read (one snapshot, so a concurrent edit's prune can never hide an indexed
- * text); any other isolation level is refused, and so is an edition that does not exist.
+ * text); any other isolation level is refused. An edition that does not exist is
+ * `not-available` (DC-57), as in search.
  * This function reads nothing outside the edition scope (and the optional `path` under it).
  * An indexed edition is narrowed and read from `collection_search_text`; any other edition
  * is decoded page by page with no narrowing.
@@ -112,7 +113,7 @@ export async function grepEdition(
   ref: EditionRef,
   options: GrepEditionOptions,
   fetcherFor: typeof pgFetcher = pgFetcher,
-): Promise<GrepEditionResult> {
+): Promise<GrepEditionResult | NotAvailable> {
   if (options.pattern.length > MAX_GREP_PATTERN_LENGTH) {
     throw new UnsupportedGrepPatternError(
       options.pattern,
@@ -124,7 +125,9 @@ export async function grepEdition(
   if (!masked.ok) {
     throw new GrepMaskError(masked.reason, options.path);
   }
-  await requireSnapshot(tx, ref);
+  if (!(await requireSnapshot(tx, ref))) {
+    return NOT_AVAILABLE;
+  }
   const source = (await isIndexedEdition(tx, ref)) ? 'indexed' : 'on-demand';
   const narrowing =
     source === 'indexed' &&

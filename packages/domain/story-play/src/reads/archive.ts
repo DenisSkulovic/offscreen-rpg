@@ -14,6 +14,8 @@ import { requireCurrentParticipant } from '@offscreen/stories';
 import { story } from '@offscreen/stories/db';
 import { z } from 'zod';
 import type { Db, Tx } from '@offscreen/db';
+import { CorruptContentError } from '@offscreen/text-versioning';
+import { StoryReadRefusal } from './publications.js';
 import { storyPublication } from '../db/tables/index.js';
 
 /**
@@ -197,6 +199,11 @@ export async function readArchiveDocument(
       documentId: parsed.documentId,
       versionId: parsed.versionId,
       authorize: (t) => authorizeRead(t, parsed.storyId, actor.userId),
+    }).catch((error: unknown) => {
+      // A corrupt body is a content failure, never not-available (DC-76).
+      throw error instanceof CorruptContentError
+        ? new StoryReadRefusal('content_unavailable')
+        : error;
     });
     if (read.kind !== 'ok') {
       return read;
@@ -270,10 +277,6 @@ export async function readDocumentHistory(
   }
   if (history.kind !== 'ok') {
     return history;
-  }
-  // A document with no version at all is the same answer as a missing publication.
-  if (history.versions.length === 0 && parsed.beforeEdition === undefined) {
-    return NOT_AVAILABLE;
   }
   return db.transaction(async (tx) => {
     await authorizeRead(tx, parsed.storyId, actor.userId);

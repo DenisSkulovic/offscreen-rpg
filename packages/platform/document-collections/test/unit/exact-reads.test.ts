@@ -185,38 +185,31 @@ test('DC-44 metadata returns only the exact (document, version) pairs live at th
   );
 });
 
-test(
-  'DC-76 a missing body fails the read with an integrity error, not not-available',
-  { todo: 'DC-76 a corrupt body reads as not-available' },
-  async () => {
-    const fake = fakeTx([
-      [{ edition: 2 }],
-      [versionRow(digestOf('lost'))],
-      { rows: [] }, // not indexed
-      { rows: [] }, // no content row
-    ]);
-    await assert.rejects(
-      readDocumentAt(fake.tx, { ref, documentId: 'doc-1', authorize: allow }),
-      CorruptContentError,
-    );
-  },
-);
+test('DC-76 a missing body fails the read with an integrity error, not not-available', async () => {
+  const fake = fakeTx([
+    [{ edition: 2 }],
+    [versionRow(digestOf('lost'))],
+    { rows: [] }, // not indexed
+    { rows: [] }, // no content row
+  ]);
+  await assert.rejects(
+    readDocumentAt(fake.tx, { ref, documentId: 'doc-1', authorize: allow }),
+    CorruptContentError,
+  );
+});
 
-test(
-  'DC-76 indexed text that does not match the body digest fails the read and returns no text',
-  { todo: 'DC-76 indexed text is returned without verification' },
-  async () => {
-    const tampered = readOf('tampered');
-    // The search text row claims the digest of another body.
-    tampered[1] = [versionRow(digestOf('original'))];
-    tampered[2] = { rows: [{ digest: digestOf('original'), text: 'tampered' }] };
-    await assert.rejects(
-      readDocumentAt(fakeTx(tampered).tx, {
-        ref,
-        documentId: 'doc-1',
-        authorize: allow,
-      }),
-      CorruptContentError,
-    );
-  },
-);
+test('DC-67 DC-76 indexed text that does not match its digest is never returned; with no committed body the read fails', async () => {
+  const tampered = readOf('tampered');
+  // The search text row claims the digest of another body.
+  tampered[1] = [versionRow(digestOf('original'))];
+  tampered[2] = { rows: [{ digest: digestOf('original'), text: 'tampered' }] };
+  tampered.push({ rows: [] }); // no committed content row
+  await assert.rejects(
+    readDocumentAt(fakeTx(tampered).tx, {
+      ref,
+      documentId: 'doc-1',
+      authorize: allow,
+    }),
+    CorruptContentError,
+  );
+});

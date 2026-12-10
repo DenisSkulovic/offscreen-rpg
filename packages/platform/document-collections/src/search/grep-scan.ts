@@ -19,12 +19,14 @@ export type BodyMatcher = Pick<BoundedMatcher, 'matchBody'>;
 /** One matching document, identified by the row that was read. */
 export interface GrepEditionMatch {
   readonly documentId: string;
+  readonly versionId: string;
   /** Logical path in the edition. */
   readonly path: string;
   readonly matches: GrepLineMatch[];
 }
 
 export interface GrepEditionResult {
+  readonly kind: 'ok';
   readonly results: GrepEditionMatch[];
   /** Set when a scan bound stopped the search. A caller-requested match cap is NOT incomplete. */
   readonly incomplete: IncompleteReason | undefined;
@@ -130,6 +132,7 @@ async function scanPage(
     if (extracted.matches.length > 0) {
       state.results.push({
         documentId: row.documentId,
+        versionId: row.versionId,
         path: row.path,
         matches: extracted.matches,
       });
@@ -158,6 +161,7 @@ export async function scanPages(
     remaining: scan.maxTotalMatches ?? Infinity,
   };
   const end = (incomplete?: IncompleteReason): GrepEditionResult => ({
+    kind: 'ok',
     results: state.results,
     incomplete,
   });

@@ -12,7 +12,6 @@ import {
   type GrantRole,
   type NotAvailable,
 } from '../operations.js';
-import { CorruptContentError } from '@offscreen/text-versioning';
 import type { Db, Tx } from '@offscreen/db';
 import { readTexts } from '../content/content.js';
 import { sliceUtf16 } from './range.js';
@@ -315,28 +314,14 @@ export function readDocument(
     if (!(await editionExists(tx, ref))) {
       return NOT_AVAILABLE;
     }
-    return readExact(tx, ref, input.documentId, input.versionId, input.range);
+    return readLive(tx, ref, input.documentId, input.versionId, input.range);
   });
-}
-
-/** `readLive` with an erased or corrupt body concealed as not available. */
-async function readExact(
-  ...args: Parameters<typeof readLive>
-): Promise<DocumentRead> {
-  try {
-    return await readLive(...args);
-  } catch (error) {
-    if (error instanceof CorruptContentError) {
-      return NOT_AVAILABLE;
-    }
-    throw error;
-  }
 }
 
 /**
  * Exact reads for trusted composition (archive, writer): run in the caller's transaction
  * after its own `authorize(tx)`, mode-agnostic (managed roots allowed), never falling back
- * to the latest edition. An erased or corrupt body is not available.
+ * to the latest edition. A missing or corrupt body throws `CorruptContentError`.
  */
 export type ExactAuthorize = (tx: Tx) => Promise<void>;
 
@@ -354,7 +339,7 @@ export async function readDocumentAt(
   if (!(await editionExists(tx, input.ref))) {
     return NOT_AVAILABLE;
   }
-  return readExact(
+  return readLive(
     tx,
     input.ref,
     input.documentId,
@@ -428,6 +413,10 @@ export function listDocumentHistory(
       )
       .orderBy(desc(collectionDocumentVersion.fromEdition))
       .limit(limit + 1);
+    // A first page with no version: the document is not in this collection (DC-42).
+    if (rows.length === 0 && input.beforeEdition === undefined) {
+      return NOT_AVAILABLE;
+    }
     const versions = rows.slice(0, limit);
     const last = versions[versions.length - 1];
     return rows.length > limit && last !== undefined

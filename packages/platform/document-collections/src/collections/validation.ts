@@ -26,6 +26,11 @@ export const revokeGrantSchema = z.strictObject({
   userId: userIdSchema,
 });
 
+export const lifecycleSchema = z.strictObject({
+  collectionId: z.uuid(),
+  operationId: z.uuid(),
+});
+
 export type CreateCollectionInput = z.infer<typeof createCollectionSchema>;
 export type SetGrantRoleInput = z.infer<typeof setGrantRoleSchema>;
 export type RevokeGrantInput = z.infer<typeof revokeGrantSchema>;

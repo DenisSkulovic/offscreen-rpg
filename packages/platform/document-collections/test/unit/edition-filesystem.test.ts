@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  FileNotFoundError,
-  PermissionError,
-} from '@mastra/core/workspace';
+import { FileNotFoundError, PermissionError } from '@mastra/core/workspace';
 import type { Db, Tx } from '@offscreen/db';
 import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
 import { editionFilesystem } from '../../src/index.js';
@@ -127,18 +124,15 @@ test('DC-62 the view reports the document id of the body a read returned', async
   assert.deepEqual(reads, [{ documentId: 'doc-1', path: 'a.md' }]);
 });
 
-test(
-  'DC-76 indexed text that does not match the body digest fails the file read',
-  { todo: 'DC-76 indexed text is returned without verification' },
-  async () => {
-    const fs = editionFilesystem({
-      db: fakeDb(fileRead('original', 'tampered')).db,
-      edition: ref,
-      authorize: async () => {},
-    });
-    await assert.rejects(fs.readFile('/a.md'), CorruptContentError);
-  },
-);
+test('DC-67 DC-76 indexed text that does not match its digest is never returned; with no committed body the file read fails', async () => {
+  const fs = editionFilesystem({
+    // No committed content row answers the fallback decode.
+    db: fakeDb([...fileRead('original', 'tampered'), { rows: [] }]).db,
+    edition: ref,
+    authorize: async () => {},
+  });
+  await assert.rejects(fs.readFile('/a.md'), CorruptContentError);
+});
 
 test('DC-61 writes refuse with PermissionError and no transaction opens', async () => {
   const fake = fakeDb();
@@ -218,7 +212,12 @@ test('DC-61 a path that is not a valid document path is not found, never resolve
 
 test('DC-60 exists and stat answer for a file and for a directory derived from paths', async () => {
   const stamp = '2026-01-01T00:00:00Z';
-  const file = { documentId: 'doc-1', digest: 'd', utf8Bytes: 5, modifiedAt: stamp };
+  const file = {
+    documentId: 'doc-1',
+    digest: 'd',
+    utf8Bytes: 5,
+    modifiedAt: stamp,
+  };
   const fs = (rows: unknown[]) =>
     editionFilesystem({
       db: fakeDb(rows).db,
@@ -232,8 +231,5 @@ test('DC-60 exists and stat answer for a file and for a directory derived from p
     await fs([[{ edition: 2 }], [], [{ path: 'notes/a.md' }]]).exists('/notes'),
     true,
   );
-  assert.equal(
-    await fs([[{ edition: 2 }], [], []]).exists('/missing'),
-    false,
-  );
+  assert.equal(await fs([[{ edition: 2 }], [], []]).exists('/missing'), false);
 });
