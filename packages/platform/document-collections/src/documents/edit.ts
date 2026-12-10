@@ -232,12 +232,16 @@ export async function commitEdit(
     return plan;
   }
 
-  // 5. Same-content edits are a no-op: no version, but a receipt. A managed batch with no
-  //    changes at all is an intentional empty checkpoint and does advance the edition.
+  // 5. Same-content edits under the same title are a no-op: no version, but a receipt. A
+  //    managed batch with no changes at all is an intentional empty checkpoint and does
+  //    advance the edition.
+  const headTitle = await readEditionTitle(tx, collectionId, headEdition);
+  const title = batch.title ?? headTitle;
   if (
     batch.changes.length > 0 &&
     plan.closes.length === 0 &&
-    plan.opens.length === 0
+    plan.opens.length === 0 &&
+    title === headTitle
   ) {
     await insertReceipt(tx, {
       collectionId,
@@ -276,8 +280,6 @@ export async function commitEdit(
 
   // 8. Receipt, edition, close the old intervals, then open the new ones.
   const edition = headEdition + 1;
-  const title =
-    batch.title ?? (await readEditionTitle(tx, collectionId, headEdition));
   await insertReceipt(tx, {
     collectionId,
     operationId,

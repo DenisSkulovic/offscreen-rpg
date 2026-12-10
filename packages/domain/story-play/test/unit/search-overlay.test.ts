@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { drizzle } from 'drizzle-orm/pg-proxy';
+import { LocalToolRefusal } from '@offscreen/agents/composition';
 import type { SearchResult } from '@offscreen/document-collections';
 import {
   matchLiveMetadata,
@@ -155,9 +156,9 @@ test('working metadata matches path, pinned title and labels literally, with the
           ]
         : text.includes('"collection_document_version"')
           ? [
-              ['v2', 'Pinned harbor', []],
-              ['v3', 'Other', ['harbor']],
-              ['v5', 'Pinned', []],
+              ['2', 'v2', 'Pinned harbor', []],
+              ['3', 'v3', 'Other', ['harbor']],
+              ['5', 'v5', 'Pinned', []],
             ]
           : [];
     selects.push({ sql: text, params });
@@ -196,4 +197,30 @@ test('working metadata matches path, pinned title and labels literally, with the
   )!;
   assert.match(pinned.sql, /collection_document_version/);
   assert.ok(pinned.params.includes('c') && pinned.params.includes('v2'));
+});
+
+test("working metadata refuses a recorded base that is not the document's own pinned version", async () => {
+  for (const pinned of [[], [['9', 'v2', 'Other document', []]]]) {
+    const sp = drizzle(async (text) => ({
+      rows: text.includes('"working_set"')
+        ? [['c', 3]]
+        : text.includes('"working_file"')
+          ? [['2', 'moved.md', '7', 'v2']]
+          : text.includes('"collection_document_version"')
+            ? pinned
+            : [],
+    }));
+    await assert.rejects(
+      matchLiveMetadata({
+        tx: { transaction: (run: (t: unknown) => unknown) => run(sp) } as never,
+        setId: 'w',
+        query: 'moved',
+        deadlineAt: performance.now() + 60_000,
+      }),
+      (e: unknown) =>
+        e instanceof LocalToolRefusal &&
+        e.refusal === 'failed' &&
+        e.code === 'corrupt',
+    );
+  }
 });

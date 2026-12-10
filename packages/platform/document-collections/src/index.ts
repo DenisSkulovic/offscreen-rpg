@@ -21,7 +21,11 @@ export {
   listDocuments,
   readDocument,
 } from './editions/read.js';
-export type { DocumentSummary, EditionRef } from './editions/read.js';
+export type {
+  DocumentSummary,
+  EditionRef,
+  VersionOfDocument,
+} from './editions/read.js';
 export { previewDocument, previewDocuments } from './editions/preview.js';
 export { decodePathCursor, encodePathCursor } from './editions/path-cursor.js';
 export { windowUtf16 } from './editions/range.js';

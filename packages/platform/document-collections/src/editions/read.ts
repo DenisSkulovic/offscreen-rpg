@@ -439,26 +439,36 @@ export function listDocumentHistory(
 /** At most this many versions per metadata lookup (the overlay mask bound). */
 const MAX_METADATA_VERSIONS = 5000;
 
+/** A document and the exact version of it the caller recorded. */
+export interface VersionOfDocument {
+  readonly documentId: string;
+  readonly versionId: string;
+}
+
 /**
- * Title and labels of the given versions that are live at `ref`, keyed by version id; a
- * version not live at that exact edition of that collection is absent. Runs in the caller's
- * transaction, which has authorized the read.
+ * Title and labels of each given document version that is live at `ref`, keyed by version
+ * id. A pair whose version is missing, belongs to another document or is not live at that
+ * exact edition of that collection is absent: the caller decides what an absent pair means.
+ * Nothing outside `ref` is read. Runs in the caller's transaction, which has authorized it.
  */
 export async function readVersionMetadata(
   tx: Tx,
   ref: EditionRef,
-  versionIds: readonly string[],
+  pairs: readonly VersionOfDocument[],
 ): Promise<Map<string, { readonly title: string; readonly labels: string[] }>> {
-  if (versionIds.length > MAX_METADATA_VERSIONS) {
+  if (pairs.length > MAX_METADATA_VERSIONS) {
     throw new RangeError(
       `readVersionMetadata: more than ${MAX_METADATA_VERSIONS} versions`,
     );
   }
-  if (versionIds.length === 0) {
+  if (pairs.length === 0) {
     return new Map();
   }
+  const key = (p: VersionOfDocument) => `${p.documentId}/${p.versionId}`;
+  const wanted = new Set(pairs.map(key));
   const rows = await tx
     .select({
+      documentId: collectionDocumentVersion.documentId,
       versionId: collectionDocumentVersion.versionId,
       title: collectionDocumentVersion.title,
       labels: collectionDocumentVersion.labels,
@@ -467,13 +477,14 @@ export async function readVersionMetadata(
     .where(
       and(
         liveAt(ref),
-        inArray(collectionDocumentVersion.versionId, [...new Set(versionIds)]),
+        inArray(collectionDocumentVersion.versionId, [
+          ...new Set(pairs.map((p) => p.versionId)),
+        ]),
       ),
     );
   return new Map(
-    rows.map((row) => [
-      row.versionId,
-      { title: row.title, labels: row.labels },
-    ]),
+    rows
+      .filter((row) => wanted.has(key(row)))
+      .map((row) => [row.versionId, { title: row.title, labels: row.labels }]),
   );
 }

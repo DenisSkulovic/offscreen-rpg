@@ -1293,11 +1293,12 @@ test('Q2 edition changes: added, removed, changed and moved in document order, b
   );
 });
 
-test('Q2 version metadata: only versions live at that exact edition of that collection', async () => {
+test('Q2 version metadata: only exact document versions live at that edition of that collection', async () => {
   const id = await newCollection();
-  const [a] = committed(
+  const [a, b] = committed(
     await batch(id, [
       { ...create('a.md', 'a0'), title: 'Alpha', labels: ['lore'] },
+      { ...create('b.md', 'b0'), title: 'Bravo' },
     ]),
   ).changed;
   const [a1] = committed(
@@ -1314,18 +1315,105 @@ test('Q2 version metadata: only versions live at that exact edition of that coll
   const [foreign] = committed(
     await batch(other, [create('x.md', 'x')]),
   ).changed;
-  const lookup = (edition: number, ids: string[]) =>
+  const pair = (
+    doc: { documentId: string },
+    version: { versionId: string },
+  ) => ({
+    documentId: doc.documentId,
+    versionId: version.versionId,
+  });
+  const lookup = (
+    edition: number,
+    pairs: { documentId: string; versionId: string }[],
+  ) =>
     db.transaction((tx) =>
-      readVersionMetadata(tx, { collectionId: id, edition }, ids),
+      readVersionMetadata(tx, { collectionId: id, edition }, pairs),
     );
 
+  // Exact pairs resolve; the version of another edition, another collection, another
+  // document or no version at all does not, and discloses nothing.
   assert.deepEqual(
-    await lookup(1, [a!.versionId, a1!.versionId, foreign!.versionId]),
+    await lookup(1, [
+      pair(a!, a!),
+      pair(a!, a1!),
+      pair(foreign!, foreign!),
+      pair(b!, a!),
+      { documentId: a!.documentId, versionId: randomUUID() },
+    ]),
     new Map([[a!.versionId, { title: 'Alpha', labels: ['lore'] }]]),
   );
   assert.deepEqual(
-    await lookup(2, [a!.versionId, a1!.versionId]),
-    new Map([[a1!.versionId, { title: 'Alpha two', labels: ['lore'] }]]),
+    await lookup(2, [pair(a!, a!), pair(a!, a1!), pair(b!, b!)]),
+    new Map([
+      [a1!.versionId, { title: 'Alpha two', labels: ['lore'] }],
+      [b!.versionId, { title: 'Bravo', labels: [] }],
+    ]),
   );
   assert.deepEqual(await lookup(2, []), new Map());
+});
+
+test('Q1 a title change with unchanged documents commits an edition; the same title is a no-op', async () => {
+  const id = await newCollection();
+  const [a] = committed(await batch(id, [create('a.md', 'a0')])).changed;
+  const head = async () => {
+    const current = await getCurrentEdition(db, alice, id);
+    assert.ok(current.kind === 'ok');
+    return current.edition;
+  };
+  const rows = async () => ({
+    versions: await count(
+      sql`select count(*) n from collection_document_version where collection_id = ${id}`,
+    ),
+    contents: await count(
+      sql`select count(*) n from collection_content where collection_id = ${id}`,
+    ),
+  });
+  const sameBody = {
+    kind: 'update',
+    documentId: a!.documentId,
+    expectedVersionId: a!.versionId,
+    body: 'a0',
+  };
+  const before = await rows();
+  const base = await head();
+  const retitle = {
+    collectionId: id,
+    operationId: op(),
+    baseEdition: base,
+    title: 'Renamed',
+    changes: [sameBody],
+  };
+  const first = committed(await applyBatch(db, alice, retitle));
+  assert.equal(first.edition, base + 1);
+  assert.deepEqual(first.changed, []);
+  assert.deepEqual(await rows(), before, 'no document version or content row');
+  const [edition] = (
+    await db.execute<{ title: string }>(
+      sql`select title from collection_edition where collection_id = ${id} and edition = ${first.edition}`,
+    )
+  ).rows;
+  assert.equal(edition?.title, 'Renamed');
+  // Replay returns the original outcome.
+  assert.deepEqual(await applyBatch(db, alice, retitle), {
+    ...first,
+    replayed: true,
+  });
+  // The same title again is a no-op, and a stale base conflicts.
+  assert.deepEqual(
+    await applyBatch(db, alice, {
+      ...retitle,
+      operationId: op(),
+      baseEdition: first.edition,
+    }),
+    { kind: 'no-op', replayed: false },
+  );
+  assert.deepEqual(
+    await applyBatch(db, alice, {
+      ...retitle,
+      operationId: op(),
+      title: 'Again',
+    }),
+    { kind: 'conflict', reason: 'base-edition' },
+  );
+  assert.equal(await head(), first.edition);
 });

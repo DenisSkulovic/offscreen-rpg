@@ -315,8 +315,8 @@ export async function rankLiveWorking(
 
 /**
  * Each live candidate file with the metadata it would be searched by: its path, and the pinned
- * title and labels of its base version read at the set's own base edition, or the title
- * publication would give a new document.
+ * title and labels of its base version read at the set's own base edition, or, for a new
+ * document, the title publication would give it.
  */
 async function liveMetadata(tx: Tx, setId: string) {
   const [set] = await tx
@@ -347,19 +347,21 @@ async function liveMetadata(tx: Tx, setId: string) {
   const pinned = await readVersionMetadata(
     tx,
     { collectionId: set.collectionId, edition: Number(set.baseEdition) },
-    files.flatMap((f) => (f.baseVersionId === null ? [] : [f.baseVersionId])),
+    files.flatMap(({ documentId, baseVersionId }) =>
+      baseVersionId === null ? [] : [{ documentId, versionId: baseVersionId }],
+    ),
   );
   return files.map((file) => {
-    const base =
-      file.baseVersionId === null ? undefined : pinned.get(file.baseVersionId);
-    return {
-      ...file,
-      fields: [
-        file.path,
-        base?.title ?? titleOf(file.path),
-        ...(base?.labels ?? []),
-      ],
-    };
+    if (file.baseVersionId === null) {
+      return { ...file, fields: [file.path, titleOf(file.path)] };
+    }
+    const base = pinned.get(file.baseVersionId);
+    // A recorded base that is not this document's version at the set's own base edition is
+    // an integrity failure: nothing is derived in its place.
+    if (base === undefined) {
+      throw new LocalToolRefusal('failed', 'corrupt');
+    }
+    return { ...file, fields: [file.path, base.title, ...base.labels] };
   });
 }
 

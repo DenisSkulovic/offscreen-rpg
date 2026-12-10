@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { SearchItem } from '@offscreen/document-collections';
+import { LocalToolRefusal } from '@offscreen/agents/composition';
+import { applyBatch } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
 import { CorruptContentError } from '@offscreen/text-versioning';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
@@ -360,33 +362,104 @@ test('metadata search finds new and renamed working documents, literally and cas
   assert.deepEqual(await paths('gone'), []);
 });
 
-test("metadata of a base document comes from the set's own base edition, never another collection", async () => {
-  const h = await openWorking(fx, { base: { 'lore/harbor.md': 'a' } });
-  const other = await openWorking(fx, { base: { 'secret-title.md': 'b' } });
+test('working metadata: a moved document keeps its pinned title; a base that is not its own exact version is refused', async () => {
+  const h = await openWorking(fx, {
+    base: { 'lore/harbor.md': 'a', 'lore/other.md': 'b' },
+  });
+  const foreign = await openWorking(fx, { base: { 'secret-title.md': 'c' } });
   await h.mount().fs.moveFile('lore/harbor.md', 'lore/port.md');
-  const search = searchOf(h);
-  const paths = async (query: string): Promise<string[]> => {
-    const { result } = await search(
+  await h.mount().fs.writeFile('lore/new.md', 'd');
+  const metadata = (query: string) =>
+    searchOf(h)(
       { query, mode: 'metadata', limit: 20 },
       new AbortController().signal,
     );
-    assert.equal(result.kind, 'ok');
-    return result.kind === 'ok' ? result.items.map((i) => i.path) : [];
+  const paths = async (query: string): Promise<string[]> => {
+    const { result } = await metadata(query);
+    assert.ok(result.kind === 'ok' && result.incomplete === undefined);
+    return result.items.map((i) => i.path);
   };
-  // The moved document keeps its pinned base title.
+  // The moved document keeps its pinned title; the new one is found by its own metadata.
   assert.deepEqual(await paths('lore/harbor'), ['lore/port.md']);
-  // Pointed at another story's version, the title is not read across collections.
-  await withSuperuser(fx, async (superuser) => {
-    await superuser.query("set session_replication_role = 'replica'");
-    const pointed = await superuser.query(
-      `update working_file
-          set base_version_id = (select version_id from collection_document_version
-                                  where document_id = $1 and to_edition is null)
-        where working_set_id = $2 and path = 'lore/port.md'`,
-      [other.base.documents.get('secret-title.md')!.documentId, h.setId],
-    );
-    assert.equal(pointed.rowCount, 1);
+  assert.deepEqual(await paths('lore/new'), ['lore/new.md']);
+
+  const harbor = h.base.documents.get('lore/harbor.md')!.documentId;
+  const versionOf = async (documentId: string): Promise<string> =>
+    (
+      await withMigrator(fx, (c) =>
+        c.query(
+          'select version_id from collection_document_version where document_id = $1 and to_edition is null',
+          [documentId],
+        ),
+      )
+    ).rows[0].version_id as string;
+  const own = await versionOf(harbor);
+  const pointAt = (versionId: string) =>
+    withSuperuser(fx, async (superuser) => {
+      await superuser.query("set session_replication_role = 'replica'");
+      const pointed = await superuser.query(
+        `update working_file set base_version_id = $1
+          where working_set_id = $2 and document_id = $3`,
+        [versionId, h.setId, harbor],
+      );
+      assert.equal(pointed.rowCount, 1);
+    });
+  // A later version of the same document, outside the set's base edition.
+  const later = await applyBatch(fx.runtime, h.owner, {
+    collectionId: h.base.collectionId,
+    operationId: crypto.randomUUID(),
+    baseEdition: h.base.edition,
+    changes: [
+      {
+        kind: 'update',
+        documentId: harbor,
+        expectedVersionId: own,
+        title: 'Later title',
+      },
+    ],
   });
-  assert.deepEqual(await paths('secret-title'), []);
-  assert.deepEqual(await paths('lore/port'), ['lore/port.md']);
+  assert.equal(later.kind, 'committed');
+  const invalid = {
+    'another document of the same edition': await versionOf(
+      h.base.documents.get('lore/other.md')!.documentId,
+    ),
+    'another collection': await versionOf(
+      foreign.base.documents.get('secret-title.md')!.documentId,
+    ),
+    'another edition': await versionOf(harbor),
+    'a missing version': crypto.randomUUID(),
+  };
+  for (const [name, versionId] of Object.entries(invalid)) {
+    await pointAt(versionId);
+    for (const query of ['secret-title', 'Later title', 'lore/']) {
+      await assert.rejects(
+        metadata(query),
+        (e: unknown) =>
+          e instanceof LocalToolRefusal &&
+          e.refusal === 'failed' &&
+          e.code === 'corrupt',
+        `${name}: "${query}"`,
+      );
+    }
+  }
+
+  // Settled, the refusal records a failed read with nothing served.
+  const invocation = grepInvocation();
+  await assert.rejects(
+    createSettledSearch({ ...optionsOf(h), fence: createFence(identityOf(h)) })(
+      { query: 'lore/', mode: 'metadata', limit: 20 },
+      new AbortController().signal,
+      invocation,
+    ),
+    LocalToolRefusal,
+  );
+  const rows = await effectsFor(fx, h.attemptId, invocation.effectKey);
+  assert.deepEqual(
+    rows.map((r) => [r.status, r.served_observations]),
+    [['failed', null]],
+  );
+
+  // Restored to its own pinned version, the read succeeds again.
+  await pointAt(own);
+  assert.deepEqual(await paths('lore/harbor'), ['lore/port.md']);
 });
