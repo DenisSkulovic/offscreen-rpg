@@ -18,7 +18,7 @@ A participant shapes a story mainly by saying, in their own words, what kind of 
 
 ### The story's direction
 
-- A story keeps its participants' wishes about the experience as its **direction**: the Story Prompt or the prepared experience's guidance, any customization, and the guidance participants add later. The Storyteller writes the story from its direction.
+- A story keeps its participants' wishes about the experience as its **direction**: the Story Prompt or the prepared experience's guidance and any customization chosen at the start. The Storyteller writes the story from its direction.
 - The direction can say anything a participant wants about the experience: the kind of story, the narrative form and viewpoints, the stances its options may use ([participation](participation.md)), the tone, how much the Storyteller should drive events. None of these needs a dedicated setting.
 - Besides its direction, a story's configuration has a few explicit choices: whether a rules family is enabled, and which Storyteller profile writes it. These choices are independent; selecting one never forces another ([vision](../foundations/vision.md#choices-are-independent)).
 
@@ -29,9 +29,9 @@ A participant shapes a story mainly by saying, in their own words, what kind of 
 
 ### Changing the configuration
 
-- A participant can add to or change a story's direction during the story, and can change its Storyteller profile.
-- A change governs the passages written after it. It never changes a published passage, and a continuation already being written is not discarded or redone because of it.
-- A story's rules family is fixed when the story begins.
+- What a story is stays fixed once it begins: its Story Prompt or prepared experience, its world material and its rules family. A participant cannot rewrite them during the story.
+- A participant can make a small set of adjustments during the story, as in a game that lets you switch its storyteller but little else. Switching the Storyteller profile is one of them. The full set is defined with the profiles (`../storyteller/profiles-and-settings.md`).
+- An adjustment governs the passages written after it. It never changes a published passage, and a continuation already being written is not discarded or redone because of it.
 
 ## Invariants
 
@@ -46,6 +46,4 @@ A participant shapes a story mainly by saying, in their own words, what kind of 
 
 - A setup wizard, a preview the participant must approve before play, or a mandatory review step.
 - A separate setting for each aspect of the experience. Wishes are expressed as direction, in words.
-- Changing a story's rules family after it began.
-
-> **Needs clarification:** the legacy specification let a story lock parts of its configuration at creation so that they could not be changed later. With no game mechanics beyond an optional rules family, is a locked story still wanted?
+- Changing what a story is after it began. Starting a new story is the way to a different one.

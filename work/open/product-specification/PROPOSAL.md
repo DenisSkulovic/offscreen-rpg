@@ -105,4 +105,4 @@ The tree may change as documents are harvested; a change is recorded here and in
 | 7 | `story/worlds-and-entities.md` | Accepted by the owner |
 | 8 | `story/continuity-and-history.md` | Accepted by the owner |
 | 9 | `story/mechanics.md` | Accepted by the owner |
-| 10 | `story/configuration.md` | Draft for owner review |
+| 10 | `story/configuration.md` | Accepted by the owner; what a story is stays fixed, a few adjustments such as switching the Storyteller are allowed |
