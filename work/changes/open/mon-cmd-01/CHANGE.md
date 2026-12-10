@@ -1,6 +1,6 @@
 # Change: bound workstation subprocess execution (MON-CMD-01)
 
-**State:** corrected candidate, awaiting focused confirmation. Not joined. No live monitoring operation. Independent built-result review of `c7299728c0c2b98ec9711db8d4efdfce91a72f8c` (observed main `9532c7434`): **REVISE**. The common bounded runner architecture, combined byte budget, nonblocking pipe multiplexing, incomplete-output refusal, cgroup consumer correction and ordinary cancellation are accepted for continuation. H01 (cleanup boundary established only after setup), H02 (deadline not rechecked at completion), L01 (`ok` with a nonzero status) and L02 (overclaimed descendant termination) are corrected in this candidate.
+**State:** residual-H01 candidate, awaiting focused confirmation of residual H01 only. Not joined. No live monitoring operation. Independent built-result review of `c7299728c0c2b98ec9711db8d4efdfce91a72f8c` (observed main `9532c7434`): **REVISE**. The common bounded runner architecture, combined byte budget, nonblocking pipe multiplexing, incomplete-output refusal, cgroup consumer correction and ordinary cancellation are accepted for continuation. H01 (cleanup boundary established only after setup), H02 (deadline not rechecked at completion), L01 (`ok` with a nonzero status) and L02 (overclaimed descendant termination) are corrected in this candidate. Focused confirmation of `8164d320281514771eacf2599a80541ade277ca9` (verified main `9532c7434`): **REVISE, residual H01 only**. H02, L01 and L02 are closed; the post-spawn cleanup boundary, `waitid` exit observation, deadline checks and output containment are confirmed. Residual H01: an unexpected group-signal failure was absorbed, so when the direct child had already exited the reap succeeded, the result could be successful and later commands were admitted while descendants might live. Corrected in this candidate.
 **Kind:** `implementation` (defect correction against unchanged requirements; the existing technical owner's command contract made explicit before construction).
 **Approval and owner:** commissioned by the ChatGPT coordinator, 2026-12-10 (T01–T02 selected by the planner, planner-observed HEAD `42eded277`); compact direct route.
 **Planner admission:** compact direct work; this file alone carries impact and reconciliation.
@@ -42,17 +42,18 @@ Before this Change (bounded controls against `a9e0b20a7`, peak Python allocation
 - **Exit observation (H01 simplification).** pidfd is removed. Once both pipes are at EOF, `os.waitid(P_PID, pid, WEXITED | WNOHANG | WNOWAIT)` observes the exit without reaping. While the command is still running, the loop sleeps `min(10 ms, remaining time)` against the same deadline, so it never busy-waits. The leader stays unreaped, so its process group ID stays owned until cleanup. This keeps the existing Python 3.9+/Linux deployment contract.
 - **Deadline at completion (H02).** The deadline is rechecked after every selector wakeup, before any late readiness is processed, and again after `waitid` reports the exit. EOF or an exit observed after the deadline is a timeout with empty output, even when the command exited 0. The reap allowance in cleanup is separate.
 - **Cleanup (`_end_command`), on every exit path:**
-  1. `os.killpg(pid, SIGKILL)`, only while the command is unreaped (`returncode is None`), so a lost group ID is never signalled. Any `OSError` from the signal is absorbed: the bounded reap decides.
+  1. `os.killpg(pid, SIGKILL)`, only while the command is unreaped (`returncode is None`), so a lost group ID is never signalled; after the reap it is never signalled again. `ProcessLookupError` means the group is already empty and is not a failure. Any other `OSError` is kept as the signal failure.
   2. A `finally` closes every pipe, each with `OSError` tolerated.
-  3. Reap with `wait(timeout=1 s)`.
-- **Unconfirmed termination.** If the reap times out, including after a failed group signal, the command is held in `_unconfirmed_command` and `CommandCleanupError` (a `RuntimeError`) is raised.
-  - Every later call first polls that command. While it is still running, the later call raises again without starting anything; once it has exited, the hold is cleared.
+  3. Reap with `wait(timeout=1 s)`, also after a signal failure.
+- **Unconfirmed termination: two cases.** `CommandCleanupError` (a `RuntimeError`) is raised in both, and the command's result is discarded.
+  - **Delayed reap (recoverable).** The signal was delivered or the group was empty, but the reap times out. The command is held in `_unconfirmed_command`. Every later call first polls it: while it is still running, the call raises without starting anything; once it has exited, the hold is cleared.
+  - **Refused group signal (session fence, residual H01).** The signal failed with anything but `ProcessLookupError`. Descendants may still be running even when the direct child exits and is reaped, so `_group_signal_failed` is set and every later call raises without starting anything for the rest of the process. The technical contract and the operator runbook require an operator to end leftover runtime processes before restarting runtime collection.
   - In the collector the exception becomes the existing worker-gap coverage record (`collector.worker`, `errorCode: runtime`) and a health `workerGaps` entry, at worker cadence. `_build_runtime` treats the exception during startup verification as unverified.
 - **What cleanup establishes (L02).** It sends SIGKILL to the group, reaps the direct command within a bound, and refuses further commands when it cannot. It does not prove that every descendant has terminated. Descendants that escape the session, and processes inside Kind nodes, are excluded.
 - **Result.**
   - Timeout or overflow: `ok=False` with **empty** stdout and stderr.
   - Completion: the bounded bytes are decoded as UTF-8 with replacement, and `ok` is true exactly when the exit status is 0.
-- **Interfaces kept.** `default_command_runner` and `kube.default_cgroup_stdin_runner` are one-line adapters. The runner signatures and the `CommandOutcome` fields are unchanged. No threads, async code, spooling, dependency or global subprocess service was added; the only module state is the one unconfirmed command.
+- **Interfaces kept.** `default_command_runner` and `kube.default_cgroup_stdin_runner` are one-line adapters. The runner signatures and the `CommandOutcome` fields are unchanged. No threads, async code, spooling, dependency or global subprocess service was added; the only module state is the one unconfirmed command and the session fence flag.
 
 **T02: consumers refuse incomplete output.**
 
@@ -78,18 +79,19 @@ Before this Change (bounded controls against `a9e0b20a7`, peak Python allocation
 
 |                                                     | Added | Removed | Net  |
 | --------------------------------------------------- | ----- | ------- | ---- |
-| Production (`runtime.py`, `kube.py`, `collector.py`) | 184   | 72      | +112 |
-| Tests                                               | 440   | 1       | +439 |
+| Production (`runtime.py`, `kube.py`, `collector.py`) | 197   | 72      | +125 |
+| Tests                                               | 483   | 1       | +482 |
 | Technical doc                                       | 15    | 2       | +13  |
+| Runbook                                             | 1     | 0       | +1   |
 
 ## Planned specification and implementation delta | planned-impact.v1
 
 | Plane     | Selected authority and exact change/no-op                                                                                                                                                                                                                                                                                       | Related documents/maps to inspect          | Evidence/decision |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ----------------- |
 | Product   | unchanged: workstation monitoring has no product page                                                                                                                                                                                                                                                                           | none                                       | n/a               |
-| Technical | clarified (requirement unchanged): Runtime command contract under Persistence and limits (launch, deadline including late observation, combined byte budget, success, cleanup from spawn without claiming descendant termination, unconfirmed termination including a failed signal, local-only bound). Known gaps: in-flight output gap removed; remote probe execution and unfrozen runtime target identity added                 | runbook, `infra/monitoring/README.md` (unchanged, still accurate) | review            |
+| Technical | clarified (requirement unchanged): Runtime command contract under Persistence and limits (launch, deadline including late observation, combined byte budget, success, cleanup from spawn without claiming descendant termination, unconfirmed termination distinguishing a delayed reap from a refused group signal with its session fence and operator resolution, local-only bound). Known gaps: in-flight output gap removed; remote probe execution and unfrozen runtime target identity added                 | runbook: coverage note on persistent runtime worker gaps and operator cleanup before restart; `infra/monitoring/README.md` (unchanged, still accurate) | review            |
 | Code      | changed: `runtime.py`, `kube.py`, `collector.py`. Negative: no `cgroup_probe.sh`, probe argument, identity, `records.py`, report, export, installer or schema change                                                                                                                                                            | —                                          | `git diff --stat` |
-| Tests     | changed: `test_runtime.py` (`BoundedCommandTest`, 20 cases), `test_cgroup.py` (`CgroupIncompleteOutputTest`, 4 cases), `test_runtime_collector.py` (cleanup refusal, contained setup failure)                                                                                                                                                             | —                                          | below             |
+| Tests     | changed: `test_runtime.py` (`BoundedCommandTest`, 21 cases), `test_cgroup.py` (`CgroupIncompleteOutputTest`, 4 cases), `test_runtime_collector.py` (cleanup refusal, contained setup failure)                                                                                                                                                             | —                                          | below             |
 
 ## Verification
 
@@ -111,7 +113,8 @@ All runner proofs use real local Python children (`sys.executable -c`) with redu
 | `ok` requires status 0 and no incomplete flag (L01)                                                                                          | `test_incomplete_or_nonzero_outcome_cannot_be_ok`                                                                      | PASS   |
 | H01: selector setup fails after spawning a real child: failed outcome, child SIGKILLed and reaped (`returncode -9`), all three pipes closed, no hold | `test_setup_failure_after_spawn_kills_reaps_and_closes`                                                                | PASS   |
 | H01: child closes stdout and stderr but stays alive: timeout at 0.5 s, terminated                                                           | `test_child_that_closes_its_output_but_stays_alive_times_out`                                                          | PASS   |
-| H01: group signal refused: pipes still closed, the command held, the next command refused                                                    | `test_failed_group_signal_still_closes_pipes_and_fences`                                                               | PASS   |
+| H01: group signal refused for a running child: pipes still closed, the command held, the next command refused, and still refused after the child is reaped | `test_failed_group_signal_still_closes_pipes_and_fences`                                                               | PASS   |
+| Residual H01: leader exits 0 with complete output, a same-group descendant stays alive with its pipes closed, `killpg` raises `PermissionError`: `CommandCleanupError`, leader reaped (`returncode 0`), pipes closed, the group signalled once only, the next command refused without launching; teardown SIGKILLs every recorded pid even when an assertion fails | `test_refused_group_signal_after_a_successful_exit_is_disclosed_and_fenced`                                            | PASS   |
 | H01: startup verification and every runtime cycle hit a contained setup failure with real local commands: Docker `unreadable` coverage, no worker gap, no hold, host windows continue | `test_contained_command_setup_failure_keeps_host_collection`                                                            | PASS   |
 | H02: selector wakeup after the deadline (no-output child, all EOFs and exit in one late batch; and a printing child): timeout, empty output | `test_output_readiness_seen_after_the_deadline_is_a_timeout`                                                           | PASS   |
 | H02: exit 0 observed by `waitid` after the deadline: timeout, empty output                                                                   | `test_exit_observed_after_the_deadline_is_a_timeout`                                                                   | PASS   |
@@ -119,7 +122,7 @@ All runner proofs use real local Python children (`sys.executable -c`) with redu
 | Collector: cleanup refusal at startup and in every cycle is disclosed as `runtime-docker`/`runtime` worker gaps (events and health); no kube or cgroup probe; host windows continue | `test_unconfirmed_command_cleanup_is_disclosed_and_host_continues`                                                     | PASS   |
 | Identity refusal, sampling, low memory, historical report and export                                                                         | existing suites                                                                                                        | PASS   |
 
-`BoundedCommandTest` was run 4 more times in a row after the correction: PASS each time.
+`BoundedCommandTest` was run 4 more times in a row after the H01/H02 correction and 3 more after the residual-H01 correction: PASS each time.
 
 **Negative evidence:**
 
@@ -131,7 +134,15 @@ All runner proofs use real local Python children (`sys.executable -c`) with redu
 | H01: failure immediately after spawn (`pidfd_open` there; selector setup here)               | `OSError` propagated; **child still running (`S`), unreaped, stdout open, no hold**                        | failed outcome; child gone, reaped, pipes closed                        |
 | H02: no-output child; selector wakes 0.6 s into a 0.3 s deadline                            | **`ok=True`**                                                                                             | `timed_out`, empty output                                               |
 
-**Suites (`infra/monitoring`, each `tests/test_*.py` run with `python3 -m unittest`, counts summed from the actual results):** all 11 PASS, 216 tests:
+Residual H01 control (`git show 8164d3202:infra/monitoring/runtime.py` against this candidate; leader exits 0, same-group descendant with closed pipes, `killpg` raises `PermissionError`):
+
+| Reviewed `8164d3202`                                                                 | This candidate                                                                  |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| **`ok=True`, status 0; the next command admitted; the descendant alive**             | `CommandCleanupError`; the next command refused; the descendant alive (signal refused by construction) |
+
+On `8164d3202` both refused-signal unit tests fail (`CommandCleanupError not raised`). Descendants left by the controls were ended by pid.
+
+**Suites (`infra/monitoring`, each `tests/test_*.py` run with `python3 -m unittest`, counts summed from the actual results):** all 11 PASS, 217 tests:
 
 | Suite                    | Tests |
 | ------------------------ | ----- |
@@ -144,7 +155,7 @@ All runner proofs use real local Python children (`sys.executable -c`) with redu
 | `test_processes`         | 12    |
 | `test_report`            | 36    |
 | `test_runtime_collector` | 9     |
-| `test_runtime`           | 37    |
+| `test_runtime`           | 38    |
 | `test_storage`           | 17    |
 
 **Other checks:**
@@ -154,7 +165,8 @@ All runner proofs use real local Python children (`sys.executable -c`) with redu
 **Proof limits:**
 
 - **Not run:** Docker, Kind, kubectl or the cgroup probe; no live collector or installation.
-- **Reap and signal failures are simulated.** A genuinely unreapable child (for example one in uninterruptible sleep) was not produced. The refusal path is proven by patching `wait`/`poll` and `killpg`.
+- **Reap and signal failures are simulated.** A genuinely unreapable child (for example one in uninterruptible sleep) was not produced. The refusal path is proven by patching `wait`/`poll` and `killpg`; a real `EPERM` from `killpg` on the collector's own group was not produced.
+- **The worker-gap record does not distinguish the two cleanup failures.** Both appear as `errorCode: runtime`; the runbook tells the operator to treat gaps that persist for the session as possibly leaving runtime processes behind.
 - **Late deadline observation is injected.** The H02 proofs delay the selector and `waitid` with patched wrappers.
 - **Not covered by the contract:**
   - a descendant that calls `setsid` leaves the group;

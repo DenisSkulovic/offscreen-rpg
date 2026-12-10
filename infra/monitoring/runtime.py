@@ -144,11 +144,14 @@ class CommandRunner(Protocol):
 
 
 class CommandCleanupError(RuntimeError):
-    """A killed command could not be reaped; no further command starts until it is."""
+    """A command's termination was not confirmed; further runtime commands are refused."""
 
 
 # The one local command whose termination was not confirmed, if any.
 _unconfirmed_command: Optional[subprocess.Popen[bytes]] = None
+# Set when a command's group could not be signalled: its descendants may still run, so no
+# further runtime command starts in this process until an operator resolves it.
+_group_signal_failed = False
 
 
 def run_bounded_command(
@@ -165,6 +168,8 @@ def run_bounded_command(
     bound, or refuses later commands. Incomplete output is discarded, never returned.
     """
     global _unconfirmed_command
+    if _group_signal_failed:
+        raise CommandCleanupError("an earlier runtime command group could not be signalled")
     if _unconfirmed_command is not None:
         if _unconfirmed_command.poll() is None:
             raise CommandCleanupError("previous runtime command not confirmed terminated")
@@ -284,14 +289,18 @@ def _collect_output(
 def _end_command(proc: subprocess.Popen[bytes]) -> None:
     """SIGKILL the command's group, close its pipes and reap it, or refuse later commands.
 
-    The group is signalled only while the command is unreaped, so its id is still ours.
+    The group is signalled only while the command is unreaped, so its id is still ours, and
+    never again once it is reaped. A refused group signal refuses later commands for good.
     """
-    global _unconfirmed_command
+    global _unconfirmed_command, _group_signal_failed
+    signal_error: Optional[OSError] = None
     try:
         if proc.returncode is None:
             os.killpg(proc.pid, signal.SIGKILL)
-    except OSError:
-        pass  # the bounded reap below decides whether termination is confirmed
+    except ProcessLookupError:
+        pass  # nothing is left in the group
+    except OSError as error:
+        signal_error = error
     finally:
         for pipe in (proc.stdin, proc.stdout, proc.stderr):
             if pipe is not None:
@@ -303,7 +312,11 @@ def _end_command(proc: subprocess.Popen[bytes]) -> None:
         proc.wait(timeout=REAP_AFTER_KILL_TIMEOUT_S)
     except subprocess.TimeoutExpired:
         _unconfirmed_command = proc
-        raise CommandCleanupError("runtime command not reaped after SIGKILL") from None
+        if signal_error is None:
+            raise CommandCleanupError("runtime command not reaped after SIGKILL") from None
+    if signal_error is not None:
+        _group_signal_failed = True
+        raise CommandCleanupError("runtime command group could not be signalled") from signal_error
 
 
 def default_command_runner(

@@ -511,9 +511,19 @@ class BoundedCommandTest(unittest.TestCase):
 
     def tearDown(self) -> None:
         runtime._unconfirmed_command = None
+        runtime._group_signal_failed = False
 
     def _pids(self) -> list[int]:
         return [int(line) for line in self.pid_file.read_text().split()]
+
+    def _kill_recorded(self) -> None:
+        """Teardown: SIGKILL every recorded process that a failing assertion left behind."""
+        for pid in self._pids() if self.pid_file.exists() else []:
+            try:
+                os.kill(pid, 9)
+            except ProcessLookupError:
+                pass
+            _terminated(pid)
 
     def _record_pid(self) -> str:
         return f"import os; open({str(self.pid_file)!r}, 'a').write(f'{{os.getpid()}}\\n')\n"
@@ -765,10 +775,43 @@ class BoundedCommandTest(unittest.TestCase):
         (proc,) = self.spawned
         self.assertTrue(proc.stdout.closed and proc.stderr.closed)
         self.assertIs(runtime._unconfirmed_command, proc)
-        with self.assertRaises(CommandCleanupError):
-            run_bounded_command(_python("print('refused')"), timeout_s=5)
         proc.kill()
         proc.wait(timeout=5)
+        # Even once the command itself is reaped, the refused group signal keeps the fence.
+        with self.assertRaises(CommandCleanupError):
+            run_bounded_command(_python("print('refused')"), timeout_s=5)
+
+    def test_refused_group_signal_after_a_successful_exit_is_disclosed_and_fenced(self) -> None:
+        # The leader exits 0 with complete output; a same-group descendant stays alive with its
+        # output pipes closed, so only the group signal could have ended it.
+        descendant = "import time; time.sleep(60)\n"
+        code = self._record_pid() + (
+            "import subprocess, sys\n"
+            f"d = subprocess.Popen([sys.executable, '-c', {descendant!r}], "
+            "stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+            f"open({str(self.pid_file)!r}, 'a').write(f'{{d.pid}}\\n')\n"
+            "print('complete')\n"
+        )
+        signalled: list[int] = []
+
+        def refused_killpg(pgid: int, sig: int) -> None:
+            signalled.append(pgid)
+            raise PermissionError("signal refused")
+
+        self.addCleanup(self._kill_recorded)
+        with self._spawned(), unittest.mock.patch.object(runtime.os, "killpg", refused_killpg):
+            with self.assertRaises(CommandCleanupError):
+                run_bounded_command(_python(code), timeout_s=10)
+            leader_pid, descendant_pid = self._pids()
+            (proc,) = self.spawned
+            self.assertEqual(proc.returncode, 0)  # the direct child was reaped
+            self.assertTrue(proc.stdout.closed and proc.stderr.closed)
+            self.assertIsNone(runtime._unconfirmed_command)
+            self.assertFalse(_terminated(descendant_pid, within_s=0.2))  # the descendant lives
+            with self.assertRaises(CommandCleanupError):
+                run_bounded_command(_python("print('refused')"), timeout_s=5)
+        self.assertEqual(signalled, [leader_pid])  # the reaped group id is never retried
+        self.assertEqual(len(self.spawned), 1)  # the refused command was never launched
 
 
 if __name__ == "__main__":
