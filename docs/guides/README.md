@@ -1,15 +1,14 @@
 # Guides
 
-How-to guides for contributors: setting up a workstation, developing and testing locally, and authoring content. Operating procedures for clusters and recovery are [runbooks](../runbooks/README.md). Required behavior is in [product](../product/README.md) and [system](../system/README.md) requirements, not here.
+A guide is a procedure a contributor carries out in their own checkout or workstation, on resources they own and can throw away: preparing a machine, running and testing the system locally, authoring content. It gives prerequisites, exact commands, the expected result and troubleshooting. It states no requirements, explains no design and records no history. What a guide must contain and how it is audited is the [operations documentation rule](../../.agents/rules/operations-documentation.md). Operating an environment that others rely on is a [runbook](../runbooks/README.md).
 
-**Start with the smallest tier that answers your question.** Source-only work needs no cluster. Paid model calls, protected mutation and live proof need separate explicit authorization; no guide grants it.
+**Start here:** [fresh-clone bootstrap](fresh-clone-bootstrap.md).
 
-| Guide | Question |
+| Guide | Task |
 | --- | --- |
-| [Fresh-clone bootstrap](fresh-clone-bootstrap.md) | Supported workstation preparation (host check, dependencies) and the route to development. |
-| [Local development](local-development.md) | Which tests require zero infrastructure, and how do I distinguish source-only work, host development and release-lab procedures? |
-| [Game Authority seam](local-development.md#game-authority-seam) | How does the optional private story process stay off the public API and off Compose? |
-| [Development](development.md) | How do I set up, run and stop host development with a per-checkout PostgreSQL? |
-| [Development observability](development-observability.md) | How do I run the optional per-checkout Grafana stack? |
-| [Local integration tests](local-integration-tests.md) | How do I run provider-free database and identity checks on a disposable database? |
-| [Content package authoring](content-package-authoring.md) | How do I author, validate and pin a world, rule or start package? |
+| [Fresh-clone bootstrap](fresh-clone-bootstrap.md) | Prepare a workstation and reach a running local system |
+| [Local development](local-development.md) | Choose between source-only work and host development, and run the tests that need no infrastructure |
+| [Development](development.md) | Set up, run and stop host development with a per-checkout PostgreSQL |
+| [Development observability](development-observability.md) | Run the optional per-checkout Grafana stack |
+| [Local integration tests](local-integration-tests.md) | Run database and identity checks on a disposable database |
+| [Content package authoring](content-package-authoring.md) | Author, validate and pin a world, rule or start package |

@@ -19,8 +19,8 @@ Component requirements live beside each package, in its `REQUIREMENTS.md` or the
 | --- | --- | --- |
 | [architecture/](architecture/README.md) | Architecture description (ISO/IEC/IEEE 42010) | The binding design for structure, in the [architecture views](../.agents/rules/architecture-documentation.md). |
 | [decisions/](decisions/README.md) | Decision records (ADRs) | One selected architecture or product trade-off each: rationale, consequences and revisit trigger. Numbered and superseded, not rewritten. |
-| [guides/](guides/README.md) | How-to guides | Workstation setup, local development and testing, content authoring. |
-| [runbooks/](runbooks/README.md) | Runbooks | Operating procedures for clusters, deployment and recovery: exact commands, preconditions, expected results and safety. |
+| [guides/](guides/README.md) | How-to guides | Tasks in your own checkout or workstation, in the [operations document types](../.agents/rules/operations-documentation.md). |
+| [runbooks/](runbooks/README.md) | Runbooks | Operating one environment on one trigger, in the [operations document types](../.agents/rules/operations-documentation.md). |
 
 ## Elsewhere
 
