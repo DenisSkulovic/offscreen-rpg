@@ -8,7 +8,7 @@ The requirement set of this package, in the [requirement-set shape](../../../.ag
 
 ### Purpose
 
-Optional, disposable read acceleration for deployable applications: validated configuration, one safely configured client per consuming process and a caller deadline per command. The consuming capability writes its own cache-aside. Consumers: none activated yet.
+Optional, disposable read acceleration for deployable applications: validated configuration, one safely configured client per consuming process and a caller deadline per command. The consuming capability writes its own cache-aside. No capability caches through it yet; today the API and Worker use its client for the publish-and-subscribe channel that carries progress hints and development previews ([0009](../../../work/open/architecture-decisions/drafts/0009-redis-progress-hints.md)).
 
 ### Required behavior
 

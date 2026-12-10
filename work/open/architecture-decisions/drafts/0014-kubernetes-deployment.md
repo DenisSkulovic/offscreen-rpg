@@ -1,4 +1,4 @@
-# 0014 | Kubernetes on Kind with CloudNativePG, the Gateway API and a plain Helm chart for the release environment
+# 0014 | Release runs on Kubernetes, with CloudNativePG, the Gateway API and a plain Helm chart, on any conforming cluster
 
 - **Status:** Accepted
 - **Date:** 2026-12-10
@@ -26,7 +26,7 @@ The repository records the reasons for dropping the custom estate and for keepin
 
 ## Considered options
 
-**Kind, CloudNativePG, the Gateway API with Traefik and one plain Helm chart, for the release environment; development stays on Compose.** Kind is the Kubernetes project's own tool for local clusters and loads locally built images directly. CloudNativePG gives PostgreSQL with declared roles and credentials under an operator, the way a company would run it. The Gateway API is the successor to Ingress, and Traefik implements it. A plain Helm chart gives release history, upgrade and rollback with no custom release code. Daily development is unaffected. It meets every driver; its cost is three upstream components to pin and upgrade and a single-node cluster that proves nothing about high availability.
+**Kubernetes with CloudNativePG, the Gateway API with Traefik and one plain Helm chart for the release environment, portable to any conforming cluster, hosted or local, with Kind as the local cluster; development stays on Compose.** Kind is the Kubernetes project's own tool for local clusters and loads locally built images directly. CloudNativePG gives PostgreSQL with declared roles and credentials under an operator, the way a company would run it. The Gateway API is the successor to Ingress, and Traefik implements it. A plain Helm chart gives release history, upgrade and rollback with no custom release code. Daily development is unaffected. It meets every driver; its cost is three upstream components to pin and upgrade and a single-node cluster that proves nothing about high availability.
 
 **Keep the existing custom estate, including Kubernetes for daily development.** Covers more operations, and the work was already done. It carries a large body of custom installers, receipts and reconcilers to maintain, and it loads the workstation on every development session. Fails maintainability and the light-development driver.
 

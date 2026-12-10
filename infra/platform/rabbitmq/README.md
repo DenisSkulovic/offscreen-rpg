@@ -35,7 +35,7 @@ An optional single-instance message broker on the release environment, installed
 - An application consumer, migration or adoption of existing brokers, repair, high availability, TLS, backup and restore, hosted deployment, capacity or availability promises, or full drift attestation.
 - Protection against cluster actors that do not cooperate with the lock.
 
-> **Needs clarification:** RabbitMQ has no consumer. Whether it remains an intended capability, and what it is for, is the owner's decision; until then it stays an infrastructure unit with this requirement set.
+RabbitMQ is kept in the infrastructure toolkit for a later consumer; no application uses it today.
 
 ## Layout
 

@@ -8,6 +8,8 @@
 
 **Release intent constraint (2026-12-07):** the owner intends release to run the whole infrastructure as a real company would, with observability retained outside the cluster (see [release environment](../release-environment/PROPOSAL.md)). Unconsumed-today is not a reason to retire a platform; evaluate every retirement against that intent first.
 
+**Owner direction (2026-12-10).** The infrastructure stays a toolkit used in subsets: RabbitMQ and Redis are kept for later consumers. Release is Kubernetes on any conforming cluster (hosted, such as EKS, or local Kind); development is Compose. The custom infrastructure commands (`pnpm offscreen`, `infra:status`, monitor, verify) keep no operator-experience standard of their own: during convergence they shrink to thin scripts over native tools (Helm, kubectl, Docker Compose) or are removed, decided by the coordinator against what the release environment needs.
+
 **Sequencing constraint:** after foundation construction lands; INFRA scope C changes `artifacts.mjs`/`artifact-history.mjs` inside this machinery and must not be blocked or widened by this candidate.
 
 ## Release observability evidence (2026-12-09)

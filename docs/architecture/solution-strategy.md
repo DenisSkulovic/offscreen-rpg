@@ -73,4 +73,4 @@ Model output is a proposal. What becomes part of a story, what is spent and who 
 | Redis publish and subscribe for progress hints | API, Worker, story-play | Not yet recorded |
 | S3-compatible object storage for large immutable bytes | temporal-payloads, API, Worker | Not yet recorded |
 | OpenTelemetry for logs, traces and metrics | observability, every application | Not yet recorded |
-| Kubernetes (Kind locally) with CloudNativePG, the Gateway API and Helm for release | Release | Not yet recorded |
+| Kubernetes on any conforming cluster (Kind locally) with CloudNativePG, the Gateway API and Helm for release | Release | Not yet recorded |

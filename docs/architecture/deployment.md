@@ -2,7 +2,7 @@
 
 **View:** deployment. **Concern:** what runs where? Commands are in the [development guide](../guides/development.md) and the [release runbook](../runbooks/deployment-testing.md); the infrastructure source is mapped in [infrastructure](../../infra/README.md).
 
-There are two environments. Development runs the applications on the host beside Docker Compose. Release runs the built images on Kubernetes: today a Kind cluster on a workstation; the same chart is meant for any conforming cluster.
+There are two environments. Development runs the applications on the host beside Docker Compose. Release runs the built images on Kubernetes. The chart and installers target any conforming cluster, hosted or local; today the release environment is a one-node Kind cluster on a workstation.
 
 ## Development
 
@@ -74,4 +74,4 @@ flowchart LR
 
 The release environment runs Web, API, migrations and PostgreSQL only. It has no Worker, Temporal, object storage, Redis or telemetry yet, so story writing cannot run in it ([risks and debt](risks-and-debt.md)).
 
-The infrastructure source also holds installers for Temporal (the upstream Helm chart on CloudNativePG), Redis, RabbitMQ, object storage and an observability stack, written for an earlier, separate Kind cluster (`infra/platform/`, mapped in [infrastructure](../../infra/README.md)). They are not part of the release composition above, and no application uses RabbitMQ.
+The infrastructure toolkit in `infra/platform/` (mapped in [infrastructure](../../infra/README.md)) also holds installers for Temporal (the upstream Helm chart on CloudNativePG), Redis, RabbitMQ, object storage and an observability stack. They target a separate local cluster today and are not part of the release composition above; bringing them into one release composition is the [release environment](../../work/backlog/release-environment/PROPOSAL.md) backlog item. No application uses RabbitMQ yet; it is kept in the toolkit for a later consumer.
