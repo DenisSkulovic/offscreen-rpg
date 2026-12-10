@@ -1,6 +1,6 @@
 # STO-SIMP-02 | Architecture-first Storyteller simplification
 
-**State: Done at source scope (2026-12-10).** Review of `1b1637817` REVISE (A5 only; A1–A4 accepted); focused confirmation ACCEPT of `4af6ecc12` ([review](REVIEW.md)); squash-joined to `main` at `PENDING-SHA`. Not operationally qualified or deployed.
+**State: Done at source scope (2026-12-10).** Review of `1b1637817` REVISE (A5 only; A1–A4 accepted); focused confirmation ACCEPT of `4af6ecc12` ([review](REVIEW.md)); squash-joined to `main` at `265d9583c`. Not operationally qualified or deployed.
 **Kind:** implementation, compact direct route, plus a bounded evidence specimen (Part B).
 **Approval and owner:** ChatGPT direction of 2026-12-09 ("Storyteller | Architecture-first simplification"). The owner reopened Storyteller's architectural necessity assessment: the earlier renewal improved correctness and completeness but did not challenge retained machinery enough. The completed Changes and their guarantees stay; machinery that the requirements do not need goes.
 **Integration:** `main`, standalone squash, from `2516cd02c`, merged with `main` `d45111547`, `5719cd85b` and `dfad7142a` (no Storyteller, database or migration files changed by any merge). Branch `change/sto-simp-02-architecture`; worktree retired at the join.
