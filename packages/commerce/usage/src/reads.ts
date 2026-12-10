@@ -7,12 +7,19 @@ import {
   usageOperation,
   usageSettlement,
 } from './db/tables.js';
-import type { Mode } from './inputs.js';
-import { heldOf, limitUsage, type LimitUsage } from './totals.js';
+import { mode as modeInput, userInput, type Mode } from './inputs.js';
+import {
+  heldOf,
+  limitUsage,
+  today,
+  PLATFORM_TIME_ZONE,
+  type LimitUsage,
+} from './totals.js';
+import { denied, type Refusal } from './transaction.js';
 import { moneyOf } from './operations.js';
 import { canonicalDecimal, parseDecimal } from './money.js';
 
-/* Read-only views (USG-35, USG-36). They take no lock and write nothing. */
+/* Read-only views (USG-35, USG-36, USG-51). They take no lock and write nothing. */
 
 export interface AttemptView {
   readonly attemptId: string;
@@ -72,7 +79,12 @@ async function attemptsOf(
     .select({ attemptId: usageFlag.attemptId, kind: usageFlag.kind })
     .from(usageFlag)
     .innerJoin(usageAttempt, eq(usageAttempt.id, usageFlag.attemptId))
-    .where(and(eq(usageAttempt.operationId, operationId), sql`${usageFlag.resolvedAt} is null`));
+    .where(
+      and(
+        eq(usageAttempt.operationId, operationId),
+        sql`${usageFlag.resolvedAt} is null`,
+      ),
+    );
   const settlements = await db
     .selectDistinctOn([usageSettlement.attemptId], {
       attemptId: usageSettlement.attemptId,
@@ -87,7 +99,11 @@ async function attemptsOf(
         ne(usageSettlement.kind, 'unknown'),
       ),
     )
-    .orderBy(usageSettlement.attemptId, usageSettlement.recordedAt, usageSettlement.id);
+    .orderBy(
+      usageSettlement.attemptId,
+      usageSettlement.recordedAt,
+      usageSettlement.id,
+    );
   return attempts.map((a) => ({
     attemptId: a.id,
     attemptKey: a.attemptKey,
@@ -124,7 +140,9 @@ export async function readOperation(
   const attempts = await attemptsOf(db, op.id);
   // A sum always returns one row; over no attempts it is zero.
   const [usd] = await db
-    .select({ total: sql<string>`coalesce(sum(${usageAttempt.costUsd}), 0)::text` })
+    .select({
+      total: sql<string>`coalesce(sum(${usageAttempt.costUsd}), 0)::text`,
+    })
     .from(usageAttempt)
     .where(eq(usageAttempt.operationId, op.id));
   const money = moneyOf(op);
@@ -219,5 +237,47 @@ async function accountUsage(
     settledBySource: Object.fromEntries(
       bySource.map((row) => [row.source, BigInt(row.settled)]),
     ),
+  };
+}
+
+export interface OperationCount {
+  readonly status: 'counted';
+  readonly count: number;
+  /** When the current `day` window ends (USG-5). */
+  readonly dayEndsAt: string;
+}
+
+/**
+ * USG-51: the user's operations in `mode` opened today, not counting failed ones. Runs on
+ * the caller's executor so a caller inside `financeTransaction` counts what it then opens.
+ */
+export async function countOperations(
+  db: Executor,
+  input: { readonly userId: string; readonly mode: Mode },
+): Promise<OperationCount | Refusal> {
+  if (
+    !userInput.safeParse(input.userId).success ||
+    !modeInput.safeParse(input.mode).success
+  ) {
+    return denied('invalid_input');
+  }
+  const { rows } = await db.execute<{
+    count: number;
+    day_ends_at: Date | string;
+  }>(sql`
+    select
+      (select count(*)::int from ${usageOperation} o
+        join ${usageAccount} a on a.id = o.account_id
+        where a.user_id = ${input.userId} and o.mode = ${input.mode}
+          and o.opened_day = ${today} and o.outcome is distinct from 'failed') as count,
+      ((${today} + 1)::timestamp at time zone ${PLATFORM_TIME_ZONE}) as day_ends_at`);
+  const [row] = rows;
+  if (row === undefined) {
+    throw new Error('the operation count returned no row');
+  }
+  return {
+    status: 'counted',
+    count: row.count,
+    dayEndsAt: new Date(row.day_ends_at).toISOString(),
   };
 }

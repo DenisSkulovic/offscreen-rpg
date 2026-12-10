@@ -77,6 +77,7 @@ Usage is the one authority over money spent on external providers. It answers "m
 
 - **USG-35** `readOperation` returns one operation, found by id or by task key, with its attempts, their costs, measurements, flags and who booked each cost (the runtime or the operator), and its totals: the exact settled USD, and settled, reserved for attempts, unreserved and held micro-USD. It writes nothing.
 - **USG-36** `readAccountUsage(userId, mode)` returns, as of one moment, the account, each of its limits in that mode with its version and what it counts, settled, held and remaining, the platform's limits in that mode the same way, and the account's settled cost by source. A user without an account gets `account_missing`, never zeros.
+- **USG-51** `countOperations(userId, mode)` returns how many of the user's account's operations in that mode were opened in the current day (USG-5), not counting those closed as failed, and when that day ends. A user without an account has none. It writes nothing. Consumer: [Entitlements](../entitlements/CONTRACT.md) for the daily step limit.
 
 ## Owned data
 

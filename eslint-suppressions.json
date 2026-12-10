@@ -145,20 +145,6 @@
       "count": 1
     }
   },
-  "packages/commerce/entitlements/src/eligibility.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 3
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/commerce/usage/src/money.ts": {
     "complexity": {
       "count": 1

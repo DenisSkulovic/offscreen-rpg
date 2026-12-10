@@ -51,7 +51,7 @@ Every package lives at `packages/<family>/<leaf>/` with a unique `@offscreen/<na
 | `domain` | Product capabilities: stories, story play, the Storyteller's profiles, prepared content, administration |
 | `platform` | Product-agnostic capabilities with their own state: authentication, document collections |
 | `ai` | Agent execution and guarded model inference |
-| `commerce` | Spending custody and entitlements |
+| `commerce` | Spending custody and account features |
 | `foundation` | Technical building blocks with no product meaning: database, cache, object storage, observability, text versioning, Temporal payloads, shared configuration |
 | `web` | Browser-side feature packages, the design system and the HTTP transport. Six of them have no README yet ([risks and debt](risks-and-debt.md)). |
 
@@ -100,7 +100,7 @@ Arrows point from a package to the packages it depends on. Dependencies on `foun
 | [agents](../../packages/ai/agents/README.md) | AI package | Mastra | Generic bounded agent execution: turns, tools, budgets. Knows nothing of stories. |
 | [models](../../packages/ai/models/README.md) | AI package | AI SDK, OpenRouter provider | Guarded model inference through OpenRouter. |
 | [usage](../../packages/commerce/usage/README.md) | Commerce package | TypeScript, Drizzle | The sole authority over provider expense: envelopes, reservations, one-use send permits, settlement, holds and recovery. Depends on db. |
-| [entitlements](../../packages/commerce/entitlements/README.md) | Commerce package | TypeScript | Entitlement decisions. Has no consumer yet. |
+| [entitlements](../../packages/commerce/entitlements/README.md) | Commerce package | TypeScript | Which features an account holds and within what daily limit. No runtime consumer yet. |
 | [db](../../packages/foundation/db/README.md) | Foundation package | node-postgres, Drizzle | The connection pool, the Drizzle client and the migration runner. Declares no domain tables. |
 | [text-versioning](../../packages/foundation/text-versioning/README.md) | Foundation package | TypeScript, zstd | Storage-free codec for versioned text: full and delta encoding. |
 | [object-storage](../../packages/foundation/object-storage/README.md) | Foundation package | AWS SDK S3 client | Byte transport to a private bucket: bounded reads, write-once puts. |

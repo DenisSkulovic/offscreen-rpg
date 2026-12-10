@@ -28,6 +28,7 @@ What Storyhand must do, for whom and why. Each document answers one question; re
 | [Settings](experience/settings.md) | Experience specification | What can a participant set for themselves? |
 | [Privacy and data](policies/privacy-and-data.md) | Product policy | Who may see a story, and what is promised about personal data? |
 | [Charges and spending](policies/charges-and-spending.md) | Product policy | What costs money, and what is promised about charges? |
+| [Access and entitlements](policies/access-and-entitlements.md) | Product policy | Which features does an account hold, and who decides? |
 | [Content safety](policies/content-safety.md) | Product policy | What content limits apply? |
 | [Accessibility](policies/accessibility.md) | Product policy | What accessibility does the product owe? |
 | [Responsiveness](policies/responsiveness.md) | Product policy | What is promised about waiting? |

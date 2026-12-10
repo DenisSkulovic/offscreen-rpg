@@ -15,6 +15,8 @@ import * as admin from '../src/registry/admin.js';
 import * as adminSource from '@offscreen/admin/db';
 import * as usage from '../src/registry/usage.js';
 import * as usageSource from '@offscreen/usage/db';
+import * as entitlements from '../src/registry/entitlements.js';
+import * as entitlementsSource from '@offscreen/entitlements/db';
 import * as storyteller from '../src/registry/storyteller.js';
 import * as storytellerSource from '@offscreen/storyteller/db';
 import * as collections from '../src/registry/collections.js';
@@ -259,6 +261,7 @@ const partitions = [
   auth,
   admin,
   usage,
+  entitlements,
   storyteller,
   collections,
   stories,
@@ -291,6 +294,7 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
           withoutUser,
           admin,
           usage,
+          entitlements,
           storyteller,
           collections,
           stories,
@@ -308,6 +312,7 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
           withoutUser,
           admin,
           usage,
+          entitlements,
           storyteller,
           collections,
           stories,
@@ -385,6 +390,30 @@ test('usage registry partition exposes exactly the seven finance tables by objec
     return `${cfg.schema ?? 'public'}.${cfg.name}`;
   });
   assert.deepEqual([...qualified].sort(), [...USAGE_TERMINAL_TABLES].sort());
+});
+
+test('entitlements registry partition exposes exactly the feature and change tables by object identity', () => {
+  const partitionTables = collectTables(entitlements);
+  assert.deepEqual([...partitionTables.keys()].sort(), [
+    'entitlementChange',
+    'entitlementFeature',
+  ]);
+  assert.equal(
+    entitlements.entitlementFeature,
+    entitlementsSource.entitlementFeature,
+  );
+  assert.equal(
+    entitlements.entitlementChange,
+    entitlementsSource.entitlementChange,
+  );
+  assert.equal(
+    registry.entitlementFeature,
+    entitlementsSource.entitlementFeature,
+  );
+  assert.equal(
+    registry.entitlementChange,
+    entitlementsSource.entitlementChange,
+  );
 });
 
 test('storyteller registry partition exposes exactly the eight profile and skill tables by object identity', () => {

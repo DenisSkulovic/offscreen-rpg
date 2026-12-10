@@ -443,6 +443,15 @@ importers:
 
   packages/commerce/entitlements:
     dependencies:
+      '@offscreen/db':
+        specifier: workspace:*
+        version: link:../../foundation/db
+      '@offscreen/usage':
+        specifier: workspace:*
+        version: link:../usage
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 0.45.2(patch_hash=134537ae9a6426bdc08ab3d85494aacdf49456215ae06f29337524ef2cb7626e)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
       zod:
         specifier: 4.6.5
         version: 4.6.5
@@ -453,6 +462,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      pg:
+        specifier: 8.23.0
+        version: 8.23.0
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
@@ -1573,6 +1588,9 @@ importers:
       '@offscreen/document-collections':
         specifier: workspace:*
         version: link:../../packages/platform/document-collections
+      '@offscreen/entitlements':
+        specifier: workspace:*
+        version: link:../../packages/commerce/entitlements
       '@offscreen/stories':
         specifier: workspace:*
         version: link:../../packages/domain/stories
@@ -5039,9 +5057,6 @@ packages:
 
   '@types/node@20.19.43':
     resolution: {integrity: sha512-6oYBAi5ikg4Pl+kGsoYtawUMBT2zZMCvPNF7pVLnHZfd1zf38DRiWn/gT01RYCdUqkv7Fhr+C9ot4/tb+2sVvA==}
-
-  '@types/node@22.20.3':
-    resolution: {integrity: sha512-DZmzkmwHzXrLPAXPyKNDzlIwMMUZCVacoD25ywdy5YTKGbOx/2ld+Q38Im2zJ0vBuZP5Prd3VZutKZyXwkOS8A==}
 
   '@types/node@24.19.4':
     resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
@@ -11788,10 +11803,6 @@ snapshots:
     dependencies:
       undici-types: 6.21.0
 
-  '@types/node@22.20.3':
-    dependencies:
-      undici-types: 6.21.0
-
   '@types/node@24.19.4':
     dependencies:
       undici-types: 7.24.6
@@ -15276,7 +15287,7 @@ snapshots:
     dependencies:
       '@types/debug': 4.1.13
       '@types/is-empty': 1.2.3
-      '@types/node': 22.20.3
+      '@types/node': 24.19.4
       '@types/unist': 3.0.3
       debug: 4.4.3(supports-color@9.4.0)
       extend: 3.0.2

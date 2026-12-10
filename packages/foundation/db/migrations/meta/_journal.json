@@ -141,6 +141,13 @@
       "when": 1796918108017,
       "tag": "0019_usage_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796926282507,
+      "tag": "0020_entitlement_features",
+      "breakpoints": true
     }
   ]
 }

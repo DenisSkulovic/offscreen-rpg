@@ -15,6 +15,7 @@ import {
   type OpenInput,
 } from '../../src/composition/index.js';
 import { acknowledgeFlag } from '../../src/account-administration.js';
+import { countOperations } from '../../src/index.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 import {
   authorized,
@@ -34,7 +35,10 @@ after(async () => {
   await t.close();
 });
 
-const opening = (accountId: string, overrides: Partial<OpenInput> = {}): OpenInput => ({
+const opening = (
+  accountId: string,
+  overrides: Partial<OpenInput> = {},
+): OpenInput => ({
   taskKey: `task/${randomUUID()}`,
   mode: 'scripted',
   accountId,
@@ -57,12 +61,15 @@ const held = async (accountId: string) =>
 
 test('USG-9 opening holds the whole cap against the account and the platform at once', async () => {
   const { accountId } = await fundedAccount(t);
-  const platformBefore = (
-    await t.admin.query(
-      "select held_microusd as held from usage_total where mode = 'scripted' and account_id is null and day is null",
-    )
-  ).rows[0]?.held ?? '0';
-  const opened = await run(t.db, (tx, fin) => openOperation(tx, fin, opening(accountId, { capMicrousd: 700n })));
+  const platformBefore =
+    (
+      await t.admin.query(
+        "select held_microusd as held from usage_total where mode = 'scripted' and account_id is null and day is null",
+      )
+    ).rows[0]?.held ?? '0';
+  const opened = await run(t.db, (tx, fin) =>
+    openOperation(tx, fin, opening(accountId, { capMicrousd: 700n })),
+  );
   assert.equal(opened.status, 'opened');
   assert.equal(await held(accountId), '700');
   const platformAfter = (
@@ -71,7 +78,9 @@ test('USG-9 opening holds the whole cap against the account and the platform at 
     )
   ).rows[0].held;
   assert.equal(BigInt(platformAfter) - BigInt(platformBefore), 700n);
-  const view = await readOperation(t.db, { operationId: (opened as { operationId: string }).operationId });
+  const view = await readOperation(t.db, {
+    operationId: (opened as { operationId: string }).operationId,
+  });
   assert.equal(view?.purpose, 'opening');
   assert.equal(view?.storyId, 'story-1');
   assert.equal(view?.actorId, 'actor');
@@ -82,7 +91,10 @@ test('USG-11 the same task key returns the operation, or conflict when an input 
   const input = opening(accountId);
   const first = await run(t.db, (tx, fin) => openOperation(tx, fin, input));
   const again = await run(t.db, (tx, fin) =>
-    openOperation(tx, fin, { ...input, deadline: new Date(input.deadline).toISOString() }),
+    openOperation(tx, fin, {
+      ...input,
+      deadline: new Date(input.deadline).toISOString(),
+    }),
   );
   assert.deepEqual(again, { ...first, status: 'existing' });
   for (const change of [
@@ -93,7 +105,9 @@ test('USG-11 the same task key returns the operation, or conflict when an input 
     { deadline: new Date(Date.now() + 172_800_000).toISOString() },
   ]) {
     assert.deepEqual(
-      await run(t.db, (tx, fin) => openOperation(tx, fin, { ...input, ...change })),
+      await run(t.db, (tx, fin) =>
+        openOperation(tx, fin, { ...input, ...change }),
+      ),
       { status: 'conflict' },
       show(change),
     );
@@ -103,40 +117,70 @@ test('USG-11 the same task key returns the operation, or conflict when an input 
 
 test('USG-14 an operation binds to one execution, once', async () => {
   const { accountId } = await fundedAccount(t);
-  const opened = await run(t.db, (tx, fin) => openOperation(tx, fin, opening(accountId)));
+  const opened = await run(t.db, (tx, fin) =>
+    openOperation(tx, fin, opening(accountId)),
+  );
   const { operationId } = opened as { operationId: string };
-  const bind = (execution: string) => run(t.db, (tx, fin) => bindExecution(tx, fin, { operationId, execution }));
+  const bind = (execution: string) =>
+    run(t.db, (tx, fin) => bindExecution(tx, fin, { operationId, execution }));
   assert.deepEqual(await bind('exec-1'), { status: 'bound' });
   assert.deepEqual(await bind('exec-1'), { status: 'bound' });
   assert.deepEqual(await bind('exec-2'), { status: 'conflict' });
-  assert.equal((await readOperation(t.db, { operationId }))?.execution, 'exec-1');
+  assert.equal(
+    (await readOperation(t.db, { operationId }))?.execution,
+    'exec-1',
+  );
 });
 
 test('USG-15 calls naming another execution, or coming before any binding, are refused', async () => {
   const { accountId } = await fundedAccount(t);
-  const opened = await run(t.db, (tx, fin) => openOperation(tx, fin, opening(accountId)));
+  const opened = await run(t.db, (tx, fin) =>
+    openOperation(tx, fin, opening(accountId)),
+  );
   const { operationId } = opened as { operationId: string };
   const reserve = (execution: string) =>
     run(t.db, (tx, fin) =>
       reserveAttempt(tx, fin, {
-        operationId, execution, attemptKey: 'k', source: 'llm', provider: 'p', item: 'i', amountMicrousd: 1n,
+        operationId,
+        execution,
+        attemptKey: 'k',
+        source: 'llm',
+        provider: 'p',
+        item: 'i',
+        amountMicrousd: 1n,
       }),
     );
   const mismatch = { status: 'denied', reason: 'execution_mismatch' };
   assert.deepEqual(await reserve('exec-1'), mismatch, 'before binding');
-  await run(t.db, (tx, fin) => bindExecution(tx, fin, { operationId, execution: 'exec-1' }));
+  await run(t.db, (tx, fin) =>
+    bindExecution(tx, fin, { operationId, execution: 'exec-1' }),
+  );
   assert.deepEqual(await reserve('exec-2'), mismatch);
   const attemptId = await reserved(t.db, operationId, 10n);
   assert.deepEqual(
-    await run(t.db, (tx, fin) => releaseAttempt(tx, fin, { attemptId, execution: 'exec-2' })),
+    await run(t.db, (tx, fin) =>
+      releaseAttempt(tx, fin, { attemptId, execution: 'exec-2' }),
+    ),
     mismatch,
   );
   assert.deepEqual(
-    await run(t.db, (tx, fin) => closeOperation(tx, fin, { operationId, execution: 'exec-2', outcome: 'failed' })),
+    await run(t.db, (tx, fin) =>
+      closeOperation(tx, fin, {
+        operationId,
+        execution: 'exec-2',
+        outcome: 'failed',
+      }),
+    ),
     mismatch,
   );
   assert.deepEqual(
-    await run(t.db, (tx, fin) => closeOperation(tx, fin, { operationId, execution: null, outcome: 'failed' })),
+    await run(t.db, (tx, fin) =>
+      closeOperation(tx, fin, {
+        operationId,
+        execution: null,
+        outcome: 'failed',
+      }),
+    ),
     mismatch,
   );
   const view = await readOperation(t.db, { operationId });
@@ -146,14 +190,28 @@ test('USG-15 calls naming another execution, or coming before any binding, are r
 
 test('USG-15 an operation that was never bound closes without an execution', async () => {
   const { accountId } = await fundedAccount(t);
-  const opened = await run(t.db, (tx, fin) => openOperation(tx, fin, opening(accountId)));
+  const opened = await run(t.db, (tx, fin) =>
+    openOperation(tx, fin, opening(accountId)),
+  );
   const { operationId } = opened as { operationId: string };
   assert.deepEqual(
-    await run(t.db, (tx, fin) => closeOperation(tx, fin, { operationId, execution: 'exec-1', outcome: 'failed' })),
+    await run(t.db, (tx, fin) =>
+      closeOperation(tx, fin, {
+        operationId,
+        execution: 'exec-1',
+        outcome: 'failed',
+      }),
+    ),
     { status: 'denied', reason: 'execution_mismatch' },
   );
   assert.deepEqual(
-    await run(t.db, (tx, fin) => closeOperation(tx, fin, { operationId, execution: null, outcome: 'failed' })),
+    await run(t.db, (tx, fin) =>
+      closeOperation(tx, fin, {
+        operationId,
+        execution: null,
+        outcome: 'failed',
+      }),
+    ),
     { status: 'closed' },
   );
   assert.equal(await held(accountId), '0');
@@ -161,18 +219,26 @@ test('USG-15 an operation that was never bound closes without an execution', asy
 
 test('USG-33 closing releases reserved attempts and the remainder; authorized ones stay held', async () => {
   const { accountId } = await fundedAccount(t);
-  const operationId = await openBound(t.db, accountId, { cap: 1_000n, maxAttempts: 3 });
+  const operationId = await openBound(t.db, accountId, {
+    cap: 1_000n,
+    maxAttempts: 3,
+  });
   const sent = await authorized(t.db, operationId, 300n);
   const unsent = await reserved(t.db, operationId, 200n);
   const close = (outcome: 'delivered' | 'failed') =>
-    run(t.db, (tx, fin) => closeOperation(tx, fin, { operationId, execution: 'exec-1', outcome }));
+    run(t.db, (tx, fin) =>
+      closeOperation(tx, fin, { operationId, execution: 'exec-1', outcome }),
+    );
   assert.deepEqual(await close('delivered'), { status: 'closed' });
   assert.deepEqual(await close('delivered'), { status: 'closed' });
   assert.deepEqual(await close('failed'), { status: 'conflict' });
   const view = await readOperation(t.db, { operationId });
   assert.deepEqual(
     view?.attempts.map((a) => [a.attemptId, a.state]),
-    [[sent, 'authorized'], [unsent, 'released']],
+    [
+      [sent, 'authorized'],
+      [unsent, 'released'],
+    ],
   );
   assert.equal(view?.heldMicrousd, 300n);
   assert.equal(view?.unreservedMicrousd, 0n);
@@ -182,7 +248,10 @@ test('USG-33 closing releases reserved attempts and the remainder; authorized on
 
 test('USG-34 clearance names every reason until the operation is closed and settled with no open flag', async () => {
   const { accountId } = await fundedAccount(t);
-  const operationId = await openBound(t.db, accountId, { cap: 1_000n, maxAttempts: 3 });
+  const operationId = await openBound(t.db, accountId, {
+    cap: 1_000n,
+    maxAttempts: 3,
+  });
   const sent = await authorized(t.db, operationId, 100n);
   await reserved(t.db, operationId, 100n);
   const cleared = () => clearance(t.db, operationId);
@@ -190,53 +259,97 @@ test('USG-34 clearance names every reason until the operation is closed and sett
     status: 'blocked',
     reasons: ['operation_open', 'attempt_reserved', 'attempt_authorized'],
   });
-  await run(t.db, (tx, fin) => closeOperation(tx, fin, { operationId, execution: 'exec-1', outcome: 'delivered' }));
-  assert.deepEqual(await cleared(), { status: 'blocked', reasons: ['attempt_authorized'] });
+  await run(t.db, (tx, fin) =>
+    closeOperation(tx, fin, {
+      operationId,
+      execution: 'exec-1',
+      outcome: 'delivered',
+    }),
+  );
+  assert.deepEqual(await cleared(), {
+    status: 'blocked',
+    reasons: ['attempt_authorized'],
+  });
   await run(t.db, (tx, fin) =>
     settleAttempt(tx, fin, {
       attemptId: sent,
-      outcome: { kind: 'charged', costUsd: '0.0002', effectId: `e-${randomUUID()}` },
+      outcome: {
+        kind: 'charged',
+        costUsd: '0.0002',
+        effectId: `e-${randomUUID()}`,
+      },
     }),
   );
-  assert.deepEqual(await cleared(), { status: 'blocked', reasons: ['flag_unresolved'] }, 'overrun');
+  assert.deepEqual(
+    await cleared(),
+    { status: 'blocked', reasons: ['flag_unresolved'] },
+    'overrun',
+  );
   await run(t.db, (tx, fin) =>
-    acknowledgeFlag(tx, fin, { attemptId: sent, flag: 'overrun', operatorId: 'op', reason: 'checked' }),
+    acknowledgeFlag(tx, fin, {
+      attemptId: sent,
+      flag: 'overrun',
+      operatorId: 'op',
+      reason: 'checked',
+    }),
   );
   assert.deepEqual(await cleared(), { status: 'clear' });
-  assert.deepEqual(await clearance(t.db, randomUUID()), { status: 'blocked', reasons: ['operation_missing'] });
+  assert.deepEqual(await clearance(t.db, randomUUID()), {
+    status: 'blocked',
+    reasons: ['operation_missing'],
+  });
 });
 
 test('USG-42 while open, settled plus held equals the cap', async () => {
   const { accountId } = await fundedAccount(t);
-  const operationId = await openBound(t.db, accountId, { cap: 1_000n, maxAttempts: 3 });
+  const operationId = await openBound(t.db, accountId, {
+    cap: 1_000n,
+    maxAttempts: 3,
+  });
   const a = await authorized(t.db, operationId, 400n);
   await reserved(t.db, operationId, 300n);
   await run(t.db, (tx, fin) =>
     settleAttempt(tx, fin, {
       attemptId: a,
-      outcome: { kind: 'charged', costUsd: '0.0001234', effectId: `e-${randomUUID()}` },
+      outcome: {
+        kind: 'charged',
+        costUsd: '0.0001234',
+        effectId: `e-${randomUUID()}`,
+      },
     }),
   );
   const view = (await readOperation(t.db, { operationId }))!;
   assert.equal(view.settledMicrousd, 124n);
   assert.equal(view.settledMicrousd + view.heldMicrousd, 1_000n);
-  assert.equal(view.reservedMicrousd + view.unreservedMicrousd, view.heldMicrousd);
+  assert.equal(
+    view.reservedMicrousd + view.unreservedMicrousd,
+    view.heldMicrousd,
+  );
 });
 
 test('USG-43 concurrent openings never exceed a limit', async () => {
   const { accountId } = await fundedAccount(t, { account: 1_000n });
   const results = await Promise.all(
     Array.from({ length: 10 }, () =>
-      financeTransaction(t.db, (tx, fin) => openOperation(tx, fin, opening(accountId, { capMicrousd: 300n }))),
+      financeTransaction(t.db, (tx, fin) =>
+        openOperation(tx, fin, opening(accountId, { capMicrousd: 300n })),
+      ),
     ),
   );
-  const opened = results.filter((r) => r.status === 'committed' && r.value.status === 'opened');
+  const opened = results.filter(
+    (r) => r.status === 'committed' && r.value.status === 'opened',
+  );
   assert.equal(opened.length, 3, show(results));
   assert.equal(await held(accountId), '900');
 });
 
 test('USG-44 USG-48 a caller waiting longer than the lock wait is refused with busy', async () => {
-  const blocker = new Client({ connectionString: process.env.USAGE_TEST_ADMIN_URL!.replace(/\/[^/]*$/, `/${t.admin.database}`) });
+  const blocker = new Client({
+    connectionString: process.env.USAGE_TEST_ADMIN_URL!.replace(
+      /\/[^/]*$/,
+      `/${t.admin.database}`,
+    ),
+  });
   await blocker.connect();
   try {
     await blocker.query('begin');
@@ -249,7 +362,10 @@ test('USG-44 USG-48 a caller waiting longer than the lock wait is refused with b
     await blocker.query('rollback');
     await blocker.end();
   }
-  assert.deepEqual(await financeTransaction(t.db, async () => 'ran'), { status: 'committed', value: 'ran' });
+  assert.deepEqual(await financeTransaction(t.db, async () => 'ran'), {
+    status: 'committed',
+    value: 'ran',
+  });
 });
 
 test('USG-46 inputs outside their bounds are refused with invalid_input and write nothing', async () => {
@@ -264,7 +380,9 @@ test('USG-46 inputs outside their bounds are refused with invalid_input and writ
     { purpose: 'x'.repeat(257) },
   ]) {
     assert.deepEqual(
-      await run(t.db, (tx, fin) => openOperation(tx, fin, opening(accountId, bad))),
+      await run(t.db, (tx, fin) =>
+        openOperation(tx, fin, opening(accountId, bad)),
+      ),
       { status: 'denied', reason: 'invalid_input' },
       show(bad),
     );
@@ -274,9 +392,65 @@ test('USG-46 inputs outside their bounds are refused with invalid_input and writ
   assert.deepEqual(
     await run(t.db, (tx, fin) =>
       reserveAttempt(tx, fin, {
-        operationId, execution: 'exec-1', attemptKey: 'k', source: 's'.repeat(257), provider: 'p', item: 'i', amountMicrousd: 1n,
+        operationId,
+        execution: 'exec-1',
+        attemptKey: 'k',
+        source: 's'.repeat(257),
+        provider: 'p',
+        item: 'i',
+        amountMicrousd: 1n,
       }),
     ),
     { status: 'denied', reason: 'invalid_input' },
   );
+});
+
+test("USG-51 countOperations counts the account's operations of the mode opened today, not failed ones", async () => {
+  const { userId, accountId } = await fundedAccount(t);
+  const open = async () => {
+    const opened = await run(t.db, (tx, fin) =>
+      openOperation(tx, fin, opening(accountId)),
+    );
+    return (opened as { operationId: string }).operationId;
+  };
+  const close = (operationId: string, outcome: 'delivered' | 'failed') =>
+    run(t.db, (tx, fin) =>
+      closeOperation(tx, fin, { operationId, execution: null, outcome }),
+    );
+  await open();
+  await close(await open(), 'delivered');
+  await close(await open(), 'failed');
+  const yesterday = await open();
+  await t.admin.query(
+    'update usage_operation set opened_day = opened_day - 1 where id = $1',
+    [yesterday],
+  );
+  await openBound(t.db, (await fundedAccount(t)).accountId);
+
+  const count = (user: string, mode: 'scripted' | 'live') =>
+    t.db.transaction((tx) => countOperations(tx, { userId: user, mode }));
+  const { rows } = await t.admin.query<{ ends: Date }>(
+    `select (((now() at time zone 'Europe/Vilnius')::date + 1)::timestamp
+       at time zone 'Europe/Vilnius') as ends`,
+  );
+  const dayEndsAt = rows[0]!.ends.toISOString();
+  assert.deepEqual(await count(userId, 'scripted'), {
+    status: 'counted',
+    count: 2,
+    dayEndsAt,
+  });
+  assert.deepEqual(await count(userId, 'live'), {
+    status: 'counted',
+    count: 0,
+    dayEndsAt,
+  });
+  assert.deepEqual(await count('user-without-account', 'scripted'), {
+    status: 'counted',
+    count: 0,
+    dayEndsAt,
+  });
+  assert.deepEqual(await count('', 'scripted'), {
+    status: 'denied',
+    reason: 'invalid_input',
+  });
 });

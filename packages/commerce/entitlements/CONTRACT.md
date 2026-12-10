@@ -1,187 +1,61 @@
 # Entitlements requirements
 
-The component requirements of `@offscreen/entitlements`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). The boundary with authorization is owned by [identity and access](../../../docs/system/identity-and-access.md#authorization). The allowance belongs to the account.
-
-Marker conventions:
-
-- `(not built)` marks a statement that is required but not realized.
-- Values labelled **policy** are selected choices, not permanent product requirements.
-
-Money is not stated here: Usage's [requirement set](../usage/REQUIREMENTS.md) owns it. What is built and proven, and what is not, is recorded in the [README](README.md).
+Component requirements of `@offscreen/entitlements`, ID prefix `ENT`. **Owns:** the feature catalog, which features each account holds and within what daily limit, the operators' changes to them, and the checks consumers make before a step. **Does not own:** who may read or act on a story (the owning domain, [resource authorization](../../../docs/system/identity-and-access.md#authorization)), money, spending limits and the operations it counts ([Usage](../usage/REQUIREMENTS.md)), which operators may change an account ([Admin](../../domain/admin/README.md)), or signing in ([AuthN](../../platform/authn/README.md)). The source map, development notes and known gaps are in the [README](README.md).
 
 ## Purpose
 
-Entitlements answers whether a beneficiary's account is permitted to use a capability, and interprets restrictive policy into a narrowed, attributable permission. That policy comes from the platform, the account, the account's grant and, when applicable, the story being acted on.
-
-Consumer: the future trusted composer of independently persisted account-grant eligibility, if production entitlement integration is selected. No composer evaluates it today.
+Entitlements answers "does this account hold this feature now, and is it within its limit?" for the product policy [access and entitlements](../../../docs/product/policies/access-and-entitlements.md). An account is identified by its user. Consumers: Story Play, which checks before each paid step, and Admin, which shows and changes an account's features for an operator.
 
 ## Required behavior
 
-**Account eligibility.**
+**The catalog.** Constrained by [features](../../../docs/product/policies/access-and-entitlements.md#features).
 
-A trusted composer supplies the following inputs:
+- **ENT-1** The catalog holds `live_writing`, a boolean feature no account holds by default, and `daily_steps`, a feature metered by the day that every account holds by default with the default limit. Any call naming a feature outside the catalog refuses with `invalid_input` and changes nothing.
 
-- the exact account and beneficiary;
-- the capability and the route with its version;
-- the purpose and the resource: either a real story or explicitly no story;
-- the complete current versioned platform and account authority;
-- the story's restrictions when the resource is a story;
-- the approved account-level grant;
-- an explicit decision time.
+**Checking.** Constrained by [participants](../../../docs/product/policies/access-and-entitlements.md#participants).
 
-The evaluation behaves as follows:
+- **ENT-2** `checkFeature(userId, feature)` returns `held` when the user's last change to the feature granted it, or when it was never changed and the feature is held by default. Otherwise it returns `denied` with `feature_not_held`. It writes nothing.
+- **ENT-3** `checkQuota(userId, feature)` for a metered feature returns `within`, with the limit and the count, when the feature is held and the count is below the limit. When the count has reached the limit it returns `denied` with `quota_exhausted`, the limit, the count and the time the day ends. When the feature is not held it returns `denied` with `feature_not_held`. A boolean feature refuses with `invalid_input`. It writes nothing.
+- **ENT-4** The `daily_steps` count is the number of the user's `live` Usage operations opened in the current Usage day, not counting those closed as failed ([USG-51](../usage/REQUIREMENTS.md#required-behavior)). Its limit is the one an operator set for the account, or the default when none is set.
+- **ENT-5** A caller that runs `checkQuota` and opens the Usage operation it admits in the same `financeTransaction` never exceeds the limit, however many steps start concurrently: Usage serializes the openings ([USG-44](../usage/REQUIREMENTS.md#invariants)) and the count is read after the caller holds that lock. (analysis)
 
-- **Eligible.** The result is eligible only when all of these hold:
-  - the platform and the account both positively enable the capability, and both allow the route;
-  - the grant names exactly this account, beneficiary and capability;
-  - the grant is enabled, carries no revocation and has not expired at the decision time.
+**Changing.** Constrained by [operators](../../../docs/product/policies/access-and-entitlements.md#operators).
 
-  Expiry at exactly the decision time counts as expired. When the grant itself narrows the purpose or the resource, the request must match.
+- **ENT-6** `setFeature` records one change to one account's feature: it grants or revokes the feature and, for a metered feature, sets the account's limit or returns it to the default. The caller names the feature's current version, or none for a feature never changed; if that differs from the stored version, the call refuses with `version_mismatch` and changes nothing. A change gives the feature the next version, returns `updated` with it, and is recorded with the caller's change identity, the previous state (the default, for a first change) and the new state, the operator, the reason and the time.
+- **ENT-7** Repeating a change identity with the same input returns `existing` with the version it gave and changes nothing; with a different input it returns `conflict` and changes nothing. This holds also for a repeat that arrives while the first call is still in progress.
+- **ENT-8** A limit given for a boolean feature refuses with `invalid_input` and changes nothing.
+- **ENT-9** A change to one account's feature never changes another account's features or another feature of the same account.
 
-- **Restrictions narrow.** Every restriction from the platform, the account, the story and the grant applies conjunctively, and each can only narrow:
-  - route lists intersect;
-  - a disabled flag denies;
-  - a purpose or resource restriction that does not match denies;
-  - a route list that intersects to nothing denies.
+**Reading.**
 
-  There is no fallback, default grant or default policy.
+- **ENT-10** `readFeatures(userId)` returns every feature of the catalog for the account: whether it holds it, whether that comes from the default or an operator's change, its limit for a metered feature, its version (none before a change), and the last change's operator, reason and time. It writes nothing.
 
-- **Missing authority.** An explicitly empty restriction list is a valid statement that nothing is restricted. A missing platform, account or required story snapshot is missing authority and refuses. A non-story request must not carry a story snapshot.
-- **Failing closed.** Unavailable authority answers `unavailable`. Each of the following answers a typed denial:
-  - stale authority;
-  - a malformed request, authority or time;
-  - an unknown field;
-  - an unsupported capability, schema version or restriction kind;
-  - a snapshot keyed to another account or story;
-  - a grant for another subject.
-- **Evidence.** An eligible result carries deterministic evidence:
-  - the exact request binding and the decision time;
-  - the platform, account and story revision vector;
-  - the grant's identity, revision, issuer and approval;
-  - the explicit operation-grant facts;
-  - the earliest relevant expiry.
+## Owned data
 
-  It also carries the effective restrictions, each with the scope or grant it came from. Identical inputs produce identical results.
+The interface specification is the schema in [`src/db/tables.ts`](src/db/tables.ts); its migrations are in [`@offscreen/db`](../../foundation/db/README.md).
 
-- **What eligibility does not do.** Eligibility describes permission only. It never grants access to a resource, funding, a reservation or a physical send.
+- **ENT-11** Entitlements is the authority for each account's feature state and its change records. A feature state is identified by the user and the feature; a change by its change identity. (inspection)
+- **ENT-12** A feature's state always equals its last change. Change records are only ever added; none is rewritten or deleted.
+- **ENT-13** A change record holds the user, the feature, the previous and new state, the operator, the reason and the time, and no story content. (inspection)
 
-**Operation-bound grants are excluded.**
-
-- Evaluation accepts only the explicit facts that policy requires no operation grant and that none applies.
-- Each of the following refuses, including a grant that appears to match:
-  - a required grant, whether present or absent;
-  - any applicable grant;
-  - an unexpected grant;
-  - missing, unknown, contradictory or task-specific grant facts.
-- An operation grant is never converted into an account grant, ignored, or used to satisfy another scope.
-- Supporting operation grants needs a separately selected, real, stable admitted task identity and its complete binding. Nothing selects that today.
-
-**Current sponsored authorization (selected composition).** In ordinary sponsored development story writing, positive capability is authorized by the server under the current composition, not by an account grant: an authenticated participant writes under database-backed access, allowance, route and operational controls. Within one finance transaction, Story Play's admission (`packages/domain/story-play/src/writing/usage.ts`) requires all of the following:
-
-- an authenticated actor who is the beneficiary;
-- current story participation with the capability, which is the domain's resource authorization;
-- a uniquely resolved, enabled payer account for that actor;
-- the server-approved route, version, provider, model and price for the purpose;
-- the current applicable Usage platform and account policy revisions, the account's sponsored allowance, and headroom under every rule;
-- Usage's operational restrictions and financial safeguards: lane state, holds, envelope and permit.
-
-This path does not evaluate the account-grant eligibility described above.
-
-The sponsored-allowance shape check is Usage's, and so are its exact rule shape and refusals ([Usage requirements](../usage/REQUIREMENTS.md#required-behavior)). It confirms that a Usage-held allowance exists; it is not an independently persisted capability entitlement.
-
-None of this authorizes production use; production integration remains separately gated.
-
-**Persisted account eligibility** (not selected). This applies only if actual production entitlement integration is selected. In that case Entitlements would own the current capability policy, the account grants, the restriction semantics and their durable writes:
-
-- each grant is bound to a real account, beneficiary and capability, with any narrower purpose or resource;
-- each grant records its enabled state, revocation, expiry, issuing approval and revision;
-- writers serialize on the stable platform and account anchors;
-- resource restrictions stay owned by the resource's owner, and Entitlements interprets them without mirroring them.
-
-No persistence, issuance or operator route exists.
-
-**Not selected: production entitlement integration and its issuance model.** It is open whether production adds independently persisted account-grant eligibility to the current composition, and how grants would be issued.
-
-- The current composition is not extended with grant persistence because of this question.
-- The accepted future eligibility model is not removed either.
-
-**Shared nonfinancial admission** `(not built)`.
-
-- Entitlements owns the meaning of shared non-money limits (requests, input and generated tokens, background jobs) over fixed or rolling windows, independently for each platform, account and story scope.
-- An admission subject to such a limit counts each authoritative fact once:
-  - known actual quantities;
-  - conservative outstanding bounds;
-  - Usage's physical-attempt and observation facts;
-  - the owning domain's job-admission facts.
-
-  It refuses when the next upper bound would exceed the limit.
-
-- No second counter ledger is created.
-- No current admission path carries such a limit.
-- An admission that would depend on an inherited quantitative restriction with no proven enforcement refuses, and funded integration that needs it stays disabled. The restriction is never dropped or reinterpreted.
+> **Needs clarification:** how long feature states and change records are kept after an account is deleted. Account deletion is not yet specified; it follows [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md) when it is.
 
 ## Invariants
 
-- **Narrowing only.**
-  - A restriction can never widen a higher-level permission, and a grant can never unlock a capability or route the platform or account does not allow.
-  - A task recipe can narrow authority but never expand it.
-- **Fail closed.** Missing, stale, unavailable, unknown, malformed, contradictory or unsupported applicable authority never admits.
-- **Exact binding.** Eligibility never transfers between subjects or bindings: wrong account, beneficiary, story, route, version or purpose refuses.
-- **Permission is not funding, and funding is not permission.**
-  - An eligible result never admits spend.
-  - An allowance, balance, sponsored rule or captured policy snapshot never establishes capability permission.
-  - A capability grant is never unlimited funding.
-- **Expiry and revocation.**
-  - Expiry or revocation committed before a new authorization (an admission, a reservation or a dispatch authorization) refuses it.
-  - An authorization committed first that is still valid and bounded may permit its one already-authorized physical effect, under Usage's one-use permit contract and the [financial integrity's ordering of revocation against dispatch](../../../docs/system/financial-integrity.md#required-behavior). No new authorization, retry, replacement or publication follows from it.
-  - Losing permission never erases incurred liability, outstanding exposure or original attribution. Original liability remains settleable under Usage.
-- **Historical conservation.**
-  - Legitimate revisions are allowed through the rule's owner. For money, Usage's [policy revisions](../usage/REQUIREMENTS.md#required-behavior) may lower or raise a stable rule's limit and may add independent rules. A lowered limit refuses further admission and never erases consumption.
-  - Forbidden: reusing a rule identity with a different meaning, reinterpreting a changed selector, unit or window in place, or resetting consumption through a new grant, revision or identity.
-  - Changes never rewrite original attribution or free outstanding exposure.
-  - Unknown quantities are never zero.
-- **Monetary scope.** Money is scoped to the platform and the account. A story carries resource restrictions and is where expense is attributed. It never has its own monetary allowance.
-- **Retirement.** Source and data are retired separately.
-  - **Source-only retirement** of a module or export is permitted once all of the following hold:
-    - its tracked executable consumers, current recovery dependencies and supported compatibility dependencies have been eliminated or accounted for;
-    - its exact source and semantics remain reachable in Git.
-  - **Separately gated, each in its own right:**
-    - retiring historical data;
-    - abandoning an applicable historical restriction (allowed only after every one is mapped exactly to current enforcement, with none dropped);
-    - a financial cutover;
-    - releasing outstanding liability (requires its exclusive custody).
-
-    Source retirement establishes none of these.
-
-  - Unknown deployed state from earlier schemas remains an explicit limitation. Nothing here asserts that such records do not exist.
-  - Deleting source never deletes records or the obligations they carry. Every financial, native and funded activation gate stays in force.
-
-- **Explicit inputs.** Evaluation reads no clock, database or network. Current authority and the decision time come from the trusted composer, which owns their completeness.
+- **ENT-14** A check returns `held` or `within` only from a successful read of the account's current state. If the state or the count cannot be read, the check rejects and the caller's transaction fails; it never falls back to a default. (inspection)
+- **ENT-15** Entitlements writes nothing outside its own data, and never reads or changes a spending limit or a cost ([a feature is not money](../../../docs/product/policies/access-and-entitlements.md#invariants)). (inspection)
+- **ENT-16** Of concurrent changes to one feature that name the same version, exactly one is recorded; the others refuse with `version_mismatch`.
 
 ## Bounds
 
-Selected validation and interface limits (**policy**, changeable through this package with evidence; not product requirements):
-
-| Value                                                       | Limit                                              |
-| ----------------------------------------------------------- | -------------------------------------------------- |
-| Supported capabilities                                      | `text.generate` only; any other capability refuses |
-| Routes per allowlist; restrictions per list                 | at most 20 each, unique by identity                |
-| Identifier tokens (route, version, purpose, restriction ID) | lowercase `[a-z0-9][a-z0-9._:-]`, 1–100 characters |
-| Opaque identifiers (beneficiary, story, issuer, approval)   | 1–200 characters                                   |
-| Revisions                                                   | decimal, 1–18 digits, no leading zero              |
-| Times                                                       | ISO-8601 UTC with milliseconds                     |
-
-No performance objective is selected. Evaluation is in-memory over bounded input, and no consequential unknown is recorded.
+- **ENT-17** **Limit:** a user or operator is 1 to 256 UTF-8 bytes, a reason 1 to 1,000; a change identity is a UUID; a daily limit is a whole number from 0 to 100,000. A call outside these bounds refuses with `invalid_input` and writes nothing.
+- Policy: the default `daily_steps` limit is `DEFAULT_DAILY_STEPS` in [`src/catalog.ts`](src/catalog.ts), provisional until measured against real sessions.
+- **ENT-18** **Objective:** a check or a change reads and writes a fixed number of rows found by key, and the step count reads only the account's operations of one day, so neither grows with the account's history. (analysis)
 
 ## Not required
 
-- Authentication belongs to [AuthN](../../platform/authn/README.md). Resource authorization and domain command eligibility belong to the owning domain ([resource authorization](../../../docs/system/identity-and-access.md#authorization)).
-- Usage alone owns the following ([requirement set](../usage/REQUIREMENTS.md)):
-  - monetary allowances, accounting, reservations, settlement, holds, recovery and supplier expense;
-  - physical dispatch permission;
-  - the choice of funding mode.
-- Logical task limits belong to LLM execution and the owning domain. Exact wire, route and privacy bounds belong to [Models](../../ai/models/CONTRACT.md).
-- Pricing, payments, subscriptions, service credits, tiers, offers and grant issuance products are out of scope; see [Pricing](../pricing/README.md) and [Billing](../billing/README.md).
-- Operation-bound or task-bound grants are not selected.
-- None of the following exists: a policy DSL, a universal policy registry or ACL, a default grant, or a second counter ledger.
-- Other modalities (image, video, audio, local computation) are each admitted only with a real consumer's rules and proven enforcement. A representable unit or classification admits nothing.
+- Deciding which operators may change an account: [Admin](../../domain/admin/README.md) and [operator authority](../../../docs/product/admin/authority.md).
+- Money, allowances, spending limits and counting what was spent: [Usage](../usage/REQUIREMENTS.md).
+- Access to stories and other resources: the owning domain.
+- Plans, tiers, purchases, rollout flags, a model per account, and stopping sign-in ([access and entitlements](../../../docs/product/policies/access-and-entitlements.md#not-required)).
+- A counter of its own: `daily_steps` counts Usage's operations.

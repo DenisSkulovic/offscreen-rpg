@@ -15,6 +15,7 @@
     "@offscreen/admin": "workspace:*",
     "@offscreen/authn": "workspace:*",
     "@offscreen/document-collections": "workspace:*",
+    "@offscreen/entitlements": "workspace:*",
     "@offscreen/stories": "workspace:*",
     "@offscreen/story-play": "workspace:*",
     "@offscreen/storyteller": "workspace:*",

@@ -22,7 +22,7 @@ A participant's story is theirs alone, and an operator acts only within a grant 
 ### Authorization
 
 - Authentication is not authorization. The operation that owns a resource authorizes each exact resource, action and purpose against committed state, default-deny, on every read and command, whichever entrypoint calls it (HTTP, durable execution or another trusted caller). An edge check only admits a session; it never substitutes for the owner's decision.
-- Authorization is independent of eligibility and funding: having money or an entitlement never grants access, and access never grants spending ([financial integrity](financial-integrity.md)).
+- Authorization is independent of entitlements and funding: having money or holding a feature never grants access, and access never grants a feature or spending ([financial integrity](financial-integrity.md)). Whether an account holds a product feature is decided by [Entitlements](../../packages/commerce/entitlements/CONTRACT.md) ([access and entitlements](../product/policies/access-and-entitlements.md)).
 - Lists, aggregates, nested references and projections are scoped by the owner before data leaves it.
 - A resource the actor may not read and one that does not exist give the same answer. Unavailable authority refuses; it never falls back to a weaker check.
 - The account's own profile read returns only that account's details; it is not a directory.
