@@ -1,6 +1,6 @@
 # ADM-SIMP-01 | Admin structural and implementation renewal
 
-**State: Done at source scope (2026-12-10).** Built-result review of `f385bb9a8` REVISE (H01, H02 and local corrections); focused confirmation ACCEPT of `198dea349` ([review](REVIEW.md)); squash-joined to `main` at `PENDING-SHA`. Not operationally qualified or deployed.
+**State: Done at source scope (2026-12-10).** Built-result review of `f385bb9a8` REVISE (H01, H02 and local corrections); focused confirmation ACCEPT of `198dea349` ([review](REVIEW.md)); squash-joined to `main` at `ceba9a19c`. Not operationally qualified or deployed.
 **Kind:** implementation (compact direct Change).
 **Approval and owner:** the owner requested the simplification and conventional organization of the retained Admin subsystem; ChatGPT commissioned this bounded renewal and holds review authority. ADM-REQ-01 and ADM-02 stay accepted and their guarantees are kept.
 **Integration:** `main`, squash join. Built on `1484e630a`, rebased onto `dfad7142a`, then `main` `edc476c39` (STO-SIMP-02, MON-COL-01: Storyteller, monitoring, records) merged into the published branch without rewriting it; no conflict, and Admin's four and Storyteller's two retired suppression entries are both kept. Branch `change/adm-simp-01-admin-renewal`.
