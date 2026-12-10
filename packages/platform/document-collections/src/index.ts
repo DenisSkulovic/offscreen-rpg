@@ -47,16 +47,8 @@ export type {
 } from './managed/managed.js';
 export { editionFilesystem } from './adapters/mastra-filesystem/edition-filesystem.js';
 export type { EditionFilesystemOptions } from './adapters/mastra-filesystem/edition-filesystem.js';
-export {
-  GrepIncompleteError,
-  grepEdition,
-} from './adapters/mastra-filesystem/grep.js';
-export type {
-  GrepEditionOptions,
-  GrepEditionResult,
-  GrepLimits,
-  IncompleteReason,
-} from './adapters/mastra-filesystem/grep.js';
+export { grepEdition } from './search/grep.js';
+export type { GrepEditionOptions, GrepEditionResult } from './search/grep.js';
 export { extractLines } from './search/lines.js';
 export type {
   ExtractedLines,

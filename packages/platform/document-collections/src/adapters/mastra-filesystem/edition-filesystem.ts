@@ -6,8 +6,6 @@ import {
   PermissionError,
   type FileEntry,
   type FileStat,
-  type FilesystemGrepOptions,
-  type FilesystemGrepResult,
   type FilesystemInfo,
   type ListOptions,
   type WorkspaceFilesystem,
@@ -23,7 +21,6 @@ import { readTexts } from '../../content/content.js';
 import { pathViolation } from '../../documents/path.js';
 import { editionExists, liveAt, type EditionRef } from '../../editions/read.js';
 import { retryOnSerializationFailure } from '../../operations.js';
-import { GrepIncompleteError, grepEdition, type GrepLimits } from './grep.js';
 
 export interface EditionFilesystemOptions {
   readonly db: Db;
@@ -37,8 +34,6 @@ export interface EditionFilesystemOptions {
    * serialization failure (SQLSTATE 40001).
    */
   readonly authorize: (tx: Tx) => Promise<void>;
-  /** Scan bounds of `grep`; defaults to 64 MiB scanned and a 10 s statement timeout. */
-  readonly grepLimits?: GrepLimits;
   /** Told which document `readFile` returned, identified by the same authorized read. */
   readonly onRead?: (read: {
     readonly documentId: string;
@@ -55,22 +50,19 @@ interface Listed {
 /**
  * Read-only Mastra `WorkspaceFilesystem` over one exact edition (LIB E2 §4). Paths are
  * mount-relative logical paths. There is no `resolveAbsolutePath`, `realpath` or `walk`,
- * and no host path is ever produced. `grep` is native (see `grep.ts`): candidates are
- * narrowed by PostgreSQL, lines are extracted in JavaScript, and a scan bound that stops
- * the search raises `GrepIncompleteError` rather than returning a silent prefix.
+ * and no host path is ever produced. There is no `grep`: Mastra's grep interface has no
+ * channel for an incomplete result and falls back to its own unbounded walk on any error,
+ * so grep is the direct `grepEdition` route, bound by its caller's deadline and matcher.
  */
 export function editionFilesystem(
   options: EditionFilesystemOptions,
 ): WorkspaceFilesystem {
   const { db, edition, authorize } = options;
-  const grepLimits = options.grepLimits ?? { statementTimeoutMs: 10_000 };
   const ref = edition;
 
   /**
    * One read = one REPEATABLE READ transaction whose first act is `authorize(tx)` (which
-   * may take share row locks, so it cannot be read-only). One snapshot means the indexed
-   * check and every later grep page agree, so a concurrent edit's prune is never a miss.
-   * The read performs no mutation.
+   * may take share row locks, so it cannot be read-only). The read performs no mutation.
    */
   const inReadTransaction = <T>(read: (tx: Tx) => Promise<T>): Promise<T> =>
     retryOnSerializationFailure(() =>
@@ -299,35 +291,6 @@ export function editionFilesystem(
           throw new DirectoryNotFoundError(path);
         }
         return entriesOf(rows, logical, listOptions);
-      });
-    },
-
-    /**
-     * `includeHidden` is a no-op: logical paths have no hidden files. Result paths are
-     * relative to the search root, as Mastra's tool joins them back onto it; a file root
-     * yields its basename.
-     */
-    async grep(
-      grepOptions: FilesystemGrepOptions,
-    ): Promise<FilesystemGrepResult[]> {
-      const logical = toLogicalPath(grepOptions.path);
-      return inReadTransaction(async (tx) => {
-        if (logical === undefined) {
-          return [];
-        }
-        const { results, incomplete } = await grepEdition(tx, ref, {
-          pattern: grepOptions.pattern,
-          path: logical,
-          caseSensitive: grepOptions.caseSensitive,
-          maxCountPerFile: grepOptions.maxCountPerFile,
-          maxTotalMatches: grepOptions.maxTotalMatches,
-          contextLines: grepOptions.contextLines,
-          limits: grepLimits,
-        });
-        if (incomplete !== undefined) {
-          throw new GrepIncompleteError(incomplete, grepOptions.path);
-        }
-        return results.map(({ path, matches }) => ({ path, matches }));
       });
     },
 
