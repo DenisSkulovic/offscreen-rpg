@@ -278,6 +278,29 @@ class InstallFixtureTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
         self.assertTrue(self.state_root.exists())
 
+    def test_installed_collector_missing_a_module_fails_at_start(self) -> None:
+        """A broken installation stops the service visibly; it is not unavailable infrastructure."""
+        self._run("--apply", "--confirm")
+        (self.lib_prefix / "kube.py").unlink()
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(self.lib_prefix / "collector.py"),
+                "--config",
+                str(self.etc_prefix / "operator.json"),
+                "--fixture",
+                "--max-ticks",
+                "3",
+            ],
+            cwd=self.root,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("No module named 'kube'", proc.stderr)
+        self.assertFalse(list(self.state_root.glob("*.jsonl")))
+
     def test_staged_installed_service_composition(self) -> None:
         self._run("--apply", "--confirm")
         user_config = self.etc_prefix / "operator.json"

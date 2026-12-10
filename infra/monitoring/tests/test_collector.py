@@ -21,9 +21,7 @@ from collector import (  # noqa: E402
     HEARTBEAT_INTERVAL_S,
     MonotonicWorker,
     MonitoringCollector,
-    RuntimeExtensionStatus,
     WORKER_ERROR_RUNTIME,
-    try_import_runtime_module,
 )
 from export import run_export  # noqa: E402
 from host import build_meminfo_text  # noqa: E402
@@ -214,16 +212,6 @@ class CollectorSchedulingTest(unittest.TestCase):
                 if coverage.get("optionalPssSuspended"):
                     suspended = True
         self.assertTrue(suspended or collector._optional_pss_suspended)
-
-    def test_runtime_extension_missing_is_unsupported_not_fatal(self) -> None:
-        module, status = try_import_runtime_module()
-        if module is None:
-            self.assertEqual(status, RuntimeExtensionStatus.UNSUPPORTED)
-        collector, _, _ = _collector(max_ticks=20)
-        self.assertIn(
-            collector.state.runtime_status,
-            {RuntimeExtensionStatus.UNSUPPORTED, RuntimeExtensionStatus.SUPPORTED},
-        )
 
     def test_config_read_once(self) -> None:
         state_root = _private_dir()
@@ -741,25 +729,6 @@ class CollectorCompositionProofTest(unittest.TestCase):
         mem_metrics = sample.get("metrics", {}).get("MemAvailable", {})
         self.assertIn("max", mem_metrics)
         self.assertIn("count", mem_metrics)
-
-    def test_runtime_unavailable_host_collection_continues(self) -> None:
-        state_root = _private_dir()
-        config = CollectorConfig(
-            installation_id=INSTALLATION_ID,
-            state_root=str(state_root),
-            enable_runtime_extension=True,
-            docker_context="",
-            kubeconfig_path="",
-        )
-        collector, _ = _collector_on_state(state_root, config=config, max_ticks=200)
-        self.assertEqual(collector.state.runtime_status, RuntimeExtensionStatus.UNSUPPORTED)
-        host_windows = [
-            record
-            for path in state_root.glob("fast-raw-*.jsonl")
-            for record in read_all_complete_records(path)
-            if record.get("kind") == "host_window"
-        ]
-        self.assertGreater(len(host_windows), 0)
 
     def test_sigterm_entrypoint_flushes_host_windows(self) -> None:
         import signal
