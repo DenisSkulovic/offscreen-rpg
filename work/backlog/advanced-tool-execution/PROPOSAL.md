@@ -20,7 +20,7 @@ Serial execution with whole-batch reservation is sufficient for the synthetic fi
 
 ## Inherited constraints
 
-Whole-batch structural preflight before any start; stop scheduling on denied/failed/unknown/cancel/deadline; never refund attempted calls; recoverable only on owner-proven no effect; uncertain effects never retried. Inherits unchanged: C01, H01, H02 ([inference](../../../docs/technical/platform/inference.md)), LLM-IR-H01/H02/H03, USG monetary custody and recovery, AUTHZ G-AUTHZ-01–04, ENT gates, [agent-core](../../../docs/technical/platform/agent-core.md) future gates. Activation and qualification gates stay in those canonical owners; this record does not restate or relax them.
+Whole-batch structural preflight before any start; stop scheduling on denied/failed/unknown/cancel/deadline; never refund attempted calls; recoverable only on owner-proven no effect; uncertain effects never retried. Inherits unchanged: C01, H01, H02 ([inference](../../../docs/system/platform/inference.md)), LLM-IR-H01/H02/H03, USG monetary custody and recovery, AUTHZ G-AUTHZ-01–04, ENT gates, [agent-core](../../../docs/system/platform/agent-core.md) future gates. Activation and qualification gates stay in those canonical owners; this record does not restate or relax them.
 
 ## Dependencies
 

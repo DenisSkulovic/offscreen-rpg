@@ -2,7 +2,7 @@
 
 **Persistent workstation evidence:** [workstation observability](workstation-observability.md) owns resource history and measurement semantics independently of application lifecycle. INF44–47 source-only; no installed-monitor claim.
 
-Owner direction 2026-11-24. Reviewed integration baseline `91bc2af40a94cdf9a95ee7db31a846d60f3abd0c` (INF36). Target design, NOT a claim that all capabilities are implemented. Current operational commands are in the [release platform runbook](../../runbooks/local-development-platform.md); repeatable acceptance belongs to [capability catalog](../../../infra/verification/CAPABILITIES.md). Daily development is not part of this page: it is host processes plus Docker Compose ([developer environments](developer-environments.md)).
+Owner direction 2026-11-24. Reviewed integration baseline `91bc2af40a94cdf9a95ee7db31a846d60f3abd0c` (INF36). Target design, NOT a claim that all capabilities are implemented. Current operational commands are in the [release platform runbook](../../runbooks/kubernetes/previous-release-cluster.md); repeatable acceptance belongs to [capability catalog](../../../infra/verification/CAPABILITIES.md). Daily development is not part of this page: it is host processes plus Docker Compose ([developer environments](developer-environments.md)).
 
 **Operator presentation and inspection:** [infrastructure operator experience](infrastructure-operator-experience.md) defines shared CLI output, progress, diagnostics and migration standards; implementation is incremental.
 
@@ -27,7 +27,7 @@ The cluster ID remains offscreen-release. The release environment is local produ
 
 ## Developer commands (target, not present yet)
 
-The heading is a legacy anchor. It covers two kinds of command, kept apart below: source-present commands that already run, and target-only subcapabilities that no parser or installer accepts yet. Source presence means the entry point exists and parses at reviewed source; it is not live qualification, and the [release platform runbook](../../runbooks/local-development-platform.md) is the only current quick reference.
+The heading is a legacy anchor. It covers two kinds of command, kept apart below: source-present commands that already run, and target-only subcapabilities that no parser or installer accepts yet. Source presence means the entry point exists and parses at reviewed source; it is not live qualification, and the [release platform runbook](../../runbooks/kubernetes/previous-release-cluster.md) is the only current quick reference.
 
 ### Source-present
 

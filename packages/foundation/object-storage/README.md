@@ -22,7 +22,7 @@ Owner ratified OBJ-D01 on 2026-12-04 at [the exact defended E1](https://github.c
 
 Hard ceiling: **32 MiB** per put and per maximum `get` budget. Callers choose a smaller read ceiling on each `get`.
 
-Infrastructure binding, native qualification, and deployment are owned separately: [Object storage infrastructure](../../../docs/technical/platform/object-storage-infrastructure.md).
+Infrastructure binding, native qualification, and deployment are owned separately: [Object storage infrastructure](../../../docs/system/platform/object-storage-infrastructure.md).
 
 ## Public surface
 

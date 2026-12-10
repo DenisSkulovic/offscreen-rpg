@@ -28,7 +28,7 @@ The intended application set is Web (`apps/web`), API (`apps/api`) and Worker (`
 | Purpose | Current entry point | Boundary |
 | --- | --- | --- |
 | Source-only work | Package scripts, focused checks | No cluster or credentials needed by default |
-| Host development | `pnpm dev:setup`, `dev:db`, `dev:migrate`, `dev`, `dev:stop`, `dev:service` ([development.md](../../runbooks/development.md)) | Native host processes and checkout-local Compose services; no Kubernetes |
+| Host development | `pnpm dev:setup`, `dev:db`, `dev:migrate`, `dev`, `dev:stop`, `dev:service` ([development.md](../../guides/development.md)) | Native host processes and checkout-local Compose services; no Kubernetes |
 | Deployment testing | [deployment-testing.md](../../runbooks/deployment-testing.md), [infra/clusters/README.md](../../../infra/clusters/README.md) | Dedicated `kind-offscreen-test` cluster; separate authority; native NOT RUN |
 | Legacy recovery | [infra/README.md](../../../infra/README.md#recovery-only-navigation) | Read-only inspection and owned stop of the previous release estate; no activation |
 | Verification | `pnpm verify`, `pnpm infra:verify` | Selected isolated checks, not default application startup |

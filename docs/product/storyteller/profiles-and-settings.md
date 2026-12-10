@@ -10,7 +10,7 @@ Profiles express fictional tone and initiative. They are separate from **model r
 
 **Owns:** creative controls a player may set, their meanings, and the consent semantics of changing or locking them; the player-facing lifecycle of [reusable profiles](#reusable-profiles): creating, editing, history, sharing, copying, availability and selection.
 
-**Companions:** [behavior and quality](behavior-and-quality.md), [Library and workbench](library-and-workbench.md), [usage policy](../../technical/platform/spending-and-entitlements.md).
+**Companions:** [behavior and quality](behavior-and-quality.md), [Library and workbench](library-and-workbench.md), [usage policy](../../system/platform/spending-and-entitlements.md).
 
 The sections through [Free and locked campaigns](#free-and-locked-campaigns) are the selected product contract, realized so far only for profiled solo stories. [Current implementation boundary](#current-implementation-boundary) records dated realization and offline rehearsal limits.
 
@@ -76,7 +76,7 @@ Creative temperament, limited initiative, private possibilities, canon invention
 
 Narrative initiative is not surprise frequency: a rare meteor can be part of deliberate long-range direction rather than a random incident, while a high-surprise slice-of-life campaign may contain many small disruptions and no central arc. Explicit campaign choice, including “no grand narrative,” overrides a preset default.
 
-**Resource controls** are separate from creative presets. [Account usage policy](../../technical/platform/spending-and-entitlements.md) defines allowed models, context and output sizes, exploration effort, optional narration and maintenance allocations, spending windows, and recovery settings. Players may lower their limits; creative guidance or a dramatic-rhythm setting cannot enlarge account authority. Keep a few understandable presets backed by independently bounded controls—not one “eagerness” slider that secretly increases every kind of spending. This resource-policy layer is prepared, not yet implemented in the editor.
+**Resource controls** are separate from creative presets. [Account usage policy](../../system/platform/spending-and-entitlements.md) defines allowed models, context and output sizes, exploration effort, optional narration and maintenance allocations, spending windows, and recovery settings. Players may lower their limits; creative guidance or a dramatic-rhythm setting cannot enlarge account authority. Keep a few understandable presets backed by independently bounded controls—not one “eagerness” slider that secretly increases every kind of spending. This resource-policy layer is prepared, not yet implemented in the editor.
 
 ## Canon invention policy
 

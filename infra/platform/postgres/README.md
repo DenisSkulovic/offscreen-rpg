@@ -1,6 +1,6 @@
 # PostgreSQL platform (CNPG)
 
-Navigation and operator entrypoints for local CloudNativePG installation, baseline bootstrap, and explicit topology reconciliation. Normative contracts and guarantees live in [database infrastructure](../../../docs/technical/platform/database-infrastructure.md); this file maps source layout and commands only.
+Navigation and operator entrypoints for local CloudNativePG installation, baseline bootstrap, and explicit topology reconciliation. Normative contracts and guarantees live in [database infrastructure](../../../docs/system/platform/database-infrastructure.md); this file maps source layout and commands only.
 
 ## Entrypoints
 

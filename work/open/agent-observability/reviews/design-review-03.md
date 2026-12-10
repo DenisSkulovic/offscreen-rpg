@@ -69,7 +69,7 @@ M01–M04 and L01 keep their IDs, severity and owners; §8.6 names them. The nam
 
 | ID | Owner | Added by this pass |
 | --- | --- | --- |
-| W8-OBS-M01 | `packages/foundation/observability/README.md`, `docs/runbooks/development-observability.md`; OBS-01/02/06 | Queue overflow is invisible at `WARN`, and the admission check cannot see it. Drop diagnostics need their own source. |
+| W8-OBS-M01 | `packages/foundation/observability/README.md`, `docs/guides/development-observability.md`; OBS-01/02/06 | Queue overflow is invisible at `WARN`, and the admission check cannot see it. Drop diagnostics need their own source. |
 | W8-OBS-M02 | `apps/worker/README.md` and execution owner; OBS-03 | Dropping a native parent span orphans its children. Expect this where a Temporal producer is omitted, and label it. |
 | W8-OBS-M03 | `infra/development/README.md`, `scripts/dev-actions.sh`; OBS-01 | None. |
 | W8-OBS-M04 | Models and Story Play READMEs; OBS-03/06 | A span check does not cover metrics. A producer that emits metrics needs them qualified too, including provider-supplied labels. |

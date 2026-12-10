@@ -94,7 +94,7 @@ Knowledge-coverage review flags a new public route, exported contract, persisted
 
 [Diátaxis](https://diataxis.fr/), [Google heading guidance](https://developers.google.com/style/headings) and [cross-reference guidance](https://developers.google.com/style/cross-references) are useful references, not mandatory folder trees.
 
-**Navigation route.** README → [docs router](../../docs/README.md) → product or [technical owner](../../docs/technical/README.md) → exact heading → named source or test. Selected implementation starts from its issue record, not from browsing. Do not open every router in sequence.
+**Navigation route.** README → [docs router](../../docs/README.md) → product or [system requirements](../../docs/system/README.md) → exact heading → named source or test. Selected implementation starts from its issue record, not from browsing. Do not open every router in sequence.
 
 ## Contract dependencies
 

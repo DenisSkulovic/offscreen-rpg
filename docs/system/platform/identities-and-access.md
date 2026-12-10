@@ -10,9 +10,9 @@
 | --- | --- |
 | Sessions and sign-in | This page, [authentication and sessions](#authentication-and-sessions) |
 | Invitations and membership | This page, selected and not implemented ([below](#selected-not-implemented-invitations-and-shared-membership)) |
-| Entitlement, funding allowance, task recipe, usage window | [Distinct authorities](./spending-and-entitlements.md#distinct-authorities) |
+| Entitlement, funding allowance, task recipe, usage window | [Distinct authorities](spending-and-entitlements.md#distinct-authorities) |
 | Creative setting | [Settings with distinct meanings](../../product/storyteller/profiles-and-settings.md#settings-with-distinct-meanings) |
-| Selected topology | [Runtime shape](./topology.md#runtime-shape) |
+| Selected topology | [Runtime shape](topology.md#runtime-shape) |
 
 ## Authentication and sessions
 
@@ -21,7 +21,7 @@
 - Better Auth owns PostgreSQL-backed sessions and GitHub OAuth (`packages/platform/authn/src/auth.ts`, tables in `packages/platform/authn/src/db/tables.ts`). The package's own guarantees, with its open corrections, are its [requirement set](../../../packages/platform/authn/README.md#requirements). Its handler is mounted directly in Nest's Express server on exactly three routes (`apps/api/src/modules/auth/auth-http.ts`); no community Nest wrapper is used.
 - Sessions expire after 7 days and are never renewed: the instance disables session refresh, and the API's session read disables it as well. Cookie caching is off, account linking is off, OAuth tokens are encrypted, and secure cookies are used on HTTPS origins. GitHub receives the provider's default scopes and the configured `user:email`; a caller cannot add scopes or parameters.
 - `resolveSession()` (`packages/platform/authn/src/session.ts`) is the one session read behind the API `AuthGuard`. It reads the session from the database with refresh and cookie cache disabled. A missing, expired or revoked session is unauthenticated (401); a storage failure is unavailable (503). It projects the verified local `userId`, `name`, `email` and the session's `ownerTag` ([below](#session-incarnation-tag)).
-- GitHub client id, client secret and `BETTER_AUTH_SECRET` are required; there is no open-access mode, fixed local player or email/password sign-in. The [local development guide](../../runbooks/local-development.md) describes the canonical local origin and callback.
+- GitHub client id, client secret and `BETTER_AUTH_SECRET` are required; there is no open-access mode, fixed local player or email/password sign-in. The [local development guide](../../guides/local-development.md) describes the canonical local origin and callback.
 - Sign-out reports success only after revocation of the current session is confirmed. On a failed or uncertain revocation it withholds success and keeps the browser credential so the player can retry.
 - OAuth is an identity connection, not the application's access model. The library handles provider callbacks, state and session lifecycle. Session tokens are HttpOnly cookies, never localStorage or query strings; cookie-authenticated mutations are protected by trusted origins and the Origin check.
 
@@ -57,4 +57,4 @@ Better Auth rate-limits its own routes in the database: 60 requests per 60 s by 
 
 ## Boundaries that stay next door
 
-Next.js is not a second backend for story tables. Authenticated story responses never go into a public or cross-user cache. A `202` acknowledges a persisted command receipt, not a finished narration. WebSockets are not the selected story-update transport. The cross-boundary map of browser, API, session, admission, documents, worker and provider is [platform trust boundaries](./security-and-trust-boundaries.md#boundary-map).
+Next.js is not a second backend for story tables. Authenticated story responses never go into a public or cross-user cache. A `202` acknowledges a persisted command receipt, not a finished narration. WebSockets are not the selected story-update transport. The cross-boundary map of browser, API, session, admission, documents, worker and provider is [platform trust boundaries](security-and-trust-boundaries.md#boundary-map).

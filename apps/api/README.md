@@ -54,7 +54,7 @@ Same pattern elsewhere: authorize → parse → delegate to owning package → m
 | **Story Play** | launch quotes, commands, reads, `/:storyId/events` SSE | Same as Stories |
 | **Collections** | `GET /collections/...` previews | Always (operations may refuse when data unavailable) |
 | **Story Archive** | `GET /stories/:storyId/archive/...` | When `readStoryArchiveEnabled` env is set |
-| **Developer Workbench** | `GET /dev/capabilities`, `GET /dev/stories/...` | Only through `dev-main.ts` or `admin-dev-main.ts` with `OFFSCREEN_DEPLOYMENT=development-poc`. Each user must be listed in `DEV_INSPECTORS` ([local opt-in](../../docs/runbooks/development.md#developer-inspection-panels)). Not in the release image. |
+| **Developer Workbench** | `GET /dev/capabilities`, `GET /dev/stories/...` | Only through `dev-main.ts` or `admin-dev-main.ts` with `OFFSCREEN_DEPLOYMENT=development-poc`. Each user must be listed in `DEV_INSPECTORS` ([local opt-in](../../docs/guides/development.md#developer-inspection-panels)). Not in the release image. |
 | **Local Admin** | `GET /admin/me`, `GET /admin/accounts`, `GET /admin/accounts/:userId`, `GET /admin/accounts/:userId/usage`, `PUT /admin/accounts/:userId/usage/allowance/:commandId` | Only through `admin-dev-main.ts`, which `scripts/dev.sh api-start` picks when the checkout has `.env.admin`. Startup requires `NODE_ENV=development` and checks that the ordinary pool is an unprivileged `game_runtime`. A second pool (2 connections, `game_admin_allowance`) must match `infra/development/admin-allowance-grants.sql`. Decisions live in `@offscreen/admin`. Not for production. |
 
 Held or synthetic capabilities (synthetic funding, unfunded writer routes, missing Temporal/Redis) are refused at runtime with `503` / domain refusals — not production-qualified merely because routes exist.
@@ -63,7 +63,7 @@ Held or synthetic capabilities (synthetic funding, unfunded writer routes, missi
 
 `server.ts` reports the runtime database pool as `runtime`, and `bootstrap/local-admin.ts` the Admin pool as `admin` once its login is accepted ([pool metrics](../../packages/foundation/observability/README.md)). Both stop with the pool's `close`. In `development` the process also records its query durations.
 
-`bootstrap/request-metrics.ts` records one duration and one server span for every request, and `bootstrap/request-logging.ts` one terminal log record; `bootstrap/request-outcome.ts` describes the request for all three. `bootstrap/operation-tracing.ts` adds child spans where a controller or guard wraps a call in `traceOperation`. `bootstrap/request-span-admission.ts` lets only those two kinds of span leave the process. Spans are made only when `DEPLOYMENT_ENVIRONMENT` is `development`; logs written inside a request then carry its trace ID. [The platform contract](../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns what is exported.
+`bootstrap/request-metrics.ts` records one duration and one server span for every request, and `bootstrap/request-logging.ts` one terminal log record; `bootstrap/request-outcome.ts` describes the request for all three. `bootstrap/operation-tracing.ts` adds child spans where a controller or guard wraps a call in `traceOperation`. `bootstrap/request-span-admission.ts` lets only those two kinds of span leave the process. Spans are made only when `DEPLOYMENT_ENVIRONMENT` is `development`; logs written inside a request then carry its trace ID. [The platform contract](../../docs/system/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) owns what is exported.
 
 Two things a trace does not tell you. A child span marked `returned` only came back: a refusal is returned too, and `story.request_attempt_start` returns when a failed start has been left to the reconciler, so it is not proof that a Workflow started. And a known, nonblocking gap: an operation that begins after the request's span has ended gets no span, for example the start request when the client leaves during admission. The command itself runs as it would otherwise.
 
@@ -92,6 +92,6 @@ pnpm --filter @offscreen/api test
 pnpm --filter @offscreen/api test:integration   # optional; compiles story-play test tsconfig first
 ```
 
-Development host: `pnpm --filter @offscreen/api dev` (checkout launcher via `scripts/dev.sh api-dev`, which runs `dist/src/dev-main.js`). Database role, TLS and ports are described in the [development runbook](../../docs/runbooks/development.md). Deployment and production configuration are owned by application-deployment and infrastructure docs — not duplicated here.
+Development host: `pnpm --filter @offscreen/api dev` (checkout launcher via `scripts/dev.sh api-dev`, which runs `dist/src/dev-main.js`). Database role, TLS and ports are described in the [development guide](../../docs/guides/development.md). Deployment and production configuration are owned by application-deployment and infrastructure docs — not duplicated here.
 
 Integration harness: [`tools/api-integration`](../../tools/api-integration).

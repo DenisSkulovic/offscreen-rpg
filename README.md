@@ -16,7 +16,7 @@ The Storyteller investigates and writes. Game Authority decides what becomes tru
 
 ## Local setup
 
-Start with the [fresh-clone bootstrap runbook](docs/runbooks/fresh-clone-bootstrap.md) for incremental host, cluster and platform preparation. Windows + WSL2 is the initial supported host path; native Linux and macOS setup are not implemented.
+Start with the [fresh-clone bootstrap guide](docs/guides/fresh-clone-bootstrap.md) for incremental host, cluster and platform preparation. Windows + WSL2 is the initial supported host path; native Linux and macOS setup are not implemented.
 
 ## Two systems, developed together
 
@@ -68,7 +68,7 @@ The current method emphasizes:
 
 ### Try the repository navigation
 
-With the [pinned local toolchain](docs/runbooks/local-development.md), from the repository root:
+With the [pinned local toolchain](docs/guides/local-development.md), from the repository root:
 
 ```bash
 rg -n "^#+ .*reward" docs/
@@ -94,11 +94,11 @@ flowchart LR
 
 What the repository actually contains is best read in three layers, none of which is a finished game:
 
-- **Local engineering foundation.** Native local infrastructure, developer-environment and delivery tooling (PostgreSQL, Temporal, object storage and optional native Redis, RabbitMQ and observability), with component-specific qualification. This is the most established layer; see [technical platform contracts](docs/technical/README.md) and [platform verification](docs/technical/platform/verification-programmes.md).
-- **Durable execution foundations.** [Agent Core](docs/technical/platform/agent-core.md) is an accepted generic mission-execution source foundation. [Native Temporal host E1](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1) has bounded dev proof: plain probe 5/5 and Agent Core 29/29 at the recorded revision, not release or real campaign adoption. [Agent Worker E1](docs/technical/platform/agent-worker.md) has accepted source; native `normal` failed and the remaining matrix was not run. Ratified Next/API E1 hosts are separate from the existing product application. Follow [STATUS](STATUS.md) for actual realization rather than inferring adoption from these components.
+- **Local engineering foundation.** Native local infrastructure, developer-environment and delivery tooling (PostgreSQL, Temporal, object storage and optional native Redis, RabbitMQ and observability), with component-specific qualification. This is the most established layer; see [technical platform contracts](docs/system/README.md) and [platform verification](docs/system/platform/verification-programmes.md).
+- **Durable execution foundations.** [Agent Core](docs/system/platform/agent-core.md) is an accepted generic mission-execution source foundation. [Native Temporal host E1](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1) has bounded dev proof: plain probe 5/5 and Agent Core 29/29 at the recorded revision, not release or real campaign adoption. [Agent Worker E1](docs/system/platform/agent-worker.md) has accepted source; native `normal` failed and the remaining matrix was not run. Ratified Next/API E1 hosts are separate from the existing product application. Follow [STATUS](STATUS.md) for actual realization rather than inferring adoption from these components.
 - **Legacy exploratory proof-of-concept application.** A Next.js player frontend and staff console, a NestJS API, a Game Authority process, a Temporal worker and domain packages under [packages/](packages/README.md) (rules in `packages/game`, Story Engine, Storyteller, documents, persistence, identity and spending). These show what was tried. They contain narrow, evidenced mechanisms (for example transactional commit and publication fences) worth retaining, but they are not a general game engine or an accepted product. The former monolithic Application package no longer exists; use the package map, not an old path.
 
-The [architecture atlas](docs/architecture/README.md) distinguishes **current source**, **selected targets** and **gaps**, including crash/replay and persistence boundaries. [Product](docs/product/README.md) and [technical contracts](docs/technical/README.md) provide the governing details.
+The [architecture atlas](docs/architecture/README.md) distinguishes **current source**, **selected targets** and **gaps**, including crash/replay and persistence boundaries. [Product](docs/product/README.md) and [system requirements](docs/system/README.md) provide the governing details.
 
 **Reality check:** The legacy application has implementation and focused tests for parts of persistent story creation, decisions, mechanical outcomes, time and publication; a narrow mechanism with its own evidence keeps that standing even though its consumer is exploratory. A coherent, generally reliable long-running campaign, arbitrary world mechanics, mature shared play and production hosting are **not established by those components**. See [STATUS.md](STATUS.md), rather than inferring completeness from a diagram.
 
@@ -110,7 +110,7 @@ The [architecture atlas](docs/architecture/README.md) distinguishes **current so
 | **Exploring the game design** | [Product wiki](docs/product/README.md) and [architecture atlas](docs/architecture/README.md) |
 | **A planner on any capable client** | [AGENTS.md](AGENTS.md) → the client adapter ([CHATGPT.md](CHATGPT.md), [CLAUDE.md](CLAUDE.md), or Cursor rules) → the relevant planning standard |
 | **An implementation agent** | [AGENTS.md](AGENTS.md) → commissioned Change → bounded task and worktree instructions |
-| **Running locally or checking proofs** | [Choose a local test tier](docs/runbooks/local-development.md); for a Change worktree, [host development runbook](docs/runbooks/development.md) → focused tests/evidence |
+| **Running locally or checking proofs** | [Choose a local test tier](docs/guides/local-development.md); for a Change worktree, [host development guide](docs/guides/development.md) → focused tests/evidence |
 
 This project deliberately exposes its assumptions, gaps, unsuccessful experiments and development process. Its goal is not to appear finished, but to make both **the software and the way it gets built** understandable and testable.
 

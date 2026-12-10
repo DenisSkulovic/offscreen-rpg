@@ -6,4 +6,4 @@ The import above is the single shared project entrypoint. **If asked to explain 
 
 Claude Code model routing and the native agent roster live in [.claude/MODEL-POLICY.md](.claude/MODEL-POLICY.md). That file does not replace `AGENTS.md`. Start a coordinator on Sonnet. Developers and utility agents use the aliases named there. Do not treat a Claude model as the owner of a repository role.
 
-For a local bootstrap assignment, follow the [fresh-clone bootstrap runbook](docs/runbooks/fresh-clone-bootstrap.md), not an improvised installation sequence. Respect the assigned target and scoped approvals.
+For a local bootstrap assignment, follow the [fresh-clone bootstrap guide](docs/guides/fresh-clone-bootstrap.md), not an improvised installation sequence. Respect the assigned target and scoped approvals.

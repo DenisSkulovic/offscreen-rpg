@@ -20,7 +20,7 @@ Follow [development.md](development.md#first-time-in-a-checkout). The steps are 
 
 ## 3. Deployment testing
 
-Build, migration and rollout on the dedicated Kind cluster are in [deployment-testing.md](deployment-testing.md) and [infra/clusters/README.md](../../infra/clusters/README.md). They need separate authorization and are native NOT RUN.
+Build, migration and rollout on the dedicated Kind cluster are in [deployment-testing.md](../runbooks/deployment-testing.md) and [infra/clusters/README.md](../../infra/clusters/README.md). They need separate authorization and are native NOT RUN.
 
 ## Failure and acceptance boundaries
 

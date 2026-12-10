@@ -18,7 +18,7 @@ No runtime administration or user skills are required by the synthetic milestone
 
 ## Inherited constraints
 
-Digest-exact identity; activation is never permission; no host script execution; user content never promoted to trusted instructions. Inherits unchanged: C01, H01, H02 ([inference](../../../docs/technical/platform/inference.md)), LLM-IR-H01/H02/H03, USG monetary custody and recovery, AUTHZ G-AUTHZ-01–04, ENT gates, [agent-core](../../../docs/technical/platform/agent-core.md) future gates. Activation and qualification gates stay in those canonical owners; this record does not restate or relax them.
+Digest-exact identity; activation is never permission; no host script execution; user content never promoted to trusted instructions. Inherits unchanged: C01, H01, H02 ([inference](../../../docs/system/platform/inference.md)), LLM-IR-H01/H02/H03, USG monetary custody and recovery, AUTHZ G-AUTHZ-01–04, ENT gates, [agent-core](../../../docs/system/platform/agent-core.md) future gates. Activation and qualification gates stay in those canonical owners; this record does not restate or relax them.
 
 ## Dependencies
 

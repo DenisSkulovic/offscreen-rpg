@@ -2,7 +2,7 @@
 
 **State:** deferred 2026-12-10, when the [DEV-D01 design](../../archive/2026-12/other/2026-12-10--dev-d01-platform-services/PROPOSAL.md) closed. Not selected or commissioned.
 
-**Reason for deferral.** The local S3 that was built is a simpler single SeaweedFS `server` container for one checkout's scripted story play ([developer environments](../../../docs/technical/platform/developer-environments.md)). Its issue, DEV-D01-06 ([packet](../../archive/2026-12/other/2026-12-10--dev-d01-platform-services/implementation/dev-d01-06-object-store/ISSUE.md)), was never commissioned, and its feasibility check C-G01 failed on the points below.
+**Reason for deferral.** The local S3 that was built is a simpler single SeaweedFS `server` container for one checkout's scripted story play ([developer environments](../../../docs/system/platform/developer-environments.md)). Its issue, DEV-D01-06 ([packet](../../archive/2026-12/other/2026-12-10--dev-d01-platform-services/implementation/dev-d01-06-object-store/ISSUE.md)), was never commissioned, and its feasibility check C-G01 failed on the points below.
 
 **Revisit when** a second developer, shared machine or untrusted process needs the local object store, or before it holds anything other than disposable development data.
 

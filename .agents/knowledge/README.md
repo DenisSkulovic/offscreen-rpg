@@ -44,7 +44,7 @@ For a consequential design or review, or a material unresolved planning or verif
 | Build/deploy, hosted releases, rolling versions, configuration, rollback | [Release and delivery engineering](release-and-delivery-engineering.md) | Artifact identity, delivery alternatives, app/schema/worker compatibility, exposure and operational recovery |
 | Practising or evaluating design judgment with these guides | [Case studies](case-studies.md) | Fictional design exercises with deceptively easy briefs and the hidden constraints that reverse a plausible first design |
 
-The guides are **portable expertise**, not system requirements. Product requirements live in `docs/product/`, system requirements in `docs/technical/`, component requirements beside each package ([artifacts](../../WORKFLOW.md#artifacts)); code and tests show what is built. If a guide recommends a different pattern from an accepted specification, compare the alternatives and raise the conflict. A guide never silently rewrites the specification.
+The guides are **portable expertise**, not system requirements. Product requirements live in `docs/product/`, system requirements in `docs/system/`, component requirements beside each package ([artifacts](../../WORKFLOW.md#artifacts)); code and tests show what is built. If a guide recommends a different pattern from an accepted specification, compare the alternatives and raise the conflict. A guide never silently rewrites the specification.
 
 ## Using a guide
 

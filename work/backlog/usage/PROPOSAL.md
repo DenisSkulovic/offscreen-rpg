@@ -2,7 +2,7 @@
 
 **Backlog (2026-12-10).** E1 is built and its requirements live in [Usage](../../../packages/commerce/usage/REQUIREMENTS.md). E2, concurrent funded execution, is deferred by the owner ([record](BASELINE-APPROVAL.md#e2-deferral-2026-12-10)); its five High findings stay open. Revisit when the owner reprioritizes concurrent funded execution.
 
-**Standing:** owner-ratified provider-free E1 on 2026-12-04 at `1b552d7950c25b420925881272526d07ab4543c6`; [owner acceptance](BASELINE-APPROVAL.md), [independent pass 01](reviews/design-review-01.md) and [pass 02](reviews/design-review-02.md) DEFENDED with USG-R01-H01/H02 resolved. [Canonical spending contract](../../../docs/technical/platform/spending-and-entitlements.md) owns the accepted shared guarantees. [Construction group](implementation/EPIC.md) proposes one USG-D01-01 Change, not independently Ready or commissioned. No source, schema execution, credential, deployment or provider-spend authority. Native database, actual integrated authority and C01/H01/H02 held.
+**Standing:** owner-ratified provider-free E1 on 2026-12-04 at `1b552d7950c25b420925881272526d07ab4543c6`; [owner acceptance](BASELINE-APPROVAL.md), [independent pass 01](reviews/design-review-01.md) and [pass 02](reviews/design-review-02.md) DEFENDED with USG-R01-H01/H02 resolved. [Canonical spending contract](../../../docs/system/platform/spending-and-entitlements.md) owns the accepted shared guarantees. [Construction group](implementation/EPIC.md) proposes one USG-D01-01 Change, not independently Ready or commissioned. No source, schema execution, credential, deployment or provider-spend authority. Native database, actual integrated authority and C01/H01/H02 held.
 
 ## E2 | Concurrent funded execution
 

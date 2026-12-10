@@ -1,8 +1,8 @@
 # Kubernetes developer UI
 
-**Headlamp on Windows** for read-mostly browsing of the release cluster `kind-offscreen-release`. Daily development does not use Kubernetes; see [host development](development.md). Deployment testing is [deployment-testing.md](deployment-testing.md). Recovery commands for an existing release cluster are in [infra/README.md](../../infra/README.md#recovery-only-navigation).
+**Headlamp on Windows** for read-mostly browsing of the release cluster `kind-offscreen-release`. Daily development does not use Kubernetes; see [host development](../../guides/development.md). Deployment testing is [deployment-testing.md](../deployment-testing.md). Recovery commands for an existing release cluster are in [infra/README.md](../../../infra/README.md#recovery-only-navigation).
 
-The disposable educational cluster in [kubernetes-lab.md](kubernetes-lab.md) is **not** the game application. Do not confuse its probe namespaces with the release lab edge stack.
+The disposable educational cluster in [kubernetes-lab.md](lab.md) is **not** the game application. Do not confuse its probe namespaces with the release lab edge stack.
 
 ## Release lab edge on loopback
 
@@ -63,5 +63,5 @@ Do not target another user’s kubeconfig, a foreign context, or a non-lab clust
 
 ## Related runbooks
 
-- [Kubernetes lab](kubernetes-lab.md) — disposable two-node educational cluster (`lab-a` / `lab-b` probes), API `127.0.0.1:6443`, context `kind-offscreen-release`.
-- [Local platform topology](../technical/platform/topology.md) — how Compose, kind, and deployment targets relate.
+- [Kubernetes lab](lab.md) — disposable two-node educational cluster (`lab-a` / `lab-b` probes), API `127.0.0.1:6443`, context `kind-offscreen-release`.
+- [Local platform topology](../../system/platform/topology.md) — how Compose, kind, and deployment targets relate.

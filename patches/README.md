@@ -8,7 +8,7 @@ pnpm applies these via `patchedDependencies` in `pnpm-workspace.yaml` on every i
 
 **What it changes:** Only top-level `node-postgres/session.cjs` and `session.js`. Require acknowledged BEGIN/COMMIT, refuse ROLLBACK-as-success, listen for active-client errors, release once, and destroy (`release(true)`) when the connection is uncertain or broken.
 
-**Authority:** [PostgreSQL and database execution](../docs/technical/platform/database-infrastructure.md) (DB-D01 native runtime target). Stable-first: install a compatible upstream artifact that passes the same CJS/ESM regressions when one exists; keep this exact-version patch until then.
+**Authority:** [PostgreSQL and database execution](../docs/system/platform/database-infrastructure.md) (DB-D01 native runtime target). Stable-first: install a compatible upstream artifact that passes the same CJS/ESM regressions when one exists; keep this exact-version patch until then.
 
 **Remove when:** A compatible stable `drizzle-orm` (or later pin) passes both module-format transaction regressions without this patch. Delete the file, drop the `patchedDependencies` entry, and reinstall so the lock no longer records a patch hash.
 

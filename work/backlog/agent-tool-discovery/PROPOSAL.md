@@ -20,7 +20,7 @@ Scripted fixtures cannot measure semantic selection quality; no real large catal
 
 ## Inherited constraints
 
-Exposure ⊆ admission ⊆ authority; never expose all on failure; same-step use of newly exposed tools rejected; discovery consumes shared attempts. Inherits unchanged: C01, H01, H02 ([inference](../../../docs/technical/platform/inference.md)), LLM-IR-H01/H02/H03, USG monetary custody and recovery, AUTHZ G-AUTHZ-01–04, ENT gates, [agent-core](../../../docs/technical/platform/agent-core.md) future gates. Activation and qualification gates stay in those canonical owners; this record does not restate or relax them.
+Exposure ⊆ admission ⊆ authority; never expose all on failure; same-step use of newly exposed tools rejected; discovery consumes shared attempts. Inherits unchanged: C01, H01, H02 ([inference](../../../docs/system/platform/inference.md)), LLM-IR-H01/H02/H03, USG monetary custody and recovery, AUTHZ G-AUTHZ-01–04, ENT gates, [agent-core](../../../docs/system/platform/agent-core.md) future gates. Activation and qualification gates stay in those canonical owners; this record does not restate or relax them.
 
 ## Dependencies
 

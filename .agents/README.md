@@ -12,7 +12,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | `.agents/references/`                       | Procedures for a role                                      | When the role needs them                 |
 | `.agents/skills/<name>/SKILL.md`            | Repeatable task procedures                                 | Description advertised; body on demand   |
 | [`.agents/knowledge/`](knowledge/README.md) | Engineering guides by domain                               | One relevant domain when warranted       |
-| `docs/product`, `docs/technical`            | Product and system requirements                            | The relevant section                     |
+| `docs/product`, `docs/system`            | Product and system requirements                            | The relevant section                     |
 | Work items                                  | Initiatives, design proposals, issues ([artifacts](../WORKFLOW.md#artifacts)) | Only the selected item |
 | Tests, fixtures, scripts                    | Executable evidence                                        | Run selectively                          |
 

@@ -45,7 +45,7 @@ A **Git tag, image tag and container digest** are different identifiers. A mutab
 
 **Do not prescribe Kubernetes as proof of seriousness.** A pre-POC monorepo may be better served by Docker Compose and a small hosted environment. An AI coding agent should be able to explain what reliability or scaling need justifies each extra moving part, and the _smaller valid alternative_.
 
-For a future hosted Offscreen RPG, [delivery and validation](../../docs/technical/platform/deployment-and-compatibility.md) defines current intended directions. This guide doesn't authorize changing that architecture.
+For a future hosted Offscreen RPG, [delivery and validation](../../docs/system/platform/deployment-and-compatibility.md) defines current intended directions. This guide doesn't authorize changing that architecture.
 
 ## 3. Build provenance, identity and environment
 

@@ -14,10 +14,10 @@ There are three environments. Two have a supported route today; the third is own
 
 | Purpose | Read | Status |
 | --- | --- | --- |
-| Host development (Compose PostgreSQL, host API and Web) | [development.md](../docs/runbooks/development.md); target contract in [developer environments](../docs/technical/platform/developer-environments.md#ratified-dev-d01-e2-development-target-2026-12-04) | Source-checked; native matrix partial (see Evidence) |
-| Deployment testing on the dedicated Kind cluster (native Helm chart, explicit migration Job) | [infra/clusters/README.md](clusters/README.md), [deployment-testing.md](../docs/runbooks/deployment-testing.md); target contract in [deployment and compatibility](../docs/technical/platform/deployment-and-compatibility.md#ratified-infra-d01-deployment-target-2026-12-03) | Source-only; native NOT RUN; separately authorized |
+| Host development (Compose PostgreSQL, host API and Web) | [development.md](../docs/guides/development.md); target contract in [developer environments](../docs/system/platform/developer-environments.md#ratified-dev-d01-e2-development-target-2026-12-04) | Source-checked; native matrix partial (see Evidence) |
+| Deployment testing on the dedicated Kind cluster (native Helm chart, explicit migration Job) | [infra/clusters/README.md](clusters/README.md), [deployment-testing.md](../docs/runbooks/deployment-testing.md); target contract in [deployment and compatibility](../docs/system/platform/deployment-and-compatibility.md#ratified-infra-d01-deployment-target-2026-12-03) | Source-only; native NOT RUN; separately authorized |
 
-Fresh workstation preparation: [fresh-clone-bootstrap.md](../docs/runbooks/fresh-clone-bootstrap.md).
+Fresh workstation preparation: [fresh-clone-bootstrap.md](../docs/guides/fresh-clone-bootstrap.md).
 
 ## Read the current source
 
@@ -34,7 +34,7 @@ Fresh workstation preparation: [fresh-clone-bootstrap.md](../docs/runbooks/fresh
 
 ## Optional facilities
 
-- Redis and the Temporal dev server are Compose services, source only; commands are in [development.md](../docs/runbooks/development.md).
+- Redis and the Temporal dev server are Compose services, source only; commands are in [development.md](../docs/guides/development.md).
 - Object storage (S3) is held as DEV-D01-06 (C-G01).
 - There is no Worker image or deployment: [apps/worker](../apps/worker/README.md) is a dormant composition root.
 - Observability export is off.

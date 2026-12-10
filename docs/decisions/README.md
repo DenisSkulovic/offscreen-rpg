@@ -4,9 +4,9 @@ ADRs record consequential choices, their rationale and when to revisit them. A d
 
 | Record | Current standing |
 | --- | --- |
-| [D-0001](D-0001--modular-engine.md) | Historical engine architecture. The prohibition on model-owned mechanical truth remains a standing safety rule. |
-| [D-0002](D-0002--react-next-client.md) | Historical client stack. React and Next.js remain; the detailed client architecture needs renewed design before adoption. |
+| [D-0001](0001-modular-engine.md) | Historical engine architecture. The prohibition on model-owned mechanical truth remains a standing safety rule. |
+| [D-0002](0002-react-next-client.md) | Historical client stack. React and Next.js remain; the detailed client architecture needs renewed design before adoption. |
 
 The December 2026 reset retired the previous game architecture. These records preserve its rationale without reinstating its implementation decisions. No successor architecture is ratified here.
 
-Current requirements and ownership belong to [product](../product/README.md), [technical contracts](../technical/README.md), and explicitly accepted [designs](../../work/README.md). Source and revision-bound evidence establish implementation and proof. Future material choices should record the actual decision, alternatives, trade-offs and limits without duplicating whole contracts.
+Current requirements and ownership belong to [product](../product/README.md), [system requirements](../system/README.md), and explicitly accepted [designs](../../work/README.md). Source and revision-bound evidence establish implementation and proof. Future material choices should record the actual decision, alternatives, trade-offs and limits without duplicating whole contracts.

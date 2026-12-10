@@ -1,16 +1,16 @@
 # Kubernetes Temporal
 
-Operate the release cluster Temporal platform using the pinned upstream Helm chart and existing CNPG. See [technical contract](../technical/platform/temporal-infrastructure.md) for ownership, configuration and invariants. This replaces the removed embedded-database installer and toy smoke scripts. The old [2026-11-19 run](https://github.com/DenisSkulovic/offscreen-rpg/blob/3bf63b3ab46de8974b76886031853249c15e1e10/docs/runbooks/kubernetes-temporal.md#observed-local-run) is historical evidence only.
+Operate the release cluster Temporal platform using the pinned upstream Helm chart and existing CNPG. See [technical contract](../../system/platform/temporal-infrastructure.md) for ownership, configuration and invariants. This replaces the removed embedded-database installer and toy smoke scripts. The old [2026-11-19 run](https://github.com/DenisSkulovic/offscreen-rpg/blob/3bf63b3ab46de8974b76886031853249c15e1e10/docs/runbooks/kubernetes-temporal.md#observed-local-run) is historical evidence only.
 
 ## Prerequisites and targets
 
-From the repository root in supported Linux/WSL environment: installed workspace dependencies, Docker/Kind, kubectl, Helm, curl and flock, sufficient host memory; verified target cluster and healthy CNPG writable service. See [local platform quick reference](local-development-platform.md) and [PostgreSQL](kubernetes-postgres.md). Use explicit contexts, never rely on the current kubectl context.
+From the repository root in supported Linux/WSL environment: installed workspace dependencies, Docker/Kind, kubectl, Helm, curl and flock, sufficient host memory; verified target cluster and healthy CNPG writable service. See [local platform quick reference](previous-release-cluster.md) and [PostgreSQL](postgres.md). Use explicit contexts, never rely on the current kubectl context.
 
 | Profile | Context | Kubernetes namespace |
 | --- | --- | --- |
 | release | kind-offscreen-release | lab-temporal |
 
-Release isolation and installation remain unproven. In particular, current source refuses unrelated PUBLIC CONNECT grants; do not bypass that check or change unrelated grants without an approved PostgreSQL operation. Daily development uses the Compose Temporal dev server instead; see [host development](development.md).
+Release isolation and installation remain unproven. In particular, current source refuses unrelated PUBLIC CONNECT grants; do not bypass that check or change unrelated grants without an approved PostgreSQL operation. Daily development uses the Compose Temporal dev server instead; see [host development](../../guides/development.md).
 
 ## Status, render, and installer (not ordinary operations)
 
@@ -61,4 +61,4 @@ node --test infra/platform/temporal/tests/*.test.mjs \
 pnpm infra:verify --suite diagnostic
 ```
 
-Source fixtures and read-only health are not workflow acceptance. The old toy workflow smoke was retired; no replacement live smoke is claimed. The [2026-11-26 evidence](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/evidence/runs/2026-11-26-temporal-platform.md) and the [Durable Execution run of 2026-11-29](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/evidence/runs/2026-11-29-durable-execution-e1.md) were observed on the former development cluster. See them for exact tests and outcomes, and [capability catalog](../../infra/verification/CAPABILITIES.md) for remaining proof.
+Source fixtures and read-only health are not workflow acceptance. The old toy workflow smoke was retired; no replacement live smoke is claimed. The [2026-11-26 evidence](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/evidence/runs/2026-11-26-temporal-platform.md) and the [Durable Execution run of 2026-11-29](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/evidence/runs/2026-11-29-durable-execution-e1.md) were observed on the former development cluster. See them for exact tests and outcomes, and [capability catalog](../../../infra/verification/CAPABILITIES.md) for remaining proof.

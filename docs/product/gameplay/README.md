@@ -25,7 +25,7 @@ Demonstrated capability for a claim may differ from selected intent. Cross-check
 
 Governing implementation detail for recall and cost lives outside product gameplay:
 
-- [Window accounting and admission](../../technical/platform/spending-and-entitlements.md#window-accounting-and-admission)
+- [Window accounting and admission](../../system/platform/spending-and-entitlements.md#window-accounting-and-admission)
 
 ## How the concepts fit together
 
@@ -101,4 +101,4 @@ Near-term **selected** acceptance texture is authored, not logged. [First playab
 
 Broader product entry and the player loop sit in [Product README](../README.md). Storyteller craft boundaries sit in [Storyteller behavior and quality](../storyteller/behavior-and-quality.md). Neither replaces the ten gameplay articles linked from this hub.
 
-When memory cost or discarded prepared generation matters to a scenario question, route accounting to [Window accounting and admission](../../technical/platform/spending-and-entitlements.md#window-accounting-and-admission) and product scope to [Knowledge and perspective — Context and cost](knowledge-and-perspective.md#context-and-cost)—not to new rules invented here.
+When memory cost or discarded prepared generation matters to a scenario question, route accounting to [Window accounting and admission](../../system/platform/spending-and-entitlements.md#window-accounting-and-admission) and product scope to [Knowledge and perspective — Context and cost](knowledge-and-perspective.md#context-and-cost)—not to new rules invented here.

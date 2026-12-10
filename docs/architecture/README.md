@@ -21,19 +21,19 @@ This is a logical source map. Browser routing depends on the selected web deploy
 | [API](../../apps/api/README.md) | NestJS host, Better Auth, authenticated identity and health. |
 | [Worker](../../apps/worker/README.md) | Process lifecycle, health and explicit Temporal probe role. No product workload. |
 
-Reusable [packages](../../packages/README.md) supply foundations, agents, models, commerce and platform capabilities. They are not evidence of application adoption. The [infrastructure](../../infra/README.md) retains local Kubernetes and backing services; read the [developer environment contract](../technical/platform/developer-environments.md) and [deployment contract](../technical/platform/deployment-and-compatibility.md) before operating them.
+Reusable [packages](../../packages/README.md) supply foundations, agents, models, commerce and platform capabilities. They are not evidence of application adoption. The [infrastructure](../../infra/README.md) retains local Kubernetes and backing services; read the [developer environment contract](../system/platform/developer-environments.md) and [deployment contract](../system/platform/deployment-and-compatibility.md) before operating them.
 
 ## Where to go next
 
 - [Product](../product/README.md): intended experience and behavior, retained independently of the reset.
-- [Technical documentation](../technical/README.md): surviving engineering constraints and contracts. Some documents are still being reconciled.
+- [System requirements](../system/README.md): surviving engineering constraints and contracts. Some documents are still being reconciled.
 - [Decisions](../decisions/README.md): dated decisions and their current standing.
 - [Runbooks](../runbooks/README.md): operating procedures, subject to current source and explicit authorization.
 - [Open designs](../../work/README.md): future architecture decisions, not automatically approved implementation.
 
 ## Constraints that survive the reset
 
-- A model proposes content; it is not the sole authority for mechanical truth, authorization, money or durable effects. Do not silently relax the standing rule in [D-0001](../decisions/D-0001--modular-engine.md).
+- A model proposes content; it is not the sole authority for mechanical truth, authorization, money or durable effects. Do not silently relax the standing rule in [D-0001](../decisions/0001-modular-engine.md).
 - An accepted request is not a committed outcome. Durable publication must not expose half-written state. Exact immutable references must be verified before an authoritative pointer selects them.
 - A historical fork must not acquire later parent facts. When that product capability is designed, authorization, exact historical identity and branch isolation need their own proof.
 - A user session is not permission to access another user's data, staff powers or provider funds. Private caches and derived data never bypass resource authorization.

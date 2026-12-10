@@ -27,7 +27,7 @@ The central objects are not “database tables” or “queues.” They are **in
 
 A “flexible” field without validation makes writes cheap but interpretation uncertain; dozens of normalized tables for rarely read descriptive fields make queries and migrations expensive. Choose the representation from _access patterns, invariant enforcement and evolution_, not a universal favorite database.
 
-**Offscreen RPG:** [technical data](../../docs/technical/platform/persistence-and-caching.md) owns current SQL semantics. This guide does not claim that any migration to a file-based target is complete.
+**Offscreen RPG:** [technical data](../../docs/system/platform/persistence-and-caching.md) owns current SQL semantics. This guide does not claim that any migration to a file-based target is complete.
 
 ## 2. Choose concurrency control from the invariant
 

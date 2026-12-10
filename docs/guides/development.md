@@ -1,6 +1,6 @@
 # Development | host development with a per-checkout PostgreSQL
 
-Day-to-day development runs the API and Web on the host with hot reload. Only PostgreSQL runs in Docker (Compose), one isolated instance per checkout. There is no Kubernetes or image build in this loop. Deployment testing is separate: [deployment testing](deployment-testing.md).
+Day-to-day development runs the API and Web on the host with hot reload. Only PostgreSQL runs in Docker (Compose), one isolated instance per checkout. There is no Kubernetes or image build in this loop. Deployment testing is separate: [deployment testing](../runbooks/deployment-testing.md).
 
 Requirements: Node 24.19.0, pnpm 11.19.0 (`pnpm install --frozen-lockfile`), Docker with Compose.
 

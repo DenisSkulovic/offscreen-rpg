@@ -29,7 +29,7 @@ This is design and source inspection. Tests, builds, runtime interleaving experi
 
 ## 2. SPG-H06 | Closed at design-contract level
 
-**Applicable requirements.** Story Play `REQUIREMENTS.md:76,101-115,146,159,167` preserves cancellation, durable recovery, no resurrection, exact custody and settlement despite erased or invalid output. Usage `REQUIREMENTS.md:47-53,99-106,127,138-145` owns conservative incident/recovery and bounded finance acquisition. `docs/technical/platform/spending-and-entitlements.md:23,50` requires the existing SQL-only finance composition, fresh same-executor facts and no root-to-finance upgrade. DUR-D01 E2 §7.1 steps 4–5 require atomic charge, promotion and recovery reference, with megabyte bodies outside the global lock. The text-versioning contract defines digest verification and shared codec admission. None is narrowed by H06.
+**Applicable requirements.** Story Play `REQUIREMENTS.md:76,101-115,146,159,167` preserves cancellation, durable recovery, no resurrection, exact custody and settlement despite erased or invalid output. Usage `REQUIREMENTS.md:47-53,99-106,127,138-145` owns conservative incident/recovery and bounded finance acquisition. `docs/system/platform/spending-and-entitlements.md:23,50` requires the existing SQL-only finance composition, fresh same-executor facts and no root-to-finance upgrade. DUR-D01 E2 §7.1 steps 4–5 require atomic charge, promotion and recovery reference, with megabyte bodies outside the global lock. The text-versioning contract defines digest verification and shared codec admission. None is narrowed by H06.
 
 ### 2.1 Retrieval and decision boundary
 

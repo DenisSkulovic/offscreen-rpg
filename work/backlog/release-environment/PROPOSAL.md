@@ -6,8 +6,8 @@
 
 **What exists today.**
 - The previous release estate: `kind-offscreen-release` on workstations and its installers under `infra/platform/*`, `infra/environments`, `infra/clusters/kind` and `infra/verification`. Retained as recovery; see [infra/README.md](../../../infra/README.md).
-- The ratified deployment-testing slice `kind-offscreen-test`: [deployment and compatibility](../../../docs/technical/platform/deployment-and-compatibility.md#ratified-infra-d01-deployment-target-2026-12-03). It is not the release environment.
-- In-cluster observability only. It shares the cluster's failure domain; see [observability](../../../docs/technical/platform/observability-native-infrastructure.md). No off-cluster retention exists.
+- The ratified deployment-testing slice `kind-offscreen-test`: [deployment and compatibility](../../../docs/system/platform/deployment-and-compatibility.md#ratified-infra-d01-deployment-target-2026-12-03). It is not the release environment.
+- In-cluster observability only. It shares the cluster's failure domain; see [observability](../../../docs/system/platform/observability-native-infrastructure.md). No off-cluster retention exists.
 - Fuller monitoring existed only on the retired dev cluster: [eight Grafana dashboards](https://github.com/DenisSkulovic/offscreen-rpg/tree/cf06088f5/infra/platform/observability/dashboards), [what each service was expected to report](https://github.com/DenisSkulovic/offscreen-rpg/tree/cf06088f5/infra/platform/observability/coverage) and the [collection settings](https://github.com/DenisSkulovic/offscreen-rpg/tree/cf06088f5/infra/platform/observability/values/profiles/dev). Release never had them; start from these instead of writing new ones.
 
 **Open questions for a future Design.**

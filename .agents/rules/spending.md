@@ -1,6 +1,6 @@
 # Spending | live model calls during development
 
-This is a personally funded project with a strict allowance. The rule covers paid or potentially billable calls to game model providers (OpenRouter) during development and play. [Usage policy](../../docs/technical/platform/spending-and-entitlements.md) owns account profiles, strictest-limit resolution, usage windows, and hold and recovery in the product itself.
+This is a personally funded project with a strict allowance. The rule covers paid or potentially billable calls to game model providers (OpenRouter) during development and play. [Usage policy](../../docs/system/platform/spending-and-entitlements.md) owns account profiles, strictest-limit resolution, usage windows, and hold and recovery in the product itself.
 
 ## When live calls are allowed
 

@@ -1,6 +1,6 @@
 # Agents
 
-**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** Accepted architecture and cross-package policy: [Agents technical contract](../../../docs/technical/platform/agent-core.md). This README is the source map, realization and known gaps; it is not a second requirement owner.
+**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** Accepted architecture and cross-package policy: [Agents technical contract](../../../docs/system/platform/agent-core.md). This README is the source map, realization and known gaps; it is not a second requirement owner.
 
 `@offscreen/agents` runs one admitted agent task over injected ports and returns a closed outcome. It has no root export. The public surface and code-line counts below reflect AGT-SIMP-03 on base `d33284482` (2026-12-09).
 

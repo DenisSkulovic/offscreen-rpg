@@ -1,6 +1,6 @@
 # Kubernetes gateway
 
-Disposable Gateway API edge for the [educational laboratory](../technical/platform/topology.md#distributed-learning-target). This is not the game, not Compose, and not [First hosted deployment](../technical/platform/deployment-and-compatibility.md#deployment-sequencing-and-database-compatibility). The cluster procedure remains [Kubernetes lab](kubernetes-lab.md).
+Disposable Gateway API edge for the [educational laboratory](../../system/platform/topology.md#distributed-learning-target). This is not the game, not Compose, and not [First hosted deployment](../../system/platform/deployment-and-compatibility.md#deployment-sequencing-and-database-compatibility). The cluster procedure remains [Kubernetes lab](lab.md).
 
 ## What this procedure is
 
@@ -14,13 +14,13 @@ Platform install manifests live in `infra/platform/gateway/` (`gateway.yaml` is 
 
 This lab does not terminate TLS. The Gateway listener is `HTTP` on container port 8000. The Traefik Service is `ClusterIP`. No certificate is mounted, and the websecure Service port is not published. An HTTPS handshake to the loopback port is supposed to fail.
 
-That is a deliberate plain-HTTP exception for a disposable loopback lab. It is not a hosted edge, not a browser origin, and not a claim that production traffic may skip TLS. [Deployment sequencing and database compatibility](../technical/platform/deployment-and-compatibility.md#deployment-sequencing-and-database-compatibility) still owns the hosted-release boundary. This page does not change it.
+That is a deliberate plain-HTTP exception for a disposable loopback lab. It is not a hosted edge, not a browser origin, and not a claim that production traffic may skip TLS. [Deployment sequencing and database compatibility](../../system/platform/deployment-and-compatibility.md#deployment-sequencing-and-database-compatibility) still owns the hosted-release boundary. This page does not change it.
 
 ## A Gateway is not authorization
 
 The Gateway chooses a backend from the path. It does not decide who the player is, and it does not verify a webhook signature.
 
-The synthetic API returns `decision: unauthorized` and `trusted-role: none` even when the request carries `X-Forwarded-User: admin` or a fake `Stripe-Signature`. Traefik is configured with `forwardedHeaders.insecure: false` and an empty trusted-IP list, so a client-supplied `X-Forwarded-For` is not the sole client identity. The application still must not treat any forwarded header as a session. Game SSE hints stay on [GET truth and SSE hints](../technical/platform/http-api-and-client-contracts.md#get-truth-and-sse-hints). The `/events` stream here is a synthetic timing probe, not that contract.
+The synthetic API returns `decision: unauthorized` and `trusted-role: none` even when the request carries `X-Forwarded-User: admin` or a fake `Stripe-Signature`. Traefik is configured with `forwardedHeaders.insecure: false` and an empty trusted-IP list, so a client-supplied `X-Forwarded-For` is not the sole client identity. The application still must not treat any forwarded header as a session. Game SSE hints stay on [GET truth and SSE hints](../../system/platform/http-api-and-client-contracts.md#get-truth-and-sse-hints). The `/events` stream here is a synthetic timing probe, not that contract.
 
 `POST /api/hooks/example` accepts an unsigned body and records `signature-checked: false`. No payment provider is called.
 

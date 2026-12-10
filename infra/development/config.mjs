@@ -278,7 +278,7 @@ export function setup(root, { context, webPort, apiPort, postgresPort }) {
       APP_ORIGIN: `http://127.0.0.1:${web}`,
       BETTER_AUTH_SECRET: secret(),
       BETTER_AUTH_COOKIE_PREFIX: project,
-      // Fill in a GitHub OAuth app for local use before starting the API (see docs/runbooks/development.md).
+      // Fill in a GitHub OAuth app for local use before starting the API (see docs/guides/development.md).
       GITHUB_CLIENT_ID: '',
       GITHUB_CLIENT_SECRET: '',
     },

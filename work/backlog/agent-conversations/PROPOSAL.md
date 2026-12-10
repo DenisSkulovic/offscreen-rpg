@@ -20,7 +20,7 @@ No product consumer requires persistent threads yet; storage, retention and conc
 
 ## Inherited constraints
 
-History never re-grants scope; whole complete turns only; no last-writer-wins merge; Temporal history is not a conversation store; Redis may accelerate, never own. Inherits unchanged: C01, H01, H02 ([inference](../../../docs/technical/platform/inference.md)), LLM-IR-H01/H02/H03, USG monetary custody and recovery, AUTHZ G-AUTHZ-01–04, ENT gates, [agent-core](../../../docs/technical/platform/agent-core.md) future gates. Activation and qualification gates stay in those canonical owners; this record does not restate or relax them.
+History never re-grants scope; whole complete turns only; no last-writer-wins merge; Temporal history is not a conversation store; Redis may accelerate, never own. Inherits unchanged: C01, H01, H02 ([inference](../../../docs/system/platform/inference.md)), LLM-IR-H01/H02/H03, USG monetary custody and recovery, AUTHZ G-AUTHZ-01–04, ENT gates, [agent-core](../../../docs/system/platform/agent-core.md) future gates. Activation and qualification gates stay in those canonical owners; this record does not restate or relax them.
 
 ## Dependencies
 

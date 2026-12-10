@@ -20,7 +20,7 @@ pnpm --filter @offscreen/db-migrations review:change -- --base main
 
 Lexical hints are heuristic (they may match SQL comments and miss dynamic SQL). **Absence of hints does not mean a migration is safe.** There is no automatic down migration or enforced approval gate in this package.
 
-Authority: [Controlled database operations](../../docs/technical/platform/database-operations.md) — schema review covers historical integrity and lexical risk hints; recovery and compatibility remain human-owned.
+Authority: [Controlled database operations](../../docs/system/platform/database-operations.md) — schema review covers historical integrity and lexical risk hints; recovery and compatibility remain human-owned.
 
 ## Recovery and ordinary schema changes
 

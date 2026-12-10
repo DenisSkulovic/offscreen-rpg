@@ -1,8 +1,8 @@
 # Kubernetes RabbitMQ (native optional platform)
 
-Optional RabbitMQ on the release kind cluster from [Kubernetes lab](kubernetes-lab.md). It is **not** the game, not the PostgreSQL outbox, not a development broker, and not [First hosted deployment](../technical/platform/deployment-and-compatibility.md#deployment-sequencing-and-database-compatibility). Enable only when an actual consumer requirement exists and authorized live proof is in scope.
+Optional RabbitMQ on the release kind cluster from [Kubernetes lab](lab.md). It is **not** the game, not the PostgreSQL outbox, not a development broker, and not [First hosted deployment](../../system/platform/deployment-and-compatibility.md#deployment-sequencing-and-database-compatibility). Enable only when an actual consumer requirement exists and authorized live proof is in scope.
 
-Implementation and contract: [Native RabbitMQ infrastructure](../technical/platform/rabbitmq-native-infrastructure.md). **Runtime live install, fresh release runtime, migration, and fault proof are NOT RUN** on the integration branch; source tests exist under `infra/platform/rabbitmq/tests/`. There is no live protocol or fault proof harness in the repository.
+Implementation and contract: [Native RabbitMQ infrastructure](../../system/platform/rabbitmq-native-infrastructure.md). **Runtime live install, fresh release runtime, migration, and fault proof are NOT RUN** on the integration branch; source tests exist under `infra/platform/rabbitmq/tests/`. There is no live protocol or fault proof harness in the repository.
 
 ## What the native chart installs
 

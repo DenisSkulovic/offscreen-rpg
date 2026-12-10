@@ -35,11 +35,11 @@ const RELEASE_INSTALL = join(
 );
 const OBJECT_RUNBOOK = join(
   REPO_ROOT,
-  'docs/runbooks/kubernetes-object-storage.md',
+  'docs/runbooks/kubernetes/object-storage.md',
 );
 const BOOTSTRAP_RUNBOOK = join(
   REPO_ROOT,
-  'docs/runbooks/kubernetes-content-bootstrap.md',
+  'docs/runbooks/kubernetes/content-bootstrap.md',
 );
 
 const admin = {

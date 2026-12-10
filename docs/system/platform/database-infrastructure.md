@@ -56,7 +56,7 @@ Use the native `db.transaction` with a short SQL-only callback; the repository's
 
 ## Local CNPG topology
 
-The release cluster CNPG platform remains a legitimate engineering capability. Its source is under `infra/platform/postgres/`; operating procedures are in [Kubernetes PostgreSQL](../../runbooks/kubernetes-postgres.md). The release baseline name is `lab-pg`. The selected source baseline is `max_connections=100`; occupied runtime configuration can differ. This is not a workload capacity or HA certification.
+The release cluster CNPG platform remains a legitimate engineering capability. Its source is under `infra/platform/postgres/`; operating procedures are in [Kubernetes PostgreSQL](../../runbooks/kubernetes/postgres.md). The release baseline name is `lab-pg`. The selected source baseline is `max_connections=100`; occupied runtime configuration can differ. This is not a workload capacity or HA certification.
 
 Ordinary ensure creates absent exact pinned resources or reuses compatible resources without implicitly changing the instance count. Refuse partial/unreadable or incompatible operator/cluster identities. No adoption, overwrite, forced conflicts, repair-by-deletion or blind retry of unknown writes. Preserve exact ownership, pinned manifests/default comparison, primary/RW readiness and writable SQL checks. Cooperating installers use bounded exclusive lock custody; owner maintenance excludes other mutation paths. No general repair executor.
 

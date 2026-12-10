@@ -10,7 +10,7 @@ Only an explicitly assigned isolated disposable PostgreSQL instance with separat
 
 `pnpm --filter @offscreen/db test` compiles the tests into `build/` and runs the offline unit tests. Root `pnpm test:db` invokes the DB integration script (which compiles into `build/` itself) against an isolated instance given by `DB_TEST_ADMIN_URL` (superuser `postgres`). The fixture creates and drops randomized databases and roles it recorded itself, and runs serially (concurrency 1). Read the exact fixture and [DB package README](../../packages/foundation/db/README.md) before execution. No non-disposable target, no replay after unknown commit.
 
-The [verification runner](../technical/platform/verification-programmes.md) has separately authorized owned resource programmes. Do not point them at an existing tenant or infer native PASS from unit tests.
+The [verification runner](../system/platform/verification-programmes.md) has separately authorized owned resource programmes. Do not point them at an existing tenant or infer native PASS from unit tests.
 
 ## Identity checks
 

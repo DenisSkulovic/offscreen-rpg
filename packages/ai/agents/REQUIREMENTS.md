@@ -1,6 +1,6 @@
 # Agents requirements
 
-The requirement set of `@offscreen/agents`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). It states what must hold, not how the code does it. Selected architecture and cross-package policy live in the [Agents technical contract](../../../docs/technical/platform/agent-core.md); the source map, realization and known gaps live in the [package README](README.md); proof lives in tests and evidence.
+The requirement set of `@offscreen/agents`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). It states what must hold, not how the code does it. Selected architecture and cross-package policy live in the [Agents technical contract](../../../docs/system/platform/agent-core.md); the source map, realization and known gaps live in the [package README](README.md); proof lives in tests and evidence.
 
 ## Purpose
 
@@ -80,7 +80,7 @@ Execute one admitted agent task: alternate guarded model generation steps with a
 **Composition and versioned references.**
 
 - The execution definition carried into durable execution is the smallest serializable record of the task's instructions, its authorized tools (name, semantic version, read/write kind, model-visible descriptor identity) and its terminal.
-- Before any tool binds for a durable step, the bindings composed from trusted code are verified against the admitted composition, so a changed tool, descriptor, terminal, skill set or policy is refused. The consumer owns this verification, and it must give integrity equal to or stronger than M06 ([A01](../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04)).
+- Before any tool binds for a durable step, the bindings composed from trusted code are verified against the admitted composition, so a changed tool, descriptor, terminal, skill set or policy is refused. The consumer owns this verification, and it must give integrity equal to or stronger than M06 ([A01](../../../docs/system/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04)).
 - Skills are read through tools over an immutable, pinned skill set. Activating a skill grants no authority, and no skill script runs.
 
 ## Invariants
@@ -122,6 +122,6 @@ Configured values belong to consumers and to the technical contract's selected p
 - Effect deduplication: the owning operation, using the effect key.
 - Story fiction, prompts and tool semantics: the domain.
 - Telemetry: Agents emits none; consumers trace port calls.
-- Generic previous-turn conversation history ([A02](../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04)): not provided until a real consumer requires it.
+- Generic previous-turn conversation history ([A02](../../../docs/system/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04)): not provided until a real consumer requires it.
 - Generic attachment, contribution and manifest reconstruction machinery (A01): composition verification belongs to the consumer.
 - Streaming, parallel or asynchronous tools, conversations, compaction, delegation, approval, tool discovery, MCP and code mode: deferred with owners and triggers in the [Wave IV backlog](../../../work/backlog/README.md). They are deferred, not withdrawn.

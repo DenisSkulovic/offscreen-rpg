@@ -1,6 +1,6 @@
 # @offscreen/usage
 
-**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** Cross-package spending obligations: [spending contract](../../../docs/technical/platform/spending-and-entitlements.md). This README is the source map, consumer list, known gaps and verification notes, inspected at `main` `19de59dea` on 2026-12-09.
+**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** Cross-package spending obligations: [spending contract](../../../docs/system/platform/spending-and-entitlements.md). This README is the source map, consumer list, known gaps and verification notes, inspected at `main` `19de59dea` on 2026-12-09.
 
 Provider-expense custody: whole-task envelopes, reservations, one-use dispatch permits, exact settlement, holds and protected operator recovery, on native PostgreSQL/Drizzle with one finance advisory lock. Private workspace (`private: true`). Built by [USG-D01-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-04--usg-d01-01-provider-expense-custody/CHANGE.md), corrected by [USG-D01-02](https://github.com/DenisSkulovic/offscreen-rpg/blob/3d1c7b381e3695fa0bbcf0a10d042e2837d43f33/work/changes/archive/2026-12/other/2026-12-05--usg-d01-02-released-hold-recovery/CHANGE.md), extended by ADM-D01 A, LIVE-ACTIVATE-01 and the Story Play dual execution-mode checkpoint. Funded production activation is not provided.
 
@@ -23,7 +23,7 @@ Other consumers of the tables and commands:
 - **Local provisioning:** `infra/development/synthetic-funding.mjs` (scripted lane and sponsored accounts); `live-funding.mjs`, `provision-live.mjs`, `activate-live-lane.mjs`, `live-operator.mjs` (live lane, payer with zero allowance, resume).
 - **Story Play erasure** locks funded attempts by `usage_operation_id` and never deletes Usage rows.
 
-Adjacent owners: [Entitlements](../entitlements/CONTRACT.md) (capability permission), [Models](../../../docs/technical/platform/inference.md) (wire, transport, metering), Story Play (composition, durable execution, publication), [Billing](../billing/README.md) and [Pricing](../pricing/README.md) (customer money; candidates).
+Adjacent owners: [Entitlements](../entitlements/CONTRACT.md) (capability permission), [Models](../../../docs/system/platform/inference.md) (wire, transport, metering), Story Play (composition, durable execution, publication), [Billing](../billing/README.md) and [Pricing](../pricing/README.md) (customer money; candidates).
 
 ## Source map
 

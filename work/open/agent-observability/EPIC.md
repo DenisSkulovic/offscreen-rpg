@@ -4,7 +4,7 @@
 
 | Change | Outcome | Source gate / current status |
 | --- | --- | --- |
-| [OBS-01](../../archive/2026-12/agent-observability/2026-12-09--obs-01-phoenix-service/ISSUE.md) | Optional native authenticated Phoenix host | Source joined 2026-12-09; archived. Native proof open (OBS-06, [runbook](../../../docs/runbooks/development-observability.md#optional-phoenix-trace-ui-obs-01)) |
+| [OBS-01](../../archive/2026-12/agent-observability/2026-12-09--obs-01-phoenix-service/ISSUE.md) | Optional native authenticated Phoenix host | Source joined 2026-12-09; archived. Native proof open (OBS-06, [guide](../../../docs/guides/development-observability.md#optional-phoenix-trace-ui-obs-01)) |
 | [OBS-02](../../archive/2026-12/agent-observability/2026-12-09--obs-02-agent-tracing/ISSUE.md) | Dedicated provider, closed ordinary admission and isolated synthetic AI SDK witness | Source joined 2026-12-09; archived. Runtime proof open (OBS-06) |
 | [OBS-03](../../archive/2026-12/agent-observability/2026-12-09--obs-03-durable-trajectory/ISSUE.md) | One metadata span per story Activity, grouped by attempt (no connected tree in ordinary runs); launcher binding | Source joined 2026-12-09 after [focused confirmation](../../archive/2026-12/agent-observability/2026-12-09--obs-03-durable-trajectory/BUILT-CONFIRMATION.md) at `e0669e017`; archived. OBS-06 joint proof pending |
 | OBS-04 | Required authorized protected inspection | PLANNER-BLOCKED: DWB per-read audit, revocation and derived-copy erasure custody; separate design, no activation |
