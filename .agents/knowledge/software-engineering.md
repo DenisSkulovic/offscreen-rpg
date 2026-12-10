@@ -47,14 +47,14 @@ Engineering also works under uncertainty. Name what is unknown, decide what can 
 
 A common and costly reasoning error is collapsing different levels into one sentence. Each level has a different owner and a different kind of evidence. The binding order is the [requirements law](../../AGENTS.md#requirements-are-the-authority-code-is-an-artifact): when the required behavior changes, write the accepted target first; when the implementation is corrected or simplified, judge it against requirements that stay valid. A specification left stale while behavior changed is an engineering failure, not a documentation style.
 
-| Level               | Example (story resume)                                                                                    | Owner                                       | Evidence that it holds                |
-| ------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------- |
-| Stakeholder need    | "I want to continue my story when I come back tomorrow."                                                  | Owner                                       | Owner statement                       |
-| Product requirement | The player can resume an admitted story without losing committed narrative progress.                      | Product docs                                | Validation: a player actually resumes |
-| Technical guarantee | A committed story revision survives a process restart and a stale generation attempt cannot overwrite it. | Technical docs and package requirement sets | Verification against the guarantee    |
-| Design decision     | Transactional persistence with revision-checked publication.                                              | ADR or design proposal                      | Review against alternatives           |
-| Implementation      | PostgreSQL constraint, Drizzle query, one transaction boundary.                                           | Code                                        | Source review, structure gate         |
-| Verification        | Restart test and stale-writer overlap test.                                                               | Tests                                       | Observed PASS at a named revision     |
+| Level               | Example (story resume)                                                                                    | Owner                                       | Evidence that it holds                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------ |
+| Stakeholder need    | "I want to continue my story when I come back tomorrow."                                                  | Owner                                       | Owner statement                            |
+| Product requirement | The participant can resume an admitted story without losing committed narrative progress.                 | Product docs                                | Validation: a participant actually resumes |
+| Technical guarantee | A committed story revision survives a process restart and a stale generation attempt cannot overwrite it. | Technical docs and package requirement sets | Verification against the guarantee         |
+| Design decision     | Transactional persistence with revision-checked publication.                                              | ADR or design proposal                      | Review against alternatives                |
+| Implementation      | PostgreSQL constraint, Drizzle query, one transaction boundary.                                           | Code                                        | Source review, structure gate              |
+| Verification        | Restart test and stale-writer overlap test.                                                               | Tests                                       | Observed PASS at a named revision          |
 
 Recognize these confusions on sight:
 
@@ -68,11 +68,11 @@ Traceability is the practical test: from any retained mechanism you should be ab
 
 ## 3. Systems thinking: the outcome is owned end to end
 
-A system is not the sum of correct components. Its behavior emerges from their interactions: ordering, timing, partial failure, shared state and mismatched assumptions at interfaces. Every package can pass its own tests while the player cannot play.
+A system is not the sum of correct components. Its behavior emerges from their interactions: ordering, timing, partial failure, shared state and mismatched assumptions at interfaces. Every package can pass its own tests while the participant cannot play.
 
 For any cross-package behavior:
 
-1. **Name the journey.** State it from the user's side: "the player selects an intention and receives the next scene", "the developer configures a story in the Workbench", "the developer inspects one agent execution trace".
+1. **Name the journey.** State it from the user's side: "the participant selects an intention and receives the next scene", "the developer configures a story in the Workbench", "the developer inspects one agent execution trace".
 2. **Trace each step to its owner.** Authorization, admission, durable execution, model invocation, persistence, publication, delivery. Each step should have one owning package and one contract.
 3. **Look at the seams, not only the steps.** Most system failures live between owners: an identifier one side assumes and the other never sends, a timeout shorter than the work behind it, a retry on one side and no idempotency on the other, an error one side swallows that the other needed.
 4. **Find the unowned outcome.** If nobody owns "the journey works", nobody will notice when it stops working. Package requirements are derived from the journeys they serve; they do not stand alone.
@@ -107,7 +107,7 @@ A professional recommendation compares real alternatives before choosing one.
 4. **Match decision effort to reversibility and consequence.** A persisted format, a public contract, data ownership or a financial boundary deserves a written comparison. A private helper's name does not. The cost of deciding is part of the cost of the decision ([architecture, §5](architecture-decision-space.md#5-reversibility-evolution-and-delivery-economics)).
 5. **State what would reverse the choice.** A recommendation without a reversal condition is a preference.
 
-Reliability is also an economic choice. Google SRE sets reliability targets deliberately below "perfect", because each extra nine costs more and slows change ([Embracing risk](https://sre.google/sre-book/embracing-risk/)). Production readiness is relative to an intended environment, workload and risk; a local pre-POC game does not need a production operations estate, and it does need its data and financial guarantees.
+Reliability is also an economic choice. Google SRE sets reliability targets deliberately below "perfect", because each extra nine costs more and slows change ([Embracing risk](https://sre.google/sre-book/embracing-risk/)). Production readiness is relative to an intended environment, workload and risk; a local pre-POC product does not need a production operations estate, and it does need its data and financial guarantees.
 
 ## 6. Empirical engineering: measure instead of guessing
 
@@ -136,9 +136,9 @@ The [testing manual](testing-and-quality-evidence.md) owns how to design discrim
 - **Verification:** did we build the system right? Does the implementation satisfy its specification? Tests, inspection, analysis, contract checks.
 - **Validation:** did we build the right system? Does it achieve its purpose for its user? Demonstration, actual use, observation, feedback.
 
-The distinction comes from systems engineering and is explicit in NASA practice. A system can pass every verification check against a specification that does not serve the need. A campaign of three hundred passing assertions that never shows the player starting a story, choosing an intention and seeing the next scene has verified mechanisms and validated nothing.
+The distinction comes from systems engineering and is explicit in NASA practice. A system can pass every verification check against a specification that does not serve the need. A suite of three hundred passing assertions that never shows the participant starting a story, choosing an intention and seeing the next scene has verified mechanisms and validated nothing.
 
-For this project, the validation targets are user journeys: the player can play a story through; the developer can configure and inspect stories; the developer can inspect what an agent did and what it cost. When work serves one of those journeys, the report says whether the journey was demonstrated, at what revision and by whom, or says NOT RUN. [Verification](../rules/verification.md) owns how proof is scheduled and recorded; this section only insists that both questions are asked.
+For this project, the validation targets are user journeys: the participant can play a story through; the developer can configure and inspect stories; the developer can inspect what an agent did and what it cost. When work serves one of those journeys, the report says whether the journey was demonstrated, at what revision and by whom, or says NOT RUN. [Verification](../rules/verification.md) owns how proof is scheduled and recorded; this section only insists that both questions are asked.
 
 ## 8. Software is maintained, not finished
 

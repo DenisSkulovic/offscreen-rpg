@@ -1,11 +1,11 @@
 ---
 name: harness-audit
-description: Audit, troubleshoot or improve the coding-agent harness - AGENTS.md, client adapters, rules, skills, context loading, cost of agent sessions and handoffs. Not for the in-game Storyteller or gameplay code.
+description: Audit, troubleshoot or improve the coding-agent harness - AGENTS.md, client adapters, rules, skills, context loading, cost of agent sessions and handoffs. Not for the product's Storyteller or product code.
 ---
 
 # Harness audit
 
-Use for a coding-agent setup problem or an expensive or failing agent session. Never use it for Storyteller tuning or in-game model costs. [HARNESS.md](../../HARNESS.md) owns what each client loads, the context budget and the sources this setup follows.
+Use for a coding-agent setup problem or an expensive or failing agent session. Never use it for Storyteller tuning or product model costs. [HARNESS.md](../../HARNESS.md) owns what each client loads, the context budget and the sources this setup follows.
 
 1. **State one observed problem**, with its evidence. Examples:
    - a duplicated always-on instruction;
@@ -44,7 +44,7 @@ Use for a coding-agent setup problem or an expensive or failing agent session. N
 
    Recommend at most three, ranked, with their risks. Never impose a read budget that prevents correctness.
 
-5. **Edit only the smallest harness file that owns the problem.** Never touch `apps/`, `packages/`, game prompts or billing, or product intent without separate scope. Add a skill only for a distinct trigger with real procedure.
+5. **Edit only the smallest harness file that owns the problem.** Never touch `apps/`, `packages/`, Storyteller prompts or billing, or product intent without separate scope. Add a skill only for a distinct trigger with real procedure.
 6. **Validate.** Check paths and frontmatter, and show what becomes always-on versus conditional. Give a real-client check that proves discovery. Static Markdown checks prove neither cost nor behavior.
 
 Deliver: `problem and evidence | cause | change made or proposed | before/after loading | unverified client behavior | one measurement to confirm or refute`. A wrong product design goes to `design-review`; needed code changes go to a separate issue.

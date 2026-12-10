@@ -1,11 +1,11 @@
 ---
 name: frontend-engineering
-description: Review or design React 19 and Next.js App Router implementation decisions in Offscreen RPG, including server/client boundaries, state, effects, async races, accessibility and UI verification. Coding-agent expertise, not in-game AI behavior.
+description: Review or design React 19 and Next.js App Router implementation decisions in Offscreen RPG, including server/client boundaries, state, effects, async races, accessibility and UI verification. Coding-agent expertise, not the product's Storyteller behavior.
 ---
 
 # React / Next.js frontend engineering
 
-**Trigger:** A real `apps/web` feature or high-risk React/Next.js diff, especially scene state, saved choice, pending narration, historical data, forms, accessibility or rendering performance. Use `player-experience-design` separately to settle _what the player should experience_. This skill is about building that experience correctly.
+**Trigger:** A real `apps/web` feature or high-risk React/Next.js diff, especially scene state, saved choice, pending narration, historical data, forms, accessibility or rendering performance. Use `story-experience-design` separately to settle _what the participant should experience_. This skill is about building that experience correctly.
 
 **For an area-wide React/Next.js redesign:** start from [design practice](../../rules/design.md), define the intended render/state/data/auth/accessibility/testing architecture before scoring existing components, and audit source against that target. Keep visual art direction as a separate but compatible design track. For a narrow bug, use the current technical contract directly.
 
@@ -21,7 +21,7 @@ For a consequential state/fetch/async design or review, read the relevant sectio
 
 ## Diagnostic lenses
 
-- **Client vs server:** Keep secrets, owner checks and data access server-side. A `'use client'` module pulls its imports into the client graph. Browser state is presentation, not authoritative campaign state.
+- **Client vs server:** Keep secrets, owner checks and data access server-side. A `'use client'` module pulls its imports into the client graph. Browser state is presentation, not authoritative story state.
 - **State:** Derive display-only values in render rather than synchronizing redundant state with Effects. Respect state snapshots and immutable updates; use stable keys to preserve/reset the _intended_ component identity.
 - **Async correctness:** A late response, duplicate click, route change or stale revision must not overwrite a newer authoritative snapshot. Prefer the shared `@offscreen/web-http` transport, TanStack Query cancellation and server revision fences ([stack web](../../rules/stack-web.md#state-and-data)). Cleanup subscriptions/listeners; use cancellation or result identity checks for concurrent fetches.
 - **UI states:** Model unavailable, loading, pending, blocked, failed, uncertain and completed distinctly. Do not fake success while generation is pending, make refresh re-dispatch a paid call, or enable a choice that server policy has held. Show actionable recovery.
@@ -32,4 +32,4 @@ For a consequential state/fetch/async design or review, read the relevant sectio
 
 Give: `component/route owner | server/client data flow | state transition sketch | race/failure case | UI/a11y acceptance | narrow test + visual inspection`. The implementation issue should name the smallest relevant components and avoid rewriting entire pages without a spec. Do not claim accessibility or visual quality from TypeScript compilation alone.
 
-**Practical acceptance example:** a player selects an authorized choice; the UI disables duplicates and shows accepted pending state; a stale earlier response cannot replace a newer published passage; a real uncertain-provider state offers no fabricated retry. Test both normal response ordering and reversed resolution order. Distinguish intended UI projection from runtime state/permission.
+**Practical acceptance example:** a participant selects an authorized choice; the UI disables duplicates and shows accepted pending state; a stale earlier response cannot replace a newer published passage; a real uncertain-provider state offers no fabricated retry. Test both normal response ordering and reversed resolution order. Distinguish intended UI projection from runtime state/permission.

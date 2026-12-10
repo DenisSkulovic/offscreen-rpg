@@ -98,7 +98,7 @@ A subtask is **Ready** when it states:
 1. **Mechanism and outcome:** what the developer owns and the observable result.
 2. **Starting points:** base SHA, verified paths and symbols, affected callers. These are where to start reading, not a limit.
 3. **Requirements:** links to the requirement-set headings this mechanism serves, and the guarantees that must hold.
-4. **Boundaries:** other subtasks' mechanisms not to touch, and each shared resource with its single owner (migrations, lockfile, package exports, workflow and Game Authority files, fixtures, ports, databases).
+4. **Boundaries:** other subtasks' mechanisms not to touch, and each shared resource with its single owner (migrations, lockfile, package exports, workflow files, fixtures, ports, databases).
 5. **Consequential algorithm, in full,** for transaction, security, financial or migration semantics: lock order, allowed states, compare-and-swap condition, idempotency, retry and replay. Otherwise "none".
 6. **What disappears:** code, state, interfaces and tests expected to go.
 7. **Tests:** what they must verify, with command and working directory, a discriminating negative where one exists, or the named downstream owner.

@@ -31,7 +31,7 @@ The benchmark stories, examples and worked playthroughs form a living design cor
 
 The corpus exists to keep the engine honest across radically different stories.
 
-Drive connected game flows against the corpus repeatedly. A checklist is a falsifiable expectation, not ceremonial release evidence. Before changing anything, classify each discrepancy as one of:
+Drive connected story flows against the corpus repeatedly. A checklist is a falsifiable expectation, not ceremonial release evidence. Before changing anything, classify each discrepancy as one of:
 
 - an implementation defect;
 - a missing mechanic;
@@ -55,7 +55,7 @@ When prompt composition or authority is under investigation, inspect the exact p
   - Scenario content supplies currency, employment, wages, species and example activities. None of these is ever a mandatory character or outcome field.
   - Favor generic story progression over a simulation per activity or population.
   - The selected profile and world determine tone, pace and fiction.
-- **Game and application authority** owns mechanics, fictional time, rights, persistence, the model budget and publication. Fixtures use ordinary application authority, never hidden scenario-specific behavior.
+- **Story and application authority** owns mechanics, fictional time, rights, persistence, the model budget and publication. Fixtures use ordinary application authority, never hidden scenario-specific behavior.
 - **Narrative units.** [Glossary](../../docs/product/foundations/glossary.md) distinguishes the Storyteller turn, scene, passage, model round and memory segment. Do not use chapters as a substitute for these.
 - **Generated content is a proposal.** Narration, offers and generated changes stay proposals until validated and published against authoritative state. Never convert fictional prose into mechanical effects without admission.
 - **Preserve these guarantees:**

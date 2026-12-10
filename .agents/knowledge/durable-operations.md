@@ -1,6 +1,6 @@
 # Stateful systems and durable operations: design decisions and real consequences
 
-**For:** backend architects, data engineers, Temporal/queue designers, API integrators, reviewers and test strategists. **Scope:** data authority, concurrency, persistence, caching, async coordination and external systems. It is **not** the game's Storyteller cost policy. Read the relevant section, not the entire guide, when the design involves shared state or uncertain effects.
+**For:** backend architects, data engineers, Temporal/queue designers, API integrators, reviewers and test strategists. **Scope:** data authority, concurrency, persistence, caching, async coordination and external systems. It is **not** the product's Storyteller cost policy. Read the relevant section, not the entire guide, when the design involves shared state or uncertain effects.
 
 **Route:** [data ownership](#1-design-the-state-and-data-lifecycle) · [SQL choice](#2-choose-concurrency-control-from-the-invariant) · [cache trade-offs](#3-caches-and-read-models-are-consistency-choices) · [async design](#4-synchronous-async-and-workflow-patterns) · [external integration](#5-third-party-protocols-are-products-to-maintain) · [operations](#6-operability-scale-and-security-are-design-inputs) · [proofs](#7-design-choices-through-concrete-cases).
 
@@ -123,7 +123,7 @@ A naive check-then-insert can race. Claim intent atomically and verify same-key 
 
 Which timezone? DST spring gap or repeated autumn hour? Business date or UTC instant? Catch-up after downtime? One occurrence ID must survive duplicate launches; leases/fencing stop stale workers from committing after ownership moves.
 
-**Temporal/workflow principle:** durable orchestration is not the state authority. Activity/application must recheck current ownership and idempotency. A workflow completion is not automatically a committed game result.
+**Temporal/workflow principle:** durable orchestration is not the state authority. Activity/application must recheck current ownership and idempotency. A workflow completion is not automatically a committed story result.
 
 Deep: [Temporal docs](https://docs.temporal.io/), [study: scheduled jobs and distributed execution](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE325-backends-in-the-wild/SE325-L03-scheduled-jobs-time-and-distributed-execution.md).
 

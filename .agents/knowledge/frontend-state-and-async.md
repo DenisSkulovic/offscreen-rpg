@@ -1,6 +1,6 @@
 # Frontend state and asynchronous correctness: field guide
 
-**Audience:** React/Next.js architects, developers, independent reviewers, test strategists and UX-state designers. **Trigger:** changing identity-scoped UI state, fetches, subscriptions, forms, mutations, loading/recovery or client/server boundaries. **Not:** routine static styling. This is engineering knowledge, **not** new game product requirements.
+**Audience:** React/Next.js architects, developers, independent reviewers, test strategists and UX-state designers. **Trigger:** changing identity-scoped UI state, fetches, subscriptions, forms, mutations, loading/recovery or client/server boundaries. **Not:** routine static styling. This is engineering knowledge, **not** new product requirements.
 
 **Navigate:** [ownership](#1-state-inventory-before-library-choice) · [Effects](#2-effects-are-lifetimes-not-generic-event-handlers) · [two race defects](#3-races-can-break-update-authority-and-display-consistency) · [cache](#4-server-state-is-a-cache-with-identity) · [optimistic updates](#5-mutations-and-optimism-are-temporary-claims) · [SSR and security](#6-rendering-and-identity-boundaries) · [testing](#7-adversarial-proof-matrix).
 
@@ -47,7 +47,7 @@ An Effect manages synchronization with an **external relationship** after render
 | Operation                             | Usually belongs in                          | What goes wrong otherwise                                     |
 | ------------------------------------- | ------------------------------------------- | ------------------------------------------------------------- |
 | Derive visible total or filtered list | Render/memoized calculation                 | Effect creates redundant stale state and extra passes         |
-| Submit player-selected command        | Explicit event handler and server operation | Effect may rerun on remount and repeat an irreversible action |
+| Submit participant-selected command   | Explicit event handler and server operation | Effect may rerun on remount and repeat an irreversible action |
 | Subscribe to story/status updates     | Effect with cleanup and correct identity    | Old event source survives a route or login change             |
 | Reset a new entity's form             | Deliberate identity/key or state transition | Old entity's values remain in the new form                    |
 | Fetch reusable server-state           | Framework/query lifecycle or scoped Effect  | DIY fetch duplicates request races, caching and retry policy  |
@@ -58,7 +58,7 @@ An Effect manages synchronization with an **external relationship** after render
 
 **Strict Mode:** Development `setup → cleanup → setup` often reveals a missing cleanup. A `useRef` “only connect once” guard can hide the leak by skipping the re-setup after cleanup. The required property is a correctly synchronized external relationship after _any_ mount sequence, not “console printed connect only once.”
 
-**Irreversible operations:** An Effect should not directly charge money or commit a player command merely because the component mounted. Use an intentional event/command and durable server idempotency. Even a perfectly cleaned-up Effect cannot undo an external payment.
+**Irreversible operations:** An Effect should not directly charge money or commit a participant command merely because the component mounted. Use an intentional event/command and durable server idempotency. Even a perfectly cleaned-up Effect cannot undo an external payment.
 
 Deep study: [SE250-L02 Effects, closures and component lifecycles](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE250-react-engineering/SE250-L02-effects-closures-and-component-lifecycles.md). Primary: [React Effects](https://react.dev/learn/synchronizing-with-effects) and [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect).
 
@@ -172,7 +172,7 @@ Project sources: [Web workspace map](../../apps/web/README.md), [product specifi
 
 **What each role contributes:**
 
-- Product/UX designer: precisely distinguish accepted, pending, blocked, failed, uncertain and settled in player-visible language.
+- Product/UX designer: precisely distinguish accepted, pending, blocked, failed, uncertain and settled in participant-visible language.
 - React architect: provide state authority/identity/lifetime inventory and at least one credible concurrency timeline.
 - Developer: preserve approved semantics, do not invent a second version policy, run narrowly relevant checks.
 - Frontend reviewer: find an _independent_ stale/identity/rollback counterexample, not “hooks look good.”

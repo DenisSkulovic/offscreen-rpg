@@ -36,7 +36,7 @@ description: Independently challenge a proposed feature or technical design agai
    - model output treated as authoritative data;
    - the token and maintenance cost of another abstraction.
 
-   Bring in `player-experience-design` or `frontend-engineering` for UI, and `transactional-correctness-review` for SQL and Temporal.
+   Bring in `story-experience-design` or `frontend-engineering` for UI, and `transactional-correctness-review` for SQL and Temporal.
 
 6. **Converge (informal critique).** Return in this shape:
 

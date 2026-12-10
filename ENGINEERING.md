@@ -24,7 +24,7 @@ Think of the desired software state as an explicit contract that code is expecte
 
 | Layer                                 | Authority                                                                                                                                    | Concrete entry                                          |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| **Product**                           | What the game should mean and do. Accepted user-facing behavior, time, permissions, experience                                               | [`docs/product/README.md`](docs/product/README.md)      |
+| **Product**                           | What the product should mean and do. Accepted user-facing behavior, time, permissions, experience                                            | [`docs/product/README.md`](docs/product/README.md)      |
 | **Technical**                         | The implementation-independent invariants: who owns a state transition, transaction boundaries, errors, permissions, retry/failure semantics | [`docs/system/README.md`](docs/system/README.md)        |
 | **Realization**                       | What source, migrations, running systems and passing tests **actually** demonstrate                                                          | [`STATUS.md`](STATUS.md), [source maps](docs/README.md) |
 | **Unselected or historical material** | Options, proposals, closed issues and past observations; useful context, **not permission**                                                  | [`work/`](work/README.md)                               |
@@ -37,7 +37,7 @@ The Temporal infrastructure renewal demonstrated this distinction in practice: i
 
 ## 2. Make a “Change” a bounded, falsifiable implementation unit
 
-A **Change** is a planned lasting implementation **or substantive authoritative-document** diff, not synonymous with a game feature or a broad initiative. Its smallest useful dossier identifies the desired behavior, source/technical authority, baseline, intended files, exclusions, a normal case, a meaningful negative case and cheap verification. Significant work can add a short PLAN/checkpoint.
+A **Change** is a planned lasting implementation **or substantive authoritative-document** diff, not synonymous with a product feature or a broad initiative. Its smallest useful dossier identifies the desired behavior, source/technical authority, baseline, intended files, exclusions, a normal case, a meaningful negative case and cheap verification. Significant work can add a short PLAN/checkpoint.
 
 **Only [work/QUEUE.md](work/QUEUE.md) selects independently tracked executable work.** `Current work: none` is a legitimate state, not a reason to pick a random old ticket. Upon landing code, reconcile the affected permanent docs, implementation evidence and a closeout ledger. Retire completed packets to archive so the live queue stays narrow.
 
@@ -102,7 +102,7 @@ The same standard applies to the harness itself: measure retrieval correctness, 
 
 ## 7. Understand the boundaries
 
-This is a **pre-POC engineering laboratory**. The documentation graph, targeted wiki tools, Change guardrails and test fixtures exist in source. Their presence does not automatically establish that agents follow them correctly, that semantic search works better end to end, or that the game is production-ready.
+This is a **pre-POC engineering project**. The documentation graph, targeted wiki tools, Change guardrails and test fixtures exist in source. Their presence does not automatically establish that agents follow them correctly, that semantic search works better end to end, or that the game is production-ready.
 
 The point is a sustainable method: explain _why_ a change exists; find the rule it implements; trace the executing source; test a counterexample; and preserve the knowledge after the chat ends.
 

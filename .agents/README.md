@@ -37,7 +37,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [decision-records](rules/decision-records.md) | Decision records (ADRs): when required, format, lifecycle and the compliance audit |
 | [session-minutes](rules/session-minutes.md)                | Continuity of owner intent and decisions across sessions                          |
 | [domain-design](rules/domain-design.md)                    | Shared domain invariants and the benchmark corpus                                 |
-| [storyteller](rules/storyteller.md)                        | Tuning the in-game Storyteller                                                    |
+| [storyteller](rules/storyteller.md)                        | Tuning the product's Storyteller                                                    |
 | [spending](rules/spending.md)                              | Live model calls during development                                               |
 
 ## References
@@ -63,7 +63,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [documentation-reconciliation](skills/documentation-reconciliation/SKILL.md)       | Repairing stale or contradictory specifications             |
 | [harness-audit](skills/harness-audit/SKILL.md)                                     | Agent setup problems and expensive sessions                 |
 | [architecture-boundary-review](skills/architecture-boundary-review/SKILL.md), [api-contract-design](skills/api-contract-design/SKILL.md), [data-model-review](skills/data-model-review/SKILL.md), [transactional-correctness-review](skills/transactional-correctness-review/SKILL.md), [cache-performance-review](skills/cache-performance-review/SKILL.md), [security-architecture-review](skills/security-architecture-review/SKILL.md), [observability-design-review](skills/observability-design-review/SKILL.md), [release-readiness-review](skills/release-readiness-review/SKILL.md) | Specialist design and review                           |
-| [frontend-engineering](skills/frontend-engineering/SKILL.md), [player-experience-design](skills/player-experience-design/SKILL.md), [ui-art-direction](skills/ui-art-direction/SKILL.md) | User interface design and implementation |
+| [frontend-engineering](skills/frontend-engineering/SKILL.md), [story-experience-design](skills/story-experience-design/SKILL.md), [ui-art-direction](skills/ui-art-direction/SKILL.md) | User interface design and implementation |
 
 ## Repository commands
 

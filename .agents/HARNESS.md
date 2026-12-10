@@ -6,7 +6,7 @@ This file covers how coding agents load this repository's instructions:
 - which files: `AGENTS.md`, `CLAUDE.md`, `CHATGPT.md`, `.agents/`, `.claude/`, `.cursor/` and `.github/copilot-instructions.md`;
 - what a session costs in context, and the external practice this setup follows.
 
-It does not cover the in-game Storyteller, its prompts or model behavior. The [requirements law](../AGENTS.md#requirements-are-the-authority-code-is-an-artifact) in `AGENTS.md` is the binding order, and every client that loads that file receives it at startup.
+It does not cover the product's Storyteller, its prompts or model behavior. The [requirements law](../AGENTS.md#requirements-are-the-authority-code-is-an-artifact) in `AGENTS.md` is the binding order, and every client that loads that file receives it at startup.
 
 ## What each client loads
 

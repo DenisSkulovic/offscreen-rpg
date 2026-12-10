@@ -1,11 +1,11 @@
 # Spending | live model calls during development
 
-This is a personally funded project with a strict allowance. The rule covers paid or potentially billable calls to game model providers (OpenRouter) during development and play. [Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md) owns account profiles, strictest-limit resolution, usage windows, and hold and recovery in the product itself.
+This is a personally funded project with a strict allowance. The rule covers paid or potentially billable calls to model providers (OpenRouter) during development and play. [Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md) owns account profiles, strictest-limit resolution, usage windows, and hold and recovery in the product itself.
 
 ## When live calls are allowed
 
 - **Never in automated runs.** Automated tests, CI, startup, background demos and unattended loops keep live model calls disabled.
-- **Allowed in deliberate development and in player-driven Story mode**, when the selected model and a finite operation ceiling are visible. Bounded paid calls are part of normal local development.
+- **Allowed in deliberate development and in participant-driven Story mode**, when the selected model and a finite operation ceiling are visible. Bounded paid calls are part of normal local development.
   - Once local structure is credible, prefer the shortest useful live experiment.
   - Provider-free rehearsal is a diagnostic tool. It is not a gate that may postpone real play indefinitely.
 - **A saved API key is not authorization** for background or unattended work.

@@ -16,4 +16,4 @@ Selected Redis and cache-aside conventions: [stack data](../../rules/stack-data.
 5. Compare hypotheses using one discriminating measure and negative correctness case (stale version repopulation or tenant leak, when relevant). A high hit rate or p50 improvement alone is not enough.
 6. Output: `symptom and baseline | likely bottlenecks | plausible options | chosen bottleneck-first approach | freshness/failure/operability | measure-and-regress plan | unresolved uncertainty`.
 
-**Permission:** read-only, no load test, Redis deployment, configuration change, package install or game-code edit unless a separate implementation issue is selected.
+**Permission:** read-only, no load test, Redis deployment, configuration change, package install or product-code edit unless a separate implementation issue is selected.

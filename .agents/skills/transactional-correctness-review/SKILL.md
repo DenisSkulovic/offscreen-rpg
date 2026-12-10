@@ -5,7 +5,7 @@ description: Investigate or review transactional correctness for Offscreen RPG P
 
 # Transactional and asynchronous correctness review
 
-**Trigger:** A feature or code change crosses SQL locks, Drizzle transactions, immutable documents, outbox, Temporal activities, at-least-once delivery, retries, external inference billing or accepted-game effects. This is a **coding-agent engineering review**, not the game's Storyteller prompt tuning. Use `architecture-boundary-review` for broader design choices.
+**Trigger:** A feature or code change crosses SQL locks, Drizzle transactions, immutable documents, outbox, Temporal activities, at-least-once delivery, retries, external inference billing or accepted story effects. This is a **coding-agent engineering review**, not the product's Storyteller prompt tuning. Use `architecture-boundary-review` for broader design choices.
 
 Read the affected technical owner and transaction path. Primary references: [PostgreSQL transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html), [Temporal docs](https://docs.temporal.io/), [OWASP API authorization](https://owasp.org/API-Security/). Read only relevant sections and the actual installed versions.
 

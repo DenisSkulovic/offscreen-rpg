@@ -1,6 +1,6 @@
 # Web stack conventions | Next.js, React, UI packages, styling, state, forms
 
-**Standing:** repository convention. **Load when** writing, planning or reviewing `apps/web` or a `packages/web/*` package. Placement laws: [apps/web](architecture-boundaries.md#appsweb--a-conventional-nextjs-foundation) and [web family](architecture-boundaries.md#the-web-family--browser-side-packages). Tiers **B/D/A**: [definitions](code-quality.md#convention-tiers). Deeper reasoning: [frontend state and async](../knowledge/frontend-state-and-async.md), [frontend-engineering](../skills/frontend-engineering/SKILL.md), [player-experience-design](../skills/player-experience-design/SKILL.md).
+**Standing:** repository convention. **Load when** writing, planning or reviewing `apps/web` or a `packages/web/*` package. Placement laws: [apps/web](architecture-boundaries.md#appsweb--a-conventional-nextjs-foundation) and [web family](architecture-boundaries.md#the-web-family--browser-side-packages). Tiers **B/D/A**: [definitions](code-quality.md#convention-tiers). Deeper reasoning: [frontend state and async](../knowledge/frontend-state-and-async.md), [frontend-engineering](../skills/frontend-engineering/SKILL.md), [story-experience-design](../skills/story-experience-design/SKILL.md).
 
 Stack: Next.js 16 App Router (`proxy.ts`, Next.js 16's name for middleware), React 19, Zod 4, Vitest + Testing Library, Tailwind CSS v4, shadcn/ui (Base UI) and TanStack Query v5. Install a selected library with its first real consumer, not for speculative future use.
 

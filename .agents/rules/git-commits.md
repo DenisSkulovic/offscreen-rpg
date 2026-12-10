@@ -5,7 +5,7 @@ Every new commit, by a person or an agent, including writes through the GitHub A
 ## Format
 
 ```text
-fix(STORY03/control): publish saved results through Game Authority
+fix(STORY03/control): publish saved results through story play
 
 Why: Direct SQL adoption in the control worker bypassed publication authority.
 Evidence: focused publish/replay checks PASS; browser NOT RUN (no kind cluster).

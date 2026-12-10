@@ -13,13 +13,13 @@ For a nontrivial change, review the needed section in [architecture decision spa
 
 ## Select the contract and follow one vertical route
 
-1. State the player/developer problem and acceptance in two sentences. Read only the affected product page from `docs/README.md`, technical owner from `docs/system/`, and actual source entry from `docs/README.md`. Architecture design describes _intended_ components; package manifests/exports and executed code establish _present_ wiring.
+1. State the participant/developer problem and acceptance in two sentences. Read only the affected product page from `docs/README.md`, technical owner from `docs/system/`, and actual source entry from `docs/README.md`. Architecture design describes _intended_ components; package manifests/exports and executed code establish _present_ wiring.
 2. Trace one real input to authoritative operation, mutation, publication/public projection and the relevant duplicate/stale/failure path. Record source **paths and symbols**, not 2,000 lines of copied code. Search filenames/symbols first. One concrete trace beats multiple general architecture essays.
 3. Check these actual boundaries before inventing new abstractions:
 
 | Owner                                                                           | Must not become                                                                                  |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `apps/api`, `apps/worker`                                                       | A second game resolver, transaction policy or state writer                                       |
+| `apps/api`, `apps/worker`                                                       | A second story resolver, transaction policy or state writer                                      |
 | Domain packages (`packages/domain/*`)                                           | An opaque catch-all; each operation owns its admission, SQL fences and atomic use case           |
 | `packages/domain/storyteller`                                                   | The authority for dice, effects, committed time or published facts                               |
 | `packages/platform/document-collections`, `packages/foundation/text-versioning` | A second live command ledger; immutable bodies are committed under the owning operation's fences |
@@ -33,7 +33,7 @@ For a nontrivial change, review the needed section in [architecture decision spa
 - **Information boundaries:** Which inputs must be exact? Which are derived views, optional memory candidates or untrusted model suggestions? Do not conflate storage, retrieval, the final model request and publication.
 - **Complexity:** Is the code hard to reason about because one module owns several independently changing responsibilities, or merely long due to cohesive schemas/tests? Count unrelated reasons-to-change and caller fanout, not lines alone.
 - **Operational cost:** Does a new abstraction require another service, another model read, more cross-package builds or recurring broad context discovery? What can existing operations support?
-- **Player outcome:** Would the proposed refactor improve an actually tested flow, or are we optimizing infrastructure while the player journey it serves is still not demonstrated?
+- **Participant outcome:** Would the proposed refactor improve an actually tested flow, or are we optimizing infrastructure while the participant journey it serves is still not demonstrated?
 
 ## Produce a decision, not another system
 

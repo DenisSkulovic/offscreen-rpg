@@ -10,10 +10,10 @@ A disappointing model result is evidence to classify. It does not give permissio
 | --------------------------- | --------------------------------------------------------------------------------------------------- |
 | Shared task instructions    | Authority, evidence, output shape and universal invariants only                                     |
 | Storyteller profiles        | Tone, dramatic rhythm, initiative, surprise, consequence style and the normal character of choices  |
-| Campaign direction          | Whether this story cultivates a grand narrative, recurring pressure or a deliberately ordinary life |
+| Story direction             | Whether this story cultivates a grand narrative, recurring pressure or a deliberately ordinary life |
 | Rules and canonical content | Fictional facts, available mechanics and time semantics                                             |
 | Route and model policy      | Capability, latency and cost trade-offs                                                             |
-| Presentation                | What the player sees and how generated material is framed                                           |
+| Presentation                | What the participant sees and how generated material is framed                                      |
 
 **One reviewer's preference is not a universal rule.** Preferences such as more action, fewer choices, more brevity, stronger comedy or less inertia stay out of the shared instructions unless the product requirements truly forbid the opposite.
 
@@ -24,7 +24,7 @@ A disappointing model result is evidence to classify. It does not give permissio
 - Evaluate the change on both the target case and its contrast.
 - If ownership is unclear, write down the hypothesis and inspect the exact saved requests before editing anything.
 
-**Separate verdicts.** Structural validity, profile adherence, campaign-direction adherence, model capability and subjective enjoyment are each judged on their own.
+**Separate verdicts.** Structural validity, profile adherence, story-direction adherence, model capability and subjective enjoyment are each judged on their own.
 
 ## Structured output
 
@@ -46,7 +46,7 @@ Creative neutrality is an engine invariant. The shared runtime has no preferred:
 - choice density;
 - kind of enjoyment.
 
-Judge generated gameplay first against the exact captured profile, campaign direction, opening and established fiction. A reviewer's taste can reject that configured experience or motivate a profile change. It cannot become an implicit engine default. Neutrality does not weaken engine authority over declared rules, time, evidence, persistence, permissions, safety or spending.
+Judge generated story first against the exact captured profile, story direction, opening and established fiction. A reviewer's taste can reject that configured experience or motivate a profile change. It cannot become an implicit engine default. Neutrality does not weaken engine authority over declared rules, time, evidence, persistence, permissions, safety or spending.
 
 ## Continuity diagnosis
 

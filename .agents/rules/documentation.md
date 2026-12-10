@@ -17,7 +17,7 @@ A requirement set states what must be true, independently of how the current cod
 | Heading           | Holds                                                                                                                                                                        | Example                                                                                     |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Purpose           | What the boundary is for and who consumes it, in one or two sentences                                                                                                        | Execute one authorized model step for the agent turn.                                       |
-| Required behavior | Capabilities, with their preconditions, observable result and failure behavior                                                                                               | A player can submit an available intention and the story continues.                         |
+| Required behavior | Capabilities, with their preconditions, observable result and failure behavior                                                                                               | A participant can submit an available intention and the story continues.                    |
 | Invariants        | Properties that hold in every applicable execution, including failure, retry and concurrency                                                                                 | An uncertain provider expense is never treated as zero.                                     |
 | Bounds            | Quantitative requirements, each labelled **limit** (never exceeded) or **objective** (a measured target such as a percentile), with the workload, conditions and measurement | Limit: refuse a request above the size cap. Objective: p95 under 200 ms at the stated load. |
 | Best effort       | The attempt, its resource bounds, its permitted failure and what it must never obstruct                                                                                      | A streaming preview is attempted; its failure never blocks execution or settlement.         |
@@ -104,7 +104,7 @@ A heading named `Contract dependencies` lists binding review edges, not "see als
 
 Every paragraph adds a distinct claim, rationale, exception, example or evidence. Define terms and units, and put authority, exceptions and ordering next to the rule. _Must_ binds, _may_ permits without authorizing live action, _should_ recommends; a modal or quantity change that alters approved meaning needs owner approval. Date measured results.
 
-Product prose explains the player or operator promise, agency, consequences and unacceptable surprise. Technical prose explains the exact guarantee, why it exists, the owned state and revision, and a normal and negative trace when complexity warrants. Delete slogans, repeated disclaimers, invented detail and obsolete instructions. Ask whether a fresh reader could infer the wrong behavior.
+Product prose explains the participant or operator promise, agency, consequences and unacceptable surprise. Technical prose explains the exact guarantee, why it exists, the owned state and revision, and a normal and negative trace when complexity warrants. Delete slogans, repeated disclaimers, invented detail and obsolete instructions. Ask whether a fresh reader could infer the wrong behavior.
 
 ## One explanation, several useful levels
 
@@ -135,7 +135,7 @@ Name the uncertainty, locate the exact file, heading or symbol, narrow the outpu
 - If output truncates, retrieve the missing range; never claim unseen text was inspected.
 - Do not preload the whole documentation tree, session history or engineering guides when the task already settles the decision.
 
-Distinguish designed, source-inspected, fixture-exercised, live-observed and human-accepted. Date monetary and runtime observations. In diagnosis separate proposal, committed state, evidence and final consumer input; state observation, inferred cause and a falsifying counterexample. Never commit secrets or player payloads.
+Distinguish designed, source-inspected, fixture-exercised, live-observed and human-accepted. Date monetary and runtime observations. In diagnosis separate proposal, committed state, evidence and final consumer input; state observation, inferred cause and a falsifying counterexample. Never commit secrets or participant payloads.
 
 For substantial navigation changes walk representative routes (product recap, next coding slice, failure and spend, an unrelated domain). Link health does not certify clarity. Documentation cannot repair confused code ownership.
 

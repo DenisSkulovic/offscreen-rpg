@@ -23,7 +23,7 @@ Before proposing a subsystem or pattern, record the relevant _decision variables
 | Latency and availability | Is the action interactive? How much waiting/failure is tolerable? | A long export may need a durable job, not a longer HTTP timeout               |
 | Lifetime                 | Seconds, sessions, months, years? How is state retired?           | Temporal workflows and user-editing drafts don't share a lifecycle            |
 | Access and privacy       | Tenants/users/scopes, trust boundaries, auditability?             | Global cache without tenant identity risks cross-owner disclosure             |
-| Change pressure          | Which requirements are likely to change independently?            | Profile creativity can evolve without changing deterministic game rules       |
+| Change pressure          | Which requirements are likely to change independently?            | Profile creativity can evolve without changing deterministic story rules      |
 | Operations               | Who deploys, diagnoses, migrates, backs up, rolls back?           | Five services create work even at zero customer traffic                       |
 | Constraints              | Repo size, available engineers, existing stack, budget, on-call?  | A solo pre-POC shouldn't inherit a large-company distributed platform         |
 | Uncertainty              | Which choices are known, reversible, speculative?                 | An adapter may preserve a valuable option; a generic plugin framework may not |
@@ -159,7 +159,7 @@ An ADR is valuable when a future agent would otherwise relitigate a consequentia
 
 **Competing designs:** exact canonical handle/section reads; lexical index; hybrid search; embedding retrieval; linked episode synthesis. Decide from lookup queries, corpus scale, relevance/recall goals, version invalidation and source provenance. Search is only one stage: discovery → selected current version → full evidence → request packing → model admission.
 
-**Relevant spec:** [memory and research](../../docs/product/storyteller/memory-and-research.md). This case is _not_ permission to change the game agent now.
+**Relevant spec:** [memory and research](../../docs/product/storyteller/memory-and-research.md). This case is _not_ permission to change the Storyteller agent now.
 
 ### Case B: “The same components appear on several screens. Put all state in global Context.”
 

@@ -59,7 +59,7 @@ A selection authorizes the full routine lifecycle of that issue. Resolve the iss
 
 Stop the affected work for: an unresolved design, authority, transaction or safety contradiction; a paid, destructive or live permission not granted; a missing indispensable prerequisite or environment; an unsafe collision; failing required verification; or repeated unexplained failure.
 
-- A compiler, import or fixture failure the subtask already declared as unfinished downstream work is not a debugging campaign.
+- A compiler, import or fixture failure the subtask already declared as unfinished downstream work is not a debugging expedition.
 - An unexpected local failure gets one focused diagnosis and one materially changed retry. If it still fails, report the subtask, file and symbol, the failed assumption, the smallest reproducer and the concrete question.
 - A dirty or uncertain ownership state stops further writes until it is reconciled.
 
@@ -73,7 +73,7 @@ Stop the affected work for: an unresolved design, authority, transaction or safe
 - Use unique scratch locations, resource names and loopback ports; inspect exact targets and side effects first.
 - Use isolated dependency configuration, no credentials or private data, pinned trustworthy sources, inspected lifecycle scripts and no unnecessary network access during execution.
 - Never use an existing database or shared service because it is local. Clean up only what this assignment created.
-- Keep assignment exclusions and resource leases. Do not launch an unassigned broad qualification campaign, and do not claim a prototype certifies product integration.
+- Keep assignment exclusions and resource leases. Do not launch an unassigned broad qualification run, and do not claim a prototype certifies product integration.
 - A missing disposable prerequisite is not a blocker: start it with ordinary safe local tooling. Disposable permission never extends to external or user-owned data.
 
 Ask the owner only at a real exceptional boundary: paid or provider-facing operations under [spending](spending.md), protected data or secrets, destructive, shared or live infrastructure mutation, material unbudgeted resource cost, an explicit owner restriction, or a protected-outcome decision or selection. Name the boundary. Paid calls, deployment, secrets and protected mutation always need explicit authority.

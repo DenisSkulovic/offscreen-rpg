@@ -21,26 +21,26 @@ One responsible agent handles a straightforward issue. Add a role only when its 
 
 Combine a role with a specialization rather than inventing a new role: a "test strategist for React async state" is the test strategist using [frontend engineering](../skills/frontend-engineering/SKILL.md).
 
-| Role                          | Delivers                                                                                       | Method                                                                                                           |
-| ----------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Product strategist            | Opportunity, user value, non-goals and trade-offs, independent of the current implementation   | Owner approves                                                                                                   |
-| Product requirements author   | Accepted player behavior written as product requirements with examples and negative acceptance | [Documentation](../rules/documentation.md#requirement-sets)                                                      |
-| UX designer                   | Journeys, information architecture, states, flows and recovery                                 | `player-experience-design`                                                                                       |
-| Visual designer               | Typography, composition, responsive design language, component states                          | `ui-art-direction`                                                                                               |
-| Accessibility reviewer        | Keyboard, focus, semantics, contrast and recovery, checked in a real browser                   | `frontend-engineering`                                                                                           |
-| Source investigator           | One question answered from actual paths, symbols and behavior, with competing causes           | `codebase-investigation`; read-only                                                                              |
-| Solution architect            | Ownership and interface options, failure semantics and costs; proposed technical requirements  | `architecture-boundary-review`, `api-contract-design`                                                            |
-| Design reviewer               | The alternative and counterexample that could invalidate a design                              | `design-review`; independent context                                                                             |
-| Data architect                | Schema, identity, source of truth, revision and migration options                              | `data-model-review`; owner approves the boundary                                                                 |
-| Transaction reviewer          | Race, lock, retry, idempotency and partial-failure analysis                                    | `transactional-correctness-review`                                                                               |
-| Security and privacy reviewer | Authorization across identities, secrets, input trust and data exposure                        | `security-architecture-review`; no silent permission expansion                                                   |
-| Performance specialist        | The actual bottleneck, query, cache and async options, freshness and resource cost             | `cache-performance-review`; no new infrastructure by default                                                     |
-| Observability specialist      | Diagnostic signals, traces, redaction and operability                                          | `observability-design-review`; telemetry is never gameplay authority                                             |
-| AI systems specialist         | The game Storyteller's task contracts, retrieval, prompt boundaries and model evaluation       | [Storyteller](../rules/storyteller.md), [spending](../rules/spending.md); separate from the coding-agent harness |
-| Test strategist               | Before code: success, rejection, edge and concurrency cases and the level each is proved at    | `test-strategy`; read-only                                                                                       |
-| Code reviewer                 | Findings against requirements, completeness and necessity in an actual diff                    | `diff-review`; independent context                                                                               |
-| Documentation maintainer      | Navigation, single ownership and current facts in maintained documents                         | `documentation-reconciliation`                                                                                   |
-| Release reviewer              | Deployment, migration, rollback and production risk; never deploys by default                  | `release-readiness-review`                                                                                       |
+| Role                          | Delivers                                                                                            | Method                                                                                                           |
+| ----------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Product strategist            | Opportunity, user value, non-goals and trade-offs, independent of the current implementation        | Owner approves                                                                                                   |
+| Product requirements author   | Accepted participant behavior written as product requirements with examples and negative acceptance | [Documentation](../rules/documentation.md#requirement-sets)                                                      |
+| UX designer                   | Journeys, information architecture, states, flows and recovery                                      | `story-experience-design`                                                                                        |
+| Visual designer               | Typography, composition, responsive design language, component states                               | `ui-art-direction`                                                                                               |
+| Accessibility reviewer        | Keyboard, focus, semantics, contrast and recovery, checked in a real browser                        | `frontend-engineering`                                                                                           |
+| Source investigator           | One question answered from actual paths, symbols and behavior, with competing causes                | `codebase-investigation`; read-only                                                                              |
+| Solution architect            | Ownership and interface options, failure semantics and costs; proposed technical requirements       | `architecture-boundary-review`, `api-contract-design`                                                            |
+| Design reviewer               | The alternative and counterexample that could invalidate a design                                   | `design-review`; independent context                                                                             |
+| Data architect                | Schema, identity, source of truth, revision and migration options                                   | `data-model-review`; owner approves the boundary                                                                 |
+| Transaction reviewer          | Race, lock, retry, idempotency and partial-failure analysis                                         | `transactional-correctness-review`                                                                               |
+| Security and privacy reviewer | Authorization across identities, secrets, input trust and data exposure                             | `security-architecture-review`; no silent permission expansion                                                   |
+| Performance specialist        | The actual bottleneck, query, cache and async options, freshness and resource cost                  | `cache-performance-review`; no new infrastructure by default                                                     |
+| Observability specialist      | Diagnostic signals, traces, redaction and operability                                               | `observability-design-review`; telemetry is never story authority                                                |
+| AI systems specialist         | The Storyteller's task contracts, retrieval, prompt boundaries and model evaluation                 | [Storyteller](../rules/storyteller.md), [spending](../rules/spending.md); separate from the coding-agent harness |
+| Test strategist               | Before code: success, rejection, edge and concurrency cases and the level each is proved at         | `test-strategy`; read-only                                                                                       |
+| Code reviewer                 | Findings against requirements, completeness and necessity in an actual diff                         | `diff-review`; independent context                                                                               |
+| Documentation maintainer      | Navigation, single ownership and current facts in maintained documents                              | `documentation-reconciliation`                                                                                   |
+| Release reviewer              | Deployment, migration, rollback and production risk; never deploys by default                       | `release-readiness-review`                                                                                       |
 
 ## Execution vehicle
 
@@ -83,7 +83,7 @@ ARTIFACT: [files, diff, test matrix or inline decision]
 NEGATIVE CASE: [the most important unhappy path or disproof]
 OPEN: [unknowns and who decides them]
 NEXT: [the next role or task, its permission and expected output]
-USAGE: [client usage if shown, otherwise "not measured"]; paid game provider calls: [none | authorized and reconciled | unknown]
+USAGE: [client usage if shown, otherwise "not measured"]; paid model provider calls: [none | authorized and reconciled | unknown]
 ```
 
 A PASS in a handoff report is this role's verdict, not system correctness or owner acceptance.
@@ -96,4 +96,4 @@ A PASS in a handoff report is this role's verdict, not system correctness or own
 - **Informal consultation** defaults to one review and one correction. Formal design and plan reviews follow the [review policy](../rules/review-policy.md).
 - **A persistent disagreement** goes to the owner: the two competing views, the evidence that would decide between them, and one recommendation.
 
-A role does not obtain Git write, test execution, browser actions, network access or game provider spend by being named; the assignment grants them. Prose rules are not deterministic controls: use tool permissions and read-only modes where the client offers them.
+A role does not obtain Git write, test execution, browser actions, network access or model provider spend by being named; the assignment grants them. Prose rules are not deterministic controls: use tool permissions and read-only modes where the client offers them.

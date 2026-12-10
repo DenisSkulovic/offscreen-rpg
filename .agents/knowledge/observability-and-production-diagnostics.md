@@ -16,18 +16,18 @@ Example: a Storyteller request appears to take 12 seconds. That could be an appl
 
 For a feature or component ask:
 
-| Question                                    | Why it changes telemetry                                                     |
-| ------------------------------------------- | ---------------------------------------------------------------------------- |
-| What user/business outcome matters?         | Enqueued vs accepted vs settled vs published are different metrics           |
-| What should never happen?                   | Duplicate effect, tenant leak, unbounded charge, lost deadline               |
-| What are the major boundaries?              | API → application → DB/outbox → Temporal → provider → publication            |
-| What is normal volume/latency distribution? | One rare long task may be fine; a hot synchronous endpoint may not           |
-| What does a user see on delay/failure?      | Need an actionable status resource and reliable correlation                  |
-| What can the operator actually change?      | Alert without an action/runbook becomes noise                                |
-| Which data is private?                      | Traces, model prompts and player prose may carry secrets or personal content |
-| What does instrumentation cost?             | Storage, cardinality, network, runtime overhead and vendor spend             |
+| Question                                    | Why it changes telemetry                                                          |
+| ------------------------------------------- | --------------------------------------------------------------------------------- |
+| What user/business outcome matters?         | Enqueued vs accepted vs settled vs published are different metrics                |
+| What should never happen?                   | Duplicate effect, tenant leak, unbounded charge, lost deadline                    |
+| What are the major boundaries?              | API → application → DB/outbox → Temporal → provider → publication                 |
+| What is normal volume/latency distribution? | One rare long task may be fine; a hot synchronous endpoint may not                |
+| What does a user see on delay/failure?      | Need an actionable status resource and reliable correlation                       |
+| What can the operator actually change?      | Alert without an action/runbook becomes noise                                     |
+| Which data is private?                      | Traces, model prompts and participant prose may carry secrets or personal content |
+| What does instrumentation cost?             | Storage, cardinality, network, runtime overhead and vendor spend                  |
 
-**Outcome definitions must be stable:** "generation succeeded" might mean provider responded, semantic validation passed, or story publication committed. Choose separate named stages. This reduces incidents where dashboards are green while the game has not advanced.
+**Outcome definitions must be stable:** "generation succeeded" might mean provider responded, semantic validation passed, or story publication committed. Choose separate named stages. This reduces incidents where dashboards are green while the story has not advanced.
 
 ## 2. Choose logs, metrics, traces and profiles for different jobs
 
@@ -84,7 +84,7 @@ If an outbox notice repeats, two _delivery events_ may share one _business opera
 
 ### Evidence versus diagnostic observation
 
-Logs and traces can be dropped, delayed or sampled. **They must not be the source of financial charge, game outcome or permission truth.** Durable application records are authoritative. A missing span is a reason to investigate instrumentation, not evidence that the operation never happened.
+Logs and traces can be dropped, delayed or sampled. **They must not be the source of financial charge, story outcome or permission truth.** Durable application records are authoritative. A missing span is a reason to investigate instrumentation, not evidence that the operation never happened.
 
 ## 4. Understand latency, capacity and queueing
 

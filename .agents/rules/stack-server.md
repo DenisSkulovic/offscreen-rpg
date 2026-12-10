@@ -89,7 +89,7 @@ A handler should be understandable from its decorators and function body alone.
 ## Observability
 
 - **(D)** One shared Pino logger and OpenTelemetry setup per process ([observability package](../../packages/foundation/observability/README.md#requirements)). Log structured objects with a stable message (`logger.info({ storyId, durationMs }, 'story created')`); never interpolate data into the message string.
-- **(B)** Never log secrets, tokens, cookies, full prompts, provider payloads, player-authored text or personal data; redact at the logger configuration. Metric labels are low-cardinality (no user/story IDs).
+- **(B)** Never log secrets, tokens, cookies, full prompts, provider payloads, participant-authored text or personal data; redact at the logger configuration. Metric labels are low-cardinality (no user/story IDs).
 - **(D)** Log at boundaries and decisions, not every function: request completion (pino-http), job start/finish, refused authorization, retries, and unexpected errors with `err`. Expected domain refusals are `info`/`warn`, not `error`.
 - Depth: [observability-design-review](../skills/observability-design-review/SKILL.md).
 

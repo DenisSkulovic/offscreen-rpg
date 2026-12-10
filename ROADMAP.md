@@ -4,7 +4,7 @@
 
 ## Current direction | first increment of Storyhand
 
-Storyhand is story co-creation with a writer, the Storyteller ([product specification](docs/product/README.md)). The first increment proves one continuing story for one participant, not another disconnected infrastructure demo. The earlier First Playable Campaign programme is retired ([STATUS](STATUS.md)); this section is the scope that replaces it, and [QUEUE](work/QUEUE.md) selects the work.
+Storyhand is story co-creation with a writer, the Storyteller ([product specification](docs/product/README.md)). The first increment proves one continuing story for one participant, not another disconnected infrastructure demo. The earlier first-playable programme is retired ([STATUS](STATUS.md)); this section is the scope that replaces it, and [QUEUE](work/QUEUE.md) selects the work.
 
 **In the first increment** (narrative only, one participant per story):
 
@@ -26,7 +26,7 @@ Storyhand is story co-creation with a writer, the Storyteller ([product specific
 
 - Product intent and technical contracts govern the design; code and tests show realization. No passing fixture or diagram is general product acceptance.
 - Retain sound, evidenced mechanisms; evolve or replace exploratory implementations only through the selected contracts and actual source review. The modular-monolith choice in [D-0001](docs/decisions/0001-modular-engine.md) has a revisit rule; the standing authority restriction survives changes of process/package shape. [D-0002](docs/decisions/0002-react-next-client.md) records the client choice; its current [client owner](.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages) owns subsequent selected boundaries.
-- Separate commands, events and Workflow execution from authoritative committed facts. Keep privacy, authorization, concurrency, idempotency, durable recovery, migration and financial integrity throughout. Do not use a green Pod count as evidence of a playable campaign.
+- Separate commands, events and Workflow execution from authoritative committed facts. Keep privacy, authorization, concurrency, idempotency, durable recovery, migration and financial integrity throughout. Do not use a green Pod count as evidence of a playable story.
 - Maintain documentation as part of material Changes. E1–E5 wiki renewal is accepted and closed; [E5](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/designs/archive/whole-wiki-integration/README.md) is archived and was never a First Playable dependency. Neither documentation nor a roadmap authorizes a live operation.
 - The owner aims to understand the responsibilities, failure modes, alternatives and proof of every system introduced. Use scoped experiments and real evidence proportionate to risk; expand infrastructure only for a demonstrated or selected need. Coding-agent spend and Storyteller provider spend are separate permissions.
 - Chamber remains a developer fixture/rehearsal environment, not a participant feature. Public hosting, real customer data, production Support/raw prompt grants and live inference require their own authority.

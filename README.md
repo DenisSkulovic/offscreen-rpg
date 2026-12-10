@@ -1,117 +1,54 @@
-# Offscreen RPG
+# Storyhand
 
-A medium for playing and collaboratively developing persistent stories, and the engineering system that makes it possible. A story may be an individual RPG, an ensemble, a saga or another form of interactive fiction; it is not defined by one permanent player character. In the first playable slice, the player reads a scene, chooses an intention and returns to a world that remembers what was actually admitted. Rules and precise time are optional; durable history and honest authority are not. See the [product vision](docs/product/foundations/vision.md).
+Storyhand is story co-creation with a writer. The Storyteller writes the story; you take part as the hand of god, steering it through the options it offers. It is not a game: there is no win condition and no fixed genre. A story can follow one person, an ensemble, a family across generations or a place, and every published passage stays a faithful point in that story's history. See the [product vision](docs/product/foundations/vision.md).
 
-The Storyteller investigates and writes. Game Authority decides what becomes true. The development system applies a similar distinction: product and technical contracts own intent; code and evidence show realization.
+The Storyteller decides what happens and how it is told. It never decides what a story has already established, what a rules family settles, who may access a story or what may be spent; the application owns those ([role and authority](docs/product/storyteller/role-and-authority.md)).
 
-**Where the project stands:** a local engineering platform with bounded native foundations and an exploratory game application, not a hosted or production-ready RPG. The [First Playable Campaign](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/undertakings/open/first-playable-campaign/OVERVIEW.md) brings those foundations toward an authenticated, continuing narrative-only campaign. It is a target, not a delivered game.
+The repository is named `offscreen-rpg` for historical reasons.
+
+**Where the project stands:** a local engineering system with tested foundations. An authenticated story played end to end has not been demonstrated. [STATUS](STATUS.md) records what is built and what has been shown to work.
 
 | Start here | What you will learn |
 | --- | --- |
-| [The game](docs/product/README.md) | Player experience, world rules and the Storyteller |
-| [Architecture Atlas](docs/architecture/README.md) | Intended system, existing foundations and legacy source |
-| [Current status](STATUS.md) | What is selected, exists and has been proved |
-| [Engineering tour](ENGINEERING.md) | How the repository turns decisions into maintainable software |
-| [Documentation](docs/README.md) | Exact owners, source maps and evidence |
+| [Product specification](docs/product/README.md) | What Storyhand must do, for whom and why |
+| [Architecture](docs/architecture/README.md) | How the system is structured and why |
+| [System requirements](docs/system/README.md) | The guarantees that span packages |
+| [Status](STATUS.md) | What is built and what has been demonstrated |
+| [Engineering tour](ENGINEERING.md) | How requirements become maintained software here |
+| [Documentation](docs/README.md) | Every document and its owner |
 
-## Local setup
+## Run it locally
 
-Start with the [run Storyhand locally guide](docs/guides/fresh-clone-bootstrap.md), from a fresh clone to a running local system. Windows + WSL2 is the initial supported host path; native Linux and macOS setup are not implemented.
+Start with [run Storyhand locally](docs/guides/fresh-clone-bootstrap.md), from a fresh clone to a running system. Windows with WSL2 is the supported host; native Linux and macOS setups are not implemented.
 
-## Two systems, developed together
+## What the repository contains
 
-| The storytelling platform | The engineering ecosystem |
-| --- | --- |
-| Persistent stories, characters and worlds | Product and technical documentation as explicit design authority |
-| Optional deterministic rules, state and time when a story enables them | Initiative → design proposal → epic → issue → subtasks → verification |
-| AI Storyteller proposing narrative continuations | A planner prepares source-grounded work; an implementation agent executes bounded tasks. ChatGPT, Claude Code and Cursor are clients, not roles |
-| Durable Library, branch/fork and source identity | A navigable wiki with retrieval, link/claim-health checks and lifecycle rules |
-| Controlled publication, retries and provider costs | Reproducible evidence, negative tests, cost-aware agent orchestration |
-| Browser, API, workers and data services | Isolated Change worktrees, parallel workstreams and controlled integration |
+- **Applications:** [`apps/web`](apps/web/README.md) (Next.js), [`apps/api`](apps/api/README.md) (NestJS) and [`apps/worker`](apps/worker/README.md) (Temporal worker). They are thin composition roots.
+- **Packages:** product logic in [`packages/`](packages/README.md): foundation services, platform identity and documents, the story domain, AI agents and models, commerce, and web screens.
+- **Infrastructure:** [`infra/`](infra/README.md). Development runs on Docker Compose with the applications on the host. Release runs on Kubernetes, locally on Kind or on any conforming cluster.
+- **Tools:** [`tools/`](tools/) for database migrations, Storyteller publication, API integration tests and verification.
 
-These are not two unrelated demos: **the RPG provides the hard, stateful engineering problems; the engineering system provides the repeatable method for solving them.** Each exposes weaknesses in the other.
+## How it is built
 
-## The engineering ecosystem
-
-The repository treats its development process as **inspectable software engineering**, not a collection of chat prompts. It aims to keep architectural intent, current implementation, work authorization and test evidence distinguishable.
-
-```mermaid
-flowchart LR
-    A["Product intent\ndocs/product"] --> B["Technical contracts\ndocs/technical"]
-    B --> C["Planner\nDesigns + bounded Changes"]
-    C --> D["Implementation agent\nindependent worktrees"]
-    D --> E["Source + focused tests\nnegative cases"]
-    E --> F["Evidence + reconciliation\nstatus, wiki, lifecycle"]
-    F -. "New findings" .-> A
-```
-
-The current method emphasizes:
-
-- **Documentation before new contracts:** Selected product behavior and architectural guarantees are established in the owning wiki before implementation is commissioned. Code and tests show *realization*, not product authority.
-- **Explicit work items:** initiatives group design proposals and epics toward one outcome; design proposals settle requirements and design; epics group the issues that build one approved increment; each issue is one verifiable outcome. Work records retire once their results are in the maintained specifications.
-- **Planner-first, executor-cheap:** The planner inspects source, interfaces, data schemas, failure paths and tests, decides the algorithm and prepares small execution-ready tasks. The implementation coordinator and its workers implement bounded edits and return factual receipts. They do not repeat the investigation. The client may be ChatGPT, Claude Code, Cursor or another authorized environment.
-- **Parallelism without shared-checkout chaos:** Independently commissioned Changes get separate branches **and linked Git worktrees**. One integration custodian serializes shared files, reconciliations and final joins.
-- **Discoverability and evidence:** The wiki has heading-level lookup and health checks. Change outcomes are reconciled with product/technical claims, tests, status and dated evidence. A selected design, an inspected implementation, a passing fixture and a live operational proof are not interchangeable.
-- **Economics with correctness:** Limit unnecessary agent context, fanout and repeated test sweeps, without waiving authorization, privacy, data integrity, idempotency or provider spending safeguards.
-
-### Explore the methodology
+The repository treats its development process as inspectable engineering, not a collection of prompts. Product, system and component requirements are the authority; code is the artifact that implements them, and tests are the evidence ([agent entry](AGENTS.md)).
 
 | Start here | What it explains |
 | --- | --- |
-| [Engineering System Tour](ENGINEERING.md) | Why the method exists, concrete examples, trade-offs and limitations |
-| [How We Work](WORKFLOW.md) | Work items, roles, approvals, review, verification and the Git lifecycle |
-| [Repository Structure](REPOSITORY-STRUCTURE.md) | What belongs where; permanent knowledge versus temporary dossiers and retirement |
-| [Documentation wiki](docs/README.md) | Product/technical authority and discoverable topic maps |
-| [Agent entrypoint](AGENTS.md) · [ChatGPT](CHATGPT.md) · [Claude Code](CLAUDE.md) | How a coding agent loads shared rules. Client adapters do not own the roles |
-| [Work selection](work/QUEUE.md) · [Change catalog](work/README.md) | Current default assignment, proposed work and execution receipts |
-| [Realization status](STATUS.md) | What actually ran, what exists and what remains unproven |
+| [Engineering tour](ENGINEERING.md) | Why the method exists, with a worked example |
+| [Process model](WORKFLOW.md) | Work items, roles, approvals, review, verification and the Git lifecycle |
+| [Repository structure](REPOSITORY-STRUCTURE.md) | What belongs where |
+| [Agent entry](AGENTS.md) · [ChatGPT](CHATGPT.md) · [Claude Code](CLAUDE.md) | How coding agents load the shared rules |
+| [Work selection](work/QUEUE.md) · [Open work](work/README.md) | What is selected and proposed |
 
-### Try the repository navigation
-
-With the [pinned local toolchain](docs/guides/fresh-clone-bootstrap.md), from the repository root:
-
-```bash
-rg -n "^#+ .*reward" docs/
-pnpm docs:check
-```
-
-These check **navigation and links**, not that the game is production-ready. `pnpm repo:snapshot` writes `out/offscreen-snapshot.zip` from committed HEAD, without closed Changes and session notes.
-
-## The game: a life that continues while you're away
-
-The long-term ambition is a configurable story-driven RPG where you choose a world, begin from a prepared experience or a freeform prompt, and return to a life with history. A body, a character sheet and a precise clock are not required. When the story enables mechanics or timing, travel, work and consequences persist as admitted facts rather than being reinvented whenever an LLM produces a new paragraph.
-
-The distinction is **Storyteller versus authority**. The model can propose narration, explore context and suggest choices, but application rules and persistent state determine what is valid, what has happened, what can be published and what may be spent.
-
-```mermaid
-flowchart LR
-    Player["Player decision"] --> Authority["Application + deterministic rules"]
-    Authority --> State["Durable story state and sources"]
-    State --> Writer["AI Storyteller proposes continuation"]
-    Writer --> Gate["Validate + publish or reject"]
-    Gate --> Player
-```
-
-What the repository actually contains is best read in three layers, none of which is a finished game:
-
-- **Local engineering foundation.** Native local infrastructure, developer-environment and delivery tooling (PostgreSQL, Temporal, object storage and optional native Redis, RabbitMQ and observability), with component-specific qualification. This is the most established layer; see [technical platform contracts](docs/system/README.md) and [verification catalog](infra/verification/CAPABILITIES.md).
-- **Durable execution foundations.** [Agent Core](packages/ai/agents/README.md) is an accepted generic mission-execution source foundation. [Native Temporal host E1](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1) has bounded dev proof: plain probe 5/5 and Agent Core 29/29 at the recorded revision, not release or real campaign adoption. Agent Worker E1 has accepted source; native `normal` failed and the remaining matrix was not run. Ratified Next/API E1 hosts are separate from the existing product application. Follow [STATUS](STATUS.md) for actual realization rather than inferring adoption from these components.
-- **Legacy exploratory proof-of-concept application.** A Next.js player frontend and staff console, a NestJS API, a Game Authority process, a Temporal worker and domain packages under [packages/](packages/README.md) (rules in `packages/game`, Story Engine, Storyteller, documents, persistence, identity and spending). These show what was tried. They contain narrow, evidenced mechanisms (for example transactional commit and publication fences) worth retaining, but they are not a general game engine or an accepted product. The former monolithic Application package no longer exists; use the package map, not an old path.
-
-The [architecture atlas](docs/architecture/README.md) distinguishes **current source**, **selected targets** and **gaps**, including crash/replay and persistence boundaries. [Product](docs/product/README.md) and [system requirements](docs/system/README.md) provide the governing details.
-
-**Reality check:** The legacy application has implementation and focused tests for parts of persistent story creation, decisions, mechanical outcomes, time and publication; a narrow mechanism with its own evidence keeps that standing even though its consumer is exploratory. A coherent, generally reliable long-running campaign, arbitrary world mechanics, mature shared play and production hosting are **not established by those components**. See [STATUS.md](STATUS.md), rather than inferring completeness from a diagram.
+`pnpm docs:check` checks documentation links and finds unreachable pages; `pnpm check:structure` runs the structure gate. `pnpm repo:snapshot` writes `out/offscreen-snapshot.zip` from the committed HEAD, without archived work and session notes.
 
 ## Browse by role
 
 | If you are… | Start with |
 | --- | --- |
-| **Evaluating the engineering work or portfolio** | [Engineering System Tour](ENGINEERING.md), then one product → technical → source → evidence trace |
-| **Exploring the game design** | [Product wiki](docs/product/README.md) and [architecture atlas](docs/architecture/README.md) |
-| **A planner on any capable client** | [AGENTS.md](AGENTS.md) → the client adapter ([CHATGPT.md](CHATGPT.md), [CLAUDE.md](CLAUDE.md), or Cursor rules) → the relevant planning standard |
-| **An implementation agent** | [AGENTS.md](AGENTS.md) → commissioned Change → bounded task and worktree instructions |
-| **Running locally or checking proofs** | [Run Storyhand locally](docs/guides/fresh-clone-bootstrap.md); [check and test a change](docs/guides/testing.md) |
+| **Evaluating the engineering work** | [Engineering tour](ENGINEERING.md), then one trace from product requirement to source and tests |
+| **Exploring the product** | [Product specification](docs/product/README.md) and [architecture](docs/architecture/README.md) |
+| **A coding agent** | [AGENTS.md](AGENTS.md), then your client adapter ([CHATGPT.md](CHATGPT.md), [CLAUDE.md](CLAUDE.md) or the Cursor rules) |
+| **Running locally or testing** | [Run Storyhand locally](docs/guides/fresh-clone-bootstrap.md); [check and test a change](docs/guides/testing.md) |
 
-This project deliberately exposes its assumptions, gaps, unsuccessful experiments and development process. Its goal is not to appear finished, but to make both **the software and the way it gets built** understandable and testable.
-
-*No project license has been selected yet.*
+_No project license has been selected yet._

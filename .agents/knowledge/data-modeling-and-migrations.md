@@ -70,7 +70,7 @@ A database constraint can be the strongest and cheapest guard for an invariant, 
 | No stale overwrite       | Expected version with compare-and-swap              | Doesn't protect a separate predicate if not covered                       |
 | Historical audit         | Append-only receipt/versioned event with FK         | Data provenance and correction policy still need design                   |
 
-**Ownership and time interact:** Was a relationship true at story time, known by the player at that time, or entered into the database later? “createdAt,” “effectiveAt,” “observedAt,” and “publishedAt” are different coordinates. The right model depends on gameplay and product semantics; don't invent bitemporal storage unless required.
+**Ownership and time interact:** Was a relationship true at story time, known by the participant at that time, or entered into the database later? “createdAt,” “effectiveAt,” “observedAt,” and “publishedAt” are different coordinates. The right model depends on gameplay and product semantics; don't invent bitemporal storage unless required.
 
 **Deletion:** soft delete is not free. It changes unique keys, filtering, child relationships, analytics, privacy and retention. A boolean deleted flag without query discipline may accidentally expose archived records. Consider hard delete, tombstone, archive and legal/evidence retention separately.
 

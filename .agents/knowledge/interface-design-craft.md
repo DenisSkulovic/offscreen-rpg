@@ -25,7 +25,7 @@ Before choosing components, identify:
 | Existing system            | New typography/tokens may fragment the product                                        | Components and style inventory         |
 | Budget and maintainability | Custom illustrations, complex motion and bespoke widgets cost engineering effort      | Implementation and asset constraints   |
 
-Produce **one sentence of visual direction with consequences**, not “make it sleek and premium.” Example: _a quiet journal where the current scene reads like a chapter, decisions are unmistakable, and mechanics are disclosed when asked_. This suggests reading measure, spacing, hierarchy, component emphasis and deliberate omissions. It does not decide whether that direction is approved for the game.
+Produce **one sentence of visual direction with consequences**, not “make it sleek and premium.” Example: _a quiet journal where the current scene reads like a chapter, decisions are unmistakable, and mechanics are disclosed when asked_. This suggests reading measure, spacing, hierarchy, component emphasis and deliberate omissions. It does not decide whether that direction is approved for the product.
 
 ## 2. Select the right interface pattern
 
@@ -116,7 +116,7 @@ The first plausible visual idea is a candidate, not an accepted outcome.
 6. Challenge the design with unusual actual content, narrow screen, keyboard flow, loading/blocked/uncertain state.
 7. Hand the approved direction to the frontend developer, keeping actual data/permission semantics explicit.
 
-**Example:** A designer proposes sidebar + central scene card + right statistics column + floating progress indicator. It may be excellent for a simulation manager, but wrong if the player visits occasionally to inhabit one scene and choose one action. Compare a reading-first layout with collapsible state. Reverse the preference if the product becomes a multi-character planning console. A professional critique explains _why_.
+**Example:** A designer proposes sidebar + central scene card + right statistics column + floating progress indicator. It may be excellent for a simulation manager, but wrong if the participant visits occasionally to inhabit one scene and choose one action. Compare a reading-first layout with collapsible state. Reverse the preference if the product becomes a multi-character planning console. A professional critique explains _why_.
 
 ## 8. Professional handoff and proof
 
