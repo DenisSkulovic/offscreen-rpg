@@ -1,6 +1,6 @@
 # MONO-KNIP-01 | Automatic unused-code enforcement
 
-**Status:** Done at source scope (2026-12-09). ChatGPT REVISE of `0f76a5092`, then focused ACCEPT of `75b8a85be` ([review](REVIEW.md)). Squash-joined to `main` with `--allow-control-change 75b8a85be`.
+**Status:** Done at source scope (2026-12-09). ChatGPT REVISE of `0f76a5092`, then focused ACCEPT of `75b8a85be` ([review](REVIEW.md)). Squash-joined to `main` at `446682d09` with `--allow-control-change 75b8a85be`.
 
 **Commission:** owner, 2026-12-09, bounded tooling Change that modifies the protected structure gate and creates its initial Knip inherited-debt allowance. Baseline `main` `efa7264d2`; refreshed onto `main` `8c9a375f6` for review and `7df85a5f3` for the join, where the census is unchanged (no inherited workspace became clean, nothing outside the list has findings). Requirement: [D1, coverage by convention](../../../../../../docs/technical/platform/monorepo-engineering.md). Mechanism selected from the D1/D3 investigation: native negated `-W` over a shrink-only list.
 
@@ -57,7 +57,7 @@ Specimens, run with `--target <candidate>` so the target already has the list:
 
 The first run of 2 and 6 on the corrected gate failed: with changed manifests, pnpm printed its install check ahead of the JSON. The analysis now runs `pnpm --reporter=silent exec`, and both pass. The witness covers the rest: authorization never restores a retired entry, a failed analysis prunes nothing, malformed entries are refused, and the MONO-CTL-01 guarantees still hold.
 
-At the join, under the lock, on the reconciled tree: the target's gate and this gate, both with `--allow-control-change 75b8a85be`, and the witness; see the archive entry for the landed SHA. Remote CI is NOT RUN.
+At the join, under the lock, on the reconciled tree: the target's gate and this gate, both with `--allow-control-change 75b8a85be`, and the witness 13/13, all PASS against `7df85a5f3` with no control or allowance drift from `75b8a85be`; the pre-push hook passed with the same authorization. Remote CI is NOT RUN.
 
 ## Limitations
 
