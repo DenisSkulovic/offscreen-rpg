@@ -1,11 +1,11 @@
 # Change: simplify workstation runtime composition (MON-RUN-01)
 
-**State:** candidate, awaiting independent built-result review. Not joined. No live monitoring operation.
+**State:** Done (2026-12-10). Independent built-result review of `fc088e9d74435ee29891405ceba71072ce1a2b0a` (observed main `edc476c39`): **ACCEPTED**. Requirements integrity, completeness, necessity and transition accepted within the commissioned scope; ordinary module imports, single `RuntimeState`, shared `RuntimeConfig`, single production boot identity read, removal of repeated collector construction and preserved health fields accepted; the stronger behavioral fixtures justify the larger test footprint; no Critical or High. Nonblocking L01 (injected clock with a conflicting known boot ID) recorded under Known gaps. Squash-joined to `main` ([archive ledger](../../README.md)). The four inherited runtime gaps remain open; acceptance does not establish that those requirements are fully realized. No live operation.
 **Kind:** `implementation` (simplification; requirements unchanged).
 **Approval and owner:** commissioned by the ChatGPT coordinator, 2026-12-10 (T01–T03 selected by the planner, planner-observed HEAD `edc476c39`); compact direct route.
 **Planner admission:** compact direct work; this file alone carries impact and reconciliation.
 
-> **Governing headings (unchanged):** [Requirements](../../../../docs/technical/platform/workstation-observability.md#requirements) (independent operation, explicit coverage, exact attribution, privacy, least privilege), [Architecture and authorities](../../../../docs/technical/platform/workstation-observability.md#architecture-and-authorities), the runtime boundary under [v1 semantics](../../../../docs/technical/platform/workstation-observability.md#clock-schema-and-measurement-semantics-v1), and [Persistence and limits](../../../../docs/technical/platform/workstation-observability.md#persistence-and-limits).
+> **Governing headings (unchanged):** [Requirements](../../../../../../docs/technical/platform/workstation-observability.md#requirements) (independent operation, explicit coverage, exact attribution, privacy, least privilege), [Architecture and authorities](../../../../../../docs/technical/platform/workstation-observability.md#architecture-and-authorities), the runtime boundary under [v1 semantics](../../../../../../docs/technical/platform/workstation-observability.md#clock-schema-and-measurement-semantics-v1), and [Persistence and limits](../../../../../../docs/technical/platform/workstation-observability.md#persistence-and-limits).
 > **Known trap:** treating `runtime.py`/`kube.py` as optional plugins. The installer copies every companion module together (`install.sh`, `*.py`), so a missing module is a broken installation, not unavailable infrastructure.
 > **Scope/permission:** `infra/monitoring/collector.py`, one constant in `runtime.py`, their tests, and the technical owner's Known gaps. No record schema, health field, CLI, installer, storage, export, report, command argument, verification or cadence change; no live collector, installation, Netdata, provider or cluster operation.
 
@@ -52,7 +52,7 @@ These are untouched:
 - cgroup ID validation (stdin-only IDs);
 - privacy filtering and low-memory suspension.
 
-The four inherited issues the planner found are recorded under [Known gaps](../../../../docs/technical/platform/workstation-observability.md#known-gaps) and are not worsened:
+The four inherited issues the planner found are recorded under [Known gaps](../../../../../../docs/technical/platform/workstation-observability.md#known-gaps) and are not worsened:
 
 - runtime verification is latched at start;
 - the pod-mapping input is kept when a pod list comes back empty;
@@ -138,4 +138,5 @@ The four inherited issues the planner found are recorded under [Known gaps](../.
 ## Reconciliation
 
 - **Added to Known gaps:** runtime verification latched at start; stale pod-mapping input; Kind node ownership not rechecked; command output not bounded while in flight. These are follow-up issues, not in scope.
+- **Review L01 (nonblocking, inherited):** an explicitly injected clock whose known `boot_id` differs from the collector's boot reading keeps its own ID, and process records use `clock.boot_id`. Recorded under Known gaps beside the runtime identity issues.
 - **Requirements:** unchanged. `infra/monitoring/README.md` and the runbook remain accurate.
