@@ -4,7 +4,7 @@
 
 - Ratification records the exact defended candidate above, not a later design-branch tip. No source change is authorized by ratification or planning alone.
 - Generation-step overlap with [TEMPORAL-OPS-01](https://github.com/DenisSkulovic/offscreen-rpg/blob/336eb6d3856c826b56b2ac06a2a9607167ae8815/work/changes/open/temporal-ops-01/CHANGE.md) transfers to this design; the prior combined construction candidate on `change/temporal-ops-01-operator-visibility` is superseded for that overlap while the branch, proof table and evidence are preserved (see [construction group](../../../changes/open/story-play-generation-step/README.md)).
-- Outstanding before commission: Usage-owner consent and usage coordination for the narrow `stepResultClearance` read in H01 (not claimed here).
+- Owner direction 2026-12-10: record the expected Usage interfaces in the Story Play package README for later repository-level convergence, not separate-chat consent. Actual counterpart availability and canonical contract reconciliation remain outstanding for the integrated replacement; no authority or implementation is inferred.
 - Pass 02 drift notes remain binding: the read must not depend on current payer allowance, a new policy revision or the allowance login's projections (ADM-02). Planning refreshes construction evidence against the landed Usage correction stream.
 
 **Baseline:** verified integration baseline `d332844823a96e523e76d755a2adc92ea528e52a` (pass 03 binding). Observed `main` at pass-03 persistence refresh: `d451115475a97449c3948ff8f68ba9356891cf6d`. Drift since pass 01's baseline `c359f5b92`:
@@ -439,7 +439,7 @@ Existing witnesses are reused where they cover a property. Lane-only port assert
 
 1. **Satisfied:** focused re-defense with no Critical or High findings (pass 03 DEFENDED).
 2. **Partially satisfied:** owner ratification and SPG-D01 ownership of the TEMPORAL-OPS-01 generation-step overlap (2026-12-09). **Outstanding:** named construction commission; integration rebases the preserved TEMPORAL-OPS-01 branch for non-overlapping capabilities at dispatch.
-3. **Outstanding:** consent from the Usage owner to `stepResultClearance` (usage coordination pending unless an actual agreement exists).
+3. **Outstanding:** actual Usage counterpart convergence for `stepResultClearance`; see the Story Play README dependency expectations. No separate conversation approval is required by the owner.
 4. One atomic replacement: consumers migrated, the census complete, superseded source, exports and test scaffolding deleted, and documentation corrected. No compatibility lane and no dual production path.
 5. Construction-packet targets, with script definitions checked at planning time:
    - Models: package build and typecheck, unit, `typecheck:agent-turn`, `test:agent-turn`, `typecheck:agent-durable`, `test:agent-durable` (Temporal CLI), and the native proposal and adapter proof;
@@ -457,7 +457,7 @@ Existing witnesses are reused where they cover a property. Lane-only port assert
   - **Transferred to SPG-D01 (construction planning, not built):** `settlement-report.ts` and its `generate-step.ts` settlement-report wiring; overlapping durable-test and workflow touchpoints that exist only to host that reporting on the generation path.
   - **What must survive in the eventual implementation:** sanitized settlement diagnostics derived from the one authoritative settlement and the H04 qualification result, emitted once from the SPG orchestrator; not inferred from `StepFacts` or a second diagnostic authority.
   - **Explicitly outstanding on TEMPORAL-OPS-01:** attempt Search Attributes; Activity one-line Temporal summaries; replay `patched` marker; local `pnpm dev:codec` and the codec-server trust boundary (no expanded decoder permissions from SPG ratification); development registration health gate; `abandon` return shape; reconciliation cadence assessment; GAME-OBS-03 / visibility extensions outside the superseded overlap; join coordination with GAME-OBS-04 collector fields. Future TEMPORAL-OPS work rebases on `main` and reconciles against the SPG-built generation step rather than joining the superseded combined candidate as-is.
-- **Usage:** the narrow `stepResultClearance` read needs the Usage owner's consent. No consent is claimed here. `change/live-activate-01` and `change/usg-d01-02-released-hold-recovery` remain separate Usage candidates.
+- **Usage:** the narrow `stepResultClearance` read remains an expected counterpart interface, not a realized contract. No separate-chat approval is required; actual convergence is outstanding. `change/live-activate-01` and `change/usg-d01-02-released-hold-recovery` remain separate Usage candidates.
 - **Owners outside Story Play keep their contracts:**
   - Models, under the deliberate interface change;
   - DUR-D01 §7.1–7.2;

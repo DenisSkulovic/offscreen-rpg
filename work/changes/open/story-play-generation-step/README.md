@@ -9,7 +9,7 @@
 | Change | Status | Gate |
 | --- | --- | --- |
 | [2026-12-09 ratification record](2026-12-09--spg-d01-ratification/CHANGE.md) | Done (documentation) | Owner direction 2026-12-09 |
-| [SPG-01](spg-01-generation-step-replacement/CHANGE.md) | Proposed, focused readiness confirmation pending | Usage clearance and replay-only guard consent, canonical requirements promotion, READY verdict and named commission |
+| [SPG-01](spg-01-generation-step-replacement/CHANGE.md) | PLANNER-BLOCKED (focused review closed all eight original findings; G0 remains) | Cross-package canonical contract convergence, actual counterpart availability, focused G0 confirmation and named commission |
 
 ## TEMPORAL-OPS-01 supersession
 
@@ -34,4 +34,4 @@ For each coherent mechanism: read canonical requirements first; trace actual sou
 
 ## Planning custody
 
-Design work stays on `design/story-play-generation-step` until integration policy assigns an `implementation/` target. Planners refresh source anchors against observed `main`, reconcile Models `execute-generation.ts`, Story Play `generate-step.ts`, Usage composition reads (USG-SIMP-02) and MONO-KNIP-01 structure-gate expectations before any commission. `stepResultClearance` usage coordination remains pending unless an actual Usage-owner agreement exists.
+Design work stays on `design/story-play-generation-step` until integration policy assigns an `implementation/` target. Planners refresh source anchors against observed `main`, reconcile Models `execute-generation.ts`, Story Play `generate-step.ts`, Usage composition reads (USG-SIMP-02) and MONO-KNIP-01 structure-gate expectations before any commission. Owner direction 2026-12-10: no separate-chat approval campaign. Story Play records the selected dependency expectations in its package README and advances independent improvements. SPG-01 remains an atomic cross-package replacement; actual counterpart contract/source convergence, requirements integrity, proof and commission remain necessary for affected construction and integration.
