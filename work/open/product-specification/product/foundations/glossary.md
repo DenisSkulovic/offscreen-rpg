@@ -9,8 +9,8 @@
 | **Storyhand** | The product: co-creating a story with a writer | A game or a role-playing game |
 | **Story** | One continuing narrative with its history, its participants and its configuration. The story is the continuing unit; it outlives any character or viewpoint | A character, a conversation or a chat session |
 | **Storyteller** | The writer of a story: it researches, writes passages and offers options | A participant, an operator, or one particular model or agent |
-| **Passage** | One published unit of a story's text, kept in its history exactly as published | A draft, a summary, or the Storyteller's private notes |
-| **Option** | One way to steer the story that the Storyteller offers participants after a passage | Free text typed by a participant |
+| **Passage** | One published piece of the Storyteller's output, of any length from a few words to several pages, kept in its history exactly as published. A passage may be followed by options or by none | A scene, a draft, a summary, or the Storyteller's private notes |
+| **Option** | One way to steer the story that the Storyteller offers participants after a passage. Options are separate from the passage they follow | Free text typed by a participant, or the passage itself |
 | **Choice** | A participant selecting one option | The consequence that the next passage tells |
 | **History** | Every passage of a story, in the order it was published, each as it was published | The order of events inside the fiction, which the writer may tell out of sequence |
 | **Fork** | A new, independent story that starts from one passage of an existing story and inherits nothing published after that passage | A copy of the whole story, or an undo |
@@ -47,4 +47,4 @@
 
 ## How the terms relate
 
-A **story** has one **configuration**, one or more **participants** (at most one in the first iteration) and a **history** of **passages**. The **Storyteller** writes each passage from the story's **Library**, using its **workspace** while it prepares, and offers **options**; a participant's **choice** of an option shapes the next passage. A **fork** is a new story whose history begins with the passages of another story up to one passage. A **prepared experience** or a **Story Prompt** begins a story. **Mechanics** exist in a story only when its configuration enables a **rules family**.
+A **story** has one **configuration**, one or more **participants** (at most one in the first iteration) and a **history** of **passages**. The **Storyteller** writes each passage from the story's **Library**, using its **workspace** while it prepares, and may offer **options**; a participant's **choice** of an option shapes the next passage, and without options the participant simply reads on. A **fork** is a new story whose history begins with the passages of another story up to one passage. A **prepared experience** or a **Story Prompt** begins a story. **Mechanics** exist in a story only when its configuration enables a **rules family**.

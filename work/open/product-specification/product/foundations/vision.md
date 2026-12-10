@@ -30,7 +30,7 @@ Each pillar settles trade-offs. When two designs both satisfy the requirements, 
 
 ### The Storyteller writes; participants steer
 
-The Storyteller is the writer. Participants steer through the options it offers, from wherever the story places them: through a character, several characters, a group or an institution, or from above the story as the hand of god. Identifying with a character does not mean controlling it, and seeing a viewpoint does not grant that viewpoint's decisions or knowledge. Co-creation is not unrestricted control: participants steer within the story's accepted configuration and the rules it enables.
+The Storyteller is the writer. Participants steer through the options it offers. Offering options is the default, not a condition of a passage: a passage may offer none, and reading on is also a way to take part. Participants steer from wherever the story places them: through a character, several characters, a group or an institution, or from above the story as the hand of god. Identifying with a character does not mean controlling it, and seeing a viewpoint does not grant that viewpoint's decisions or knowledge. Co-creation is not unrestricted control: participants steer within the story's accepted configuration and the rules it enables.
 
 ### Narration belongs to the writer
 
