@@ -2,6 +2,45 @@
 
 Optional read acceleration for deployable apps. The package is a small, conventional layer over the official `redis` SDK (6.4.0): validated configuration, a safely configured client and a per-command caller deadline. It owns no cache policy: the consuming capability writes its own cache-aside inline. [Persistence and caching](../../../docs/system/platform/persistence-and-caching.md#redis-boundary) owns the product boundary and [stack data conventions](../../../.agents/rules/stack-data.md#redis-and-caching) own the rules. **No application consumes this package yet and nothing is activated.**
 
+## Requirements
+
+The requirement set of this package, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). That a cache is never authority is a system guarantee in [data integrity](../../../docs/system/data-integrity.md#invariants); that authorization precedes any cached lookup is in [identity and access](../../../docs/system/identity-and-access.md#authorization); what keys and telemetry may contain is in [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#invariants); that an optional cache never fails readiness is in [observability and operability](../../../docs/system/observability-and-operability.md#health).
+
+### Purpose
+
+Optional, disposable read acceleration for deployable applications: validated configuration, one safely configured client per consuming process and a caller deadline per command. The consuming capability writes its own cache-aside. Consumers: none activated yet.
+
+### Required behavior
+
+- Absent configuration disables the cache. Present but invalid configuration is refused without echoing its value.
+- One client serves one consuming process. The host connects once, checks readiness dynamically, stops admission and drains before destroying the client.
+- Every optional command has a caller deadline. There is no offline queue, the command queue is bounded, reconnection is capped and jittered, and there is no blind replay or retry.
+- A caller timeout does not prove the command did not run: a sent write may still execute.
+
+### Invariants
+
+These bind every consumer's cache-aside:
+
+- A miss, a bypass, an unavailable cache or an invalid value is not proof of absence at the origin; the read falls through to the origin. An origin failure stays an error, and a cache failure never discards a valid authoritative result.
+- Every returned value is validated at the consuming boundary, and keys and values are size-checked before parsing or writing.
+- A cached value is never used for post-write verification or a conditional-write decision.
+- Keys carry the environment, namespace, schema version and the exact identity tuple, including the owning tenant and the resource. An incompatible schema gets a new version instead of a global flush.
+- Freshness follows one strategy per use: **immutable** (an authorized exact identity always maps to the same verified bytes), **versioned** (resolve the authoritative revision first and populate under the identity actually observed) or **expiring** (freshness bounded from the source observation, with an absolute expiry and downward-only jitter). An exact read resolves the authoritative revision or bypasses the cache.
+- Every write expires. There is no expiry renewal or upward jitter, no stale-on-error and no negative caching of transient, forbidden or corrupt results. Deleting a key reclaims space; it is not a consistency fence.
+- Protecting the origin under sustained cache saturation is the consumer's responsibility.
+
+### Bounds
+
+- **Limit:** keys at most 256 bytes and values at most 64 KiB (**policy**), checked before parsing or writing.
+- **Limit:** the per-command caller deadline and the command queue length. **Policy:** values in [`src/client.ts`](src/client.ts) and [`src/deadline.ts`](src/deadline.ts); the queue counts commands, not bytes.
+
+### Not required
+
+- Cache policy, eligibility, authorization, key identity, expiry choice and fallback: the consuming capability.
+- A generic store, strategy layer, memory tier, bulkhead or circuit breaker; cache authority, write-behind or use as a wallet, business lock or authoritative absence.
+- Shared or mutable cache policy without a concrete consumer's explicit design.
+- Installing and operating Redis.
+
 ## Public surface
 
 One root export, `@offscreen/cache`; there are no subpaths.

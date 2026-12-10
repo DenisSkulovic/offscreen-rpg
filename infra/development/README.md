@@ -2,6 +2,29 @@
 
 One isolated PostgreSQL 18.7 per checkout, defined by [`compose.yaml`](../../compose.yaml) and first-empty role setup in [`postgres-init.sh`](postgres-init.sh). This is the database half of host development ([guide](../../docs/guides/development.md)): `pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>` generates the local files and the host TLS identity (`host-identity.mjs`), `pnpm dev:db` starts it, `scripts/dev.sh` is the only launcher and `config.mjs` the only reader of those files. A checkout configured before the API port was explicit works for `db`, `migrate` and `stop` only; upgrade it by hand and run `bash scripts/dev.sh host-identity` (runbook). The application never receives the bootstrap credential. Native container behavior is NOT RUN until a separate qualification.
 
+## Requirements
+
+### Purpose
+
+Provide each checkout's backing services for host development, PostgreSQL by default and optional services on request, and the launcher configuration that binds the host applications to them. The independence of checkouts and the explicit, data-preserving lifecycle are [local environment](../../docs/system/engineering-environment.md#local-environments) guarantees.
+
+### Required behavior
+
+- **Optional services by name.** The cache, object store, durable-execution dev server, trace viewer and observability group are each operated by name when [requested](../../docs/system/engineering-environment.md#local-environments). An operation on one service never reconciles, adopts by name, prunes, takes down or deletes the data of a sibling.
+- **Disposable local cache.** The local cache is disposable acceleration and never an authority: no persistence, authenticated named access with the default user off. There is no shared durable cache.
+- **Local object store for one checkout.** The object store serves one checkout's story play, for trusted local use only. It uses one generated identity, publishes only its S3 port on loopback, and story play preparation creates its bucket when the bucket is absent.
+- **Local durable-execution dev server.** The dev server keeps a persistent local store, uses an explicit namespace and loopback ports, and activates no workload by itself.
+
+### Bounds
+
+- Each service runs under a configured container memory ceiling, set in its Compose file. The ceilings are configuration, not measured capacity.
+
+### Not required
+
+- Isolation inside the object store's own network (its internal listeners bind all interfaces), or fine-grained object-store identities.
+- Production persistence, authentication or topology for the durable-execution dev server.
+- Application containers or Kubernetes for daily development.
+
 ## Local files (ignored by Git, never committed)
 
 | File | Content |

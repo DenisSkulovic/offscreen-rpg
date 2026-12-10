@@ -2,6 +2,40 @@
 
 One lazy native `pg` Pool and the native Drizzle client over it, plus the controlled migration runner and the ordered SQL assets under [migrations/](migrations). This package declares no domain tables.
 
+## Requirements
+
+The requirement set of this package, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). The rest of this page is the source map. Store-wide guarantees (one authority per fact, store-only transactions, unknown commits read back, schema history) are system requirements in [data integrity](../../../docs/system/data-integrity.md), [durability and recovery](../../../docs/system/durability-and-recovery.md) and [compatibility and delivery](../../../docs/system/compatibility-and-delivery.md#schema-changes); this set links them.
+
+### Purpose
+
+Give each SQL-consuming process one bounded connection pool and the native client over it, and apply the reviewed migration history to one database under exact checks. Consumers: the API and Worker composition roots, the local Admin composition, every domain package through the shared database types, and `tools/db-migrations`.
+
+### Required behavior
+
+- `createDatabase` returns only the native client, a bounded read-only connection check and an idempotent close. Closing is coalesced, and errors of idle connections are reported sanitized to the caller's sink.
+- The connection check refuses an unreachable target within its bound instead of waiting.
+- One pool serves one SQL-consuming process; the composition root owns its lifetime, and no pool is created per request. A process that runs no SQL holds no pool. The local Admin composition is the one process with a second pool, for its separate allowance login ([Admin](../../domain/admin/REQUIREMENTS.md#invariants)).
+- A transaction runs only store work in its callback ([data integrity](../../../docs/system/data-integrity.md#invariants)). A pooled connection is reused only after an acknowledged BEGIN and an acknowledged COMMIT or ROLLBACK with no client error; otherwise it is discarded. Only an acknowledged COMMIT is success: a ROLLBACK answer to COMMIT is a failure, and a rollback failure never masks the callback's original error. Each connection is released exactly once.
+- A failure after the callback has returned is an unknown outcome for the caller. The package never rolls back speculatively or replays the transaction, and it never retries one ([retries](../../../docs/system/durability-and-recovery.md#required-behavior)).
+- The migration runner verifies that it is connected as the expected migration role to the expected database on a writable primary, takes an exclusive migration lock (a busy lock is a refusal), refuses an occupied database that has no migration ledger, and enforces [exact history](../../../docs/system/compatibility-and-delivery.md#schema-changes) before and after applying. A failure after schema changes began is an unknown outcome that needs inspection of the durable ledger, never a replay.
+
+### Invariants
+
+- The package declares no domain tables and imports no domain schema. A package owns its own schema declarations and queries; the shared types are derived from the native client so domain packages declare no copies.
+- Business authorization, lock order, idempotency and transaction boundaries stay with the consuming domain.
+- Diagnostics and logs never carry SQL, connection strings, credentials or raw driver messages.
+
+### Bounds
+
+- **Limit:** each pool, connection attempt, statement and idle transaction is bounded. **Policy:** the values and their variables are in [`src/config.ts`](src/config.ts); they are initial values, not measured capacity. Capacity admission counts every consumer ([performance and capacity](../../../docs/system/performance-and-capacity.md#required-behavior)).
+- **Limit:** the connection check has a per-query deadline.
+
+### Not required
+
+- A managed admission queue, transaction framework, retry framework or telemetry: the hosts report the pool from outside.
+- Draining admitted work before close: the host stops its own intake first ([API](../../../apps/api/REQUIREMENTS.md#process-lifecycle)).
+- Schema registry, generation and migration review: [`tools/db-migrations`](../../../tools/db-migrations/README.md#requirements).
+
 ## Package tree and public entrypoints
 
 ```text

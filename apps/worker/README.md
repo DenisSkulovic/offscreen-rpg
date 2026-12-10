@@ -2,6 +2,32 @@
 
 `apps/worker` is the generic composition root for background processing. It owns no business work: one compiled workload role per process. Story Play on Temporal is the sole compiled workload. Boundary laws: [architecture boundaries](../../.agents/rules/architecture-boundaries.md).
 
+## Requirements
+
+The requirement set of this application, in the [requirement-set shape](../../.agents/rules/documentation.md#requirement-sets). How health reports the process's own state is a system requirement in [observability and operability](../../docs/system/observability-and-operability.md#health); what telemetry may contain is in [privacy and data lifecycle](../../docs/system/privacy-and-data-lifecycle.md#invariants).
+
+### Purpose
+
+Host one compiled background workload per process, today Story Play on durable execution, from validated configuration, with a lifecycle and health that an operator can rely on. Consumers: the durable-execution service that dispatches to it, and operators.
+
+### Required behavior
+
+- A process runs exactly one role. An unknown role or invalid configuration is refused before any connection, naming variables, never values.
+- One owner handles termination signals for the process.
+- Shutdown intent makes readiness false at once. The process then drains admitted work within a bounded time and forces stop after a further bounded time. A forced stop is a failure, not a clean drain.
+- An unexpected end of the running workload, whether it resolves or rejects, is a failure. There is no restart loop inside the process.
+- Cleanup never masks the primary failure. The process exits nonzero on a fatal error, a failed cleanup or a missed deadline.
+- Telemetry is shut down after the host settles, including when the host fails to load, and only then does the process exit.
+- The process reports its database pool and, in development, its query durations. Its log records are fixed messages with bounded fields, and never carry an error's name, message, stack or cause.
+
+> **Needs clarification.** The shutdown, drain and failure rules above were written for the retired agent worker; whether each applies to this Worker as built, where durable execution handles signals and draining, is for the owner to confirm.
+
+### Not required
+
+- Business work: the workload's owning package.
+- Admission of funded work from an environment setting: funding comes from the database-backed payer and account rules.
+- A deployed Worker workload, image or sizing: none exists.
+
 ## Source layout
 
 - **`src/main.ts`** — process entry: starts telemetry, loads and runs the host, shuts telemetry down and sets the exit status.

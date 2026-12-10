@@ -1,5 +1,7 @@
 # Workstation monitoring install tree
 
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 `offscreen-monitor-managed: v1`
 
 Python companion modules under this directory install to `/usr/local/lib/offscreen-monitor` via `install.sh`.

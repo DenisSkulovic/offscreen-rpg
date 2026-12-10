@@ -6,6 +6,36 @@
 
 Owns the Node-side model boundary and the private generation policy that survives in this package. [Platform inference](../../../docs/system/platform/inference.md) routes consumers and remaining proof. The independent budget rules and the single financial authority are owned by `@offscreen/usage/budgets` and `@offscreen/usage`. Existing synthetic Workflow history stays unchanged.
 
+## Requirements
+
+The requirement set of `@offscreen/models`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). The sections after it describe the surviving source and stay as written. Provider spending, admission, dispatch authorization and settlement are system guarantees in [financial integrity](../../../docs/system/financial-integrity.md); this set links them and does not restate them.
+
+### Purpose
+
+Make one guarded, authorized model generation step for a consumer: build the exact request for an approved route, send it at most once through a closed transport, and return the result or validated tool proposals with truthful observations. Consumers: Story Play's writer, which calls the guarded step, and Agents, through the step its consumer supplies.
+
+### Required behavior
+
+- A step returns a terminal answer or validated tool proposals. Models never executes a proposal and has no loop, regeneration or retry of its own.
+- Model objects are explicit native objects. A model, provider or route is never resolved from ambient configuration, a string name or a default.
+- The guard refuses unsupported modes, arbitrary routes and options, redirects, provider fallback, downloads and provider-executed tools before anything is sent. No raw credentialed transport bypasses it.
+- Preparing a request does no network I/O. Extra headers, options, provider-executed calls and an oversized wire are refused before any body is built.
+- Before funded execution, the trusted route and wire carry the checks the retired utilities carried: an exact route with a price ceiling, zero data retention and catalog checks, and the exact serialized body with its digest. `(not built)`
+- Before funded execution, the metered facts Models normalizes keep these properties: monetary and decimal values are exact, rounded up to the smallest unit, with negative and over-exponent values refused and an unrepresentable overrun kept visible, parsed from bounded strict JSON that refuses fatal UTF-8; absent cache or reasoning metering stays absent and malformed usage is unknown; a disagreeing, oversized, control-character or mistyped receipt or generation identity refuses identity, and a lookup for the wrong identity never returns success; a known charge with an invalid result is known-invalid, not success, and conflicting lookup metering never refunds or succeeds ([financial integrity](../../../docs/system/financial-integrity.md#invariants)). `(not built)`
+
+### Invariants
+
+- Provider objects and credentials never enter durable execution history or browser or API input.
+- The package's tests never reach a provider: credentials are scrubbed, global network access is replaced, there is no external egress, direct discovery fails closed before the adapter is imported, and there is no real key, provider network, URL or file input, implicit download, provider tool, plugin or live inference, including nominally free routes ([engineering environment](../../../docs/system/engineering-environment.md#invariants)).
+
+### Not required
+
+- Logical execution policy, tool execution and the turn: [Agents](../agents/REQUIREMENTS.md).
+- Opening, funding, dispatch authorization, settlement and recovery of spending: [Usage](../../commerce/usage/REQUIREMENTS.md).
+- Streaming consumers, general routing, other modalities and asynchronous media: not built; they need their own designed boundaries.
+
+> **Needs clarification.** The retained obligation to "preserve immutable provenance" (M04) does not say which provenance Models must preserve.
+
 ## Retired route, wire and receipt design
 
 The package composition, SDK interface and result contract, route (one model, one provider, one pricing revision), strict wire projection, receipt shape, provider prefix cache notes and the bounds/operational-ownership text described the retired pre-SDK utilities and the retired guarded paid path. That design is deleted from this file (AGF-00, 2026-12-05); it remains readable at the [pre-retirement revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/3f698d4efd530bcfcc89226cee0827bb6bba979a/packages/ai/models/CONTRACT.md). The package's only public entry is `@offscreen/models/execution`. The C01 obligations (decimal precision, missing metering is not zero, exact receipt and generation identity, unknown financial outcomes and recovery, trusted route and wire constraints) are carried, with historical regression pointers, in [platform inference](../../../docs/system/platform/inference.md#c01-obligations-carried-from-the-retired-pre-sdk-utilities-owner-d2-2026-12-05) and must be re-proved by any future funded composition.

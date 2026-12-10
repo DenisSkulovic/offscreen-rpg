@@ -2,6 +2,23 @@
 
 Minimal Next.js application shell for Offscreen RPG.
 
+## Requirements
+
+The requirement set of this application, in the [requirement-set shape](../../.agents/rules/documentation.md#requirement-sets). That the Web holds no database, authentication or storage credentials, that each process receives only its own role's secrets, and that development forwarding to an unverified API listener never happens are system requirements in [security boundaries](../../docs/system/security-boundaries.md#secrets-and-credentials).
+
+### Purpose
+
+Render the product's pages for the browser and read the current session on the server. The browser talks only to the API's routes; Web is not a second backend. Consumers: the browser.
+
+### Required behavior
+
+- In development only, Web forwards `/api` requests to the checkout's own API over HTTPS. It trusts exclusively that checkout's self-signed API certificate, with no global certificate authority or trust bypass, and verifies the peer before sending cookies or a body; a foreign listener on the API's address, including after the API is replaced, receives no cookie. In a deployment Web has no `/api` rewrite.
+- Host development reads configuration only from the application's role configuration. Application-local dotenv files are refused before a supported host launch.
+
+### Not required
+
+- The release gateway's `/api` routing and direct deployed API traffic.
+
 ## Boundary laws (binding)
 
 A conventional Next.js App Router foundation, nothing more. It owns routes, layouts, rendering/caching policy, metadata, the server session read, health endpoints and configuration. A page only **mounts** a screen; screens, feature state, hooks, forms and API clients live in workspace packages (`@offscreen/authn-web` under `packages/web/authn`). Never here: business rules, SQL/Drizzle, provider or AI calls, billing logic, workflow code, a component library, a custom server, homemade auth/data-fetching/caching, or `lib/`/`utils/` dumping grounds. Binding laws: [architecture boundaries](../../.agents/rules/architecture-boundaries.md).

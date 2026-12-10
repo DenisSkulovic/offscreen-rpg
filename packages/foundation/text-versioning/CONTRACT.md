@@ -54,3 +54,9 @@ The codec allocates its UTF-8 copies of the text and base after admission. Admis
 ## Module format
 
 ESM with no top-level `await`, so CommonJS consumers can `require()` it on Node 24.
+
+## Not required
+
+- Storage of any kind: persisting frames, chain metadata and content tables belongs to the consumer, today [Document Collections](../../platform/document-collections/README.md#requirements).
+- Authorization, SQL and I/O.
+- Deletion, retention or erasure of stored text: no erasure policy follows from the codec; it belongs to the consumer that stores the text ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure)).

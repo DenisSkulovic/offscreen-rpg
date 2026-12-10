@@ -31,6 +31,7 @@ Execute one admitted agent task: alternate guarded model generation steps with a
 - Malformed or over-limit context is refused, never truncated or silently sanitized.
 - Only complete call/result groups enter the context. A result never appears without its call, nor a call without its result.
 - Provider continuation state is carried only where the selected routes are qualified for it; any other provider state is refused, not dropped. The admitted state is selected policy in the technical contract.
+  - **Policy:** exactly one continuation marker is admitted, the empty `openrouter.reasoning_details` on an assistant tool-call part. Nonempty reasoning details and any other provider state are refused. Native reasoning continuation is not offered.
 - Knowledge that must outlast the task is read through authorized tools from persistent domain knowledge, never carried as previous-task conversation.
 
 **Tool invocation and effect classification.**
@@ -50,6 +51,7 @@ Execute one admitted agent task: alternate guarded model generation steps with a
 
 **Effect identity, idempotency cooperation and uncertainty.**
 
+- Every tool call carries three distinct identities: the tool's semantic version, the provider's call ID (untrusted) and the domain effect key.
 - Every reserved tool call has a stable effect key derived from the turn identity and the call's ordinal in the task, never from the provider's call ID. The key is passed to the operation so the owner can deduplicate.
 - Effect keys and step IDs are a consumer-relied, persisted format: `<turnId>:e<ordinal>` and `<turnId>:s<step>`. Story Play persists both and parses the ordinal back out of the effect key.
 - An `unknown` tool outcome stops generation, keeps its recovery reference and prevents a `completed` outcome. Agents does not resolve it.
@@ -59,6 +61,7 @@ Execute one admitted agent task: alternate guarded model generation steps with a
 
 - A definition selects one terminal kind; all three are selected capabilities. **Text:** a non-empty text answer. **Object:** a structured answer from the reserved, tool-free final step. **Tool:** a successful (`ok`) result of the definition's one named write tool, called alone in its batch, after which nothing more is generated.
 - Outside the final phase, a text answer under an object or tool terminal does not end the task; it moves the task to its final phase.
+- Under a tool terminal, a batch that mixes the submission tool with other calls is refused before any effect. The turn ends only on the owner-confirmed effect of the submission, never on the call alone. A `recoverable` refusal of the submission lets the agent correct it in the same context and budget; an `unknown` outcome stops the turn for exact recovery. The reserved final step offers only the submission tool, within the reserved budget.
 - The outcome is closed: one status and one code from a fixed set, plus the known and unresolved effects.
 - **Completion requires a settled lifecycle:** an accepted terminal, no unresolved effect and no in-flight operation whose cleanup is unconfirmed. This holds whatever codes the outcome set uses.
 - The outcome distinguishes, by status or code: success; invalid admission; an invalid model proposal or answer; refusal of authority by a tool owner; a limit reached; context incompatibility (for example refused provider state); generation or infrastructure failure; cancellation; and an uncertain effect. One status may group several of these, but the code must say which; a status of `denied` does not by itself mean an authority refusal.
@@ -81,6 +84,7 @@ Execute one admitted agent task: alternate guarded model generation steps with a
 
 - The execution definition carried into durable execution is the smallest serializable record of the task's instructions, its authorized tools (name, semantic version, read/write kind, model-visible descriptor identity) and its terminal.
 - Before any tool binds for a durable step, the bindings composed from trusted code are verified against the admitted composition, so a changed tool, descriptor, terminal, skill set or policy is refused. The consumer owns this verification, and it must give integrity equal to or stronger than M06 ([A01](../../../docs/system/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04)).
+- Node-side tool bindings are exported only through the package's composition entry; the turn entry carries no Node-only code.
 - Skills are read through tools over an immutable, pinned skill set. Activating a skill grants no authority, and no skill script runs.
 
 ## Invariants

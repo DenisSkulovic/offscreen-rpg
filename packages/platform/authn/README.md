@@ -28,6 +28,10 @@ Any other failure propagates. Before any operation runs, the host lets an authen
 
 **Session incarnation tag.** The package derives, from the verified session, an opaque tag that correlates browser state with one session, and classifies a caller-supplied tag as missing, malformed, changed or matching. The tag's properties are owned by [identity and access](../../../docs/system/platform/identities-and-access.md#session-incarnation-tag), its HTTP use and the browser fencing by the [HTTP contract](../../../docs/system/platform/http-api-and-client-contracts.md#session-incarnation).
 
+- The tag is a keyed derivation from the verified session, with the key derived from the auth secret, so it reveals neither the session id nor the secret.
+- It is the same for one session at every API replica, changes on re-login, and is invalidated by rotating the secret.
+- It is correlation metadata held only in browser memory: not a credential, an operation id or a business identity ([identity and access](../../../docs/system/identity-and-access.md#authentication)).
+
 **Admin identity reads.** For the Admin package only, after Admin has authorized the caller:
 
 - account summaries (id, display name, creation time) for exactly the requested user ids; unknown ids are omitted, and an empty request reads nothing;

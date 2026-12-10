@@ -1,6 +1,32 @@
 # PostgreSQL platform (CNPG)
 
-Navigation and operator entrypoints for local CloudNativePG installation, baseline bootstrap, and explicit topology reconciliation. Normative contracts and guarantees live in [database infrastructure](../../../docs/system/platform/database-infrastructure.md); this file maps source layout and commands only.
+Navigation and operator entrypoints for local CloudNativePG installation, baseline bootstrap, and explicit topology reconciliation. The unit's requirements are [below](#requirements); the rest of this file maps source layout and commands.
+
+## Requirements
+
+### Purpose
+
+Provide PostgreSQL on the release environment: the pinned operator and baseline cluster, explicit instance-count topology operations, and the dedicated durable-execution stores. Its consumers are the application runtime and migration step, the durable-execution server and operators.
+
+### Required behavior
+
+- **Baseline ensure** creates absent pinned operator and cluster resources or reuses compatible ones, without implicitly changing the instance count. It refuses partial, unreadable or incompatible operator or cluster identities and never repairs by deletion or forced conflict resolution. It follows the [infrastructure lifecycle](../../../docs/system/observability-and-operability.md#infrastructure-lifecycle) rule. There is no general repair executor.
+- **Exclusive baseline custody.** Cooperating baseline installers hold a bounded exclusive lock, and owner maintenance excludes every other mutation path while it runs.
+- **Readiness** requires convergence, a healthy primary, a successful writable SQL check and the desired number of ready instances, observed.
+- **Topology operations.** Plan and status are read-only. Ensure requires confirmation of the exact profile context and ownership of the target; this confirmation is not a substitute for access control. It changes only the instance count of a healthy owned target, by compare-and-swap on its identity and version, and scales down only with explicit permission. Resizing the shared baseline is owner-only maintenance. A named experiment cluster requires its explicit owner and an isolated namespace and is never deleted implicitly.
+- **Durable-execution stores.** Execution history and visibility each get a dedicated store, owned by one scoped login without elevated attributes or inherited memberships ([least-privilege identity](../../../docs/system/security-boundaries.md#secrets-and-credentials)). Fresh preparation refuses pre-existing or unreadable identities and refuses while other connectable databases are open to every role. It closes the two stores to other roles, verifies ownership and access, and enables the login only after its credential has been verified against both stores. It never changes access on unrelated databases, and both stores stay owner-only.
+- Runtime and migration use separate least-privilege identities, and occupied conversions preserve data: these are system guarantees in [security boundaries](../../../docs/system/security-boundaries.md#secrets-and-credentials) and [compatibility and delivery](../../../docs/system/compatibility-and-delivery.md#schema-changes).
+
+### Bounds
+
+- **Limit:** a topology ensure keeps the workstation's memory headroom plus the incremental configured memory and refuses when capacity is insufficient or unreadable ([performance and capacity](../../../docs/system/performance-and-capacity.md#required-behavior)). The headroom value is policy in [`config.mjs`](config.mjs).
+- The cluster's connection limit is configuration in [`cluster.yaml`](cluster.yaml); it is not a workload capacity or availability certification.
+
+### Not required
+
+- Retention of standby volumes on scale-down, data redistribution, sharding or zero-loss topology changes.
+- Backup and restore ([durability and recovery](../../../docs/system/durability-and-recovery.md#not-required)) and high availability.
+- Automatic credential rotation for the durable-execution login.
 
 ## Entrypoints
 

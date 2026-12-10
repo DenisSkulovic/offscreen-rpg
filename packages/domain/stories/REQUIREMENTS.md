@@ -24,6 +24,7 @@ Stories owns a story's persistent identity, who may administer, read or play it,
 
 - A current administrator saves a new configuration by naming the revision it is based on, a client key, the direction, the references, the creative settings and, optionally, a new profile revision. The save succeeds only if that revision is still current; otherwise it is `stale-revision` and reports the current one. Every saved configuration is a new immutable revision, and a story always has exactly one current revision.
 - An unchanged profile revision and an unchanged reference (same collection and edition) carry forward without an upstream recheck. A changed profile or a new or changed reference needs current eligibility, as at creation.
+- Removing a reference detaches its source from later configurations only. A reference held by an earlier revision is not permission to reattach that source or to move its pinned edition into another story.
 - Each reference has a server-chosen, path-safe alias, unique within its revision and unchanged for as long as the reference is carried.
 - The invention ceiling and the locks are fixed at creation and hold for every later revision. A save that supplies a ceiling is refused, not ignored.
 - The origin is recorded once, with the story's first configuration. A save never changes or reapplies it.

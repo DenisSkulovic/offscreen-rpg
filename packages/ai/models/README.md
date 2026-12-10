@@ -1,5 +1,7 @@
 # Models
 
+**Requirements: [CONTRACT.md](CONTRACT.md#requirements).**
+
 **Current selected evolution:** [AI-D01 OpenRouter-first E1](../../../docs/system/platform/inference.md#ai-d01-openrouter-first-e1), ratified 2026-12-04, offline real-adapter contract only; construction and qualification NOT RUN. The public `./execution` entry (guarded transport, step invoker, preview handoff) exists at source scope with provider-free proof only; no key access, provider network or app/Worker wiring, and the exact-pin wire proofs C01/H01/H02 and header effect-id availability are NOT RUN. Exact pin and typed synthetic HTTP proof, strict streaming usage, option/header override diagnostics and fail-closed no-egress isolation are required. The canonical contract owns C01/H01/H02 and M01–M07/L01; preserve legacy precision, identity, recovery and custody until explicitly released.
 
 **Historical selected contract:** Inference Foundation E1, owner-ratified 2026-11-30, exact candidate `54718c9bf7fd12dec1b4ce768d927915d4f03d19`; [independent DEFENDED pass 02](https://github.com/DenisSkulovic/offscreen-rpg/blob/0c11d82004f1a59d70ec698c934e86c49513ebda/work/designs/open/inference-foundation/committee/pass-02.md). Source construction and native/funded qualification NOT RUN. Not a grant, deployment, implementation commission or proof of implementation.

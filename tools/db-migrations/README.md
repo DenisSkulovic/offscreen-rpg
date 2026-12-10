@@ -2,6 +2,33 @@
 
 Drizzle migration generation and schema review helpers for Offscreen RPG.
 
+## Requirements
+
+The requirement set of this tool, in the [requirement-set shape](../../.agents/rules/documentation.md#requirement-sets). That applied migration history is never rewritten and that removing source never drops data are system requirements in [compatibility and delivery](../../docs/system/compatibility-and-delivery.md#invariants). Applying migrations belongs to the [`@offscreen/db` runner](../../packages/foundation/db/README.md#requirements).
+
+### Purpose
+
+Generate schema migrations from the explicit registry of server-owned schema declarations, and check and review the migration history before it is applied. Consumers: developers and reviewers of schema changes.
+
+### Required behavior
+
+- Existing SQL migrations, applied journal identities and generator metadata are preserved byte for byte.
+- Generation runs only on valid history: absent or invalid terminal metadata, or broken history, refuses it.
+- The history check is offline. It validates the journal, SQL inventory, terminal snapshot and lineage, and never repairs metadata or inspects a database.
+- The schema check compares an independently generated snapshot with the tracked terminal snapshot, so a schema that differs from its metadata fails.
+- A custom SQL migration needs corresponding reviewed generator metadata before normal generation resumes.
+- Change review is read-only and needs no database. Its risk hints are heuristic: the absence of hints never means a migration is safe.
+
+### Invariants
+
+- The registry composes server-owned declarations; it is not a runtime dependency of those owners.
+- Generated SQL is not applied automatically: there is no automatic schema push and no automatic or destructive down migration.
+
+### Not required
+
+- Applying migrations, migration locking and ledger checks: [`@offscreen/db`](../../packages/foundation/db/README.md#requirements).
+- An enforced approval gate: recovery and compatibility review remain human-owned.
+
 ## Commands
 
 | Script | Purpose |
