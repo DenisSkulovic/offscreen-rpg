@@ -176,15 +176,7 @@ export function localDatabase(root, io = {}) {
       ),
 
     adminRoleExists: () =>
-      asRuntime(
-        async (db) =>
-          (
-            await db.$client.query(
-              'SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = $1',
-              [ROLE],
-            )
-          ).rowCount > 0,
-      ),
+      asRuntime((db, { admin }) => admin.allowanceRoleExists(db)),
 
     /** The login stays disabled until the role, its grants and its password are all in place. */
     async createAdminRole(password) {

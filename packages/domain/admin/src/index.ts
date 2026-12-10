@@ -1,6 +1,7 @@
 /* Server only. The browser imports `@offscreen/admin/schemas`. */
 export type { AdminCaller, AdminResult } from './authorization.js';
 export {
+  allowanceRoleExists,
   checkAllowanceDatabaseRole,
   checkRuntimeDatabaseRole,
   expectedAllowanceRights,

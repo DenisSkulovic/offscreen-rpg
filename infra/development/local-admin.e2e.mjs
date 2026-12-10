@@ -449,8 +449,8 @@ test('setup, renew, disable and set up again through the launcher', () => {
   assert.match(dev('admin', 'setup', EMAIL), /renewed until/);
 });
 
-test('an allowance login with an extra grant is refused', () => {
-  for (const [grant, revoke, problem] of [
+test('an allowance login with an extra or missing grant is refused', () => {
+  for (const [change, undo, problem] of [
     [
       'grant delete on usage_account to game_admin_allowance',
       'revoke delete on usage_account from game_admin_allowance',
@@ -466,12 +466,17 @@ test('an allowance login with an extra grant is refused', () => {
       'revoke set on parameter work_mem from game_admin_allowance',
       /parameter privilege/,
     ],
+    [
+      'revoke select (revision) on usage_account from game_admin_allowance',
+      'grant select (revision) on usage_account to game_admin_allowance',
+      /missing: \[column public\.usage_account\.revision SELECT\]/,
+    ],
   ]) {
-    asSuperuser(grant);
+    asSuperuser(change);
     try {
       assert.throws(() => dev('admin', 'setup', EMAIL), problem);
     } finally {
-      asSuperuser(revoke);
+      asSuperuser(undo);
     }
   }
 });
@@ -480,7 +485,7 @@ test('an ordinary login with more than it should have stops the Admin API', asyn
   const owner = asSuperuser(
     `select relowner::regrole from pg_class where oid = 'usage_admin_action'::regclass`,
   ).trim();
-  for (const [grant, revoke, problem] of [
+  for (const [change, undo, problem] of [
     [
       'grant select on admin.access_audit to game_runtime',
       'revoke select on admin.access_audit from game_runtime',
@@ -516,14 +521,29 @@ test('an ordinary login with more than it should have stops the Admin API', asyn
       'drop function public.e2e_definer()',
       /security definer function e2e_definer\(\) can be run/,
     ],
+    [
+      'grant references (id) on admin.access_audit to game_runtime',
+      'revoke references (id) on admin.access_audit from game_runtime',
+      /audit table can be read, changed, emptied, referenced or maintained/,
+    ],
+    [
+      'grant maintain on admin.access_audit to game_runtime',
+      'revoke maintain on admin.access_audit from game_runtime',
+      /audit table can be read, changed, emptied, referenced or maintained/,
+    ],
+    [
+      'grant update (reason) on usage_admin_action to public',
+      'revoke update (reason) on usage_admin_action from public',
+      /usage_admin_action can be written/,
+    ],
   ]) {
-    asSuperuser(grant);
+    asSuperuser(change);
     try {
       const refused = start('api-start');
       assert.notEqual(await refused.exited, 0);
       assert.match(refused.log, problem);
     } finally {
-      asSuperuser(revoke);
+      asSuperuser(undo);
     }
   }
 });

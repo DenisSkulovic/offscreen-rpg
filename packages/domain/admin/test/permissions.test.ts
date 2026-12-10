@@ -66,6 +66,36 @@ test('a grant file with anything the check cannot read is refused', () => {
   }
 });
 
+test('LF and CRLF grant files give the same rights', () => {
+  assert.ok(grantFile.includes('\n') && !grantFile.includes('\r'));
+  assert.deepEqual(
+    expectedAllowanceRights(grantFile.replaceAll('\n', '\r\n')),
+    expectedAllowanceRights(grantFile),
+  );
+});
+
+test('a control character that could hide a statement is refused', () => {
+  const role = 'game_admin_allowance';
+  const base = `GRANT CONNECT ON DATABASE game TO ${role};\nGRANT USAGE ON SCHEMA public TO ${role};\n`;
+  for (const [name, text] of Object.entries({
+    // PostgreSQL ends the comment at the lone CR and runs the statement after it.
+    'statement after a lone CR in a comment': `${base}-- note\rALTER ROLE ${role} SUPERUSER;\n`,
+    NUL: `${base}--\u0000\n`,
+    'form feed': `${base}\f\n`,
+    'vertical tab': `${base}\u000b\n`,
+    escape: `${base}-- \u001b[2J\n`,
+    DEL: `${base}--\u007f\n`,
+    'C1 control': `${base}--\u0085\n`,
+  })) {
+    assert.throws(
+      () => expectedAllowanceRights(text),
+      /admin-allowance-grants\.sql contains a control character/,
+      name,
+    );
+  }
+  assert.ok(expectedAllowanceRights(`${base}\t-- indented note\n`));
+});
+
 test('anything extra or missing is reported, once', async () => {
   const expected = expectedAllowanceRights(grantFile);
   const compare = (lines: string[]) =>

@@ -42,9 +42,9 @@ UNION ALL
 SELECT 'the audit table is missing or cannot be inserted into (run: pnpm dev:migrate)'
 FROM audit WHERE NOT coalesce(has_table_privilege(id, 'INSERT'), false)
 UNION ALL
-SELECT 'the audit table can be read, changed or emptied'
-FROM audit WHERE has_any_column_privilege(id, 'SELECT, UPDATE')
-  OR has_table_privilege(id, 'DELETE, TRUNCATE, TRIGGER')
+SELECT 'the audit table can be read, changed, emptied, referenced or maintained'
+FROM audit WHERE has_any_column_privilege(id, 'SELECT, UPDATE, REFERENCES')
+  OR has_table_privilege(id, 'DELETE, TRUNCATE, TRIGGER, MAINTAIN')
 UNION ALL
 SELECT 'the audit insert right can be passed on'
 FROM audit WHERE has_any_column_privilege(id, 'INSERT WITH GRANT OPTION')
@@ -67,6 +67,16 @@ WHERE f.prosecdef AND s.nspname <> 'information_schema' AND s.nspname !~ '^pg_'
 /** What is wrong with the API's ordinary login; an empty list means nothing is. */
 export function checkRuntimeDatabaseRole(db: Executor): Promise<string[]> {
   return column(db, RUNTIME_PROBLEMS, 'problem');
+}
+
+/** Whether the allowance login exists at all. */
+export async function allowanceRoleExists(db: Executor): Promise<boolean> {
+  const found = await column(
+    db,
+    sql`SELECT 1 AS found FROM pg_catalog.pg_roles WHERE rolname = ${ALLOWANCE_ROLE}`,
+    'found',
+  );
+  return found.length > 0;
 }
 
 /*
@@ -169,10 +179,20 @@ function factsOf(line: string): string[] {
     .map((name) => `column public.${table}.${name} ${verb}`);
 }
 
+/*
+ * PostgreSQL also ends a line at a lone CR, so a file read here as one comment line could
+ * run as a comment and a statement. Only LF, CRLF, tab and printable text are accepted.
+ */
+const FORBIDDEN_CONTROL = /[^\P{Cc}\t\n]/u;
+
 /** The rights the grant file gives, each exactly once. */
 function grantedFacts(grantSql: string): Set<string> {
+  const text = grantSql.replaceAll('\r\n', '\n');
+  if (FORBIDDEN_CONTROL.test(text)) {
+    unreadable('contains a control character other than tab or a line ending');
+  }
   const facts = new Set<string>();
-  for (const line of grantSql.split('\n')) {
+  for (const line of text.split('\n')) {
     for (const fact of factsOf(line.trim())) {
       if (facts.has(fact)) {
         unreadable(`grants ${fact} twice`);

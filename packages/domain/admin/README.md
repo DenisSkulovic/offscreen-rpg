@@ -29,7 +29,7 @@ Local-development administration: which staff member may see or change which acc
 
 Host: `apps/api/src/admin-dev-main.ts`, `apps/api/src/bootstrap/local-admin.ts` and `apps/api/src/modules/admin/`. Setup and use: [local Admin access](../../../docs/runbooks/development.md#local-admin-access). Local setup and API startup both run the two login checks.
 
-`src/db/queries.ts` holds the package's one type conversion: `@offscreen/db` is compiled as CommonJS and this package as an ES module, so TypeScript sees two copies of Drizzle's declarations. AuthN's `admin-accounts.ts` has the same one. Both go when `@offscreen/db` is an ES module.
+`src/db/queries.ts` holds the package's one type conversion. Observed cause: `@offscreen/db` is compiled as CommonJS and this package as an ES module, and TypeScript then reports Drizzle's declarations as incompatible. AuthN's `admin-accounts.ts` has the same one. Building `@offscreen/db` as an ES module is one candidate fix, not an established requirement.
 
 ## Verification
 
@@ -52,4 +52,4 @@ The API's `admin-startup` and `admin-routes` tests, the setup tests in `infra/de
 - Account reads slow down as platform history grows; see [Usage](../../commerce/usage/README.md#known-gaps).
 - Only unit or source tests cover an unacknowledged audit insert, cleanup after a failed startup, symlinked or malformed profile files and two payer accounts in the browser.
 - Unexpected failures answer `unavailable` or `outcome_unknown`. The API log names the step (`session-check`, `account-lookup`, `audit`, `usage-read`, `allowance-write` or the operation) and an error code such as a SQLSTATE, never the message, SQL or values.
-- The local Admin journey (`pnpm test:admin:e2e`) refuses a wrong login natively for an extra table right, a grant option and a parameter privilege on the allowance login, and for an audit read, a finance column write, a membership, a trigger right, an audit grant option, ownership of a finance table and an executable security-definer function on the ordinary login. A missing right, a wrong role and rights through PUBLIC were verified once by ADM-SIMP-01 ([evidence](../../../work/changes/open/adm-simp-01-admin-renewal/evidence/native-permissions.md)), not by a retained test.
+- The local Admin journey (`pnpm test:admin:e2e`) refuses a wrong login natively: on the allowance login an extra table right, a grant option, a parameter privilege and a missing column right; on the ordinary login an audit read, audit `REFERENCES` and `MAINTAIN`, a finance column write directly and through PUBLIC, a membership, a trigger right, an audit grant option, ownership of a finance table and an executable security-definer function. A wrong database or role was verified once by ADM-SIMP-01 ([evidence](../../../work/changes/open/adm-simp-01-admin-renewal/evidence/native-permissions.md)), not by a retained test.
