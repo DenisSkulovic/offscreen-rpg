@@ -59,6 +59,18 @@ admissions carry the new digest, so:
   that never steps back. The database owner must state these canonically; their implementation
   and qualification are outside Story Play.
 
+## Dependency expectations and convergence
+
+Story Play is assessed against its own requirements and the selected domain responsibility boundaries. Owner direction 2026-12-10: record missing counterpart interfaces here and continue independent package improvements; do not make separate conversations or their approval receipts prerequisites. Expectations below are the selected consumer target, not a claim that the counterpart implementation or its canonical requirements have converged. The [SPG-01 packet](../../../work/changes/open/story-play-generation-step/spg-01-generation-step-replacement/CHANGE.md) owns the exact proposed signatures and integration proof while it is active.
+
+| Counterpart | Expected interface and guarantee | Realization / convergence |
+| --- | --- | --- |
+| Models | Prepared bounded native step, one authorized physical send, native text/object/tool terminal validation, immutable authenticated supplier evidence qualified independently of output validity. No financial orchestration in Models. | Successor selected, not built. Incumbent callback lane still exists; counterpart contract and source reconciliation outstanding. |
+| Usage | Transaction-scoped exact physical-attempt result clearance (`stepResultClearance` in the packet): exact Run, operation, attempt and immutable binding; settled and no unresolved applicable incident, using existing incident-resolution semantics. No current spending eligibility or operation-closure prerequisite, no new authority or publication-clearance substitution. | Not built; Usage owns the financial implementation and canonical provider contract. No separate-chat consent required by the owner; actual convergence and real-Usage proof still owed. |
+| Usage | Existing reservation replay expectation (`expectedExistingAttemptId`): exact original reservation facts, refusal if missing/mismatched/nonreserved, never fresh allocation. Ordinary fresh reservation and permit rules unchanged. | Not built; same receiving owner and integration obligation. |
+
+No local finance imitation, permissive fallback, direct Usage table read or fictitious success is allowed. Independent Story Play changes that preserve current contracts may proceed under their normal scoped authority. Any isolated component proof of the successor must use a contract-faithful test-only counterpart; it cannot qualify the real integrated replacement. Keep the existing guarded production path until the atomic replacement is ready and commissioned. Canonical cross-package requirement reconciliation, actual counterpart availability and indispensable native/DB/Temporal evidence remain integration obligations. No paid activation or permission expansion follows from this direction.
+
 ## From a player's request to a published passage
 
 1. **Accept.** `commands/launch.ts` (`launchStory`) starts a new story. `admitDecision`,
