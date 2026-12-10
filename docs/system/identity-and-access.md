@@ -1,6 +1,6 @@
 # Identity and access
 
-**Type:** system requirements. **Owns:** how every request establishes who is acting, how access to each resource is decided, sessions, isolation between accounts and stories, and operator and developer access. **Does not own:** what a participant is promised about their data ([privacy and data lifecycle](privacy-and-data-lifecycle.md)), secrets and untrusted input ([security boundaries](security-boundaries.md)), who may spend money ([financial integrity](financial-integrity.md)), or one unit's own session and grant mechanics ([Authn](../../packages/platform/authn/README.md#requirements), [Admin](../../packages/domain/admin/REQUIREMENTS.md)).
+**Type:** system requirements. **Owns:** how every request establishes who is acting, how access to each resource is decided, sessions, isolation between accounts and stories, and operator and developer access. **Does not own:** what a participant is promised about their data ([privacy and data lifecycle](privacy-and-data-lifecycle.md)), secrets and untrusted input ([security boundaries](security-boundaries.md)), who may spend money ([financial integrity](financial-integrity.md)), or one unit's own session and grant mechanics ([Authn](../../packages/platform/authn/REQUIREMENTS.md), [Admin](../../packages/domain/admin/REQUIREMENTS.md)).
 
 ## Purpose
 

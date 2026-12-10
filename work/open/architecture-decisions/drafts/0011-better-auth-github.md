@@ -17,11 +17,11 @@ The repository does not record a side-by-side comparison with other authenticati
 
 ## Decision drivers
 
-- **Authoritative revocation and fail-closed reads.** An expired or revoked session cannot authenticate at any API replica, and an unavailable store is distinguished from a bad credential ([authentication](../system/identity-and-access.md#authentication), [authn invariants](../../packages/platform/authn/README.md#invariants)).
+- **Authoritative revocation and fail-closed reads.** An expired or revoked session cannot authenticate at any API replica, and an unavailable store is distinguished from a bad credential ([authentication](../system/identity-and-access.md#authentication), [authn invariants](../../packages/platform/authn/REQUIREMENTS.md#invariants)).
 - **Authorization stays with the resource owner.** The session establishes an actor and grants nothing ([authorization](../system/identity-and-access.md#authorization)).
-- **Stable local identity.** One provider identity maps to one local user, created atomically ([authn required behavior](../../packages/platform/authn/README.md#required-behavior)).
-- **Minimized credential exposure.** Tokens stay out of script, URLs, payloads and logs ([authn invariants](../../packages/platform/authn/README.md#invariants)).
-- **Maintainability.** No custom credential, session or OAuth handling, and no separate authentication service ([authn not required](../../packages/platform/authn/README.md#not-required)).
+- **Stable local identity.** One provider identity maps to one local user, created atomically ([authn required behavior](../../packages/platform/authn/REQUIREMENTS.md#required-behavior)).
+- **Minimized credential exposure.** Tokens stay out of script, URLs, payloads and logs ([authn invariants](../../packages/platform/authn/REQUIREMENTS.md#invariants)).
+- **Maintainability.** No custom credential, session or OAuth handling, and no separate authentication service ([authn not required](../../packages/platform/authn/REQUIREMENTS.md#not-required)).
 - **Data custody.** Identity and sessions live in the one authoritative store, PostgreSQL, under the same backups and migrations as everything else.
 
 ## Considered options
@@ -59,7 +59,7 @@ We will authenticate with Better Auth, using GitHub OAuth as the only sign-in me
 ## Realized in
 
 - [Identity and access: authentication](../system/identity-and-access.md#authentication)
-- [Authn requirements](../../packages/platform/authn/README.md#requirements)
+- [Authn requirements](../../packages/platform/authn/REQUIREMENTS.md)
 - [Identity and authorization](../architecture/concepts/identity-and-authorization.md)
 - [Building blocks](../architecture/building-blocks.md)
 - [Context](../architecture/context.md)

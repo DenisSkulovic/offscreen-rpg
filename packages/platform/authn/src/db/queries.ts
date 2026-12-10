@@ -1,7 +1,7 @@
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, lt } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import type { AuthDatabase } from '../auth.js';
-import { user } from './tables.js';
+import { session, user } from './tables.js';
 
 /*
  * What AuthN tells local administration about users: ID, display name and sign-up
@@ -78,4 +78,9 @@ export async function findLocalAdminUserIdByEmail(
     .where(eq(user.email, email))
     .limit(2);
   return rows.length === 1 ? rows[0]?.id : undefined;
+}
+
+/** Sessions nobody can use any more. The SDK deletes an expired session only when it is read again. */
+export async function deleteExpiredSessions(db: AuthDatabase): Promise<void> {
+  await drizzleOf(db).delete(session).where(lt(session.expiresAt, new Date()));
 }

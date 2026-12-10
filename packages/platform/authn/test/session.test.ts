@@ -1,8 +1,15 @@
+// What a real store cannot produce: an unexpected SDK failure, a user that does not fit the
+// projection, and a read that must not touch the store at all. Reads against a real store are in
+// test/native.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APIError } from 'better-auth/api';
-import { resolveSession } from '../src/session.js';
-import { deriveOwnerTag, deriveOwnerTagKey } from '../src/owner-tag.js';
+import { drizzle } from 'drizzle-orm/pg-proxy';
+import {
+  deriveOwnerTag,
+  deriveOwnerTagKey,
+  readAdminAccounts,
+  resolveSession,
+} from '../src/index.js';
 import { currentUserSchema } from '../src/schemas.js';
 
 const key = deriveOwnerTagKey('session-test-placeholder-secret-1234567');
@@ -12,48 +19,7 @@ const authReturning = (getSession: () => Promise<unknown>) =>
     typeof resolveSession
   >[0];
 
-test('a session resolves to the exact user projection and a minimal actor', async () => {
-  const result = await resolveSession(
-    authReturning(async () => ({
-      user: { id: 'u1', name: 'Ada', email: 'ada@example.com', image: 'x' },
-      session: { id: 's1', token: 'secret-token' },
-    })),
-    headers,
-  );
-  assert.deepEqual(result, {
-    status: 'authenticated',
-    actor: { userId: 'u1' },
-    user: {
-      id: 'u1',
-      name: 'Ada',
-      email: 'ada@example.com',
-      ownerTag: deriveOwnerTag(key, 'u1', 's1'),
-    },
-  });
-});
-
-test('no session is unauthenticated', async () => {
-  assert.deepEqual(
-    await resolveSession(
-      authReturning(async () => null),
-      headers,
-    ),
-    { status: 'unauthenticated' },
-  );
-});
-
-test('only the native storage failure is unavailable; anything else propagates', async () => {
-  const native = APIError.from('INTERNAL_SERVER_ERROR', {
-    code: 'FAILED_TO_GET_SESSION',
-    message: 'Failed to get session',
-  });
-  assert.deepEqual(
-    await resolveSession(
-      authReturning(async () => Promise.reject(native)),
-      headers,
-    ),
-    { status: 'unavailable' },
-  );
+test('AN-20 an unexpected failure or a user that does not fit the projection rejects', async () => {
   await assert.rejects(
     resolveSession(
       authReturning(async () => Promise.reject(new Error('boom'))),
@@ -61,10 +27,6 @@ test('only the native storage failure is unavailable; anything else propagates',
     ),
     { message: 'boom' },
   );
-});
-
-const tagOf = deriveOwnerTag(key, 'u', 's');
-test('an invalid user projection fails closed', async () => {
   await assert.rejects(
     resolveSession(
       authReturning(async () => ({
@@ -74,14 +36,35 @@ test('an invalid user projection fails closed', async () => {
       headers,
     ),
   );
+});
+
+test('AN-22 the projection is exactly id, name, email and tag', async () => {
+  const result = await resolveSession(
+    authReturning(async () => ({
+      user: { id: 'u1', name: 'Ada', email: 'ada@example.com', image: 'x' },
+      session: { id: 's1', token: 'secret-token' },
+    })),
+    headers,
+  );
+  assert.ok(result.status === 'authenticated');
+  assert.deepEqual(result.user, {
+    id: 'u1',
+    name: 'Ada',
+    email: 'ada@example.com',
+    ownerTag: deriveOwnerTag(key, 'u1', 's1'),
+  });
+  const serialized = JSON.stringify(result);
+  assert.ok(!serialized.includes('secret-token'));
+  assert.ok(!serialized.includes('"s1"'));
   assert.equal(
-    currentUserSchema.safeParse({
-      id: 'u',
-      name: 'n',
-      email: 'e',
-      ownerTag: tagOf,
-      x: 1,
-    }).success,
+    currentUserSchema.safeParse({ ...result.user, x: 1 }).success,
     false,
   );
+});
+
+test('AN-31 an empty id list returns nothing without reading the store', async () => {
+  const store = drizzle(async () => {
+    throw new Error('the store was read');
+  });
+  assert.deepEqual(await readAdminAccounts(store, []), []);
 });

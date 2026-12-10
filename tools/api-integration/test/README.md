@@ -1,17 +1,15 @@
 # Current API integration tests
 
-**First look:** four provider-free tests that run through the compiled package, and one native authentication suite against a disposable PostgreSQL. None is a connected Next/Temporal/Chromium suite. For pure React state use the web-local Vitest runner.
+**First look:** two provider-free tests that run through the compiled package, and one native suite of the API's authentication handling against a disposable PostgreSQL. What the authn instance itself guarantees is tested in [its package](../../../packages/platform/authn/README.md). None is a connected Next/Temporal/Chromium suite. For pure React state use the web-local Vitest runner.
 **Start:** [integration safety guide](../README.md); run `pnpm test:auth` from the root.
 
 ## Existing tests
 
 | Need to prove | Test source | What it establishes |
 | --- | --- | --- |
-| Provider and cookie configuration | `auth-options.test.ts` | Better Auth options composition; no real GitHub exchange |
-| Validation and redaction | `auth-config.test.ts` | Config validation and secret redaction |
 | Disabled email routes | `auth-email-disabled.test.ts` | Ephemeral listener and admission |
 | API startup | `bootstrap.test.ts` | Ephemeral HTTP, health, removed routes, error redaction |
-| Native authentication | `auth-native.integration.ts` (`test:native`) | Real API, Better Auth and PostgreSQL with a GitHub stand-in on `fetch`: provisioning atomicity, session failure after provisioning and identity stability, provider failure privacy, cross-replica rate limits, session reads, sign-out revocation (raised, suppressed and lookup failures, concurrency) and origin admission, OAuth parameter refusal, the sanitized raw-mount boundary, telemetry non-transmission, provider settlement and shutdown with a disconnected client |
+| Native authentication | `auth-native.integration.ts` (`test:native`) | Real API, Better Auth and PostgreSQL with a GitHub stand-in on `fetch`: sign-in and sign-out through the mount, 503 for an unavailable identity store, the sanitized raw-mount boundary, and shutdown waiting for a stalled callback with a disconnected client |
 
 Helpers live beside them.
 

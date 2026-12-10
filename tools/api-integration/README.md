@@ -10,8 +10,6 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
 | Concern | Test entry | Coverage type |
 | --- | --- | --- |
-| Provider/cookie configuration | `auth-options` | Auth options composition |
-| Validation and redaction | `auth-config` | Config validation, secret redaction |
 | Disabled email routes | `auth-email-disabled` | Ephemeral listener and admission |
 | API startup | `bootstrap` | Ephemeral HTTP, health, removed routes, error redaction |
 

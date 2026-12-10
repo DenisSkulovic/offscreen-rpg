@@ -12,7 +12,7 @@ The HTTP host the browser talks to: it authenticates each request, validates its
 
 - A missing, expired or revoked session answers 401, and an unavailable identity store 503, before the operation is called ([authentication](../../docs/system/identity-and-access.md#authentication)).
 - The guard only authenticates. The owning operation authorizes the resource, action and purpose in its own transaction ([authorization](../../docs/system/identity-and-access.md#authorization)).
-- `GET /api/me` returns only the session user's own browser-safe projection defined by [Authn](../../packages/platform/authn/README.md#requirements), including the session incarnation tag. It is not a directory.
+- `GET /api/me` returns only the session user's own browser-safe projection defined by [Authn](../../packages/platform/authn/REQUIREMENTS.md), including the session incarnation tag. It is not a directory.
 
 ### Session incarnation
 
@@ -69,5 +69,5 @@ After an unknown outcome the client reads the same operation ([unknown outcomes]
 ## Not required
 
 - Business rules, SQL, workflows and provider calls: the owning packages.
-- Session issuance and verification: [Authn](../../packages/platform/authn/README.md#requirements). The browser's session-scope fencing: `@offscreen/authn-web`.
+- Session issuance and verification: [Authn](../../packages/platform/authn/REQUIREMENTS.md). The browser's session-scope fencing: `@offscreen/authn-web`.
 - What the Collector admits and the exact admitted vocabulary: the observability infrastructure's configuration.

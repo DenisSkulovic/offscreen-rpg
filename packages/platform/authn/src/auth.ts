@@ -6,9 +6,19 @@ import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import * as schema from './db/tables.js';
 import type { AuthConfig } from './config.js';
 import { deriveOwnerTagKey } from './owner-tag.js';
+import { deleteExpiredSessions } from './db/queries.js';
 
 /** The Drizzle PostgreSQL client from `@offscreen/db` (`database.db`), as the native adapter accepts it. */
 export type AuthDatabase = Parameters<typeof drizzleAdapter>[0];
+
+/** Sign-in only proves who someone is; the GitHub API is never called, so no token is kept. */
+const NO_TOKENS = {
+  accessToken: null,
+  refreshToken: null,
+  idToken: null,
+  accessTokenExpiresAt: null,
+  refreshTokenExpiresAt: null,
+};
 
 export function authOptions(db: AuthDatabase, config: AuthConfig) {
   return {
@@ -26,7 +36,25 @@ export function authOptions(db: AuthDatabase, config: AuthConfig) {
         scope: ['user:email'],
       },
     },
-    account: { accountLinking: { enabled: false }, encryptOAuthTokens: true },
+    account: { accountLinking: { enabled: false } },
+    databaseHooks: {
+      account: {
+        create: {
+          before: async (account) => ({ data: { ...account, ...NO_TOKENS } }),
+        },
+        update: {
+          before: async (account) => ({ data: { ...account, ...NO_TOKENS } }),
+        },
+      },
+      session: {
+        create: {
+          // Pruning is best effort: a failure never fails the sign-in that carried it.
+          after: async () => {
+            await deleteExpiredSessions(db).catch(() => undefined);
+          },
+        },
+      },
+    },
     session: {
       expiresIn: 60 * 60 * 24 * 7,
       disableSessionRefresh: true,

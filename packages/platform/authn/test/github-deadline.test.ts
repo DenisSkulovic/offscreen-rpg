@@ -135,7 +135,7 @@ const cases: Array<[Call, Stall]> = (
   ),
 );
 
-test('each GitHub provider call settles at its 5 s deadline, once, with no result', async () => {
+test('AN-49 each GitHub call settles at its deadline, once, with no result', async () => {
   const runs = await Promise.all(
     cases.map(([call, stall]) => run(call, stall)),
   );

@@ -21,7 +21,8 @@
     "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "schema:generate": "auth generate --config scripts/auth.generate.ts --output src/db/tables.ts --yes",
-    "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/*.test.js"
+    "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/*.test.js",
+    "test:native": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 build/test/native/*.native.js"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.30",
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
+    "@offscreen/db": "workspace:*",
     "@types/node": "catalog:",
     "auth": "1.7.30",
     "typescript": "catalog:"

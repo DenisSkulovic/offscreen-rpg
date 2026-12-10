@@ -917,6 +917,9 @@ importers:
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../foundation/config
+      '@offscreen/db':
+        specifier: workspace:*
+        version: link:../../foundation/db
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
