@@ -33,11 +33,12 @@ from records import (  # noqa: E402
 )
 
 INSTALLATION_ID = "install-offscreen-test"
+BOOT_ID = "boot-processes"
 SECRET_TOKEN = "super-secret-token-xyz"
 
 
 def _clock() -> InjectableClock:
-    return InjectableClock(boot_id="boot-process-test", monotonic_ns=lambda: 5_000_000_000)
+    return InjectableClock(monotonic_ns=lambda: 5_000_000_000)
 
 
 def _stat_line(
@@ -95,7 +96,7 @@ class ParseProcStatTest(unittest.TestCase):
 
     def test_starttime_validation_observed(self) -> None:
         proc = FakeProcRoot({100: _proc_bundle(100, "node")})
-        scope = build_scope_id(INSTALLATION_ID, _clock().boot_id, "host")
+        scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         observation = observe_process(proc, 100, scope)
         self.assertEqual(observation.state, ProcessObservationState.OBSERVED)
         self.assertIsNotNone(observation.process_key)
@@ -105,12 +106,13 @@ class ProcessSafetyTest(unittest.TestCase):
     def test_secret_argv_used_for_category_never_persisted(self) -> None:
         cmdline = f"node\x00--token={SECRET_TOKEN}\x00".encode("utf-8")
         proc = FakeProcRoot({200: _proc_bundle(200, "node", cmdline=cmdline)})
-        scope = build_scope_id(INSTALLATION_ID, _clock().boot_id, "host")
+        scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         session = new_collector_session()
         records, _, _ = collect_process_cycle_records(
             proc,
             clock=_clock(),
             installation_id=INSTALLATION_ID,
+            boot_id=BOOT_ID,
             collector_session=session,
             sequence_start=0,
         )
@@ -135,7 +137,7 @@ class ProcessRaceTest(unittest.TestCase):
         proc = FakeProcRoot()
         proc.processes[300] = _proc_bundle(300, "worker", starttime=10)
         proc.processes[300]["stat"] = _stat_line(300, "worker", starttime=10)
-        scope = build_scope_id(INSTALLATION_ID, _clock().boot_id, "host")
+        scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
 
         class RacyProc(FakeProcRoot):
             def __init__(self) -> None:
@@ -155,11 +157,12 @@ class ProcessRaceTest(unittest.TestCase):
 
     def test_reused_pid_detected_between_cycles(self) -> None:
         proc = FakeProcRoot({400: _proc_bundle(400, "node", starttime=50)})
-        scope = build_scope_id(INSTALLATION_ID, _clock().boot_id, "host")
+        scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         _, _, prior_keys = collect_process_cycle_records(
             proc,
             clock=_clock(),
             installation_id=INSTALLATION_ID,
+            boot_id=BOOT_ID,
             collector_session=new_collector_session(),
             sequence_start=0,
         )
@@ -173,7 +176,7 @@ class ProcessRaceTest(unittest.TestCase):
 
     def test_child_removed_reported_exited(self) -> None:
         proc = FakeProcRoot({401: _proc_bundle(401, "child", starttime=12)})
-        scope = build_scope_id(INSTALLATION_ID, _clock().boot_id, "host")
+        scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         first, _ = observe_all_processes(proc, scope)
         del proc.processes[401]
         second, coverage = observe_all_processes(
@@ -193,7 +196,7 @@ class PssSelectionTest(unittest.TestCase):
                 for index in range(1, 15)
             }
         )
-        scope = build_scope_id(INSTALLATION_ID, _clock().boot_id, "host")
+        scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         observations, _ = observe_all_processes(proc, scope)
         top = select_top_rss_for_pss(observations, limit=10)
         self.assertEqual(len(top), 10)
@@ -208,6 +211,7 @@ class RecordEncodingTest(unittest.TestCase):
             proc,
             clock=_clock(),
             installation_id=INSTALLATION_ID,
+            boot_id=BOOT_ID,
             collector_session=new_collector_session(),
             sequence_start=0,
         )
@@ -222,13 +226,13 @@ class RecordEncodingTest(unittest.TestCase):
 class DeniedAccountingTest(unittest.TestCase):
     def test_denied_pid_reported(self) -> None:
         proc = FakeProcRoot({600: _proc_bundle(600, "secret")}, denied_pids={600})
-        scope = build_scope_id(INSTALLATION_ID, _clock().boot_id, "host")
+        scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         observation = observe_process(proc, 600, scope)
         self.assertEqual(observation.state, ProcessObservationState.DENIED)
 
     def test_listing_unavailable_sets_accounting_flag(self) -> None:
         proc = FakeProcRoot(listing_error="permission denied on /proc")
-        scope = build_scope_id(INSTALLATION_ID, _clock().boot_id, "host")
+        scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         _, coverage = observe_all_processes(proc, scope)
         self.assertTrue(coverage["processAccountingUnavailable"])
 

@@ -43,6 +43,7 @@ from storage import (  # noqa: E402
 )
 
 INSTALLATION_ID = "install-offscreen-test"
+BOOT_ID = "boot-storage"
 
 
 def _private_dir() -> Path:
@@ -68,10 +69,11 @@ def _base_record(**extra: object) -> dict[str, object]:
 
 
 class InjectableClockTest(unittest.TestCase):
-    def test_scope_and_process_key_use_injected_boot(self) -> None:
-        clock = InjectableClock(boot_id="boot-abc")
-        scope = build_scope_id(INSTALLATION_ID, clock.boot_id, "host")
-        self.assertIn("boot-abc", scope)
+    def test_clock_carries_no_boot_identity_and_scope_uses_the_given_boot(self) -> None:
+        with self.assertRaises(TypeError):
+            InjectableClock(boot_id="boot-other")  # type: ignore[call-arg]
+        scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
+        self.assertEqual(scope, f"{INSTALLATION_ID}:{BOOT_ID}:host")
         key = ProcessKey(scope, 4242, 123456)
         self.assertEqual(key.as_dict()["pid"], 4242)
 
@@ -104,11 +106,10 @@ class WriterAndReaderTest(unittest.TestCase):
         self.root_dir = _private_dir()
         self.wall = 1_764_000_000.0
         self.clock = InjectableClock(
-            boot_id="boot-writer",
             wall_seconds=lambda: self.wall,
             monotonic_ns=lambda: int(self.wall * 1_000_000_000),
         )
-        self.scope = build_scope_id(INSTALLATION_ID, self.clock.boot_id, "host")
+        self.scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         self.store = RecordStore(self.root_dir, self.scope, self.clock, create_root=True)
 
     def tearDown(self) -> None:
@@ -167,11 +168,10 @@ class RetentionTest(unittest.TestCase):
         self.root_dir = _private_dir()
         self.wall = 1_764_000_000.0
         self.clock = InjectableClock(
-            boot_id="boot-retention",
             wall_seconds=lambda: self.wall,
             monotonic_ns=lambda: int(self.wall * 1_000_000_000),
         )
-        self.scope = build_scope_id(INSTALLATION_ID, self.clock.boot_id, "host")
+        self.scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         self.store = RecordStore(self.root_dir, self.scope, self.clock, create_root=True)
 
     def tearDown(self) -> None:
@@ -254,8 +254,8 @@ class RetentionTest(unittest.TestCase):
 class DiskFullTest(unittest.TestCase):
     def test_disk_full_sets_limited_without_busy_loop(self) -> None:
         root_dir = _private_dir()
-        clock = InjectableClock(boot_id="boot-disk")
-        scope = build_scope_id(INSTALLATION_ID, clock.boot_id, "host")
+        clock = InjectableClock()
+        scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         store = RecordStore(root_dir, scope, clock, create_root=True)
         writer = store.open_stream("events")
         call_count = {"n": 0}
@@ -282,8 +282,8 @@ class RecordValidationTest(unittest.TestCase):
 
     def test_complete_round_trip(self) -> None:
         root_dir = _private_dir()
-        clock = InjectableClock(boot_id="boot-read")
-        scope = build_scope_id(INSTALLATION_ID, clock.boot_id, "host")
+        clock = InjectableClock()
+        scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         store = RecordStore(root_dir, scope, clock, create_root=True)
         writer = store.open_stream("events")
         writer.append(_base_record(kind="operation", marker="ok"))

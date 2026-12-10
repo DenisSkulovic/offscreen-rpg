@@ -36,6 +36,7 @@ from report import QueryWindow, ReportError, resolve_query_window  # noqa: E402
 from storage import PRIVATE_DIR_MODE, PRIVATE_FILE_MODE, RecordStore, hour_utc_from_wall  # noqa: E402
 
 INSTALLATION_ID = "install-offscreen-export"
+BOOT_ID = "boot-export"
 SECRET_TOKEN = "super-secret-token-xyz"
 
 
@@ -47,7 +48,6 @@ def _private_dir() -> Path:
 
 def _clock_at(wall_s: float) -> InjectableClock:
     return InjectableClock(
-        boot_id="boot-export",
         wall_seconds=lambda: wall_s,
         monotonic_ns=lambda: int(wall_s * 1_000_000_000),
     )
@@ -55,7 +55,7 @@ def _clock_at(wall_s: float) -> InjectableClock:
 
 def _host_window(wall_s: float, mem_kib: int, *, sequence: int = 1) -> dict:
     clock = _clock_at(wall_s)
-    scope = build_scope_id(INSTALLATION_ID, clock.boot_id, "host")
+    scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
     start = int(wall_s) * 1_000_000_000
     return observe_fast_window(
         window_start_mono_ns=start,
@@ -150,7 +150,7 @@ class ExportIntegrationTest(unittest.TestCase):
         self.root = _private_dir()
         self.wall = 1_764_000_000.0
         self.clock = _clock_at(self.wall)
-        self.scope = build_scope_id(INSTALLATION_ID, self.clock.boot_id, "host")
+        self.scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         self.store = RecordStore(self.root, self.scope, self.clock, create_root=True)
         _write_host_segment(self.root, self.wall, 2_000_000)
         self.window = QueryWindow(self.wall - 10, self.wall + 10)

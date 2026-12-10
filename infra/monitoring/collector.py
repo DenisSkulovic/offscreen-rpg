@@ -57,6 +57,7 @@ from runtime import (
     RELEASE_KUBE_CONTEXT,
     CommandCleanupError,
     DockerSnapshotCollector,
+    KindInventory,
     RuntimeConfig,
     default_command_runner,
     verify_local_runtime,
@@ -132,14 +133,17 @@ class RuntimeState:
 
     config: RuntimeConfig
     kube_probes_permitted: bool
-    kind_nodes: list[str]
+    kind: Optional[KindInventory]
     docker: DockerSnapshotCollector
     kube: KubeCollector
     cgroup: CgroupCollector
     kube_state: KubeCollectionState = field(default_factory=KubeCollectionState)
     cgroup_state: CgroupCollectionState = field(default_factory=CgroupCollectionState)
-    prior_container_started_at: dict[str, str] = field(default_factory=dict)
     last_pods: list[dict[str, Any]] = field(default_factory=list)
+
+
+def _kind_node_names(runtime: RuntimeState) -> list[str]:
+    return [node.name for node in runtime.kind.nodes] if runtime.kind is not None else []
 
 
 def map_pod_containers_to_kind_nodes(
@@ -361,11 +365,11 @@ class MonitoringCollector:
         except CommandCleanupError:
             # Unverified: no Kubernetes or cgroup probe. Each runtime cycle that a still
             # unconfirmed command refuses is disclosed as a worker gap; host recording continues.
-            verification = {"kubeProbesPermitted": False, "kindNodes": []}
+            verification = {"kubeProbesPermitted": False, "kind": None}
         return RuntimeState(
             config=config,
             kube_probes_permitted=bool(verification["kubeProbesPermitted"]),
-            kind_nodes=list(verification["kindNodes"]),
+            kind=verification["kind"],
             docker=DockerSnapshotCollector(config, run=run),
             kube=KubeCollector(config, run=run),
             cgroup=CgroupCollector(
@@ -386,15 +390,7 @@ class MonitoringCollector:
             collector_session=self._session,
             sequence_start=self._state.sequence,
             kube_verified=runtime.kube_probes_permitted,
-            prior_container_started_at=runtime.prior_container_started_at,
         )
-        for record in records:
-            if record.get("kind") == "docker_snapshot":
-                docker = record.get("docker") or {}
-                container_id = docker.get("containerId")
-                started = docker.get("startedAt")
-                if isinstance(container_id, str) and isinstance(started, str):
-                    runtime.prior_container_started_at[container_id] = started
         self._append_runtime_records(records)
 
     def _run_runtime_kube(self) -> None:
@@ -405,7 +401,7 @@ class MonitoringCollector:
         records, _ = runtime.kube.collect_cycle(
             clock=self._clock,
             collector_session=self._session,
-            kind_nodes=runtime.kind_nodes,
+            kind_nodes=_kind_node_names(runtime),
             kube_probes_permitted=runtime.kube_probes_permitted,
             state=runtime.kube_state,
             now_mono_s=self._mono(),
@@ -476,7 +472,7 @@ class MonitoringCollector:
         if runtime.kube_probes_permitted and not runtime.last_pods:
             self._append_cgroup_mapping_gap(scope_id, {"gapReason": "pod snapshot unavailable"})
         container_map, mapping_gaps = map_pod_containers_to_kind_nodes(
-            runtime.kind_nodes, runtime.last_pods
+            _kind_node_names(runtime), runtime.last_pods
         )
         for gap in mapping_gaps:
             self._append_cgroup_mapping_gap(scope_id, gap)
@@ -484,7 +480,7 @@ class MonitoringCollector:
         records, _ = runtime.cgroup.collect_cycle(
             clock=self._clock,
             collector_session=self._session,
-            kind_nodes=runtime.kind_nodes,
+            kind=runtime.kind,
             container_ids_by_node=container_map,
             state=runtime.cgroup_state,
             now_mono_s=now_mono_s,
@@ -680,6 +676,7 @@ class MonitoringCollector:
             self._proc,
             clock=self._clock,
             installation_id=self._config.installation_id,
+            boot_id=self._state.boot_id,
             collector_session=self._session,
             sequence_start=self._state.sequence,
             prior_keys=self._state.process_keys,
@@ -718,6 +715,7 @@ class MonitoringCollector:
             self._proc,
             clock=self._clock,
             installation_id=self._config.installation_id,
+            boot_id=self._state.boot_id,
             collector_session=self._session,
             sequence_start=self._state.sequence,
             prior_keys=keys if (keys := self._state.process_keys) else None,
@@ -923,16 +921,10 @@ def build_collector_from_config(
         stat_reader = lambda: stat_path.read_text(encoding="utf-8", errors="replace")
         pressure_reader = read_pressure
 
-    # One boot identity for the session: clock, store scope and collector use this reading.
+    # One boot identity for the session: the store scope and every record scope use this
+    # reading. The clock supplies time only.
     boot_id = read_boot_id(read_boot)
-    if clock is None:
-        clock = InjectableClock(boot_id=boot_id)
-    elif clock.boot_id == "unknown-boot" and boot_id != "unknown-boot":
-        clock = InjectableClock(
-            boot_id=boot_id,
-            wall_seconds=clock.wall_seconds,
-            monotonic_ns=clock.monotonic_ns,
-        )
+    clock = clock or InjectableClock()
 
     return MonitoringCollector(
         config,

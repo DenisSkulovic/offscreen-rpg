@@ -51,6 +51,7 @@ from storage import (  # noqa: E402
 )
 
 INSTALLATION_ID = "install-offscreen-test"
+BOOT_ID = "boot-report"
 
 
 def _private_dir() -> Path:
@@ -61,7 +62,6 @@ def _private_dir() -> Path:
 
 def _clock_at(wall_s: float) -> InjectableClock:
     return InjectableClock(
-        boot_id="boot-report",
         wall_seconds=lambda: wall_s,
         monotonic_ns=lambda: int(wall_s * 1_000_000_000),
     )
@@ -69,7 +69,7 @@ def _clock_at(wall_s: float) -> InjectableClock:
 
 def _host_window(wall_s: float, mem_kib: int, *, sequence: int = 1) -> dict:
     clock = _clock_at(wall_s)
-    scope = build_scope_id(INSTALLATION_ID, clock.boot_id, "host")
+    scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
     start = int(wall_s) * 1_000_000_000
     return observe_fast_window(
         window_start_mono_ns=start,
@@ -119,7 +119,7 @@ class ReportAggregationTest(unittest.TestCase):
 
     def test_absent_metric_stays_null_not_zero(self) -> None:
         clock = _clock_at(30.0)
-        scope = build_scope_id(INSTALLATION_ID, clock.boot_id, "host")
+        scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         minute = rollup_minute(
             [_host_window(30.0, 1000)],
             bucket_start_mono_ns=0,
@@ -441,7 +441,7 @@ class ReportIntegrationTest(unittest.TestCase):
         self.root = _private_dir()
         self.wall = 1_764_000_000.0
         self.clock = _clock_at(self.wall)
-        self.scope = build_scope_id(INSTALLATION_ID, self.clock.boot_id, "host")
+        self.scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         self.store = RecordStore(self.root, self.scope, self.clock, create_root=True)
 
     def tearDown(self) -> None:

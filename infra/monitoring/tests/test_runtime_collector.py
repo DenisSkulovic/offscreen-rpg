@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -14,15 +15,17 @@ from typing import Any
 MONITORING_ROOT = Path(__file__).resolve().parents[1]
 if str(MONITORING_ROOT) not in sys.path:
     sys.path.insert(0, str(MONITORING_ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from collector import CollectorConfig, MonitoringCollector  # noqa: E402
+from collector import CollectorConfig, MonitoringCollector, build_collector_from_config  # noqa: E402
+from docker_fixtures import FakeContainer, FakeDocker  # noqa: E402
 from host import build_meminfo_text  # noqa: E402
 from processes import FakeProcRoot  # noqa: E402
 import runtime  # noqa: E402
 from records import FAST_TICK_NS, InjectableClock, build_scope_id  # noqa: E402
 from runtime import (  # noqa: E402
-    DOCKER_INSPECT_FORMAT,
-    DOCKER_PS_FORMAT,
+    KindInventory,
+    KindNode,
     RELEASE_API_PORT,
     RELEASE_KUBE_CONTEXT,
     CommandCleanupError,
@@ -37,6 +40,9 @@ CONTAINER_ID = "a" * 64  # Docker container (a Kind node) seen by `docker ps`
 POD_CONTAINER_ID = "b" * 64  # CRI container of the release pod
 CONTROL_PLANE = "offscreen-release-control-plane"
 WORKER = "offscreen-release-worker"
+CONTROL_PLANE_ID = "c" * 64  # the release node containers' immutable identities
+WORKER_ID = "d" * 64
+DAEMON_ID = "daemon-fixture"
 
 
 def _pod_item(node_name: str, *, context_marker: str) -> dict[str, Any]:
@@ -118,32 +124,6 @@ class UnconfirmedCleanupRunner(RecordingRunner):
         raise CommandCleanupError("previous runtime command not confirmed terminated")
 
 
-class CgroupProbeRunner:
-    """The bounded `docker exec -i` cgroup probe; container IDs arrive on stdin only."""
-
-    def __init__(self) -> None:
-        self.calls: list[tuple[str, list[str], str]] = []
-
-    def __call__(
-        self, command: str, args: list[str], *, timeout_s: float, stdin_text: str
-    ) -> CommandOutcome:
-        self.calls.append((command, list(args), stdin_text))
-        rows = [
-            json.dumps(
-                {
-                    "containerId": container_id,
-                    "state": "ok",
-                    "cgroupPath": f"/kubepods/cri-containerd-{container_id}.scope",
-                    "memory": {"current": 10, "peak": 50},
-                    "processes": [],
-                    "processTruncated": False,
-                }
-            )
-            for container_id in stdin_text.split()
-        ]
-        return CommandOutcome(ok=True, status=0, stdout="\n".join(rows) + "\n", stderr="")
-
-
 def _stat_line(pid: int, comm: str, *, starttime: int = 42_000, rss: int = 512) -> bytes:
     tail = f"S 1 0 0 0 0 0 0 0 0 100 50 0 0 0 0 0 0 {starttime} 0 {rss}"
     return f"{pid} ({comm}) {tail}\n".encode("utf-8")
@@ -186,40 +166,9 @@ def _kubeconfig_view(context: str, cluster: str, port: int) -> str:
 
 
 def _bootstrap_runner(kube_path: Path) -> RecordingRunner:
+    """The release cluster's kubectl answers; Docker is the FakeDocker in front of it."""
     return RecordingRunner(
-        {
-            ("kind", ("get", "clusters")): CommandOutcome(
-                ok=True, status=0, stdout="offscreen-release\n", stderr=""
-            ),
-            ("kind", ("get", "nodes", "--name", "offscreen-release")): CommandOutcome(
-                ok=True,
-                status=0,
-                stdout="offscreen-release-control-plane\noffscreen-release-worker\n",
-                stderr="",
-            ),
-        }
-        | {
-            (
-                "docker",
-                (
-                    "--context",
-                    "fixture",
-                    "inspect",
-                    "--format",
-                    '{{index .Config.Labels "io.x-k8s.kind.cluster"}}',
-                    node,
-                ),
-            ): CommandOutcome(
-                ok=True,
-                status=0,
-                stdout="offscreen-release\n",
-                stderr="",
-            )
-            for node in (
-                "offscreen-release-control-plane",
-                "offscreen-release-worker",
-            )
-        }
+        {}
         | {
             (
                 "kubectl",
@@ -357,36 +306,6 @@ def _bootstrap_runner(kube_path: Path) -> RecordingRunner:
             )
             for context in ("kind-offscreen-release",)
         }
-        | {
-            (
-                "docker",
-                ("--context", "fixture", "ps", "--no-trunc", "--format", DOCKER_PS_FORMAT),
-            ): CommandOutcome(
-                ok=True, status=0, stdout=f"{CONTAINER_ID}\tapp\trunning\n", stderr=""
-            ),
-            (
-                "docker",
-                (
-                    "--context",
-                    "fixture",
-                    "inspect",
-                    "--format",
-                    DOCKER_INSPECT_FORMAT,
-                    CONTAINER_ID,
-                ),
-            ): CommandOutcome(
-                ok=True,
-                status=0,
-                stdout=f"{CONTAINER_ID}\t/app\t2026-01-01T00:00:00Z\trunning\tkindest/node\n",
-                stderr="",
-            ),
-            ("docker", ("--context", "fixture", "stats", "--no-stream")): CommandOutcome(
-                ok=True,
-                status=0,
-                stdout=json.dumps({"MemUsage": "10MiB / 1GiB", "CPUPerc": "1.5%", "PIDs": "3"}),
-                stderr="",
-            ),
-        }
     )
 
 
@@ -413,13 +332,18 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         self.state_root.chmod(PRIVATE_DIR_MODE)
         self.kube_path = self.state_root / "kubeconfig.json"
         self.kube_path.write_text("{}", encoding="utf-8")
-        self.cgroup_runner = CgroupProbeRunner()
+        self.kube = _bootstrap_runner(self.kube_path)
+        self.docker = FakeDocker(other=self.kube)
+        self.addCleanup(self.docker.close)
+        self.host = self.docker.add_release_daemon(
+            "fixture", DAEMON_ID, FakeContainer(CONTAINER_ID, "app")
+        )
 
     def _build(
         self,
         *,
         config: CollectorConfig | None = None,
-        runner: RecordingRunner | None = None,
+        runner: Any = None,
         mem_kib: int = 8_000_000,
         mono_step_s: float = FAST_TICK_S,
     ) -> tuple[MonitoringCollector, _FakeClock]:
@@ -430,7 +354,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
             docker_context="fixture",
             kubeconfig_path=str(self.kube_path),
         )
-        runner = runner if runner is not None else _bootstrap_runner(self.kube_path)
+        runner = runner if runner is not None else self.docker
         collector = MonitoringCollector(
             config,
             clock=fake_clock.clock(),
@@ -448,7 +372,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
             mono=lambda: fake_clock._mono_ns / 1e9,
             collector_pid=4242,
             runtime_command_runner=runner,
-            runtime_cgroup_runner=self.cgroup_runner,
+            runtime_cgroup_runner=self.docker.run_stdin,
         )
         return collector, fake_clock
 
@@ -494,7 +418,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
                 runner = _bootstrap_runner(self.kube_path)
                 self._run(config=config, runner=runner, max_ticks=400)
                 self.assertEqual(runner.calls, [])
-                self.assertEqual(self.cgroup_runner.calls, [])
+                self.assertEqual(self.docker.exec_calls, [])
                 self.assertEqual(_records(self.state_root, "runtime"), [])
                 self.assertGreater(len(_host_windows(self.state_root)), 2)
                 health = self._health()
@@ -511,14 +435,19 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         for sampler in (runtime.docker, runtime.kube, runtime.cgroup):
             self.assertIs(sampler.config, runtime.config)
         self.assertTrue(runtime.kube_probes_permitted)
-        self.assertEqual(runtime.kind_nodes, [CONTROL_PLANE, WORKER])
+        self.assertEqual(
+            runtime.kind,
+            KindInventory(
+                DAEMON_ID, (KindNode(CONTROL_PLANE, CONTROL_PLANE_ID), KindNode(WORKER, WORKER_ID))
+            ),
+        )
 
         collector.run_until(max_ticks=800)
         self.assertIs(collector._runtime, runtime)
         expected_scopes = {
             build_scope_id(INSTALLATION_ID, BOOT_ID, boundary)
             for boundary in (
-                "docker:fixture",
+                f"docker:fixture:{DAEMON_ID}",
                 f"kube:{RELEASE_KUBE_CONTEXT}",
                 f"cgroup:{RELEASE_KUBE_CONTEXT}",
             )
@@ -539,9 +468,12 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         self._run(max_ticks=800)
         records = _records(self.state_root, "runtime")
 
-        docker = [r for r in records if r["kind"] == "docker_snapshot"]
+        docker = [
+            r
+            for r in records
+            if r["kind"] == "docker_snapshot" and r["docker"]["containerId"] == CONTAINER_ID
+        ]
         self.assertTrue(docker)
-        self.assertEqual(docker[0]["docker"]["containerId"], CONTAINER_ID)
         self.assertEqual(docker[0]["stats"]["memUsageUsedBytes"], 10 * 1024 * 1024)
         self.assertFalse(docker[0]["target"]["kubeProbesSkipped"])
 
@@ -564,16 +496,15 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
             cgroups[0]["target"], {"nodeName": CONTROL_PLANE, "containerId": POD_CONTAINER_ID}
         )
         self.assertEqual(cgroups[0]["cgroup"]["memory"]["peak"], 50)
-        self.assertTrue(self.cgroup_runner.calls)
-        for _, args, stdin_text in self.cgroup_runner.calls:
-            self.assertEqual(args[:5], ["--context", "fixture", "exec", "-i", CONTROL_PLANE])
+        self.assertTrue(self.docker.exec_calls)
+        for args, stdin_text in self.docker.exec_calls:
+            self.assertEqual(args[:5], ["--host", self.host, "exec", "-i", CONTROL_PLANE_ID])
             self.assertNotIn(POD_CONTAINER_ID, " ".join(args))
             self.assertEqual(stdin_text.split(), [POD_CONTAINER_ID])
 
     def test_invalid_kube_identity_refuses_kube_and_cgroup_probes(self) -> None:
-        runner = _bootstrap_runner(self.kube_path)
         # Release context pointing at a non-release loopback port.
-        runner.responses[
+        self.kube.responses[
             (
                 "kubectl",
                 (
@@ -596,10 +527,10 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
             ),
             stderr="",
         )
-        collector = self._run(runner=runner, max_ticks=400)
+        collector = self._run(max_ticks=400)
         self.assertFalse(collector._runtime.kube_probes_permitted)
-        self.assertEqual(runner.kubectl_verbs(), ["config"])  # the startup identity check only
-        self.assertEqual(self.cgroup_runner.calls, [])
+        self.assertEqual(self.kube.kubectl_verbs(), ["config"])  # the startup identity check only
+        self.assertEqual(self.docker.exec_calls, [])
         runtime_records = _records(self.state_root, "runtime")
         coverage = [r["coverage"] for r in runtime_records if r["kind"] == "coverage"]
         self.assertIn("refused", {c.get("kubeAccessState") for c in coverage})
@@ -613,7 +544,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         collector = self._run(runner=runner, max_ticks=400)
         self.assertFalse(collector._runtime.kube_probes_permitted)
         self.assertEqual(runner.kubectl_verbs(), ["config"])
-        self.assertEqual(self.cgroup_runner.calls, [])
+        self.assertEqual(self.docker.exec_calls, [])
         docker_coverage = [
             r["coverage"]
             for r in _records(self.state_root, "runtime")
@@ -623,10 +554,55 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         self.assertEqual({c["dockerAccessState"] for c in docker_coverage}, {"daemon_absent"})
         self.assertGreater(len(_host_windows(self.state_root)), 2)
 
+    def test_refused_daemon_identity_keeps_host_collection(self) -> None:
+        """Proof 10: an unverifiable daemon refuses Docker, Kind and cgroup evidence only."""
+        self.docker.overrides[("--host", self.host, "info")] = CommandOutcome(
+            ok=True, status=0, stdout='""\n', stderr=""
+        )
+        collector = self._run(max_ticks=400)
+        self.assertFalse(collector._runtime.kube_probes_permitted)
+        self.assertEqual(
+            {args[2] for args in self.docker.daemon_calls()}, {"info"}
+        )  # no ps, inspect, stats or exec on an unverified daemon
+        records = _records(self.state_root, "runtime")
+        self.assertFalse([r for r in records if r["kind"] in {"docker_snapshot", "cgroup_snapshot"}])
+        docker_coverage = [
+            r["coverage"] for r in records if r["kind"] == "coverage" and r["source"] == "runtime.docker"
+        ]
+        self.assertTrue(docker_coverage)
+        self.assertEqual({c["reason"] for c in docker_coverage}, {"docker daemon identity invalid"})
+        self.assertGreater(len(_host_windows(self.state_root)), 2)
+
+    def test_endpoint_path_with_embedded_nul_is_unreadable_coverage(self) -> None:
+        """H01: an unrepresentable socket path is refused before any filesystem or daemon call."""
+        nul_path = json.dumps(self.host + "\0.sock")
+        self.docker.overrides[("context", "inspect")] = CommandOutcome(
+            ok=True, status=0, stdout=nul_path + "\n", stderr=""
+        )
+        with unittest.mock.patch("runtime.os.stat", wraps=os.stat) as stat_calls:
+            collector = self._run(max_ticks=400)
+        self.assertFalse([c for c in stat_calls.call_args_list if "\0" in str(c.args[0])])
+        self.assertFalse(collector._runtime.kube_probes_permitted)
+        self.assertEqual(self.docker.daemon_calls(), [])
+        self.assertEqual(self.docker.exec_calls, [])
+        records = _records(self.state_root, "runtime")
+        self.assertFalse([r for r in records if r["kind"] in {"docker_snapshot", "cgroup_snapshot"}])
+        docker_coverage = [
+            r["coverage"] for r in records if r["kind"] == "coverage" and r["source"] == "runtime.docker"
+        ]
+        self.assertTrue(docker_coverage)
+        self.assertEqual(
+            {(c["dockerAccessState"], c["reason"]) for c in docker_coverage},
+            {("unreadable", "docker context endpoint is not a local unix socket")},
+        )
+        self.assertNotIn("\\u0000", json.dumps(records))  # the raw endpoint is not persisted
+        self.assertEqual(self._health()["workerGaps"], [])  # no worker crashed
+        self.assertGreater(len(_host_windows(self.state_root)), 2)
+
     def test_unconfirmed_command_cleanup_is_disclosed_and_host_continues(self) -> None:
         collector = self._run(runner=UnconfirmedCleanupRunner(), max_ticks=400)
         self.assertFalse(collector._runtime.kube_probes_permitted)
-        self.assertEqual(self.cgroup_runner.calls, [])
+        self.assertEqual(self.docker.exec_calls, [])
         gaps = [
             record["coverage"]
             for record in _records(self.state_root, "events")
@@ -678,7 +654,7 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
             if record.get("coverage", {}).get("runtimeCgroupSuspended")
         ]
         self.assertTrue(suspended)
-        self.assertEqual(self.cgroup_runner.calls, [])
+        self.assertEqual(self.docker.exec_calls, [])
         runtime_kinds = {r["kind"] for r in _records(self.state_root, "runtime")}
         self.assertNotIn("cgroup_snapshot", runtime_kinds)
 
@@ -696,6 +672,52 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         self.assertGreater(len(_host_windows(self.state_root)), 2)
 
 
+class CapturedBootIdentityTest(unittest.TestCase):
+    """Proof 9 (MON-RUN-01 L01): one captured boot identity scopes every record."""
+
+    def _run(self, read_boot_text) -> Path:
+        state_root = Path(tempfile.mkdtemp(prefix="offscreen-boot-identity-"))
+        self.addCleanup(__import__("shutil").rmtree, state_root, True)
+        state_root.chmod(PRIVATE_DIR_MODE)
+        fake_clock = _FakeClock()
+        collector = build_collector_from_config(
+            CollectorConfig(installation_id=INSTALLATION_ID, state_root=str(state_root)),
+            clock=fake_clock.clock(),
+            proc=FakeProcRoot({1000: _proc_bundle(1000, "node")}),
+            read_meminfo=lambda: build_meminfo_text({"MemAvailable": 8_000_000}),
+            read_self_status=lambda: "VmRSS:\t2048 kB\n",
+            read_boot_text=read_boot_text,
+            fixture=True,
+        )
+        collector._sleep = lambda _: fake_clock.advance(FAST_TICK_S)
+        collector._mono = lambda: fake_clock._mono_ns / 1e9
+        for worker in collector._workers:  # scheduled on the real clock at construction
+            worker.schedule_start(collector._mono())
+        collector.run_until(max_ticks=400)
+        return state_root
+
+    def _boots(self, state_root: Path) -> dict[str, set[str]]:
+        boots: dict[str, set[str]] = {}
+        for stream in ("fast-raw", "process", "health", "events"):
+            for record in _records(state_root, stream):
+                boots.setdefault(stream, set()).add(record["scopeId"].split(":")[1])
+        return boots
+
+    def test_injected_clock_cannot_carry_a_second_boot_identity(self) -> None:
+        with self.assertRaises(TypeError):
+            InjectableClock(boot_id="boot-conflicting")  # type: ignore[call-arg]
+        boots = self._boots(self._run(lambda: "boot-captured\n"))
+        self.assertEqual(set(boots), {"fast-raw", "process", "health", "events"})
+        self.assertEqual(set().union(*boots.values()), {"boot-captured"})
+
+    def test_unreadable_kernel_boot_identity_stays_unknown(self) -> None:
+        def unreadable() -> str:
+            raise OSError("boot_id unreadable")
+
+        boots = self._boots(self._run(unreadable))
+        self.assertEqual(set().union(*boots.values()), {"unknown-boot"})
+
+
 class _FakeClock:
     def __init__(self) -> None:
         self._mono_ns = 0
@@ -706,7 +728,6 @@ class _FakeClock:
 
     def clock(self) -> InjectableClock:
         return InjectableClock(
-            boot_id=self.boot_id,
             wall_seconds=lambda: 1_764_000_000.0 + self._mono_ns / 1e9,
             monotonic_ns=lambda: self._mono_ns,
         )

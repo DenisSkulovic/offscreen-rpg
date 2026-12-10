@@ -248,7 +248,7 @@ class StaleSourceTimeTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(__file__).resolve().parent / "_fixture_kube_kubeconfig.json"
         self.tmp.write_text("{}", encoding="utf-8")
-        self.clock = InjectableClock(boot_id="boot-kube", monotonic_ns=lambda: 50_000_000)
+        self.clock = InjectableClock(monotonic_ns=lambda: 50_000_000)
 
     def tearDown(self) -> None:
         if self.tmp.exists():
@@ -448,7 +448,7 @@ class FailurePathTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(__file__).resolve().parent / "_fixture_kube_fail.json"
         self.tmp.write_text("{}", encoding="utf-8")
-        self.clock = InjectableClock(boot_id="boot-kube", monotonic_ns=lambda: 1)
+        self.clock = InjectableClock(monotonic_ns=lambda: 1)
 
     def tearDown(self) -> None:
         if self.tmp.exists():
