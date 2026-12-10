@@ -1,7 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Actor } from '@offscreen/document-collections';
-import { readCaptureForAdmission } from '@offscreen/stories';
 import {
   financeTransaction,
   lockActorAndPayer,
@@ -10,36 +8,41 @@ import {
 import type { Db, Tx } from '@offscreen/db';
 import { lockContentScopeShared } from '../content/locks.js';
 import {
+  decisionRequestSchema,
+  openingStartRequestSchema,
   quoteTokenSchema,
-  type CommandQuoteRequest,
+  retryRequestSchema,
 } from '../schemas/commands.js';
-import { admissionCompositionDigest } from '../writing/composition-digest.js';
-import type { WriterPurpose } from '../writing/policy.js';
 import { type StoryPlayAuthorityByTransport } from '../execution/story-authority.js';
-import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
 import { readStoryExecutionMode } from './story-execution-mode.js';
+import { currentTerms, requireLiveQuote } from './consent.js';
 import {
-  currentTerms,
-  readUnverifiedQuoteTerms,
-  requireLiveQuote,
-} from './consent.js';
-import { currentPlayer, lockStoryAndCheckReadAccess } from './eligibility.js';
-import { openAttemptOperation } from './funding.js';
-import { prepareIntent } from './intent.js';
+  currentPlayer,
+  eligibleAdmission,
+  lockStoryAndCheckReadAccess,
+} from './eligibility.js';
+import { createFundedAdmission, type CommandContext } from './funding.js';
+import type { PreparedIntent } from './intent.js';
 import type { QuoteKeyRing } from './quote-token.js';
-import { commandSelectionDigest } from './quotes.js';
 import {
+  commandPhase,
+  commandSelectionDigest,
+  type CommandTuple,
+} from './quotes.js';
+import {
+  commandIntent,
   findCommand,
   insertCommand,
   lockCommandKey,
   sameCommandIntent,
 } from './receipts.js';
 import {
-  insertFundedAttempt,
-  persistAdmission,
-  type GeneratedAdmission,
-} from './records.js';
-import { refuse, type Refused, type Unknown } from './refusals.js';
+  eligibilityRefusalCode,
+  refuse,
+  type Refused,
+  type Unknown,
+} from './refusals.js';
+import { admitRetryAttempt, type RetryTarget } from './retry.js';
 import { requireReadCommitted, runFundedAdmission } from './transaction.js';
 
 /*
@@ -68,74 +71,105 @@ export type CommandResult =
   | Unknown;
 
 /** The fields every command submits besides its tuple; `operationId` is the command key. */
-export const commandFields = {
+const commandFields = {
   storyId: z.uuid(),
   operationId: z.string().min(1).max(128),
   quoteToken: quoteTokenSchema,
 };
 
-/** What the story root lock holder knows once the command is new and authorized. */
-export interface CommandContext {
-  readonly tx: Tx;
-  readonly fin: FinanceLock;
-  readonly memberId: string;
-  readonly accountId: string;
-  readonly intent: string;
-  readonly policy: WriterAdmissionPolicy;
-}
-
-export interface CommandPlan {
-  /** The one phase this command pays for. */
-  readonly phase: WriterPurpose;
-  /**
-   * The command's own checks, then its operation envelope and rows. Refusals throw, before
-   * any write.
-   */
-  readonly admit: (
-    context: CommandContext,
-  ) => Promise<{ admissionId: string; attemptId: string }>;
-}
-
-type CommandTuple = Parameters<typeof commandSelectionDigest>[1];
-
+/** A command on an existing story: its purpose and tuple, and who submits it under which key. */
 export type StoryCommand = CommandTuple & {
-  readonly purpose: CommandQuoteRequest['purpose'];
   readonly actor: Actor;
   readonly storyId: string;
   readonly operationId: string;
   readonly quoteToken: string;
-  /** Called under the story root lock, after the receipt lookup. */
-  readonly plan: (
-    tx: Tx,
-    policy: WriterAdmissionPolicy,
-  ) => Promise<CommandPlan>;
 };
 
+const invalidInput: Refused = { status: 'refused', code: 'invalid_input' };
+
+/** A parsed request as a command: the fields besides story, key and quote are its tuple. */
+const storyCommand = <
+  P extends StoryCommand['purpose'],
+  T extends { storyId: string; operationId: string; quoteToken: string },
+>(
+  purpose: P,
+  actor: Actor,
+  { storyId, operationId, quoteToken, ...tuple }: T,
+) => ({ purpose, tuple, actor, storyId, operationId, quoteToken });
+
+const decisionInputSchema = z.strictObject({
+  ...commandFields,
+  ...decisionRequestSchema.shape,
+});
+
+const openingStartInputSchema = z.strictObject({
+  ...commandFields,
+  ...openingStartRequestSchema.shape,
+});
+
+const retryInputSchema = z.strictObject({
+  ...commandFields,
+  ...retryRequestSchema.shape,
+});
+
+/** Chooses one offered intention of the playable head. */
+export async function admitDecision(
+  db: Db,
+  deps: CommandDeps,
+  actor: Actor,
+  request: unknown,
+): Promise<CommandResult> {
+  const parsed = decisionInputSchema.safeParse(request);
+  return parsed.success
+    ? acceptStoryCommand(db, deps, storyCommand('decision', actor, parsed.data))
+    : invalidInput;
+}
+
+/**
+ * Starts the opening of a foundation that is held or blocked, under a fresh quote. A loser
+ * of the one opening slot is refused before any Usage call.
+ */
+export async function admitOpeningStart(
+  db: Db,
+  deps: CommandDeps,
+  actor: Actor,
+  request: unknown,
+): Promise<CommandResult> {
+  const parsed = openingStartInputSchema.safeParse(request);
+  return parsed.success
+    ? acceptStoryCommand(
+        db,
+        deps,
+        storyCommand('opening-start', actor, parsed.data),
+      )
+    : invalidInput;
+}
+
+/** A new attempt of the same admission after a known, cleared failure. Never automatic. */
+export async function admitRetry(
+  db: Db,
+  deps: CommandDeps,
+  actor: Actor,
+  request: unknown,
+): Promise<CommandResult> {
+  const parsed = retryInputSchema.safeParse(request);
+  return parsed.success
+    ? acceptStoryCommand(db, deps, storyCommand('retry', actor, parsed.data))
+    : invalidInput;
+}
+
 /** One command on an existing story, or the replay of its receipt. */
-export async function acceptStoryCommand(
+async function acceptStoryCommand(
   db: Db,
   deps: CommandDeps,
   command: StoryCommand,
 ): Promise<CommandResult> {
-  const { purpose, actor, storyId, operationId, quoteToken } = command;
-  const userId = actor.userId;
-  const terms = readUnverifiedQuoteTerms(quoteToken);
-  if (!terms) {
+  const { storyId, operationId } = command;
+  const userId = command.actor.userId;
+  const intent = await commandIntent(command);
+  if (!intent) {
     return { status: 'refused', code: 'quote_invalid' };
   }
-  // Only what was submitted, so that a replay compares after any change of state.
-  const intent = await prepareIntent({
-    envelope: {
-      v: 1,
-      kind: purpose,
-      actor: userId,
-      storyId,
-      tuple: command.tuple,
-      quoteTokenDigest: terms.quoteTokenDigest,
-      consent: terms.consent,
-    },
-    texts: {},
-  });
 
   const result = await runFundedAdmission(
     db,
@@ -156,109 +190,104 @@ export async function acceptStoryCommand(
         const { admissionId, attemptId } = receipt;
         return { status: 'replayed', storyId, admissionId, attemptId };
       }
-      const participant = await currentPlayer(tx, storyId, userId);
-      if (!participant) {
-        return refuse('not_available');
-      }
-      const storyMode = await readStoryExecutionMode(tx, storyId);
-      if (storyMode === undefined) {
-        return refuse('not_available');
-      }
-      const policy = deps.authority[storyMode];
-      if (policy === undefined) {
-        return refuse('execution_mode_unavailable');
-      }
-      const plan = await command.plan(tx, policy);
-      await requireLiveQuote(tx, deps.keys, quoteToken, {
-        actorId: userId,
-        commandKey: operationId,
-        purpose,
-        selectionDigest: commandSelectionDigest(storyId, command),
-        terms: currentTerms(policy, [plan.phase]),
-      });
-      if (payer.status === 'denied') {
-        return refuse(payer.reason);
-      }
-      await lockContentScopeShared(tx, storyId);
-      const { admissionId, attemptId } = await plan.admit({
-        tx,
-        fin,
-        memberId: participant.memberId,
-        accountId: payer.accountId,
-        intent: intent.intent,
-        policy,
-      });
-      await insertCommand(tx, {
-        actorUserId: userId,
-        commandKey: operationId,
-        kind: purpose,
-        intent: intent.intent,
-        intentDigest: intent.intentDigest,
-        storyId,
-        admissionId,
-        attemptId,
-      });
-      return { status: 'admitted', storyId, admissionId, attemptId };
+      return admitNewCommand({ tx, fin, payer, intent }, deps, command);
     },
   );
   if (result.status === 'admitted') {
-    await hintStoryChanged(deps, storyId);
+    try {
+      await deps.hints?.storyChanged(storyId);
+    } catch {
+      // The admission is committed; a lost hint must not change its result.
+    }
   }
   return result;
 }
 
-async function hintStoryChanged(
+/**
+ * A command without a receipt, under the story root lock: current participant and fixed
+ * execution mode, the phase it pays for, its live quote and payer, then its admission and
+ * receipt.
+ */
+async function admitNewCommand(
+  held: {
+    readonly tx: Tx;
+    readonly fin: FinanceLock;
+    readonly payer: Awaited<ReturnType<typeof lockActorAndPayer>>;
+    readonly intent: PreparedIntent;
+  },
   deps: CommandDeps,
-  storyId: string,
-): Promise<void> {
-  try {
-    await deps.hints?.storyChanged(storyId);
-  } catch {
-    // The admission is committed; a lost hint must not change its result.
+  command: StoryCommand,
+): Promise<CommandResult> {
+  const { tx, fin, payer, intent } = held;
+  const { purpose, storyId, operationId, actor } = command;
+  const participant = await currentPlayer(tx, storyId, actor.userId);
+  if (!participant) {
+    return refuse('not_available');
   }
+  const storyMode = await readStoryExecutionMode(tx, storyId);
+  if (storyMode === undefined) {
+    return refuse('not_available');
+  }
+  const policy = deps.authority[storyMode];
+  if (policy === undefined) {
+    return refuse('execution_mode_unavailable');
+  }
+  // A missing or foreign retry target is refused before the quote.
+  const priced = await commandPhase(tx, storyId, command);
+  if (!priced) {
+    return refuse('retry_not_eligible');
+  }
+  await requireLiveQuote(tx, deps.keys, command.quoteToken, {
+    actorId: actor.userId,
+    commandKey: operationId,
+    purpose,
+    selectionDigest: commandSelectionDigest(storyId, command),
+    terms: currentTerms(policy, [priced.phase]),
+  });
+  if (payer.status === 'denied') {
+    return refuse(payer.reason);
+  }
+  await lockContentScopeShared(tx, storyId);
+  const funded = {
+    tx,
+    fin,
+    memberId: participant.memberId,
+    accountId: payer.accountId,
+    actorId: actor.userId,
+    intent: intent.intent,
+    policy,
+  };
+  const admitted = await admitByPurpose(funded, command, priced.retryTarget);
+  await insertCommand(tx, {
+    actorUserId: actor.userId,
+    commandKey: operationId,
+    kind: purpose,
+    intent: intent.intent,
+    intentDigest: intent.intentDigest,
+    storyId,
+    ...admitted,
+  });
+  return { status: 'admitted', storyId, ...admitted };
 }
 
-/**
- * A new generated admission and its first funded attempt. The envelope is opened before the
- * first Story Play write.
- */
-export async function createFundedAdmission(
-  context: CommandContext & { readonly actorId: string },
-  input: {
-    readonly storyId: string;
-    readonly admission: GeneratedAdmission;
-  },
+/** The command's own checks and writes, by purpose. Refusals throw before any write. */
+async function admitByPurpose(
+  funded: CommandContext & { readonly actorId: string },
+  command: StoryCommand,
+  retryTarget: RetryTarget | undefined,
 ): Promise<{ admissionId: string; attemptId: string }> {
-  const { tx, fin, policy } = context;
-  const { storyId, admission } = input;
-  const { purpose } = admission;
-  const attemptId = randomUUID();
-  const usageOperationId = await openAttemptOperation(tx, fin, policy, {
-    purpose,
-    affordable: [purpose],
-    attemptId,
-    actorId: context.actorId,
-    accountId: context.accountId,
-    storyId,
+  if (command.purpose === 'retry') {
+    if (!retryTarget) {
+      throw new Error('retry admitted without its target');
+    }
+    return admitRetryAttempt(funded, retryTarget);
+  }
+  const eligible = await eligibleAdmission(funded.tx, command.storyId, command);
+  if (eligible.refusal) {
+    return refuse(eligibilityRefusalCode(eligible.refusal));
+  }
+  return createFundedAdmission(funded, {
+    storyId: command.storyId,
+    admission: eligible.admission,
   });
-  const capture = await readCaptureForAdmission(tx, storyId);
-  const admissionId = await persistAdmission(tx, {
-    storyId,
-    admission,
-    memberId: context.memberId,
-    configurationRevision: capture.configurationRevision,
-    intent: context.intent,
-    compositionDigest: await admissionCompositionDigest(
-      policy,
-      purpose,
-      capture,
-    ),
-  });
-  await insertFundedAttempt(tx, {
-    attemptId,
-    admissionId,
-    ordinal: 1,
-    usageOperationId,
-  });
-  return { admissionId, attemptId };
 }

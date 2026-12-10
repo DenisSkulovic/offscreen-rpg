@@ -61,12 +61,15 @@ admissions carry the new digest, so:
 
 ## From a player's request to a published passage
 
-1. **Accept.** `commands/launch.ts` (`launchStory`) starts a new story.
-   `commands/decision.ts`, `commands/start-opening.ts` and `commands/retry.ts` act on an
-   existing one, all through `commands/run-command.ts` (`acceptStoryCommand`). One
-   transaction replays a repeated command or checks the signed quote (`commands/consent.ts`),
-   opens the Usage operation (`commands/funding.ts`) and writes the admission, attempt and
-   receipt rows (`commands/records.ts`, `commands/receipts.ts`).
+1. **Accept.** `commands/launch.ts` (`launchStory`) starts a new story. `admitDecision`,
+   `admitOpeningStart` and `admitRetry` in `commands/run-command.ts` act on an existing one:
+   each parses its request into one command value, and one transaction replays a repeated
+   command (`commands/receipts.ts`) or checks the phase and signed quote
+   (`commands/quotes.ts`, `commands/consent.ts`), then admits by purpose: a decision or
+   opening start from the current head (`commands/eligibility.ts`) with a new funded
+   admission (`commands/funding.ts`), a retry as a new attempt of its admission
+   (`commands/retry.ts`). The admission, attempt and receipt rows are written by
+   `commands/records.ts` and `commands/receipts.ts`.
 2. **Start.** After the commit the host calls `startAdmitted` (`execution/start.ts`). It
    never fails the request; a start that did not happen is picked up by recovery.
 3. **Run.** `workflows/attempt.workflow.ts` binds the attempt, runs the writer's turn

@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { readCaptureForAdmission } from '@offscreen/stories';
 import {
   checkCombinedAffordability,
   discoverMonetaryPolicy,
@@ -10,7 +12,13 @@ import {
 import type { Tx } from '@offscreen/db';
 import type { WriterPurpose } from '../writing/policy.js';
 import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
+import { admissionCompositionDigest } from '../writing/composition-digest.js';
 import { buildAdmission, storyPlayTrustedContext } from '../writing/usage.js';
+import {
+  insertFundedAttempt,
+  persistAdmission,
+  type GeneratedAdmission,
+} from './records.js';
 import { fundingRefusalCode, refuse } from './refusals.js';
 
 const ATTEMPT_DEADLINE_HOURS = 24;
@@ -106,4 +114,59 @@ export async function openAttemptOperation(
     throw new Error(`unexpected operation outcome: ${opened.status}`);
   }
   return opened.operationId;
+}
+
+/** What the story root lock holder knows once the command is new and authorized. */
+export interface CommandContext {
+  readonly tx: Tx;
+  readonly fin: FinanceLock;
+  readonly memberId: string;
+  readonly accountId: string;
+  readonly intent: string;
+  readonly policy: WriterAdmissionPolicy;
+}
+
+/**
+ * A new generated admission and its first funded attempt. The envelope is opened before the
+ * first Story Play write.
+ */
+export async function createFundedAdmission(
+  context: CommandContext & { readonly actorId: string },
+  input: {
+    readonly storyId: string;
+    readonly admission: GeneratedAdmission;
+  },
+): Promise<{ admissionId: string; attemptId: string }> {
+  const { tx, fin, policy } = context;
+  const { storyId, admission } = input;
+  const { purpose } = admission;
+  const attemptId = randomUUID();
+  const usageOperationId = await openAttemptOperation(tx, fin, policy, {
+    purpose,
+    affordable: [purpose],
+    attemptId,
+    actorId: context.actorId,
+    accountId: context.accountId,
+    storyId,
+  });
+  const capture = await readCaptureForAdmission(tx, storyId);
+  const admissionId = await persistAdmission(tx, {
+    storyId,
+    admission,
+    memberId: context.memberId,
+    configurationRevision: capture.configurationRevision,
+    intent: context.intent,
+    compositionDigest: await admissionCompositionDigest(
+      policy,
+      purpose,
+      capture,
+    ),
+  });
+  await insertFundedAttempt(tx, {
+    attemptId,
+    admissionId,
+    ordinal: 1,
+    usageOperationId,
+  });
+  return { admissionId, attemptId };
 }

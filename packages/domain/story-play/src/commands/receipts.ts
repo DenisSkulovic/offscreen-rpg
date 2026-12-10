@@ -2,7 +2,9 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { storyPlayCommand } from '../db/tables/index.js';
 import { lockStoryAndCheckReadAccess } from './eligibility.js';
-import type { PreparedIntent } from './intent.js';
+import { readUnverifiedQuoteTerms } from './consent.js';
+import { prepareIntent, type PreparedIntent } from './intent.js';
+import type { StoryCommand } from './run-command.js';
 
 /** Advisory-lock class of the command-key serialization point (two-int form). */
 export const STORY_COMMAND_LOCK_CLASS = 0x53504331;
@@ -16,6 +18,31 @@ export async function lockCommandKey(
   await tx.execute(
     sql`select pg_advisory_xact_lock(${STORY_COMMAND_LOCK_CLASS}::int4, hashtext(${userId}::text || ${commandKey}::text))`,
   );
+}
+
+/**
+ * The exact canonical intent a command's receipt records: only what was submitted, so that
+ * a replay compares after any change of state. Undefined for an unreadable quote token.
+ */
+export async function commandIntent(
+  command: StoryCommand,
+): Promise<PreparedIntent | undefined> {
+  const terms = readUnverifiedQuoteTerms(command.quoteToken);
+  if (!terms) {
+    return undefined;
+  }
+  return prepareIntent({
+    envelope: {
+      v: 1,
+      kind: command.purpose,
+      actor: command.actor.userId,
+      storyId: command.storyId,
+      tuple: command.tuple,
+      quoteTokenDigest: terms.quoteTokenDigest,
+      consent: terms.consent,
+    },
+    texts: {},
+  });
 }
 
 export interface CommandReceipt {

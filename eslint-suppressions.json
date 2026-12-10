@@ -489,19 +489,6 @@
       "count": 1
     }
   },
-  "packages/domain/story-play/src/commands/retry.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/domain/story-play/src/commands/run-command.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/domain/story-play/src/commands/status.ts": {
     "complexity": {
       "count": 3

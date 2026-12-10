@@ -1,35 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import { z } from 'zod';
-import type { Actor } from '@offscreen/document-collections';
 import {
   inspectOperation,
   type FinanceLock,
 } from '@offscreen/usage/composition';
-import type { Db, Tx } from '@offscreen/db';
+import type { Tx } from '@offscreen/db';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import { admittedCompositionHolds } from '../writing/composition-digest.js';
 import { lockLatestAttempt } from '../writing/attempts/records.js';
 import { storyPlayAdmission, storyPlayAttempt } from '../db/tables/index.js';
-import { retryRequestSchema } from '../schemas/commands.js';
 import { WRITER_PURPOSES, type WriterPurpose } from '../writing/policy.js';
-import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
 import { isRetryablePredecessor } from './eligibility.js';
-import { openAttemptOperation } from './funding.js';
+import { openAttemptOperation, type CommandContext } from './funding.js';
 import { insertFundedAttempt } from './records.js';
 import { refuse } from './refusals.js';
-import {
-  acceptStoryCommand,
-  commandFields,
-  type CommandDeps,
-  type CommandPlan,
-  type CommandResult,
-} from './run-command.js';
-
-const retryInputSchema = z.strictObject({
-  ...commandFields,
-  ...retryRequestSchema.shape,
-});
 
 type Inspection = NonNullable<Awaited<ReturnType<typeof inspectOperation>>>;
 
@@ -82,15 +66,24 @@ export async function retryCleared(
   return operation !== null && isClearedForRetry(operation);
 }
 
-/** The admission of the named attempt, which fixes the phase the retry pays for. */
-async function retryPlan(
+/** A named attempt of the story and its admission, which fixes the phase a retry pays for. */
+export interface RetryTarget {
+  readonly storyId: string;
+  readonly attemptId: string;
+  readonly admissionId: string;
+  readonly purpose: WriterPurpose;
+  readonly compositionDigest: string | null;
+  readonly configurationRevision: number;
+  readonly usageOperationId: string | null;
+}
+
+/** The named attempt's admission, or undefined when it is missing, foreign or not a writer phase. */
+export async function readRetryTarget(
   tx: Tx,
-  policy: WriterAdmissionPolicy,
-  actor: Actor,
   storyId: string,
-  expectedAttemptId: string,
-): Promise<CommandPlan> {
-  const [target] = await tx
+  attemptId: string,
+): Promise<RetryTarget | undefined> {
+  const [row] = await tx
     .select({
       admissionId: storyPlayAdmission.id,
       purpose: storyPlayAdmission.purpose,
@@ -105,88 +98,69 @@ async function retryPlan(
     )
     .where(
       and(
-        eq(storyPlayAttempt.id, expectedAttemptId),
+        eq(storyPlayAttempt.id, attemptId),
         eq(storyPlayAdmission.storyId, storyId),
       ),
     );
-  const phase = WRITER_PURPOSES.find((p) => p === target?.purpose);
-  if (!target || !phase) {
-    return refuse('retry_not_eligible');
-  }
-  const { admissionId, usageOperationId } = target;
-  return {
-    phase,
-    admit: async ({ tx, fin, accountId }) => {
-      const predecessor = await lockLatestAttempt(tx, admissionId);
-      if (
-        predecessor?.id !== expectedAttemptId ||
-        !isRetryablePredecessor(predecessor.status) ||
-        usageOperationId === null
-      ) {
-        return refuse('retry_not_eligible');
-      }
-      const scope = { actorId: actor.userId, accountId, purpose: phase };
-      if (!(await retryCleared(tx, fin, usageOperationId, scope))) {
-        return refuse('retry_not_eligible');
-      }
-      // A retry runs the current writer: one the admission was not granted is refused before
-      // a new financial operation opens.
-      const capture = await readCaptureForAdmission(
-        tx,
-        storyId,
-        target.configurationRevision,
-      );
-      if (
-        !(await admittedCompositionHolds(
-          target.compositionDigest,
-          policy,
-          phase,
-          capture,
-        ))
-      ) {
-        return refuse('retry_not_eligible');
-      }
-
-      const attemptId = randomUUID();
-      const opened = await openAttemptOperation(tx, fin, policy, {
-        purpose: phase,
-        affordable: [phase],
-        attemptId,
-        actorId: actor.userId,
-        accountId,
-        storyId,
-      });
-      await insertFundedAttempt(tx, {
-        attemptId,
-        admissionId,
-        ordinal: predecessor.ordinal + 1,
-        usageOperationId: opened,
-      });
-      return { admissionId, attemptId };
-    },
-  };
+  const purpose = WRITER_PURPOSES.find((p) => p === row?.purpose);
+  return row && purpose ? { ...row, storyId, attemptId, purpose } : undefined;
 }
 
-/** A new attempt of the same admission after a known, cleared failure. Never automatic. */
-export async function admitRetry(
-  db: Db,
-  deps: CommandDeps,
-  actor: Actor,
-  request: unknown,
-): Promise<CommandResult> {
-  const parsed = retryInputSchema.safeParse(request);
-  if (!parsed.success) {
-    return { status: 'refused', code: 'invalid_input' };
+/**
+ * A new funded attempt of the target's admission. The named attempt must still be its
+ * latest, a known failure with a cleared operation of this actor and payer, and the
+ * admission's captured composition must still hold before new funding opens.
+ */
+export async function admitRetryAttempt(
+  context: CommandContext & { readonly actorId: string },
+  target: RetryTarget,
+): Promise<{ admissionId: string; attemptId: string }> {
+  const { tx, fin, accountId, actorId, policy } = context;
+  const { storyId, admissionId, purpose, usageOperationId } = target;
+  const predecessor = await lockLatestAttempt(tx, admissionId);
+  if (
+    predecessor?.id !== target.attemptId ||
+    !isRetryablePredecessor(predecessor.status) ||
+    usageOperationId === null
+  ) {
+    return refuse('retry_not_eligible');
   }
-  const { storyId, operationId, quoteToken, ...tuple } = parsed.data;
-  return acceptStoryCommand(db, deps, {
-    purpose: 'retry',
-    tuple,
-    actor,
+  const scope = { actorId, accountId, purpose };
+  if (!(await retryCleared(tx, fin, usageOperationId, scope))) {
+    return refuse('retry_not_eligible');
+  }
+  // A retry runs the current writer: one the admission was not granted is refused before
+  // a new financial operation opens.
+  const capture = await readCaptureForAdmission(
+    tx,
     storyId,
-    operationId,
-    quoteToken,
-    plan: (tx, policy) =>
-      retryPlan(tx, policy, actor, storyId, tuple.expectedAttemptId),
+    target.configurationRevision,
+  );
+  if (
+    !(await admittedCompositionHolds(
+      target.compositionDigest,
+      policy,
+      purpose,
+      capture,
+    ))
+  ) {
+    return refuse('retry_not_eligible');
+  }
+
+  const attemptId = randomUUID();
+  const opened = await openAttemptOperation(tx, fin, policy, {
+    purpose,
+    affordable: [purpose],
+    attemptId,
+    actorId,
+    accountId,
+    storyId,
   });
+  await insertFundedAttempt(tx, {
+    attemptId,
+    admissionId,
+    ordinal: predecessor.ordinal + 1,
+    usageOperationId: opened,
+  });
+  return { admissionId, attemptId };
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { StarterRelease } from '@offscreen/content-packages';
 import type { Actor } from '@offscreen/document-collections';
@@ -13,7 +13,6 @@ import {
 } from '@offscreen/storyteller';
 import { digestOf } from '@offscreen/text-versioning';
 import type { Db, Tx } from '@offscreen/db';
-import { storyPlayAdmission, storyPlayAttempt } from '../db/tables/index.js';
 import {
   signQuote,
   type QuoteKeyRing,
@@ -39,9 +38,10 @@ import {
   type StoryPlayRuntimeContext,
 } from '../execution/story-authority.js';
 import { readStoryExecutionMode } from './story-execution-mode.js';
-import { WRITER_PURPOSES, type WriterPurpose } from '../writing/policy.js';
+import type { WriterPurpose } from '../writing/policy.js';
 import { currentTerms, FREE_LAUNCH_TERMS } from './consent.js';
 import { canonicalIntentJson, sha256Hex, type JsonValue } from './intent.js';
+import { readRetryTarget, type RetryTarget } from './retry.js';
 
 /*
  * The quote composers. A quote reserves nothing and writes nothing: it pins the exact
@@ -378,7 +378,7 @@ export async function quoteLaunch(
 
 export type { CommandQuoteRequest };
 
-type CommandTuple = CommandQuoteRequest extends infer Request
+export type CommandTuple = CommandQuoteRequest extends infer Request
   ? Request extends CommandQuoteRequest
     ? Pick<Request, 'purpose' | 'tuple'>
     : never
@@ -392,6 +392,32 @@ export function commandSelectionDigest(
   return sha256Hex(canonicalIntentJson({ purpose, storyId, tuple }));
 }
 
+/**
+ * The one phase a command pays for. A retry's is its target admission's, read in the
+ * caller's transaction; a missing, foreign or non-writer target leaves it none.
+ */
+export async function commandPhase(
+  tx: Tx,
+  storyId: string,
+  command: CommandTuple,
+): Promise<
+  | { readonly phase: WriterPurpose; readonly retryTarget?: RetryTarget }
+  | undefined
+> {
+  if (command.purpose === 'decision') {
+    return { phase: 'continuation' };
+  }
+  if (command.purpose === 'opening-start') {
+    return { phase: 'opening' };
+  }
+  const retryTarget = await readRetryTarget(
+    tx,
+    storyId,
+    command.tuple.expectedAttemptId,
+  );
+  return retryTarget && { phase: retryTarget.purpose, retryTarget };
+}
+
 export type CommandQuoteResult =
   | (Quote & { readonly commandKey: string })
   | {
@@ -402,28 +428,6 @@ export type CommandQuoteResult =
         | 'retry_not_eligible'
         | 'execution_mode_unavailable';
     };
-
-/** The one phase of the admission that a retry would run again. */
-async function retryPhase(
-  tx: Tx,
-  storyId: string,
-  attemptId: string,
-): Promise<WriterPurpose | undefined> {
-  const [row] = await tx
-    .select({ purpose: storyPlayAdmission.purpose })
-    .from(storyPlayAttempt)
-    .innerJoin(
-      storyPlayAdmission,
-      eq(storyPlayAdmission.id, storyPlayAttempt.admissionId),
-    )
-    .where(
-      and(
-        eq(storyPlayAttempt.id, attemptId),
-        eq(storyPlayAdmission.storyId, storyId),
-      ),
-    );
-  return WRITER_PURPOSES.find((purpose) => purpose === row?.purpose);
-}
 
 /**
  * Quotes a decision, opening start or retry. It checks current play authority and nothing
@@ -457,15 +461,8 @@ export async function quoteCommand(
       }
       throw error;
     }
-    let phase: WriterPurpose | undefined;
-    if (command.purpose === 'decision') {
-      phase = 'continuation';
-    } else if (command.purpose === 'opening-start') {
-      phase = 'opening';
-    } else {
-      phase = await retryPhase(tx, storyId, command.tuple.expectedAttemptId);
-    }
-    if (!phase) {
+    const priced = await commandPhase(tx, storyId, command);
+    if (!priced) {
       return { status: 'refused', code: 'retry_not_eligible' };
     }
     const storyMode = await readStoryExecutionMode(tx, storyId);
@@ -482,7 +479,7 @@ export async function quoteCommand(
         commandKey: command.commandKey,
         purpose: command.purpose,
         selectionDigest: commandSelectionDigest(storyId, command),
-        ...currentTerms(commandPolicy, [phase]),
+        ...currentTerms(commandPolicy, [priced.phase]),
         expiresAt: await expiryFrom(tx, ttl),
       }),
       commandKey: command.commandKey,

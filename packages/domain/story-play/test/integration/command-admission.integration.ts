@@ -10,8 +10,10 @@ import {
   type FinanceLock,
 } from '@offscreen/usage/composition';
 import type { Tx } from '@offscreen/db';
-import { admitDecision } from '../../src/commands/decision.js';
-import type { CommandDeps } from '../../src/commands/run-command.js';
+import {
+  admitDecision,
+  type CommandDeps,
+} from '../../src/commands/run-command.js';
 import { openAttemptOperation } from '../../src/commands/funding.js';
 import { admitOpeningInTransaction } from '../../src/commands/continue-opening.js';
 import {

@@ -112,7 +112,18 @@ function fakeDb(over: Partial<World> = {}) {
           },
         ];
       case 'story_play_attempt':
-        return world.attemptPurpose ? [{ purpose: world.attemptPurpose }] : [];
+        // The shared retry-target projection; a missing or foreign attempt has no row.
+        return world.attemptPurpose
+          ? [
+              {
+                admissionId: ID,
+                purpose: world.attemptPurpose,
+                compositionDigest: null,
+                configurationRevision: 1,
+                usageOperationId: null,
+              },
+            ]
+          : [];
       case 'story_play_admission':
         return [{ executionMode: 'scripted' }];
       default:

@@ -7,15 +7,17 @@ import {
   persistAdmission,
   type NewAdmission,
 } from '../../src/commands/records.js';
-import { admitDecision } from '../../src/commands/decision.js';
-import type { CommandDeps } from '../../src/commands/run-command.js';
+import {
+  admitDecision,
+  admitOpeningStart,
+  admitRetry,
+  type CommandDeps,
+} from '../../src/commands/run-command.js';
 import {
   checkDecision,
   checkOpeningStart,
 } from '../../src/commands/eligibility.js';
 import { launchStory, type LaunchDeps } from '../../src/commands/launch.js';
-import { admitOpeningStart } from '../../src/commands/start-opening.js';
-import { admitRetry } from '../../src/commands/retry.js';
 import { createFence } from '../../src/writing/attempts/fence.js';
 
 /** The values `persistAdmission` inserts for one admission, without its generated id. */
