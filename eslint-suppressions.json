@@ -362,35 +362,6 @@
       "count": 4
     }
   },
-  "packages/domain/admin/src/access.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/domain/admin/src/accounts.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/domain/admin/src/local-profile.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/domain/admin/src/operations.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "packages/domain/content-packages/src/shared/source-files.ts": {
     "complexity": {
       "count": 1

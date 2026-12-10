@@ -1752,12 +1752,41 @@ test(
   },
 );
 
+/** Stands in for the built database, AuthN and Admin packages; records each connection. */
+function fakePackages({
+  difference = { unexpected: [], missing: [] },
+  problems = [],
+} = {}) {
+  const opened = [];
+  return {
+    opened,
+    db: {
+      readDatabaseConfig: (env) => env,
+      createDatabase: (config) => {
+        const connection = { url: config.DATABASE_URL, closed: false };
+        opened.push(connection);
+        return {
+          db: {},
+          close: async () => void (connection.closed = true),
+        };
+      },
+    },
+    authn: {},
+    admin: {
+      expectedAllowanceRights: () => [],
+      checkAllowanceDatabaseRole: async () => difference,
+      checkRuntimeDatabaseRole: async () => problems,
+    },
+  };
+}
+
 test('role creation sends the password only on stdin and enables login last', async () => {
   const dir = adminCheckout();
   const runs = [];
   const password = 'p'.repeat(43);
   await localDatabase(dir, {
     psql: (args, input) => runs.push({ args, input }),
+    packages: fakePackages(),
   }).createAdminRole(password);
 
   assert.equal(runs.length, 3);
@@ -1781,16 +1810,39 @@ test('role creation sends the password only on stdin and enables login last', as
   assert.ok(!JSON.stringify(runs.map((run) => run.args)).includes(password));
 });
 
-test('setup refuses an admin login with anything missing or extra', async () => {
+test('a grant file the login check cannot read creates nothing', async () => {
   const dir = adminCheckout();
-  const check = (difference) =>
+  const runs = [];
+  const refusing = fakePackages();
+  refusing.admin.expectedAllowanceRights = () => {
+    throw new Error(
+      'admin-allowance-grants.sql has a statement that cannot be checked',
+    );
+  };
+  await assert.rejects(
     localDatabase(dir, {
-      connect: async () => ({
-        query: async () => ({ rows: [] }),
-        end: async () => {},
-      }),
-      compareRights: async () => difference,
-    }).checkAdminLogin(adminDatabaseUrl(dir, 'p'.repeat(43)));
+      psql: (args) => runs.push(args),
+      packages: refusing,
+    }).createAdminRole('p'.repeat(43)),
+    /cannot be checked/,
+  );
+  assert.deepEqual(runs, []);
+});
+
+test('setup refuses an admin login with anything missing or extra, and closes it', async () => {
+  const dir = adminCheckout();
+  const check = async (difference) => {
+    const packages = fakePackages({ difference });
+    try {
+      return await localDatabase(dir, { packages }).checkAdminLogin(
+        adminDatabaseUrl(dir, 'p'.repeat(43)),
+      );
+    } finally {
+      assert.deepEqual(packages.opened, [
+        { url: adminDatabaseUrl(dir, 'p'.repeat(43)), closed: true },
+      ]);
+    }
+  };
   await check({ unexpected: [], missing: [] });
   await assert.rejects(
     check({ unexpected: ['role membership'], missing: [] }),
@@ -1802,17 +1854,31 @@ test('setup refuses an admin login with anything missing or extra', async () => 
   );
 });
 
-test('setup stops on any problem with the ordinary API login', async () => {
+test('setup stops on any problem with the ordinary API login, and closes it', async () => {
   const dir = adminCheckout();
-  const check = (problems) =>
-    localDatabase(dir, {
-      findRuntimeProblems: async () => problems,
-    }).checkMigrated();
+  const check = async (problems) => {
+    const packages = fakePackages({ problems });
+    try {
+      return await localDatabase(dir, { packages }).checkMigrated();
+    } finally {
+      assert.deepEqual(packages.opened, [
+        { url: readRole(dir, 'api').DATABASE_URL, closed: true },
+      ]);
+    }
+  };
   await check([]);
   await assert.rejects(
     check(['public.usage_admin_action can be written']),
     /not as expected: public\.usage_admin_action can be written/,
   );
+  const failing = fakePackages();
+  failing.admin.checkRuntimeDatabaseRole = async () => {
+    throw Object.assign(new Error('secret SQL'), { code: '57014' });
+  };
+  await assert.rejects(
+    localDatabase(dir, { packages: failing }).checkMigrated(),
+  );
+  assert.equal(failing.opened[0].closed, true);
 });
 
 test('setup never prints database errors, only their code', () => {

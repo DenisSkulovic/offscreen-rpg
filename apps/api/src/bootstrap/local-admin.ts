@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
-  compareAllowanceRights,
+  checkAllowanceDatabaseRole,
+  checkRuntimeDatabaseRole,
   createAccountAdministration,
   createAdminOperations,
   errorCode,
-  findRuntimeLoginProblems,
   readLocalAdminProfile,
 } from '@offscreen/admin';
 import {
@@ -99,9 +99,8 @@ export async function openLocalAdmin(
 
   const checkFailed = (error: unknown) =>
     refuse(`could not check a database login (${errorCode(error)})`);
-  const runtimeProblems = await findRuntimeLoginProblems(
-    async (text) => (await runtimeDb.execute(text)).rows,
-  ).catch(checkFailed);
+  const runtimeProblems =
+    await checkRuntimeDatabaseRole(runtimeDb).catch(checkFailed);
   if (runtimeProblems.length > 0) {
     refuse(
       `the API database login is not as expected: [${runtimeProblems.join('; ')}]`,
@@ -121,8 +120,8 @@ export async function openLocalAdmin(
     },
   );
   try {
-    const { unexpected, missing } = await compareAllowanceRights(
-      async (text) => (await pool.db.execute(text)).rows,
+    const { unexpected, missing } = await checkAllowanceDatabaseRole(
+      pool.db,
       readFileSync(
         join(root, 'infra/development/admin-allowance-grants.sql'),
         'utf8',

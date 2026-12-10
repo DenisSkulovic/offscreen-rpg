@@ -450,15 +450,36 @@ test('setup, renew, disable and set up again through the launcher', () => {
 });
 
 test('an allowance login with an extra grant is refused', () => {
-  asSuperuser('grant delete on usage_account to game_admin_allowance');
-  try {
-    assert.throws(() => dev('admin', 'setup', EMAIL), /usage_account DELETE/);
-  } finally {
-    asSuperuser('revoke delete on usage_account from game_admin_allowance');
+  for (const [grant, revoke, problem] of [
+    [
+      'grant delete on usage_account to game_admin_allowance',
+      'revoke delete on usage_account from game_admin_allowance',
+      /usage_account DELETE/,
+    ],
+    [
+      'grant select (id) on usage_account to game_admin_allowance with grant option',
+      'revoke grant option for select (id) on usage_account from game_admin_allowance',
+      /usage_account\.id SELECT WITH GRANT OPTION/,
+    ],
+    [
+      'grant set on parameter work_mem to game_admin_allowance',
+      'revoke set on parameter work_mem from game_admin_allowance',
+      /parameter privilege/,
+    ],
+  ]) {
+    asSuperuser(grant);
+    try {
+      assert.throws(() => dev('admin', 'setup', EMAIL), problem);
+    } finally {
+      asSuperuser(revoke);
+    }
   }
 });
 
 test('an ordinary login with more than it should have stops the Admin API', async () => {
+  const owner = asSuperuser(
+    `select relowner::regrole from pg_class where oid = 'usage_admin_action'::regclass`,
+  ).trim();
   for (const [grant, revoke, problem] of [
     [
       'grant select on admin.access_audit to game_runtime',
@@ -474,6 +495,26 @@ test('an ordinary login with more than it should have stops the Admin API', asyn
       'grant game_migrate to game_runtime with inherit false',
       'revoke game_migrate from game_runtime',
       /member of another role/,
+    ],
+    [
+      'grant trigger on usage_policy_revision to game_runtime',
+      'revoke trigger on usage_policy_revision from game_runtime',
+      /usage_policy_revision can be written/,
+    ],
+    [
+      'grant insert on admin.access_audit to game_runtime with grant option',
+      'revoke grant option for insert on admin.access_audit from game_runtime',
+      /audit insert right can be passed on/,
+    ],
+    [
+      'alter table usage_admin_action owner to game_runtime',
+      `alter table usage_admin_action owner to ${owner}`,
+      /usage_admin_action is owned by the login/,
+    ],
+    [
+      'create function public.e2e_definer() returns int language sql security definer as $$select 1$$',
+      'drop function public.e2e_definer()',
+      /security definer function e2e_definer\(\) can be run/,
     ],
   ]) {
     asSuperuser(grant);
