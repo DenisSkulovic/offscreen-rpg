@@ -132,7 +132,7 @@ The real collector is driven through `_maybe_fast_tick()` with an injected monot
 
 **Other checks:**
 
-- `pnpm check:structure`: PASS (base `3a5b85654`; `origin/main` `dfad7142a` has no monitoring or governing-doc change since then).
+- `pnpm check:structure`: PASS against `origin/main` `dfad7142a`, merged into the branch at `12f9ed9d3`; main had no monitoring or governing-doc change since the `3a5b85654` base. The 11 suites were rerun after the merge: PASS.
 - **Not run:** no live collector, Netdata, installation or real `/proc/meminfo` cadence measurement. Cadence remains best effort: synchronous slow workers can still delay visits, and the missed slots are disclosed.
 
 ## Reconciliation
