@@ -34,6 +34,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [technical-documentation](rules/technical-documentation.md) | Technical document types, layers, boundaries and the compliance audit |
 | [architecture-documentation](rules/architecture-documentation.md) | Architecture description: authority, views, conventions and the compliance audit |
 | [operations-documentation](rules/operations-documentation.md) | Runbooks and guides: types, structure, content standards and the compliance audit |
+| [decision-records](rules/decision-records.md) | Decision records (ADRs): when required, format, lifecycle and the compliance audit |
 | [session-minutes](rules/session-minutes.md)                | Continuity of owner intent and decisions across sessions                          |
 | [domain-design](rules/domain-design.md)                    | Shared domain invariants and the benchmark corpus                                 |
 | [storyteller](rules/storyteller.md)                        | Tuning the in-game Storyteller                                                    |
