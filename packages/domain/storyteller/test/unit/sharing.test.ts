@@ -7,7 +7,7 @@ import {
   canReadHistory,
   decideSelection,
   type ProfileAccess,
-} from '../../src/sharing.js';
+} from '../../src/profiles/sharing.js';
 
 const custom = (patch: Partial<ProfileAccess>): ProfileAccess => ({
   kind: 'custom',

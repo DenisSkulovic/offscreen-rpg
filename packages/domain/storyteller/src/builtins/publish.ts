@@ -1,14 +1,12 @@
 import { createHash } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
-import { storytellerBuiltinRelease, storytellerProfile } from '../db/tables.js';
 import {
-  appendRevision,
-  headRevision,
-  lockRoot,
-  matchesHead,
-  skillSetRefusal,
-} from '../profiles/queries.js';
+  storytellerBuiltinRelease,
+  storytellerProfile,
+} from '../db/tables/index.js';
+import { appendRevision, headRevision, lockRoot } from '../db/queries.js';
+import { matchesHead, skillSetRefusal } from '../profiles/content.js';
 import {
   normalizeContent,
   profileBodySchema,
@@ -16,7 +14,7 @@ import {
   type ProfileContent,
 } from '../profiles/schemas.js';
 import { persistPreparedSkill } from '../skills/persist.js';
-import type { PreparedSkill, SkillRefusal } from '../skills/publish.js';
+import type { PreparedSkill, SkillRefusal } from '../skills/prepare.js';
 import { builtinReleaseDigest, builtinRootId } from './digest.js';
 import { builtinManifestSchema, type BuiltinManifest } from './manifest.js';
 import {

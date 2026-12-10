@@ -85,13 +85,13 @@ Each built-in `profile.json` carries typed `creativeDefaults`: the writer-facing
 
 | Source | Fact | Consequence |
 | --- | --- | --- |
-| `src/db/tables.ts` | `storyteller_profile_builtin_key_key` unique on nullable key; CHECK present iff built-in; exact revisions, association PK, native skill digest and `(name, version)` unique | no duplicate index; native proof remains |
-| `src/profiles/queries.ts` | `lockRoot`, `headRevision`, `exactRevision`, `insertRevision` write revision and skill rows in one tx; receipts are actor/action/key scoped | reuse; a platform release has a different identity from a user mutation |
+| `src/db/tables/` | `storyteller_profile_builtin_key_key` unique on nullable key; CHECK present iff built-in; exact revisions, association PK, native skill digest and `(name, version)` unique | no duplicate index; native proof remains |
+| `src/db/queries.ts` | `lockRoot`, `headRevision`, `exactRevision`, `insertRevision` write revision and skill rows in one tx; receipts are actor/action/key scoped | reuse; a platform release has a different identity from a user mutation |
 | `src/profiles/schemas.ts`, `src/canonical.ts` | 8 KiB body, UTF-16 metadata bounds, at most 8 distinct skills, `uuidV5`, `PROFILE_ROOT_NAMESPACE`, `canonicalJson/Digest`; presentation is a string map | reuse digest and UUID code |
-| `src/profiles/create-profile.ts`, `src/sharing.ts` | `createRoot` creates CUSTOM plus human OWNER; `canEdit`/`canManage` custom only | never call ordinary create/save/archive with a fake owner; the publisher is a distinct operator command in the same owner |
-| `src/skills/publish.ts`, `src/skills/persist.ts`, `src/skills/blob-store.ts` | `prepareSkill` (`publish.ts`) collects the Mastra tree once; `publishSkill` (`persist.ts`) owns its tx, per-name advisory lock and digest replay; the blob store keeps the first copy on conflict | no parallel skill publisher; no nested tx |
+| `src/profiles/create-profile.ts`, `src/profiles/sharing.ts` | `createRoot` creates CUSTOM plus human OWNER; `canEdit`/`canManage` custom only | never call ordinary create/save/archive with a fake owner; the publisher is a distinct operator command in the same owner |
+| `src/skills/prepare.ts`, `src/skills/persist.ts`, `src/skills/blob-store.ts` | `prepareSkill` (`prepare.ts`) collects the Mastra tree once; `publishSkill` (`persist.ts`) owns its tx, per-name advisory lock and digest replay; the blob store keeps the first copy on conflict | no parallel skill publisher; no nested tx |
 | `src/skills/skill-source.ts` | exact ids to native composite; rejects missing or same-name mounts | bundles need unique mount names |
-| `src/profile-use.ts` | `requireSelectableProfileInTransaction` share-locks the root; built-in or OWNER active; exact revision pair; `readProfileRevision` verifies digest and returns exact skill ids | selection and replay match; an explicit still-eligible older pin may be acquired |
+| `src/profiles/selection.ts` | `requireSelectableProfileInTransaction` share-locks the root; built-in or OWNER active; exact revision pair; `readProfileRevision` verifies digest and returns exact skill ids | selection and replay match; an explicit still-eligible older pin may be acquired |
 | `src/profiles/reads.ts`, `src/index.ts` | `listProfiles` lacks the head revision id; `getProfileRevision` is public-head only; no default or release resolver is exported | add the narrow selectable and default read of §3.1 step 5 |
 
 **Conflicting skill names:** Storyteller already refuses a profile whose skill set has conflicting mount names on create, save and restore (`skillSetRefusal`, `packages/domain/storyteller/src/profiles/mutation.ts`), so a built-in release relies on that existing refusal.

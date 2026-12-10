@@ -39,13 +39,14 @@ import {
   storytellerProfileRevision,
   storytellerProfileRevisionSkill,
   skillVersion,
-} from '../../src/db/tables.js';
+} from '../../src/db/tables/index.js';
 import { persistPreparedSkill } from '../../src/skills/persist.js';
-import { prepareSkill } from '../../src/skills/publish.js';
+import { prepareSkill } from '../../src/skills/prepare.js';
 import { canonicalDigest } from '../../src/canonical.js';
 import { loadBuiltinContent, release } from '../fixtures/builtin-content.js';
 import {
   loseCommitAcknowledgement,
+  recordStatements,
   rollBackAtCommit,
 } from '../fixtures/lost-commit-ack.js';
 import { provision, type StorytellerFixture } from '../fixtures/postgres.js';
@@ -1161,6 +1162,149 @@ test('history: complete pages by revision number, stable under an append, reauth
     }),
     { status: 'not-available' },
   );
+});
+
+async function skillVersionIdOf(name: string): Promise<string> {
+  const published = await publishSkill(
+    db,
+    memorySource({ [`${name}/SKILL.md`]: skillMd(name) }),
+    name,
+  );
+  assert.ok(published.status === 'published');
+  return published.skillVersionId;
+}
+
+/** Data statements `run` sends (transaction control excluded). */
+async function statementsOf<T>(run: () => Promise<T>) {
+  const recorder = recordStatements(db);
+  try {
+    return { result: await run(), count: () => recorder.statements.length };
+  } finally {
+    recorder.stop();
+  }
+}
+
+test('history skills: one link read per page groups exact sorted ids, empty for none; four statements at any page length', async () => {
+  const [a, b, c] = await Promise.all(
+    ['hist-alpha', 'hist-beta', 'hist-gamma'].map(skillVersionIdOf),
+  );
+  assert.ok(a && b && c);
+  const selections: string[][] = [[], [b], [c, a, b], [], [a, c]];
+  const p = await newProfile('u-hs', 'Revision 1.');
+  await share('u-hs', p.profileId, 'u-hs-reader', 'READER');
+  let head = p.revisionId;
+  for (const [i, ids] of selections.entries()) {
+    if (i === 0) {
+      continue;
+    }
+    head = revisionOf(
+      await saveProfile(db, {
+        actorId: 'u-hs',
+        profileId: p.profileId,
+        requestKey: key(),
+        expectedRevisionId: head,
+        content: content(`Revision ${i + 1}.`, ids),
+      }),
+    );
+  }
+  const expected = selections.map((ids) => [...ids].sort()).reverse();
+
+  const whole = await statementsOf(() =>
+    listProfileHistory(db, 'u-hs-reader', p.profileId),
+  );
+  assert.ok(whole.result.status === 'ok');
+  assert.deepEqual(
+    whole.result.items.map((item) => [item.revision, item.skillVersionIds]),
+    expected.map((ids, i) => [5 - i, ids]),
+  );
+  // Root lock, role, revision page, skill links.
+  assert.equal(whole.count(), 4);
+
+  // Smaller pages: the same grouping, the same statement count.
+  const paged: [number, string[]][] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await statementsOf(() =>
+      listProfileHistory(db, 'u-hs-reader', p.profileId, {
+        limit: 2,
+        ...(cursor === undefined ? {} : { cursor }),
+      }),
+    );
+    assert.ok(page.result.status === 'ok');
+    assert.equal(page.count(), 4);
+    paged.push(
+      ...page.result.items.map((item): [number, string[]] => [
+        item.revision,
+        item.skillVersionIds,
+      ]),
+    );
+    cursor = page.result.nextCursor;
+  } while (cursor !== undefined);
+  assert.deepEqual(
+    paged,
+    expected.map((ids, i) => [5 - i, ids]),
+  );
+
+  // Single reads agree with the history projection.
+  for (const item of whole.result.items) {
+    const one = await getProfileRevision(db, 'u-hs', p.profileId, item.id);
+    assert.deepEqual(one, { status: 'ok', value: item });
+  }
+
+  // An unauthorized reader is refused after the root lock and role, with no
+  // revision or skill read.
+  const stranger = await statementsOf(() =>
+    listProfileHistory(db, 'u-hs-stranger', p.profileId),
+  );
+  assert.deepEqual(stranger.result, { status: 'not-available' });
+  assert.equal(stranger.count(), 2);
+  const hidden = await statementsOf(() =>
+    getProfile(db, 'u-hs-stranger', p.profileId),
+  );
+  assert.deepEqual(hidden.result, { status: 'not-available' });
+  assert.equal(hidden.count(), 2);
+  const shown = await statementsOf(() =>
+    getProfile(db, 'u-hs-reader', p.profileId),
+  );
+  assert.ok(shown.result.status === 'ok');
+  assert.deepEqual(shown.result.value.head, whole.result.items[0]);
+  assert.equal(shown.count(), 4);
+});
+
+test('last owner: demotion and removal of an owner succeed while another owner exists', async () => {
+  const p = await newProfile('u-own-a');
+  await share('u-own-a', p.profileId, 'u-own-b', 'OWNER');
+  applied(
+    await setProfileMember(db, {
+      actorId: 'u-own-a',
+      profileId: p.profileId,
+      requestKey: key(),
+      targetUserId: 'u-own-b',
+      role: 'EDITOR',
+    }),
+  );
+  // u-own-a is the only owner again: its own demotion is refused.
+  const alone = await setProfileMember(db, {
+    actorId: 'u-own-a',
+    profileId: p.profileId,
+    requestKey: key(),
+    targetUserId: 'u-own-a',
+    role: 'READER',
+  });
+  assert.equal(alone.status, 'last-owner');
+  await share('u-own-a', p.profileId, 'u-own-b', 'OWNER');
+  applied(
+    await removeProfileMember(db, {
+      actorId: 'u-own-b',
+      profileId: p.profileId,
+      requestKey: key(),
+      targetUserId: 'u-own-a',
+    }),
+  );
+  const owners = await db.execute(
+    sql`select user_id from storyteller_profile_member where profile_id = ${p.profileId} and role = 'OWNER'`,
+  );
+  assert.deepEqual(owners.rows, [{ user_id: 'u-own-b' }]);
 });
 
 test('copy replay: needs current history access to the copy, not the receipt alone', async () => {

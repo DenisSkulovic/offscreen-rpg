@@ -1,18 +1,12 @@
 import type { Executor, Tx } from '@offscreen/db';
-import {
-  accessOf,
-  exactRevision,
-  lockRoot,
-  roleOf,
-  skillIdsOf,
-} from './profiles/queries.js';
-import type { WriterFacingSettingsV1 } from './settings/writer-facing.js';
-import { creativeDefaultsOf } from './profiles/queries.js';
-import { bodySha256 } from './profiles/schemas.js';
-import { profilePinSchema, type ProfilePin } from './schemas.js';
+import { exactRevision, lockRoot, roleOf, skillIdsOf } from '../db/queries.js';
+import { accessOf, decideSelection } from './sharing.js';
+import type { WriterFacingSettingsV1 } from '../settings/writer-facing.js';
+import { creativeDefaultsOf } from './content.js';
+import { bodySha256 } from './schemas.js';
+import { profilePinSchema, type ProfilePin } from '../schemas.js';
 
 export { profilePinSchema, type ProfilePin };
-import { decideSelection } from './sharing.js';
 
 export type SelectionResult =
   | { status: 'selectable'; pin: ProfilePin }

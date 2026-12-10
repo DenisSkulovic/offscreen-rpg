@@ -1,13 +1,12 @@
 import type { Db, Tx } from '@offscreen/db';
-import type { ProfileAccess } from '../sharing.js';
+import { accessOf, type ProfileAccess } from './sharing.js';
 import {
-  accessOf,
   findReceipt,
   insertReceipt,
   lockRoot,
   roleOf,
   type ProfileRoot,
-} from './queries.js';
+} from '../db/queries.js';
 import { inTransaction, Rollback, type MutationResult } from './results.js';
 import { requestKeySchema, uuidSchema } from './schemas.js';
 
