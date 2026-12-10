@@ -3,9 +3,15 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import subprocess
 import sys
+import tempfile
+import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 MONITORING_ROOT = Path(__file__).resolve().parents[1]
@@ -13,8 +19,11 @@ if str(MONITORING_ROOT) not in sys.path:
     sys.path.insert(0, str(MONITORING_ROOT))
 
 from records import InjectableClock, encode_record, new_collector_session  # noqa: E402
+import runtime  # noqa: E402
 from runtime import (  # noqa: E402
     ALLOWED_KUBE_CONTEXTS,
+    CommandCleanupError,
+    run_bounded_command,
     DockerAccessState,
     DockerSnapshotCollector,
     KubeProbeState,
@@ -470,6 +479,205 @@ class VerifyLocalRuntimeTest(unittest.TestCase):
             ALLOWED_KUBE_CONTEXTS,
             frozenset({"kind-offscreen-release"}),
         )
+
+
+def _python(code: str) -> list[str]:
+    return [sys.executable, "-c", code]
+
+
+def _terminated(pid: int, within_s: float = 3.0) -> bool:
+    """True once pid no longer exists or is a zombie awaiting its (non-test) parent."""
+    deadline = time.monotonic() + within_s
+    while time.monotonic() < deadline:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        try:
+            if Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] == "Z":
+                return True
+        except (OSError, IndexError):
+            return True
+        time.sleep(0.02)
+    return False
+
+
+class BoundedCommandTest(unittest.TestCase):
+    """run_bounded_command against real local Python children."""
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp(prefix="offscreen-bounded-command-"))
+        self.pid_file = self.tmp / "pids"
+
+    def tearDown(self) -> None:
+        runtime._unconfirmed_command = None
+
+    def _pids(self) -> list[int]:
+        return [int(line) for line in self.pid_file.read_text().split()]
+
+    def _record_pid(self) -> str:
+        return f"import os; open({str(self.pid_file)!r}, 'a').write(f'{{os.getpid()}}\\n')\n"
+
+    def test_normal_stdout_stderr_and_exit(self) -> None:
+        outcome = run_bounded_command(
+            _python("import sys; sys.stdout.write('out'); sys.stderr.write('err')"), timeout_s=10
+        )
+        self.assertTrue(outcome.ok)
+        self.assertEqual((outcome.status, outcome.stdout, outcome.stderr), (0, "out", "err"))
+
+    def test_nonzero_exit_keeps_complete_output_and_fails(self) -> None:
+        outcome = run_bounded_command(
+            _python("import sys; print('partial'); sys.stderr.write('denied'); sys.exit(3)"),
+            timeout_s=10,
+        )
+        self.assertFalse(outcome.ok)
+        self.assertEqual((outcome.status, outcome.stderr), (3, "denied"))
+        self.assertFalse(outcome.timed_out or outcome.output_truncated or outcome.missing)
+
+    def test_missing_executable(self) -> None:
+        outcome = run_bounded_command(["/nonexistent/offscreen-command"], timeout_s=5)
+        self.assertTrue(outcome.missing)
+        self.assertFalse(outcome.ok)
+
+    def test_stdin_delivered_to_exact_eof(self) -> None:
+        payload = bytes(range(256)) * 1200  # 300 KiB, larger than a pipe buffer
+        outcome = run_bounded_command(
+            _python(
+                "import sys, hashlib; d = sys.stdin.buffer.read(); "
+                "print(len(d), hashlib.sha256(d).hexdigest())"
+            ),
+            timeout_s=10,
+            stdin_bytes=payload,
+        )
+        self.assertTrue(outcome.ok, outcome)
+        expected = [str(len(payload)), hashlib.sha256(payload).hexdigest()]
+        self.assertEqual(outcome.stdout.split(), expected)
+
+    def test_child_writing_while_consuming_stdin_does_not_deadlock(self) -> None:
+        payload = b"0123456789abcdef" * 65536  # 1 MiB echoed back while still being written
+        code = (
+            "import sys\n"
+            "while chunk := sys.stdin.buffer.read1(4096):\n"
+            "    sys.stdout.buffer.write(chunk); sys.stdout.flush()\n"
+        )
+        started = time.monotonic()
+        outcome = run_bounded_command(_python(code), timeout_s=10, stdin_bytes=payload)
+        self.assertTrue(outcome.ok, outcome.stderr)
+        self.assertEqual(outcome.stdout.encode(), payload)
+        self.assertLess(time.monotonic() - started, 5)
+
+    def test_early_stdin_closure(self) -> None:
+        outcome = run_bounded_command(
+            _python("import os, sys; os.close(0); print('done')"),
+            timeout_s=10,
+            stdin_bytes=b"x" * (1024 * 1024),
+        )
+        self.assertTrue(outcome.ok, outcome)
+        self.assertEqual(outcome.stdout.strip(), "done")
+
+    def _flood(self, streams: str, *, budget: int = 1000) -> None:
+        code = self._record_pid() + (
+            "import sys\n"
+            f"targets = [s.buffer for s in ({streams},)]\n"
+            "while True:\n"
+            "    for t in targets: t.write(b'x' * 512); t.flush()\n"
+        )
+        started = time.monotonic()
+        outcome = run_bounded_command(_python(code), timeout_s=10, max_output_bytes=budget)
+        self.assertLess(time.monotonic() - started, 3, "overflow must end before the timeout")
+        self.assertTrue(outcome.output_truncated)
+        self.assertFalse(outcome.ok or outcome.timed_out)
+        self.assertEqual((outcome.stdout, outcome.stderr), ("", ""))
+        self.assertTrue(all(_terminated(pid) for pid in self._pids()))
+
+    def test_stdout_flood_overflows_and_is_killed(self) -> None:
+        self._flood("sys.stdout")
+
+    def test_stderr_flood_overflows_and_is_killed(self) -> None:
+        self._flood("sys.stderr")
+
+    def test_combined_streams_share_one_budget(self) -> None:
+        self._flood("sys.stdout, sys.stderr", budget=700)  # 512 + 512 > 700, each alone < 700
+
+    def test_exact_budget_is_complete_and_one_more_byte_overflows(self) -> None:
+        def run(total: int):
+            code = (
+                "import sys\n"
+                f"sys.stdout.write('o' * {total - 400}); sys.stdout.flush()\n"
+                "sys.stderr.write('e' * 400)\n"
+            )
+            return run_bounded_command(_python(code), timeout_s=10, max_output_bytes=1000)
+
+        exact = run(1000)
+        self.assertTrue(exact.ok, exact)
+        self.assertEqual((len(exact.stdout), len(exact.stderr)), (600, 400))
+        over = run(1001)
+        self.assertFalse(over.ok)
+        self.assertTrue(over.output_truncated)
+
+    def test_hung_child_ignoring_sigterm_times_out_and_is_killed(self) -> None:
+        code = self._record_pid() + (
+            "import signal, time\n"
+            "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+            "time.sleep(60)\n"
+        )
+        started = time.monotonic()
+        outcome = run_bounded_command(_python(code), timeout_s=0.5)
+        self.assertLess(time.monotonic() - started, 2.5)
+        self.assertTrue(outcome.timed_out)
+        self.assertFalse(outcome.ok)
+        self.assertTrue(_terminated(self._pids()[0]))
+
+    def test_descendant_holding_inherited_pipes_is_killed_with_the_group(self) -> None:
+        grandchild = self._record_pid() + "import time; time.sleep(60)\n"
+        code = self._record_pid() + (
+            "import subprocess, sys\n"
+            f"subprocess.Popen([sys.executable, '-c', {grandchild!r}])\n"
+            "import time; time.sleep(0.2)\n"
+            "print('leader exits; the grandchild keeps stdout open')\n"
+        )
+        started = time.monotonic()
+        outcome = run_bounded_command(_python(code), timeout_s=1.0)
+        self.assertLess(time.monotonic() - started, 3)
+        self.assertTrue(outcome.timed_out)
+        self.assertEqual(outcome.stdout, "")
+        pids = self._pids()
+        self.assertEqual(len(pids), 2)
+        self.assertTrue(all(_terminated(pid) for pid in pids))
+
+    def test_timeout_while_both_streams_are_active(self) -> None:
+        code = (
+            "import sys, time\n"
+            "while True:\n"
+            "    sys.stdout.write('o\\n'); sys.stdout.flush()\n"
+            "    sys.stderr.write('e\\n'); sys.stderr.flush()\n"
+            "    time.sleep(0.01)\n"
+        )
+        outcome = run_bounded_command(_python(code), timeout_s=0.5)
+        self.assertTrue(outcome.timed_out)
+        self.assertFalse(outcome.ok or outcome.output_truncated)
+        self.assertEqual((outcome.stdout, outcome.stderr), ("", ""))
+
+    def test_unconfirmed_termination_refuses_further_commands(self) -> None:
+        with unittest.mock.patch.object(
+            subprocess.Popen, "wait", side_effect=subprocess.TimeoutExpired("cmd", 1.0)
+        ):
+            with self.assertRaises(CommandCleanupError):
+                run_bounded_command(_python("import time; time.sleep(60)"), timeout_s=0.2)
+        unconfirmed = runtime._unconfirmed_command
+        self.assertIsNotNone(unconfirmed)
+        with unittest.mock.patch.object(subprocess.Popen, "poll", return_value=None):
+            with self.assertRaises(CommandCleanupError):
+                run_bounded_command(_python("print('never started')"), timeout_s=5)
+        unconfirmed.wait(timeout=5)  # SIGKILL was sent; the real child is reapable
+        admitted = run_bounded_command(_python("print('admitted')"), timeout_s=5)
+        self.assertEqual(admitted.stdout.strip(), "admitted")
+        self.assertIsNone(runtime._unconfirmed_command)
+
+    def test_incomplete_outcome_cannot_be_ok(self) -> None:
+        for flag in ("timed_out", "missing", "output_truncated"):
+            with self.assertRaises(ValueError):
+                CommandOutcome(ok=True, status=0, stdout="", stderr="", **{flag: True})
 
 
 if __name__ == "__main__":

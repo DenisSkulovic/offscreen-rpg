@@ -23,6 +23,7 @@ from runtime import (  # noqa: E402
     DOCKER_PS_FORMAT,
     RELEASE_API_PORT,
     RELEASE_KUBE_CONTEXT,
+    CommandCleanupError,
     CommandOutcome,
 )
 from storage import PRIVATE_DIR_MODE, read_all_complete_records  # noqa: E402
@@ -102,6 +103,17 @@ class MissingCommandRunner(RecordingRunner):
     def __call__(self, command: str, args: list[str], *, timeout_s: float = 2.5) -> CommandOutcome:
         self.calls.append((command, list(args), timeout_s))
         return CommandOutcome(ok=False, status=None, stdout="", stderr="", missing=True)
+
+
+class UnconfirmedCleanupRunner(RecordingRunner):
+    """Every command is refused: an earlier command could not be confirmed terminated."""
+
+    def __init__(self) -> None:
+        super().__init__({})
+
+    def __call__(self, command: str, args: list[str], *, timeout_s: float = 2.5) -> CommandOutcome:
+        self.calls.append((command, list(args), timeout_s))
+        raise CommandCleanupError("previous runtime command not confirmed terminated")
 
 
 class CgroupProbeRunner:
@@ -607,6 +619,22 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         ]
         self.assertTrue(docker_coverage)
         self.assertEqual({c["dockerAccessState"] for c in docker_coverage}, {"daemon_absent"})
+        self.assertGreater(len(_host_windows(self.state_root)), 2)
+
+    def test_unconfirmed_command_cleanup_is_disclosed_and_host_continues(self) -> None:
+        collector = self._run(runner=UnconfirmedCleanupRunner(), max_ticks=400)
+        self.assertFalse(collector._runtime.kube_probes_permitted)
+        self.assertEqual(self.cgroup_runner.calls, [])
+        gaps = [
+            record["coverage"]
+            for record in _records(self.state_root, "events")
+            if record.get("source") == "collector.worker"
+        ]
+        self.assertTrue(gaps)
+        self.assertEqual(
+            {(gap["worker"], gap["errorCode"]) for gap in gaps}, {("runtime-docker", "runtime")}
+        )
+        self.assertIn("runtime-docker:runtime", self._health()["workerGaps"])
         self.assertGreater(len(_host_windows(self.state_root)), 2)
 
     def test_low_memory_suspends_runtime_cgroup(self) -> None:

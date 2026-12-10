@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import selectors
+import signal
 import subprocess
+import time
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -21,7 +25,9 @@ ALLOWED_KUBE_CONTEXTS = frozenset({RELEASE_KUBE_CONTEXT})
 
 COMMAND_TIMEOUT_S = 2.5
 STATS_COMMAND_TIMEOUT_S = 2.0
-MAX_COMMAND_OUTPUT_BYTES = 4 * 1024 * 1024
+MAX_COMMAND_OUTPUT_BYTES = 4 * 1024 * 1024  # stdout and stderr together, per command
+OUTPUT_READ_CHUNK_BYTES = 64 * 1024
+REAP_AFTER_KILL_TIMEOUT_S = 1.0
 DOCKER_SNAPSHOT_INTERVAL_S = 5.0
 
 DOCKER_PS_FORMAT = "{{.ID}}\t{{.Names}}\t{{.State}}"
@@ -119,6 +125,10 @@ class CommandOutcome:
     missing: bool = False
     output_truncated: bool = False
 
+    def __post_init__(self) -> None:
+        if self.ok and (self.timed_out or self.missing or self.output_truncated):
+            raise ValueError("an incomplete command outcome cannot be ok")
+
 
 class CommandRunner(Protocol):
     def __call__(
@@ -130,55 +140,143 @@ class CommandRunner(Protocol):
     ) -> CommandOutcome: ...
 
 
+class CommandCleanupError(RuntimeError):
+    """A killed command could not be reaped; no further command starts until it is."""
+
+
+# The one local command whose termination was not confirmed, if any.
+_unconfirmed_command: Optional[subprocess.Popen[bytes]] = None
+
+
+def run_bounded_command(
+    argv: list[str],
+    *,
+    timeout_s: float,
+    stdin_bytes: Optional[bytes] = None,
+    max_output_bytes: int = MAX_COMMAND_OUTPUT_BYTES,
+) -> CommandOutcome:
+    """Run argv without a shell under one deadline and one combined output budget.
+
+    The command runs in its own process session. Whenever it ends, its whole local process
+    group is killed before the command is reaped, so no local descendant in that group outlives
+    the call. Incomplete output (timeout or overflow) is discarded, never returned.
+    """
+    global _unconfirmed_command
+    if _unconfirmed_command is not None:
+        if _unconfirmed_command.poll() is None:
+            raise CommandCleanupError("previous runtime command not confirmed terminated")
+        _unconfirmed_command = None
+
+    deadline = time.monotonic() + timeout_s
+    try:
+        proc = subprocess.Popen(
+            argv,
+            stdin=subprocess.DEVNULL if stdin_bytes is None else subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            start_new_session=True,
+        )
+    except FileNotFoundError:
+        return CommandOutcome(ok=False, status=None, stdout="", stderr="", missing=True)
+
+    output: dict[int, list[bytes]] = {proc.stdout.fileno(): [], proc.stderr.fileno(): []}
+    retained = 0
+    timed_out = overflow = False
+    pidfd = os.pidfd_open(proc.pid)
+    try:
+        with selectors.DefaultSelector() as selector:
+            for fd in output:
+                os.set_blocking(fd, False)
+                selector.register(fd, selectors.EVENT_READ)
+            # Readable once the command exits. It stays unreaped until _end_command,
+            # so its process group id cannot be reused by another process meanwhile.
+            selector.register(pidfd, selectors.EVENT_READ)
+            pending = memoryview(stdin_bytes or b"")
+            stdin_fd = proc.stdin.fileno() if proc.stdin is not None else None
+            if stdin_fd is not None:
+                if pending:
+                    os.set_blocking(stdin_fd, False)
+                    selector.register(stdin_fd, selectors.EVENT_WRITE)
+                else:
+                    proc.stdin.close()
+            while len(selector.get_map()) > 0:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    timed_out = True
+                    break
+                for key, _ in selector.select(remaining):
+                    fd = key.fd
+                    if fd == pidfd:
+                        selector.unregister(fd)
+                    elif fd == stdin_fd:
+                        try:
+                            pending = pending[os.write(fd, pending):]
+                        except BlockingIOError:
+                            continue
+                        except BrokenPipeError:  # the command closed its input early
+                            pending = pending[len(pending):]
+                        if not pending:
+                            selector.unregister(fd)
+                            proc.stdin.close()
+                    else:
+                        # One byte past the budget is enough to detect overflow.
+                        budget = max_output_bytes - retained + 1
+                        chunk = os.read(fd, min(OUTPUT_READ_CHUNK_BYTES, budget))
+                        if not chunk:
+                            selector.unregister(fd)
+                            continue
+                        retained += len(chunk)
+                        if retained > max_output_bytes:
+                            overflow = True
+                            break
+                        output[fd].append(chunk)
+                if overflow:
+                    break
+    finally:
+        os.close(pidfd)
+        _end_command(proc)
+
+    if timed_out or overflow:
+        return CommandOutcome(
+            ok=False,
+            status=None,
+            stdout="",
+            stderr="",
+            timed_out=timed_out,
+            output_truncated=overflow,
+        )
+    stdout, stderr = (
+        b"".join(chunks).decode("utf-8", errors="replace") for chunks in output.values()
+    )
+    return CommandOutcome(
+        ok=proc.returncode == 0, status=proc.returncode, stdout=stdout, stderr=stderr
+    )
+
+
+def _end_command(proc: subprocess.Popen[bytes]) -> None:
+    """Kill the command's process group, close its pipes and reap it, or block later commands."""
+    global _unconfirmed_command
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    for pipe in (proc.stdin, proc.stdout, proc.stderr):
+        if pipe is not None:
+            pipe.close()
+    try:
+        proc.wait(timeout=REAP_AFTER_KILL_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        _unconfirmed_command = proc
+        raise CommandCleanupError("runtime command not reaped after SIGKILL") from None
+
+
 def default_command_runner(
     command: str,
     args: list[str],
     *,
     timeout_s: float = COMMAND_TIMEOUT_S,
 ) -> CommandOutcome:
-    try:
-        completed = subprocess.run(
-            [command, *args],
-            capture_output=True,
-            text=True,
-            timeout=timeout_s,
-            check=False,
-        )
-    except subprocess.TimeoutExpired as exc:
-        stdout_text = (exc.stdout or b"").decode("utf-8", errors="replace")
-        stderr_text = (exc.stderr or b"").decode("utf-8", errors="replace")
-        return CommandOutcome(
-            ok=False,
-            status=None,
-            stdout=stdout_text,
-            stderr=stderr_text,
-            timed_out=True,
-        )
-    except FileNotFoundError:
-        return CommandOutcome(
-            ok=False,
-            status=None,
-            stdout="",
-            stderr="",
-            missing=True,
-        )
-
-    stdout = completed.stdout or ""
-    stderr = completed.stderr or ""
-    truncated = False
-    if len(stdout.encode("utf-8")) > MAX_COMMAND_OUTPUT_BYTES:
-        stdout = stdout.encode("utf-8")[:MAX_COMMAND_OUTPUT_BYTES].decode(
-            "utf-8", errors="replace"
-        )
-        truncated = True
-    ok = completed.returncode == 0 and not truncated
-    return CommandOutcome(
-        ok=ok,
-        status=completed.returncode,
-        stdout=stdout,
-        stderr=stderr,
-        output_truncated=truncated,
-    )
+    return run_bounded_command([command, *args], timeout_s=timeout_s)
 
 
 def parse_byte_quantity(text: str) -> Optional[int]:
