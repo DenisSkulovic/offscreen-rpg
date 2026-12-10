@@ -48,7 +48,7 @@ The same human may be a participant, the payer for a story, an operator and the 
 ## Context of use
 
 - **Where:** a web browser on a desktop or laptop computer. Phones and tablets are a later context, not part of the first iteration.
-- **Language:** **Needs clarification:** which languages a story and the interface support.
+- **Language:** the interface is in English; a story may be written in any language ([configuration](../story/configuration.md#the-storys-direction)).
 - **Connection:** an ordinary home or mobile connection that can drop during a long wait.
 - **Rhythm:** short and long sessions, with gaps of days or weeks. Nothing happens to a story while its participants are away ([vision](vision.md#what-storyhand-is-not)).
 

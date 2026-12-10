@@ -20,6 +20,7 @@ A participant shapes a story mainly by saying, in their own words, what kind of 
 
 - A story keeps its participants' wishes about the experience as its **direction**: the Story Prompt or the prepared experience's guidance and any customization chosen at the start. The Storyteller writes the story from its direction.
 - The direction can say anything a participant wants about the experience: the kind of story, the narrative form and viewpoints, the stances its options may use ([participation](participation.md)), the tone, how much the Storyteller should drive events. None of these needs a dedicated setting.
+- A story is written in the language of its Story Prompt, or of its prepared experience, unless its direction asks for another.
 - Besides its direction, a story's configuration has a few explicit choices: whether a rules family is enabled, and which Storyteller profile writes it. These choices are independent; selecting one never forces another ([vision](../foundations/vision.md#choices-are-independent)).
 
 ### Prepared experiences
