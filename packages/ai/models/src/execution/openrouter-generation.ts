@@ -1,91 +1,53 @@
-// Authenticated OpenRouter generation metadata lookup (read-only GET; bounded retries).
-
+// The supplier's record of one OpenRouter generation (CONTRACT, Supplier evidence): a read-only GET, read again on a
+// transient miss within its bounds, and qualified only when it matches the expected generation, model and provider.
+// The cost is kept as the exact text the supplier wrote, never through a floating-point number.
 import { validateUsdDecimalLexeme } from './usd-decimal.js';
 
-export const OPENROUTER_GENERATION_ENDPOINT =
-  'https://openrouter.ai/api/v1/generation' as const;
+/** Bounds of one read sequence (MOD-31). */
+const RECORD_BYTES = 64 * 1024;
+const REQUEST_MS = 5_000;
+const SEQUENCE_MS = 15_000;
+const BACKOFF_MS = [250, 500, 1_000, 2_000, 4_000] as const;
 
-const MAX_RESPONSE_BYTES = 64 * 1024;
-const LOOKUP_TIMEOUT_MS = 5_000;
-const MAX_LOOKUP_SEQUENCE_MS = 15_000;
-const RETRY_BACKOFF_MS = [250, 500, 1000, 2000, 4000] as const;
+/** Legacy endpoint, for `lookupOpenRouterGeneration` only; `invoke` reads through its transport. */
+const OPENROUTER_GENERATION_ENDPOINT =
+  'https://openrouter.ai/api/v1/generation';
 
-/**
- * OpenRouter route `providerId` slugs versus generation metadata `provider_name` values
- * verified on this account (no fuzzy or alias matching).
- */
-const VERIFIED_OPENROUTER_PROVIDER_NAMES: Readonly<Record<string, string>> = {
+/** Route provider slugs whose record names differ, verified on this account; no fuzzy or alias matching. */
+const VERIFIED_PROVIDER_NAMES: Readonly<Record<string, string>> = {
   openai: 'OpenAI',
 };
 
-/** Terminal supplier completion reasons accepted for operational finality (non-exhaustive, explicit). */
-export const RECOGNIZED_OPENROUTER_TERMINAL_FINISH_REASONS = [
+const TERMINAL_FINISH_REASONS = [
   'stop',
   'length',
   'tool_calls',
   'content_filter',
   'function_call',
 ] as const;
-export type RecognizedOpenRouterTerminalFinishReason =
-  (typeof RECOGNIZED_OPENROUTER_TERMINAL_FINISH_REASONS)[number];
+type TerminalFinishReason = (typeof TERMINAL_FINISH_REASONS)[number];
 
-const TERMINAL_FINISH_REASONS: ReadonlySet<string> = new Set(
-  RECOGNIZED_OPENROUTER_TERMINAL_FINISH_REASONS,
-);
-
-const AFFIRMATIVE_IDENTITY_MISMATCH = new Set([
-  'identity-mismatch',
-  'model-mismatch',
-  'provider-mismatch',
-]);
-
-const NON_RETRYABLE_LOOKUP = new Set([
-  'byok',
-  'invalid-total-cost',
-  'malformed-total-cost',
-  'cancelled',
-  'lookup-cancelled',
-  'malformed-json',
-  'malformed-envelope',
-  'response-size',
-]);
-
-const INCOMPLETE_METADATA_RETRYABLE = new Set([
-  'missing-total-cost',
-  'missing-data',
-  'missing-token-counts',
-  'nonterminal-finish-reason',
-  'missing-cancelled-flag',
+/** Reasons worth reading again (MOD-24): the record may not be complete yet, or the read itself failed. */
+const RETRYABLE = new Set([
+  'transport-error',
+  'timeout',
   'empty-body',
+  'missing-data',
+  'missing-total-cost',
+  'missing-token-counts',
+  'missing-cancelled-flag',
+  'nonterminal-finish-reason',
+  'http-404',
+  'http-408',
+  'http-429',
 ]);
-
-/** Whether supplier metadata names the provider selected on the pinned route. */
-export function openRouterMetadataProviderMatchesRoute(
-  selectedProviderId: string,
-  metadataProviderName: string,
-): boolean {
-  const verified = VERIFIED_OPENROUTER_PROVIDER_NAMES[selectedProviderId];
-  if (verified !== undefined) {
-    return metadataProviderName === verified;
-  }
-  return metadataProviderName === selectedProviderId;
-}
+const retryable = (reason: string): boolean =>
+  RETRYABLE.has(reason) || /^http-5\d\d$/.test(reason);
 
 export type OpenRouterGenerationLookupConfig = {
   readonly apiKey: string;
   /** Injectable for provider-free tests; production uses global `fetch`. */
   readonly fetch?: typeof fetch;
-};
-
-export type OpenRouterGenerationExpectation = {
-  readonly generationId: string;
-  readonly modelId: string;
-  readonly providerId: string;
-};
-
-export type NativeTokenCounts = {
-  readonly prompt: number;
-  readonly completion: number;
 };
 
 export type OpenRouterGenerationReceipt =
@@ -96,8 +58,8 @@ export type OpenRouterGenerationReceipt =
       readonly providerName: string;
       readonly totalCostLexeme: string;
       readonly cancelled: false;
-      readonly finishReason: RecognizedOpenRouterTerminalFinishReason;
-      readonly tokens: NativeTokenCounts;
+      readonly finishReason: TerminalFinishReason;
+      readonly tokens: { readonly prompt: number; readonly completion: number };
       readonly operationalFinality: 'qualified';
       readonly diagnostic?: Readonly<Record<string, string>>;
     }
@@ -107,410 +69,269 @@ export type OpenRouterGenerationReceipt =
       readonly diagnostic?: Readonly<Record<string, string>>;
     };
 
-export type OpenRouterGenerationLookupInput =
-  OpenRouterGenerationExpectation & {
-    /** Absolute wall-clock deadline in milliseconds. */
-    readonly deadlineAtMs: number;
-    readonly signal?: AbortSignal;
-  };
+export type OpenRouterGenerationLookupInput = {
+  readonly generationId: string;
+  readonly modelId: string;
+  readonly providerId: string;
+  /** Absolute wall-clock deadline in milliseconds. */
+  readonly deadlineAtMs: number;
+  readonly signal?: AbortSignal;
+};
 
-function generationUrl(generationId: string): string {
-  const url = new URL(OPENROUTER_GENERATION_ENDPOINT);
-  url.searchParams.set('id', generationId);
-  return url.href;
-}
+/** Reads the record of one generation; undefined when there is no provider to ask. */
+export type GenerationRead = (
+  generationId: string,
+  signal: AbortSignal,
+) => Promise<Response> | undefined;
 
-function safeNonnegativeInt(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-    ? value
-    : undefined;
-}
+type Receipt = OpenRouterGenerationReceipt;
+type Row = Readonly<Record<string, unknown>>;
 
-/** Preserves the original JSON text of `total_cost` via the Node reviver context. */
-export function parseOpenRouterGenerationBody(text: string): unknown {
-  return JSON.parse(
-    text,
-    function jsonReviver(
-      this: unknown,
-      key: string,
-      value: unknown,
-      context?: { source?: unknown },
-    ) {
-      if (
-        key === 'total_cost' &&
-        context !== undefined &&
-        typeof context.source === 'string'
-      ) {
-        return { lexeme: context.source };
-      }
-      return value;
-    },
-  );
-}
-
-function extractTotalCostLexeme(
-  data: Record<string, unknown>,
-): string | 'missing' {
-  const wrapped = data.total_cost;
-  if (wrapped === undefined || wrapped === null) {
-    return 'missing';
-  }
-  if (
-    typeof wrapped === 'object' &&
-    wrapped !== null &&
-    'lexeme' in wrapped &&
-    typeof wrapped.lexeme === 'string'
-  ) {
-    return (wrapped as { lexeme: string }).lexeme;
-  }
-  return 'malformed';
-}
-
-function unresolved(
+const unresolved = (
   reason: string,
   diagnostic?: Readonly<Record<string, string>>,
-): OpenRouterGenerationReceipt {
-  return diagnostic === undefined
+): Receipt =>
+  diagnostic === undefined
     ? { kind: 'unresolved', reason }
     : { kind: 'unresolved', reason, diagnostic };
-}
 
-function isRetryableLookupFailure(reason: string): boolean {
-  if (
-    NON_RETRYABLE_LOOKUP.has(reason) ||
-    AFFIRMATIVE_IDENTITY_MISMATCH.has(reason)
-  ) {
-    return false;
-  }
-  if (reason === 'deadline-elapsed') {
-    return false;
-  }
-  if (
-    reason === 'transport-error' ||
-    reason === 'timeout' ||
-    reason === 'read-error'
-  ) {
-    return true;
-  }
-  if (INCOMPLETE_METADATA_RETRYABLE.has(reason)) {
-    return true;
-  }
-  if (reason.startsWith('http-')) {
-    const status = Number(reason.slice(5));
-    if (status === 401 || status === 403) {
-      return false;
-    }
-    if (status === 404 || status === 408 || status === 429) {
-      return true;
-    }
-    return status >= 500 && status < 600;
-  }
-  return false;
-}
-
-function withLookupTrace(
-  receipt: OpenRouterGenerationReceipt,
-  attemptCount: number,
-  startedAtMs: number,
-): OpenRouterGenerationReceipt {
-  const trace = {
-    lookupAttempts: String(attemptCount),
-    lookupElapsedMs: String(Math.max(0, Date.now() - startedAtMs)),
-  };
-  if (receipt.kind === 'ok') {
-    return {
-      ...receipt,
-      diagnostic: {
-        ...receipt.diagnostic,
-        ...trace,
-        boundedReason: 'qualified',
-      },
-    };
-  }
-  return {
-    ...receipt,
-    diagnostic: {
-      ...receipt.diagnostic,
-      ...trace,
-      boundedReason: receipt.reason,
-    },
-  };
-}
-
-async function delayBeforeRetry(
-  ms: number,
-  signal: AbortSignal | undefined,
-  sequenceDeadlineMs: number,
-): Promise<'ok' | 'aborted' | 'deadline'> {
-  if (ms <= 0) {
-    return 'ok';
-  }
-  if (Date.now() >= sequenceDeadlineMs) {
-    return 'deadline';
-  }
-  return new Promise((resolve) => {
-    const remaining = sequenceDeadlineMs - Date.now();
-    const waitMs = Math.min(ms, remaining);
-    if (waitMs <= 0) {
-      resolve('deadline');
-      return;
-    }
-    const timer = setTimeout(() => {
-      cleanup();
-      resolve(Date.now() >= sequenceDeadlineMs ? 'deadline' : 'ok');
-    }, waitMs);
-    const onAbort = () => {
-      cleanup();
-      resolve('aborted');
-    };
-    const cleanup = () => {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', onAbort);
-    };
-    if (signal?.aborted) {
-      cleanup();
-      resolve('aborted');
-      return;
-    }
-    signal?.addEventListener('abort', onAbort, { once: true });
-  });
-}
-
-/**
- * One strict metadata GET with the existing single-response validation. No generation POST.
- */
-async function lookupOpenRouterGenerationOnce(
+/** Legacy entry for Story Play's own lookup: the same read over the global `fetch`, until it calls `invoke`. */
+export function lookupOpenRouterGeneration(
   config: OpenRouterGenerationLookupConfig,
   input: OpenRouterGenerationLookupInput,
-): Promise<OpenRouterGenerationReceipt> {
+): Promise<Receipt> {
   const fetchImpl = config.fetch ?? fetch;
-  const remaining = input.deadlineAtMs - Date.now();
-  if (remaining <= 0) {
-    return unresolved('deadline-elapsed');
-  }
-  const timeoutMs = Math.min(LOOKUP_TIMEOUT_MS, remaining);
-  const timeout = AbortSignal.timeout(timeoutMs);
-  const signal =
-    input.signal === undefined
-      ? timeout
-      : AbortSignal.any([input.signal, timeout]);
-
-  let response: Response;
-  try {
-    response = await fetchImpl(generationUrl(input.generationId), {
+  return readGenerationRecord((generationId, signal) => {
+    const url = new URL(OPENROUTER_GENERATION_ENDPOINT);
+    url.searchParams.set('id', generationId);
+    return fetchImpl(url, {
       method: 'GET',
       headers: { authorization: `Bearer ${config.apiKey}` },
       redirect: 'error',
       signal,
     });
+  }, input);
+}
+
+/** Bounded read of the supplier's record, outside any finance transaction. Reads again on a transient miss only. */
+export async function readGenerationRecord(
+  read: GenerationRead,
+  input: OpenRouterGenerationLookupInput,
+): Promise<Receipt> {
+  const startedAt = Date.now();
+  const deadline = Math.min(input.deadlineAtMs, startedAt + SEQUENCE_MS);
+  let attempts = 0;
+  let last = unresolved('deadline-elapsed');
+  for (const backoff of [0, ...BACKOFF_MS]) {
+    const waited = await pause(backoff, deadline, input.signal);
+    if (waited !== 'ok') {
+      last = unresolved(waited);
+      break;
+    }
+    attempts += 1;
+    last = await readOnce(read, input, deadline);
+    if (last.kind === 'ok' || !retryable(last.reason)) {
+      break;
+    }
+  }
+  const trace = {
+    lookupAttempts: String(attempts),
+    lookupElapsedMs: String(Math.max(0, Date.now() - startedAt)),
+    boundedReason: last.kind === 'ok' ? 'qualified' : last.reason,
+  };
+  return { ...last, diagnostic: { ...last.diagnostic, ...trace } };
+}
+
+/** Waits `ms`, unless the caller aborts first or the deadline would pass during the wait. */
+function pause(
+  ms: number,
+  deadline: number,
+  signal: AbortSignal | undefined,
+): Promise<'ok' | 'lookup-cancelled' | 'deadline-elapsed'> {
+  if (signal?.aborted) {
+    return Promise.resolve('lookup-cancelled');
+  }
+  if (Date.now() + ms >= deadline) {
+    return Promise.resolve('deadline-elapsed');
+  }
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve('lookup-cancelled');
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve('ok');
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/** One GET of the record, bounded by the per-request bound and the record bound. */
+async function readOnce(
+  read: GenerationRead,
+  input: OpenRouterGenerationLookupInput,
+  deadline: number,
+): Promise<Receipt> {
+  const timeout = AbortSignal.timeout(
+    Math.min(REQUEST_MS, deadline - Date.now()),
+  );
+  const signal = input.signal
+    ? AbortSignal.any([input.signal, timeout])
+    : timeout;
+  let body: string | Receipt;
+  try {
+    const pending = read(input.generationId, signal);
+    if (pending === undefined) {
+      return unresolved('lookup-unavailable');
+    }
+    body = await boundedText(await pending);
   } catch {
     if (input.signal?.aborted) {
       return unresolved('lookup-cancelled');
     }
-    if (signal.aborted) {
-      return unresolved('timeout');
-    }
-    return unresolved('transport-error');
+    return unresolved(signal.aborted ? 'timeout' : 'transport-error');
   }
+  return typeof body === 'string' ? qualify(body, input) : body;
+}
 
+const utf8 = new TextDecoder('utf-8', { fatal: true });
+
+/** The response text, or why it is not read: an HTTP failure, an empty or oversized body, or invalid UTF-8. */
+async function boundedText(response: Response): Promise<string | Receipt> {
   if (!response.ok) {
     return unresolved(`http-${response.status}`);
   }
-
   if (response.body === null) {
     return unresolved('empty-body');
   }
-
-  const reader = response.body.getReader();
   const parts: Uint8Array[] = [];
   let received = 0;
-  try {
-    for (;;) {
-      const next = await reader.read();
-      if (next.done) {
-        break;
-      }
-      received += next.value.byteLength;
-      if (received > MAX_RESPONSE_BYTES) {
-        return unresolved('response-size');
-      }
-      parts.push(next.value);
+  for await (const chunk of response.body) {
+    received += chunk.byteLength;
+    if (received > RECORD_BYTES) {
+      return unresolved('response-size');
     }
-  } catch {
-    if (input.signal?.aborted) {
-      return unresolved('lookup-cancelled');
-    }
-    if (signal.aborted) {
-      return unresolved('timeout');
-    }
-    return unresolved('read-error');
+    parts.push(chunk);
   }
-
-  const body = Buffer.concat(parts).toString('utf8');
-  let parsed: unknown;
   try {
-    parsed = parseOpenRouterGenerationBody(body);
+    return utf8.decode(Buffer.concat(parts));
   } catch {
     return unresolved('malformed-json');
   }
-
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return unresolved('malformed-envelope');
-  }
-  const envelope = parsed as Record<string, unknown>;
-  const data = envelope.data;
-  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
-    return unresolved('missing-data');
-  }
-  const row = data as Record<string, unknown>;
-
-  const id = row.id;
-  if (typeof id !== 'string' || id !== input.generationId) {
-    return unresolved('identity-mismatch', {
-      expectedId: input.generationId,
-      ...(typeof id === 'string' ? { returnedId: id } : {}),
-    });
-  }
-
-  const model = row.model;
-  if (typeof model !== 'string' || model !== input.modelId) {
-    return unresolved('model-mismatch', {
-      expectedModel: input.modelId,
-      ...(typeof model === 'string' ? { returnedModel: model } : {}),
-    });
-  }
-
-  const providerName = row.provider_name;
-  if (
-    typeof providerName !== 'string' ||
-    !openRouterMetadataProviderMatchesRoute(input.providerId, providerName)
-  ) {
-    return unresolved('provider-mismatch', {
-      expectedProvider: input.providerId,
-      ...(typeof providerName === 'string'
-        ? { returnedProvider: providerName }
-        : {}),
-    });
-  }
-
-  if (row.is_byok !== false) {
-    return unresolved('byok');
-  }
-
-  const costLexeme = extractTotalCostLexeme(row);
-  if (costLexeme === 'missing') {
-    return unresolved('missing-total-cost');
-  }
-  if (costLexeme === 'malformed') {
-    return unresolved('malformed-total-cost');
-  }
-  try {
-    validateUsdDecimalLexeme(costLexeme);
-  } catch {
-    return unresolved('invalid-total-cost');
-  }
-
-  if (row.cancelled !== false) {
-    return unresolved(
-      row.cancelled === true ? 'cancelled' : 'missing-cancelled-flag',
-    );
-  }
-
-  const finishReason = row.finish_reason;
-  if (
-    typeof finishReason !== 'string' ||
-    !TERMINAL_FINISH_REASONS.has(finishReason)
-  ) {
-    return unresolved('nonterminal-finish-reason', {
-      ...(typeof finishReason === 'string' ? { finishReason } : {}),
-    });
-  }
-
-  const prompt = row.native_tokens_prompt;
-  const completion = row.native_tokens_completion;
-  const promptCount = safeNonnegativeInt(prompt);
-  const completionCount = safeNonnegativeInt(completion);
-  if (promptCount === undefined || completionCount === undefined) {
-    return unresolved('missing-token-counts');
-  }
-
-  return {
-    kind: 'ok',
-    generationId: id,
-    model,
-    providerName,
-    totalCostLexeme: costLexeme,
-    cancelled: false,
-    finishReason: finishReason as RecognizedOpenRouterTerminalFinishReason,
-    tokens: { prompt: promptCount, completion: completionCount },
-    operationalFinality: 'qualified',
-  };
 }
 
-/**
- * Bounded metadata lookup outside any finance transaction. Retries transient misses only.
- */
-export async function lookupOpenRouterGeneration(
-  config: OpenRouterGenerationLookupConfig,
+const isRow = (value: unknown): value is Row =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function qualify(
+  text: string,
   input: OpenRouterGenerationLookupInput,
-): Promise<OpenRouterGenerationReceipt> {
-  const startedAtMs = Date.now();
-  const sequenceDeadlineMs = Math.min(
-    input.deadlineAtMs,
-    startedAtMs + MAX_LOOKUP_SEQUENCE_MS,
-  );
-  let attemptCount = 0;
-  let last: OpenRouterGenerationReceipt = unresolved('deadline-elapsed');
-
-  for (let index = 0; index <= RETRY_BACKOFF_MS.length; index += 1) {
-    if (input.signal?.aborted) {
-      return withLookupTrace(
-        unresolved('lookup-cancelled'),
-        attemptCount,
-        startedAtMs,
-      );
-    }
-    if (index > 0) {
-      const wait = await delayBeforeRetry(
-        RETRY_BACKOFF_MS[index - 1]!,
-        input.signal,
-        sequenceDeadlineMs,
-      );
-      if (wait === 'aborted') {
-        return withLookupTrace(
-          unresolved('lookup-cancelled'),
-          attemptCount,
-          startedAtMs,
-        );
-      }
-      if (wait === 'deadline') {
-        return withLookupTrace(
-          unresolved('deadline-elapsed'),
-          attemptCount,
-          startedAtMs,
-        );
-      }
-    }
-    if (Date.now() >= sequenceDeadlineMs) {
-      return withLookupTrace(
-        unresolved('deadline-elapsed'),
-        attemptCount,
-        startedAtMs,
-      );
-    }
-
-    attemptCount += 1;
-    last = await lookupOpenRouterGenerationOnce(config, {
-      ...input,
-      deadlineAtMs: sequenceDeadlineMs,
-    });
-    if (last.kind === 'ok') {
-      return withLookupTrace(last, attemptCount, startedAtMs);
-    }
-    if (!isRetryableLookupFailure(last.reason)) {
-      return withLookupTrace(last, attemptCount, startedAtMs);
-    }
+): Receipt {
+  let parsed: unknown;
+  try {
+    // The reviver's source context keeps the exact text of `total_cost`.
+    parsed = JSON.parse(text, (key, value, context?: { source?: unknown }) =>
+      key === 'total_cost' && typeof context?.source === 'string'
+        ? { lexeme: context.source }
+        : (value as unknown),
+    );
+  } catch {
+    return unresolved('malformed-json');
   }
+  if (!isRow(parsed)) {
+    return unresolved('malformed-envelope');
+  }
+  const row = parsed.data;
+  if (!isRow(row)) {
+    return unresolved('missing-data');
+  }
+  return identityProblem(row, input) ?? factsOf(row, input);
+}
 
-  return withLookupTrace(last, attemptCount, startedAtMs);
+/** A record for another generation, model or provider is an affirmative mismatch (MOD-22), never read again. */
+function identityProblem(
+  row: Row,
+  input: OpenRouterGenerationLookupInput,
+): Receipt | undefined {
+  const provider =
+    VERIFIED_PROVIDER_NAMES[input.providerId] ?? input.providerId;
+  const expected: readonly [string, string, string][] = [
+    ['identity', 'id', input.generationId],
+    ['model', 'model', input.modelId],
+    ['provider', 'provider_name', provider],
+  ];
+  const mismatch = expected.find(([, key, value]) => row[key] !== value);
+  if (mismatch === undefined) {
+    return undefined;
+  }
+  const [what, key, value] = mismatch;
+  const returned = row[key];
+  return unresolved(`${what}-mismatch`, {
+    expected: value,
+    ...(typeof returned === 'string' ? { returned } : {}),
+  });
+}
+
+const lexemeOf = (row: Row): string | undefined => {
+  const cost = row.total_cost;
+  return isRow(cost) && typeof cost.lexeme === 'string'
+    ? cost.lexeme
+    : undefined;
+};
+const finishOf = (row: Row): TerminalFinishReason | undefined =>
+  TERMINAL_FINISH_REASONS.find((reason) => reason === row.finish_reason);
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const validLexeme = (lexeme: string | undefined): boolean => {
+  try {
+    return lexeme !== undefined && validateUsdDecimalLexeme(lexeme) === lexeme;
+  } catch {
+    return false;
+  }
+};
+
+/** The record's facts must be complete and final before a charge is known, checked in this order. */
+const FACT_CHECKS: readonly (readonly [string, (row: Row) => boolean])[] = [
+  ['byok', (row) => row.is_byok !== false],
+  ['missing-total-cost', (row) => row.total_cost == null],
+  ['malformed-total-cost', (row) => lexemeOf(row) === undefined],
+  ['invalid-total-cost', (row) => !validLexeme(lexemeOf(row))],
+  ['cancelled', (row) => row.cancelled === true],
+  ['missing-cancelled-flag', (row) => row.cancelled !== false],
+  ['nonterminal-finish-reason', (row) => finishOf(row) === undefined],
+  [
+    'missing-token-counts',
+    (row) =>
+      !isCount(row.native_tokens_prompt) ||
+      !isCount(row.native_tokens_completion),
+  ],
+];
+
+function factsOf(row: Row, input: OpenRouterGenerationLookupInput): Receipt {
+  const problem = FACT_CHECKS.find(([, fails]) => fails(row));
+  const lexeme = lexemeOf(row);
+  const finishReason = finishOf(row);
+  const { native_tokens_prompt: prompt, native_tokens_completion: completion } =
+    row;
+  if (
+    problem !== undefined ||
+    lexeme === undefined ||
+    finishReason === undefined ||
+    !isCount(prompt) ||
+    !isCount(completion)
+  ) {
+    return unresolved(problem?.[0] ?? 'malformed-envelope');
+  }
+  return {
+    kind: 'ok',
+    generationId: input.generationId,
+    model: input.modelId,
+    providerName: String(row.provider_name),
+    totalCostLexeme: lexeme,
+    cancelled: false,
+    finishReason,
+    tokens: { prompt, completion },
+    operationalFinality: 'qualified',
+  };
 }

@@ -142,17 +142,8 @@
     }
   },
   "packages/ai/models/src/execution/execute-generation.ts": {
-    "complexity": {
-      "count": 4
-    },
-    "max-depth": {
-      "count": 8
-    },
     "max-lines": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "packages/ai/models/src/execution/live-receipt.ts": {
@@ -172,17 +163,8 @@
     }
   },
   "packages/ai/models/src/execution/openrouter-generation.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 2
-    },
     "max-lines": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "packages/ai/models/src/execution/preview-handoff.ts": {
@@ -204,7 +186,7 @@
       "count": 2
     },
     "max-params": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/ai/models/src/execution/stream-guard.ts": {

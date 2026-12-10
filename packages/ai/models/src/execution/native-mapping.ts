@@ -13,7 +13,7 @@ import type {
   LaneQuantity,
   LaneTokens,
   LaneToolCall,
-} from './execute-generation.js';
+} from './result.js';
 
 /**
  * The ONE usage to quantity mapping. Only present, finite SDK usage is counted:
@@ -104,13 +104,12 @@ export function laneToolCalls(
     toolCallId: call.toolCallId,
     toolName: call.toolName,
     input: call.input,
-    ...(call.providerExecuted === true ? { providerExecuted: true } : {}),
     ...(call.dynamic === true ? { dynamic: true } : {}),
     ...(call.invalid === true ? { invalid: true } : {}),
   }));
 }
 
-/** Native content parts to the lane's structural parts (type, text, provider-executed flag, and for tool calls the id and provider metadata). */
+/** Native content parts to the lane's structural parts (type, text, and for tool calls the id and provider metadata). */
 export function laneContent(
   content: StepResult<ToolSet, never>['content'],
 ): LanePart[] {
@@ -118,9 +117,6 @@ export function laneContent(
     type: part.type,
     ...(part.type === 'text' || part.type === 'reasoning'
       ? { text: part.text }
-      : {}),
-    ...('providerExecuted' in part && part.providerExecuted === true
-      ? { providerExecuted: true }
       : {}),
     // Trusted native provenance for the continuation marker: the call id and the adapter's own metadata.
     ...(part.type === 'tool-call'

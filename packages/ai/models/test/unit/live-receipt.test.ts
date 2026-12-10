@@ -1,12 +1,13 @@
 // Provider-free live exchange receipt finality contract.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+// Legacy exchange receipt, kept verified until Story Play stops using it (README, known gaps).
 import {
   createLiveExchangeReceipt,
-  runtimeEvidenceDigest,
   runtimeObservationAuthentic,
   type OpenRouterGenerationReceipt,
 } from '../../dist/execution/index.js';
+import { runtimeEvidenceDigest } from '../../dist/execution/live-receipt.js';
 
 const QUALIFIED: Extract<OpenRouterGenerationReceipt, { kind: 'ok' }> = {
   kind: 'ok',

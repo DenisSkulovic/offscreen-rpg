@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
 import {
   createTransport,
   TransportRefused,
-  WireCaptured,
-} from '../../dist/execution/transport.js';
+} from '../../dist/execution/index.js';
+// Implementation detail of `prepareWire` (MOD-7), not exported.
+import { WireCaptured } from '../../dist/execution/transport.js';
 
 const BASE = 'https://provider.invalid/api/v1';
 const URL_OK = `${BASE}/chat/completions`;
@@ -33,7 +33,7 @@ const ctx = (over = {}) => ({
 });
 const text = (response) => response.text();
 
-test('the scripted transport receives exactly the consumed request bytes', async () => {
+test('MOD-3 MOD-6: the scripted transport receives exactly the bytes the permit port saw', async () => {
   const seen = [];
   const consumed = [];
   const transport = await scripted(
@@ -53,7 +53,7 @@ test('the scripted transport receives exactly the consumed request bytes', async
   );
 });
 
-test('a refused permit sends nothing', async () => {
+test('MOD-3: a refused permit sends nothing', async () => {
   let calls = 0;
   const transport = await scripted(() => ((calls += 1), new Response('x')));
   await assert.rejects(
@@ -63,7 +63,7 @@ test('a refused permit sends nothing', async () => {
   assert.equal(calls, 0);
 });
 
-test('URL, method and oversize request are refused before the permit and the send', async () => {
+test('MOD-2: URL, method and oversize request are refused before the permit and the send', async () => {
   let calls = 0;
   let consumed = 0;
   const transport = await scripted(() => ((calls += 1), new Response('x')));
@@ -83,7 +83,7 @@ test('URL, method and oversize request are refused before the permit and the sen
   assert.deepEqual([calls, consumed], [0, 0]);
 });
 
-test('a redirect response is refused as a fetch TypeError and never followed', async () => {
+test('MOD-4: a redirect response is refused and never followed', async () => {
   const transport = await scripted(
     () =>
       new Response(null, {
@@ -94,7 +94,7 @@ test('a redirect response is refused as a fetch TypeError and never followed', a
   await assert.rejects(transport.fetchFor(ctx())(URL_OK, post()), TypeError);
 });
 
-test('live sends with redirect error and the caller signal, through the global fetch', async () => {
+test('MOD-6: live sends through the global fetch with redirect error and the caller signal', async () => {
   const original = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, init) => (
@@ -126,7 +126,7 @@ test('live sends with redirect error and the caller signal, through the global f
   }
 });
 
-test('a response over maxResponseBytes errors the body and is counted into the guard', async () => {
+test('MOD-5: a response over the response bound errors the body', async () => {
   const counted = [];
   const transport = await scripted(() => new Response('0123456789'.repeat(2)));
   const response = await transport.fetchFor(
@@ -143,7 +143,7 @@ test('a response over maxResponseBytes errors the body and is counted into the g
   );
 });
 
-test('the header effect id is delivered once, first non-empty header wins, and never delays the body', async () => {
+test('MOD-20: the header effect id is delivered once, first non-empty header wins, and never delays the body', async () => {
   const ids = [];
   const transport = await scripted(
     () =>
@@ -163,7 +163,7 @@ test('the header effect id is delivered once, first non-empty header wins, and n
   assert.deepEqual(ids, ['gen-1']);
 });
 
-test('a throwing or rejecting effect-id port never reaches the consumer; no header means no call', async () => {
+test('MOD-20: a throwing or rejecting effect-id port never reaches the consumer; no header means no call', async () => {
   const withHeader = await scripted(
     () => new Response('ok', { headers: { 'x-generation-id': 'g' } }),
   );
@@ -212,7 +212,7 @@ test('capture stores the exact bytes, throws WireCaptured and makes no send or p
   assert.deepEqual([calls, consumed], [0, 0]);
 });
 
-test('an unknown kind and invalid bounds throw', async () => {
+test('MOD-1: an unknown kind and invalid bounds throw', async () => {
   await assert.rejects(createTransport({ kind: 'mock', ...bounds }), TypeError);
   await assert.rejects(
     createTransport({
@@ -232,27 +232,13 @@ test('an unknown kind and invalid bounds throw', async () => {
     }),
     TypeError,
   );
-});
-
-test('kind live never loads the scripted module; kind scripted does', () => {
-  const hook = `
-    import { registerHooks } from 'node:module';
-    const loaded = [];
-    registerHooks({ resolve(specifier, context, next) { const r = next(specifier, context); loaded.push(r.url); return r; } });
-    const { createTransport } = await import(${JSON.stringify(new URL('../../dist/execution/transport.js', import.meta.url).href)});
-    const base = { baseURL: 'https://provider.invalid/api/v1', endpointPath: '/chat/completions', maxRequestBytes: 8, maxResponseBytes: 8, effectIdHeaders: [] };
-    await createTransport({ kind: 'live', apiKey: 'k', ...base });
-    const afterLive = loaded.some((url) => url.includes('transport-scripted'));
-    await createTransport({ kind: 'scripted', script: () => new Response('x'), ...base });
-    const afterScripted = loaded.some((url) => url.includes('transport-scripted'));
-    console.log(JSON.stringify({ afterLive, afterScripted }));
-  `;
-  const run = spawnSync(process.execPath, ['--input-type=module', '-e', hook], {
-    encoding: 'utf8',
-  });
-  assert.equal(run.status, 0, run.stderr);
-  assert.deepEqual(JSON.parse(run.stdout.trim()), {
-    afterLive: false,
-    afterScripted: true,
-  });
+  await assert.rejects(
+    createTransport({
+      kind: 'live',
+      apiKey: 'k',
+      ...bounds,
+      baseURL: 'file:///x',
+    }),
+    TypeError,
+  );
 });

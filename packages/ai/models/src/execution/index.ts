@@ -1,103 +1,45 @@
-// Public `@offscreen/models/execution` entry: the guarded generation lane, the stream guard and the native mapping helpers.
-export { stepOperation } from './execute-generation.js';
-export type {
-  AttemptRef,
-  LaneCost,
-  LaneJson,
-  LaneNativeRequest,
-  LaneNativeResult,
-  LaneTokens,
-  LaneObservation,
-  LanePart,
-  LaneProposalCall,
-  LaneQuantity,
-  LaneStepObservation,
-  LaneStepRequest,
-  LaneToolCall,
-  StepOperationPorts,
-} from './execute-generation.js';
-export {
-  costFromMetadata,
-  laneContent,
-  laneToolCalls,
-  quantityFromUsage,
-  tokensFromUsage,
-} from './native-mapping.js';
-export { createPreviewHandoff } from './preview-handoff.js';
-export type {
-  PreviewHandoff,
-  PreviewHandoffOptions,
-} from './preview-handoff.js';
-export { createStreamGuard, StreamGuardError } from './stream-guard.js';
-export type {
-  StreamGuard,
-  StreamGuardCaps,
-  StreamGuardReason,
-  StreamGuardState,
-} from './stream-guard.js';
-export {
-  createTransport,
-  TransportRefused,
-  WireCaptured,
-} from './transport.js';
+// Public `@offscreen/models/execution` entry (CONTRACT): the transport and the step invoker.
+export { createTransport, TransportRefused } from './transport.js';
 export type {
   LiveTransportConfig,
   ScriptedTransportConfig,
-  SendContext,
   Transport,
   TransportBounds,
   TransportConfig,
-  TransportRefusal,
-  WireCapture,
+  WireScript,
 } from './transport.js';
-export {
-  createStepInvoker,
-  invokeStepOnModel,
-  nativeFailure,
-} from './step-invoker.js';
-export {
-  lookupOpenRouterGeneration,
-  openRouterMetadataProviderMatchesRoute,
-  OPENROUTER_GENERATION_ENDPOINT,
-  parseOpenRouterGenerationBody,
-  RECOGNIZED_OPENROUTER_TERMINAL_FINISH_REASONS,
-} from './openrouter-generation.js';
+export { createStepInvoker } from './step-invoker.js';
 export type {
-  NativeTokenCounts,
-  OpenRouterGenerationExpectation,
-  OpenRouterGenerationLookupConfig,
+  PreparedWire,
+  StepInvoker,
+  StepInvokerConfig,
+  StepRequest,
+  StepTimeout,
+} from './step-invoker.js';
+export type { InvokeContext, StepOutcome, StepTokens } from './invoke.js';
+export type { SupplierCharge } from './supplier-charge.js';
+
+// Legacy, for Story Play's own step lane until it calls `invoke` (README, known gaps). Not part of the contract.
+export { stepOperation } from './execute-generation.js';
+export type {
+  LaneNativeRequest,
+  LaneNativeResult,
+  StepOperationPorts,
+} from './execute-generation.js';
+export { createPreviewHandoff } from './preview-handoff.js';
+export { lookupOpenRouterGeneration } from './openrouter-generation.js';
+export type {
   OpenRouterGenerationLookupInput,
   OpenRouterGenerationReceipt,
-  RecognizedOpenRouterTerminalFinishReason,
 } from './openrouter-generation.js';
 export {
   createLiveExchangeReceipt,
-  runtimeEvidenceDigest,
   runtimeObservationAuthentic,
 } from './live-receipt.js';
 export type {
   LiveExchangeBinding,
   LiveExchangeReceipt,
   LiveExchangeReceiptBuilder,
-  LiveIdentityConflict,
-  LiveReceiptClassification,
   LiveReceiptMeasurement,
-  LiveRuntimeEvidenceCorrelation,
-  LiveRuntimeObservationRegistration,
-  LiveSupplierFinality,
-  RuntimeObservationCommitment,
 } from './live-receipt.js';
-export {
-  validateUsdDecimalLexeme,
-  usdDecimalLexemesEqual,
-  DecimalLexemeError,
-} from './usd-decimal.js';
-export type {
-  PreparedWire,
-  StepContext,
-  StepInvoker,
-  StepInvokerConfig,
-  StepTimeout,
-  StepRequest,
-  StepResultMapped,
-} from './step-invoker.js';
+export { usdDecimalLexemesEqual } from './usd-decimal.js';

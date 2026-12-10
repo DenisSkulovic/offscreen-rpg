@@ -202,16 +202,6 @@ const rejects = {
     proposal([{ ...call('c1'), dynamic: true }]),
     'invalid-input',
   ],
-  'provider-executed call': [
-    proposal([{ ...call('c1'), providerExecuted: true }]),
-    'provider-executed',
-  ],
-  'provider-executed part': [
-    proposal([call('c1')], {
-      content: [{ type: 'tool-call', providerExecuted: true }],
-    }),
-    'provider-executed',
-  ],
   'approval part': [
     proposal([call('c1')], { content: [{ type: 'tool-approval-request' }] }),
     'unsupported-content',
@@ -293,18 +283,6 @@ function marked(callOpts = {}, contentMeta = MARK(), extra = {}) {
   ];
   return { ...base, ...extra };
 }
-const throwingOptions = () => {
-  const part = { type: 'tool-call', ...call('c1') };
-  Object.defineProperty(part, 'providerOptions', {
-    enumerable: true,
-    get() {
-      throw new Error('getter');
-    },
-  });
-  return marked({}, MARK(), {
-    responseMessages: [{ role: 'assistant', content: [part] }],
-  });
-};
 const withMessages = (messages) => ({
   ...proposal([call('c1')]),
   responseMessages: messages,
@@ -371,7 +349,6 @@ const contRejects = {
   'a file part': withMessages([
     { role: 'assistant', content: [{ type: 'file', data: 'x' }, callPart] },
   ]),
-  'getter-throwing providerOptions': throwingOptions(),
   'an undefined-valued extra key': marked(
     {
       providerOptions: {

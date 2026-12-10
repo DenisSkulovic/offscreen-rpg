@@ -163,6 +163,9 @@ async function runStep(
         prepareWire: async () => {
           throw new Error('faked by custody');
         },
+        invoke: async () => {
+          throw new Error('Story Play does not call invoke yet');
+        },
         invokeNative: async (request, ctx) => {
           sent.push(request);
           order.push('send');

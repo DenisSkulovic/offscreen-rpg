@@ -14,4 +14,4 @@ The **ai** family has two workspaces under `packages/ai/`. Family directories ar
 
 ## Composition boundary
 
-Agents must **not** import Node-side Models. Domain consumers compose native SDK primitives; durable Workflows use the native Temporal integration and type-only Activity imports. Story Play composes both packages and is the only path from the Worker to them. A funded composition must meet the obligations in the [Models requirements](models/CONTRACT.md#requirements).
+Agents must **not** import Node-side Models. Domain consumers compose native SDK primitives; durable Workflows use the native Temporal integration and type-only Activity imports. Story Play composes both packages and is the only path from the Worker to them. A funded composition must meet the obligations in the [Models requirements](models/CONTRACT.md).

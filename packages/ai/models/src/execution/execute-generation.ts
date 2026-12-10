@@ -1,9 +1,23 @@
-import { isDeepStrictEqual } from 'node:util';
+import { readResult } from './classify.js';
+import {
+  outcomeOf,
+  stepFailure,
+  type Cause,
+  type LaneCost,
+  type LaneNativeResult,
+  type LaneQuantity,
+  type LaneStepObservation,
+  type LaneVerdict,
+  type Obs,
+  type Read,
+  type Sent,
+  type StepShape,
+} from './result.js';
+export type { LaneNativeResult, LaneStepObservation } from './result.js';
 
-// Guarded generation lane: one physical send per authorized step (`stepOperation`). Provider-neutral: no SDK
-// import, no permit, no money arithmetic. Every external fact (financial disposition, reservation,
-// authorization) arrives through a port. The owner opens and closes the operation, not this lane; admission,
-// fencing, attempt identity and every count or money cap belong to the ports' owners (Usage and the consumer).
+// Legacy generation lane (`stepOperation`): drives Story Play's reserve, authorize and settle ports around one send.
+// The step lifecycle belongs to Story Play (CONTRACT, Not required); this file goes when Story Play calls
+// `StepInvoker.invoke` directly, after USG-REQ-02 merges (README, known gaps).
 
 export type HoldReason =
   'overrun' | 'missing-metering' | 'route-anomaly' | 'incompatible';
@@ -37,11 +51,6 @@ const CLEANUP_MS = 10_000;
 export type SettlementResult =
   FinancialDisposition | { readonly kind: 'ack-unknown' };
 
-/** Counted only when finite, nonnegative and a safe integer; anything else is unresolved, never zero. */
-function observedQuantity(q: unknown): q is number {
-  return typeof q === 'number' && Number.isSafeInteger(q) && q >= 0;
-}
-
 async function settled<R>(work: () => Promise<R>, fallback: R): Promise<R> {
   try {
     return await work();
@@ -56,16 +65,8 @@ async function settled<R>(work: () => Promise<R>, fallback: R): Promise<R> {
 // memory here. The native call is injected (`invokeNative`).
 // ---------------------------------------------------------------------------------------------
 
-export type LaneJson =
-  | null
-  | boolean
-  | number
-  | string
-  | readonly LaneJson[]
-  | { readonly [key: string]: LaneJson };
-
 /** Structural match of record section 3.2 `StepRequest`, generic over the native message type. */
-export interface LaneStepRequest<Msg> {
+export interface LaneStepRequest<Msg> extends StepShape {
   readonly operationRef?: string;
   readonly stepId: string;
   readonly logicalAttemptId: string;
@@ -82,53 +83,6 @@ export interface LaneStepRequest<Msg> {
   };
 }
 
-export interface LaneProposalCall {
-  readonly toolCallId: string;
-  readonly toolName: string;
-  readonly input: LaneJson;
-}
-
-/** Structural match of record section 3.2 `StepObservation`. */
-export type LaneStepObservation<Msg, Obj> =
-  | {
-      readonly kind: 'answer';
-      readonly text?: string;
-      readonly object?: Obj;
-      readonly responseMessages: readonly Msg[];
-    }
-  | {
-      readonly kind: 'proposals';
-      readonly calls: readonly LaneProposalCall[];
-      readonly responseMessages: readonly Msg[];
-    }
-  | {
-      readonly kind: 'refused' | 'failed' | 'unknown' | 'cancelled';
-      readonly code: string;
-    };
-
-export type LaneQuantity =
-  | { readonly state: 'known'; readonly value: number }
-  | { readonly state: 'absent' }
-  | { readonly state: 'unresolved' };
-export type LaneCost =
-  | { readonly state: 'known'; readonly value: string }
-  | { readonly state: 'absent' }
-  | { readonly state: 'unresolved' };
-
-export interface LaneToolCall {
-  readonly toolCallId: string;
-  readonly toolName: string;
-  readonly input: unknown;
-  readonly providerExecuted?: boolean;
-  readonly dynamic?: boolean;
-  readonly invalid?: boolean;
-}
-export interface LanePart {
-  readonly type: string;
-  readonly text?: string;
-  readonly providerExecuted?: boolean;
-}
-
 export interface LaneNativeRequest<Msg, Tools, Spec> {
   readonly instructions: string;
   readonly messages: readonly Msg[];
@@ -138,28 +92,6 @@ export interface LaneNativeRequest<Msg, Tools, Spec> {
   readonly output?: Spec;
   readonly abortSignal: AbortSignal;
 }
-/** Provider-reported token counts. A count the provider did not report is absent, never zero. */
-export interface LaneTokens {
-  readonly input?: number;
-  readonly output?: number;
-}
-interface LaneNativeBase {
-  readonly tokens?: LaneTokens;
-  readonly quantity: LaneQuantity;
-  readonly cost: LaneCost;
-  readonly cleanup: 'confirmed' | 'unconfirmed';
-}
-export type LaneNativeResult<Msg, Obj> =
-  | (LaneNativeBase & {
-      readonly kind: 'ok';
-      readonly finishReason: string;
-      readonly toolCalls: readonly LaneToolCall[];
-      readonly content: readonly LanePart[];
-      readonly responseMessages: readonly Msg[];
-      readonly object?: Obj;
-    })
-  | (LaneNativeBase & { readonly kind: 'error'; readonly transient: boolean });
-
 /** What the lane tells the disposition port about one attempt. Absent is never zero. */
 export interface LaneObservation {
   /** False when `invokeNative` was never called for this attempt. */
@@ -197,336 +129,6 @@ export interface StepOperationPorts<Msg, Tools, Spec, Obj> {
     request: LaneNativeRequest<Msg, Tools, Spec>,
   ): Promise<LaneNativeResult<Msg, Obj>>;
 }
-
-function isLaneJson(value: unknown, depth = 0): value is LaneJson {
-  if (depth > 32) {
-    return false;
-  }
-  if (value === null) {
-    return true;
-  }
-  if (typeof value === 'string' || typeof value === 'boolean') {
-    return true;
-  }
-  if (typeof value === 'number') {
-    return Number.isFinite(value);
-  }
-  if (Array.isArray(value)) {
-    return value.every((v) => isLaneJson(v, depth + 1));
-  }
-  if (typeof value === 'object') {
-    const proto: unknown = Object.getPrototypeOf(value);
-    if (proto !== Object.prototype && proto !== null) {
-      return false;
-    }
-    return Object.values(value).every((v) => isLaneJson(v, depth + 1));
-  }
-  return false;
-}
-
-function sanitizeQuantity(q: unknown): LaneQuantity {
-  if (typeof q !== 'object' || q === null || !('state' in q)) {
-    return { state: 'unresolved' };
-  }
-  if (q.state === 'absent') {
-    return { state: 'absent' };
-  }
-  if (q.state === 'known' && 'value' in q && observedQuantity(q.value)) {
-    return { state: 'known', value: q.value };
-  }
-  return { state: 'unresolved' };
-}
-function sanitizeCost(c: unknown): LaneCost {
-  if (typeof c !== 'object' || c === null || !('state' in c)) {
-    return { state: 'unresolved' };
-  }
-  if (c.state === 'absent') {
-    return { state: 'absent' };
-  }
-  if (c.state === 'known' && 'value' in c && typeof c.value === 'string') {
-    return { state: 'known', value: c.value };
-  }
-  return { state: 'unresolved' };
-}
-
-/** Reads assistant tool-call ids from native response messages; undefined = result/approval present. */
-function responseCallIds(
-  messages: readonly unknown[],
-): { id: string; name: unknown }[] | undefined {
-  const calls: { id: string; name: unknown }[] = [];
-  for (const message of messages) {
-    if (typeof message !== 'object' || message === null) {
-      return undefined;
-    }
-    const role: unknown = 'role' in message ? message.role : undefined;
-    if (role === 'tool') {
-      return undefined;
-    }
-    const content: unknown = 'content' in message ? message.content : undefined;
-    if (!Array.isArray(content)) {
-      continue;
-    }
-    for (const part of content as readonly unknown[]) {
-      if (typeof part !== 'object' || part === null || !('type' in part)) {
-        return undefined;
-      }
-      if (part.type === 'tool-call') {
-        if (
-          !('toolCallId' in part) ||
-          typeof part.toolCallId !== 'string' ||
-          ('providerExecuted' in part && part.providerExecuted === true)
-        ) {
-          return undefined;
-        }
-        calls.push({
-          id: part.toolCallId,
-          name: 'toolName' in part ? part.toolName : undefined,
-        });
-      } else if (
-        part.type === 'tool-result' ||
-        part.type === 'tool-error' ||
-        part.type === 'tool-approval-request' ||
-        part.type === 'tool-approval-response'
-      ) {
-        return undefined;
-      }
-    }
-  }
-  return calls;
-}
-
-/**
- * Exactly `{ openrouter: { reasoning_details: [] } }`: the only continuation state the lane qualifies. The value
- * comes from the SDK's parse of provider JSON and is stored and replayed as JSON, so it must be plain data.
- * `isDeepStrictEqual` also refuses extra own enumerable keys (undefined-valued, symbol-keyed or `toJSON`) and
- * non-plain prototypes, which `JSON.stringify` would hide. Non-enumerable properties are neither stored nor
- * replayed. A throwing accessor rejects inside `continuationQualified`.
- */
-const isContinuationMarker = (value: unknown): boolean =>
-  isDeepStrictEqual(value, { openrouter: { reasoning_details: [] } });
-const present = (o: object, k: string): unknown =>
-  k in o ? (o as Record<string, unknown>)[k] : undefined;
-
-/**
- * True only when the native response carries no provider continuation state beyond the exact
- * empty OpenRouter marker on a tool-call part that the trusted native `content` corroborates.
- * Never throws: a throwing getter or any malformed shape is a rejection.
- */
-function continuationQualified(
-  messages: readonly unknown[],
-  content: readonly unknown[],
-): boolean {
-  try {
-    const marked = new Set<string>();
-    for (const message of messages) {
-      if (typeof message !== 'object' || message === null) {
-        return false;
-      }
-      if (present(message, 'providerOptions') !== undefined) {
-        return false;
-      }
-      if (present(message, 'providerMetadata') !== undefined) {
-        return false;
-      }
-      const parts: unknown = present(message, 'content');
-      if (!Array.isArray(parts)) {
-        continue;
-      }
-      for (const part of parts as readonly unknown[]) {
-        if (typeof part !== 'object' || part === null) {
-          return false;
-        }
-        const type = present(part, 'type');
-        const options = present(part, 'providerOptions');
-        const metadata = present(part, 'providerMetadata');
-        if (type === 'text') {
-          if (options !== undefined || metadata !== undefined) {
-            return false;
-          }
-        } else if (type === 'tool-call') {
-          if (options !== undefined && !isContinuationMarker(options)) {
-            return false;
-          }
-          if (metadata !== undefined && !isContinuationMarker(metadata)) {
-            return false;
-          }
-          if (options !== undefined || metadata !== undefined) {
-            const id = present(part, 'toolCallId');
-            if (typeof id !== 'string') {
-              return false;
-            }
-            marked.add(id);
-          }
-        } else {
-          return false;
-        }
-      }
-    }
-    for (const id of marked) {
-      const match = content.some(
-        (p) =>
-          typeof p === 'object' &&
-          p !== null &&
-          present(p, 'type') === 'tool-call' &&
-          present(p, 'toolCallId') === id &&
-          isContinuationMarker(present(p, 'providerMetadata')),
-      );
-      if (!match) {
-        return false;
-      }
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** What the lane made of one native result. `unknown` is an exposure the lane cannot classify. */
-type LaneVerdict<Msg, Obj> =
-  | {
-      readonly kind: 'accepted';
-      readonly observation: LaneStepObservation<Msg, Obj>;
-    }
-  | {
-      readonly kind: 'rejected';
-      readonly outcome: 'failed' | 'refused';
-      readonly code: string;
-    }
-  | { readonly kind: 'error'; readonly code: string }
-  | { readonly kind: 'unknown'; readonly code: string };
-
-function classifyNative<Msg, Obj>(
-  request: LaneStepRequest<Msg>,
-  native: Extract<LaneNativeResult<Msg, Obj>, { kind: 'ok' }>,
-): LaneVerdict<Msg, Obj> {
-  const reject = (code: string, outcome: 'failed' | 'refused' = 'failed') =>
-    ({ kind: 'rejected', outcome, code }) as const;
-  const calls = native.toolCalls;
-  if (
-    request.finalOnly &&
-    (calls.length > 0 || native.finishReason === 'tool-calls')
-  ) {
-    return reject('final-only-proposal', 'refused');
-  }
-  for (const part of native.content) {
-    if (part.providerExecuted === true) {
-      return reject('provider-executed');
-    }
-    if (
-      part.type !== 'text' &&
-      part.type !== 'reasoning' &&
-      part.type !== 'tool-call'
-    ) {
-      return reject('unsupported-content');
-    }
-  }
-  const ids = responseCallIds(native.responseMessages);
-  if (ids === undefined) {
-    return reject('unsupported-response');
-  }
-  if (!continuationQualified(native.responseMessages, native.content)) {
-    return reject('unsupported-continuation-state');
-  }
-  if (native.finishReason === 'stop') {
-    if (calls.length > 0 || ids.length > 0) {
-      return reject('calls-on-stop');
-    }
-    if (native.content.some((p) => p.type === 'tool-call')) {
-      return reject('calls-on-stop');
-    }
-    if (request.terminal === 'object') {
-      return native.object === undefined
-        ? reject('object-missing')
-        : {
-            kind: 'accepted',
-            observation: {
-              kind: 'answer',
-              object: native.object,
-              responseMessages: native.responseMessages,
-            },
-          };
-    }
-    const text = native.content
-      .filter((p) => p.type === 'text')
-      .map((p) => p.text ?? '')
-      .join('');
-    return text === ''
-      ? reject('empty-answer')
-      : {
-          kind: 'accepted',
-          observation: {
-            kind: 'answer',
-            text,
-            responseMessages: native.responseMessages,
-          },
-        };
-  }
-  if (native.finishReason !== 'tool-calls') {
-    return reject('unexpected-finish');
-  }
-  if (calls.length === 0) {
-    return reject('no-tool-calls');
-  }
-  const exposed = new Set(request.exposure);
-  const seen = new Set<string>();
-  const proposals: LaneProposalCall[] = [];
-  for (const call of calls) {
-    if (call.providerExecuted === true) {
-      return reject('provider-executed');
-    }
-    if (call.dynamic === true || call.invalid === true) {
-      return reject('invalid-input');
-    }
-    if (typeof call.toolCallId !== 'string' || call.toolCallId === '') {
-      return reject('invalid-call');
-    }
-    if (seen.has(call.toolCallId)) {
-      return reject('duplicate-call-id');
-    }
-    seen.add(call.toolCallId);
-    if (typeof call.toolName !== 'string' || !exposed.has(call.toolName)) {
-      return reject('unknown-tool');
-    }
-    if (!isLaneJson(call.input)) {
-      return reject('invalid-input');
-    }
-    proposals.push({
-      toolCallId: call.toolCallId,
-      toolName: call.toolName,
-      input: call.input,
-    });
-  }
-  const partIds = native.content.filter((p) => p.type === 'tool-call').length;
-  if (
-    ids.length !== proposals.length ||
-    partIds !== proposals.length ||
-    !ids.every((r) => {
-      const mine = proposals.find((p) => p.toolCallId === r.id);
-      return mine !== undefined && mine.toolName === r.name;
-    })
-  ) {
-    return reject('response-mismatch');
-  }
-  return {
-    kind: 'accepted',
-    observation: {
-      kind: 'proposals',
-      calls: proposals,
-      responseMessages: native.responseMessages,
-    },
-  };
-}
-
-type Obs<Msg, Obj> = LaneStepObservation<Msg, Obj>;
-type Cause = 'caller-abort' | 'deadline-exhausted';
-type Sent<Msg, Obj> =
-  | { readonly threw: false; readonly native: LaneNativeResult<Msg, Obj> }
-  | { readonly threw: true };
-
-const stepFailure = (
-  kind: 'refused' | 'failed' | 'unknown' | 'cancelled',
-  code: string,
-): { readonly kind: typeof kind; readonly code: string } => ({ kind, code });
 
 /** The observation for a settlement that is not a plain acknowledgement; undefined when it is one. */
 function settlementFailure(settlement: SettlementResult) {
@@ -735,8 +337,6 @@ async function runAttempt<Msg, Tools, Spec, Obj>(
   return settleSent(run, readResult(request, sent), cause);
 }
 
-type Read<Msg, Obj> = ReturnType<typeof readResult<Msg, Obj>>;
-
 /** What the lane asks the port to record as a stop: the cause, else unconfirmed cleanup, else invalid quantity. */
 function stopCode(read: Read<unknown, unknown>, cause: Cause | undefined) {
   if (cause !== undefined) {
@@ -796,34 +396,6 @@ async function settleSent<Msg, Tools, Spec, Obj>(
 }
 
 /** The step's outcome from settled evidence: uncertain exposure first, then cancellation, then the verdict. */
-function outcomeOf<Msg, Obj>(
-  read: Read<Msg, Obj>,
-  cause: Cause | undefined,
-): Obs<Msg, Obj> {
-  const { verdict } = read;
-  if (verdict.kind === 'unknown') {
-    return stepFailure('unknown', verdict.code);
-  }
-  if (read.quantity.state !== 'known') {
-    return stepFailure('unknown', 'quantity-invalid');
-  }
-  if (read.cleanup === 'unconfirmed') {
-    return stepFailure('unknown', 'cleanup-unconfirmed');
-  }
-  if (cause !== undefined) {
-    return stepFailure(
-      cause === 'caller-abort' ? 'cancelled' : 'failed',
-      cause,
-    );
-  }
-  if (verdict.kind === 'error') {
-    return stepFailure('failed', verdict.code);
-  }
-  if (verdict.kind === 'rejected') {
-    return stepFailure(verdict.outcome, verdict.code);
-  }
-  return verdict.observation;
-}
 
 /**
  * Calls `invokeNative` once and waits for it. Once the step is told to stop, the call gets `CLEANUP_MS` to return;
@@ -874,53 +446,5 @@ async function sendOnce<Msg, Tools, Spec, Obj>(
     if (onStop !== undefined) {
       stop.removeEventListener('abort', onStop);
     }
-  }
-}
-
-/** Reads one native result into a verdict and the observed quantity, cost and cleanup. Absent is never zero. */
-function readResult<Msg, Obj>(
-  request: LaneStepRequest<Msg>,
-  sent: Sent<Msg, Obj> | 'hung',
-): {
-  verdict: LaneVerdict<Msg, Obj>;
-  quantity: LaneQuantity;
-  cost: LaneCost;
-  cleanup: 'confirmed' | 'unconfirmed';
-} {
-  // A throw, a hang or a malformed result after a send is an unresolved exposure, never a rejected step.
-  const unresolved = (code: string) =>
-    ({
-      verdict: { kind: 'unknown', code },
-      quantity: { state: 'unresolved' },
-      cost: { state: 'unresolved' },
-      cleanup: 'unconfirmed',
-    }) as const;
-  if (sent === 'hung') {
-    return unresolved('native-hung');
-  }
-  if (sent.threw) {
-    return unresolved('native-threw');
-  }
-  const native = sent.native;
-  try {
-    const observed = {
-      quantity: sanitizeQuantity(native.quantity),
-      cost: sanitizeCost(native.cost),
-      cleanup: native.cleanup === 'confirmed' ? 'confirmed' : 'unconfirmed',
-    } as const;
-    if (native.kind === 'error') {
-      const code = native.transient ? 'transient' : 'native-error';
-      return { ...observed, verdict: { kind: 'error', code } };
-    }
-    if (
-      !Array.isArray(native.toolCalls) ||
-      !Array.isArray(native.content) ||
-      !Array.isArray(native.responseMessages)
-    ) {
-      throw new TypeError('malformed native result');
-    }
-    return { ...observed, verdict: classifyNative(request, native) };
-  } catch {
-    return unresolved('native-malformed');
   }
 }

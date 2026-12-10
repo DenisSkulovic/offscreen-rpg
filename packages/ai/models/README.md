@@ -1,52 +1,53 @@
-# Models
+# `@offscreen/models`: one bounded model generation step
 
-**Requirements: [CONTRACT.md](CONTRACT.md#requirements).**
+Requirements: [CONTRACT.md](CONTRACT.md).
 
-`@offscreen/models` is the Node-side model boundary. It lives at `packages/ai/models/`. Its one public entry is **`@offscreen/models/execution`** (`src/execution/index.ts`; the export map is `./package.json` and `./execution`). Everything else is private source exercised only by tests. Story Play's writer is the consumer and reaches the Worker through Story Play. Trusted model selection and authorized dispatch are Models responsibilities, not a second generic agent engine. `ai` and `@openrouter/ai-sdk-provider` are runtime dependencies for the step invoker. Provider-specific test evidence stays inside this package, not separate workspaces. Excludes agent iteration, commercial policy and ledger authority.
+One generation step through OpenRouter's chat completions API, by way of the AI SDK (`ai` 7.0.183) and its OpenRouter adapter (`@openrouter/ai-sdk-provider` 3.1.0). The step goes through a closed transport, sends at most once and only with the caller's permit, has its stream bounded, has its result validated, and gets its cost from the supplier's own generation record. The step's lifecycle (reserve, authorize, settle, recover) belongs to Story Play and Usage. The agent turn belongs to Agents.
 
-**Source layout**
+## Source map
 
-| Path                        | Responsibility |
-| --------------------------- | -------------- |
-| `src/execution/execute-generation.ts` | The guarded step (`stepOperation`, called by Story Play); see [CONTRACT](CONTRACT.md#guarded-step). |
-| `src/execution/stream-guard.ts` | Linear stream guard; admits text, tool-call and reasoning parts under its caps and refuses every other part. |
-| `src/execution/native-mapping.ts` | Pure usage, cost, tool-call and content mapping helpers for `invokeNative` compositions. |
-| `src/execution/transport.ts`, `transport-scripted.ts` | Closed `createTransport({kind: 'live' \| 'scripted'})`: permit-first guarded `fetch` (fixed URL and method, bounded request and response, `redirect: 'error'`, off-path effect id, wire capture). The scripted module loads only on the scripted branch. |
-| `src/execution/step-invoker.ts` | `createStepInvoker` (`prepareWire`, `invokeNative`) over the single-consumer AI SDK stream; `invokeStepOnModel` runs the same path on an injected model. |
-| `src/execution/preview-handoff.ts` | Bounded non-blocking preview handoff: `offer` is synchronous, a full queue or a failing publisher turns preview off, `drain` is bounded. |
-| `src/execution/index.ts` | The public `./execution` entry. |
-| `test/` | Offline package tests against compiled `dist/` (unit `.mjs`) and network-isolated integration suites. |
+```text
+packages/ai/models/
+  src/execution/
+    index.ts                  # the one public entry, @offscreen/models/execution
+    transport.ts              # createTransport: live or scripted; permit-first send, bounds, effect id, generation read
+    step-invoker.ts           # createStepInvoker: prepareWire, invoke; the AI SDK stream over the pinned adapter
+    invoke.ts                 # invoke: one send, stop and cleanup bounds, proven-unsent, outcome
+    classify.ts               # validation of a native result: answer, proposals, or why not
+    result.ts                 # result types and the precedence that makes an uncertain exposure unknown
+    supplier-charge.ts        # the charge from the supplier's record, checked against the stream
+    openrouter-generation.ts  # bounded GET of the generation record; exact cost text
+    stream-guard.ts           # stream caps: events, text, metadata, raw bytes; single cancel
+    native-mapping.ts         # usage, cost, tool-call and content mapping from the AI SDK step
+    preview-handoff.ts        # bounded, non-blocking preview of text deltas
+    usd-decimal.ts            # USD decimal text validation and comparison
+    execute-generation.ts     # legacy: stepOperation, Story Play's lane until the seam move
+    live-receipt.ts           # legacy: live exchange receipt, same
+  test/unit/                  # offline specification and implementation tests
+  test/fixtures/provider.ts   # an OpenRouter stand-in behind global fetch; anything else throws
+```
 
-There is no `src/index.ts` root entry; consumers import `@offscreen/models/execution` only.
+`@offscreen/models/execution` is the only export. Workflow code never imports this Node package. The Worker composes the transport and the invoker ([apps/worker/src/roles/story-play.ts](../../../apps/worker/src/roles/story-play.ts)), and Story Play's writer calls them.
 
-**Test layout**
+## How it works
 
-| Area                        | Path                                          | Discovery                                                                              |
-| --------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Unit                        | `test/unit/{stream-guard,proposal-lane,preview-handoff,transport}.test.mjs` | `pnpm test` (after `tsc`; four files)                                                 |
-| Step invoker        | `test/integration/step-invoker.test.ts` | `pnpm typecheck:step-invoker` and `pnpm test:step-invoker` only (same `unshare --net`/`env -i` isolation): scripted-transport send guard, wire identity, stream equivalence, effect id, single consumer, selected and restrictive stream caps over the real adapter wire, terminals, cancel reaching the body and source, delayed and missing cancel acknowledgement, native stall bounds, preview. |
-| OpenRouter adapter contract | `test/integration/openrouter-adapter.test.ts` | `pnpm typecheck:openrouter` and `pnpm test:openrouter` only; not ordinary CI discovery |
-| Guarded step | `test/unit/proposal-lane.test.mjs`; `test/integration/proposal-lane.test.ts` | unit under `pnpm test`; native offline `pnpm typecheck:proposal` and `pnpm test:proposal` (same `unshare --net`/`env -i` isolation), not ordinary CI discovery |
-| Joint agent turn | `test/integration/agent-turn.test.ts`; `test/integration/agent-turn/fixtures.ts` | native offline `pnpm typecheck:agent-turn` and `pnpm test:agent-turn` (no network, no credentials): `@offscreen/agents` assembly, skills and `runTurn` over the real lane and pinned OpenRouter adapter. Test-only; not a runtime entry. |
-| Durable specimen | `test/integration/agent-turn-durable.test.ts`; `test/integration/durable/` | native offline `pnpm typecheck:agent-durable` and `TEMPORAL_CLI=<pinned 1.10.1 path> pnpm --filter @offscreen/models test:agent-durable`; see [Durable specimen](#durable-specimen). Test-only; not ordinary CI discovery. |
+`createStepInvoker` checks the routing is strict (MOD-9) and pins the model, the routing and `usage.include`. `prepareWire` runs the adapter against a capturing transport to get the exact request bytes, with no permit and no span. `invoke` runs the same request over the real transport. The transport gives the exact bytes to the caller's synchronous permit port before any I/O. It reports the effect id from the response header, or else from the first stream id, and caps the response. The stream guard enforces the stream caps and cancels the source once. A deadline timer, the caller's abort and a cleanup bound stop the step. The native result is validated in `classify.ts`. Any uncertainty after a send (usage missing, cleanup unconfirmed, the call threw or hung) makes it `unknown` (`result.ts`, MOD-18). After a possibly sent step with an effect id, `supplier-charge.ts` reads the generation record through the transport and compares it with the stream's counts and cost.
 
-`pnpm --filter @offscreen/models build` and `typecheck` compile `src`. `test` runs the unit files against compiled `dist/`. `test:openrouter` runs the real maintained `@openrouter/ai-sdk-provider` 3.1.0 V4 chat adapter through `ai` 7.0.183 against a synthetic HTTP fixture inside `unshare --user --map-root-user --net` with an empty environment (`env -i`). The test refuses to start (`OPENROUTER_OFFLINE_REQUIRED`) outside a loopback-only namespace or with an ambient environment, uses a dummy key, replaces global `fetch` with a sentinel, and sends only through an injected fixture fetch. The invoker suites use a scripted transport and never reach a network; there is no application edge. No provider, credential, SQL or native Temporal call is made. The adapter suite is an offline component contract, not a deployed OpenRouter service or funded path.
+The AI SDK itself throws when a step that offered no tools gets a tool call, so the stream's usage is lost and the outcome is `unknown`, not a refusal (MOD-13 with MOD-18).
 
-**Adapter behavior at the pinned versions (offline):** compatibility `strict` is required for stream usage (`stream_options.include_usage`); the default `compatible` mode omits it. Caller `providerOptions.openrouter` and `headers` replace the pinned model, routing and `Authorization`; an empty `provider: {}` clears routing. An absent provider `usage` object is normalized to explicit zeros with no raw usage evidence, so a normalized zero is not proof of zero charge. A truncated stream ends with finish reason `other`, not `stop`. A pre-aborted signal still reaches `fetch`, which must refuse it. These are SDK facts, not production guarantees; no production strict-consumer, financial or stream-terminal guarantee is inferred.
+## Development
 
-[Contract](CONTRACT.md) · [Usage custody](../../commerce/usage/README.md). Workflow code uses the native Workflow-safe model proxy and never imports this Node package. This package keeps no public routing, request/wire, normalization or result utilities. A funded path must prove reserve-before-dispatch, single-use permit, exact budget and identity, idempotent settlement and unknown-effect reconciliation.
+```sh
+pnpm --filter @offscreen/models build
+pnpm --filter @offscreen/models typecheck   # source, then the tests (tsconfig.test.json)
+pnpm --filter @offscreen/models test        # build, then node --test over test/unit (about 3 s)
+```
 
-## Durable specimen
-
-Test-only specimen of one agent turn run as a Temporal Workflow, under `test/integration/durable/` (fixture server, Workflow host, Activities, Worker entry) and `test/integration/agent-turn-durable.test.ts` (parent and gates D1-D8). It is not a production Worker and activates nothing: no runtime export, no app or Worker wiring, no shared Temporal, no provider, no credential, no funded operation.
-
-**Run:** `TEMPORAL_CLI=<pinned 1.10.1 path> pnpm --filter @offscreen/models test:agent-durable`. The script runs inside `unshare --user --map-root-user --net` (loopback only) with `env -i` and a 300 s bound. The test starts and owns an ephemeral Temporal server through the CLI; typecheck is `pnpm --filter @offscreen/models typecheck:agent-durable`.
-
-**Gates:** D1 Workflow bundle (without plugin; a Node import fails), D2 in-process/Workflow equivalence, D3 recovery after worker replacement, D4 replay (and determinism violation for the reordered Workflow), D5 uncertain mutation (heartbeat timeout, readback, `unknown-effect` hold), D6 cancellation, D7 owner fence, D8 history census (no sentinel secret, size budget).
-
-**Limits:** the tool Activity has no Usage-fence verify endpoint, so tool fencing is evidenced by the commit log, not by a fence read. Skill state is per process. Synthetic Usage only; not money evidence. See [CONTRACT](CONTRACT.md#durable-specimen-test-scope).
+Every test is offline. `test/fixtures/provider.ts` replaces `globalThis.fetch` with a router: `POST /chat/completions` answers from the test's handler, `GET /generation` answers from its record handler, and any other request throws. The tests use a dummy key and the base URL `https://openrouter.invalid/api/v1`. Specification tests are titled with the MOD IDs they prove (`transport.test.mjs`, `wire.test.ts`, `invoke.test.ts`). `stream-guard`, `preview-handoff`, `proposal-lane` and `live-receipt` are implementation tests. The last two test legacy code and go with it.
 
 ## Known gaps
 
-- The exact-pin wire obligations and header effect-id availability are not proven against a live provider; the tests are provider-free.
-- [CONTRACT](CONTRACT.md#not-required) records which provenance Models must preserve as an open question.
+- **Legacy exports.** `stepOperation`, `createPreviewHandoff`, `lookupOpenRouterGeneration`, the live-receipt functions and `usdDecimalLexemesEqual` remain exported because Story Play's generation step still uses them. That step moves to `invoke` next; USG-REQ-02, which it waited for, is on main. Removal obligation: in that change, delete these exports, `execute-generation.ts`, `live-receipt.ts`, the legacy part of `openrouter-generation.ts`, `invokeNative` and the two legacy tests.
+- **MOD-25 `(not built)`.** A scripted transport has no generation record, so a scripted step's charge is `unresolved` (`lookup-unavailable`). Building it means the script receives the request (so it can answer the record GET), and about ten script users in the Worker and Story Play tests change with it.
+- **MOD-26 `(not built)`.** `invoke` never derives an amount from a float. The legacy lane still passes Story Play a stream cost made with `String(float)`, and that path goes with the legacy exports.
+- **Live provider not proven.** The header effect id, the generation record's shape and the verified provider name (`openai` → `OpenAI`) come from earlier evidence and the adapter's behaviour at the pinned versions, not from a live call in this package's tests.

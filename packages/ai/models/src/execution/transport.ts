@@ -1,9 +1,10 @@
-// Guarded send path for one physical provider request (DUR §7.1 step 3, §7.2 "Provider effect id").
-// `fetchFor(ctx)` returns a `fetch` for the AI SDK provider. Before any I/O it pins the URL and method, bounds the
-// request, offers the exact bytes to the caller's synchronous permit port and sends nothing when refused. It never
-// follows a redirect, bounds the response and reports the provider effect id off the consumer path.
+// The closed transport of one provider exchange. `fetchFor(ctx)` returns a `fetch` for the AI SDK provider: before any
+// I/O it pins the URL and method, bounds the request, offers the exact bytes to the caller's synchronous permit port and
+// sends nothing when refused. It never follows a redirect, bounds the response and reports the provider effect id off
+// the consumer path. `readGeneration` reads the provider's record of one generation, for the supplier's charge.
 
-import type { WireScript } from './transport-scripted.js';
+/** A scripted provider: answers the exact permitted request bytes, never reaching a network. */
+export type WireScript = (wire: Uint8Array) => Response | Promise<Response>;
 
 export type TransportBounds = {
   readonly baseURL: string;
@@ -53,6 +54,11 @@ export interface Transport {
   fetchFor(ctx: SendContext): typeof fetch;
   /** The provider settings the SDK needs; the key is for the provider's own `Authorization` header only. */
   providerSettings(): { readonly baseURL: string; readonly apiKey: string };
+  /** GET of the provider's record of one generation; undefined when this transport has no provider to ask. */
+  readGeneration(
+    generationId: string,
+    signal: AbortSignal,
+  ): Promise<Response> | undefined;
 }
 
 const isBound = (n: unknown): n is number =>
@@ -92,11 +98,22 @@ export async function createTransport(
     signal: AbortSignal,
   ) => Promise<Response>;
   let apiKey: string;
+  let readGeneration: Transport['readGeneration'];
   if (config.kind === 'scripted') {
-    const { createScriptedSender } = await import('./transport-scripted.js');
-    const sender = createScriptedSender(config.script);
-    send = (wire, _request, signal) => sender(wire, signal);
+    const { script } = config;
+    if (typeof script !== 'function') {
+      throw new TypeError('scripted transport needs a script function');
+    }
     apiKey = 'scripted-not-a-key';
+    send = async (wire, _request, signal) => {
+      signal.throwIfAborted();
+      const response = await script(wire);
+      if (!(response instanceof Response)) {
+        throw new TypeError('script must return a Response');
+      }
+      return response;
+    };
+    readGeneration = () => undefined;
   } else {
     apiKey = config.apiKey;
     send = (wire, request, signal) =>
@@ -107,10 +124,22 @@ export async function createTransport(
         redirect: 'error',
         signal,
       });
+    const generationUrl = config.baseURL.replace(/\/+$/, '') + '/generation';
+    readGeneration = (generationId, signal) => {
+      const url = new URL(generationUrl);
+      url.searchParams.set('id', generationId);
+      return fetch(url, {
+        method: 'GET',
+        headers: { authorization: `Bearer ${apiKey}` },
+        redirect: 'error',
+        signal,
+      });
+    };
   }
 
   return {
     providerSettings: () => ({ baseURL: config.baseURL, apiKey }),
+    readGeneration,
     fetchFor(ctx) {
       return async (input, init) => {
         const request = new Request(input, init);

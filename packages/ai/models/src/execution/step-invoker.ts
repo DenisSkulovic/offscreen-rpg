@@ -1,6 +1,7 @@
-// Production step invoker (DUR §7.1 step 3). One guarded physical send per authorized step: the AI SDK single-consumer
-// stream runs over the guarded transport, the one `fullStream` reader feeds the preview handoff and the early effect id,
-// and the single completed step is mapped to the lane's structural result. No tool is executed by the SDK, no retry.
+// The step invoker: `prepareWire` and `invoke` (CONTRACT, Wire and Invocation). One guarded physical send per step:
+// the AI SDK single-consumer stream runs over the guarded transport, the one `fullStream` reader feeds the preview
+// handoff and the early effect id, and the single completed step is mapped to a structural result. The SDK executes no
+// tool and never retries. `invokeNative` is the legacy unvalidated step the legacy lane uses.
 
 import { createHash } from 'node:crypto';
 import { context } from '@opentelemetry/api';
@@ -18,10 +19,9 @@ import type {
   LanguageModelV4StreamPart,
 } from '@ai-sdk/provider';
 import type { ModelMessage, OutputInterface, StepResult, ToolSet } from 'ai';
-import type {
-  LaneNativeRequest,
-  LaneNativeResult,
-} from './execute-generation.js';
+import type { LaneNativeResult } from './result.js';
+import type { LaneNativeRequest } from './execute-generation.js';
+import { invokeStep, type InvokeContext, type StepOutcome } from './invoke.js';
 import {
   costFromMetadata,
   laneContent,
@@ -42,7 +42,7 @@ export type StepRequest = LaneNativeRequest<
   /** The output cap the price quote was made for; sent to the provider so the quote binds it. */
   readonly maxOutputTokens: number;
 };
-export type StepResultMapped = LaneNativeResult<ModelMessage, unknown>;
+type StepResultMapped = LaneNativeResult<ModelMessage, unknown>;
 
 export type StepInvokerConfig = {
   readonly transport: Transport;
@@ -78,14 +78,17 @@ export type PreparedWire = {
 export interface StepInvoker {
   /** Serializes the request exactly as it would be sent, without any send, permit or network call. */
   prepareWire(request: StepRequest): Promise<PreparedWire>;
+  /** One bounded, validated step with its exposure facts and the supplier's charge. */
+  invoke(request: StepRequest, ctx: InvokeContext): Promise<StepOutcome>;
+  /** Legacy: the unvalidated native step, for the legacy lane only. */
   invokeNative(
     request: StepRequest,
     ctx: StepContext,
   ): Promise<StepResultMapped>;
 }
 
-/** The specimen classification: an object failure keeps its usage; a retryable API failure is transient. */
-export function nativeFailure(error: unknown): StepResultMapped {
+/** An object failure keeps its usage; a retryable API failure is transient. */
+function nativeFailure(error: unknown): StepResultMapped {
   if (NoObjectGeneratedError.isInstance(error) && error.usage !== undefined) {
     return {
       kind: 'error',
@@ -267,50 +270,32 @@ async function runStep(
 }
 
 /**
- * The same production step path over an already built model (for example a typed test model). Production code uses
- * `createStepInvoker`, which builds the model from the guarded transport.
+ * Spend safety (MOD-9): a funded step must never let the provider fall back to another route. Fallbacks must be
+ * disabled, parameters required, data collection denied, zero data retention required and the provider allowlist
+ * non-empty. Returns the first allowed provider, which the supplier's record must name.
  */
-export function invokeStepOnModel(
-  model: LanguageModelV4,
-  caps: StreamGuardCaps,
-  request: StepRequest,
-  ctx: StepContext,
-  cleanupMs: number = CLEANUP_MS,
-  timeout?: StepTimeout,
-): Promise<StepResultMapped> {
-  return runStep(
-    model,
-    createStreamGuard(caps, effectIdReporter(ctx.onEffectId)),
-    request,
-    ctx,
-    cleanupMs,
-    timeout,
-  );
-}
-
-/**
- * Spend safety: a funded step must never let the provider fall back to another route.
- * Fallbacks must be disabled, the provider allowlist non-empty, and zero data retention required.
- */
-function assertStrictRouting(routing: Readonly<Record<string, unknown>>): void {
-  const only = routing.only;
+function strictRoutingProvider(
+  routing: Readonly<Record<string, unknown>>,
+): string {
+  const [provider, ...others] = Array.isArray(routing.only)
+    ? (routing.only as unknown[])
+    : [];
   const strict =
     routing.allow_fallbacks === false &&
     routing.require_parameters === true &&
     routing.data_collection === 'deny' &&
     routing.zdr === true &&
-    Array.isArray(only) &&
-    only.length > 0 &&
-    only.every((item) => typeof item === 'string' && item.length > 0);
-  if (!strict) {
+    [provider, ...others].every((p) => typeof p === 'string' && p !== '');
+  if (!strict || typeof provider !== 'string') {
     throw new TypeError(
       'step invoker routing must set allow_fallbacks: false, require_parameters: true, data_collection: deny, zdr: true and a non-empty only list',
     );
   }
+  return provider;
 }
 
 export function createStepInvoker(config: StepInvokerConfig): StepInvoker {
-  assertStrictRouting(config.routing);
+  const providerId = strictRoutingProvider(config.routing);
   const { transport } = config;
   const cleanupMs = config.cleanupMs ?? CLEANUP_MS;
   const modelFor = (send: SendContext): LanguageModelV4 => {
@@ -327,7 +312,30 @@ export function createStepInvoker(config: StepInvokerConfig): StepInvoker {
     });
   };
 
+  const invokeNative: StepInvoker['invokeNative'] = (request, ctx) => {
+    const guard = createStreamGuard(
+      config.caps,
+      effectIdReporter(ctx.onEffectId),
+    );
+    const base = modelFor({
+      consume: ctx.consume,
+      onEffectId: ctx.onEffectId,
+      signal: request.abortSignal,
+      guard,
+    });
+    return runStep(base, guard, request, ctx, cleanupMs, config.timeout);
+  };
+  const deps = {
+    transport,
+    model: config.model,
+    providerId,
+    cleanupMs,
+    invokeNative,
+  };
+
   return {
+    invokeNative,
+    invoke: (request, ctx) => invokeStep(deps, request, ctx),
     async prepareWire(request) {
       return context.with(suppressTracing(context.active()), async () => {
         const capture: { bytes?: Uint8Array } = {};
@@ -374,20 +382,6 @@ export function createStepInvoker(config: StepInvokerConfig): StepInvoker {
           size: bytes.byteLength,
         };
       });
-    },
-
-    invokeNative(request, ctx) {
-      const guard = createStreamGuard(
-        config.caps,
-        effectIdReporter(ctx.onEffectId),
-      );
-      const base = modelFor({
-        consume: ctx.consume,
-        onEffectId: ctx.onEffectId,
-        signal: request.abortSignal,
-        guard,
-      });
-      return runStep(base, guard, request, ctx, cleanupMs, config.timeout);
     },
   };
 }
