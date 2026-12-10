@@ -21,6 +21,7 @@
 | The product is story co-creation with a writer: the Storyteller writes, participants steer through offered interventions, as a character, a group or a hand above the story. | The first vision pillar; `story/participation.md` |
 | The current aim is limited: the Storyteller writes in its workspace and Library, participants read the passages it provides and choose among the options it offers. D&D-style mechanics will be supported later. Co-op stays, with or without mechanics. | D&D stays in `story/mechanics.md`, marked `(not built)` |
 | It is not a game and not an RPG: no gameplay. It is co-creating any story with a writer, as the hand of god. Time belongs to the writer as a narrative instrument; the story does not progress while participants are away. | Vision rewritten; the rule's game design type becomes the story specification under `story/`; possessions and space fold into mechanics and worlds |
+| Forks from any published passage stay, as a later capability. The product is to be renamed, since it is neither offscreen nor an RPG. Content guardrails, including stories set in existing franchises, are a later question. | History pillar keeps forks; the name is replaced once chosen; a Needs clarification note in `policies/content-safety.md` |
 | Real-time life is not part of the product: earned progression, real elapsed time for actions, absence and response windows, unattended routines, notifications, and the long-life benchmarks. It is kept as an idea for later inspiration, not deleted. Worlds of many participants are likewise kept as an idea. | Their content moves to backlog ideas `work/backlog/real-time-life/` and `work/backlog/large-shared-worlds/`; no spec documents for time, absence or notifications |
 | `story/configuration.md` is its own document (decided by the agent on standards). | It owns how the independent choices combine, prepared vs custom stories, and what a campaign may lock; each system owns the meaning of its own option |
 
@@ -86,4 +87,5 @@ The tree may change as documents are harvested; a change is recorded here and in
 | Step | Document | State |
 | --- | --- | --- |
 | 0 | Capability map and harvest ledger | Done |
-| 1 | `foundations/vision.md` | Next |
+| 1 | `foundations/vision.md` | Accepted by the owner; the product name is to be replaced |
+| 2 | `foundations/stakeholders.md` | Next |

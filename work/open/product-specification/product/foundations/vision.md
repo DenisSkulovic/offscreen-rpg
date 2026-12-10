@@ -46,7 +46,7 @@ Offscreen RPG is a co-op experience whose first iteration allows at most one par
 
 ### History is exact and persistent
 
-What was published stays as it was published. A published passage is a durable point in the story's history that can be revisited as it was. Reading history never changes the story.
+What was published stays as it was published. A published passage is a durable point in the story's history that can be revisited as it was, and from which an independent continuation can be forked that inherits nothing from what came after it. Reading history never changes the story.
 
 ### The Storyteller is an investigative author
 
