@@ -97,8 +97,8 @@ const FILE_POLICY = {
 } as const;
 
 /** The semantic version of every writer tool contract. */
-export const WRITER_TOOL_VERSION = '1.0.0';
-export const WRITER_TERMINAL: Terminal = Object.freeze({
+const WRITER_TOOL_VERSION = '1.0.0';
+const WRITER_TERMINAL: Terminal = Object.freeze({
   tool: 'submit_proposal',
 });
 

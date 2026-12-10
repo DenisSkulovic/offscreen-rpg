@@ -10,40 +10,23 @@ export type {
   ModelContext,
   ModelContextInput,
 } from '../context/assemble-model-context.js';
-export {
-  buildToolResultMessage,
-  CONTEXT_CAPS,
-} from '../context/message-window.js';
+export { CONTEXT_CAPS } from '../context/message-window.js';
 export type {
   ContextCaps,
   ContextRefusalCode,
   ContextResult,
 } from '../context/message-window.js';
 
-export {
-  DEFINITION_CAPS,
-  TOOL_NAME_PATTERN,
-  validateExecutionDefinition,
-} from '../composition/definition.js';
 export type {
   AgentLimits,
   DefinitionRefusal,
-  DefinitionValidation,
   ExecutionDefinition,
   Terminal,
   ToolDescriptor,
 } from '../composition/definition.js';
 
-export { runTurn, WRAP_UP_INSTRUCTION } from './run-turn.js';
+export { runTurn } from './run-turn.js';
 export type { AdmittedTurn, TurnDefinition } from './run-turn.js';
-export { fixtureTurnLimits, resolveTurnLimits } from './limits.js';
-export type { LimitsResolution, TurnLimits } from './limits.js';
-export { createOutcomeRecorder, TURN_CODE_STATE } from './outcome.js';
-export type {
-  AcceptedAnswer,
-  OutcomeRecorder,
-  TurnCode,
-  TurnIdentity,
-  TurnOutcome,
-  TurnState,
-} from './outcome.js';
+export { fixtureTurnLimits } from './limits.js';
+export type { TurnLimits } from './limits.js';
+export type { TurnCode, TurnOutcome, TurnState } from './outcome.js';

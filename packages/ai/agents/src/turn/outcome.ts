@@ -21,8 +21,7 @@ export type TurnCode =
   | 'generation-unresolved'
   | 'effect-failed'
   | 'unknown-effect'
-  | 'invalid-answer'
-  | 'cleanup-unconfirmed';
+  | 'invalid-answer';
 
 export const TURN_CODE_STATE: Readonly<Record<TurnCode, TurnState>> =
   Object.freeze({
@@ -43,7 +42,6 @@ export const TURN_CODE_STATE: Readonly<Record<TurnCode, TurnState>> =
     'effect-failed': 'failed',
     'unknown-effect': 'failed',
     'invalid-answer': 'failed',
-    'cleanup-unconfirmed': 'failed',
   });
 
 export type TurnOutcome = Readonly<{
@@ -62,6 +60,7 @@ export type TurnOutcome = Readonly<{
     knownEffectIds: readonly string[];
     unresolvedEffectRefs: readonly string[];
   }>;
+  /** `quarantined` while any effect is unresolved: an in-flight operation's cleanup is unconfirmed. */
   cleanup: 'settled' | 'quarantined';
 }>;
 
@@ -79,7 +78,7 @@ export type AcceptedAnswer = Readonly<{
 /**
  * Accumulates one turn's facts. The first `stop` is sticky: later stops and later text never
  * overwrite it. `finish` maps to the closed outcome; `completed` additionally requires no
- * unresolved effect and settled cleanup.
+ * unresolved effect, which is also what leaves cleanup unconfirmed (an `unknown` tool outcome).
  */
 export interface OutcomeRecorder {
   readonly stopped: boolean;
@@ -90,7 +89,6 @@ export interface OutcomeRecorder {
   knownEffect(id: string): void;
   notInvoked(key: string): void;
   unresolvedEffect(ref: string): void;
-  quarantine(): void;
   stop(code: TurnCode): void;
   finish(accepted?: AcceptedAnswer): TurnOutcome;
 }
@@ -99,7 +97,6 @@ export function createOutcomeRecorder(identity: TurnIdentity): OutcomeRecorder {
   let steps = 0;
   let toolAttempts = 0;
   let stopCode: TurnCode | undefined;
-  let quarantined = false;
   const known: string[] = [];
   const unresolved: string[] = [];
   const skipped: string[] = [];
@@ -126,7 +123,7 @@ export function createOutcomeRecorder(identity: TurnIdentity): OutcomeRecorder {
       knownEffectIds: [...known],
       unresolvedEffectRefs: [...unresolved],
     },
-    cleanup: quarantined || unresolved.length > 0 ? 'quarantined' : 'settled',
+    cleanup: unresolved.length > 0 ? 'quarantined' : 'settled',
   });
 
   return {
@@ -160,9 +157,6 @@ export function createOutcomeRecorder(identity: TurnIdentity): OutcomeRecorder {
         unresolved.push(ref);
       }
     },
-    quarantine() {
-      quarantined = true;
-    },
     stop(code) {
       stopCode ??= code;
     },
@@ -175,9 +169,6 @@ export function createOutcomeRecorder(identity: TurnIdentity): OutcomeRecorder {
       }
       if (unresolved.length > 0) {
         return build('unknown-effect');
-      }
-      if (quarantined) {
-        return build('cleanup-unconfirmed');
       }
       return build('ok', accepted);
     },

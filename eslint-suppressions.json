@@ -94,13 +94,13 @@
   },
   "packages/ai/agents/src/tools/local-tool.ts": {
     "complexity": {
-      "count": 2
+      "count": 1
     },
     "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/ai/agents/src/tools/workspace-tools.ts": {
