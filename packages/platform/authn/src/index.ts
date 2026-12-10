@@ -15,8 +15,8 @@ export {
   findLocalAdminUserIdByEmail,
   readAdminAccount,
   readAdminAccounts,
-} from './admin-accounts.js';
-export type { AdminAccountRecord } from './admin-accounts.js';
+} from './db/queries.js';
+export type { AdminAccountRecord } from './db/queries.js';
 // The Better Auth pieces an HTTP host needs. Hosts take them from here, not from their own
 // `better-auth` dependency, so that one copy is loaded: the one whose errors
 // `resolveSession` recognizes.

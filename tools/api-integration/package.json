@@ -6,7 +6,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
-    "test:integration": "node --test test/auth-options.test.ts test/auth-config.test.ts test/auth-email-disabled.test.ts test/bootstrap.test.ts"
+    "test:integration": "node --test test/auth-options.test.ts test/auth-config.test.ts test/auth-email-disabled.test.ts test/bootstrap.test.ts",
+    "test:native": "node --test --test-concurrency=1 test/auth-native.integration.ts"
   },
   "dependencies": {
     "@offscreen/api": "workspace:*",

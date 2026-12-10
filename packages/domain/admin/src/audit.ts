@@ -26,7 +26,7 @@ export async function writeAccessAudit(
   environment: string,
   entries: readonly AuditEntry[],
 ): Promise<void> {
-  // The same Drizzle type mismatch as in AuthN's `admin-accounts.ts`.
+  // The same Drizzle type mismatch as in AuthN's `db/queries.ts`.
   const drizzle = db as unknown as PgDatabase<PgQueryResultHKT>;
   await inStep(
     'audit',

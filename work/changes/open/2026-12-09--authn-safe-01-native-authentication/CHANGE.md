@@ -1,6 +1,6 @@
 # AUTHN-SAFE-01 | Native authentication correctness and simplification
 
-**State:** in construction, paused (usage limit). Done: T01 dependency alignment and schema comparison; T02 auth.ts, config telemetry refusal and API problem boundary (untested); T03 patch, README and nine-case deadline test (PASS, unpatched negative FAIL as expected). Open: T02 proof, T04 cleanup, native PostgreSQL suite, docs, focused commands.
+**State:** built candidate, awaiting independent review. T01–T04 complete; evidence below. Not joined.
 **Kind:** implementation, compact direct Change; one agent, sequential, no child agents.
 **Commission:** owner, 2026-12-09, through the ChatGPT planner, who is also the independent reviewer. The commission also authorizes:
 
@@ -65,3 +65,23 @@ Historical mechanism evidence: AUTHN-D01 `E1-DRAFT.md` at `cfa863550`. The inves
 - **Documentation:**
   - the Authn README and cross-package owners are reconciled;
   - external activation stays blocked.
+
+## Evidence
+
+Base: `origin/main` at rebase time (recorded in the review handoff). Disposable PostgreSQL `postgres:18.7-trixie` in its own container `authn-safe-01-pg` on a random loopback port; never the development stack.
+
+| Proof                                                                                                                                         | Result                                                                                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm --filter @offscreen/authn test` (incl. nine GitHub stall cases; unpatched negative FAIL recorded at `dbc10b1ce`)                        | PASS 13/13                                                                                                                         |
+| `pnpm --filter @offscreen/api test`                                                                                                           | PASS 125/125                                                                                                                       |
+| `pnpm --filter @offscreen/api-integration test:integration` (incl. telemetry override refusal)                                                | PASS 12/12                                                                                                                         |
+| `test:native`: real API, SDK 1.7.30 and PostgreSQL under the exact `game_runtime` role, full migration history, GitHub stand-in on `fetch`    | PASS 13/13                                                                                                                         |
+| Mutation controls on the built Authn (`transaction: false`, no sign-out hook, no sign-in refusal, session refresh on, `onAPIError.throw` off) | each caught by its native case                                                                                                     |
+| `check:schema`, `check:history`                                                                                                               | PASS                                                                                                                               |
+| `pnpm --filter @offscreen/db test`                                                                                                            | 44/45; `validates the repository migration journal` FAILS on main too (expects 17 entries, journal has 19; package untouched here) |
+
+Native cases: first-sign-in provisioning with an HttpOnly session cookie and encrypted provider token; same identity reaches the same user; four concurrent first callbacks leave one user and one account; an injected account-insert failure leaves no user and no session; caller OAuth fields and header-unsafe redirects refused with typed 400s before any state row or provider call, foreign callback 403, fixed scopes; session reads: no renewal even through a native read without the per-call flag, expired and forged sessions 401, unreachable store 503; sign-out revokes the row and clears the cookie; absent or stale session succeeds; injected revocation failure answers 503 `SIGN_OUT_UNAVAILABLE` with no `Set-Cookie`, the session still authenticates and a retry succeeds; foreign, `null` and missing origins with a cookie are refused 403 before any revocation; an unexpected SDK failure on the raw mount answers the sanitized Problem Details 500 with nothing printed; a stalled token exchange settles at about 5 s with an error redirect and no session, and `close` returns only after it, then closes the database.
+
+**Removed or moved:** `src/admin-accounts.ts` → `src/db/queries.ts` (with its test); the duplicated owner-tag pattern (one owner, `schemas.ts`); the stale `updateAge` comment; the WIP `Set-Cookie`/`Location` removal in `sendProblem`, because the raw mount writes nothing before its handler settles. `deriveOwnerTag` and `deriveOwnerTagKey` stay exported: thirteen API, Authn and integration tests consume them.
+
+**Not run / limits:** real GitHub OAuth against a registered application; the paths outside the API (infrastructure owner). No migration, public registration, live OAuth or deployment.
