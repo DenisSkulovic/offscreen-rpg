@@ -32,3 +32,44 @@ Explicit owner ratification, relayed through the coordinating ChatGPT session on
 - Current E1 single-flight, single-live-operation and activation restrictions remain binding until a successor is implemented, independently qualified and appropriately authorized.
 
 The owner's direction for this consolidation also settles the following. Protected recovery is required wherever conclusive evidence permits it, and unresolved uncertainty stays held. The current nonrenewing sponsored allowance, platform safety ceilings and future renewable customer usage are distinct, and no renewal period is selected. Retired story-budget and mission-permission machinery are historical compatibility obligations eligible for safe retirement. E2's proposed projections, incident classifications, tables and concurrency mechanisms are not selected; they belong to the successor target design. C01, H01, H02, DBF-H03/G2, G03 and G04 and every other gate above are unchanged.
+
+## E2 planner clarifications (2026-12-10)
+
+**Attribution correction.** An earlier version of this section, at `e2b6a2fdb4223b83d8260fafadf456d6be8fcaba`, recorded the six items below as owner decisions. They are **planner clarifications from the coordinating ChatGPT session**, not direct owner ratification. They guide the E2 candidate. Items 2 and 4 restate existing selected behavior and are retained as such in the requirements (2026-12-10 reconciliation); they are not separately spoken owner decisions.
+
+1. **Ordinary allowance change** stays immediate. A first-time `sponsored-lifetime` rule needs initialization. Lane-bound Admin authorization, receipt identity, revision and historical replay are preserved.
+2. **Administrative lifetime read.** `readLifetimeUsage`'s exact raw-fact fallback is kept when no rule exists. It is read-only, never an admission authority, and never used for a missing or faulted projection of an existing rule.
+3. **Projection semantics.** Stored selector and window semantics are derived metadata, not policy authority. Admission checks them against current policy. Settlement and closure maintain projections without current-policy authorization or validation. A logical fault denies new funded work and preserves liability recovery.
+4. **Lanes.** The schema allows more than one lane of a transport, and administration refuses that configuration. Projection identity is policy-lane-specific, and attribution stays transport-pooled. No additional lane is activated.
+5. **Rule bounds** stay 20 per scope and 100 per admission (at most 40 for a two-scope admission); the persisted vector and historical contracts are not narrowed.
+6. **Incident predicates.** Reuse USG-SIMP-01's exact `unresolvedIncident` and `readAttemptHolds`.
+
+The single-transaction reconstruction those clarifications accompanied was measured once at 1M operations ([receipt](https://github.com/DenisSkulovic/offscreen-rpg/blob/39478dcefe5933ad40aad61ece8d78a580bd1825/work/designs/open/usage/specimens/e2/receipts/2026-12-10-pg18-maintenance-1m.json)). Platform reconstruction was terminated by `transaction_timeout`. ChatGPT then **rejected** that mechanism.
+
+## E2 snapshot maintenance (2026-12-10)
+
+**Owner decision (direct, 2026-12-10, given in the Claude Code session).** Protected accounting maintenance may pause fresh funded work for the affected scope only: the transport for platform maintenance, and only that account on its transport for account maintenance. Settlement, release, closure and authenticated recovery always stay available. This is the owner's answer to pass-03 M04 (online versus maintenance availability). It is canonical in the [Usage requirements](../../../../packages/commerce/usage/REQUIREMENTS.md#required-behavior).
+
+**Engineering proposals (ChatGPT, for independent defense; not owner-ratified).**
+
+- Protected snapshot maintenance: off-lock REPEATABLE READ reconstruction into inactive rows of the same two relations, fenced by durable lane and account fact epochs, with a short separately locked activation.
+- The incident hold classes (`operation`, `payer`, `systemic`) and the reuse of `acknowledge_incident` without a separate local-clear command.
+
+Their realization is [E2-CANDIDATE](E2-CANDIDATE.md). The policy questions this section left open were settled by the owner below.
+
+## E2 target policy decisions (2026-12-10)
+
+**Owner decisions (explicitly ratified 2026-12-10, relayed by the coordinating ChatGPT commission).** These are required outcomes. The mechanisms that realize them in [E2-CANDIDATE](E2-CANDIDATE.md) (hold classes, epochs, staged relations, functions, receipt constraints, grants) remain unratified engineering proposals for independent defense.
+
+1. **Incident isolation (M02).** Operation-local by default. Escalate to the payer or the supplier lane only when evidence requires it. No unknown-count or unknown-money thresholds.
+2. **Growth and retention (M01).** Retain authoritative financial facts with no automatic expiry. Qualify at 1M historical operations including a 100k-operation account. Monitor growth, and never deny settlement merely because qualified capacity was exceeded.
+3. **Maintenance availability (M04, liveness).** Variable-duration suspension of fresh funded work during protected maintenance is accepted. Liability recovery is preserved, and activation is exact after relevant monetary mutations subside. This extends the direct decision above and settles the liveness question as an accepted trade-off.
+4. **First-time historical allowance.** An explicit preparation-required refusal and protected zero-limit initialization. No asynchronous Admin workflow and no wider allowance-login permissions.
+
+Canonical owners: [Usage](../../../../packages/commerce/usage/REQUIREMENTS.md), [Admin](../../../../packages/domain/admin/REQUIREMENTS.md), [Admin Web](../../../../packages/web/admin/REQUIREMENTS.md) and the [spending contract](../../../../docs/technical/platform/spending-and-entitlements.md). The binding E1 restrictions remain until a successor is implemented, independently qualified and explicitly authorized for activation.
+
+Every gate above (C01, H01, H02, DBF-H03/G2, G03, G04) and the 2026-12-09 target requirements are unchanged. No construction, migration, grant, paid call or activation is authorized.
+
+## E2 deferral (2026-12-10)
+
+**Owner decision (relayed by the coordinating ChatGPT commission, after committee pass 04).** Development priority moves to package simplification, elegance and removal of accidental complexity; unimplemented requirements and safely contained limitations may stay recorded as TODOs. USG-D01 E2 development is deferred. [Committee pass 04](https://github.com/DenisSkulovic/offscreen-rpg/blob/39478dcefe5933ad40aad61ece8d78a580bd1825/work/designs/open/usage/committee/pass-04.md) reviewed candidate `8612861fa97f46e4a0482b533aac83f3a0d13c91` as REVISE AND RE-DEFEND with five High findings (R04-H01–H05), one Medium and one Low; they stay open at their original severity, and the deferral is not acceptance of the architecture. The four target policy decisions above remain ratified requirements. No correction, defense, benchmark campaign or construction is commissioned; the binding E1 restrictions remain.
