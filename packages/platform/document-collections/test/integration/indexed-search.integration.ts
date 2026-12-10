@@ -7,11 +7,13 @@ import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import {
   CodecBusyError,
+  CorruptContentError,
   digestOf,
   encodeFull,
 } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
 import {
+  rankWorkingBodies,
   readDocument,
   requireAdoptableEdition,
   revokeGrant,
@@ -790,6 +792,64 @@ test('OND grep and ranked search over a non-indexed historical edition find a hi
     ),
     0,
     'the searches wrote no index',
+  );
+});
+
+test('OND indexed, on-demand and working ranking give the same score and line; a corrupt body fails', async () => {
+  await main();
+  const id = await newCollection(db, 'ondemand-parity');
+  // Several chunks, CRLF and astral text; the term is in a later chunk. a.md and b.md share
+  // one digest.
+  const body = `${'🚀 é line\r\n'.repeat(1000)}the dragon sleeps\r\nend`;
+  const made = await commit(db, id, [
+    create('a.md', body),
+    create('b.md', body),
+    create('c.md', 'no match'),
+  ]);
+  const view = (items: readonly SearchItem[]) =>
+    items.map((i) => [i.path, i.score, i.line]);
+  const indexed = await search(id, made.edition, 'Dragon');
+  assert.ok(indexed.kind === 'ok' && indexed.incomplete === undefined);
+  await commit(
+    db,
+    id,
+    made.changed.map((c) => update(c.versionId, c.documentId, 'now tiny')),
+  );
+  assert.equal(await indexedMode(id, made.edition), undefined);
+  const onDemand = await search(id, made.edition, 'Dragon');
+  assert.ok(onDemand.kind === 'ok' && onDemand.incomplete === undefined);
+  assert.deepEqual(view(onDemand.items), view(indexed.items));
+  assert.deepEqual(
+    indexed.items.map((i) => [i.path, i.line]),
+    [
+      ['a.md', 1001],
+      ['b.md', 1001],
+    ],
+  );
+  const working = await db.transaction((tx) =>
+    rankWorkingBodies(tx, [{ id: 'w', text: body }], 'Dragon'),
+  );
+  assert.ok(working.kind === 'ok');
+  assert.deepEqual(
+    working.ranked.map((r) => [r.score, r.line]),
+    [[indexed.items[0]!.score, 1001]],
+  );
+
+  // A corrupt historical body fails the on-demand search; it is never a complete miss.
+  const admin = new Client({ connectionString: fx!.superUrl });
+  await admin.connect();
+  try {
+    await admin.query(
+      `update collection_content set payload = set_byte(payload, 3, get_byte(payload, 3) # 255)
+       where collection_id = $1 and digest = $2`,
+      [id, sha(body)],
+    );
+  } finally {
+    await admin.end();
+  }
+  await assert.rejects(
+    search(id, made.edition, 'Dragon'),
+    (error: unknown) => error instanceof CorruptContentError,
   );
 });
 

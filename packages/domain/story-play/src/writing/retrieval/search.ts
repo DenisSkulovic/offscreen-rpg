@@ -1,12 +1,10 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { LocalToolRefusal } from '@offscreen/agents/composition';
+import { CorruptContentError } from '@offscreen/text-versioning';
 import {
-  chunkBounds,
-  chunkTexts,
-  localizeLine,
   MAX_WORKING_BODIES,
-  MAX_WORKING_TOTAL_BYTES,
+  rankingPrefix,
   rankWorkingBodies,
   searchDocumentsAt,
   type EditionRef,
@@ -19,6 +17,7 @@ import type { Fence, FenceIdentity } from '../attempts/fence.js';
 import { readContentTexts } from '../../content/read.js';
 import { titleOf } from '../../publication/prepare.js';
 import {
+  storyPlayContent,
   storyPlayWorkingRevision,
   workingFile,
   workingSet,
@@ -171,8 +170,10 @@ export interface RankLiveWorkingOptions {
 
 /**
  * Live candidate bodies of the working set, ranked with the base search's per-chunk expression,
- * read from the caller's snapshot. A savepoint holds every statement: one cancelled at the
- * deadline loses only this part, and the snapshot transaction stays usable.
+ * read from the caller's snapshot. The ranked prefix (path order, within the body and byte
+ * bounds) is chosen from stored sizes; only its bodies are decoded. A savepoint holds every
+ * statement: one cancelled at the deadline loses only this part, and the snapshot transaction
+ * stays usable.
  */
 export async function rankLiveWorking(
   o: RankLiveWorkingOptions,
@@ -187,6 +188,7 @@ export async function rankLiveWorking(
           path: workingFile.path,
           revision: workingFile.revision,
           digest: storyPlayWorkingRevision.contentDigest,
+          byteLength: storyPlayContent.byteLength,
         })
         .from(workingFile)
         .innerJoin(
@@ -200,6 +202,13 @@ export async function rankLiveWorking(
             ),
           ),
         )
+        .leftJoin(
+          storyPlayContent,
+          and(
+            eq(storyPlayContent.storyId, o.storyId),
+            eq(storyPlayContent.digest, storyPlayWorkingRevision.contentDigest),
+          ),
+        )
         .where(
           and(
             eq(workingFile.workingSetId, o.setId),
@@ -209,17 +218,20 @@ export async function rankLiveWorking(
         )
         .orderBy(sql`${workingFile.path} collate "C"`)
         .limit(MAX_WORKING_BODIES + 1);
-      let incomplete = rows.length > MAX_WORKING_BODIES;
-      const live = rows
-        .slice(0, MAX_WORKING_BODIES)
-        .flatMap((r) =>
-          r.digest === null ? [] : [{ ...r, digest: r.digest }],
-        );
-      if (live.length === 0) {
+      const { prefix, incomplete } = rankingPrefix(
+        rows.map((r) => {
+          // A live revision always names a content row of this story.
+          if (r.digest === null || r.byteLength === null) {
+            throw new CorruptContentError('content row is missing');
+          }
+          return { ...r, digest: r.digest, byteLength: r.byteLength };
+        }),
+      );
+      if (prefix.length === 0) {
         return { items: [], incomplete };
       }
       const texts = new Map<string, string>();
-      const digests = [...new Set(live.map((r) => r.digest))];
+      const digests = [...new Set(prefix.map((r) => r.digest))];
       for (let i = 0; i < digests.length; i += 16) {
         if (o.signal.aborted || performance.now() >= o.deadlineAt) {
           return none;
@@ -233,55 +245,39 @@ export async function rankLiveWorking(
           texts.set(d, t);
         }
       }
-      let total = 0;
-      const bodies: { id: string; text: string }[] = [];
-      for (const r of live) {
-        const text = texts.get(r.digest);
-        if (text === undefined) {
-          continue;
-        }
-        total += Buffer.byteLength(text);
-        if (total > MAX_WORKING_TOTAL_BYTES) {
-          incomplete = true;
-          break;
-        }
-        bodies.push({ id: r.documentId, text });
-      }
       if (o.signal.aborted || performance.now() >= o.deadlineAt) {
         return none;
       }
       await boundStatements(tx, o.deadlineAt);
-      const ranked = await rankWorkingBodies(tx, bodies, o.query);
+      // `readContentTexts` returns every digest it was given or throws.
+      const ranked = await rankWorkingBodies(
+        tx,
+        prefix.map((r) => ({ id: r.documentId, text: texts.get(r.digest)! })),
+        o.query,
+      );
       if (ranked.kind !== 'ok') {
         return none;
       }
-      const byId = new Map(live.map((r) => [r.documentId, r]));
+      const byId = new Map(prefix.map((r) => [r.documentId, r]));
       return {
         incomplete,
         items: ranked.ranked.flatMap((hit) => {
           const row = byId.get(hit.id);
-          const text = texts.get(row?.digest ?? '');
-          if (row === undefined || text === undefined) {
-            return [];
-          }
-          const chunks = chunkTexts(text, chunkBounds(text));
-          const linesBefore = chunks
-            .slice(0, hit.bestChunk)
-            .reduce((n, c) => n + c.split('\n').length - 1, 0);
-          return [
-            {
-              documentId: row.documentId,
-              versionId: `working:${row.revision}`,
-              path: row.path,
-              line: localizeLine(
-                o.query,
-                chunks[hit.bestChunk] ?? null,
-                linesBefore,
-              ),
-              score: hit.score,
-              source: { revision: Number(row.revision), digest: row.digest },
-            },
-          ];
+          return row === undefined
+            ? []
+            : [
+                {
+                  documentId: row.documentId,
+                  versionId: `working:${row.revision}`,
+                  path: row.path,
+                  line: hit.line,
+                  score: hit.score,
+                  source: {
+                    revision: Number(row.revision),
+                    digest: row.digest,
+                  },
+                },
+              ];
         }),
       };
     });

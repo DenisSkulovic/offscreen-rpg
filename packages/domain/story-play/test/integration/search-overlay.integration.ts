@@ -6,6 +6,7 @@ import { after, before, test } from 'node:test';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { SearchItem } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
+import { CorruptContentError } from '@offscreen/text-versioning';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { workingFile } from '../../src/db/tables/index.js';
 import { createFence } from '../../src/writing/attempts/fence.js';
@@ -291,6 +292,45 @@ test('a ranked working body erased before settlement refuses the whole result', 
   });
   await assert.rejects(search.run(), AuthorityDenied);
   assert.deepEqual(await search.rows(), []);
+});
+
+test('the ranked working prefix is chosen by stored size: later bodies are never decoded; a corrupt one fails', async () => {
+  const h = await oneBaseDocument();
+  for (const [path, text] of [
+    ['w1.md', 'needle one'],
+    ['w2.md', 'needle two'],
+    ['w3.md', 'needle three'],
+  ] as const) {
+    await h.mount().fs.writeFile(path, text);
+  }
+  const corrupt = (text: string, byteLength?: number) =>
+    withMigrator(fx, (c) =>
+      c.query(
+        `update story_play_content set payload = '\\xdeadbeef'::bytea${
+          byteLength === undefined ? '' : `, byte_length = ${byteLength}`
+        } where story_id = $1 and digest = $2`,
+        [h.storyId, sha256(text)],
+      ),
+    );
+  // w2 claims 64 MiB, so with w1 it crosses the bound: w2 and w3 are cut before decoding.
+  // Both are corrupt, so decoding either would fail the read.
+  await corrupt('needle two', 64 * 1024 * 1024);
+  await corrupt('needle three');
+  const run = () =>
+    searchOf(h)(
+      { query: 'needle', mode: 'content', limit: 20 },
+      new AbortController().signal,
+    );
+  const { result } = await run();
+  assert.ok(result.kind === 'ok');
+  assert.equal(result.incomplete, true);
+  assert.deepEqual(
+    result.items.map((i) => [i.path, i.line]),
+    [['w1.md', 1]],
+  );
+  // A corrupt body inside the prefix fails the read; it is never a complete miss.
+  await corrupt('needle one');
+  await assert.rejects(run(), CorruptContentError);
 });
 
 test('metadata search finds new and renamed working documents, literally and case-sensitively', async () => {
