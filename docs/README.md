@@ -17,7 +17,7 @@ Component requirements live beside each package, in its `REQUIREMENTS.md` or the
 
 | Folder | Standard name | Holds |
 | --- | --- | --- |
-| [architecture/](architecture/README.md) | Architecture description (ISO/IEC/IEEE 42010) | Structure and views of the system, labelled current or target. |
+| [architecture/](architecture/README.md) | Architecture description (ISO/IEC/IEEE 42010) | The binding design for structure, in the [architecture views](../.agents/rules/architecture-documentation.md). |
 | [decisions/](decisions/README.md) | Decision records (ADRs) | One selected architecture or product trade-off each: rationale, consequences and revisit trigger. Numbered and superseded, not rewritten. |
 | [guides/](guides/README.md) | How-to guides | Workstation setup, local development and testing, content authoring. |
 | [runbooks/](runbooks/README.md) | Runbooks | Operating procedures for clusters, deployment and recovery: exact commands, preconditions, expected results and safety. |

@@ -2,6 +2,8 @@
 
 **Standing:** binding. **This file owns the laws.** Code-level craft: [code quality](code-quality.md). Package inventory and activation: [packages/README](../../packages/README.md).
 
+> **Needs rework.** The [architecture documentation rule](architecture-documentation.md) places the architecture principles (the prime laws on structure, and the app and package shapes) in `docs/architecture/solution-strategy.md`, with this file keeping severity, the standard-first procedure, the checklist and enforcement. Until that move is made, the laws below stay binding here.
+
 **Applies to every role that writes, plans, reviews or selects code work**: new files, new packages, new folders, new dependencies, new abstractions, and any edit that adds logic to an app. Load it before choosing where code lives. If a plan or diff conflicts with a law below, stop and report; do not rationalize.
 
 **Severity:** a violation of a law below is a **High** finding that blocks the affected scope ([review policy](review-policy.md#finding-severity-and-blocking)). Existing code that already deviates is debt, not precedent: it never licenses a new violation, and touched code moves toward the law only when that is within the assigned scope.
