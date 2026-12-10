@@ -1,13 +1,12 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { LocalToolRefusal } from '@offscreen/agents/composition';
+import { CorruptContentError } from '@offscreen/text-versioning';
 import {
-  chunkBounds,
-  chunkTexts,
-  localizeLine,
   MAX_WORKING_BODIES,
-  MAX_WORKING_TOTAL_BYTES,
+  rankingPrefix,
   rankWorkingBodies,
+  readVersionMetadata,
   searchDocumentsAt,
   type EditionRef,
   type SearchItem,
@@ -19,6 +18,7 @@ import type { Fence, FenceIdentity } from '../attempts/fence.js';
 import { readContentTexts } from '../../content/read.js';
 import { titleOf } from '../../publication/prepare.js';
 import {
+  storyPlayContent,
   storyPlayWorkingRevision,
   workingFile,
   workingSet,
@@ -169,10 +169,94 @@ export interface RankLiveWorkingOptions {
   readonly deadlineAt: number;
 }
 
+/** Live candidate files in path order with their stored body sizes, at most one past the bound. */
+async function liveCandidates(tx: Tx, o: RankLiveWorkingOptions) {
+  const rows = await tx
+    .select({
+      documentId: workingFile.documentId,
+      path: workingFile.path,
+      revision: workingFile.revision,
+      digest: storyPlayWorkingRevision.contentDigest,
+      byteLength: storyPlayContent.byteLength,
+    })
+    .from(workingFile)
+    .innerJoin(
+      storyPlayWorkingRevision,
+      and(
+        eq(storyPlayWorkingRevision.workingSetId, workingFile.workingSetId),
+        eq(storyPlayWorkingRevision.documentId, workingFile.documentId),
+        eq(
+          storyPlayWorkingRevision.revisionSeq,
+          workingFile.currentRevisionSeq,
+        ),
+      ),
+    )
+    .leftJoin(
+      storyPlayContent,
+      and(
+        eq(storyPlayContent.storyId, o.storyId),
+        eq(storyPlayContent.digest, storyPlayWorkingRevision.contentDigest),
+      ),
+    )
+    .where(
+      and(
+        eq(workingFile.workingSetId, o.setId),
+        eq(workingFile.area, 'candidate'),
+        eq(workingFile.state, 'live'),
+      ),
+    )
+    .orderBy(sql`${workingFile.path} collate "C"`)
+    .limit(MAX_WORKING_BODIES + 1);
+  return rows.map((r) => {
+    // A live revision always names a content row of this story.
+    if (r.digest === null || r.byteLength === null) {
+      throw new CorruptContentError('content row is missing');
+    }
+    return { ...r, digest: r.digest, byteLength: r.byteLength };
+  });
+}
+
+const DECODE_BATCH = 16;
+
+/**
+ * The prefix's bodies, each digest decoded once in bounded batches; undefined once the call is
+ * aborted or its deadline passes. Missing or corrupt content throws.
+ */
+async function decodeBodies(
+  tx: Tx,
+  o: RankLiveWorkingOptions,
+  prefix: readonly { readonly documentId: string; readonly digest: string }[],
+): Promise<{ id: string; text: string }[] | undefined> {
+  const digests = [...new Set(prefix.map((r) => r.digest))];
+  const texts = new Map<string, string>();
+  for (let i = 0; i < digests.length; i += DECODE_BATCH) {
+    if (o.signal.aborted || performance.now() >= o.deadlineAt) {
+      return undefined;
+    }
+    await boundStatements(tx, o.deadlineAt);
+    const batch = digests.slice(i, i + DECODE_BATCH);
+    const decoded = await readContentTexts(tx, o.storyId, batch);
+    for (const digest of batch) {
+      const text = decoded.get(digest);
+      if (text === undefined) {
+        throw new CorruptContentError('content row is missing');
+      }
+      texts.set(digest, text);
+    }
+  }
+  // Every prefix digest was set above, or the call threw.
+  return prefix.map((r) => ({
+    id: r.documentId,
+    text: texts.get(r.digest) as string,
+  }));
+}
+
 /**
  * Live candidate bodies of the working set, ranked with the base search's per-chunk expression,
- * read from the caller's snapshot. A savepoint holds every statement: one cancelled at the
- * deadline loses only this part, and the snapshot transaction stays usable.
+ * read from the caller's snapshot. The ranked prefix (path order, within the body and byte
+ * bounds) is chosen from stored sizes; only its bodies are decoded. A savepoint holds every
+ * statement: one cancelled at the deadline loses only this part, and the snapshot transaction
+ * stays usable.
  */
 export async function rankLiveWorking(
   o: RankLiveWorkingOptions,
@@ -181,73 +265,16 @@ export async function rankLiveWorking(
   try {
     return await o.tx.transaction(async (tx: Tx): Promise<WorkingRank> => {
       await boundStatements(tx, o.deadlineAt);
-      const rows = await tx
-        .select({
-          documentId: workingFile.documentId,
-          path: workingFile.path,
-          revision: workingFile.revision,
-          digest: storyPlayWorkingRevision.contentDigest,
-        })
-        .from(workingFile)
-        .innerJoin(
-          storyPlayWorkingRevision,
-          and(
-            eq(storyPlayWorkingRevision.workingSetId, workingFile.workingSetId),
-            eq(storyPlayWorkingRevision.documentId, workingFile.documentId),
-            eq(
-              storyPlayWorkingRevision.revisionSeq,
-              workingFile.currentRevisionSeq,
-            ),
-          ),
-        )
-        .where(
-          and(
-            eq(workingFile.workingSetId, o.setId),
-            eq(workingFile.area, 'candidate'),
-            eq(workingFile.state, 'live'),
-          ),
-        )
-        .orderBy(sql`${workingFile.path} collate "C"`)
-        .limit(MAX_WORKING_BODIES + 1);
-      let incomplete = rows.length > MAX_WORKING_BODIES;
-      const live = rows
-        .slice(0, MAX_WORKING_BODIES)
-        .flatMap((r) =>
-          r.digest === null ? [] : [{ ...r, digest: r.digest }],
-        );
-      if (live.length === 0) {
+      const { prefix, incomplete } = rankingPrefix(await liveCandidates(tx, o));
+      if (prefix.length === 0) {
         return { items: [], incomplete };
       }
-      const texts = new Map<string, string>();
-      const digests = [...new Set(live.map((r) => r.digest))];
-      for (let i = 0; i < digests.length; i += 16) {
-        if (o.signal.aborted || performance.now() >= o.deadlineAt) {
-          return none;
-        }
-        await boundStatements(tx, o.deadlineAt);
-        for (const [d, t] of await readContentTexts(
-          tx,
-          o.storyId,
-          digests.slice(i, i + 16),
-        )) {
-          texts.set(d, t);
-        }
-      }
-      let total = 0;
-      const bodies: { id: string; text: string }[] = [];
-      for (const r of live) {
-        const text = texts.get(r.digest);
-        if (text === undefined) {
-          continue;
-        }
-        total += Buffer.byteLength(text);
-        if (total > MAX_WORKING_TOTAL_BYTES) {
-          incomplete = true;
-          break;
-        }
-        bodies.push({ id: r.documentId, text });
-      }
-      if (o.signal.aborted || performance.now() >= o.deadlineAt) {
+      const bodies = await decodeBodies(tx, o, prefix);
+      if (
+        bodies === undefined ||
+        o.signal.aborted ||
+        performance.now() >= o.deadlineAt
+      ) {
         return none;
       }
       await boundStatements(tx, o.deadlineAt);
@@ -255,33 +282,26 @@ export async function rankLiveWorking(
       if (ranked.kind !== 'ok') {
         return none;
       }
-      const byId = new Map(live.map((r) => [r.documentId, r]));
+      const byId = new Map(prefix.map((r) => [r.documentId, r]));
       return {
         incomplete,
         items: ranked.ranked.flatMap((hit) => {
           const row = byId.get(hit.id);
-          const text = texts.get(row?.digest ?? '');
-          if (row === undefined || text === undefined) {
-            return [];
-          }
-          const chunks = chunkTexts(text, chunkBounds(text));
-          const linesBefore = chunks
-            .slice(0, hit.bestChunk)
-            .reduce((n, c) => n + c.split('\n').length - 1, 0);
-          return [
-            {
-              documentId: row.documentId,
-              versionId: `working:${row.revision}`,
-              path: row.path,
-              line: localizeLine(
-                o.query,
-                chunks[hit.bestChunk] ?? null,
-                linesBefore,
-              ),
-              score: hit.score,
-              source: { revision: Number(row.revision), digest: row.digest },
-            },
-          ];
+          return row === undefined
+            ? []
+            : [
+                {
+                  documentId: row.documentId,
+                  versionId: `working:${row.revision}`,
+                  path: row.path,
+                  line: hit.line,
+                  score: hit.score,
+                  source: {
+                    revision: Number(row.revision),
+                    digest: row.digest,
+                  },
+                },
+              ];
         }),
       };
     });
@@ -294,9 +314,60 @@ export async function rankLiveWorking(
 }
 
 /**
+ * Each live candidate file with the metadata it would be searched by: its path, and the pinned
+ * title and labels of its base version read at the set's own base edition, or, for a new
+ * document, the title publication would give it.
+ */
+async function liveMetadata(tx: Tx, setId: string) {
+  const [set] = await tx
+    .select({
+      collectionId: workingSet.collectionId,
+      baseEdition: workingSet.baseEdition,
+    })
+    .from(workingSet)
+    .where(eq(workingSet.id, setId));
+  if (set === undefined) {
+    throw new AuthorityDenied();
+  }
+  const files = await tx
+    .select({
+      documentId: workingFile.documentId,
+      path: workingFile.path,
+      revision: workingFile.revision,
+      baseVersionId: workingFile.baseVersionId,
+    })
+    .from(workingFile)
+    .where(
+      and(
+        eq(workingFile.workingSetId, setId),
+        eq(workingFile.area, 'candidate'),
+        eq(workingFile.state, 'live'),
+      ),
+    );
+  const pinned = await readVersionMetadata(
+    tx,
+    { collectionId: set.collectionId, edition: Number(set.baseEdition) },
+    files.flatMap(({ documentId, baseVersionId }) =>
+      baseVersionId === null ? [] : [{ documentId, versionId: baseVersionId }],
+    ),
+  );
+  return files.map((file) => {
+    if (file.baseVersionId === null) {
+      return { ...file, fields: [file.path, titleOf(file.path)] };
+    }
+    const base = pinned.get(file.documentId);
+    // A recorded base that is not this document's version at the set's own base edition is
+    // an integrity failure: nothing is derived in its place.
+    if (base?.versionId !== file.baseVersionId) {
+      throw new LocalToolRefusal('failed', 'corrupt');
+    }
+    return { ...file, fields: [file.path, base.title, ...base.labels] };
+  });
+}
+
+/**
  * Live candidate documents whose path, title or a label contains the query, case-sensitively
- * and literally, as the base metadata search matches. A document of the base keeps its pinned
- * title and labels; a new one has the title publication would give it. No body is read.
+ * and literally, as the base metadata search matches. No body is read.
  */
 export async function matchLiveMetadata(o: {
   readonly tx: Tx;
@@ -307,34 +378,18 @@ export async function matchLiveMetadata(o: {
   try {
     return await o.tx.transaction(async (tx: Tx): Promise<WorkingRank> => {
       await boundStatements(tx, o.deadlineAt);
-      const { rows } = await tx.execute<{
-        document_id: string;
-        path: string;
-        revision: string | number;
-        title: string | null;
-        labels: string[] | null;
-      }>(sql`
-        select f.document_id, f.path, f.revision, v.title, v.labels
-        from working_file f
-        left join collection_document_version v on v.version_id = f.base_version_id
-        where f.working_set_id = ${o.setId} and f.area = 'candidate' and f.state = 'live'`);
+      const files = await liveMetadata(tx, o.setId);
       return {
         incomplete: false,
-        items: rows
-          .filter((row) =>
-            [
-              row.path,
-              row.title ?? titleOf(row.path),
-              ...(row.labels ?? []),
-            ].some((text) => text.includes(o.query)),
-          )
-          .map((row) => ({
-            documentId: row.document_id,
-            versionId: `working:${row.revision}`,
-            path: row.path,
+        items: files
+          .filter((file) => file.fields.some((text) => text.includes(o.query)))
+          .map((file) => ({
+            documentId: file.documentId,
+            versionId: `working:${file.revision}`,
+            path: file.path,
             line: null,
             score: 0,
-            source: { revision: Number(row.revision) },
+            source: { revision: Number(file.revision) },
           })),
       };
     });

@@ -216,7 +216,7 @@ perf('RET-Q1/Q3 performance: 5,000 documents plus one 8 MiB body', async () => {
         path: '',
         caseSensitive: true,
         maxTotalMatches: 1000,
-        limits: { statementTimeoutMs: 30_000 },
+        deadlineAt: performance.now() + 30_000,
       });
       assert.equal(r.incomplete, undefined);
     }

@@ -1,28 +1,25 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  FileNotFoundError,
-  UnsupportedGrepPatternError,
-} from '@mastra/core/workspace';
+import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import type { Db, Tx } from '@offscreen/db';
-import { editionFilesystem } from '../../src/adapters/mastra-filesystem/edition-filesystem.js';
+import type { Tx } from '@offscreen/db';
+import { GrepMaskError, grepEdition } from '../../src/search/grep.js';
 import {
-  GrepIncompleteError,
-  GrepMaskError,
+  scanPages,
+  type BodyMatcher,
+  type ScanOptions,
+} from '../../src/search/grep-scan.js';
+import {
   buildCandidateWhere,
   buildOnDemandPageQuery,
   buildPageQuery,
   decodeBatches,
-  grepEdition,
-  isPgNarrowable,
-  relativeTo,
-  scanPages,
   type CandidateRow,
   type PageFetcher,
-  type ScanOptions,
-} from '../../src/adapters/mastra-filesystem/grep.js';
+} from '../../src/search/grep-pages.js';
+import { isPgNarrowable } from '../../src/search/dialect.js';
+import { extractLines } from '../../src/search/lines.js';
 import { normalizeMaskedIds } from '../../src/search/mask.js';
 
 const MID = 'aaaaaaaa-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
@@ -75,15 +72,24 @@ function stubFetcher(rows: CandidateRow[]) {
   return { fetch, calls };
 }
 
+/** A same-thread stand-in for the worker matcher (its semantics are `extractLines`). */
+const matcherOf = (regex: RegExp): BodyMatcher => ({
+  matchBody: async (text, bounds = {}) => extractLines(text, regex, bounds),
+});
+const later = () => performance.now() + 60_000;
+
 const scan = (over: Partial<ScanOptions> = {}): ScanOptions => ({
-  regex: /foo/g,
-  scope: '',
   maxScanBytes: 1_000_000,
   pageSize: 2,
+  pageMaxBytes: 32 * 1024 * 1024,
+  matcher: matcherOf(/foo/g),
+  deadlineAt: later(),
   ...over,
 });
+/** The options every `grepEdition` call carries from its caller. */
+const bound = () => ({ deadlineAt: later(), matcher: matcherOf(/a/g) });
 
-test('pages in order, relative paths, only matching documents are returned', async () => {
+test('pages in order, logical paths, only matching documents are returned', async () => {
   const { fetch, calls } = stubFetcher([
     row('b.md', 'foo'),
     row('a.md', 'x\nfoo'),
@@ -194,13 +200,12 @@ test('the same call yields the same prefix whatever the page size or page byte b
 
 test('page statement: keyset order, window byte cap, first row always kept', () => {
   const q = new PgDialect().sqlToQuery(
-    buildPageQuery(
-      drizzle.mock() as unknown as Tx,
-      undefined,
-      { path: 'a', documentId: '00000000-0000-4000-8000-000000000009' },
-      500,
-      1234,
-    ).getSQL(),
+    buildPageQuery(drizzle.mock() as unknown as Tx, {
+      where: undefined,
+      after: { path: 'a', documentId: '00000000-0000-4000-8000-000000000009' },
+      size: 500,
+      maxBytes: 1234,
+    }).getSQL(),
   );
   assert.match(
     q.sql,
@@ -255,12 +260,6 @@ test('a statement timeout (57014, also wrapped as a cause) is incomplete, keepin
   await assert.rejects(scanPages(boom, scan()), /other/);
 });
 
-test('relative paths: directory root strips the prefix, file root yields the basename', () => {
-  assert.equal(relativeTo('', 'a/b.md'), 'a/b.md');
-  assert.equal(relativeTo('a', 'a/b/c.md'), 'b/c.md');
-  assert.equal(relativeTo('a/b.md', 'a/b.md'), 'b.md');
-});
-
 test('narrowing decision: astral-sensitive `.`/`[^` and non-ASCII /i fall back to no narrowing', () => {
   for (const p of ['foo', 'a\\.b', '[.]x', '[a-z]+', '^a|b$', 'é']) {
     assert.equal(isPgNarrowable(p, true), true, p);
@@ -302,9 +301,16 @@ test('candidate where: regex predicate only when narrowing, masking and scope bo
   assert.ok(full.params.includes('dir/'));
 });
 
-/** Transaction double answering the isolation and indexed-edition checks of `grepEdition`. */
-function snapshotTx(level = 'repeatable read', indexed = true): Tx {
+/** Transaction double answering the isolation, edition and indexed-edition checks of `grepEdition`. */
+function snapshotTx(
+  level = 'repeatable read',
+  indexed = true,
+  exists = true,
+): Tx {
   return {
+    select: () => ({
+      from: () => ({ where: async () => (exists ? [{ edition: 3 }] : []) }),
+    }),
     execute: async (query: Parameters<PgDialect['sqlToQuery']>[0]) => {
       const text = new PgDialect().sqlToQuery(query).sql;
       if (text.includes('transaction_isolation')) {
@@ -320,13 +326,12 @@ function snapshotTx(level = 'repeatable read', indexed = true): Tx {
 
 test('on-demand page query: sizes from collection_content, no text and no collection_search_*', () => {
   const q = new PgDialect().sqlToQuery(
-    buildOnDemandPageQuery(
-      drizzle.mock() as unknown as Tx,
-      undefined,
-      undefined,
-      500,
-      1234,
-    ).getSQL(),
+    buildOnDemandPageQuery(drizzle.mock() as unknown as Tx, {
+      where: undefined,
+      after: undefined,
+      size: 500,
+      maxBytes: 1234,
+    }).getSQL(),
   );
   assert.match(q.sql, /"collection_content"\."byte_length"/);
   assert.match(
@@ -352,7 +357,7 @@ test('grepEdition: a non-REPEATABLE READ transaction throws before any data quer
       grepEdition(
         snapshotTx(level),
         ref,
-        { pattern: 'foo', path: '', caseSensitive: true },
+        { pattern: 'foo', path: '', caseSensitive: true, ...bound() },
         () => {
           fetcherBuilt = true;
           return stubFetcher([]).fetch;
@@ -370,8 +375,8 @@ test('grepEdition: an on-demand edition is never narrowed and never reads collec
   await grepEdition(
     snapshotTx('repeatable read', false),
     ref,
-    { pattern: '^foo', path: '', caseSensitive: false },
-    (_tx, where, pageSource) => {
+    { pattern: '^foo', path: '', caseSensitive: false, ...bound() },
+    (_tx, { where, source: pageSource }) => {
       seen = new PgDialect().sqlToQuery(where as never);
       source = pageSource;
       return stubFetcher([]).fetch;
@@ -389,6 +394,7 @@ test('grepEdition: over-long pattern is unsupported; masked ids and scope reach 
       pattern: 'a'.repeat(1001),
       path: '',
       caseSensitive: true,
+      ...bound(),
     }),
     UnsupportedGrepPatternError,
   );
@@ -401,8 +407,9 @@ test('grepEdition: over-long pattern is unsupported; masked ids and scope reach 
       path: 'dir',
       caseSensitive: true,
       maskedDocumentIds: new Set([MID]),
+      ...bound(),
     },
-    (_tx, where) => {
+    (_tx, { where }) => {
       seen = new PgDialect().sqlToQuery(where as never).sql;
       return stubFetcher([row('dir/x', 'a-b')]).fetch;
     },
@@ -411,14 +418,19 @@ test('grepEdition: over-long pattern is unsupported; masked ids and scope reach 
   assert.doesNotMatch(seen, / ~\*? /, '`.` is not narrowed (astral gap)');
   assert.deepEqual(
     out.results.map((r) => r.path),
-    ['x'],
+    ['dir/x'],
   );
 });
 
 test('grepEdition: NUL pattern, non-UUID mask and over-cap mask are explicit refusals, not driver errors', async () => {
   const tx = snapshotTx();
   await assert.rejects(
-    grepEdition(tx, ref, { pattern: 'a\0b', path: '', caseSensitive: true }),
+    grepEdition(tx, ref, {
+      pattern: 'a\0b',
+      path: '',
+      caseSensitive: true,
+      ...bound(),
+    }),
     UnsupportedGrepPatternError,
   );
   for (const [ids, reason] of [
@@ -439,6 +451,7 @@ test('grepEdition: NUL pattern, non-UUID mask and over-cap mask are explicit ref
         path: '',
         caseSensitive: true,
         maskedDocumentIds: ids,
+        ...bound(),
       }),
       (e: unknown) => e instanceof GrepMaskError && e.reason === reason,
     );
@@ -450,8 +463,8 @@ test('grepEdition: a narrowable pattern is passed to PostgreSQL with the (?n) so
   await grepEdition(
     snapshotTx(),
     ref,
-    { pattern: '^foo', path: '', caseSensitive: false },
-    (_tx, where) => {
+    { pattern: '^foo', path: '', caseSensitive: false, ...bound() },
+    (_tx, { where }) => {
       seen = new PgDialect().sqlToQuery(where as never);
       return stubFetcher([]).fetch;
     },
@@ -460,145 +473,21 @@ test('grepEdition: a narrowable pattern is passed to PostgreSQL with the (?n) so
   assert.match(seen?.sql ?? '', / ~\* /);
 });
 
-/** Transaction double: records the order of authorize and queries; queued rows per query. */
-function fakeDb(queue: unknown[]) {
-  const log: string[] = [];
-  const tx = new Proxy({} as object, {
-    get(_t, method: string) {
-      return () => {
-        log.push(`query:${method}`);
-        const chain: unknown = new Proxy(() => undefined, {
-          get: (_k, key) =>
-            key === 'then'
-              ? (resolve: (v: unknown) => void) => resolve(queue.shift() ?? [])
-              : () => chain,
-        });
-        return chain;
-      };
-    },
-  });
-  const db = {
-    transaction: async (fn: (t: Tx) => Promise<unknown>) => {
-      log.push('begin');
-      return fn(tx as Tx);
-    },
-  } as unknown as Db;
-  return { db, log };
-}
-
-const EXISTS = [{ edition: 3 }];
-const SNAPSHOT = [
-  { rows: [{ level: 'repeatable read' }] },
-  { rows: [{ indexed: true }] },
-];
-
-test('provider grep: authorize runs before any query; results are root-relative', async () => {
-  const { db, log } = fakeDb([
-    EXISTS,
-    ...SNAPSHOT,
-    [],
-    [{ documentId: 'd', path: 'dir/a.md', text: 'foo', utf8Bytes: 3 }],
-  ]);
-  const fs = editionFilesystem({
-    db,
-    edition: ref,
-    authorize: async () => void log.push('authorize'),
-  });
-  const out = await fs.grep?.({
-    pattern: 'foo',
-    path: '/dir',
-    caseSensitive: true,
-    includeHidden: true,
-  });
-  assert.deepEqual(log.slice(0, 3), ['begin', 'authorize', 'query:select']);
-  assert.deepEqual(
-    out?.map((r) => r.path),
-    ['a.md'],
-  );
-});
-
-test('provider grep: a throwing authorize reads nothing; a missing edition is FileNotFound', async () => {
-  const denied = fakeDb([]);
-  const fs = editionFilesystem({
-    db: denied.db,
-    edition: ref,
-    authorize: async () => {
-      throw new Error('no');
-    },
-  });
+test('grepEdition: an edition that does not exist is refused, never searched', async () => {
+  let fetcherBuilt = false;
   await assert.rejects(
-    fs.grep!({
-      pattern: 'x',
-      path: '/',
-      caseSensitive: true,
-      includeHidden: false,
-    }),
-    /no/,
+    grepEdition(
+      snapshotTx('repeatable read', true, false),
+      ref,
+      { pattern: 'foo', path: '', caseSensitive: true, ...bound() },
+      () => {
+        fetcherBuilt = true;
+        return stubFetcher([]).fetch;
+      },
+    ),
+    /edition does not exist/,
   );
-  assert.deepEqual(denied.log, ['begin']);
-  const missing = fakeDb([[]]);
-  const fs2 = editionFilesystem({
-    db: missing.db,
-    edition: ref,
-    authorize: async () => undefined,
-  });
-  await assert.rejects(
-    fs2.grep!({
-      pattern: 'x',
-      path: '/',
-      caseSensitive: true,
-      includeHidden: false,
-    }),
-    FileNotFoundError,
-  );
-});
-
-test('provider grep: traversal path searches nothing (no document query after the existence check)', async () => {
-  const { db, log } = fakeDb([EXISTS]);
-  const fs = editionFilesystem({
-    db,
-    edition: ref,
-    authorize: async () => undefined,
-  });
-  const out = await fs.grep!({
-    pattern: 'foo',
-    path: '/../other',
-    caseSensitive: true,
-    includeHidden: false,
-  });
-  assert.deepEqual(out, []);
-  assert.equal(log.filter((l) => l === 'query:select').length, 1);
-});
-
-test('provider grep: a scan bound raises GrepIncompleteError, never a silent prefix', async () => {
-  const { db } = fakeDb([
-    EXISTS,
-    ...SNAPSHOT,
-    [],
-    [
-      { documentId: 'a', path: 'a', text: 'foo', utf8Bytes: 3 },
-      { documentId: 'b', path: 'b', text: 'foo', utf8Bytes: 3 },
-    ],
-  ]);
-  const fs = editionFilesystem({
-    db,
-    edition: ref,
-    authorize: async () => undefined,
-    grepLimits: { maxScanBytes: 4, statementTimeoutMs: 1000 },
-  });
-  await assert.rejects(
-    fs.grep!({
-      pattern: 'foo',
-      path: '/',
-      caseSensitive: true,
-      includeHidden: false,
-    }),
-    (e: unknown) =>
-      e instanceof GrepIncompleteError &&
-      e.reason === 'scan-bytes' &&
-      e.code === 'GREP_INCOMPLETE' &&
-      !(e instanceof UnsupportedGrepPatternError),
-  );
+  assert.equal(fetcherBuilt, false);
 });
 
 test('on-demand decode batches hold at most 8 MiB each, keep path order and never split a body', () => {

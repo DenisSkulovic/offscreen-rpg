@@ -21,11 +21,10 @@ const MAX_REPEAT = 255;
  * Narrowing is applied to whole bodies and must never exclude a line the JS
  * matcher accepts. `(?n)` makes `^`/`$` match at line boundaries and keeps
  * `.`/negated classes inside one line. Residual differences only widen:
- * `$` before a kept `\r`, and `.` over `\r`. Known gap: JS (no `u` flag)
- * counts an astral character as two code units, PostgreSQL as one, so
- * patterns counting code units over astral text (`^..$` on one emoji)
- * match in JS but not in PostgreSQL. The packet's superset claim does not
- * hold for those; the owner of the provider must decide (see receipt).
+ * `$` before a kept `\r`, and `.` over `\r`. The translation alone is not a superset
+ * over astral text: JS (no `u` flag) counts an astral character as two code units,
+ * PostgreSQL as one, so `^..$` matches one emoji in JS only. `isPgNarrowable` therefore
+ * refuses narrowing for those patterns and for non-ASCII case folding.
  *
  * Shrink of the dialect (nothing is widened): JavaScript runs the exact matcher over
  * bodies up to 8 MiB with a backtracking engine, so a group that is itself repeated more
@@ -172,4 +171,49 @@ function skipBracket(
     }
   }
   return refuse('unterminated bracket expression');
+}
+
+/**
+ * Whether the PostgreSQL regex may be used as a candidate filter. It must never be
+ * NARROWER than the JavaScript matcher, and two engine differences can make it so:
+ * - PostgreSQL counts an astral character as one character, JavaScript without the `u`
+ *   flag as two code units, so a pattern containing an unescaped `.`, a negated bracket
+ *   (`[^`) or an astral character can match in JS where PostgreSQL does not;
+ * - case-insensitive matching folds non-ASCII letters differently (`~*` vs `/i`).
+ * In those cases every scope member is a candidate (still bounded by the scan limits).
+ * Brackets are skipped as units: `.` inside `[...]` is a literal in both engines.
+ */
+export function isPgNarrowable(
+  pattern: string,
+  caseSensitive: boolean,
+): boolean {
+  if (
+    !caseSensitive &&
+    [...pattern].some((ch) => (ch.codePointAt(0) ?? 0) > 0x7f)
+  ) {
+    return false;
+  }
+  // Without the `u` flag JavaScript sees an astral character as two code units (a bracket
+  // `[🚀a]{2}` or `🚀{2}` matches one emoji there), PostgreSQL as one character.
+  if (/[\ud800-\udfff]/.test(pattern)) {
+    return false;
+  }
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c === '\\') {
+      i++;
+    } else if (c === '.') {
+      return false;
+    } else if (c === '[') {
+      if (pattern[i + 1] === '^') {
+        return false;
+      }
+      const close = pattern.indexOf(']', i + 1);
+      if (close === -1) {
+        return false;
+      }
+      i = close;
+    }
+  }
+  return true;
 }

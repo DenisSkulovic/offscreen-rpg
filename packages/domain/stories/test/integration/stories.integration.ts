@@ -453,6 +453,7 @@ test("4 a save whose second source is unavailable rolls back the first source's 
   const edit = await applyBatch(db, alice, {
     collectionId: first!.collectionId,
     operationId: randomUUID(),
+    baseEdition: first!.edition,
     changes: [
       {
         kind: 'create',
