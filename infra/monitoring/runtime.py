@@ -47,7 +47,7 @@ DOCKER_STATS_FORMAT = "{{json .}}"
 KIND_NODE_INSPECT_FORMAT = (
     f'{{{{.Id}}}}\t{{{{.Name}}}}\t{{{{index .Config.Labels "{KIND_CLUSTER_LABEL}"}}}}'
     f'\t{{{{index .Config.Labels "{KIND_ROLE_LABEL}"}}}}\t{{{{.State.Running}}}}'
-    f'\t{{{{json (index .HostConfig.PortBindings "{RELEASE_API_PORT}/tcp")}}}}'
+    f'\t{{{{json (index .NetworkSettings.Ports "{RELEASE_API_PORT}/tcp")}}}}'
 )
 
 FORBIDDEN_PERSISTENCE_KEYS = frozenset(
@@ -122,6 +122,9 @@ class DockerEndpoint:
 
     host: str
     daemon_id: str
+    # The socket file's (device, inode, ctime ns) when the daemon identity was read. The ctime
+    # tells a new socket from the old one when the filesystem reuses the inode number at once.
+    socket_id: tuple[int, int, int]
 
     def args(self, *args: str) -> list[str]:
         return ["--host", self.host, *args]
@@ -599,6 +602,28 @@ def _json_string(stdout: str) -> Optional[str]:
     return value if isinstance(value, str) else None
 
 
+def _socket_id(host: str) -> Optional[tuple[int, int, int]]:
+    """(device, inode, ctime) of the Unix socket a `unix://` endpoint names, or None."""
+    try:
+        st = os.stat(host.removeprefix("unix://"))
+    except (OSError, ValueError):
+        return None
+    return (st.st_dev, st.st_ino, st.st_ctime_ns) if stat.S_ISSOCK(st.st_mode) else None
+
+
+def _read_daemon_id(
+    host: str, run: CommandRunner
+) -> tuple[Optional[str], DockerAccessState, str]:
+    info = run("docker", ["--host", host, "info", "--format", DOCKER_DAEMON_ID_FORMAT])
+    failure = _docker_failure(info, "docker info")
+    if failure:
+        return None, *failure
+    daemon_id = _json_string(info.stdout)
+    if daemon_id is None or not _DOCKER_DAEMON_ID_RE.match(daemon_id):
+        return None, DockerAccessState.UNREADABLE, "docker daemon identity invalid"
+    return daemon_id, DockerAccessState.OK, ""
+
+
 def resolve_docker_endpoint(
     context: str,
     run: CommandRunner,
@@ -614,23 +639,38 @@ def resolve_docker_endpoint(
     if host is None:
         return None, DockerAccessState.UNREADABLE, "docker context endpoint malformed"
     path = host.removeprefix("unix://")
-    if path == host or not path.startswith("/") or os.path.normpath(path) != path:
+    # isprintable() refuses NUL, other control characters and lone surrogates: no filesystem path.
+    if (
+        path == host
+        or not path.isprintable()
+        or not path.startswith("/")
+        or os.path.normpath(path) != path
+    ):
         return None, DockerAccessState.UNREADABLE, "docker context endpoint is not a local unix socket"
-    try:
-        is_socket = stat.S_ISSOCK(os.stat(path).st_mode)
-    except OSError:
-        is_socket = False
-    if not is_socket:
+    socket_id = _socket_id(host)
+    if socket_id is None:
         return None, DockerAccessState.DAEMON_ABSENT, "docker socket missing"
+    daemon_id, state, reason = _read_daemon_id(host, run)
+    if daemon_id is None:
+        return None, state, reason
+    return DockerEndpoint(host=host, daemon_id=daemon_id, socket_id=socket_id), DockerAccessState.OK, ""
 
-    info = run("docker", ["--host", host, "info", "--format", DOCKER_DAEMON_ID_FORMAT])
-    failure = _docker_failure(info, "docker info")
-    if failure:
-        return None, *failure
-    daemon_id = _json_string(info.stdout)
-    if daemon_id is None or not _DOCKER_DAEMON_ID_RE.match(daemon_id):
-        return None, DockerAccessState.UNREADABLE, "docker daemon identity invalid"
-    return DockerEndpoint(host=host, daemon_id=daemon_id), DockerAccessState.OK, ""
+
+def confirm_docker_endpoint(
+    endpoint: DockerEndpoint, run: CommandRunner
+) -> tuple[DockerAccessState, str]:
+    """Check again, on the same explicit endpoint, that neither the daemon nor its socket changed.
+
+    Separate CLI connections: this detects an observable replacement, not every swap in between.
+    """
+    daemon_id, state, reason = _read_daemon_id(endpoint.host, run)
+    if daemon_id is None:
+        return state, reason
+    if daemon_id != endpoint.daemon_id:
+        return DockerAccessState.STALE, "docker daemon identity changed during cycle"
+    if _socket_id(endpoint.host) != endpoint.socket_id:
+        return DockerAccessState.STALE, "docker socket replaced during cycle"
+    return DockerAccessState.OK, ""
 
 
 def discover_kind_nodes(
@@ -753,23 +793,26 @@ class DockerSnapshotCollector:
             return refused(scope_id, *failure)
 
         rows, malformed_rows = _parse_ps_rows(ps_outcome.stdout)
-        records: list[dict[str, Any]] = []
-        sequence = sequence_start
         if not rows and not malformed_rows:
-            sequence += 1
-            records.append(
-                _docker_coverage_empty(
-                    clock=clock,
-                    scope_id=scope_id,
-                    collector_session=collector_session,
-                    sequence=sequence,
-                    config=self.config,
-                    kube_verified=kube_verified,
-                )
+            confirmed, reason = confirm_docker_endpoint(endpoint, self.run)
+            if confirmed is not DockerAccessState.OK:
+                return refused(self._scope_id(None), confirmed, reason)
+            empty = _docker_coverage_empty(
+                clock=clock,
+                scope_id=scope_id,
+                collector_session=collector_session,
+                sequence=sequence_start + 1,
+                config=self.config,
+                kube_verified=kube_verified,
             )
-            return records, sequence, DockerAccessState.NO_CONTAINERS, (
+            return [empty], sequence_start + 1, DockerAccessState.NO_CONTAINERS, (
                 KubeProbeState.VERIFIED if kube_verified else KubeProbeState.SKIPPED
             )
+
+        records: list[dict[str, Any]] = []
+        sequence = sequence_start
+        # Restart observations of this cycle, committed only once the endpoint is confirmed.
+        observed_started_at: dict[tuple[str, str], str] = {}
 
         name_counts: dict[str, int] = {}
         for _, name, _ in rows:
@@ -784,7 +827,7 @@ class DockerSnapshotCollector:
             started_at = inspect["startedAt"]
             key = (endpoint.daemon_id, container_id)
             prior = self._started_at.get(key)
-            self._started_at[key] = started_at
+            observed_started_at[key] = started_at
             stats_metrics = _fetch_stats(self.run, endpoint, container_id)
             if stats_metrics is None:
                 partial = True
@@ -806,6 +849,7 @@ class DockerSnapshotCollector:
                 "docker": {
                     "context": context,
                     "containerId": container_id,
+                    "idResolved": True,
                     "name": name,
                     "duplicateName": name_counts[name] > 1,
                     "state": state,
@@ -845,6 +889,10 @@ class DockerSnapshotCollector:
                 }
             )
 
+        confirmed, reason = confirm_docker_endpoint(endpoint, self.run)
+        if confirmed is not DockerAccessState.OK:
+            return refused(self._scope_id(None), confirmed, reason)
+        self._started_at.update(observed_started_at)
         kube_state = KubeProbeState.VERIFIED if kube_verified else KubeProbeState.SKIPPED
         return records, sequence, DockerAccessState.OK, kube_state
 
@@ -929,19 +977,24 @@ def _safe_inspect(
 def _fetch_stats(
     run: CommandRunner, endpoint: DockerEndpoint, container_id: str
 ) -> Optional[dict[str, Any]]:
+    """Memory metrics from a response that names exactly this container, or None."""
     outcome = run(
         "docker",
-        endpoint.args("stats", "--no-stream", "--format", DOCKER_STATS_FORMAT, container_id),
+        endpoint.args(
+            "stats", "--no-stream", "--no-trunc", "--format", DOCKER_STATS_FORMAT, container_id
+        ),
         timeout_s=STATS_COMMAND_TIMEOUT_S,
     )
     if not outcome.ok:
         return None
-    line = outcome.stdout.strip().splitlines()[0] if outcome.stdout.strip() else ""
+    lines = outcome.stdout.splitlines()
+    if len(lines) != 1:
+        return None
     try:
-        payload = json.loads(line)
+        payload = json.loads(lines[0])
     except json.JSONDecodeError:
         return None
-    if not isinstance(payload, dict):
+    if not isinstance(payload, dict) or payload.get("ID") != container_id:
         return None
     metrics = parse_docker_stats_json(payload)
     metrics["sourceTimestamp"] = None

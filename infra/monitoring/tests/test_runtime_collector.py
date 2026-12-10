@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -570,6 +571,32 @@ class RuntimeCollectorFixtureTest(unittest.TestCase):
         ]
         self.assertTrue(docker_coverage)
         self.assertEqual({c["reason"] for c in docker_coverage}, {"docker daemon identity invalid"})
+        self.assertGreater(len(_host_windows(self.state_root)), 2)
+
+    def test_endpoint_path_with_embedded_nul_is_unreadable_coverage(self) -> None:
+        """H01: an unrepresentable socket path is refused before any filesystem or daemon call."""
+        nul_path = json.dumps(self.host + "\0.sock")
+        self.docker.overrides[("context", "inspect")] = CommandOutcome(
+            ok=True, status=0, stdout=nul_path + "\n", stderr=""
+        )
+        with unittest.mock.patch("runtime.os.stat", wraps=os.stat) as stat_calls:
+            collector = self._run(max_ticks=400)
+        self.assertFalse([c for c in stat_calls.call_args_list if "\0" in str(c.args[0])])
+        self.assertFalse(collector._runtime.kube_probes_permitted)
+        self.assertEqual(self.docker.daemon_calls(), [])
+        self.assertEqual(self.docker.exec_calls, [])
+        records = _records(self.state_root, "runtime")
+        self.assertFalse([r for r in records if r["kind"] in {"docker_snapshot", "cgroup_snapshot"}])
+        docker_coverage = [
+            r["coverage"] for r in records if r["kind"] == "coverage" and r["source"] == "runtime.docker"
+        ]
+        self.assertTrue(docker_coverage)
+        self.assertEqual(
+            {(c["dockerAccessState"], c["reason"]) for c in docker_coverage},
+            {("unreadable", "docker context endpoint is not a local unix socket")},
+        )
+        self.assertNotIn("\\u0000", json.dumps(records))  # the raw endpoint is not persisted
+        self.assertEqual(self._health()["workerGaps"], [])  # no worker crashed
         self.assertGreater(len(_host_windows(self.state_root)), 2)
 
     def test_unconfirmed_command_cleanup_is_disclosed_and_host_continues(self) -> None:

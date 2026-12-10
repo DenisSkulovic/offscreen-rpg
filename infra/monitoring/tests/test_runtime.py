@@ -244,7 +244,7 @@ class DockerEndpointTest(_FakeDockerTest):
             self.docker.calls[0], ["context", "inspect", "local", "--format", DOCKER_CONTEXT_HOST_FORMAT]
         )
         daemon_calls = self.docker.calls[1:]
-        self.assertEqual([args[2] for args in daemon_calls], ["info", "ps", "inspect", "stats"])
+        self.assertEqual([args[2] for args in daemon_calls], ["info", "ps", "inspect", "stats", "info"])
         self.assertTrue(all(args[:2] == ["--host", host] for args in daemon_calls))
         self.assertFalse([args for args in self.docker.calls if "--context" in args])
         snapshot = next(r for r in records if r["kind"] == "docker_snapshot")
@@ -260,6 +260,9 @@ class DockerEndpointTest(_FakeDockerTest):
             '"npipe:////./pipe/docker_engine"': "unreadable",
             '"unix://relative/docker.sock"': "unreadable",
             '"unix:///tmp/../tmp/docker.sock"': "unreadable",
+            '"unix:///run/docker\\u0000.sock"': "unreadable",
+            '"unix:///run/docker\\ud800.sock"': "unreadable",
+            '"unix:///run/docker\\n.sock"': "unreadable",
             '"unix:///nonexistent/offscreen/docker.sock"': "daemon_absent",
             json.dumps(f"unix://{regular_file}"): "daemon_absent",
             "not json": "unreadable",
@@ -369,6 +372,7 @@ class DockerSnapshotTest(_FakeDockerTest):
         snapshot = next(r for r in records if r["kind"] == "docker_snapshot")
         self.assertEqual(snapshot["docker"]["containerId"], FULL_ID_A)
         self.assertEqual(snapshot["stats"]["memUsageUsedBytes"], 100 * 1024 * 1024)
+        self.assertIs(snapshot["docker"]["idResolved"], True)  # kept for v1 readers
         encode_record(snapshot)
         for forbidden in FORBIDDEN_PERSISTENCE_KEYS:
             self.assertNotIn(forbidden, json.dumps(snapshot))
@@ -420,6 +424,37 @@ class DockerSnapshotTest(_FakeDockerTest):
         self.assertEqual(inspected, [FULL_ID_A, FULL_ID_B])  # never a short or malformed ref
         stats = [args[-1] for args in self.docker.daemon_calls() if args[2] == "stats"]
         self.assertEqual(stats, [FULL_ID_A])
+
+    def test_stats_must_name_exactly_the_requested_full_id(self) -> None:
+        """H03: measurements are attributed only from one object whose ID is the full ID asked."""
+        host = self.docker.add_daemon("local", "daemon-a", [FakeContainer(FULL_ID_A, "app")])
+        measure = {"MemUsage": "999MiB / 1GiB", "CPUPerc": "9%", "PIDs": "9"}
+        line = lambda **ident: json.dumps({**ident, **measure})  # noqa: E731
+        cases = {
+            "other full ID": line(ID=FULL_ID_B),
+            "short ID": line(ID=FULL_ID_A[:12]),
+            "no ID": line(),
+            "multiple rows": line(ID=FULL_ID_A) + "\n" + line(ID=FULL_ID_B),
+            "same row twice": line(ID=FULL_ID_A) + "\n" + line(ID=FULL_ID_A),
+            "not an object": json.dumps([{"ID": FULL_ID_A, **measure}]),
+            "malformed": line(ID=FULL_ID_A)[:-5],
+        }
+        for case, stdout in cases.items():
+            with self.subTest(case):
+                self.docker.overrides[("--host", host, "stats")] = CommandOutcome(
+                    ok=True, status=0, stdout=stdout + "\n", stderr=""
+                )
+                records, _, _, _ = self._cycle(self._collector())
+                (snapshot,) = [r for r in records if r["kind"] == "docker_snapshot"]
+                self.assertIsNone(snapshot["stats"])
+                self.assertEqual(snapshot["coverage"], {"statsUnreadable": True})
+                self.assertTrue(any(r.get("coverage", {}).get("partialDockerSnapshot") for r in records))
+        del self.docker.overrides[("--host", host, "stats")]
+        records, _, _, _ = self._cycle(self._collector())
+        (snapshot,) = [r for r in records if r["kind"] == "docker_snapshot"]
+        self.assertEqual(snapshot["stats"]["pids"], 3)  # the fake's own, matching full ID
+        (stats_call,) = [a for a in self.docker.daemon_calls() if a[2] == "stats"][-1:]
+        self.assertIn("--no-trunc", stats_call)
 
     def test_multiline_inspect_is_not_attributed(self) -> None:
         host = self.docker.add_daemon("local", "daemon-a", [FakeContainer(FULL_ID_A, "app")])
@@ -495,6 +530,83 @@ class DockerSnapshotTest(_FakeDockerTest):
             [s["docker"]["staleIdentity"] for s in (on_a, on_b, back_on_a, restarted_on_a)],
             [False, False, False, True],
         )
+
+
+class DaemonReplacementTest(_FakeDockerTest):
+    """H02: a cycle is accepted only if the same socket still reaches the same daemon at its end."""
+
+    def _replaced_cycle(self, collector: DockerSnapshotCollector, after: str, swap) -> list:
+        """One cycle in which `swap` runs just before the first daemon command `after`."""
+        done = []
+
+        def hook(args: list[str]) -> None:
+            if args[2:3] == [after] and not done:
+                done.append(True)
+                swap()
+
+        self.docker.before = hook
+        records, _, state, _ = self._cycle(collector)
+        self.docker.before = None
+        self.assertEqual(done, [True])
+        self.assertEqual(state, DockerAccessState(records[0]["coverage"]["dockerAccessState"]))
+        return records
+
+    def _assert_discarded(self, records: list, reason: str) -> None:
+        self.assertEqual([r["kind"] for r in records], ["coverage"])
+        self.assertEqual(records[0]["coverage"]["reason"], reason)
+        unverified = build_scope_id(INSTALLATION_ID, BOOT_ID, "docker:local")
+        self.assertEqual(records[0]["scopeId"], unverified)
+
+    def test_daemon_swapped_behind_the_same_socket_contaminates_nothing(self) -> None:
+        container = FakeContainer(FULL_ID_A, "app", started_at="2026-01-01T00:00:00Z")
+        host = self.docker.add_daemon("local", "daemon-a", [container])
+        collector = self._collector()
+        self._cycle(collector)  # daemon-a's start time for FULL_ID_A is now known
+
+        impostor = FakeContainer(FULL_ID_A, "app", started_at="2026-09-09T00:00:00Z")
+
+        def swap() -> None:  # same socket address, overlapping container ID
+            self.docker.daemon_ids[host] = "daemon-b"
+            self.docker.containers[host] = [impostor]
+
+        records = self._replaced_cycle(collector, "ps", swap)
+        self._assert_discarded(records, "docker daemon identity changed during cycle")
+        self.assertEqual(records[0]["coverage"]["dockerAccessState"], "stale")
+
+        self.docker.daemon_ids[host] = "daemon-a"
+        self.docker.containers[host] = [container]
+        records, _, _, _ = self._cycle(collector)
+        (snapshot,) = [r for r in records if r["kind"] == "docker_snapshot"]
+        self.assertFalse(snapshot["docker"]["staleIdentity"])  # no impostor start time stored
+
+    def test_socket_replaced_or_removed_during_the_cycle_is_discarded(self) -> None:
+        host = self.docker.add_daemon("local", "daemon-a", [FakeContainer(FULL_ID_A, "app")])
+        path = Path(host.removeprefix("unix://"))
+        for swap in (lambda: self.docker.replace_socket(host), path.unlink):
+            with self.subTest(swap):
+                records = self._replaced_cycle(self._collector(), "stats", swap)
+                self._assert_discarded(records, "docker socket replaced during cycle")
+
+    def test_failed_confirmation_discards_the_cycle(self) -> None:
+        host = self.docker.add_daemon("local", "daemon-a", [FakeContainer(FULL_ID_A, "app")])
+
+        def refuse_info() -> None:
+            self.docker.overrides[("--host", host, "info")] = CommandOutcome(
+                ok=False, status=1, stdout="", stderr="permission denied"
+            )
+
+        records = self._replaced_cycle(self._collector(), "stats", refuse_info)
+        self._assert_discarded(records, "docker info denied")
+
+    def test_empty_listing_is_accepted_only_from_the_same_daemon(self) -> None:
+        host = self.docker.add_daemon("local", "daemon-a", [])
+        records = self._replaced_cycle(
+            self._collector(), "ps", lambda: self.docker.daemon_ids.__setitem__(host, "daemon-b")
+        )
+        self._assert_discarded(records, "docker daemon identity changed during cycle")
+        self.docker.daemon_ids[host] = "daemon-a"
+        records, _, state, _ = self._cycle(self._collector())
+        self.assertEqual(state, DockerAccessState.NO_CONTAINERS)
 
 
 class KindInventoryTest(_FakeDockerTest):

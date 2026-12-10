@@ -95,6 +95,17 @@ class FakeDocker:
         self._sockets.append(sock)
         return f"unix://{path}"
 
+    def replace_socket(self, host: str) -> None:
+        """Remove the socket at `host` and bind a new one at the same path: a new inode."""
+        path = host.removeprefix("unix://")
+        for sock in self._sockets:
+            if sock.fileno() != -1 and sock.getsockname() == path:
+                sock.close()
+        Path(path).unlink(missing_ok=True)
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.bind(path)
+        self._sockets.append(sock)
+
     def add_daemon(self, context: str, daemon_id: str, containers: list[FakeContainer]) -> str:
         host = self.local_socket(f"{context}-{len(self._sockets)}")
         self.contexts[context] = host
@@ -188,7 +199,16 @@ class FakeDocker:
             found = self._resolve(host, rest[-1])
             if found is None:
                 return _fail(f"Error: No such container: {rest[-1]}")
-            payload = {"MemUsage": found.mem_usage, "CPUPerc": "1.5%", "PIDs": "3"}
+            # Like `docker stats`: ID is the container's, truncated to 12 unless --no-trunc.
+            full = "--no-trunc" in rest
+            payload = {
+                "ID": found.container_id if full else found.container_id[:12],
+                "Container": rest[-1],
+                "Name": found.name,
+                "MemUsage": found.mem_usage,
+                "CPUPerc": "1.5%",
+                "PIDs": "3",
+            }
             return _ok(json.dumps(payload) + "\n")
         return _fail(f"unmocked docker {verb}")
 

@@ -49,7 +49,7 @@ CONTAINER_ID_B = "b" * 64
 NODE = "offscreen-release-control-plane"
 NODE_ID = "c" * 64
 WORKER_ID = "d" * 64
-ENDPOINT = DockerEndpoint(host="unix:///run/docker.sock", daemon_id="daemon-a")
+ENDPOINT = DockerEndpoint(host="unix:///run/docker.sock", daemon_id="daemon-a", socket_id=(0, 0, 0))
 INVENTORY = KindInventory(
     daemon_id="daemon-a", nodes=(KindNode(NODE, NODE_ID), KindNode(WORKER, WORKER_ID))
 )
@@ -71,13 +71,17 @@ def _release_docker(test: unittest.TestCase) -> FakeDocker:
     return docker
 
 
-def _cgroup_cycle(collector: CgroupCollector, ids: list[str] = [CONTAINER_ID]):
+def _cgroup_cycle(
+    collector: CgroupCollector,
+    ids: list[str] = [CONTAINER_ID],
+    state: CgroupCollectionState | None = None,
+):
     return collector.collect_cycle(
         clock=InjectableClock(monotonic_ns=lambda: 1_000_000),
         collector_session=new_collector_session(),
         kind=INVENTORY,
         container_ids_by_node={NODE: list(ids)},
-        state=CgroupCollectionState(),
+        state=state or CgroupCollectionState(),
         now_mono_s=100.0,
         kube_probes_permitted=True,
     )
@@ -490,6 +494,63 @@ class CgroupNodeIdentityTest(unittest.TestCase):
         )
         self.assertEqual(self.docker.exec_calls, [])
         self.assertEqual(self.docker.daemon_calls(), [])
+
+
+    def _swap_during_exec(self, swap) -> CgroupCollectionState:
+        """Run one cycle in which `swap` changes the daemon while the probe executes."""
+
+        def swap_then_exec(command, args, *, timeout_s, stdin_text):
+            outcome = self.docker.run_stdin(
+                command, args, timeout_s=timeout_s, stdin_text=stdin_text
+            )
+            swap()
+            return outcome
+
+        self.collector.run_stdin = swap_then_exec
+        state = CgroupCollectionState()
+        records, access = _cgroup_cycle(self.collector, state=state)
+        self.assertEqual(len(self.docker.exec_calls), 1)  # the probe ran and answered
+        self.assertEqual(access.value, "skipped")
+        self.assertNotIn("cgroup_snapshot", [record["kind"] for record in records])
+        self.assertEqual(state, CgroupCollectionState())  # schedule and lifetimes untouched
+        self.reason = self._skipped_reason(records)
+        return state
+
+    def test_daemon_replaced_behind_the_socket_during_exec_discards_the_probe(
+        self, _refuse: object
+    ) -> None:
+        host = self.docker.contexts["default"]
+        self._swap_during_exec(lambda: self.docker.daemon_ids.__setitem__(host, "daemon-b"))
+        self.assertEqual(self.reason, "docker daemon identity changed during cycle")
+
+    def test_socket_replaced_during_exec_discards_the_probe(self, _refuse: object) -> None:
+        host = self.docker.contexts["default"]
+        self._swap_during_exec(lambda: self.docker.replace_socket(host))
+        self.assertEqual(self.reason, "docker socket replaced during cycle")
+
+    def test_daemon_replaced_after_the_inventory_read_refuses_exec(self, _refuse: object) -> None:
+        host = self.docker.contexts["default"]
+
+        def swap_after_inventory(args: list[str]) -> None:
+            if args[2:3] == ["inspect"]:
+                self.docker.daemon_ids[host] = "daemon-b"
+
+        self.docker.before = swap_after_inventory
+        records, _ = _cgroup_cycle(self.collector)
+        self.assertEqual(
+            self._skipped_reason(records), "docker daemon identity changed during cycle"
+        )
+        self.assertEqual(self.docker.exec_calls, [])
+
+    def test_stable_daemon_checks_the_same_endpoint_before_and_after_exec(
+        self, _refuse: object
+    ) -> None:
+        host = self.docker.contexts["default"]
+        _cgroup_cycle(self.collector)
+        resolved = [args for args in self.docker.calls if args[:2] == ["context", "inspect"]]
+        self.assertEqual(len(resolved), 1)  # the context is resolved once per cycle
+        verbs = [args[2] for args in self.docker.calls if args[:2] == ["--host", host]]
+        self.assertEqual(verbs, ["info", "ps", "inspect", "info", "exec", "info"])
 
 
 class ParseProbeTest(unittest.TestCase):

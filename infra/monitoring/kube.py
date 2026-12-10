@@ -15,12 +15,14 @@ from runtime import (
     COMMAND_TIMEOUT_S,
     CommandOutcome,
     CommandRunner,
+    DockerAccessState,
     DockerEndpoint,
     KindInventory,
     KindNode,
     KubeProbeState,
     RuntimeConfig,
     default_command_runner,
+    confirm_docker_endpoint,
     discover_kind_nodes,
     resolve_docker_endpoint,
     run_bounded_command,
@@ -1343,56 +1345,54 @@ class CgroupCollector:
         if endpoint is None:
             return skipped(admitted_gap)
 
+        # Probe every due node first; nothing becomes evidence or state until the endpoint holds.
+        due = []
+        for node in kind.nodes:
+            last = state.last_probe_mono_s_by_node.get(node.name, 0.0)
+            if now_mono_s - last < CGROUP_PROBE_INTERVAL_S:
+                continue
+            accepted, input_gaps = partition_cgroup_container_ids(
+                list(container_ids_by_node.get(node.name, []))
+            )
+            probe = (
+                fetch_cgroup_probe(endpoint, node, accepted, run_stdin=self.run_stdin)
+                if accepted
+                else None
+            )
+            due.append((node.name, input_gaps, probe))
+        if any(probe is not None for _, _, probe in due):
+            confirmed, reason = confirm_docker_endpoint(endpoint, self.run)
+            if confirmed is not DockerAccessState.OK:
+                return skipped(reason)
+
         records: list[dict[str, Any]] = []
         sequence = state.sequence
         worst = CgroupAccessState.OK
-
-        for node in kind.nodes:
-            node_name = node.name
-            last = state.last_probe_mono_s_by_node.get(node_name, 0.0)
-            if now_mono_s - last < CGROUP_PROBE_INTERVAL_S:
-                continue
-            raw_ids = list(container_ids_by_node.get(node_name, []))
-            accepted, input_gaps = partition_cgroup_container_ids(raw_ids)
+        for node_name, input_gaps, probe in due:
             state.last_probe_mono_s_by_node[node_name] = now_mono_s
-            if not accepted:
+            if probe is None:
                 worst = _worst_cgroup_state(worst, CgroupAccessState.GAP)
-                node_records, sequence = cgroup_records_from_probe(
-                    clock=clock,
-                    collector_session=collector_session,
-                    scope_id=scope_id,
-                    node_name=node_name,
-                    probe_rows=[],
-                    gap_rows=input_gaps,
-                    state=state,
-                    sequence_start=sequence,
-                )
-                records.extend(node_records)
-                continue
-
-            stdout, access, reason = fetch_cgroup_probe(
-                endpoint,
-                node,
-                accepted,
-                run_stdin=self.run_stdin,
-            )
-            if stdout is None:
-                worst = _worst_cgroup_state(worst, access)
-                sequence += 1
-                records.append(
-                    _cgroup_coverage_record(
-                        clock=clock,
-                        collector_session=collector_session,
-                        scope_id=scope_id,
-                        sequence=sequence,
-                        reason=reason or "cgroup probe unavailable",
-                        access=access,
-                        node_name=node_name,
+                probe_rows: list[dict[str, Any]] = []
+            else:
+                stdout, access, reason = probe
+                if stdout is None:
+                    worst = _worst_cgroup_state(worst, access)
+                    sequence += 1
+                    records.append(
+                        _cgroup_coverage_record(
+                            clock=clock,
+                            collector_session=collector_session,
+                            scope_id=scope_id,
+                            sequence=sequence,
+                            reason=reason or "cgroup probe unavailable",
+                            access=access,
+                            node_name=node_name,
+                        )
                     )
-                )
-                continue
-
-            probe_rows = parse_cgroup_probe_stdout(stdout)
+                    continue
+                probe_rows = parse_cgroup_probe_stdout(stdout)
+                if input_gaps:
+                    worst = _worst_cgroup_state(worst, CgroupAccessState.GAP)
             node_records, sequence = cgroup_records_from_probe(
                 clock=clock,
                 collector_session=collector_session,
@@ -1404,8 +1404,6 @@ class CgroupCollector:
                 sequence_start=sequence,
             )
             records.extend(node_records)
-            if input_gaps:
-                worst = _worst_cgroup_state(worst, CgroupAccessState.GAP)
 
         state.sequence = sequence
         return records, worst
@@ -1425,6 +1423,9 @@ class CgroupCollector:
             return None, gap
         if current != kind:
             return None, "kind node identity changed since verification"
+        confirmed, gap = confirm_docker_endpoint(endpoint, self.run)
+        if confirmed is not DockerAccessState.OK:
+            return None, gap
         return endpoint, ""
 
 
