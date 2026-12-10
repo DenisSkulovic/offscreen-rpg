@@ -136,14 +136,14 @@ Feature packages also import browser-safe schemas from their server-side counter
 
 | Element | Type | Technology | Responsibility |
 | --- | --- | --- | --- |
-| [stories-web](../../packages/web/stories) | Web package | React, TanStack Query | The stories home, story creation and start progress |
-| [story-play-web](../../packages/web/story-play) | Web package | React, TanStack Query | The current passage and its options, the journal and a single past passage |
-| [story-workbench-web](../../packages/web/story-workbench) | Web package | React, TanStack Query | The Storyteller's workspace for a story, as a screen or embedded |
-| [library-web](../../packages/web/library) | Web package | React, TanStack Query | The story archive: a story's Library documents |
+| [stories-web](../../packages/web/stories/README.md) | Web package | React, TanStack Query | The stories home, story creation and start progress |
+| [story-play-web](../../packages/web/story-play/README.md) | Web package | React, TanStack Query | The current passage and its options, the journal and a single past passage |
+| [story-workbench-web](../../packages/web/story-workbench/README.md) | Web package | React, TanStack Query | The Storyteller's workspace for a story, as a screen or embedded |
+| [library-web](../../packages/web/library/README.md) | Web package | React, TanStack Query | The story archive: a story's Library documents |
 | [admin-web](../../packages/web/admin/README.md) | Web package | React, TanStack Query | Operator screens: accounts, spending and the allowance form |
-| [authn-web](../../packages/web/authn) | Web package | React, Better Auth client | Sign-in and account screens, and the owner scope of a page |
+| [authn-web](../../packages/web/authn/README.md) | Web package | React, Better Auth client | Sign-in and account screens, and the owner scope of a page |
 | [design-system](../../packages/web/design-system/README.md) | Web package | React, Base UI, Tailwind | Shared UI primitives, theme and visual language |
-| [document-viewer](../../packages/web/document-viewer) | Web package | React, react-markdown | Read-only rendering of a Markdown document with sanitized links |
+| [document-viewer](../../packages/web/document-viewer/README.md) | Web package | React, react-markdown | Read-only rendering of a Markdown document with sanitized links |
 | [web-http](../../packages/web/http/README.md) | Web package | Fetch | Shared HTTP transport for web features |
 
 ## Tools

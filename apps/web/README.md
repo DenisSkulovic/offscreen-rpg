@@ -1,6 +1,6 @@
 # Offscreen Web
 
-Minimal Next.js application shell for Offscreen RPG.
+Minimal Next.js application shell for Storyhand.
 
 ## Requirements
 
@@ -42,6 +42,6 @@ pnpm --filter @offscreen/web test
 
 Developer inspection panels are off unless the root `.env.web` has `OFFSCREEN_DEV_WORKBENCH=1`, which only `next dev` reads; the API must also list you ([local opt-in](../../docs/guides/story-play.md#inspection-panels-optional)).
 
-**Known tooling limitation (E3 review M01):** the two story pages use the intentional `@story-host` alias. The E3 receipt recorded dependency-cruiser resolution warnings for it; the final join reported zero dependency-rule errors, not explicit closure of the warnings. The Web/dependency tooling owner should make the checker resolve the ordinary TypeScript alias and inspect the development adapter through its normal source scan, without globally suppressing unresolved imports. This is nonblocking and does not change the phase-specific Next.js release boundary.
+**Known tooling limitation:** the two story pages use the intentional `@story-host` alias, which dependency-cruiser may report as unresolved. The checker should resolve the ordinary TypeScript alias and inspect the development adapter through its normal source scan, without globally suppressing unresolved imports. This does not change the phase-specific Next.js release boundary.
 
 Host development refuses app-local `.env*` files in `apps/web`; configuration is the root `.env.web`. A deployment supplies `API_INTERNAL_URL=http://game-api:3001`; with no valid binding `/healthz/ready` is 503 and private pages show the unavailable error. Private pages call `requireUser()` themselves; there is no layout- or proxy-level gate.

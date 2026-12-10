@@ -1,12 +1,12 @@
 # Redis platform
 
-Optional disposable Redis instance on the release environment: its chart, installer, readiness observer and recovery fence. Operation is [below](#operating). The cache client contract belongs to [`@offscreen/cache`](../../../packages/foundation/cache/README.md); daily development uses the Compose Redis of [infra/development](../../development/README.md#requirements).
+Optional disposable Redis instance for Kubernetes, part of the infrastructure toolkit: its chart, installer, readiness observer and recovery fence. Operation is [below](#operating). The cache client contract belongs to [`@offscreen/cache`](../../../packages/foundation/cache/README.md); daily development uses the Compose Redis of [infra/development](../../development/README.md#requirements).
 
 ## Requirements
 
 ### Purpose
 
-Provide an optional, disposable cache instance on the release environment as a trusted fixture, with no automatic application wiring.
+Provide an optional, disposable cache instance on a Kubernetes cluster as a trusted fixture, with no automatic application wiring.
 
 ### Required behavior
 
@@ -31,7 +31,7 @@ Provide an optional, disposable cache instance on the release environment as a t
 | Path | Holds |
 | --- | --- |
 | `chart/` | The chart: ConfigMap `redis-config`, Deployment `redis` (one replica, `Recreate`, emptyDir data, memory and CPU limits from validated values) and the `ClusterIP` Service `redis` |
-| `install.sh` → `install.mjs` | `plan`, `ensure`, `smoke` and `smoke-failure` for the release profile |
+| `install.sh` → `install.mjs` | `plan`, `ensure`, `smoke` and `smoke-failure` for the `release` profile |
 | `custody.mjs` | The per-context lock and pending record |
 | `inventory.mjs`, `readiness.mjs` | The read-only observer |
 | `tests/` | Source tests |
@@ -69,5 +69,5 @@ When a Helm or kubectl step has an unclear outcome, the pending record stays, an
 
 1. Read the pending record. Note the namespace, its UID, the operation ID and the receipt detail. Do not delete the record first.
 2. Inspect the live objects it names, read-only.
-3. A disposable smoke namespace may be deleted only when its name is `offscreen-redis-proof-` followed by exactly 32 hexadecimal characters, and only with its recorded UID as a precondition. Never delete `lab-a` or any other namespace in this procedure.
+3. A disposable smoke namespace may be deleted only when its name is `offscreen-redis-proof-` followed by exactly 32 hexadecimal characters, and only with its recorded UID as a precondition. Never delete any other namespace in this procedure.
 4. Remove the pending record only after the owner has confirmed the reconciled state.

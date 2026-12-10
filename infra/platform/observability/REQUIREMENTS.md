@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Receive, admit, store and show the telemetry of the running applications: in development through an optional checkout-local group, and on the release environment through its own observability stack.
+Receive, admit, store and show the telemetry of the running applications: in development through an optional checkout-local group, and on a Kubernetes cluster through the release stack (the `release` profile; it targets the toolkit cluster `offscreen-release` today).
 
 ## Required behavior
 
@@ -18,7 +18,7 @@ Receive, admit, store and show the telemetry of the running applications: in dev
 
 ### Release stack
 
-- **Retained.** The release stack keeps its install, status and diagnostic contracts below until a separately authorized change. Inactivity or incomplete qualification is not authority to retire it.
+- **Kept.** The release stack keeps the install, status and diagnostic contracts below until a separately authorized change. Being unused is no authority to retire it.
 - **Composition.** Five independent releases share one namespace; their storage claims are retained on failure. The dashboard service is stateless with provisioned data sources and an installer-owned administrative credential; dashboard edits are not guaranteed to persist. There is no operator, broad scrape discovery, host mount, public service or automatic application wiring.
 - **Immutable images.** All chart archives are verified before the first render. Each rendered workload has exactly its named container with the full expected image reference and no other regular, init or ephemeral container. The image lock holds exactly the expected unique roles in canonical form. A running Pod is ready only when its container's image identity equals the canonical reference; a missing, malformed or mismatched identity is not ready. Mutable tags are never pulled at install, and ensure performs no network chart discovery. Render and install consume the same descriptors.
 - **Install-only lifecycle.** The stack is installed only when explicitly selected, never by default provisioning. A clean absent target is installed, a current ready one is left unchanged, and partial, foreign, legacy, pending or unreadable state refuses; a present empty namespace is not absent. A partial install is never resumed automatically. Durable intent precedes the first write; an unknown or failed mutation retains the namespace, credential, claims, release state and pending fence with its completed phases. Success requires a full ready observation with exact identity; structural success is not proof that signals flow. The [infrastructure lifecycle](../../../docs/system/observability-and-operability.md#infrastructure-lifecycle) rule applies throughout.
@@ -40,7 +40,7 @@ Receive, admit, store and show the telemetry of the running applications: in dev
 
 > **Needs clarification:** application-side telemetry overhead has no quantitative objective.
 
-> **Needs clarification:** the release stack's deadline budgets in [`identity.mjs`](identity.mjs) disagree with the budgets earlier selected for it, and the source measures some deadlines with the wall clock where the monotonic clock is required. Which budgets are correct is the owner's decision.
+> **Needs clarification:** the release stack's deadline budgets in [`identity.mjs`](identity.mjs) differ from the budgets selected in its design, and the source measures some deadlines with the wall clock where the monotonic clock is required. Which budgets are correct is the owner's decision.
 
 ## Not required
 

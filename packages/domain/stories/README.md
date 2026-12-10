@@ -43,12 +43,10 @@ with frozen collection references, and idempotency receipts.
     story (`operation-conflict`). The two stories' root locks do not serialize
     the two saves, so the unique receipt key does.
 
-  Every other failure propagates unchanged. Before STORIES-01 the first refusal
-  committed its pin and index rows, and the second threw `save-configuration
-  receipt lost its key`. The two "4 concurrent saves of one actor and key" and "4
-  a save whose second source is unavailable" cases in
-  [`stories.integration.ts`](test/integration/stories.integration.ts) fail on
-  that implementation and pass now.
+  Every other failure propagates unchanged. The "4 concurrent saves of one actor
+  and key" and "4 a save whose second source is unavailable" cases in
+  [`stories.integration.ts`](test/integration/stories.integration.ts) cover both
+  refusals.
 - **Origin.** Stored as all-or-none template or prepared trios on revision 1,
   enforced by CHECKs; `readCaptureForAdmission` reads revision 1 for it.
 - **Aliases.** Slugified from the edition title when the reference is admitted,

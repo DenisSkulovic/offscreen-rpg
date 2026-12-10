@@ -6,7 +6,7 @@ CloudNativePG on Kubernetes: the pinned operator, the database cluster `lab-pg`,
 
 ### Purpose
 
-Provide PostgreSQL on the release environment: the pinned operator and baseline cluster, explicit instance-count topology operations, and the dedicated durable-execution stores. Its consumers are the application runtime and migration step, the durable-execution server and operators.
+Provide PostgreSQL on Kubernetes, for the release environment and the infrastructure toolkit: the pinned operator and baseline cluster, explicit instance-count topology operations, and the dedicated durable-execution stores. Its consumers are the application runtime and migration step, the durable-execution server and operators.
 
 ### Required behavior
 

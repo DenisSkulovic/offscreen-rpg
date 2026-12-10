@@ -1,6 +1,6 @@
 # Foundation packages
 
-Shared Node foundation workspaces under `packages/foundation/`. Each package keeps production code, offline tests and (where present) qualification tooling in a consistent layout.
+Shared Node foundation workspaces under `packages/foundation/`. Each package keeps production code and offline tests in a consistent layout.
 
 ## Common source and test layout
 
@@ -11,7 +11,6 @@ test/
   integration/       component interaction suites
   typecheck/         compile-time contracts
   fixtures/          test support and data
-verification/        specialized qualification tooling
 ```
 
 Only populated directories exist in a given package; omit empty buckets.
@@ -24,13 +23,12 @@ Only populated directories exist in a given package; omit empty buckets.
 | `typecheck` | Check production and typed test contracts |
 | `test` | Build (where required) and run offline suites |
 | `test:integration` | Explicit integration execution where applicable |
-| `qualify` | Guarded native qualification where applicable |
 
 ## Test runner conventions
 
 - **Node built-in test runner** remains the default (`node --test`).
 - **TypeScript** is the default for new ordinary unit/integration tests in compiled packages (for example `@offscreen/db`, `@offscreen/cache`).
-- **Retain `.mjs` suites** that exercise compiled artifacts, hostile runtime inputs, injected SDK clients, or qualification tooling. Do not blanket-convert existing `.mjs` files and do not introduce tsx, Vitest, or Jest for these foundations without an explicit decision.
+- **Retain `.mjs` suites** that exercise compiled artifacts, hostile runtime inputs, or injected SDK clients. Do not blanket-convert existing `.mjs` files and do not introduce tsx, Vitest, or Jest for these foundations without an explicit decision.
 - **Public compiled output paths** stay as they are today (including `@offscreen/db` publishing under `dist/src/`).
 
 ## Packages

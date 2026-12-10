@@ -1,6 +1,6 @@
 # @offscreen/db-migrations
 
-Drizzle migration generation and schema review helpers for Offscreen RPG.
+Drizzle migration generation and schema review helpers for Storyhand.
 
 ## Requirements
 
@@ -36,7 +36,7 @@ Generate schema migrations from the explicit registry of server-owned schema dec
 | `pnpm generate` | Runs `check-history` first, then `drizzle-kit generate`. Refuses absent/invalid terminal metadata or broken history. |
 | `pnpm check:history` | Offline journal/SQL inventory, terminal snapshot and sparse lineage validation. Does not repair metadata or inspect a database. |
 | `pnpm check:schema` | Runs Kit check and unchanged-schema generation against a byte-identical scratch copy, then compares an independent fresh snapshot with the tracked terminal snapshot. |
-| `pnpm test` | Registry identity, historical fixture, Writer regression and rolling guard tests (including real offline Kit generation). |
+| `pnpm test` | Registry identity, history fixture, Writer regression and rolling guard tests (including real offline Kit generation). |
 | `pnpm review:change -- --base <ref> [--head <ref>] [--json]` | Read-only migration **change review** between two git refs: historical integrity inventory, conservative lexical risk hints, and a human checklist. No database access. |
 
 From the repository root:
@@ -51,7 +51,7 @@ Authority: [Requirements](#requirements) and [schema changes](../../docs/system/
 
 ## Recovery and ordinary schema changes
 
-The active baseline is a single migration (`0000_initial.sql`) generated from the auth-only registry (`@offscreen/authn/db`, five tables). Historical product schema SQL was removed in DB-RESET-01 (2026-12-03); do not replay or repair demolished migrations. The terminal snapshot and `test/fixtures/schema-baseline.json` digest track the live registry. Review generated SQL before applying to an owned disposable or dev-slot database. A custom SQL schema change needs corresponding reviewed generator metadata before normal generation resumes.
+Migrations live in [`packages/foundation/db/migrations/`](../../packages/foundation/db/migrations/), starting from `0000_initial.sql`, and are generated from the registry in `src/registry/`. The terminal snapshot and `test/fixtures/schema-baseline.json` digest track the live registry. Review generated SQL before applying to an owned disposable or dev-slot database. A custom SQL schema change needs corresponding reviewed generator metadata before normal generation resumes.
 
 ## Schema change PR template
 

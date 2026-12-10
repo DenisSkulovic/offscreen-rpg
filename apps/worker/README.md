@@ -20,7 +20,7 @@ Host one compiled background workload per process, today Story Play on durable e
 - Telemetry is shut down after the host settles, including when the host fails to load, and only then does the process exit.
 - The process reports its database pool and, in development, its query durations. Its log records are fixed messages with bounded fields, and never carry an error's name, message, stack or cause.
 
-> **Needs clarification.** The shutdown, drain and failure rules above were written for the retired agent worker; whether each applies to this Worker as built, where durable execution handles signals and draining, is for the owner to confirm.
+> **Needs clarification.** Whether each shutdown, drain and failure rule above applies to this Worker as built, where durable execution handles signals and draining, is for the owner to confirm.
 
 ### Not required
 

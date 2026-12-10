@@ -26,8 +26,6 @@ Customer **payment**, **service credits**, and **provider expense** remain **ind
 
 Initial model: subscriptions with included credits and optional prepaid purchases—**no** unrestricted postpaid spending.
 
-Financial schema relocation into dedicated commerce packages waits on **Story Persistence renewal** to unwind existing FK dependencies. Legacy financial tables and safeguards stay in place until a separately commissioned cutover proves safe migration.
-
 ## Related owners
 
 | Owner | Role |

@@ -23,8 +23,6 @@ Customer **payment** (money collected via Stripe), **service credits** (in-accou
 
 The initial intended commercial shape is **subscriptions with included credits** plus optional **prepaid credit purchases**. There is no design for unrestricted postpaid spending against an open provider balance.
 
-Relocation of financial tables into future commerce workspaces is **deferred** until Story Persistence renewal resolves existing foreign-key and migration dependencies. Storyteller funding, run, attempt and allocation tables are future **Usage** ownership candidates—not Pricing or Billing tables. Until cutover, legacy financial schema and operational safeguards remain authoritative and unchanged.
-
 ## Related owners
 
 | Owner | Role |

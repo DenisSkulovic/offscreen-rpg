@@ -18,7 +18,7 @@ Deploy the Web and API applications on the release environment, with an explicit
 ### Invariants
 
 - Removing a template from the chart is not authorization to delete the resources it already created.
-- Retired application identities are not reintroduced as workloads without an explicit design decision.
+- Application identities that the chart no longer deploys are not reintroduced as workloads without an explicit design decision.
 
 ### Not required
 

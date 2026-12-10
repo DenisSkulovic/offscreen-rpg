@@ -4,7 +4,7 @@
 
 ## Requirements
 
-The requirement set of this package, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). Product intent stays with its product owners ([first contact](../../../docs/product/experience/first-contact.md), [Library and Workbench](../../../docs/product/storyteller/library-and-workbench.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md)). The starter release model was selected in [SCP-D01 §4–§5](../../../work/archive/2026-12/other/2026-12-10--first-playable/starter-content/E2-CANDIDATE.md#4-templates-and-prepared-experiences-release-data) and built by [W6-03](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/other/2026-12-07--w6-03-starter-content/ISSUE.md).
+The requirement set of this package, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). Product intent stays with its product owners ([first contact](../../../docs/product/experience/first-contact.md), [Library and Workbench](../../../docs/product/storyteller/library-and-workbench.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md)).
 
 `(not built)` marks selected intent without an implementation. **Needs clarification** marks an unresolved matter; the current behavior stays until its owner settles it. **Policy** marks a selected value that stays until it is changed with evidence through its owner.
 
@@ -21,7 +21,7 @@ Prepare and validate the starter release deterministically, so that downstream o
 - An exact pin `{key, version, digest}` resolves to the listed item with that identity, or to `stale`. An unknown key, another version, another digest or a delisted item is `stale`. Resolution is never by "latest" and never by key alone. `getTemplate(key)` returns a listed template's text for display beside its pin.
 - An item is withdrawn only by recording `listed: false`. Its pin then resolves `stale`; stories already created keep their own provenance and copies.
 
-**Templates.** A template is editable creative input for the player's Story Prompt: key, version, title, summary, text and an optional suggested profile key. Its digest covers `[format, key, version, title, summary, bodyByteLength, bodySha256]`. The suggested profile key is a nonbinding hint outside the digest. The body is well-formed UTF-8, not blank and contains no NUL.
+**Templates.** A template is editable creative input for the participant's Story Prompt: key, version, title, summary, text and an optional suggested profile key. Its digest covers `[format, key, version, title, summary, bodyByteLength, bodySha256]`. The suggested profile key is a nonbinding hint outside the digest. The body is well-formed UTF-8, not blank and contains no NUL.
 
 **Prepared experiences.** A prepared experience is a complete authored composition that needs no world or rule package. It has `START.md`, ordered supporting documents under `documents/`, an opening passage with its offered intentions, a per-domain invention maximum and recommended invention, a preset name, locks, and the exact recommended Storyteller profile release `{key, sourceSequence, digest}`. Validation refuses a recommended invention above its maximum in any domain, an unknown preset, a named preset whose recommended invention differs from its expansion under the maximum (`custom` prescribes none), a duplicate lock and any lock other than `invention.<domain>`. Texts are UTF-8 with LF line endings, not blank and contain no NUL. The digest covers every authored field and byte, and `narrativeStartDigest` is exported so that a consumer can re-verify what it holds.
 
@@ -56,7 +56,7 @@ Reading a release consumes bounded memory and file reads; every limit refuses on
 | Template text, `START.md` text | 24,000 units, the direction bound | [Stories](../stories/REQUIREMENTS.md#bounds), product requirement |
 | Release versions | 1 to 2,147,483,647 | Stories persistence (signed 32-bit `template_version`, `prepared_version`) |
 | Experience title | within the story title bound (1–200 code points) | [Stories](../stories/REQUIREMENTS.md#bounds) |
-| Locks | ≤ 16 | Stories policy (CONVERGENCE §5.1) |
+| Locks | ≤ 16 | Stories policy |
 
 **Engineering policy** (adjustable here with evidence):
 
@@ -80,8 +80,8 @@ These belong to other owners:
 - Resolving and checking a profile release: [Storyteller](../storyteller/README.md) (`resolveBuiltinRelease`).
 - Catalogue HTTP reads and the `STARTER_CONTENT_DIR` setting: the API. Shipping `content/starter` in the image: the deployment owner.
 - Actor authorization, funding and entitlement: Stories, Usage and Entitlements. This package has no actor.
-- Editorial, IP and rights acceptance of authored content ([SCP §6](../../../work/archive/2026-12/other/2026-12-10--first-playable/starter-content/E2-CANDIDATE.md#6-engineering-fixtures-and-licensing)). A passing read is not legal clearance.
-- Reusable worlds, optional rule packages, authored starting situations and world invention ceilings remain intended product capabilities, owned by their product pages ([Library and Workbench](../../../docs/product/storyteller/library-and-workbench.md), [mechanics](../../../docs/product/story/mechanics.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md)). Their future implementation is designed against the renewed Library and gameplay architecture, not the retired importer schemas.
+- Editorial, IP and rights acceptance of authored content. A passing read is not legal clearance.
+- Reusable worlds, optional rule packages, authored starting situations and world invention ceilings remain intended product capabilities, owned by their product pages ([Library and Workbench](../../../docs/product/storyteller/library-and-workbench.md), [mechanics](../../../docs/product/story/mechanics.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md)). Their implementation is designed against the Library architecture.
 
 Not required at all: a CMS, a database-backed catalogue, user-authored templates, a plugin system, a cache, hot reload, a publication path, instant global withdrawal (delisting takes effect when rollout finishes and is not an emergency legal withdrawal route), and a hostile-filesystem sandbox.
 

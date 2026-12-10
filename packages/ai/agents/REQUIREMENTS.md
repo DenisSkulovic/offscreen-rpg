@@ -83,7 +83,7 @@ Execute one admitted agent task: alternate guarded model generation steps with a
 **Composition and versioned references.**
 
 - The execution definition carried into durable execution is the smallest serializable record of the task's instructions, its authorized tools (name, semantic version, read/write kind, model-visible descriptor identity) and its terminal.
-- Before any tool binds for a durable step, the bindings composed from trusted code are verified against the admitted composition, so a changed tool, descriptor, terminal, skill set or policy is refused. The consumer owns this verification, and it must give integrity equal to or stronger than M06 (A01).
+- Before any tool binds for a durable step, the bindings composed from trusted code are verified against the admitted composition, so a changed tool, descriptor, terminal, skill set or policy is refused. The consumer owns this verification, and it must give integrity equal to or stronger than a digest of the admitted composition bound at admission; a composition carried as Workflow input is never trusted by itself.
 - Node-side tool bindings are exported only through the package's composition entry; the turn entry carries no Node-only code.
 - Skills are read through tools over an immutable, pinned skill set. Activating a skill grants no authority, and no skill script runs.
 
@@ -121,11 +121,11 @@ Configured values belong to consumers and to the technical contract's selected p
 
 - Provider calls, retries, routing, structured-output wire, quotes and provider continuation qualification on the wire: [Models](../models/README.md).
 - Opening, funding, settling and recovering spend: [Usage](../../commerce/usage/README.md). Agents' accounting is not a spend bound.
-- Authorizing the player or story, persisting steps, effects and custody, resolving `unknown` effects, sealing and publishing: the consumer ([Story Play](../../domain/story-play/README.md)).
+- Authorizing the participant or story, persisting steps, effects and custody, resolving `unknown` effects, sealing and publishing: the consumer ([Story Play](../../domain/story-play/README.md)).
 - Workflow and Activity definitions, retry policy, Worker roles, deployment pinning and history size budgets: the durable consumer and the [Worker](../../../apps/worker/README.md).
 - Effect deduplication: the owning operation, using the effect key.
 - Story fiction, prompts and tool semantics: the domain.
 - Telemetry: Agents emits none; consumers trace port calls.
-- Generic previous-turn conversation history (A02): not provided until a real consumer requires it.
-- Generic attachment, contribution and manifest reconstruction machinery (A01): composition verification belongs to the consumer.
-- Streaming, parallel or asynchronous tools, conversations, compaction, delegation, approval, tool discovery, MCP and code mode: deferred with owners and triggers in the [Wave IV backlog](../../../work/backlog/README.md). They are deferred, not withdrawn.
+- Generic previous-turn conversation history: not provided until a real consumer requires it.
+- Generic attachment, contribution and manifest reconstruction machinery: composition verification belongs to the consumer.
+- Streaming, parallel or asynchronous tools, conversations, compaction, delegation, approval, tool discovery, MCP and code mode: deferred with owners and triggers in the [backlog](../../../work/backlog/README.md). They are deferred, not withdrawn.

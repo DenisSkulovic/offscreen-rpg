@@ -2,7 +2,7 @@
 
 Storyteller profiles: reusable creative instructions a story is written with, and the writing skills they pin. The package owns their tables, rules and transactions.
 
-[Requirements](#requirements) below are this package's requirement set. Player-facing behavior is owned by [reusable profiles](../../../docs/product/storyteller/profiles-and-settings.md). Cross-package authorization (named roles, live public read, frozen story selection) is owned by [identity and access](../../../docs/system/identity-and-access.md#authorization). Design history: [STO-D01](../../../work/archive/2026-12/other/2026-12-10--domain-capabilities/storyteller/PROPOSAL.md). The source is built and source-tested; that is not operational qualification or activation.
+[Requirements](#requirements) below are this package's requirement set. Participant-facing behavior is owned by [reusable profiles](../../../docs/product/storyteller/profiles-and-settings.md). Cross-package authorization (named roles, live public read, frozen story selection) is owned by [identity and access](../../../docs/system/identity-and-access.md#authorization).
 
 ## Requirements
 
@@ -32,7 +32,7 @@ Keep reusable creative profiles and immutable writing skills, decide who may rea
 
 **Built-ins**
 
-- **Operator custody.** Only an operator publishes, archives and restores built-ins, with the runtime database credential and outside the user API. Players never create, edit or publish them. The `--operator` label is attribution and grants nothing. A release records the operator who published it; a revision records the operator whose release created it, so a release with unchanged content leaves the existing revision's attribution as it was. An archive or restore prints the label with its outcome and records it nowhere durable.
+- **Operator custody.** Only an operator publishes, archives and restores built-ins, with the runtime database credential and outside the user API. Participants never create, edit or publish them. The `--operator` label is attribution and grants nothing. A release records the operator who published it; a revision records the operator whose release created it, so a release with unchanged content leaves the existing revision's attribution as it was. An archive or restore prints the label with its outcome and records it nowhere durable.
 - **Releases.** A release is `(key, sourceSequence)` with a manifest digest over its exact content. Each recorded release is immutable and records its operator and source reference.
   - The same sequence and digest replays its original result, even after newer releases.
   - The same sequence with a different digest conflicts.
@@ -58,7 +58,7 @@ Keep reusable creative profiles and immutable writing skills, decide who may rea
 
 #### Creative defaults schema (`WriterFacingSettingsV1`)
 
-Exported from `@offscreen/storyteller/schemas`. Profile revisions persist it, and Stories uses the same shape for explicit player overrides. This package owns the shape.
+Exported from `@offscreen/storyteller/schemas`. Profile revisions persist it, and Stories uses the same shape for explicit participant overrides. This package owns the shape.
 
 | Field (all optional) | Content |
 | --- | --- |
@@ -71,7 +71,7 @@ Exported from `@offscreen/storyteller/schemas`. Profile revisions persist it, an
 - **Closed.** Every object is strict: an unknown field is refused. Strings are well-formed Unicode without NUL.
 - **Absence means no direction.** An absent field gives no direction, and nothing is inferred from profile Markdown. In persisted profile creative defaults, an empty object and `null` are the same and stored as `null`.
 - **Not in V1.** Surprise frequency, risk permissions and pace keep their product meaning and are reserved for a later schema version.
-- **Stories owns the rest.** Campaign permissions, effective resolution and configuration capture belong to Stories. Meaning and precedence are owned by [creative settings](../../../docs/product/storyteller/profiles-and-settings.md): application invariants, campaign permissions, mechanical facts and explicit overrides all outrank profile defaults.
+- **Stories owns the rest.** Story permissions, effective resolution and configuration capture belong to Stories. Meaning and precedence are owned by [creative settings](../../../docs/product/storyteller/profiles-and-settings.md): application invariants, story permissions, mechanical facts and explicit overrides all outrank profile defaults.
 
 ### Invariants
 
@@ -82,7 +82,7 @@ Exported from `@offscreen/storyteller/schemas`. Profile revisions persist it, an
 - **Idempotent mutations.** Every profile mutation carries a request key. The same actor, scope, action and key with the same request returns the stored result; with a different request it conflicts. A replay is returned only to a caller still authorized for the stored result. After an unknown commit outcome the caller retries with the same key, and the effect is never applied twice.
 - **Copy replay.** A completed copy replays even after the source is unshared, the copier's access to the source is revoked, or the source is archived, provided the actor is still currently authorized for the copied profile (for an archived copy, as an owner). Membership alone is not enough. A new copy still needs current access to the source.
 - **Last owner.** Every custom profile has at least one owner, under concurrent demotion and removal.
-- **Catalogue snapshot.** Catalogue pages (`listProfiles`, `listSelectableProfiles`, `defaultProfile`) have a weaker, catalogue-only cutoff (owner decision, 2026-12-09):
+- **Catalogue snapshot.** Catalogue pages (`listProfiles`, `listSelectableProfiles`, `defaultProfile`) have a weaker, catalogue-only cutoff:
   - each page returns metadata authorized at one committed database statement snapshot;
   - a revocation committed before that snapshot is honored;
   - a revocation overlapping an already authorized snapshot need not delay the page or recall its metadata;
@@ -96,7 +96,7 @@ Exported from `@offscreen/storyteller/schemas`. Profile revisions persist it, an
 - **No origin relationship.** A copy depends on nothing about its source after it commits.
 - **Built-in identity.** A built-in's identity is stable for its key; a custom profile never becomes a built-in, and built-ins are never edited through user operations.
 - **Inert skills.** A skill version contains only bounded `.md`, `.txt` and `.json` files, never scripts or binaries. Reusing a stored version verifies its bytes and refuses tampering. The skills of one revision have distinct names. Skills grant no tools, permissions or authority.
-- **Creative neutrality.** Nothing in a profile or skill grants game authority, permissions beyond profile roles, model access, tools or spending. The package never calls a model, provider or Usage.
+- **Creative neutrality.** Nothing in a profile or skill grants story authority, permissions beyond profile roles, model access, tools or spending. The package never calls a model, provider or Usage.
 
 ### Bounds
 
@@ -112,12 +112,12 @@ Selected policy values. Changing one is a policy change through this package, wi
 | Skill version | Limit: 32 files, 256 KiB total, 64 KiB `SKILL.md`, 32 KiB per other file, paths of at most 256 characters and 4 segments, name 64 characters, description 1024 |
 | Built-in source sequence | Limit: 1 to 2³¹−2 |
 | Creative defaults | [Schema above](#creative-defaults-schema-writerfacingsettingsv1) |
-| Presentation metadata | Limit: an inert map of well-formed strings (no NUL), at most 1,024 UTF-8 bytes serialized as JSON, empty by default (owner policy, 2026-12-09). It carries no semantics and no consumer reads it. The bound applies to newly authored content (create, save, built-in publication). Copy and restore append a retained revision's content unchanged, so a revision written before the bound is neither rewritten nor revalidated. Create and save validate content before the receipt lookup, so an exact retry of a create or save request with oversized metadata authored before the bound would now be refused rather than replayed; no production code calls these operations and no legacy replay is provided |
-| Portrait | Proposed in [E1 §3](../../../work/archive/2026-12/other/2026-12-10--domain-capabilities/storyteller/E1-PROFILES-CANDIDATE.md#portrait-ordinary-profile-owned-image-no-new-media-service), not selected |
+| Presentation metadata | Limit: an inert map of well-formed strings (no NUL), at most 1,024 UTF-8 bytes serialized as JSON, empty by default. It carries no semantics and no consumer reads it. The bound applies to newly authored content (create, save, built-in publication). Copy and restore append a retained revision's content unchanged, so a revision written before the bound is neither rewritten nor revalidated. Create and save validate content before the receipt lookup, so an exact retry of a create or save request with oversized metadata authored before the bound would now be refused rather than replayed; no production code calls these operations and no replay of such requests is provided |
+| Portrait | Proposed, not selected |
 
 ### Not required
 
-- Story assignment, configuration revisions, campaign permissions and effective settings belong to Stories. Writer composition, mission capture and authoritative publication belong to Story Play. Generic execution belongs to Agents; inference and financial authority to Models and Usage.
+- Story assignment, configuration revisions, story permissions and effective settings belong to Stories. Writer composition, mission capture and authoritative publication belong to Story Play. Generic execution belongs to Agents; inference and financial authority to Models and Usage.
 - Actor and member-target identity are verified by the calling boundary ([AuthN](../../platform/authn/README.md)); this package trusts the account ids it is given.
 - No source link, synchronization or update propagation between a copy and its original, and no per-story profile copies.
 - No realtime co-editing, ratings, marketplace or notifications.
@@ -135,8 +135,8 @@ Selected policy values. Changing one is a policy change through this package, wi
 - **Receipt replay.** Create and copy replays lock the resulting root and require current history access to it (`canReadHistory`) before revealing the stored result or a conflict.
 - **Rules.** Who may do what is decided in [`profiles/sharing.ts`](src/profiles/sharing.ts). New selection requires the `OWNER` role, not just membership.
 - **Built-ins** are published, archived and restored from [`content/storyteller/`](../../../content/storyteller) by [`storyteller-publish`](../../../tools/storyteller-publish/README.md). Skills are prepared in [`skills/prepare.ts`](src/skills/prepare.ts) and stored in [`skills/persist.ts`](src/skills/persist.ts). Transaction outcomes are classified in [`builtins/transaction-outcome.ts`](src/builtins/transaction-outcome.ts), relying on the pinned Drizzle patch ([`patches/drizzle-orm@0.45.2.patch`](../../../patches/drizzle-orm@0.45.2.patch)): COMMIT is sent only after the callback returns, and an acknowledged rollback throws `TransactionRollbackError`.
-- **Skills.** Skill trees and blobs live in PostgreSQL behind Mastra's `VersionedSkillSource` ([`skills/`](src/skills)); version numbering per name is serialized by an advisory lock. Each skill version commits with its blobs in its own Drizzle transaction; the profile revision and its revision-skill links (and, for a built-in, its release record) then commit together in the subsequent profile transaction. At runtime `skillSourceFor` mounts the pinned versions over the small `PostgresBlobStore`, which reads a blob only when a file is read and refuses deletion. Publication and reuse verify blob hashes and sizes; runtime reads through Mastra return the stored text without recomputing its hash. Inherited limitation: a lone UTF-16 surrogate in skill text is stored as U+FFFD, the replacement node-postgres sends, and Mastra's `TextEncoder` hash covers the same replaced bytes, so nothing refuses it; only an in-memory source, not files on disk, can produce such text.
-- **Why this storage stays** (STO-SIMP-02 evidence, [record](../../../work/archive/2026-12/other/2026-12-09--sto-simp-02-architecture-first-simplification/SKILL-STORAGE-EVIDENCE.md)): `@mastra/pg` cannot join the Drizzle transaction, has no digest identity, uses text ids that the `uuid` foreign keys cannot target and exposes public delete and update operations, so it would need custom integration to keep these contracts. Hydrating each mission's complete skill bundles eagerly cost about 30 MiB of retained heap for 16 and 94 MiB for 64 sources of maximum-size skills, against under 1 MiB lazily; a cache to offset that is not wanted.
+- **Skills.** Skill trees and blobs live in PostgreSQL behind Mastra's `VersionedSkillSource` ([`skills/`](src/skills)); version numbering per name is serialized by an advisory lock. Each skill version commits with its blobs in its own Drizzle transaction; the profile revision and its revision-skill links (and, for a built-in, its release record) then commit together in the subsequent profile transaction. At runtime `skillSourceFor` mounts the pinned versions over the small `PostgresBlobStore`, which reads a blob only when a file is read and refuses deletion. Publication and reuse verify blob hashes and sizes; runtime reads through Mastra return the stored text without recomputing its hash. Limitation: a lone UTF-16 surrogate in skill text is stored as U+FFFD, the replacement node-postgres sends, and Mastra's `TextEncoder` hash covers the same replaced bytes, so nothing refuses it; only an in-memory source, not files on disk, can produce such text.
+- **Why this storage stays:** `@mastra/pg` cannot join the Drizzle transaction, has no digest identity, uses text ids that the `uuid` foreign keys cannot target and exposes public delete and update operations, so it would need custom integration to keep these contracts. Hydrating each mission's complete skill bundles eagerly cost about 30 MiB of retained heap for 16 and 94 MiB for 64 sources of maximum-size skills, against under 1 MiB lazily; a cache to offset that is not wanted.
 
 ## Public entrypoints and consumers
 
@@ -167,13 +167,11 @@ The custom profile lifecycle (create, save, restore, copy, members, archive, vis
 | Selection and captured-revision read | [`profiles/selection.ts`](src/profiles/selection.ts) |
 | Built-ins and skills | [`builtins/`](src/builtins), [`skills/`](src/skills) |
 
-## Status and remaining obligations
-
-Assessed at the end of the Storyteller renewal (STO-REQ-01, SIMP-01, LIFE-01, CAT-01, PUB-01, META-01; 2026-12-09) and the architecture-first simplification (STO-SIMP-02) against these requirements, the source, reverse production imports and the tests. Package-scope proof: unit 34/34, publisher tool 23/23, native integration 48/48 on a disposable PostgreSQL 18, at the STO-SIMP-02 candidate.
+## Status and known gaps
 
 "Connected" below means called by production source in `apps`, `packages` or `tools`; it does not claim deployed production execution.
 
-**1. Built, verified at package scope, and connected to production code**
+**1. Built, tested at package scope, and connected to production code**
 
 - Built-in publication, integrity refusals, truthful outcomes, exact recovery and archive/restore: [`storyteller-publish`](../../../tools/storyteller-publish/README.md).
 - New story selection, exact pins and captured-revision reads (`requireSelectableProfileInTransaction`, `readProfileRevision`, `profilePinSchema`): Stories creation and configuration save, Story Play quotes, story list and writer context.
@@ -181,7 +179,7 @@ Assessed at the end of the Storyteller renewal (STO-REQ-01, SIMP-01, LIFE-01, CA
 - Exact built-in release resolution (`resolveBuiltinRelease`) and pinned skills for the writer (`skillSourceFor`): Story Play.
 - The creative defaults schema: Stories and Story Play, through `@offscreen/storyteller/schemas` and the main entrypoint.
 
-**2. Built and verified at package scope, not yet connected to production code**
+**2. Built and tested at package scope, not yet connected to production code**
 
 Intended product operations, kept although nothing calls them yet: create, save, restore, copy, members, custom archive and restore, public visibility, `getProfile`, `getProfileRevision`, `listProfileHistory` and `listProfiles` (active and archived). `publishSkill` is the prepare-and-store wrapper that Storyteller, Stories and Story Play tests use to seed skills. The structure check lists these and their result types as unused exports; that is expected until the management API calls them.
 
@@ -195,17 +193,17 @@ Intended product operations, kept although nothing calls them yet: create, save,
 - **Verified membership.** [`setProfileMember`](src/profiles/members.ts) accepts any 1–256 character `targetUserId`. The verified-account boundary that will call it owns verification ([AuthN](../../platform/authn/README.md)); no such route exists yet.
 - **Exceptional data lifecycle.** Lawful erasure, account closure, abuse takedown, security withdrawal and retention have no selected owner (Not required, above).
 - **Durable operator audit.** Built-in archive and restore print their operator label; no requirement selects a durable record.
-- **Catalogue order index.** No index serves the `(created_at, id)` keyset. On a synthetic 200,000-profile catalogue an ordered index cut `listProfiles` from about 30 ms to 5 ms but made the connected sparse `listSelectableProfiles` about six times slower (about 100 ms against 17 ms), because the planner walked the index in order. Reconsider it together with an eligibility-first selectable query when `listProfiles` gets its production consumer ([STO-SIMP-02 record](../../../work/archive/2026-12/other/2026-12-09--sto-simp-02-architecture-first-simplification/ISSUE.md)).
+- **Catalogue order index.** No index serves the `(created_at, id)` keyset. On a synthetic 200,000-profile catalogue an ordered index cut `listProfiles` from about 30 ms to 5 ms but made the connected sparse `listSelectableProfiles` about six times slower (about 100 ms against 17 ms), because the planner walked the index in order. Reconsider it together with an eligibility-first selectable query when `listProfiles` gets its production consumer.
 
-**5. Remaining proof gaps**
+**5. Remaining test gaps**
 
-- **HTTP catalogue response.** `apps/api` tests cover catalogue route matching only, not the response body. Add a witness with the management API integration ([STO-CAT-01 review](../../../work/archive/2026-12/other/2026-12-09--sto-cat-01-catalogue-reads/review-pass-01.md) M02).
-- **Live publication.** The publisher is proven on disposable databases only; no publication against a real environment has run. W6-02 G03 group acceptance is NOT RUN.
+- **HTTP catalogue response.** `apps/api` tests cover catalogue route matching only, not the response body. Add a witness with the management API integration.
+- **Live publication.** The publisher is tested on disposable databases only; no publication against a real environment has run.
 - **Commit-boundary limit.** A connection error noticed after the profile transaction's work completes but before COMMIT is sent is reported `unknown`, conservatively.
 
 **Structure and ownership**
 
-- **Inherited structural debt**, with baseline suppressions: `profiles/create-profile.ts` (`createRoot`) and `profiles/mutation.ts` (`mutateExisting`), one long function each. Both are cohesive transaction sequences and are not split to meet the limit. Owner: this package; neither blocks a requirement.
+- **Structural debt**, with baseline suppressions: `profiles/create-profile.ts` (`createRoot`) and `profiles/mutation.ts` (`mutateExisting`), one long function each. Both are cohesive transaction sequences and are not split to meet the limit. Owner: this package; neither blocks a requirement.
 - **Direct cross-package reads.** Only the documented read-only joins above (the Stories composite foreign key and Story Play's context metadata). The migrations live in `packages/foundation/db/migrations`, registered by `tools/db-migrations`.
 
 ## Build and test

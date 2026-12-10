@@ -21,8 +21,4 @@ Helpers live beside them.
 - Tests start ephemeral loopback listeners only; do not run them against shared or hosted resources.
 - Standalone dependency build only when necessary: `pnpm exec turbo run build --filter=@offscreen/api-integration^...`, then the package `test:integration` script (native `.ts` tests, no package build).
 
-## Historical
-
-The removed connected suite routes (story, browser, private-route, SSE, Storyteller and focused runner) are historical, not current proof. The previous maps are retained at [previous README](https://github.com/DenisSkulovic/offscreen-rpg/blob/3f3b228d05951c823bab6bc1f717b13518e069b3/tools/api-integration/README.md) and [previous test map](https://github.com/DenisSkulovic/offscreen-rpg/blob/3f3b228d05951c823bab6bc1f717b13518e069b3/tools/api-integration/test/README.md).
-
 Maintain this map only when test entrypoints or safety behavior change.

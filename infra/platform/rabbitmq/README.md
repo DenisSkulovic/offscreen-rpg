@@ -6,7 +6,7 @@ Optional single-instance broker on `offscreen-release`, installed only when expl
 
 ### Purpose
 
-An optional single-instance message broker on the release environment, installed only when explicitly selected. No application consumes it today.
+An optional single-instance message broker on Kubernetes, part of the infrastructure toolkit, installed only when explicitly selected. No application consumes it today.
 
 ### Required behavior
 
@@ -43,7 +43,7 @@ RabbitMQ is kept in the infrastructure toolkit for a later consumer; no applicat
 - `vendor/` — pinned cert-manager and cluster-operator manifests (transformed at apply time).
 - `tests/` — chart render, inventory, readiness, lifecycle, and install source tests (see `pnpm infra:verify --suite source`).
 
-Namespace `offscreen-rabbitmq`. Broker name `rabbitmq`. Legacy namespace `messaging` / `lab-broker` is read-only **legacy occupied**; no automatic repair.
+Namespace `offscreen-rabbitmq`. Broker name `rabbitmq`. The older identities, namespace `messaging` and broker `lab-broker`, are reported as `legacy_occupied` and refused; nothing repairs them.
 
 ## Operating
 

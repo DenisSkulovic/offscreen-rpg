@@ -1,3 +1,3 @@
 # Native Linux
 
-NOT IMPLEMENTED. No setup mutations are supported yet. Native Docker engine, distribution package dependencies and cold acceptance require separate validation.
+Not supported yet: setup changes nothing on this host. Support needs a native Docker engine, distribution package dependencies and a check of setup from a clean host.

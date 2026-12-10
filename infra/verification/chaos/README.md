@@ -1,14 +1,14 @@
-# Chaos lab (K8S10) — plan-only controller
+# Chaos controller
 
-Read-only preflight and deterministic target planning for the disposable `offscreen-release` kind cluster. **Plan mode is the default**; the CLI does not create, delete, or mutate cluster resources.
+Preflight, deterministic target planning and one controlled Pod deletion on the disposable toolkit Kind cluster `offscreen-release`. **Plan mode is the default** and does not create, delete or change cluster resources. Which fault scenarios this serves is in the [capability catalog](../CAPABILITIES.md).
 
 ## Safety
 
-- Kubectl always uses `--context kind-offscreen-release` (see `infra/clusters/kind/release/lib.sh`).
-- Plan mode forbids `delete`, `exec`, `apply`, `scale`, and related mutating verbs.
-- `--execute` is **rejected** until T04 implements controlled fault injection.
-- The runner never auto-switches kubectl context or creates/deletes a kind cluster.
-- Cluster identity uses `kube-system` namespace UID. Eligible Pods must resolve **Pod → ReplicaSet → Deployment** by live controller UIDs, match an explicit approved app namespace, and have the exact pinned image digest in Pod `containerStatuses[].imageID`. The Deployment may use a local `:turn02` image tag; its template image string must match the release ref's exact `imageRef`, and its **live Pod-template** label must opt in. A local JSON eligibility label alone grants nothing.
+- kubectl always uses `--context kind-offscreen-release` (see `infra/clusters/kind/release/lib.sh`).
+- Plan mode forbids `delete`, `exec`, `apply`, `scale` and related mutating verbs.
+- Execute mode performs at most one graceful Pod deletion, never forced, and never scales, deletes a StatefulSet or a namespace. It requires `--max-events 1`, `--confirm-run-id` equal to `--run-id`, `--confirm-pod-uid` equal to the planned Pod, a fresh passing preflight, and an eligibility proof report.
+- The controller never switches the kubectl context and never creates or deletes a Kind cluster.
+- Cluster identity is the `kube-system` namespace UID. An eligible Pod must resolve **Pod → ReplicaSet → Deployment** by live controller UIDs, be in an approved application namespace, and carry the exact pinned image digest in `containerStatuses[].imageID`. The Deployment's template image must equal the release ref's exact `imageRef`, and its **live Pod-template** label must opt in. A local JSON eligibility label alone grants nothing.
 
 ## Command grammar
 
@@ -21,19 +21,23 @@ node infra/verification/chaos/controller.mjs \
   --seed <seed> \
   --release-ref <path-to-release-ref.json> \
   [--max-events N]
+
+node infra/verification/chaos/controller.mjs \
+  --mode execute \
+  --run-id <id> --confirm-run-id <same id> \
+  --confirm-pod-uid <planned pod uid> \
+  --seed <seed> --release-ref <path-to-release-ref.json>
 ```
 
-Flags:
-
-| Flag | Default | Meaning |
-| --- | --- | --- |
-| `--mode plan` | yes | Read-only preflight + sanitized plan JSON on stdout |
-| `--dry-run` | implicit in plan | No side effects |
-| `--run-id` | required | Lowercase alphanumeric + hyphen, 2–64 chars |
-| `--seed` | required | Deterministic selector input (passed to T01 `selectTarget`) |
-| `--release-ref` | required | JSON file listing pinned Deployment owners + digests |
-| `--max-events` | `1` | Upper bound recorded on the plan (execution is future work) |
-| `--execute` | — | Rejected with `execute-not-implemented` until T04 |
+| Flag                | Default          | Meaning                                                    |
+| ------------------- | ---------------- | ---------------------------------------------------------- |
+| `--mode plan`       | yes              | Read-only preflight and a sanitized plan JSON on stdout    |
+| `--mode execute`, `--execute` | —      | One graceful Pod deletion after full confirmation          |
+| `--dry-run`         | implicit in plan | No side effects                                            |
+| `--run-id`          | required         | Lowercase alphanumeric and hyphen, 2–64 characters         |
+| `--seed`            | required         | Deterministic input to `selectTarget` in `selector.mjs`    |
+| `--release-ref`     | required         | JSON file listing the pinned Deployment owners and digests |
+| `--max-events`      | `1`              | Upper bound recorded on the plan; execute requires `1`     |
 
 ## Release ref shape
 
@@ -42,11 +46,11 @@ Flags:
   "schema": "offscreen.chaos-release-ref.v1",
   "releaseOwners": [
     {
-      "namespace": "lab-workers",
-      "name": "game-executor",
+      "namespace": "<approved namespace>",
+      "name": "<deployment name>",
       "uid": "<deployment-uid>",
       "kind": "Deployment",
-      "imageRef": "offscreen-lab-app-release-worker:turn02",
+      "imageRef": "<image>:<tag>",
       "imageDigest": "sha256:<64-hex>",
       "labels": { "offscreen.rpg/chaos-eligible": "true" }
     }
@@ -56,36 +60,31 @@ Flags:
 
 ## Preflight checks (fail closed)
 
-1. Safe `runId`, seed, and `max-events`
+1. Safe `runId`, seed and `max-events`
 2. No conflicting operator at `/tmp/offscreen-k8s-cluster.lock`
-3. `MemAvailable` ≥ 4 GiB (mirrors `lib.sh`)
-4. Current kubectl context is exactly `kind-offscreen-release`
+3. `MemAvailable` ≥ 4 GiB (as in `lib.sh`)
+4. The current kubectl context is exactly `kind-offscreen-release`
 5. `kind get clusters` lists `offscreen-release`
 6. Cluster UID from `kube-system` metadata
-7. Release ref owners match live Deployment UID, exact image tag and template eligibility label
-8. Pod→ReplicaSet→Deployment ownership resolves against live UIDs, and Pod imageID matches pinned digest
-9. Pod snapshot + T01 selector → one stable target
+7. Release ref owners match the live Deployment UID, exact image tag and template eligibility label
+8. Pod → ReplicaSet → Deployment ownership resolves against live UIDs, and the Pod `imageID` matches the pinned digest
+9. Pod snapshot and selector give one stable target
 
 ## Plan output
 
-stdout is a single JSON object:
+stdout is a single JSON object with schema `offscreen.chaos-plan.v1`:
 
-- `status: "planned"` with `target.podUid`, cluster metadata, and `preflight.mutatingInvocations: 0`
-- `status: "refused"` with `reason` / `detail` when any check fails
-
-Schema id: `offscreen.chaos-plan.v1`.
+- `status: "planned"` with `target.podUid`, cluster metadata and `preflight.mutatingInvocations: 0`
+- `status: "refused"` with `reason` and `detail` when any check fails
 
 ## Tests
 
-Unit tests mock kubectl/kind; no cluster required:
+The unit tests mock kubectl and kind; no cluster is needed:
 
 ```bash
-node --test infra/verification/chaos/test/preflight.test.mjs
-node --test infra/verification/chaos/test/selector.test.mjs
+node --test infra/verification/chaos/test/*.test.mjs
 ```
 
-## Related
+## Known gaps
 
-- Pure selector: `selector.mjs` (T01)
-- Lab guards: `infra/clusters/kind/release/lib.sh`
-- Program docs: `work/changes/open/2026-11-19--k8s10-distributed-fault-and-load-harness/`
+- The approved application namespaces in `preflight.mjs` (`lab-edge`, `lab-workers`, `lab-authority`) and the eligibility proof that execute mode reads (`release-acceptance/turn03/`) do not match any workload the current chart deploys, so execute mode has no eligible target today.

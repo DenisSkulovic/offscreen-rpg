@@ -1,4 +1,4 @@
-# Native browser qualification
+# Native browser checks
 
 `qualify.mjs` drives an already installed Linux Chromium through the pinned `playwright-core` and injects the pinned `axe-core`. It never downloads a browser, never disables the sandbox and aborts any non-loopback request. It is run by the acceptance lead, not by CI.
 
@@ -29,7 +29,7 @@ The script exits 2 for a missing browser or a non-loopback URL, 1 when any check
 - Neutral composition (host and workshop): validation, once-only submit with pending refusal, reset retry, rapid and settled Select to Combobox identity, clear, nested dialog Escape and focus return.
 - Layout matrix (host and workshop, both fixtures, light and dark): 320, 375, 768 and 1440 CSS px viewport emulation with reflow, text, control-boundary and focus-indicator contrast, forced-colors focus (composite inputs are measured on their InputGroup or ComboboxChips wrapper; every target is measured even after one fails), portal theme parity, axe.
 - Component focus (workshop, light and dark, normal and forced colors): InputGroup, ComboboxChips, Checkbox, RadioGroup, Switch and Textarea stories.
-- Expression isolation (H01 synthetic only), two independent checks per host and scheme:
+- Expression isolation (synthetic only), two independent checks per host and scheme:
   - `expression disabled activation refusal`: arrow keys focus enabled options and the disabled `c-leave`; Enter, Space and a real mouse click at its centre leave selection, label and all counters unchanged, both from `none` and from `c-wait`; each path also selects an enabled option.
   - `expression appearance isolation`: Cold, No art, Conflict and Warm on one mounted fixture; literal semantic fields, options, platform, trigger focus and painted portal values unchanged; counters checked after every style change, before and after the one explicit synthetic command; axe.
 - Capacity: 296 visible navigation entries, section 5 expansion and collapse, late-section scroll into the viewport, 100 of 1,000 data rows with paging, exact 40,000 inert characters, late reference search. Timings and DOM counts are recorded, not judged against an SLO. A request during paging fails unless it is a workshop static asset the settled initial load already requested.

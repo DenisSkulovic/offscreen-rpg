@@ -1,12 +1,12 @@
 # Environments
 
-Read-only status of the release environment's platform services (`pnpm infra:status`), its service selection and presentation.
+Read-only status of the infrastructure toolkit's platform services under the `release` profile (`pnpm infra:status --env release`, context `kind-offscreen-release`), their selection and presentation.
 
 ## Requirements
 
 ### Purpose
 
-Let an operator see, for the release environment, whether each selected platform service is absent, installed, ready or not, in human or machine-readable form.
+Let an operator see, for the `release` profile, whether each selected platform service is absent, installed, ready or not, in human or machine-readable form.
 
 ### Required behavior
 

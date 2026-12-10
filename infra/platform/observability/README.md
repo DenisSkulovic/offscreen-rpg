@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-The telemetry backends: the optional checkout-local development group (Collector, Prometheus, Loki, Tempo, Grafana) and the observability stack of the release environment. Development operation: [development observability guide](../../../docs/guides/development-observability.md); release operation is [below](#operating). The application SDK is [`@offscreen/observability`](../../../packages/foundation/observability/README.md).
+The telemetry backends: the optional checkout-local development group (Collector, Prometheus, Loki, Tempo, Grafana) and the cluster observability stack of the `release` profile (the release stack). Development operation: [development observability guide](../../../docs/guides/development-observability.md); release operation is [below](#operating). The application SDK is [`@offscreen/observability`](../../../packages/foundation/observability/README.md).
 
 ## Source map
 

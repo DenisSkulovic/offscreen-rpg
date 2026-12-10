@@ -28,7 +28,7 @@ Stories owns a story's persistent identity, who may administer, read or play it,
 - Each reference has a server-chosen, path-safe alias, unique within its revision and unchanged for as long as the reference is carried.
 - The invention ceiling and the locks are fixed at creation and hold for every later revision. A save that supplies a ceiling is refused, not ignored.
 - The origin is recorded once, with the story's first configuration. A save never changes or reapplies it.
-- A creative change governs only work admitted after it, and an admission keeps the revision it captured ([adjusting a story](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story)). Configuration editing is an intended capability with no player route (not built).
+- A creative change governs only work admitted after it, and an admission keeps the revision it captured ([adjusting a story](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story)). Configuration editing is an intended capability with no participant route (not built).
 
 **Creative settings.**
 
@@ -40,7 +40,7 @@ Stories owns a story's persistent identity, who may administer, read or play it,
 
 - the direction verbatim;
 - the profile revision with exactly its skill versions and creative defaults;
-- the stored settings and the resolved effective writer-facing settings (an explicit override replaces its whole top-level field; campaign permissions are never overridden by a profile);
+- the stored settings and the resolved effective writer-facing settings (an explicit override replaces its whole top-level field; story permissions are never overridden by a profile);
 - the story's origin;
 - each reference with its edition, alias and adoption identity.
 
@@ -51,7 +51,7 @@ Inconsistent stored data is an integrity failure, never a client outcome.
 - Administer, read and play are distinct capabilities of a member. Membership is not a grant to spend or to choose for another member.
 - The current-participant check for `read` or `play` refuses an absent member and a member without the capability identically, as `AuthorityDenied`.
 - A current administrator may set a member's capabilities or remove a member. A missing story, a non-member, a non-administrator actor and a missing target all get `not-available`. The last administrator can be neither removed nor stripped of administration (`last-admin`).
-- Only creation adds a member today. Invitations are held. Capability changes and removal have no player route (not built).
+- Only creation adds a member today. Invitations are held. Capability changes and removal have no participant route (not built).
 
 **Discovery.** An actor lists the stories they may read, newest membership first, in pages. The cursor is opaque and bound to the actor. It is a position only, never a grant; a malformed cursor or one issued to another actor is `invalid-cursor`. An item carries the story id, the title (a blank title reads as `Untitled story`) and the actor's read and play capabilities.
 
@@ -66,7 +66,7 @@ Inconsistent stored data is an integrity failure, never a client outcome.
 
 - **No partial story.** No part of a creation is committed without all the others, in either a Stories-owned or a caller-owned transaction.
 - **Immutable history.** Configuration revisions, their references and receipts are ordinary historical records: never edited and never removed by ordinary operation, subject only to separately authorized erasure and retention obligations. The current revision is always one of the story's own revisions. Story and membership state change only through the owning operations.
-- **Serialized changes.** Membership changes and configuration saves are serialized with each other and with Story Play's admission and publication on the same story. An admission therefore captures one consistent configuration and one current authority. **Policy** (WVW-04, CAM E1 §6): every caller acquires the story, then the member, then profiles, then source collections (each in a stable order), then Story Play rows, or a prefix of that sequence.
+- **Serialized changes.** Membership changes and configuration saves are serialized with each other and with Story Play's admission and publication on the same story. An admission therefore captures one consistent configuration and one current authority. **Policy:** every caller acquires the story, then the member, then profiles, then source collections (each in a stable order), then Story Play rows, or a prefix of that sequence.
 - **Revocation.** Once a removal or capability loss commits, no later authoritative participant check grants that authority, and a check whose grant an effect relies on is ordered before or after the revocation, never across it. A non-locking check that reads from a snapshot may scope a read, but a consumer must not release a result or apply an effect on its basis; the authoritative check runs in the effect's own transaction. Stories never revives a removed authority.
 - **Execution after revocation.** Removing participation also invalidates the affected unfinished execution under the story and attempt serialization ([story membership](../../../docs/system/identity-and-access.md#story-membership)). Stories owns only the membership change and its ordering. The execution fence, and its proof, belong to Story Play: a membership change alone does not prove the complete guarantee.
 - **Indistinguishable refusal.** A missing story, a non-member and a member without the capability get the same outcome from every operation.
@@ -82,7 +82,7 @@ Inconsistent stored data is an integrity failure, never a client outcome.
 
   Today these copies are outside the reach of Story Play's content erasure, which reaches the same Story Prompt it stores. Stories must not depend on Story Play to close the gap.
 
-  > **Needs clarification.** The invoking authority, whole-story deletion, receipt retention and any retention period are unselected. They remain behind the [player data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure) activation gate; this set selects none of them.
+  > **Needs clarification.** The invoking authority, whole-story deletion, receipt retention and any retention period are unselected. They remain behind the [participant data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure) activation gate; this set selects none of them.
 
 **Compatibility obligations.** Consumers rely on the following, so a change needs a coordinated migration with them:
 
@@ -105,7 +105,7 @@ All are **limits**: a request beyond one is refused, never truncated.
 | Client key                      | 1–128 characters, no NUL                                                                            | Policy                                                                                                            |
 | References per revision         | 4                                                                                                   | Policy                                                                                                            |
 | Alias                           | 1–48 of `[a-z0-9-]`                                                                                 | Policy, persisted                                                                                                 |
-| Locks                           | 16                                                                                                  | Policy (CONVERGENCE §5.1)                                                                                         |
+| Locks                           | 16                                                                                                  | Policy                                                                                                            |
 | Actor user id                   | 1–256 characters                                                                                    | Policy                                                                                                            |
 | Story list page                 | default 20, maximum 50; cursor at most 512 characters                                               | Policy                                                                                                            |
 | Writer-facing guidance and tags | owned by Storyteller's writer-facing schema; Stories publishes the same numbers for option listings | Storyteller policy                                                                                                |
@@ -115,14 +115,14 @@ No objective is selected, and none is invented for discovery capacity.
 ## Not required
 
 - Admission, decisions, execution, publication, reader projections, execution fencing and recovery belong to Story Play; money to Usage; managed-collection contents and source access to Document Collections; profiles to Storyteller; sign-in to authentication.
-- **Held as intended capabilities, not rejected.** From the owner's user-story register (CAM-D01, 2026-12-05); none is designed or built:
-  - **Home and recency.** One dominant Continue action for the most recently played eligible story, with bounded recent cards (HOM-01, HOM-02). Recency is per user, not the story's last update. It is set by an explicit authorized enter-play or accepted choice, never by a read, and another member's progress never changes it.
-  - **Finding and inspecting stories.** Search, sort and filter of accessible stories, and a details view that does not enter play (STR-02, STR-03).
-  - **Editing.** Title, synopsis, cover image and tags (STR-04). A cover image needs an approved asset owner; no paid image generation is implied.
-  - **Sharing and co-op.** Public reading or private sharing that never implies play; invitations and adding members, with revocation generations; seeing whose decision is required; catching up after an absence with no actions taken without consent (COP-01 to COP-05). Who pays for generated content in a shared story (COP-06) is an open business rule in [operator accounts and spending](../../../docs/product/admin/accounts-and-spending.md).
-  - **Forks** of a historical checkpoint (PLY-07).
-  - **Rulesets.** Stories governed by a supported RPG ruleset, with the governing rules visible and consequences narrated (MOD-02 to MOD-04), depend on a future Mechanics owner.
-- **Archive, finish and deletion.** These are intended capabilities ("STR-05, Later"), not yet designed. `archived` and `finished` are reserved values that nothing reaches. Discovery does not distinguish them.
+- **Held as intended capabilities, not rejected.** None is designed or built:
+  - **Home and recency.** One dominant Continue action for the most recently played eligible story, with bounded recent cards. Recency is per user, not the story's last update. It is set by an explicit authorized enter-play or accepted choice, never by a read, and another member's progress never changes it.
+  - **Finding and inspecting stories.** Search, sort and filter of accessible stories, and a details view that does not enter play.
+  - **Editing.** Title, synopsis, cover image and tags. A cover image needs an approved asset owner; no paid image generation is implied.
+  - **Sharing and co-op.** Public reading or private sharing that never implies play; invitations and adding members, with revocation generations; seeing whose decision is required; catching up after an absence with no actions taken without consent. Who pays for generated content in a shared story is an open business rule in [operator accounts and spending](../../../docs/product/admin/accounts-and-spending.md).
+  - **Forks** of an earlier checkpoint.
+  - **Rulesets.** Stories governed by a supported ruleset, with the governing rules visible and consequences narrated, depend on a future Mechanics owner.
+- **Archive, finish and deletion.** These are intended capabilities, not yet designed. `archived` and `finished` are reserved values that nothing reaches. Discovery does not distinguish them.
 
   > **Needs clarification.** Their semantics, including what discovery and play do for such a story, belong to that later design. Ordinary story retirement requires an affirmative settled disposition of the story's operations ([financial integrity](../../../docs/system/financial-integrity.md#invariants)).
 

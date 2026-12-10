@@ -2,13 +2,13 @@
 
 The requirement set of `@offscreen/story-play`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). It states what must hold, not how the current code does it. Product intent lives in [`docs/product/`](../../../docs/product/README.md); cross-package financial, security and inference guarantees live with their technical owners and are linked, not restated. The source map, realization and known gaps live in the [package README](README.md); proof lives in tests and evidence.
 
-**Sources.** Statements restate accepted intent: the product pages linked below, the [Wave V ratification](../../../work/archive/2026-12/other/2026-12-10--domain-capabilities/E2-BASELINE-CANDIDATE.md), the [Wave VI shared contracts](../../../work/archive/2026-12/other/2026-12-10--first-playable/CONVERGENCE.md) with their [DUR](../../../work/archive/2026-12/other/2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md), [DWB](../../../work/archive/2026-12/other/2026-12-10--first-playable/story-workbench/E2-CANDIDATE.md), [LWP](../../../work/archive/2026-12/other/2026-12-10--first-playable/live-writer-progress/E2-CANDIDATE.md), [FSX](../../../work/archive/2026-12/other/2026-12-10--first-playable/first-story-experience/E2-CANDIDATE.md) and [PLIB](../../../work/archive/2026-12/other/2026-12-10--first-playable/product-library/E2-CANDIDATE.md) candidates, the [history retention direction](../../../work/archive/2026-12/other/2026-12-10--first-playable/story-workbench/HISTORY-RETENTION-DIRECTION.md), the [E3 reconstruction](../../../work/archive/2026-12/other/2026-12-10--domain-capabilities/game-domain-decomposition/E3-STORY-PLAY-RECONSTRUCTION.md) preserved scope, and the owner's dual execution-mode decisions recorded in the [2026-12-09 checkpoint](../../../work/sessions/entries/2026-12-09/story-play--dual-mode-source-checkpoint--f8f403cbc1074c41b41490f50315ad26.md). Statements marked **(not built)** are selected but not realized. Statements marked **Needs clarification** are unresolved; the behavior they describe stays until its owner settles it. Realization gaps and open proof obligations are in the README.
+Statements marked **(not built)** are required but not realized. Statements marked **Needs clarification** are unresolved; the behavior they describe stays until its owner settles it. Realization gaps and open test obligations are in the README.
 
 ## Purpose
 
 Play a story: admit what a participant asked for, run the writer on that admitted work, keep the writer's changes private until they are published, publish the result atomically, and serve the story's history back exactly as it was. Consumers are the API host (commands, quotes, reads, streams, development inspection), the Worker host (durable execution and recovery), the browser (request and response shapes) and migration composition (persisted relations).
 
-Story Play owns gameplay admission, writing execution, private working changes, publication, gameplay history and its inspection contracts. It relies on, and does not restate:
+Story Play owns story admission, writing execution, private working changes, publication, story history and its inspection contracts. It relies on, and does not restate:
 
 | Owner                                                                                                          | Responsibility Story Play consumes                                                              |
 | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -18,7 +18,7 @@ Story Play owns gameplay admission, writing execution, private working changes, 
 | [Agents](../../ai/agents/README.md)                                                                            | Generic agent turn execution, effect keys and terminal outcomes                                 |
 | [Models](../../ai/models/README.md) and [requirements](../../ai/models/CONTRACT.md)                            | Guarded provider dispatch, transports and preview                                               |
 | [Usage](../../commerce/usage/README.md) and [financial integrity](../../../docs/system/financial-integrity.md) | Financial custody: operations, reservations, dispatch permits, settlement, holds, lanes, policy |
-| [Identity and access](../../../docs/system/identity-and-access.md)                                             | Per-resource authorization, revocation, concealment and the player-data lifecycle               |
+| [Identity and access](../../../docs/system/identity-and-access.md)                                             | Per-resource authorization, revocation, concealment and the participant data lifecycle          |
 
 Apps remain composition roots: they parse configuration, authenticate, map refusals to HTTP and host the runtime; they hold no story logic.
 
@@ -33,13 +33,13 @@ Apps remain composition roots: they parse configuration, authenticate, map refus
 - **Opening recovery.** For a blocked opening, the participant can request a fresh quote, consent again and start the opening. This admits the same single opening slot. The foundation is never regenerated and no new story is created.
 - **Development hold.** An authorized development user can launch a custom story, in live or scripted execution, with its opening held after the foundation, then start the opening with the same explicit command, a fresh quote and new consent. Hold requires development designation at launch; anyone else is refused. Holding changes no funding, consent or designation rule.
 
-- **Launch identity and status.** Each launch has one server-minted launch id bound to exactly one quote. A participant can ask for the status of a launch by id at any time. A missing or foreign launch is answered with a concealed not-found. Absence is reported as proven non-admission only when it is conclusively verified under the accepted proof ([CONVERGENCE §2.2](../../../work/archive/2026-12/other/2026-12-10--first-playable/CONVERGENCE.md#22-launch-transaction-t0)); quote expiry alone does not establish it. Otherwise the answer is unknown. An absent, unverifiable or contended lookup may stay unknown; `certainAfter`, when given, is the earliest time at which conclusive verification can be attempted, not a promised resolution time. The proof depends on database operating conditions (a single fenced writable primary, acknowledged durable commits for these transactions, and a primary clock that never steps back), which the database owner must state; they are not Story Play's to own.
+- **Launch identity and status.** Each launch has one server-minted launch id bound to exactly one quote. A participant can ask for the status of a launch by id at any time. A missing or foreign launch is answered with a concealed not-found. Absence is reported as proven non-admission only when it is conclusively verified; quote expiry alone does not establish it. Otherwise the answer is unknown. An absent, unverifiable or contended lookup may stay unknown; `certainAfter`, when given, is the earliest time at which conclusive verification can be attempted, not a promised resolution time. The proof depends on database operating conditions (a single fenced writable primary, acknowledged durable commits for these transactions, and a primary clock that never steps back), which the database owner must state; they are not Story Play's to own.
 
 ### Continuing a story
 
 - **Decision.** The current participant can choose one offered intention of the current playable passage. The choice names the passage it was made from; a choice from any other passage, or an intention not offered by it, is refused. The admitted command records exactly which intention was chosen.
 - **One slot per boundary.** Each published boundary admits at most one progression. Competing commands for the same boundary leave exactly one admitted; the others read the current state and incur no expense.
-- **Historical offers are inert.** An offer from a past passage is never executable, from any surface.
+- **Past offers are inert.** An offer from a past passage is never executable, from any surface.
 - **No silent substitution.** A failed admitted intention never becomes a different choice, a regenerated choice or a new boundary. It stays the same admitted work until it publishes or the participant explicitly retries it.
 - **Explicit retry.** After an attempt has a resolved failure, the participant can retry the same admitted work with a fresh quote and new consent. A retry runs on the same admission and captured configuration, as a new funded task with its own envelope. Retry is never automatic. Earlier expense stays settled and counted. Retry is refused while the failure is unresolved (`held`, unknown expense, unknown effects or unknown commit).
 
@@ -53,12 +53,12 @@ Apps remain composition roots: they parse configuration, authenticate, map refus
 
 ### Execution modes
 
-- **Two modes, both required.** A story is either **live** (real provider) or **scripted** (provider-free model transport behind the same boundaries). Both remain supported capabilities. ([D-4](../../../work/archive/2026-12/other/2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#10-funding-and-the-scripted-environment); owner direction 2026-12-09)
+- **Two modes, both required.** A story is either **live** (real provider) or **scripted** (provider-free model transport behind the same boundaries). Both remain supported capabilities.
 - **Fixed per story.** A story's mode is fixed at its first admission and every later admission, retry and opening of that story uses it. Mode is never switched by configuration change, process restart or worker routing.
 - **Genuine boundaries in both modes.** Authentication, participant authorization, admission, durable execution, financial reservation, dispatch, settlement and publication are the real mechanisms in both modes. Only the model transport differs.
 - **Isolation.** Each mode runs on its own Usage lane with its own platform and account policy. Spending, policy or allowance in one mode never affects the other; a zero live allowance does not block scripted play, and scripted policy is never consulted for live spend.
 - **Scripted mode is development-only.** It is offered only in the development deployment with a scripted runtime configured, and is unavailable everywhere else. A mode that is not configured is refused, never substituted.
-- **Funding semantics are unchanged.** The payer is the authenticated actor's own enabled Usage payer, never inferred from story ownership. Product-path funding and internal diagnostic budgets stay separate, and no credits are invented ([DUR §10](../../../work/archive/2026-12/other/2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#10-funding-and-the-scripted-environment), OD-W6-6).
+- **Funding semantics are unchanged.** The payer is the authenticated actor's own enabled Usage payer, never inferred from story ownership. Product-path funding and internal diagnostic budgets stay separate, and no credits are invented.
 
 ### Writing execution
 
@@ -66,9 +66,9 @@ Apps remain composition roots: they parse configuration, authenticate, map refus
 - **Exact executor.** An attempt is bound to exactly one execution, recorded both by Story Play and by Usage. Every later step, tool call, seal and publication verifies that exact execution; any other is refused.
 - **Captured composition.** The writer runs on the configuration captured at admission (profile revision, skill versions, references, creative settings, route and caps). A composition that no longer matches what was admitted is refused before any dispatch.
 - **Mission inputs.** Initialization receives the prompt, effective settings and references. The opening receives the committed foundation and the prompt. A continuation receives the last passage and the exact chosen intention.
-- **Paid steps.** Each model call is reserved, authorized for one send, sent at most once and settled through Usage, and its result and settlement are recorded together. Story Play owns the domain lifecycle of the step; Models owns bounded native invocation, native result validation and authenticated supplier evidence, and Usage owns all financial decisions. The selected responsibility split is not yet realized (SPG-D01).
+- **Paid steps.** Each model call is reserved, authorized for one send, sent at most once and settled through Usage, and its result and settlement are recorded together. Story Play owns the domain lifecycle of the step; Models owns bounded native invocation, native result validation and authenticated supplier evidence, and Usage owns all financial decisions. This responsibility split is not yet built.
 - **Authoritative result delivery (selected; not built).** A generated answer or proposal may continue the turn only when the exact executor, logical step and physical try match the live, authoritative committed result and Usage confirms clearance for that exact physical attempt under its immutable admitted binding. The accepted result is the committed result, not a local candidate with different bytes. Missing, mismatched, erased or financially unresolved facts, or unknown acknowledgement of the decisive read, never authorize continuation or another send. Result recovery does not decode content or wait for codec admission while holding financial serialization. Attributable expense is settled even when output cannot be accepted. Operation-wide publication clearance remains a separate requirement.
-- **Input capture before dispatch.** Before any byte of a step can be sent, its model input (instructions, messages, exposed tool schemas, route and options) is durably recorded with the step's input manifest, and every input is verified as not erased. A step whose input cannot be captured, or whose input is erased, is not sent ([DUR §7.1](../../../work/archive/2026-12/other/2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#71-generation-step)).
+- **Input capture before dispatch.** Before any byte of a step can be sent, its model input (instructions, messages, exposed tool schemas, route and options) is durably recorded with the step's input manifest, and every input is verified as not erased. A step whose input cannot be captured, or whose input is erased, is not sent.
 - **Step cutoffs.** A step whose input exceeds its bound, or an attempt whose execution history reaches its cutoff, sends no further step. A cutoff or deadline stops fresh work only: it does not establish financial or effect clearance, and an unresolved outcome is still held, not classified as a known failure.
 - **Physical tries.** A step makes another physical try only after the previous try is proven unsent and released, and only within the remaining authority, deadline and budget. Verification or replay of an existing reservation must use its original immutable facts and must never allocate a fresh reservation when the expected reservation is missing, mismatched or no longer reserved (selected; replay-only enforcement not built).
 - **Tool effects.** Each tool call has a stable effect identity. A committed effect is never applied twice; a call that never ran is recorded as not invoked.
@@ -77,7 +77,7 @@ Apps remain composition roots: they parse configuration, authenticate, map refus
 
 ### Private working changes and drafts
 
-- The writer's file operations act on a private working set of the attempt. Nothing in it is visible to players until publication.
+- The writer's file operations act on a private working set of the attempt. Nothing in it is visible to participants until publication.
 - Writer-visible areas are separated: candidate files may be selected for publication; scratch files never can. A path is unique among live files of one area; a cross-area move is refused.
 - Every committed working mutation is recorded as an immutable revision. Discarding or moving keeps the history.
 - Retained private drafts are created only from the sealed proposal at publication, continue into later missions only as read-only copies, and are released only by the writer's proposal or the owner. Releasing unmounts a draft from future missions and keeps its bytes. An unresolved attempt never promotes drafts.
@@ -111,9 +111,9 @@ Apps remain composition roots: they parse configuration, authenticate, map refus
 - Lawful or security erasure of story content is one Story Play operation that removes the bytes everywhere they are referenced in that story; every reference then reads as erased, and nothing is substituted. An erased digest is never revived.
 - Once erasure commits, the affected execution performs no fresh writer read, edit, generation, dispatch or submission over the erased scope; recovery and settlement of what already happened still proceed.
 - Erasure never terminates an attempt that may have a paid effect in flight; the attempt is marked, cancellation is requested, and its operational history is deleted once it is closed or held.
-- The authoritative body is erased in the story store at once, and operational execution history is deleted. Encrypted, access-restricted claim copies held by the execution engine expire under their lifecycle bound; erasure does not promise immediate physical deletion of every infrastructure copy ([DUR §9](../../../work/archive/2026-12/other/2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#9-temporal-history-content-payloads-versioning-and-run-transfer-dur-inv-1-concluded)).
+- The authoritative body is erased in the story store at once, and operational execution history is deleted. Encrypted, access-restricted claim copies held by the execution engine expire under their lifecycle bound; erasure does not promise immediate physical deletion of every infrastructure copy.
 - Settlement never depends on erased bytes; financial and recovery records keep digests, charges and states.
-- Story Play exposes erasure to no caller of its own choosing. Who may invoke it externally is unresolved with the player-data lifecycle owner ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure)) and with Document Collections withdrawal; no such authority is granted here.
+- Story Play exposes erasure to no caller of its own choosing. Who may invoke it externally is unresolved with the participant data lifecycle owner ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure)) and with Document Collections withdrawal; no such authority is granted here.
 
 ### Development inspection
 
@@ -144,15 +144,15 @@ Apps remain composition roots: they parse configuration, authenticate, map refus
 - A fresh funded retry requires a resolved failure, applicable clearance and new consent.
 - A paid result or committed tool effect is never repeated, and a sealed result is never regenerated.
 - Known expense is recorded even when the output is invalid, cancelled or erased.
-- Story Play honors Usage's concurrency restrictions as they are selected and never works around them. The current selected Usage policy is one potentially sent physical attempt per lane and one active live operation per live lane (`lane_active_operation`); these are Usage policy, not Story Play requirements. OD-W6-10 stays with Usage and its coordinated consumer decisions.
+- Story Play honors Usage's concurrency restrictions as they are selected and never works around them. The current selected Usage policy is one potentially sent physical attempt per lane and one active live operation per live lane (`lane_active_operation`); these are Usage policy, not Story Play requirements.
 
 **Privacy and custody.**
 
-- Working changes, drafts and execution evidence are never visible to players or to other stories. Content is never referenced across stories.
+- Working changes, drafts and execution evidence are never visible to participants or to other stories. Content is never referenced across stories.
 - No private body appears in logs, metrics, traces, broker storage or unencrypted operational history. Hidden model reasoning is never captured. Credentials and provider secrets are never recorded.
 - Observations of documents carry scope, identity and revision, not paths or bodies.
 
-**History and evidence retention.** ([history retention direction](../../../work/archive/2026-12/other/2026-12-10--first-playable/story-workbench/HISTORY-RETENTION-DIRECTION.md), OD-W6-4, OD-W6-5)
+**History and evidence retention.**
 
 - Complete historical story state at every published boundary is kept for the story's lifetime, in production as well as development: enough to read it exactly and to start a future fork from it. No time-based expiry removes it.
 - Meaningful execution evidence (model outputs, tool inputs and results, served document versions, intermediate working revisions, retained and released drafts, failures and refusals) is kept for the story's lifetime, in production as well as development, independently of whether anyone inspects it.
@@ -184,12 +184,12 @@ Values marked **policy** are selected to satisfy a requirement and change only t
 | Quote lifetime                        | policy                                | default and maximum 10 minutes                                                                                                                                                |
 | Execution run                         | policy                                | 24-hour run timeout                                                                                                                                                           |
 | Recovery pass                         | policy                                | every 60 s, at most 50 rows per class, rows older than 30 s                                                                                                                   |
-| Player progress stream                | policy                                | 2 per user per story, 20 per process, 64 queued events, 15 s heartbeat                                                                                                        |
+| Participant progress stream           | policy                                | 2 per user per story, 20 per process, 64 queued events, 15 s heartbeat                                                                                                        |
 | Developer stream                      | policy                                | 64 queued batches or 256 KiB, preview at most 5 batches/s of 4 KiB each, 15 s heartbeat, re-authorization at least every 15 s                                                 |
 | Writer step (`WRITER_EXECUTION`)      | policy                                | 1 MiB step input, 8 MiB execution-history cutoff, 65,536 output tokens per step, 5-minute step deadline, at most 2 physical tries per step                                    |
 | Funded throughput                     | policy (Usage)                        | one potentially sent physical attempt per lane; one active live operation per live lane                                                                                       |
 
-No capacity or latency objective is selected yet: no admission latency, publication latency, concurrent stories per worker or evidence growth target. The selected route is measurement at scripted qualification (CONVERGENCE §10.7) before any limit on optional evidence.
+No capacity or latency objective is selected yet: no admission latency, publication latency, concurrent stories per worker or evidence growth target. Measurement in scripted mode comes before any limit on optional evidence.
 
 ## Best effort
 
@@ -200,8 +200,8 @@ No capacity or latency objective is selected yet: no admission latency, publicat
 ## Not required
 
 - **Forking** a story from a historical publication is a future capability. Story Play must retain its prerequisites (above), but fork execution, the Collections copy operation it needs, and fork UI are outside this package's current requirements.
-- Mechanics, clocks, autonomy, free-text intentions, multiplayer, spoiler disclosure and recaps are outside the narrative-only first-playable scope; the broader product intent in [vision](../../../docs/product/foundations/vision.md) is not revoked.
-- **Terminal abandonment** of an attempt (permanently refusing its seal) and the alternative retry under a held reservation (OD-W6-10 option B) are held decisions, not requirements.
+- Mechanics, clocks, autonomy, free-text intentions, multiplayer, spoiler disclosure and recaps are outside the current narrative-only scope; the broader product intent in [vision](../../../docs/product/foundations/vision.md) is not revoked.
+- **Terminal abandonment** of an attempt (permanently refusing its seal) and the alternative retry under a held reservation are held decisions, not requirements.
 - **Production investigation** of evidence belongs to a future, separately owned administration capability.
 - Money semantics (operations, reservations, settlement, incidents, lane policy) belong to Usage; provider transport, guards and preview caps to Models; turn execution to Agents; document and edition semantics, and withdrawal of adopted sources, to Document Collections; story identity and configuration to Stories; profiles and skills to Storyteller.
 - Physical layout, table shapes, lock identifiers, schedules and helper modules are realization, not requirements. Public imports and persisted relations that consumers rely on are contracts and change only with their consumers.

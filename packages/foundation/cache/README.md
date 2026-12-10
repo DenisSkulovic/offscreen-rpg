@@ -1,6 +1,6 @@
 # `@offscreen/cache` — native Redis integration
 
-Optional read acceleration for deployable apps. The package is a small, conventional layer over the official `redis` SDK (6.4.0): validated configuration, a safely configured client and a per-command caller deadline. It owns no cache policy: the consuming capability writes its own cache-aside inline. [Data integrity](../../../docs/system/data-integrity.md#invariants) owns the product boundary and [stack data conventions](../../../.agents/rules/stack-data.md#redis-and-caching) own the rules. **No application consumes this package yet and nothing is activated.**
+Optional read acceleration for deployable apps. The package is a small, conventional layer over the official `redis` SDK (6.4.0): validated configuration, a safely configured client and a per-command caller deadline. It owns no cache policy: the consuming capability writes its own cache-aside inline. [Data integrity](../../../docs/system/data-integrity.md#invariants) owns the product boundary and [stack data conventions](../../../.agents/rules/stack-data.md#redis-and-caching) own the rules. **No capability caches through it yet.**
 
 ## Requirements
 
@@ -95,6 +95,6 @@ pnpm exec turbo run test --filter=@offscreen/cache   # build, unit tests, real r
 pnpm --filter @offscreen/cache test:integration   # explicit, owner-authorized disposable loopback Redis only
 ```
 
-`test` runs no Redis server. `test:integration` needs `CACHE_TEST_REDIS_URL`, supplied privately for a freshly created loopback instance with generated ACL credentials; it refuses to run otherwise and never reads `REDIS_URL`. Real Redis, ACL/TLS, outage and drain behavior, infrastructure and consumer proof are **NOT RUN**. A future host owns admission control, connection startup and drain.
+`test` runs no Redis server. `test:integration` needs `CACHE_TEST_REDIS_URL`, supplied privately for a freshly created loopback instance with generated ACL credentials; it refuses to run otherwise and never reads `REDIS_URL`. Real Redis, ACL/TLS, outage and drain behavior are not covered by the offline tests. A future cache-aside host owns admission control, connection startup and drain.
 
 `createSubscriber` duplicates a client into one long-lived Pub/Sub connection without the command and socket timeouts. Build the base client from the subscriber ACL user URL. A listener receives `null` after a reconnect and re-reads its truth.

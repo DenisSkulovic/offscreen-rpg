@@ -45,7 +45,7 @@ If a command cannot be reaped after its group was signalled, no further runtime 
 - **Binding.** Every daemon command of a cycle names the resolved endpoint explicitly.
 - **Daemon identity.** A validated daemon identifier is required before any container command, and Docker evidence is scoped by context and daemon identity, so evidence from different daemons never shares a scope.
 - **Replacement detection.** Before a cycle's evidence is accepted, the endpoint is checked again for the same daemon identity and the same socket identity; a change discards the cycle's staged snapshots and records coverage, without retry.
-- **Kind inventory.** The release cluster's node containers are accepted only as exactly the expected control-plane and worker, each with a unique full ID, the release cluster label, the role its name states, running, and the control-plane's expected loopback API publication. Anything else refuses Kubernetes and control-group probes. A node's full container ID is its identity.
+- **Kind inventory.** The node containers of the monitored Kind cluster (`offscreen-release`) are accepted only as exactly the expected control-plane and worker, each with a unique full ID, that cluster's label, the role its name states, running, and the control-plane's expected loopback API publication. Anything else refuses Kubernetes and control-group probes. A node's full container ID is its identity.
 - **Node execution.** Control-group probes run only when the daemon identity and every node ID equal those verified at collector start, and are addressed by full ID, never by name.
 - **Never persisted:** endpoints, raw context inspection, the environment, raw daemon information or inspect bodies.
 

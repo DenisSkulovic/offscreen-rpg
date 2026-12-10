@@ -32,7 +32,7 @@ src/
     admin/                # local staff routes (admin-dev-main.ts only)
 ```
 
-Public package exports: `@offscreen/api/app` and `@offscreen/api/config` (unchanged).
+Public package exports: `@offscreen/api/app` and `@offscreen/api/config`.
 
 ## Request flow (example)
 

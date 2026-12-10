@@ -1,10 +1,6 @@
 # Entitlements requirements
 
-**Standing.** Requirements-first consolidation, prepared 2026-12-09 from `main` `9746cfb4b` (ENT-REQ-01). These statements restate accepted intent from the following sources:
-
-- ENT-D01 E1 pure account eligibility, owner-ratified 2026-12-04 ([corrected candidate](https://github.com/DenisSkulovic/offscreen-rpg/blob/26e18f5764376b597cae81880ed93b6fa8cc02ed/work/designs/open/entitlements/E1-DRAFT.md), [independent pass 02](../../../work/archive/2026-12/other/2026-12-10--ent-d01-entitlements/reviews/design-review-02.md));
-- the AUTHZ/ENT boundary, now owned by [identity and access](../../../docs/system/identity-and-access.md#authorization);
-- the owner decision of 2026-12-07 that the allowance belongs to the account.
+The component requirements of `@offscreen/entitlements`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). The boundary with authorization is owned by [identity and access](../../../docs/system/identity-and-access.md#authorization). The allowance belongs to the account.
 
 Marker conventions:
 
@@ -12,8 +8,6 @@ Marker conventions:
 - Values labelled **policy** are selected choices, not permanent product requirements.
 
 Money is not stated here: Usage's [requirement set](../usage/REQUIREMENTS.md) owns it. What is built and proven, and what is not, is recorded in the [README](README.md).
-
-The superseded composite-allocation contract records the rationale for retired Usage and Storyteller budgets and the historical SQL allocation model. It remains at its [last revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/9746cfb4bba9b529f65dfb48ae0dc09dbf0464c8/packages/commerce/entitlements/CONTRACT.md) as provenance only. Its tables, locks, predecessor exports and allocation algorithms are not the current architecture. The obligations it protected are restated under [invariants](#invariants).
 
 ## Purpose
 
@@ -71,7 +65,7 @@ The evaluation behaves as follows:
 
 - **What eligibility does not do.** Eligibility describes permission only. It never grants access to a resource, funding, a reservation or a physical send.
 
-**Operation-bound grants are excluded** (ENT-H01).
+**Operation-bound grants are excluded.**
 
 - Evaluation accepts only the explicit facts that policy requires no operation grant and that none applies.
 - Each of the following refuses, including a grant that appears to match:
@@ -82,7 +76,7 @@ The evaluation behaves as follows:
 - An operation grant is never converted into an account grant, ignored, or used to satisfy another scope.
 - Supporting operation grants needs a separately selected, real, stable admitted task identity and its complete binding. Nothing selects that today.
 
-**Current sponsored gameplay authorization (selected composition).** In ordinary sponsored development gameplay, positive capability is authorized by the server under the current composition, not by an account grant. This follows the owner direction recorded with R3 (`e47f7bba9`): ordinary authenticated gameplay under database-backed access, allowance, route and operational controls. Within one finance transaction, Story Play's admission (`packages/domain/story-play/src/writing/usage.ts`) requires all of the following:
+**Current sponsored authorization (selected composition).** In ordinary sponsored development story writing, positive capability is authorized by the server under the current composition, not by an account grant: an authenticated participant writes under database-backed access, allowance, route and operational controls. Within one finance transaction, Story Play's admission (`packages/domain/story-play/src/writing/usage.ts`) requires all of the following:
 
 - an authenticated actor who is the beneficiary;
 - current story participation with the capability, which is the domain's resource authorization;
@@ -95,7 +89,7 @@ This path does not evaluate the account-grant eligibility described above.
 
 The sponsored-allowance shape check is Usage's, and so are its exact rule shape and refusals ([Usage requirements](../usage/REQUIREMENTS.md#required-behavior)). It confirms that a Usage-held allowance exists; it is not an independently persisted capability entitlement.
 
-None of this authorizes production use. The production integration gates (G-ENT-01/02) still apply in full.
+None of this authorizes production use; production integration remains separately gated.
 
 **Persisted account eligibility** (not selected). This applies only if actual production entitlement integration is selected. In that case Entitlements would own the current capability policy, the account grants, the restriction semantics and their durable writes:
 
@@ -104,7 +98,7 @@ None of this authorizes production use. The production integration gates (G-ENT-
 - writers serialize on the stable platform and account anchors;
 - resource restrictions stay owned by the resource's owner, and Entitlements interprets them without mirroring them.
 
-No persistence, issuance or operator route is commissioned.
+No persistence, issuance or operator route exists.
 
 **Not selected: production entitlement integration and its issuance model.** It is open whether production adds independently persisted account-grant eligibility to the current composition, and how grants would be issued.
 
@@ -125,15 +119,6 @@ No persistence, issuance or operator route is commissioned.
 - No second counter ledger is created.
 - No current admission path carries such a limit.
 - An admission that would depend on an inherited quantitative restriction with no proven enforcement refuses, and funded integration that needs it stays disabled. The restriction is never dropped or reinterpreted.
-
-**Legacy V1 interpretation (historical compatibility; source retired).** ENT-SIMP-01 retired the `./policy`, `./resolution` and `./dispatch-authority` source under the [legacy retirement invariant](#invariants). No tracked executable, recovery or compatibility consumer remained. Their exact source and semantics stay as provenance at [`1484e630a`](https://github.com/DenisSkulovic/offscreen-rpg/tree/1484e630a10efed178a22ef61695b36976fb4e8d/packages/commerce/entitlements/src):
-
-- strict V1 entitlement, restriction and effective-policy shapes;
-- intersection into an effective policy, with provenance;
-- the Storyteller dispatch-route registry;
-- current-row parsing.
-
-Their host-time availability and optional legacy restrictions were never current transactional authority.
 
 ## Invariants
 
@@ -156,10 +141,10 @@ Their host-time availability and optional legacy restrictions were never current
   - Changes never rewrite original attribution or free outstanding exposure.
   - Unknown quantities are never zero.
 - **Monetary scope.** Money is scoped to the platform and the account. A story carries resource restrictions and is where expense is attributed. It never has its own monetary allowance.
-- **Legacy retirement.** Source and data are retired separately.
-  - **Source-only retirement** of a legacy module or export is permitted (owner authorization, 2026-12-09) once all of the following hold:
+- **Retirement.** Source and data are retired separately.
+  - **Source-only retirement** of a module or export is permitted once all of the following hold:
     - its tracked executable consumers, current recovery dependencies and supported compatibility dependencies have been eliminated or accounted for;
-    - its exact historical source and semantics are retained as provenance.
+    - its exact source and semantics remain reachable in Git.
   - **Separately gated, each in its own right:**
     - retiring historical data;
     - abandoning an applicable historical restriction (allowed only after every one is mapped exactly to current enforcement, with none dropped);
@@ -168,8 +153,8 @@ Their host-time availability and optional legacy restrictions were never current
 
     Source retirement establishes none of these.
 
-  - Unknown historical deployed state remains an explicit limitation. Nothing here asserts that historical records do not exist.
-  - Deleting source never deletes records or the obligations they carry. G-ENT-01/02 and every financial, native and funded activation gate stay in force.
+  - Unknown deployed state from earlier schemas remains an explicit limitation. Nothing here asserts that such records do not exist.
+  - Deleting source never deletes records or the obligations they carry. Every financial, native and funded activation gate stays in force.
 
 - **Explicit inputs.** Evaluation reads no clock, database or network. Current authority and the decision time come from the trusted composer, which owns their completeness.
 
@@ -186,7 +171,7 @@ Selected validation and interface limits (**policy**, changeable through this pa
 | Revisions                                                   | decimal, 1–18 digits, no leading zero              |
 | Times                                                       | ISO-8601 UTC with milliseconds                     |
 
-The retired legacy V1 shapes' limits are preserved in their provenance source. No performance objective is selected. Evaluation is in-memory over bounded input, and no consequential unknown is recorded.
+No performance objective is selected. Evaluation is in-memory over bounded input, and no consequential unknown is recorded.
 
 ## Not required
 

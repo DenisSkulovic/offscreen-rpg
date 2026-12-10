@@ -1,12 +1,12 @@
 # Temporal platform
 
-One upstream Helm release on the release Kind cluster. The chart is pinned by archive SHA-256 in `chart.pin`; container index digests and shared settings live in `values.yaml`. The release profile selects the existing CloudNativePG writable service. No local chart, embedded database, or Temporal PVC.
+One upstream Helm release on the toolkit Kind cluster `offscreen-release`. The chart is pinned by archive SHA-256 in `chart.pin`; container index digests and shared settings live in `values.yaml`. The `release` profile selects the existing CloudNativePG writable service. No local chart, embedded database, or Temporal PVC.
 
 ## Requirements
 
 ### Purpose
 
-Run the durable-execution server on the release environment for application clients and workers, persisted in the dedicated stores that [PostgreSQL](../postgres/README.md#requirements) prepares.
+Run the durable-execution server on Kubernetes for application clients and workers, persisted in the dedicated stores that [PostgreSQL](../postgres/README.md#requirements) prepares.
 
 ### Required behavior
 

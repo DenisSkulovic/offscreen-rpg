@@ -22,7 +22,7 @@ Establish who a request is: a stable local user identity behind a verified, data
 
 Any other failure propagates. Before any operation runs, the host lets an authenticated request proceed, answers an unauthenticated one 401 and an unavailable one 503, and turns an unexpected failure into a sanitized 500 ([API requirements](../../../apps/api/REQUIREMENTS.md#actor)).
 
-**Sign-out.** Sign-out reports success only after the current session's revocation is confirmed, or the session is confirmed absent. On a failed or uncertain revocation it withholds success and does not clear the browser credential, so the player can retry. It does not promise that the session row survived an ambiguous deletion.
+**Sign-out.** Sign-out reports success only after the current session's revocation is confirmed, or the session is confirmed absent. On a failed or uncertain revocation it withholds success and does not clear the browser credential, so the participant can retry. It does not promise that the session row survived an ambiguous deletion.
 
 **Browser-safe projection.** The projection given to browsers is exactly the user id, display name, email and the session incarnation tag, strictly validated. It carries no session id, session token, cookie, provider token or secret.
 
@@ -59,12 +59,12 @@ Any other failure propagates. Before any operation runs, the host lets an authen
 
 - **Limit:** a session lives at most its configured lifetime and is never renewed. **Policy:** 7 days, fixed.
 - **Limit:** native rate limiting of the auth routes per client address and path, stored in the database so it holds across replicas. **Policy:** 60 requests per 60 s by default (configured), and 3 per 10 s for sign-in (the SDK's native special rule, present in the installed 1.7.30 limiter and not overridden).
-- **Limit:** each provider call during sign-in settles within a deadline. **Policy:** 5 s per provider call, covering headers and body, with no retry; selected in AUTHN-D01.
+- **Limit:** each provider call during sign-in settles within a deadline. **Policy:** 5 s per provider call, covering headers and body, with no retry.
 
 Selected policies:
 
 - GitHub is the only sign-in method; there is no email, password or anonymous access. Account linking is disabled.
-- **Exposure:** private development and lab only. There, the first sign-in of a GitHub identity allowed to reach the deployment provisions a local user.
+- **Exposure:** private development and the private release environment only. There, the first sign-in of a GitHub identity allowed to reach the deployment provisions a local user.
 - **Registration:** opening public registration, or exposing the product publicly, is a separate owner decision that this package does not imply. If registration is closed, the native `disableSignUp` does it, without an invitation system.
 
 ### Not required
@@ -74,7 +74,7 @@ Selected policies:
 - Browser cache fencing and the sign-in and sign-out UI belong to `@offscreen/authn-web`.
 - The database pool and its lifecycle belong to `@offscreen/db`. A session gives Workers no execution authority.
 - Staff step-up and terminal pairing stay intended capabilities ([identity and access](../../../docs/system/identity-and-access.md#not-required)); this package neither implements nor specifies them.
-- Not required at all: a generic IAM system, a separate authentication service, custom credential or session handling, session listing or management routes, a public get-session route, and a player directory.
+- Not required at all: a generic IAM system, a separate authentication service, custom credential or session handling, session listing or management routes, a public get-session route, and a user directory.
 
 ## Source layout
 

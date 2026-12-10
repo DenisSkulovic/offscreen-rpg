@@ -1,58 +1,60 @@
-# Infrastructure ownership and navigation
+# Infrastructure
 
-There are three environments. Two have a supported route today; the third is owner intent that no Design or source yet realizes. No route is a runnable-command claim beyond what its own page records, and none authorizes mutation, deletion or provider spend by being listed here.
+Map of the infrastructure source: the two environments and the unit that owns each piece. What runs where is the [deployment view](../docs/architecture/deployment.md); each unit's README holds its requirements and operating steps.
 
-| Environment | What it is | Status |
-| --- | --- | --- |
-| **Development** | Host Nest API and Next Web with hot reload; PostgreSQL (and optional Redis, Temporal, observability) in per-checkout Docker Compose. No Kubernetes. | Supported |
-| **Deployment testing** | One disposable one-node Kind cluster `kind-offscreen-test` that rehearses the application release path (native CloudNativePG, Gateway, plain Helm chart, explicit migration Job). A narrow slice, not the whole release environment. | Source only; native NOT RUN |
-| **Release** | **Owner intent (2026-12-07):** a Kind cluster that runs the whole infrastructure the way a real company would run it, with observability retained outside the cluster's failure domain so evidence survives losing the cluster. | **Intent only.** Not designed or ratified: see [release environment](../work/backlog/release-environment/PROPOSAL.md). Today's source for it is the previous release estate below |
+## Environments
 
-**What "legacy", "recovery-only" and "retire candidate" mean on these pages.** They describe a *previous implementation or an instance that exists on a workstation*, never a decision that the capability is abandoned. The previous release estate (`kind-offscreen-release` and the installers under `infra/platform/*`, `infra/environments` and `infra/clusters/kind`) is the earlier implementation of the release environment; it stays until a release design converges and each piece is replaced or confirmed unnecessary. It is not evidence that those components are unwanted.
+| Environment     | What it is                                                                                                                                                                                       | Start here                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Development** | The host API, Web and Worker with hot reload, beside per-checkout Docker Compose services (PostgreSQL always; Redis, Temporal, object storage, telemetry backends and Phoenix on request). No Kubernetes. | [Run Storyhand locally](../docs/guides/fresh-clone-bootstrap.md); [local environments](../docs/system/engineering-environment.md#local-environments) |
+| **Release**     | The built Web and API images, the migration Job, PostgreSQL and the Gateway on Kubernetes. The chart targets any conforming cluster; locally it runs on the Kind cluster `kind-offscreen-test`. | [Release runbooks](../docs/runbooks/README.md); [environment parity](../docs/system/compatibility-and-delivery.md#environment-parity) |
 
-## Start here
+The installers in [`platform/`](#infrastructure-toolkit) form an infrastructure toolkit that is used in subsets. Today they target a separate local Kind cluster, `kind-offscreen-release`, not the release cluster. Bringing them into one release composition is the [release environment](../work/backlog/release-environment/PROPOSAL.md) backlog item.
 
-| Purpose | Read | Status |
-| --- | --- | --- |
-| Host development (Compose PostgreSQL, host API and Web) | [run Storyhand locally](../docs/guides/fresh-clone-bootstrap.md); target contract in [engineering environment](../docs/system/engineering-environment.md#local-environments) | Source-checked; native matrix partial (see Evidence) |
-| Deployment testing on the dedicated Kind cluster (native Helm chart, explicit migration Job) | [infra/clusters/README.md](clusters/README.md), [deploy a version](../docs/runbooks/release/deploy.md); target contract in [compatibility and delivery](../docs/system/compatibility-and-delivery.md#environment-parity) | Source-only; native NOT RUN; separately authorized |
+## Development
 
-Fresh workstation preparation: [run Storyhand locally](../docs/guides/fresh-clone-bootstrap.md).
+| Path                                                                                                                     | Holds                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compose.yaml`, `compose.redis.yaml`, `compose.temporal.yaml`, `compose.objects.yaml`, `compose.observability.yaml`, `compose.phoenix.yaml` (repository root) | The Compose services of one checkout                                                                                                        |
+| `scripts/dev.sh` → `scripts/dev-actions.sh`                                                                              | The launcher behind `pnpm dev:setup`, `dev:db`, `dev:migrate`, `dev`, `dev:stop`, `dev:service`, `dev:play` and `dev:admin`                 |
+| [`development/`](development/README.md)                                                                                  | Launcher configuration, host and Docker identity, PostgreSQL initialization and the optional services                                      |
+| [`host/`](host/README.md)                                                                                                | Workstation prerequisite check and setup                                                                                                    |
+| [`monitoring/`](monitoring/README.md)                                                                                    | The workstation flight recorder (Netdata and its companion)                                                                                 |
 
-## Read the current source
+## Release
 
-| Path | Consumer |
-| --- | --- |
-| `compose.yaml`, `compose.redis.yaml`, `compose.temporal.yaml` | `scripts/dev.sh` (PostgreSQL by default; Redis and Temporal dev server on request) |
-| `scripts/dev.sh` → `scripts/dev-actions.sh` | root `pnpm dev:setup`, `dev:db`, `dev:migrate`, `dev`, `dev:stop`, `dev:service` |
-| `infra/development/` | host identity, Docker identity, configuration and PostgreSQL init used by the launcher ([README](development/README.md)) |
-| `infra/images/Dockerfile.{api,web}` | immutable API and Web images for deployment testing |
-| `infra/clusters/kind.yaml` | the dedicated test cluster topology |
-| `infra/platform/postgres/{cluster.yaml,test-app-grants.sql,operator.pin}` | CloudNativePG cluster, application grants and operator pin for the test cluster |
-| `infra/platform/gateway/{gateway.yaml,values.yaml,pins.yaml,vendor/}` | Gateway API edge for the test cluster |
-| `infra/workloads/chart/` | Web and API Deployments and Services, one HTTPRoute and the migration Job; checked by `pnpm workload:check` |
+| Path                                             | Holds                                                                                                     |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| [`images/`](images/README.md)                    | The immutable API and Web images and their loading onto the cluster nodes                                 |
+| [`workloads/`](workloads/README.md)              | The Helm chart for Web, API and the migration Job; checked by `pnpm workload:check`                       |
+| [`clusters/`](clusters/README.md)                | The Kind definitions of the release cluster and of the toolkit cluster `kind-offscreen-release`           |
+| [`platform/postgres/`](platform/postgres/README.md) | CloudNativePG and the database cluster                                                                 |
+| [`platform/gateway/`](platform/gateway/README.md)   | The Gateway API edge (Traefik)                                                                         |
 
-## Optional facilities
+## Infrastructure toolkit
 
-- Redis and the Temporal dev server are Compose services, source only; commands are in [write stories locally](../docs/guides/story-play.md).
-- Object storage (S3) is held as DEV-D01-06 (C-G01).
-- There is no Worker image or deployment: [apps/worker](../apps/worker/README.md) is a dormant composition root.
-- Observability export is off.
+| Path                                                             | Holds                                                                                      |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [`platform/common/`](platform/common/README.md)                  | The shared profile, pins, target guard and offline rendering (`pnpm infra:render`)        |
+| [`platform/temporal/`](platform/temporal/README.md)              | The durable-execution server on CloudNativePG                                              |
+| [`platform/redis/`](platform/redis/README.md)                    | A disposable cache instance                                                                |
+| [`platform/rabbitmq/`](platform/rabbitmq/README.md)              | A single-instance message broker, kept for a later consumer                                |
+| [`platform/object-storage/`](platform/object-storage/README.md)  | S3-compatible object storage                                                               |
+| [`platform/observability/`](platform/observability/README.md)    | The telemetry backends, for development and for the cluster                                |
+| [`environments/`](environments/README.md)                        | Read-only platform status (`pnpm infra:status`)                                            |
 
-## Recovery-only navigation
+## Verification
 
-The previous release estate may still exist on a workstation (see the definition of "legacy" above). These commands stay reachable only to inspect or stop what already exists. Retained access grants no permission to mutate; nothing here deletes clusters, volumes, images or data.
+| Path                                          | Holds                                                                                          |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [`verification/`](verification/README.md)     | The source and diagnostic suites (`pnpm infra:verify`) and the [capability catalog](verification/CAPABILITIES.md) |
+| `verification/smoke/`                        | Per-service smoke tests; each unit's README says when to run them                              |
+| [`verification/chaos/`](verification/chaos/README.md) | The Pod-deletion fault controller                                                     |
 
-- **Read-only:** `pnpm offscreen status`, `pnpm offscreen cluster list|status`, `pnpm offscreen platform status release`, `pnpm infra:status --env release`, `pnpm offscreen release status`, `pnpm stack:status`, `pnpm infra:verify --suite source|diagnostic`, `pnpm infra:render`.
-- **Owned stop, existing allowlists only:** `pnpm stack:down` (the same as `pnpm offscreen release down`; removes the owned application allowlist, never cluster nodes). Nothing deletes clusters, volumes, images or data.
-- **Refused:** `node scripts/repo-tools/stack.mjs up|reset` are rejected before any observation (exit 2); `pnpm offscreen release up` is no longer a route. The root scripts `stack:up` and `stack:reset` do not exist.
-- **Exposed but not supported:** component installers remain exposed but are not ordinary operations until their B2 groups: `pnpm infra:postgres ensure` and `pnpm offscreen postgres ensure`, `node infra/platform/<service>/install.mjs`, `infra/platform/*/install.sh`, `infra/clusters/kind/release/up.sh` and `pnpm infra:repair`.
+Demonstrated coverage is in [STATUS](../STATUS.md).
 
-The former navigation page, with the November layout, is at [the planning-base revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/3a23a33037b8d5906a6ca857305ff316bca10c31/infra/README.md).
+## Known gaps
 
-## Evidence
-
-- DEV-D01-08 desktop bind identity: partial native receipt in [its Change](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/other/2026-12-05--dev-d01-08-desktop-bind-identity/CHANGE.md); the Redis stop exited 1 and watcher and credential-rewrite proof are incomplete.
-- INFRA-D01 E1: source-only register in [REGISTER.md](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/changes/archive/2026-12/application-deployment/REGISTER.md); native test-cluster, image, migration and rollout proof is NOT RUN.
-- Known failing tests on `main`, recorded 2026-12-09 and not yet fixed: `infra/clusters/kind/manager/lifecycle.test.mjs` (the release-cluster create under a minikube context returns `ok: true` where the test expects a `foreign-context` refusal), and `infra/platform/observability/tests/readiness.test.mjs`, which fails intermittently.
-- Actual coverage: [STATUS](../STATUS.md). No page here is a qualification claim.
+- `clusters/kind/manager/lifecycle.test.mjs` fails: creating the toolkit cluster under a minikube context returns `ok: true` where the test expects a `foreign-context` refusal.
+- `platform/observability/tests/readiness.test.mjs` fails intermittently.
+- There is no Worker image or release workload, so story writing does not run in the release environment.

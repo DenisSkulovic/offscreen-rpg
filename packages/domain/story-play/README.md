@@ -3,18 +3,19 @@
 **Requirements:** [REQUIREMENTS.md](REQUIREMENTS.md) states what this package must do and guarantee.
 This README is the source map, realization notes and known gaps.
 
-Playing a story: accept what the player asked for, run the writer, keep its drafts private,
+Playing a story: accept what the participant asked for, run the writer, keep its drafts private,
 publish the result, and show it back. The API host and the Worker host call this package;
 neither holds story logic of its own. All paths below are under `src/`.
 
 **One end-to-end check is missing.** The database and Temporal suites pass on this layout. The
 API's `first-story-http` test (`apps/api`, `test:integration`) does not finish: it hangs until
-timed out, as it did before the reorganisation.
+timed out.
 
-**Drain before activation.** The tool Activities' wire shape changed: `invokeTool` and `seal`
-now take the writer's read observations and return `{ outcome, observations }`
-(`activities/types.ts`). A workflow history started on the old shape cannot continue on this
-code, so open `attemptWorkflow` executions must be drained before it is activated.
+**Drain before changing an Activity wire shape.** The tool Activities `invokeTool` and `seal`
+take the writer's read observations and return `{ outcome, observations }`
+(`activities/types.ts`). A workflow history started on another shape cannot continue on this
+code, so open `attemptWorkflow` executions must be drained before a build that changes it is
+activated.
 
 **Composition integrity.** Each admission's `composition_digest` binds the captured configuration
 and what the writer actually runs: its tool descriptors (from the same tool factories the attempt
@@ -29,18 +30,19 @@ refuses with `manifest_mismatch`, `generateStep` returns `refused` and the tool 
 `denied` with `effect: 'none'`, so nothing is dispatched or invoked and no write is held as
 unknown.
 
-An admission written before this digest still holds if its configuration digest matches and the
+An admission that carries only a configuration digest still holds if that digest matches and the
 running identity (tools, terminal, limits, implementation and policy) equals the values frozen
 from the reviewed baseline `c359f5b92`. That keeps its contract and checks what runs now, but does
-not prove what ran at admission. This legacy path and `compositionDigest` go once no pre-A01
+not prove what ran at admission. This compatibility path and `compositionDigest` go once no such
 admission can still bind, retry or open: every one is closed, sealed or no longer retryable.
 
-**Cutover.** The bound mission now carries the tool definition without a manifest, and new
-admissions carry the new digest, so:
-- API and Worker are cut over together: the API writes admissions the Worker must verify.
+**Deploying a digest change.** The bound mission carries the tool definition without a manifest,
+and admissions carry the composition digest, so:
+- API and Worker are deployed together: the API writes admissions the Worker must verify.
 - The Worker gets a new build ID; running attempts stay on their pinned build until drained.
-- An old-build Run that admits an automatic opening writes an old-form digest; the new build
-  accepts it through the legacy path only while its running identity equals the frozen baseline.
+- A Run on an earlier build that admits an automatic opening writes a configuration-only digest;
+  the new build accepts it through the compatibility path only while its running identity equals
+  the frozen baseline.
 
 **Requirement realization gaps.** Where the source falls short of [REQUIREMENTS.md](REQUIREMENTS.md):
 
@@ -49,28 +51,23 @@ admissions carry the new digest, so:
   (`commands/launch.ts`). Lifting it must keep the funding, consent, designation and
   qualification safeguards, and needs its own change and proof.
 - **Erasure invocation.** `eraseContent` exists, but no host calls it: who may invoke it
-  externally is still open with the player-data lifecycle owner and Document Collections
+  externally is still open with the participant data lifecycle owner and Document Collections
   withdrawal.
 - **Unbound attempts.** Ending an attempt that never bound, with a fenced no-effect proof, is
   not built.
 - **Database operating preconditions (owner: database).** Conclusive launch non-admission
-  ([CONVERGENCE §2.2](../../../work/archive/2026-12/other/2026-12-10--first-playable/CONVERGENCE.md#22-launch-transaction-t0))
   depends on a single fenced writable primary, acknowledged durable commits and a primary clock
   that never steps back. The database owner must state these canonically; their implementation
-  and qualification are outside Story Play.
+  and verification are outside Story Play.
 - **Derivative copies survive erasure.** A settled tool result is its own content row holding
   what the tool returned, file bodies included. Erasing a source digest does not erase these
   copies, and nothing links them to the source, so erasure does not yet remove the bytes
   everywhere a story references them.
 
-**Findings carried from closed work items.** Recorded 2026-12-07/08 in the
-[Writer epic](../../../work/archive/2026-12/other/2026-12-10--domain-capabilities/implementation/EPIC.md),
-[WVW-R02](../../../work/archive/2026-12/other/2026-12-10--domain-capabilities/implementation/wvw-r02-retrieval-correction/ISSUE.md#open-findings)
-and the [Wave VI epic](../../../work/archive/2026-12/other/2026-12-10--first-playable/implementation/EPIC.md).
-Not rechecked against current source; confirm before acting on one.
+**Unverified findings.** Not rechecked against current source; confirm before acting on one.
 
 - **Lane blocking.** A step refused `unresolved_effect` fails with no further try, and one
-  unknown cost blocks the lane for every player. Any in-flight dispatch in a lane refuses other
+  unknown cost blocks the lane for every participant. Any in-flight dispatch in a lane refuses other
   accounts' new operations, and auto-advance records that as `funding_unavailable`.
 - **Duplicated parsing.** Route, codec-key and object-storage parsing is duplicated between the
   API and the Worker and has no single package owner.
@@ -86,35 +83,34 @@ Not rechecked against current source; confirm before acting on one.
   first metadata page by a working item is not on the base cursor's next page (the page reports
   `incomplete`).
 
-**Open acceptance.** None of this has passed; each item needs its own selected work.
+**Untested.** No passing test or review covers these.
 
-- Independent review of the built E3 reconstruction, and its proof cases that have no test:
-  history size near the 8 MiB bound, the largest tool batch, preflight cost and old-history
-  replay.
+- Cases with no test: history size near the 8 MiB bound, the largest tool batch, preflight
+  cost and replay of a history written by an earlier build.
 - Process-level faults (a killed Worker or API, Redis loss, reconnect) and the HTTP forms of
   the durable fault cases, run on a full local stack. The composition fixture role has no AuthN
   or Stories grants, so it cannot be the stack's runtime role as written.
 - Measurements: launch lock hold time (p50/p95/p99), evidence volume, and archive latency at
-  1,000 editions (`apps/web/e2e/measure/gates.measure.ts`, NOT RUN).
+  1,000 editions (`apps/web/e2e/measure/gates.measure.ts`, never run).
 - Development inspection: the full body, revision, diff and preview views stay held, as do
   Redis ACL isolation proof for the preview stream and an independent review of the preview.
-- The Library and story-archive native suite (W6-10b T05) has never run.
-- The Collections saturation case depends on keeping real admission full; it passed in a
-  single run only.
+- The Library and story-archive native suite has never run.
+- The Collections saturation case depends on keeping real admission full and may not repeat
+  reliably.
 
-## Dependency expectations and convergence
+## Expected counterpart interfaces
 
-Story Play is assessed against its own requirements and the selected domain responsibility boundaries. Owner direction 2026-12-10: record missing counterpart interfaces here and continue independent package improvements; do not make separate conversations or their approval receipts prerequisites. Expectations below are the selected consumer target, not a claim that the counterpart implementation or its canonical requirements have converged. The [SPG-01 packet](../../../work/open/story-play-generation-step/implementation/spg-01-generation-step-replacement/ISSUE.md) owns the exact proposed signatures and integration proof while it is active.
+Story Play needs these interfaces from its counterparts; none is built. The [generation-step replacement](../../../work/open/story-play-generation-step/implementation/spg-01-generation-step-replacement/ISSUE.md) proposes their exact signatures.
 
-| Counterpart | Expected interface and guarantee | Realization / convergence |
+| Counterpart | Expected interface and guarantee | Realization |
 | --- | --- | --- |
-| Models | Prepared bounded native step, one authorized physical send, native text/object/tool terminal validation, immutable authenticated supplier evidence qualified independently of output validity. No financial orchestration in Models. | Successor selected, not built. Incumbent callback lane still exists; counterpart contract and source reconciliation outstanding. |
-| Usage | Transaction-scoped exact physical-attempt result clearance (`stepResultClearance` in the packet): exact Run, operation, attempt and immutable binding; settled and no unresolved applicable incident, using existing incident-resolution semantics. No current spending eligibility or operation-closure prerequisite, no new authority or publication-clearance substitution. | Not built; Usage owns the financial implementation and canonical provider contract. No separate-chat consent required by the owner; actual convergence and real-Usage proof still owed. |
-| Usage | Existing reservation replay expectation (`expectedExistingAttemptId`): exact original reservation facts, refusal if missing/mismatched/nonreserved, never fresh allocation. Ordinary fresh reservation and permit rules unchanged. | Not built; same receiving owner and integration obligation. |
+| Models | Prepared bounded native step, one authorized physical send, native text/object/tool terminal validation, immutable authenticated supplier evidence validated independently of output validity. No financial orchestration in Models. | Not built. The current callback lane remains. |
+| Usage | Transaction-scoped exact physical-attempt result clearance (`stepResultClearance` in the packet): exact Run, operation, attempt and immutable binding; settled and no unresolved applicable incident, using existing incident-resolution semantics. No current spending eligibility or operation-closure prerequisite, no new authority or publication-clearance substitution. | Not built; Usage owns the financial implementation and its contract. |
+| Usage | Existing reservation replay expectation (`expectedExistingAttemptId`): exact original reservation facts, refusal if missing/mismatched/nonreserved, never fresh allocation. Ordinary fresh reservation and permit rules unchanged. | Not built; Usage owns it. |
 
-No local finance imitation, permissive fallback, direct Usage table read or fictitious success is allowed. Independent Story Play changes that preserve current contracts may proceed under their normal scoped authority. Any isolated component proof of the successor must use a contract-faithful test-only counterpart; it cannot qualify the real integrated replacement. Keep the existing guarded production path until the atomic replacement is ready and commissioned. Canonical cross-package requirement reconciliation, actual counterpart availability and indispensable native/DB/Temporal evidence remain integration obligations. No paid activation or permission expansion follows from this direction.
+No local finance imitation, permissive fallback, direct Usage table read or fictitious success is allowed. A component test of the replacement uses a contract-faithful test-only counterpart, which does not establish the integrated replacement. The existing guarded production path stays until the whole replacement is ready.
 
-## From a player's request to a published passage
+## From a participant's request to a published passage
 
 1. **Accept.** `commands/launch.ts` (`launchStory`) starts a new story. `admitDecision`,
    `admitOpeningStart` and `admitRetry` in `commands/run-command.ts` act on an existing one:
@@ -136,13 +132,13 @@ No local finance imitation, permissive fallback, direct Usage table read or fict
    call is one step: `writing/steps/generate-step.ts` (reserve, send once, store, settle).
 5. **Workspace.** The writer's file operations go to `workspace/filesystem.ts`, which reads
    through `workspace/read-files.ts` and edits through `workspace/edit-files.ts`. Every edit
-   is one transaction (`applyWorkingEdit`). Nothing here is visible to the player.
+   is one transaction (`applyWorkingEdit`). Nothing here is visible to the participant.
 6. **Submit.** The `submit_proposal` tool (`writing/tools/submit.ts`) runs
    `publication/submit-proposal.ts`. It first checks that the selection could publish
    (`publication/submit-preflight.ts`), then seals the attempt. A seal is final.
 7. **Publish.** `publication/publish-attempt.ts` requires financial clearance, prepares the
    edition (`publication/prepare.ts`) and commits it (`publication/commit.ts`). After an
-   initialization, `commands/continue-opening.ts` admits the opening if the player's consent
+   initialization, `commands/continue-opening.ts` admits the opening if the participant's consent
    still covers it.
 8. **Read.** `reads/story-view.ts`, `reads/home.ts`, `reads/story-list.ts` and
    `reads/publications.ts` serve the current story and its passages; `reads/archive.ts`
@@ -173,11 +169,11 @@ branch, and in the same transaction `publication/prepared-opening.ts` verifies t
   `generateStep` then asks `releaseUnsentStep` to release it again. The second request answers
   `dispatched`, so the Activity fails as `StepUnacknowledged` and goes to recovery, although
   the call is known to be unsent. Nothing is sent or charged. Correct it in its own change,
-  coordinated with `TEMPORAL-OPS-01`.
+  coordinated with the open Temporal operations work.
 - Known gap, owner Story Play: the retry offer in a story's status and quote
   (`commands/quotes.ts`) does not check composition integrity. An admission whose composition no
   longer holds is still offered a retry, and admission then refuses it with `retry_not_eligible`
-  before any operation opens. Nothing is charged; the player sees an offer that cannot be taken.
+  before any operation opens. Nothing is charged; the participant sees an offer that cannot be taken.
 - Readability, owner Story Play: in `activities/trace.ts` the helpers `namedBy`, `saidBy` and
   the `Said` type are less direct than "the outcome this Activity returned"; rename when the
   file is next touched. No behavior change.
@@ -239,9 +235,9 @@ launch to allow a held opening and to mark a story inspectable (`inspection/desi
 record each access through `inspection/audit.ts`. `inspection/live/preview.ts` publishes live
 previews; the writer knows only the preview shape in `writing/preview.ts`.
 
-**Current coverage:** the embedded E3 shell and metadata replay are joined and qualified at their assigned scope. Exact body, context, revision, diff and preview disclosure stay held; see **Open acceptance** near the top of this README. Do not equate captured evidence with permission to expose it.
+**Current coverage:** the embedded workbench shell and metadata replay are built. Exact body, context, revision, diff and preview disclosure stay held; see **Untested** near the top of this README. Do not equate captured evidence with permission to expose it.
 
-**Known cost (E3 review M02, W6-10):** even an empty replay page writes one audit row. At the current 15-second heartbeat this implies roughly 4 page-audit rows/minute, or 240/hour per idle stream, before the authorized HTTP rereads; a full replay page also rechecks authority per private frame. This is a source-derived estimate, not a workload measurement. Measure actual reads, audit rows/bytes and loaded-page bounds in W6-10/W6-11 qualification before optimizing. Preserve audit-before-disclosure, fresh authorization and fail-closed behavior; no retention limit or weaker audit granularity is authorized.
+**Known cost:** even an empty replay page writes one audit row. At the current 15-second heartbeat this implies roughly 4 page-audit rows/minute, or 240/hour per idle stream, before the authorized HTTP rereads; a full replay page also rechecks authority per private frame. This is a source-derived estimate, not a workload measurement. Measure actual reads, audit rows/bytes and loaded-page bounds before optimizing. Preserve audit-before-disclosure, fresh authorization and fail-closed behavior; no retention limit or weaker audit granularity is authorized.
 
 ## Public imports
 
@@ -253,7 +249,7 @@ previews; the writer knows only the preview shape in `writing/preview.ts`.
 | `./activities` | Worker | `createActivities` |
 | `./workflows` | Worker | the registered workflows (resolved with `import.meta.resolve`) |
 | `./reads` | API | home, story list, story view, publications |
-| `./progress` | API, Worker | player phase, hints, player stream |
+| `./progress` | API, Worker | `readPlayerPhase`, hints, `openPlayerStream` |
 | `./inspection` | API, Worker | inspection config, reads, developer stream, preview publisher |
 | `./schemas` | anyone (browser safe) | request and response shapes, Zod only |
 | `./db` | migrations | Drizzle tables, declared in `db/tables/` |
