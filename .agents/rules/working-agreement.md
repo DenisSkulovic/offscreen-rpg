@@ -1,6 +1,6 @@
 # Working agreement | compatibility navigation
 
-This is not an independent policy owner or required preload. The old agreement at `2566bfcd4910adb6250fb757a8364c1c12355e35` remains in Git for historical receipts. Current authority resides in the following owners; the legacy single-baseline migration sentence is historical, not reset permission or a replacement for [ordered database migration history](../../docs/technical/platform/database-infrastructure.md).
+This is not an independent policy owner or required preload. The old agreement at `2566bfcd4910adb6250fb757a8364c1c12355e35` remains in Git for historical records. Current authority resides in the following owners; the legacy single-baseline migration sentence is historical, not reset permission or a replacement for [ordered database migration history](../../docs/technical/platform/database-infrastructure.md).
 
 - [Work authority](decision-rights.md) and [review policy](review-policy.md): roles, permission, depth and blocking.
 - [Git lifecycle](git-lifecycle.md), [commit policy](git-commits.md), [session minutes](session-minutes.md): custody and continuity.

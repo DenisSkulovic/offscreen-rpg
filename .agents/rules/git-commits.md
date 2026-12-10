@@ -13,13 +13,13 @@ Remaining: TURN03 cold browser proof remains unverified.
 Refs: STORY03 T07
 ```
 
-**Subject: `type(scope): achieved outcome` (maximum 100 characters).** Scope names an actual system/subsystem (`web`, `worker`, `api/auth`, `repo`) or an actual selected Change identifier (`STORY03`, `STORY03/control`). State the *achieved effect*, not “work on,” “update,” “misc changes,” or the intended future. Use an active verb plus an object, preferably with its effect or failure mode. No trailing period. If the outcome cannot be coherently summarized, consider splitting the commit.
+**Subject: `type(scope): achieved outcome` (maximum 100 characters).** Scope names an actual system/subsystem (`web`, `worker`, `api/auth`, `repo`) or an actual selected issue identifier (`STORY03`, `STORY03/control`). State the *achieved effect*, not “work on,” “update,” “misc changes,” or the intended future. Use an active verb plus an object, preferably with its effect or failure mode. No trailing period. If the outcome cannot be coherently summarized, consider splitting the commit.
 
 **Blank line, then mandatory `Why:`.** Give a concrete reason for the change, distinct from merely restating the subject. A future reviewer should understand the problem or rationale without opening the diff.
 
-**Mandatory `Evidence:`.** Name the check and *actual observed outcome*, or give `NOT RUN (reason)`. For documentation/rules, say what was reviewed. Existing tests, previously reported successes, and copied receipts are not claims that *this* change was verified. Never fabricate a PASS to satisfy the hook. The parser verifies syntax, **not** the truth of evidence.
+**Mandatory `Evidence:`.** Name the check and *actual observed outcome*, or give `NOT RUN (reason)`. For documentation/rules, say what was reviewed. Existing tests, previously reported successes, and copied verification records are not claims that *this* change was verified. Never fabricate a PASS to satisfy the hook. The parser verifies syntax, **not** the truth of evidence.
 
-**`Remaining:` when material.** Explicitly name unproven joins, failure cases, partial completions or known blockers. This is what distinguished the strongest older commits from broad false-positive “done” claims. Optional if there is no meaningful remainder. `Refs:` may identify a real Change/T-ID, issue or decision; do not invent tracking codes.
+**`Remaining:` when material.** Explicitly name unproven integration, failure cases, partial completions or known blockers. This is what distinguished the strongest older commits from broad false-positive “done” claims. Optional if there is no meaningful remainder. `Refs:` may identify a real Change/T-ID, issue or decision; do not invent tracking codes.
 
 **Allowed types:** `feat` observable new behavior; `fix` bug; `refactor` behavior-preserving structure; `perf` measured performance; `test` evidence/fixtures; `docs` design, product/technical docs, indexes and links; `policy` agent/process rules; `build` dependencies/toolchain; `ci` automation; `infra` deployment; `lab` controlled experiment/instrumentation; `chore` maintenance; `revert` undo. Older `app`, `tools` and `design` are not good semantic types; translate by *effect* and use the scope for the component. No hardcoded list of scopes: names will evolve.
 

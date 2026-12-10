@@ -21,7 +21,7 @@ If blocked, name the exact decision, verification or permission, its owner and r
 
 ## Issue shape
 
-An issue needs an exact intended outcome that can be shown false: "improve memory" is an initiative; "distinguish published revisions in the report" is an issue. A **documentation** issue edits maintained specifications or standards and never silently expands into executable edits ([documentation issues](../rules/documentation.md#documentation-only-changes)). Prefer one measurable outcome per issue. Issue types and states are defined in the [process model](../../WORKFLOW.md#work-items).
+An issue needs an exact intended outcome that can be shown false: "improve memory" is an initiative; "distinguish published revisions in the report" is an issue. A **documentation** issue edits maintained specifications or standards and never silently expands into executable edits ([documentation issues](../rules/documentation.md#documentation-issues)). Prefer one measurable outcome per issue. Issue types and states are defined in the [process model](../../WORKFLOW.md#work-items).
 
 An epic with several current issues uses one group folder, `work/changes/open/<epic-slug>/<leaf>/`. The group has a README and no issue record of its own; the README is the epic plan: issue list, dependencies, collisions and the epic branch. No separate tracker, ledger or schedule file.
 
@@ -53,12 +53,12 @@ Name three approaches (fix at the point of failure, work around it elsewhere, ad
 
 Map the issue graph in the epic plan before writing subtasks:
 
-| Relationship          | Meaning                                                              |
-| --------------------- | -------------------------------------------------------------------- |
-| Source dependency     | A subtask in B needs an actual source postcondition from A           |
-| Ownership collision   | A and B cannot write the same resource at once; either may go first  |
-| Acceptance dependency | B builds without A, but acceptance of B or the epic needs A          |
-| Independent           | Separate worktrees can proceed safely                                |
+| Relationship          | Meaning                                                             |
+| --------------------- | ------------------------------------------------------------------- |
+| Source dependency     | A subtask in B needs an actual source postcondition from A          |
+| Ownership collision   | A and B cannot write the same resource at once; either may go first |
+| Acceptance dependency | B builds without A, but acceptance of B or the epic needs A         |
+| Independent           | Separate worktrees can proceed safely                               |
 
 Do not turn a collision into a direction or copy a total order the source does not require. Each issue records its real predecessors, the postcondition it releases, the mechanisms and shared resources it owns, collisions, the verification before its own merge, and the epic acceptance that stays open after it. Each selected issue has its own coordinator, branch and worktree under the [Git lifecycle](../rules/git-lifecycle.md#issue-branch-procedure). Where an architectural interface is genuinely uncertain and being wrong would mean redoing much of the batch, verify it early with a thin end-to-end path while unrelated work proceeds.
 
@@ -70,14 +70,14 @@ Plan verification by guarantee, using the [retirement table](../rules/verificati
 
 A routine issue normally fits in `CHANGE.md` alone. A significant multi-subtask issue uses these files, and never empty ones:
 
-| File                         | Contents                                                                                                                           |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `CHANGE.md`                  | The issue record: outcome, authority, baseline, scope and exclusions, permissions, mechanism map, route to subtasks and verification, closure |
-| `TASKS.md`                   | The subtask index and [subtasks](#subtasks)                                                                                        |
-| `SOURCE-MAP.md`              | Verified SHA, caller and data graph, source facts, named gaps; no dumps or chronology                                              |
-| `EXECUTION.md` / `INTERFACES.md` | Only when consequential algorithms or interfaces do not fit the subtasks or a specification                                    |
-| `PROOF.md`                   | The verification plan: commands, fixtures, negatives, owners and cleanup                                                           |
-| `PLAN.md`                    | Only a single current checkpoint: phase, blocker, next step, revision                                                              |
+| File                             | Contents                                                                                                                                      |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CHANGE.md`                      | The issue record: outcome, authority, baseline, scope and exclusions, permissions, mechanism map, route to subtasks and verification, closure |
+| `TASKS.md`                       | The subtask index and [subtasks](#subtasks)                                                                                                   |
+| `SOURCE-MAP.md`                  | Verified SHA, caller and data graph, source facts, named gaps; no dumps or chronology                                                         |
+| `EXECUTION.md` / `INTERFACES.md` | Only when consequential algorithms or interfaces do not fit the subtasks or a specification                                                   |
+| `PROOF.md`                       | The verification plan: commands, fixtures, negatives, owners and cleanup                                                                      |
+| `PLAN.md`                        | Only a single current checkpoint: phase, blocker, next step, revision                                                                         |
 
 **Seven subtasks per issue is a strong default.** Exceed it only when splitting would add coordination, break an atomic boundary or raise integration risk. A subtask is about 150 words. These are signals, not gates:
 

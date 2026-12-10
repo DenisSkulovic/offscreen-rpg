@@ -6,18 +6,18 @@ This page is the process model of the repository: the lifecycle we follow, the a
 
 We do not invent a methodology. We tailor established practice to a small team: one owner and many fast agents.
 
-| Concern                                    | Reference                                                             | What we take                                                                                        |
-| ------------------------------------------ | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| The discipline as a whole                  | IEEE SWEBOK v4                                                        | The map of knowledge areas and their vocabulary                                                     |
-| Lifecycle processes                        | ISO/IEC/IEEE 12207 (software life cycle processes)                    | The technical processes below, and **tailoring**: rigor in proportion to risk                       |
-| Requirements                               | ISO/IEC/IEEE 29148 (requirements engineering)                         | Stakeholder, system and component requirements; quality criteria; baselines and change control      |
-| Architecture                               | ISO/IEC/IEEE 42010 (architecture description)                         | The architecture description and recorded decisions (ADRs)                                          |
-| Documentation                              | ISO/IEC/IEEE 15289 (life-cycle information items)                     | Which artifact is a maintained specification and which is a record                                  |
-| Maintenance                                | ISO/IEC 14764 (software maintenance)                                  | Corrective, adaptive, perfective and preventive change                                              |
-| Reviews                                    | IEEE 1028 (software reviews and audits)                               | Technical review, inspection, independence of the reviewer                                          |
-| Verification and validation                | IEEE 1012; NASA Systems Engineering Handbook                          | Verification against the specification; validation against the need                                |
-| Requirements and architecture together     | B. Nuseibeh, "Weaving Together Requirements and Architectures" (2001) | The **Twin Peaks** model: requirements and design are explored together, then baselined             |
-| Delivery and work management               | DORA research; Scrum and Kanban practice                              | Small batches, trunk-based integration, limited work in progress, Definitions of Ready and Done     |
+| Concern                                | Reference                                                             | What we take                                                                                    |
+| -------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| The discipline as a whole              | IEEE SWEBOK v4                                                        | The map of knowledge areas and their vocabulary                                                 |
+| Lifecycle processes                    | ISO/IEC/IEEE 12207 (software life cycle processes)                    | The technical processes below, and **tailoring**: rigor in proportion to risk                   |
+| Requirements                           | ISO/IEC/IEEE 29148 (requirements engineering)                         | Stakeholder, system and component requirements; quality criteria; baselines and change control  |
+| Architecture                           | ISO/IEC/IEEE 42010 (architecture description)                         | The architecture description and recorded decisions (ADRs)                                      |
+| Documentation                          | ISO/IEC/IEEE 15289 (life-cycle information items)                     | Which artifact is a maintained specification and which is a record                              |
+| Maintenance                            | ISO/IEC 14764 (software maintenance)                                  | Corrective, adaptive, perfective and preventive change                                          |
+| Reviews                                | IEEE 1028 (software reviews and audits)                               | Technical review, inspection, independence of the reviewer                                      |
+| Verification and validation            | IEEE 1012; NASA Systems Engineering Handbook                          | Verification against the specification; validation against the need                             |
+| Requirements and architecture together | B. Nuseibeh, "Weaving Together Requirements and Architectures" (2001) | The **Twin Peaks** model: requirements and design are explored together, then baselined         |
+| Delivery and work management           | DORA research; Scrum and Kanban practice                              | Small batches, trunk-based integration, limited work in progress, Definitions of Ready and Done |
 
 Tailoring is part of the standards, not an exception to them. A typo fix and a new financial boundary pass through the same model at very different rigor ([rigor levels](#rigor-levels)).
 
@@ -41,17 +41,17 @@ flowchart LR
   Ver -. "requirement gap" .-> Explore
 ```
 
-| Stage                           | Question it answers                                                                   | Output                                                                              | Exit                                                                          |
-| ------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| 1. Need                         | What problem, for whom, and what outcome would show it is solved?                     | A problem statement in the work item; an initiative brief for a large outcome       | The owner agrees the problem is worth solving                                 |
-| 2. Requirements                 | What must the product do for its users, and what must the software guarantee?         | Proposed changes to product, system and component requirements                      | Requirements are necessary, unambiguous, consistent, feasible and verifiable  |
-| 3. Architecture and design      | How should the system meet them, and what is the simplest sufficient way?             | A design proposal for significant work; ADRs for lasting decisions                  | The design is reviewed at the rigor its risk needs                            |
-| Baseline                        | Is this the target we build and accept against?                                       | Approved requirements written into their maintained specifications; accepted ADRs   | Owner approval where the owner decides ([roles](#roles-and-decision-rights)) |
-| 4. Planning                     | How is the work divided, ordered and verified?                                        | Issues, subtasks, dependencies, a verification plan                                 | Definition of Ready                                                           |
-| 5. Implementation               | Build it.                                                                             | Source, schemas, configuration, tests, updated component documentation              | The structure gate passes; the subtask outcomes exist                         |
-| 6. Verification and integration | Did we build it right, and does it work with the rest of the system?                  | Code review, test results, verification records, the merge                          | Definition of Done                                                            |
-| 7. Validation                   | Did we build the right thing? Does the user journey work?                             | A demonstrated journey, or an explicit NOT RUN                                      | Owner acceptance where required                                               |
-| 8. Release and operation        | Does it work in its real environment, and what are we learning?                       | Release, runbooks, telemetry, observations                                          | Exposure decided by the owner                                                 |
+| Stage                           | Question it answers                                                           | Output                                                                            | Exit                                                                         |
+| ------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 1. Need                         | What problem, for whom, and what outcome would show it is solved?             | A problem statement in the work item; an initiative brief for a large outcome     | The owner agrees the problem is worth solving                                |
+| 2. Requirements                 | What must the product do for its users, and what must the software guarantee? | Proposed changes to product, system and component requirements                    | Requirements are necessary, unambiguous, consistent, feasible and verifiable |
+| 3. Architecture and design      | How should the system meet them, and what is the simplest sufficient way?     | A design proposal for significant work; ADRs for lasting decisions                | The design is reviewed at the rigor its risk needs                           |
+| Baseline                        | Is this the target we build and accept against?                               | Approved requirements written into their maintained specifications; accepted ADRs | Owner approval where the owner decides ([roles](#roles-and-decision-rights)) |
+| 4. Planning                     | How is the work divided, ordered and verified?                                | Issues, subtasks, dependencies, a verification plan                               | Definition of Ready                                                          |
+| 5. Implementation               | Build it.                                                                     | Source, schemas, configuration, tests, updated component documentation            | The structure gate passes; the subtask outcomes exist                        |
+| 6. Verification and integration | Did we build it right, and does it work with the rest of the system?          | Code review, test results, verification records, the merge                        | Definition of Done                                                           |
+| 7. Validation                   | Did we build the right thing? Does the user journey work?                     | A demonstrated journey, or an explicit NOT RUN                                    | Owner acceptance where required                                              |
+| 8. Release and operation        | Does it work in its real environment, and what are we learning?               | Release, runbooks, telemetry, observations                                        | Exposure decided by the owner                                                |
 
 **Requirements and design evolve together until the baseline** (Twin Peaks). Exploring a design often reveals what is feasible to require, and a requirement often becomes precise only once a design is sketched. That iteration is legitimate. What is not legitimate is construction against a target that was never written down, or a design that silently redefines what the product must do. The baseline is the line between the two: before it, requirements and design may change freely; after it, a change of required behavior goes back through [requirements change control](#two-kinds-of-change).
 
@@ -72,10 +72,10 @@ flowchart LR
 
 Every change to the system is one of two kinds. There is no third kind in which behavior changes and the specification is forgotten.
 
-| Kind                                 | What changes                                               | Standard name                                                                                                                                                             | Order                                                                                         |
-| ------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| **Requirements change**              | Required behavior, a guarantee or a contract boundary      | Requirements change control (ISO/IEC/IEEE 29148)                                                                                                                          | Explore, write and approve the new baseline in every affected specification, then build to it |
-| **Maintenance against the baseline** | Only the implementation; the requirements stay valid       | ISO/IEC 14764: **corrective** (fix a defect), **adaptive** (keep working in a changed environment), **perfective** (improve or simplify), **preventive** (remove a latent fault) | Name the unchanged requirements the result is judged against, then change the code            |
+| Kind                                 | What changes                                          | Standard name                                                                                                                                                                    | Order                                                                                         |
+| ------------------------------------ | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| **Requirements change**              | Required behavior, a guarantee or a contract boundary | Requirements change control (ISO/IEC/IEEE 29148)                                                                                                                                 | Explore, write and approve the new baseline in every affected specification, then build to it |
+| **Maintenance against the baseline** | Only the implementation; the requirements stay valid  | ISO/IEC 14764: **corrective** (fix a defect), **adaptive** (keep working in a changed environment), **perfective** (improve or simplify), **preventive** (remove a latent fault) | Name the unchanged requirements the result is judged against, then change the code            |
 
 A private rename or an internal refactoring is perfective maintenance and needs no specification edit. A stale normative requirement is a defect to repair, not documentation lag.
 
@@ -83,10 +83,10 @@ A private rename or an internal refactoring is perfective maintenance and needs 
 
 Tailoring chooses the rigor from risk, novelty, uncertainty, blast radius and cost of failure, not from file count or subsystem name. Correctness and safety are never tailored away: every level meets every requirement it touches.
 
-| Level                              | When                                                                                                                                                                                                                             | Route                                                                                                                                                                                                                                  |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1. Routine** (the default)       | Requirements and architecture are settled: fixes, small features on accepted interfaces, test and fixture repairs, documentation corrections                                                                                    | One issue, one agent: investigate, plan briefly, build, test, one independent code review, merge. No design proposal                                                                                                                  |
-| **2. Evolutionary**                | The work changes a subsystem within the accepted architecture: component requirements change, a package is reorganized, tooling or observability is extended                                                                    | Update the affected requirements first. A short design note only where it records a real decision; an epic only where several issues help. Proportionate review of the changed boundaries                                              |
+| Level                              | When                                                                                                                                                                                                                 | Route                                                                                                                                                                                                                                         |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1. Routine** (the default)       | Requirements and architecture are settled: fixes, small features on accepted interfaces, test and fixture repairs, documentation corrections                                                                         | One issue, one agent: investigate, plan briefly, build, test, one independent code review, merge. No design proposal                                                                                                                          |
+| **2. Evolutionary**                | The work changes a subsystem within the accepted architecture: component requirements change, a package is reorganized, tooling or observability is extended                                                         | Update the affected requirements first. A short design note only where it records a real decision; an epic only where several issues help. Proportionate review of the changed boundaries                                                     |
 | **3. Architecturally significant** | New durable state authority, a new trust or external boundary, money or provider spend, distributed consistency, complex migration, a major redesign: work that touches **architecturally significant requirements** | A design proposal with real alternatives, prototypes where behavior is uncertain, self-review, an **independent design review**, owner approval of the baseline, ADRs. Then planning, a plan review, an epic and a review of the built result |
 
 Routine work that uncovers a consequential product, authority, transaction, migration, security, financial or durability question stops and moves to the level that question needs.
@@ -97,73 +97,73 @@ Artifacts fall into three classes with different lifetimes. Confusing them is th
 
 **Maintained specifications** stay current for the life of the product and are edited in place. Git is their history.
 
-| Artifact                      | Standard name                                         | Holds                                                                                          | Location                                                                    |
-| ----------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Product requirements          | Stakeholder / product requirements (29148 StRS)       | What the product does for its users, its rules and experience                                  | `docs/product/`                                                             |
-| System requirements           | System / software requirements (29148 SyRS, SRS)      | System-wide and cross-package guarantees: authority, identity, transactions, failure, security | `docs/technical/`                                                           |
-| Component requirements        | Component requirements and interface specification    | What one package must provide, including its public contracts                                  | Package `REQUIREMENTS.md`, or `## Requirements` in its README               |
-| Architecture description      | Architecture description (42010)                      | Structure and views of the system, labelled current or target                                  | `docs/architecture/`                                                        |
-| Architecture decision records | ADRs                                                  | One selected trade-off, its rationale, consequences and revisit trigger                        | `docs/decisions/`                                                           |
-| Operating procedures          | Runbooks                                              | Precise commands, preconditions, expected results and safety                                   | `docs/runbooks/`                                                            |
-| Engineering standards         | Process and coding standards                          | This process and the rules for doing the work                                                  | This page, [AGENTS.md](AGENTS.md), `.agents/rules/`, `.agents/references/` |
-| Capability status and roadmap | Status report, product roadmap                        | What is demonstrated today; strategic priority                                                 | [STATUS.md](STATUS.md), [ROADMAP.md](ROADMAP.md)                            |
+| Artifact                      | Standard name                                      | Holds                                                                                          | Location                                                                   |
+| ----------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Product requirements          | Stakeholder / product requirements (29148 StRS)    | What the product does for its users, its rules and experience                                  | `docs/product/`                                                            |
+| System requirements           | System / software requirements (29148 SyRS, SRS)   | System-wide and cross-package guarantees: authority, identity, transactions, failure, security | `docs/technical/`                                                          |
+| Component requirements        | Component requirements and interface specification | What one package must provide, including its public contracts                                  | Package `REQUIREMENTS.md`, or `## Requirements` in its README              |
+| Architecture description      | Architecture description (42010)                   | Structure and views of the system, labelled current or target                                  | `docs/architecture/`                                                       |
+| Architecture decision records | ADRs                                               | One selected trade-off, its rationale, consequences and revisit trigger                        | `docs/decisions/`                                                          |
+| Operating procedures          | Runbooks                                           | Precise commands, preconditions, expected results and safety                                   | `docs/runbooks/`                                                           |
+| Engineering standards         | Process and coding standards                       | This process and the rules for doing the work                                                  | This page, [AGENTS.md](AGENTS.md), `.agents/rules/`, `.agents/references/` |
+| Capability status and roadmap | Status report, product roadmap                     | What is demonstrated today; strategic priority                                                 | [STATUS.md](STATUS.md), [ROADMAP.md](ROADMAP.md)                           |
 
 [Documentation](.agents/rules/documentation.md#requirement-sets) owns the requirement-set format and quality criteria; [repository structure](REPOSITORY-STRUCTURE.md#where-requirements-live) owns placement.
 
 **Work artifacts** exist to get one piece of work done. They are retired when it is done; their lasting results move into maintained specifications and records.
 
-| Artifact         | Holds                                                                             | Location                                                                                                  |
-| ---------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Initiative brief | The outcome, scope, constituent epics and progress of an initiative               | `work/undertakings/<state>/<slug>/` (`OVERVIEW.md`, `UNDERTAKING.md`)                                     |
-| Design proposal  | Problem, target requirements, alternatives, selected design, prototypes, reviews  | `work/designs/<state>/<slug>/`                                                                            |
-| Issue record     | One issue's outcome, scope, plan, subtasks, verification plan and closure         | `work/changes/<state>/<leaf>/CHANGE.md` with optional `TASKS.md`; operations in `work/tasks/<state>/<leaf>/TASK.md` |
-| Review record    | A review verdict bound to the exact revision reviewed                             | Beside the reviewed artifact                                                                              |
+| Artifact         | Holds                                                                            | Location                                                                                                            |
+| ---------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Initiative brief | The outcome, scope, constituent epics and progress of an initiative              | `work/undertakings/<state>/<slug>/` (`OVERVIEW.md`, `UNDERTAKING.md`)                                               |
+| Design proposal  | Problem, target requirements, alternatives, selected design, prototypes, reviews | `work/designs/<state>/<slug>/`                                                                                      |
+| Issue record     | One issue's outcome, scope, plan, subtasks, verification plan and closure        | `work/changes/<state>/<leaf>/CHANGE.md` with optional `TASKS.md`; operations in `work/tasks/<state>/<leaf>/TASK.md` |
+| Review record    | A review verdict bound to the exact revision reviewed                            | Beside the reviewed artifact                                                                                        |
 
 **Records** say what happened. They are not edited to look current.
 
-| Record               | Holds                                                         | Location                                                         |
-| -------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Verification records | What ran, at which revision, with which result and limits     | The issue record or design proposal that owns the verification   |
-| Closure ledgers      | The disposition of each closed work item and its Git locator  | `work/changes/ledger/`, `work/designs/ledger/`, `work/undertakings/ledger/` |
-| Session logs         | Handoff state for resuming work                               | `work/sessions/`                                                 |
-| Source history       | Every version of every artifact                               | Git                                                              |
+| Record               | Holds                                                        | Location                                                                    |
+| -------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Verification records | What ran, at which revision, with which result and limits    | The issue record or design proposal that owns the verification              |
+| Closure ledgers      | The disposition of each closed work item and its Git locator | `work/changes/ledger/`, `work/designs/ledger/`, `work/undertakings/ledger/` |
+| Session logs         | Handoff state for resuming work                              | `work/sessions/`                                                            |
+| Source history       | Every version of every artifact                              | Git                                                                         |
 
 ## Work items
 
 Work management organizes effort; it is not the engineering method. We use the ordinary agile hierarchy, and every level above the issue is optional.
 
-| Item                | What it is                                                                                                                         | When to use it                                                                 |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| **Initiative**      | A large outcome reached through several epics or design proposals                                                                  | Only when several of them must converge on one demonstrable result             |
-| **Design proposal** | The work of exploring requirements and design for significant work (an RFC). Its output is a baseline: approved requirements and ADRs | Level 3; level 2 when a decision needs a durable home                          |
-| **Epic**            | The issues that implement one approved design increment, with their own integration branch                                         | When an increment needs several issues                                         |
-| **Issue**           | One independently mergeable, verifiable outcome. **The basic unit of work**                                                        | Always                                                                         |
-| **Subtask**         | One bounded piece of an issue, assigned to one developer or agent (`T01`, `T02`…)                                                  | When an issue is split for parallel or delegated work                          |
+| Item                | What it is                                                                                                                            | When to use it                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| **Initiative**      | A large outcome reached through several epics or design proposals                                                                     | Only when several of them must converge on one demonstrable result |
+| **Design proposal** | The work of exploring requirements and design for significant work (an RFC). Its output is a baseline: approved requirements and ADRs | Level 3; level 2 when a decision needs a durable home              |
+| **Epic**            | The issues that implement one approved design increment, with their own integration branch                                            | When an increment needs several issues                             |
+| **Issue**           | One independently mergeable, verifiable outcome. **The basic unit of work**                                                           | Always                                                             |
+| **Subtask**         | One bounded piece of an issue, assigned to one developer or agent (`T01`, `T02`…)                                                     | When an issue is split for parallel or delegated work              |
 
 **Issue types** say what kind of outcome is expected, not how it is done.
 
-| Type          | Outcome                                                                                                                            |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Feature       | New or changed required behavior, built to an updated baseline                                                                     |
-| Fix           | Corrective maintenance: restore conformance to an unchanged requirement                                                            |
-| Improvement   | Adaptive, perfective or preventive maintenance: simplification, refactoring, upgrades                                              |
-| Documentation | A change to a maintained specification or standard, with no executable edit                                                        |
-| Spike         | A time-boxed investigation that answers a question; the output is knowledge, not code                                              |
+| Type          | Outcome                                                                                                                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Feature       | New or changed required behavior, built to an updated baseline                                                                    |
+| Fix           | Corrective maintenance: restore conformance to an unchanged requirement                                                           |
+| Improvement   | Adaptive, perfective or preventive maintenance: simplification, refactoring, upgrades                                             |
+| Documentation | A change to a maintained specification or standard, with no executable edit                                                       |
+| Spike         | A time-boxed investigation that answers a question; the output is knowledge, not code                                             |
 | Operation     | A bounded action with no intended lasting diff: run a qualification, apply a migration to a named database, execute an experiment |
 
 Classify by outcome, not by verb. "Test the Storyteller" may be a feature (add a maintained test), an operation (run an existing suite as a tracked action) or a spike (find a cause). An operation that reveals a needed repair produces a new issue; it does not quietly become one.
 
 **Issue states**
 
-| State           | Meaning                                                              |
-| --------------- | -------------------------------------------------------------------- |
-| Proposed        | Exists, but scope, requirements or plan are not settled              |
-| Ready           | Meets the Definition of Ready; may wait on named predecessors        |
-| Selected        | The owner has authorized it to start                                 |
-| In progress     | Being built                                                          |
-| In verification | Built; required review or verification remains                      |
-| Done            | Meets the Definition of Done                                         |
-| Cancelled       | Stopped with a recorded reason; unique findings preserved            |
+| State           | Meaning                                                       |
+| --------------- | ------------------------------------------------------------- |
+| Proposed        | Exists, but scope, requirements or plan are not settled       |
+| Ready           | Meets the Definition of Ready; may wait on named predecessors |
+| Selected        | The owner has authorized it to start                          |
+| In progress     | Being built                                                   |
+| In verification | Built; required review or verification remains                |
+| Done            | Meets the Definition of Done                                  |
+| Cancelled       | Stopped with a recorded reason; unique findings preserved     |
 
 **Blocked** is a flag on any state. It names the missing decision, prerequisite or permission and who owns it.
 
@@ -179,29 +179,29 @@ Classify by outcome, not by verb. "Test the Storyteller" may be a feature (add a
 
 Roles are responsibilities, not people, clients or models. One agent may hold several; the owner holds several.
 
-| Role                    | Owns                                                                                                                                                                                                                        |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Role                    | Owns                                                                                                                                                                                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Owner**               | What the system must accomplish: product requirements and intended capabilities, material architecture, guarantees, external and persisted contracts, priorities, spending, permissions and these standards. Approves baselines, selects work, accepts results |
-| **Designer**            | Exploring requirements and design for significant work; proposing the baseline                                                                                                                                              |
-| **Tech lead (planner)** | The simplest sufficient mechanism: source investigation, work breakdown, dependencies and the verification plan                                                                                                             |
-| **Developer**           | The quality of the implementation: building it, simplifying inside the approved outcome, focused tests                                                                                                                      |
-| **Coordinator**         | Carrying a selected issue or epic through its subtasks, integration and closure                                                                                                                                             |
-| **Reviewer**            | An independent verdict on a design, plan or built result they did not author                                                                                                                                                |
-| **Test lead**           | Heavy verification and acceptance runs on an exact revision                                                                                                                                                                 |
-| **Integrator**          | Serialized merges to shared branches and edits to shared records                                                                                                                                                            |
+| **Designer**            | Exploring requirements and design for significant work; proposing the baseline                                                                                                                                                                                 |
+| **Tech lead (planner)** | The simplest sufficient mechanism: source investigation, work breakdown, dependencies and the verification plan                                                                                                                                                |
+| **Developer**           | The quality of the implementation: building it, simplifying inside the approved outcome, focused tests                                                                                                                                                         |
+| **Coordinator**         | Carrying a selected issue or epic through its subtasks, integration and closure                                                                                                                                                                                |
+| **Reviewer**            | An independent verdict on a design, plan or built result they did not author                                                                                                                                                                                   |
+| **Test lead**           | Heavy verification and acceptance runs on an exact revision                                                                                                                                                                                                    |
+| **Integrator**          | Serialized merges to shared branches and edits to shared records                                                                                                                                                                                               |
 
 [Decision rights](.agents/rules/decision-rights.md) owns the detail: what may be simplified without approval, what needs the owner, and which operations need explicit permission.
 
 **Approvals.** Each approval authorizes exactly one thing.
 
-| Approval          | By                                    | Authorizes                                                        | Does not authorize                                              |
-| ----------------- | ------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------- |
-| Baseline approval | Owner                                 | The requirements and ADRs as the target to build and accept against | Starting construction                                         |
-| Selection         | Owner                                 | Starting a named issue or batch and its routine lifecycle         | Successor work, unassigned heavy proof, live or paid operations |
-| Review verdict    | Independent reviewer                  | Nothing by itself; it is an input to the next decision            | Anything                                                        |
-| Merge             | Coordinator, integrator               | Integrating verified source into its target                       | Runtime certification or exposure                               |
-| Acceptance        | Owner, or the test lead where delegated | The exact revision at the evidence level presented              | Later revisions; missing proof treated as PASS                  |
-| Release           | Owner                                 | Making a capability available to users                            | Anything beyond that capability                                 |
+| Approval          | By                                      | Authorizes                                                          | Does not authorize                                              |
+| ----------------- | --------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Baseline approval | Owner                                   | The requirements and ADRs as the target to build and accept against | Starting construction                                           |
+| Selection         | Owner                                   | Starting a named issue or batch and its routine lifecycle           | Successor work, unassigned heavy proof, live or paid operations |
+| Review verdict    | Independent reviewer                    | Nothing by itself; it is an input to the next decision              | Anything                                                        |
+| Merge             | Coordinator, integrator                 | Integrating verified source into its target                         | Runtime certification or exposure                               |
+| Acceptance        | Owner, or the test lead where delegated | The exact revision at the evidence level presented                  | Later revisions; missing proof treated as PASS                  |
+| Release           | Owner                                   | Making a capability available to users                              | Anything beyond that capability                                 |
 
 ## Branches and integration
 
@@ -233,36 +233,36 @@ Roles are responsibilities, not people, clients or models. One agent may hold se
 
 Older records (archived work, ledgers, session logs, branch and file names) use earlier names. The right-hand column maps them.
 
-| Term                         | Meaning                                                                                              | Earlier name in older records                           |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| ADR                          | Architecture decision record: one selected trade-off with rationale and consequences                 | Decision                                                |
-| Architecturally significant  | Work whose requirements shape the architecture; rigor level 3                                        | Material new architecture                               |
-| Baseline                     | The approved requirements and decisions that construction and acceptance are judged against         | Ratified scope, promoted to canonical owners            |
-| Baseline approval            | The owner's acceptance of a baseline                                                                 | Ratification                                            |
-| Coordinator                  | The agent carrying a selected issue or epic through subtasks to merge                                | Implementation coordinator, parent                      |
-| Definition of Ready / Done   | The entry and exit criteria of an issue                                                              | Packet readiness, Change closure                        |
-| Design proposal              | The work item that explores and proposes a baseline for significant work (an RFC)                    | Design, design dossier                                  |
-| Design review                | An independent technical review of a design proposal                                                 | Design committee, committee pass                        |
-| Developer                    | The role that builds and simplifies the implementation                                               | Implementer, worker                                     |
-| Epic                         | The issues implementing one approved design increment, with an integration branch                    | Design implementation batch, design group               |
-| Epic branch                  | The integration branch of an epic                                                                    | Design implementation branch (`implementation/<slug>`)  |
-| Increment                    | The smallest coherent useful outcome delivered by one pass through the lifecycle                     | Evolution, progressive resolution                       |
-| Initiative                   | A large outcome reached through several epics or design proposals                                    | Undertaking, programme                                  |
-| Integrator                   | The role that serializes merges to shared branches and edits to shared records                       | Integration custodian, custodian                        |
-| Issue                        | One independently mergeable, verifiable outcome; the basic unit of work                              | Change; standalone Task (now type Operation)            |
-| Issue branch                 | The short-lived branch of one issue, still named `change/<id>-<slug>`                                | Change branch                                           |
-| Issue record                 | The document describing an issue's outcome, plan and closure                                         | Packet, `CHANGE.md`                                     |
-| Main checkpoint              | A coherent merge of an epic branch into `main` before the epic is Done                               | Main source checkpoint                                  |
-| Merge                        | Integrating a branch into its target                                                                 | Join                                                    |
-| Plan review                  | An independent check that a plan meets the Definition of Ready                                      | Packet readiness review                                 |
-| Prototype                    | A small executable experiment that settles an uncertain design question                              | Specimen                                                |
-| Qualification testing        | System-level verification of an integrated increment (12207)                                         | Qualification                                           |
-| Rigor level                  | The tailored depth of process for a piece of work                                                    | Investigation depth                                     |
-| Selected                     | Authorized by the owner to start                                                                     | Commissioned                                            |
-| Self-review                  | The designer's own adversarial examination of a design before independent review                    | Formal defense, self-defense                            |
-| Spike                        | A time-boxed investigation issue                                                                     | Investigation, evaluation                               |
-| Subtask                      | One bounded piece of an issue, assigned to one agent                                                 | Card, task card, mechanism card, T-ID                   |
-| Tech lead                    | The role that plans the simplest sufficient mechanism and the work breakdown                        | Planner                                                 |
-| Test lead                    | The role that runs heavy verification and acceptance                                                 | Acceptance lead                                         |
-| Verification point           | The stage at which a given piece of evidence must exist                                              | Proof boundary                                          |
-| Verification record          | A factual account of what ran, where, with which result and limits                                   | Receipt                                                 |
+| Term                        | Meaning                                                                                     | Earlier name in older records                          |
+| --------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| ADR                         | Architecture decision record: one selected trade-off with rationale and consequences        | Decision                                               |
+| Architecturally significant | Work whose requirements shape the architecture; rigor level 3                               | Material new architecture                              |
+| Baseline                    | The approved requirements and decisions that construction and acceptance are judged against | Ratified scope, promoted to canonical owners           |
+| Baseline approval           | The owner's acceptance of a baseline                                                        | Ratification                                           |
+| Coordinator                 | The agent carrying a selected issue or epic through subtasks to merge                       | Implementation coordinator, parent                     |
+| Definition of Ready / Done  | The entry and exit criteria of an issue                                                     | Packet readiness, Change closure                       |
+| Design proposal             | The work item that explores and proposes a baseline for significant work (an RFC)           | Design, design dossier                                 |
+| Design review               | An independent technical review of a design proposal                                        | Design committee, committee pass                       |
+| Developer                   | The role that builds and simplifies the implementation                                      | Implementer, worker                                    |
+| Epic                        | The issues implementing one approved design increment, with an integration branch           | Design implementation batch, design group              |
+| Epic branch                 | The integration branch of an epic                                                           | Design implementation branch (`implementation/<slug>`) |
+| Increment                   | The smallest coherent useful outcome delivered by one pass through the lifecycle            | Evolution, progressive resolution                      |
+| Initiative                  | A large outcome reached through several epics or design proposals                           | Undertaking, programme                                 |
+| Integrator                  | The role that serializes merges to shared branches and edits to shared records              | Integration custodian, custodian                       |
+| Issue                       | One independently mergeable, verifiable outcome; the basic unit of work                     | Change; standalone Task (now type Operation)           |
+| Issue branch                | The short-lived branch of one issue, still named `change/<id>-<slug>`                       | Change branch                                          |
+| Issue record                | The document describing an issue's outcome, plan and closure                                | Packet, `CHANGE.md`                                    |
+| Main checkpoint             | A coherent merge of an epic branch into `main` before the epic is Done                      | Main source checkpoint                                 |
+| Merge                       | Integrating a branch into its target                                                        | Join                                                   |
+| Plan review                 | An independent check that a plan meets the Definition of Ready                              | Packet readiness review                                |
+| Prototype                   | A small executable experiment that settles an uncertain design question                     | Specimen                                               |
+| Qualification testing       | System-level verification of an integrated increment (12207)                                | Qualification                                          |
+| Rigor level                 | The tailored depth of process for a piece of work                                           | Investigation depth                                    |
+| Selected                    | Authorized by the owner to start                                                            | Commissioned                                           |
+| Self-review                 | The designer's own adversarial examination of a design before independent review            | Formal defense, self-defense                           |
+| Spike                       | A time-boxed investigation issue                                                            | Investigation, evaluation                              |
+| Subtask                     | One bounded piece of an issue, assigned to one agent                                        | Card, task card, mechanism card, T-ID                  |
+| Tech lead                   | The role that plans the simplest sufficient mechanism and the work breakdown                | Planner                                                |
+| Test lead                   | The role that runs heavy verification and acceptance                                        | Acceptance lead                                        |
+| Verification point          | The stage at which a given piece of evidence must exist                                     | Proof boundary                                         |
+| Verification record         | A factual account of what ran, where, with which result and limits                          | Receipt                                                |

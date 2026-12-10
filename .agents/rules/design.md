@@ -44,11 +44,11 @@ Deliver significant work as a sequence of **increments**: choose the next one, d
 
 Three things are independent:
 
-| Dimension              | What it is                                                                     | What it is not                                                     |
-| ---------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| Scope of the increment | How much capability, generality and detail this increment delivers             | Permission to weaken code, failure behavior or existing guarantees |
-| Rigor level            | How much process is needed to settle its decisions and risks                   | A requirement to design the whole future subsystem first           |
-| Correctness and safety | Mandatory inside everything the increment implements                           | Polish that can wait for a later increment                         |
+| Dimension              | What it is                                                         | What it is not                                                     |
+| ---------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Scope of the increment | How much capability, generality and detail this increment delivers | Permission to weaken code, failure behavior or existing guarantees |
+| Rigor level            | How much process is needed to settle its decisions and risks       | A requirement to design the whole future subsystem first           |
+| Correctness and safety | Mandatory inside everything the increment implements               | Polish that can wait for a later increment                         |
 
 A deliberately small system can be complete and correct for the capabilities it supports. A small increment never permits low-quality code, missing required failure behavior, authorization defects, unsafe transactions, data corruption, unbounded spending or weakened existing guarantees.
 
@@ -104,11 +104,11 @@ For significant framework, platform, protocol, library, practice, product or UX 
 
 ### Design approach
 
-| Approach     | When and how                                                                                                                                                                                                                             |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Approach     | When and how                                                                                                                                                                                                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Replacement  | The internals are fundamentally misaligned, disposable or untrusted. Name the excluded subtree; work from requirements, adjacent contracts and environment instead. Do not copy its structure, algorithms or tests. Reopen excluded internals only with owner permission. |
-| Evolutionary | Proven behavior, data, compatibility or sound architecture warrants preservation. Set the target first; keep justified implementation.                                                                                                 |
-| Focused fix  | An existing contract settles a narrow defect. Routine route.                                                                                                                                                                             |
+| Evolutionary | Proven behavior, data, compatibility or sound architecture warrants preservation. Set the target first; keep justified implementation.                                                                                                                                    |
+| Focused fix  | An existing contract settles a narrow defect. Routine route.                                                                                                                                                                                                              |
 
 Choose the approach at kickoff and revise it with evidence.
 
@@ -178,24 +178,24 @@ A direct request to redesign something authorizes scoped, non-destructive resear
 
 At kickoff, name the outcome, authority, assumptions, highest-risk unknowns, evidence methods and next review, and start the substantive investigation in the same turn. At the first substantive checkpoint, create or resume the design branch and record the findings, source anchors, provisional decisions and evidence limits. Continue without asking again; stop for a consequential owner choice, an experiment only the owner can run, an access blocker, or completion. Do not approve the design yourself.
 
-| Area                    | Questions                                                                                                            | Prototypes and discriminating experiments                                                                                         |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Area                    | Questions                                                                                                            | Prototypes and discriminating experiments                                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Infrastructure          | Native vs glue, identity, topology, persistence, secrets, ownership, permission, timeout, recovery                   | Pinned artifacts, actual render and inventory, read-only discovery, isolated install, reuse and failure, cold-cluster verification |
-| Packages and libraries  | Domain boundaries, exports, dependency direction, type and runtime imports, state and effect ownership, errors       | Proposed tree, manifest and export map, consumers, dependency graph, compile and import negatives                                 |
-| Distributed and backend | Composition root, auth and transport, command and query, transactions, retries and idempotency, shutdown             | Request sequences, schema and transaction prototype, concurrent requests, crash, replay and denial                                |
-| Frontend                | User journey, information hierarchy, state authority, routing, rendering and hydration, accessibility, visual design | Prototypes, browser screenshots, keyboard, mobile and long-content trials, loading, error and race checks                         |
-| Data                    | Identity, invariants, cardinality, query workload, concurrency, retention, migration                                 | Example data, DDL, EXPLAIN, constraints, concurrent transactions, migration and rollback                                          |
-| Cross-cutting           | Compatibility, interfaces, consumer transition, independent integration slices                                       | Consumer and old-to-new maps, vertical slice, migration rehearsal, regression and negative tests                                  |
+| Packages and libraries  | Domain boundaries, exports, dependency direction, type and runtime imports, state and effect ownership, errors       | Proposed tree, manifest and export map, consumers, dependency graph, compile and import negatives                                  |
+| Distributed and backend | Composition root, auth and transport, command and query, transactions, retries and idempotency, shutdown             | Request sequences, schema and transaction prototype, concurrent requests, crash, replay and denial                                 |
+| Frontend                | User journey, information hierarchy, state authority, routing, rendering and hydration, accessibility, visual design | Prototypes, browser screenshots, keyboard, mobile and long-content trials, loading, error and race checks                          |
+| Data                    | Identity, invariants, cardinality, query workload, concurrency, retention, migration                                 | Example data, DDL, EXPLAIN, constraints, concurrent transactions, migration and rollback                                           |
+| Cross-cutting           | Compatibility, interfaces, consumer transition, independent integration slices                                       | Consumer and old-to-new maps, vertical slice, migration rehearsal, regression and negative tests                                   |
 
 Use the relevant areas, not all six. The [engineering knowledge](../knowledge/README.md) packs and task-scoped skills are lenses, not authority over product intent or permissions.
 
-| Good                                                                              | Bad                                                                                 |
-| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| A coherent frontend data and state target, audited consumers, bounded migration   | Random hook extraction, a query library and a CSS rewrite without a selected target |
-| A native mechanism that meets the actual invariant                                | Custom infrastructure glue without demonstrated need                                |
-| One decision owner builds the single terminal its consumer needs                  | Six adjacent designs converge on the union of their terminals and hosts             |
-| A named workload, experiment and remaining evidence limits                        | "Production-grade" or "optimized" without falsifiable evidence                      |
-| A bounded increment with full guarantees on what it supports                      | Waiting until every future capability and hypothetical consumer is designed         |
+| Good                                                                            | Bad                                                                                 |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| A coherent frontend data and state target, audited consumers, bounded migration | Random hook extraction, a query library and a CSS rewrite without a selected target |
+| A native mechanism that meets the actual invariant                              | Custom infrastructure glue without demonstrated need                                |
+| One decision owner builds the single terminal its consumer needs                | Six adjacent designs converge on the union of their terminals and hosts             |
+| A named workload, experiment and remaining evidence limits                      | "Production-grade" or "optimized" without falsifiable evidence                      |
+| A bounded increment with full guarantees on what it supports                    | Waiting until every future capability and hypothetical consumer is designed         |
 
 Reject an implementation plan for significant work that lacks, where the absence is Critical or High: a target requirement set, real source owners and evidence, a real alternative for each material decision, a target → gap → change → verification trace, preserved invariants, what disappears, or a feasible migration with stop conditions. The [plan review](review-policy.md#plan-review) applies this to delegated work.
 

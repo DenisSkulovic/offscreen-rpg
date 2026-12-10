@@ -14,10 +14,10 @@ Overlap is encouraged: a test author may prepare fixtures against a settled cont
 
 An epic may contain construction, integration and qualification issues; ten construction issues and one qualification issue is a valid shape, not a quota. One issue may combine purposes:
 
-| Purpose       | What it does                                                                                                              |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Construction  | Create the decided source, interfaces, modules, packages, configuration, schemas or other artifacts                       |
-| Integration   | Connect constructed components and establish coherent compilation, startup and cross-component behavior                   |
+| Purpose       | What it does                                                                                                                  |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Construction  | Create the decided source, interfaces, modules, packages, configuration, schemas or other artifacts                           |
+| Integration   | Connect constructed components and establish coherent compilation, startup and cross-component behavior                       |
 | Qualification | Build or complete the maintained tests, run the required system and acceptance scenarios, diagnose and repair bounded defects |
 
 The whole increment must still meet all its functional, safety, compatibility and verification obligations. A standalone issue that targets `main` does not leave it broken: it gets proportionate executable checks for the behavior it changes.
@@ -26,11 +26,11 @@ The whole increment must still meet all its functional, safety, compatibility an
 
 Prefer speed of design and construction over perfection, without being reckless:
 
-| Priority           | What it covers                                                                                                                                         | What to do                                                                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| **Critical**       | The normal path of each promised behavior. Refusing the wrong user. No double charge, lost or corrupted data                                           | Design, build and test now                                                                                                       |
+| Priority           | What it covers                                                                                                                                          | What to do                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Critical**       | The normal path of each promised behavior. Refusing the wrong user. No double charge, lost or corrupted data                                            | Design, build and test now                                                                                                       |
 | **High**           | Failures that will realistically happen: bad input, stale or duplicate request, retry, a dependency down, a crash and restart where the work is durable | Design, build and test before final acceptance                                                                                   |
-| **Medium and Low** | Rare edges, unlikely combinations, a second test layer for something already verified                                                                  | Do not build or test now. Note each in one line under "Known gaps and deferred checks" in the owning package README, and move on |
+| **Medium and Low** | Rare edges, unlikely combinations, a second test layer for something already verified                                                                   | Do not build or test now. Note each in one line under "Known gaps and deferred checks" in the owning package README, and move on |
 
 When time is short, run Critical first, then High. Critical and High are never dropped to save time.
 
@@ -42,13 +42,13 @@ When time is short, run Critical first, then High. Critical and High are never d
 
 Old code and old tests have no authority because they exist; required guarantees do. When you replace or remove code, decide for each thing the old code or its tests verify:
 
-| What the old code or test verifies                            | What to do                                                             |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Behavior that is no longer required                           | Remove the implementation and its tests                                |
-| A required guarantee the successor already verifies adequately | Reuse that verification and delete the duplicate tests                |
-| A required, indispensable guarantee nobody verifies yet       | Transfer the smallest meaningful test before the affected acceptance   |
-| A required guarantee the successor violates                   | Fix it through the right owner before the affected acceptance          |
-| Optional assurance, or an unrelated inherited gap             | Record it and defer with ordinary severity                             |
+| What the old code or test verifies                             | What to do                                                           |
+| -------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Behavior that is no longer required                            | Remove the implementation and its tests                              |
+| A required guarantee the successor already verifies adequately | Reuse that verification and delete the duplicate tests               |
+| A required, indispensable guarantee nobody verifies yet        | Transfer the smallest meaningful test before the affected acceptance |
+| A required guarantee the successor violates                    | Fix it through the right owner before the affected acceptance        |
+| Optional assurance, or an unrelated inherited gap              | Record it and defer with ordinary severity                           |
 
 - Matching every old test is not a precondition for deletion. Judge by guarantee, not by test count or size.
 - Whether a behavior is still required is decided by its requirement set and the owner's protected outcomes ([simplification authority](decision-rights.md#simplification-authority)), not by the existence of a test.
@@ -112,15 +112,15 @@ A known financial-integrity defect or an unsafe live operation stops the affecte
 
 ## Default evidence by kind of change
 
-| Change                                                                    | Default evidence at its verification point                                                                         | Expand only if needed                                                          |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| Documentation, rules, skills                                              | Readability and ownership review; affected links when they changed                                                 | `pnpm docs:check` when links or routes moved                                   |
+| Change                                                                    | Default evidence at its verification point                                                                                  | Expand only if needed                                                            |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Documentation, rules, skills                                              | Readability and ownership review; affected links when they changed                                                          | `pnpm docs:check` when links or routes moved                                     |
 | Construction of source whose behavior is verified later                   | Expected artifacts, decided outcome, ownership, focused diff, green structure gate; the downstream verification owner named | An early check only for a consequential prerequisite or an exposure listed above |
-| Standalone fix on `main`, or a pure function                              | Focused test and/or targeted typecheck, with a discriminating negative when behavior can fail                      | Adjacent package test if its public contract changed                           |
-| Frontend interaction                                                      | Targeted typecheck plus a manual visual and interaction check of the changed flow                                  | Browser end-to-end when a user-visible regression has a reliable harness       |
-| API or application state transition                                       | Targeted tests including rejection, duplicate or retry, and the persistence boundary                               | Focused integration suite after verifying the test database and build state    |
-| Storyteller prompt, context or retrieval                                  | Exact packet or deterministic fixture comparison; keep the baseline                                                | One carefully authorized live run only when offline evidence cannot answer     |
-| Migration, outbox, clock, billing or permission, once exposed or accepted | Deterministic invariant checks and the narrow integration path, including refusal and replay                       | A wider suite when shared state semantics really changed                       |
+| Standalone fix on `main`, or a pure function                              | Focused test and/or targeted typecheck, with a discriminating negative when behavior can fail                               | Adjacent package test if its public contract changed                             |
+| Frontend interaction                                                      | Targeted typecheck plus a manual visual and interaction check of the changed flow                                           | Browser end-to-end when a user-visible regression has a reliable harness         |
+| API or application state transition                                       | Targeted tests including rejection, duplicate or retry, and the persistence boundary                                        | Focused integration suite after verifying the test database and build state      |
+| Storyteller prompt, context or retrieval                                  | Exact packet or deterministic fixture comparison; keep the baseline                                                         | One carefully authorized live run only when offline evidence cannot answer       |
+| Migration, outbox, clock, billing or permission, once exposed or accepted | Deterministic invariant checks and the narrow integration path, including refusal and replay                                | A wider suite when shared state semantics really changed                         |
 
 **No meaningless ceremony.** No whole-monorepo build for a Markdown edit; no formatting of unrelated files. Prefer conventional unit and integration tests, native framework and SDK test utilities, ordinary CI and direct disposable-environment or CLI evidence. Before adding a custom test runner, fixture platform, synthetic protocol or acceptance engine, name the indispensable invariant simpler evidence cannot establish. Do not retest vendor internals; test our composition, authority, invariants and real SDK failure paths. Do not rerun the same failing broad suite without a concrete fix.
 
