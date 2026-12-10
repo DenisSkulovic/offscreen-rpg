@@ -52,9 +52,9 @@ Every section of the legacy `docs/product/` has one row. **Proposed destination*
 | `experience/README.md` | Who owns each reader promise | router (rewritten) | |
 | `experience/README.md` | Find your way through a life | router (rewritten) | |
 | `experience/README.md` | Evidence and limits | STATUS | |
-| `experience/design-system-and-expression.md` | (opening) | experience/play.md + design system (visual language) | |
-| `experience/design-system-and-expression.md` | The product experience we are building | experience/play.md + design system (visual language) | |
-| `experience/design-system-and-expression.md` | Visual hierarchy and ownership | experience/play.md + design system (visual language) | |
+| `experience/design-system-and-expression.md` | (opening) | experience/reading-and-choosing.md + design system (visual language) | |
+| `experience/design-system-and-expression.md` | The product experience we are building | experience/reading-and-choosing.md + design system (visual language) | |
+| `experience/design-system-and-expression.md` | Visual hierarchy and ownership | experience/reading-and-choosing.md + design system (visual language) | |
 | `experience/design-system-and-expression.md` | Product component vocabulary to design and then implement incrementally | design system | |
 | `experience/design-system-and-expression.md` | Actual design quality bar | design system | |
 | `experience/design-system-and-expression.md` | Experience acceptance | scenarios/ or design system | |
@@ -66,49 +66,49 @@ Every section of the legacy `docs/product/` has one row. **Proposed destination*
 | `experience/entry-and-onboarding.md` | Premise, stale previews, and captured openings | experience/story-creation.md | |
 | `experience/entry-and-onboarding.md` | Initiative, invention ceilings, and progressive entities | storyteller/profiles-and-settings.md | |
 | `experience/navigation-and-stories.md` | (opening) | experience/stories-home.md | |
-| `experience/navigation-and-stories.md` | Three navigation contexts | experience/stories-home.md + experience/play.md (cross-surface navigation: open) | |
+| `experience/navigation-and-stories.md` | Three navigation contexts | experience/stories-home.md + experience/reading-and-choosing.md (cross-surface navigation: open) | |
 | `experience/navigation-and-stories.md` | Surfaces and primary jobs | experience/stories-home.md | |
 | `experience/navigation-and-stories.md` | What the player does *not* see | experience/stories-home.md | |
-| `experience/play-and-decisions.md` | (opening) | experience/play.md | |
-| `experience/play-and-decisions.md` | Main view | experience/play.md | |
-| `experience/play-and-decisions.md` | Choosing | experience/play.md | |
-| `experience/play-and-decisions.md` | Choice honesty | experience/play.md | |
-| `experience/play-and-decisions.md` | Waiting | experience/play.md | |
-| `experience/play-and-decisions.md` | Denied, waiting, error, lost connection, and a stale offer | experience/play.md | |
+| `experience/play-and-decisions.md` | (opening) | experience/reading-and-choosing.md | |
+| `experience/play-and-decisions.md` | Main view | experience/reading-and-choosing.md | |
+| `experience/play-and-decisions.md` | Choosing | experience/reading-and-choosing.md | |
+| `experience/play-and-decisions.md` | Choice honesty | experience/reading-and-choosing.md | |
+| `experience/play-and-decisions.md` | Waiting | experience/reading-and-choosing.md | |
+| `experience/play-and-decisions.md` | Denied, waiting, error, lost connection, and a stale offer | experience/reading-and-choosing.md | |
 | `experience/play-and-decisions.md` | Terminal access is a second presentation, not a second authority | Needs clarification (terminal mode, not first iteration) | |
-| `experience/play-and-decisions.md` | Reader jobs and non-negotiable outcomes | experience/play.md | |
-| `experience/play-and-decisions.md` | Non-negotiables | experience/play.md | |
+| `experience/play-and-decisions.md` | Reader jobs and non-negotiable outcomes | experience/reading-and-choosing.md | |
+| `experience/play-and-decisions.md` | Non-negotiables | experience/reading-and-choosing.md | |
 | `experience/play-and-decisions.md` | Demo vs live | experience/first-contact.md (demo) + STATUS | |
 | `experience/play-and-decisions.md` | Human validation honesty | STATUS / verification | |
-| `experience/presentation.md` | (opening) | experience/play.md + design system | |
-| `experience/presentation.md` | Product promises | experience/play.md + design system | |
-| `experience/presentation.md` | Honesty gate (C3) | experience/play.md (honesty) + verification | |
+| `experience/presentation.md` | (opening) | experience/reading-and-choosing.md + design system | |
+| `experience/presentation.md` | Product promises | experience/reading-and-choosing.md + design system | |
+| `experience/presentation.md` | Honesty gate (C3) | experience/reading-and-choosing.md (honesty) + verification | |
 | `experience/return-and-journal.md` | (opening) | experience/journal-and-return.md | |
 | `experience/return-and-journal.md` | After absence | experience/journal-and-return.md (returning after a break); real-time absence → work/backlog/real-time-life (idea) | |
 | `experience/return-and-journal.md` | Reading a long life | experience/journal-and-return.md | |
-| `experience/return-and-journal.md` | Scene checkpoints, review and forks \| long-term target | experience/journal-and-return.md; rules → gameplay/continuity-and-history.md | |
+| `experience/return-and-journal.md` | Scene checkpoints, review and forks \| long-term target | experience/journal-and-return.md; rules → story/continuity-and-history.md | |
 | `experience/return-and-journal.md` | No chapters | experience/journal-and-return.md | |
 | `experience/return-and-journal.md` | Separation from staff forensics and replay product | experience/journal-and-return.md + admin/investigation.md | |
 | `experience/return-and-journal.md` | POC Journal: intentionally modest | ROADMAP | |
 | `experience/settings-and-accessibility.md` | (opening) | experience/settings.md | |
 | `experience/settings-and-accessibility.md` | Player settings (product) | experience/settings.md | |
 | `experience/settings-and-accessibility.md` | Accessibility obligations | policies/accessibility.md | |
-| `foundations/concepts.md` | (opening) | foundations/glossary.md + owning gameplay/storyteller docs | |
-| `foundations/concepts.md` | The Storyteller and Game Authority | foundations/glossary.md + owning gameplay/storyteller docs | |
-| `foundations/concepts.md` | Player and world concepts | foundations/glossary.md + owning gameplay/storyteller docs | |
+| `foundations/concepts.md` | (opening) | foundations/glossary.md + owning story and Storyteller docs | |
+| `foundations/concepts.md` | The Storyteller and Game Authority | foundations/glossary.md + owning story and Storyteller docs | |
+| `foundations/concepts.md` | Player and world concepts | foundations/glossary.md + owning story and Storyteller docs | |
 | `foundations/concepts.md` | Execution and storage concepts | system requirements (mechanism) | |
-| `foundations/concepts.md` | Worked example: one conversation, several decisions | labelled example in gameplay/choices-and-interventions.md | |
+| `foundations/concepts.md` | Worked example: one conversation, several decisions | labelled example in story/choices-and-interventions.md | |
 | `foundations/concepts.md` | What the game does not assume | foundations/vision.md (non-goals) | |
 | `foundations/vision.md` | (opening) | foundations/vision.md | |
 | `foundations/vision.md` | The product promise | foundations/vision.md (pillars) + owning gameplay docs | |
-| `foundations/vision.md` | Storytelling form and participation | foundations/vision.md + gameplay/story-and-participation.md | |
-| `foundations/vision.md` | Optional mechanical foundations | gameplay/mechanics.md + gameplay/story-configuration.md | |
-| `foundations/vision.md` | D&D as an optional rules family | gameplay/mechanics.md | |
-| `foundations/vision.md` | Scene history and alternate continuities | gameplay/continuity-and-history.md; journal UI → experience/journal-and-return.md | |
-| `foundations/vision.md` | The Storyteller | storyteller/role-and-authority.md + storyteller/creative-behavior.md; world sparsity → gameplay/worlds-and-entities.md | |
-| `foundations/vision.md` | The experience on screen | foundations/vision.md + experience/play.md, experience/story-context.md | |
-| `foundations/vision.md` | First playable target | experience/story-creation.md + gameplay/story-configuration.md; milestone sequence → ROADMAP | |
-| `foundations/vision.md` | Larger shared worlds | foundations/vision.md (co-op pillar) + gameplay/story-and-participation.md; worlds of many participants → work/backlog/large-shared-worlds (idea); dates → nowhere | |
+| `foundations/vision.md` | Storytelling form and participation | foundations/vision.md + story/participation.md | |
+| `foundations/vision.md` | Optional mechanical foundations | story/mechanics.md + story/configuration.md | |
+| `foundations/vision.md` | D&D as an optional rules family | story/mechanics.md | |
+| `foundations/vision.md` | Scene history and alternate continuities | story/continuity-and-history.md; journal UI → experience/journal-and-return.md | |
+| `foundations/vision.md` | The Storyteller | storyteller/role-and-authority.md + storyteller/creative-behavior.md; world sparsity → story/worlds-and-entities.md | |
+| `foundations/vision.md` | The experience on screen | foundations/vision.md + experience/reading-and-choosing.md, experience/story-context.md | |
+| `foundations/vision.md` | First playable target | experience/story-creation.md + story/configuration.md; milestone sequence → ROADMAP | |
+| `foundations/vision.md` | Larger shared worlds | foundations/vision.md (co-op pillar) + story/participation.md; worlds of many participants → work/backlog/large-shared-worlds (idea); dates → nowhere | |
 | `foundations/vision.md` | Project purpose | foundations/vision.md + foundations/stakeholders.md (portfolio visitor) | |
 | `foundations/vision.md` | Earned life | work/backlog/real-time-life (idea) | |
 | `foundations/vision.md` | Ordinary life and Storyteller scenes | storyteller/creative-behavior.md (ordinary stretches); activities and itineraries → work/backlog/real-time-life (idea) | |
@@ -127,23 +127,23 @@ Every section of the legacy `docs/product/` has one row. **Proposed destination*
 | `gameplay/acceptance-scenarios.md` | 6. Return and conclude | work/backlog/real-time-life (idea) | |
 | `gameplay/acceptance-scenarios.md` | What the first playable build should demonstrate | ROADMAP (increment scope) | |
 | `gameplay/acceptance-scenarios.md` | Long-life benchmark playthroughs | work/backlog/real-time-life (idea) | |
-| `gameplay/actions-and-commitments.md` | (opening) | gameplay/choices-and-interventions.md | |
-| `gameplay/actions-and-commitments.md` | Stable meanings | gameplay/choices-and-interventions.md + foundations/glossary.md | |
-| `gameplay/actions-and-commitments.md` | One generic progression flow | gameplay/choices-and-interventions.md | |
-| `gameplay/actions-and-commitments.md` | From intention to continuation | gameplay/choices-and-interventions.md | |
+| `gameplay/actions-and-commitments.md` | (opening) | story/choices-and-interventions.md | |
+| `gameplay/actions-and-commitments.md` | Stable meanings | story/choices-and-interventions.md + foundations/glossary.md | |
+| `gameplay/actions-and-commitments.md` | One generic progression flow | story/choices-and-interventions.md | |
+| `gameplay/actions-and-commitments.md` | From intention to continuation | story/choices-and-interventions.md | |
 | `gameplay/actions-and-commitments.md` | Activity history and resumption | work/backlog/real-time-life (idea) | |
 | `gameplay/actions-and-commitments.md` | Prepared local life while the Storyteller is dormant | work/backlog/real-time-life (idea) | |
 | `gameplay/actions-and-commitments.md` | Storyteller-directed pace | storyteller/creative-behavior.md (rhythm of narration and choices) | |
-| `gameplay/actions-and-commitments.md` | What the game remembers (commitment view) | gameplay/continuity-and-history.md | |
-| `gameplay/actions-and-commitments.md` | Judgment, chance and possessions | gameplay/mechanics.md + gameplay/possessions.md | |
+| `gameplay/actions-and-commitments.md` | What the game remembers (commitment view) | story/continuity-and-history.md | |
+| `gameplay/actions-and-commitments.md` | Judgment, chance and possessions | story/mechanics.md + story/mechanics.md (possessions under a rules family) | |
 | `gameplay/actions-and-commitments.md` | Keeping inference affordable | policies/charges-and-spending.md or system requirements | |
 | `gameplay/actions-and-commitments.md` | Open / deferred product policy | Needs clarification notes in owners, or work/backlog | |
-| `gameplay/continuity.md` | (opening) | gameplay/continuity-and-history.md | |
-| `gameplay/continuity.md` | Six kinds of record | gameplay/continuity-and-history.md | |
-| `gameplay/continuity.md` | What happened, what is true, what might happen | gameplay/continuity-and-history.md | |
-| `gameplay/continuity.md` | Committed history and independent forks | gameplay/continuity-and-history.md | |
-| `gameplay/knowledge-and-perspective.md` | (opening) | gameplay/knowledge-and-perspective.md | |
-| `gameplay/knowledge-and-perspective.md` | Context and cost | storyteller/memory-and-research.md + policies/charges-and-spending.md | |
+| `gameplay/continuity.md` | (opening) | story/continuity-and-history.md | |
+| `gameplay/continuity.md` | Six kinds of record | story/continuity-and-history.md | |
+| `gameplay/continuity.md` | What happened, what is true, what might happen | story/continuity-and-history.md | |
+| `gameplay/continuity.md` | Committed history and independent forks | story/continuity-and-history.md | |
+| `story/knowledge-and-perspective.md` | (opening) | story/knowledge-and-perspective.md | |
+| `story/knowledge-and-perspective.md` | Context and cost | storyteller/memory-and-research.md + policies/charges-and-spending.md | |
 | `gameplay/long-life-benchmark-playthroughs.md` | (opening) | work/backlog/real-time-life (idea) | |
 | `gameplay/long-life-benchmark-playthroughs.md` | Vvardenfell benchmark: a life that takes time | work/backlog/real-time-life (idea) | |
 | `gameplay/long-life-benchmark-playthroughs.md` | Space benchmark | work/backlog/real-time-life (idea) | |
@@ -151,29 +151,29 @@ Every section of the legacy `docs/product/` has one row. **Proposed destination*
 | `gameplay/long-life-benchmark-playthroughs.md` | Routine-to-scene benchmark | work/backlog/real-time-life (idea) | |
 | `gameplay/long-life-benchmark-playthroughs.md` | Chained journey with selected narration | work/backlog/real-time-life (idea) | |
 | `gameplay/long-life-benchmark-playthroughs.md` | Benchmark questions | work/backlog/real-time-life (idea) | |
-| `gameplay/possessions-and-exchanges.md` | (opening) | gameplay/possessions.md | |
-| `gameplay/possessions-and-exchanges.md` | Ownership and quantity | gameplay/possessions.md | |
-| `gameplay/possessions-and-exchanges.md` | A worked exchange | gameplay/possessions.md | |
-| `gameplay/possessions-and-exchanges.md` | Limits and related concepts | gameplay/possessions.md | |
-| `gameplay/rules.md` | (opening) | gameplay/mechanics.md | |
-| `gameplay/rules.md` | Foundation | gameplay/mechanics.md | |
-| `gameplay/rules.md` | Campaign configuration | gameplay/story-configuration.md | |
+| `gameplay/possessions-and-exchanges.md` | (opening) | story/mechanics.md (possessions under a rules family) | |
+| `gameplay/possessions-and-exchanges.md` | Ownership and quantity | story/mechanics.md (possessions under a rules family) | |
+| `gameplay/possessions-and-exchanges.md` | A worked exchange | story/mechanics.md (possessions under a rules family) | |
+| `gameplay/possessions-and-exchanges.md` | Limits and related concepts | story/mechanics.md (possessions under a rules family) | |
+| `gameplay/rules.md` | (opening) | story/mechanics.md | |
+| `gameplay/rules.md` | Foundation | story/mechanics.md | |
+| `gameplay/rules.md` | Campaign configuration | story/configuration.md | |
 | `gameplay/rules.md` | Authority split | storyteller/role-and-authority.md | |
-| `gameplay/rules.md` | Rule libraries and adapters | gameplay/mechanics.md; adapters → component requirements | |
-| `gameplay/rules.md` | World-independent foundation | gameplay/mechanics.md | |
-| `gameplay/rules.md` | Selected D&D subset | gameplay/mechanics.md | |
-| `gameplay/rules.md` | Visible rolls and activity history | gameplay/mechanics.md | |
-| `gameplay/rules.md` | Choice breadth | gameplay/mechanics.md | |
+| `gameplay/rules.md` | Rule libraries and adapters | story/mechanics.md; adapters → component requirements | |
+| `gameplay/rules.md` | World-independent foundation | story/mechanics.md | |
+| `gameplay/rules.md` | Selected D&D subset | story/mechanics.md | |
+| `gameplay/rules.md` | Visible rolls and activity history | story/mechanics.md | |
+| `gameplay/rules.md` | Choice breadth | story/mechanics.md | |
 | `gameplay/rules.md` | Current support and limits | STATUS | |
 | `gameplay/rules.md` | Executable library shape | system/component requirements | |
-| `gameplay/rules.md` | Resumption, hidden rolls and private fact transitions | gameplay/mechanics.md | |
-| `gameplay/space-and-movement.md` | (opening) | gameplay/space-and-movement.md | |
-| `gameplay/space-and-movement.md` | Places, scenes and cinematic presentation | gameplay/space-and-movement.md | |
-| `gameplay/space-and-movement.md` | Space, movement and maps | gameplay/space-and-movement.md | |
+| `gameplay/rules.md` | Resumption, hidden rolls and private fact transitions | story/mechanics.md | |
+| `story/worlds-and-entities.md (places)` | (opening) | story/worlds-and-entities.md (places) | |
+| `story/worlds-and-entities.md (places)` | Places, scenes and cinematic presentation | story/worlds-and-entities.md (places) | |
+| `story/worlds-and-entities.md (places)` | Space, movement and maps | story/worlds-and-entities.md (places) | |
 | `gameplay/time-and-autonomy.md` | (opening) | work/backlog/real-time-life (idea) | |
 | `gameplay/time-and-autonomy.md` | Pace | storyteller/creative-behavior.md (narrative pace); real-time pace → work/backlog/real-time-life (idea) | |
 | `gameplay/time-and-autonomy.md` | Clock, consequences and narration | work/backlog/real-time-life (idea) | |
-| `gameplay/time-and-autonomy.md` | Calendars, seasons and story deadlines | gameplay/mechanics.md (fictional durations where rules apply); real-time deadlines → work/backlog/real-time-life (idea) | |
+| `gameplay/time-and-autonomy.md` | Calendars, seasons and story deadlines | story/mechanics.md (fictional durations where rules apply); real-time deadlines → work/backlog/real-time-life (idea) | |
 | `gameplay/time-and-autonomy.md` | Travel duration and progress | work/backlog/real-time-life (idea) | |
 | `gameplay/time-and-autonomy.md` | Response windows and absence | work/backlog/real-time-life (idea) | |
 | `gameplay/time-and-autonomy.md` | Routine execution and event escalation | work/backlog/real-time-life (idea) | |
@@ -182,12 +182,12 @@ Every section of the legacy `docs/product/` has one row. **Proposed destination*
 | `gameplay/time-and-autonomy.md` | Notifications and reliability | work/backlog/real-time-life (idea) | |
 | `gameplay/time-and-autonomy.md` | First playable scope | ROADMAP | |
 | `gameplay/time-and-autonomy.md` | Mechanical activities | work/backlog/real-time-life (idea) | |
-| `gameplay/worlds-and-characters.md` | (opening) | gameplay/worlds-and-entities.md | |
-| `gameplay/worlds-and-characters.md` | Flexible settings and protagonists | gameplay/story-and-participation.md + gameplay/worlds-and-entities.md | |
-| `gameplay/worlds-and-characters.md` | Sparse world, three layers | gameplay/worlds-and-entities.md | |
-| `gameplay/worlds-and-characters.md` | People, objects and capabilities | gameplay/worlds-and-entities.md | |
-| `gameplay/worlds-and-characters.md` | Starts and pinned copies | gameplay/story-configuration.md | |
-| `gameplay/worlds-and-characters.md` | Shared play (product target, unsettled mechanics) | gameplay/story-and-participation.md | |
+| `gameplay/worlds-and-characters.md` | (opening) | story/worlds-and-entities.md | |
+| `gameplay/worlds-and-characters.md` | Flexible settings and protagonists | story/participation.md + story/worlds-and-entities.md | |
+| `gameplay/worlds-and-characters.md` | Sparse world, three layers | story/worlds-and-entities.md | |
+| `gameplay/worlds-and-characters.md` | People, objects and capabilities | story/worlds-and-entities.md | |
+| `gameplay/worlds-and-characters.md` | Starts and pinned copies | story/configuration.md | |
+| `gameplay/worlds-and-characters.md` | Shared play (product target, unsettled mechanics) | story/participation.md | |
 | `storyteller/README.md` | (opening) | router (rewritten) | |
 | `storyteller/README.md` | How the Storyteller works | router (rewritten) | |
 | `storyteller/README.md` | Find the governing knowledge | router (rewritten) | |
@@ -224,5 +224,5 @@ Every section of the legacy `docs/product/` has one row. **Proposed destination*
 | `storyteller/profiles-and-settings.md` | Canon invention policy | storyteller/profiles-and-settings.md | |
 | `storyteller/profiles-and-settings.md` | Tags and custom content | storyteller/profiles-and-settings.md | |
 | `storyteller/profiles-and-settings.md` | Changes during play | storyteller/profiles-and-settings.md | |
-| `storyteller/profiles-and-settings.md` | Free and locked campaigns | gameplay/story-configuration.md | |
+| `storyteller/profiles-and-settings.md` | Free and locked campaigns | story/configuration.md | |
 | `storyteller/profiles-and-settings.md` | Current implementation boundary | STATUS | |

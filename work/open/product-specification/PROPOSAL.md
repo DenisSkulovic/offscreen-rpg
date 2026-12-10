@@ -6,22 +6,23 @@
 
 - The draft specification is written under [`product/`](product/), mirroring the final `docs/product/` layout. `docs/product/` stays authoritative until cutover.
 - Every legacy section has a row in the [harvest ledger](HARVEST.md) naming where its content goes. Accepted intent moves to its owning document with its meaning unchanged. Increment scope goes to ROADMAP, standing to STATUS, mechanism to system or component requirements, visual language to the design system, and open items become `Needs clarification` notes in their owning document. Only history and standing narration are dropped; Git keeps them.
-- Documents are written one at a time in derivation order (vision, stakeholders, glossary, gameplay, Storyteller, experience, policies, admin, scenarios). Before each one, every legacy section that feeds it is read in full. Nothing becomes requirement text without the owner's acceptance.
+- Documents are written one at a time in derivation order (vision, stakeholders, glossary, story, Storyteller, experience, policies, admin, scenarios). Before each one, every legacy section that feeds it is read in full. Nothing becomes requirement text without the owner's acceptance.
 - **Cutover** is one change: the draft replaces `docs/product/`, inbound links are repointed, and the legacy files are deleted. It is allowed only when every ledger row is done and the draft passes the product documentation audit.
 
 ## Owner decisions
 
 | Decision | Effect on the specification |
 | --- | --- |
-| Co-op is the shape from the start: the first iteration is a co-op game with at most one participant, not a solo game. Multi-participant play stays distant vision. | A vision pillar and an invariant in `gameplay/story-and-participation.md`; every gameplay document states its rules for participants |
-| Authors of prepared experiences are the project team, not a product user class. | Prepared experiences are owned by `gameplay/story-configuration.md`; no authoring surface |
-| The Library and workbench are the Storyteller's workspace. Players do not see their contents by default; optional player visibility is open. Developers and operators see everything. Players see what the Storyteller is doing (reading, writing), never a bare spinner. | `storyteller/library-and-workbench.md`; visibility as Needs clarification; activity indication in `experience/play.md`; inspection in `admin/investigation.md` |
+| Co-op is the shape from the start: the first iteration is a co-op game with at most one participant, not a solo game. Multi-participant play stays distant vision. | A vision pillar and an invariant in `story/participation.md`; every story document states its rules for participants |
+| Authors of prepared experiences are the project team, not a product user class. | Prepared experiences are owned by `story/configuration.md`; no authoring surface |
+| The Library and workbench are the Storyteller's workspace. Players do not see their contents by default; optional player visibility is open. Developers and operators see everything. Players see what the Storyteller is doing (reading, writing), never a bare spinner. | `storyteller/library-and-workbench.md`; visibility as Needs clarification; activity indication in `experience/reading-and-choosing.md`; inspection in `admin/investigation.md` |
 | A terminal mode is a possible future, not part of the first iteration. The client is Next.js and React. | Needs clarification note; no terminal surface |
 | Player-side purchases and allowances are open and not a priority. | Needs clarification note in `policies/charges-and-spending.md` |
-| The product is story co-creation with a writer: the Storyteller writes, participants steer through offered interventions, as a character, a group or a hand above the story. | The first vision pillar; `gameplay/story-and-participation.md` |
-| The current aim is limited: the Storyteller writes in its workspace and Library, participants read the passages it provides and choose among the options it offers. D&D-style mechanics will be supported later. Co-op stays, with or without mechanics. | D&D stays in `gameplay/mechanics.md`, marked `(not built)` |
+| The product is story co-creation with a writer: the Storyteller writes, participants steer through offered interventions, as a character, a group or a hand above the story. | The first vision pillar; `story/participation.md` |
+| The current aim is limited: the Storyteller writes in its workspace and Library, participants read the passages it provides and choose among the options it offers. D&D-style mechanics will be supported later. Co-op stays, with or without mechanics. | D&D stays in `story/mechanics.md`, marked `(not built)` |
+| It is not a game and not an RPG: no gameplay. It is co-creating any story with a writer, as the hand of god. Time belongs to the writer as a narrative instrument; the story does not progress while participants are away. | Vision rewritten; the rule's game design type becomes the story specification under `story/`; possessions and space fold into mechanics and worlds |
 | Real-time life is not part of the product: earned progression, real elapsed time for actions, absence and response windows, unattended routines, notifications, and the long-life benchmarks. It is kept as an idea for later inspiration, not deleted. Worlds of many participants are likewise kept as an idea. | Their content moves to backlog ideas `work/backlog/real-time-life/` and `work/backlog/large-shared-worlds/`; no spec documents for time, absence or notifications |
-| `story-configuration.md` is its own document (decided by the agent on standards). | It owns how the independent choices combine, prepared vs custom stories, and what a campaign may lock; each system owns the meaning of its own option |
+| `story/configuration.md` is its own document (decided by the agent on standards). | It owns how the independent choices combine, prepared vs custom stories, and what a campaign may lock; each system owns the meaning of its own option |
 
 ## Target tree
 
@@ -33,16 +34,14 @@ foundations/
   stakeholders.md                 participants, operators, portfolio visitors, affected parties; goals, constraints, journeys
   glossary.md                     one definition per product term
 
-gameplay/
-  story-and-participation.md      the story as the continuing unit; participants (at most one at first); viewpoint, focus, acting through actors
-  worlds-and-entities.md          settings, sparse identity, when a person, place or object becomes continuity-relevant
-  choices-and-interventions.md    how participants intervene: offered options, choosing, how a choice becomes a committed continuation
-  mechanics.md                    optional rule families (D&D first) and their authority over prose, checks and chance, fictional durations
-  possessions.md                  ownership, quantity, exchanges, earned value
-  space-and-movement.md           places, travel, maps where a world has them
-  knowledge-and-perspective.md    who knows what; a viewpoint never transfers knowledge or authority
-  continuity-and-history.md       what is recorded, consequences, committed history and chronology, scene checkpoints and forks
-  story-configuration.md          prepared experience or custom story; independent choices; what a campaign locks
+story/
+  participation.md                the story as the continuing unit; participants (at most one at first); steering through a character, a group or as the hand of god
+  choices-and-interventions.md    the options a participant is offered, choosing, how a choice becomes the published continuation
+  worlds-and-entities.md          settings, sparse identity, when a person, place or object becomes part of the story's record
+  knowledge-and-perspective.md    who knows what; a viewpoint never transfers knowledge or decisions
+  continuity-and-history.md       what is recorded, consequences, published history, revisiting the past
+  mechanics.md                    optional rules families (D&D first, not built): their authority over prose, checks, chance, abilities, possessions
+  configuration.md                prepared experience or custom story; independent choices; what a story locks
 
 storyteller/
   role-and-authority.md           proposes, never commits; limits on mechanics, time, spend and canon
@@ -55,7 +54,7 @@ experience/
   first-contact.md                landing, sign-in, the public demo, the first story
   stories-home.md                 a participant's stories, drafts, resuming
   story-creation.md               Play a prepared experience, Customize, or write a Story Prompt
-  play.md                         current passage, choosing, waiting and Storyteller activity, denied, error, stale offer, lost connection
+  reading-and-choosing.md         current passage, choosing, Storyteller activity while it works, denied, error, stale offer, lost connection
   story-context.md                people, places, possessions and threads shown when useful and permitted
   journal-and-return.md           returning after a break, reading a long history, checkpoints, starting a fork
   settings.md                     participant settings
