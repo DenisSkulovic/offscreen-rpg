@@ -1,6 +1,6 @@
 # Change: simplify Story Play existing-story command admission (SP-CMD-01)
 
-**State:** Done (2026-12-10). Independent built-result review of `abac59922` (baseline `9532c7434`): REVISE, proof correction only (H01: the native conflicting-command witness assumed a lock order); no production-code findings. Corrected candidate `abe27d1c6a22d6407488c2272e6ccc153db6c897` on `main` `67a1ae6d5`: focused confirmation **ACCEPT**, H01 closed, no Critical or High ([REVIEW.md](REVIEW.md)). Squash-joined to `main` at `SQUASH_SHA` ([archive ledger](../../README.md)).
+**State:** Done (2026-12-10). Independent built-result review of `abac59922` (baseline `9532c7434`): REVISE, proof correction only (H01: the native conflicting-command witness assumed a lock order); no production-code findings. Corrected candidate `abe27d1c6a22d6407488c2272e6ccc153db6c897` on `main` `67a1ae6d5`: focused confirmation **ACCEPT**, H01 closed, no Critical or High ([REVIEW.md](REVIEW.md)). Squash-joined to `main` at `521ef6f27` ([archive ledger](../../README.md)).
 **Kind:** `implementation` (simplification; requirements unchanged).
 **Approval and owner:** owner-authorized assignment given by the owner in the Claude Code session, 2026-12-10, from a brief prepared with the ChatGPT coordinator (which reviewed, not commissioned); compact direct route, one Sonnet implementation agent. Join directed by the owner with the accepted confirmation.
 **Planner admission:** compact direct work; this file alone carries impact and reconciliation.
