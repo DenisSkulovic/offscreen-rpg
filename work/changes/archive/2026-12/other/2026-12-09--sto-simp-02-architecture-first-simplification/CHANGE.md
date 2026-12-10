@@ -1,9 +1,9 @@
 # STO-SIMP-02 | Architecture-first Storyteller simplification
 
-**State:** Corrected after the independent review of `1b1637817` (REVISE, A5 only; A1–A4 accepted); awaiting focused confirmation. Not joined.
+**State: Done at source scope (2026-12-10).** Review of `1b1637817` REVISE (A5 only; A1–A4 accepted); focused confirmation ACCEPT of `4af6ecc12` ([review](REVIEW.md)); squash-joined to `main` at `PENDING-SHA`. Not operationally qualified or deployed.
 **Kind:** implementation, compact direct route, plus a bounded evidence specimen (Part B).
 **Approval and owner:** ChatGPT direction of 2026-12-09 ("Storyteller | Architecture-first simplification"). The owner reopened Storyteller's architectural necessity assessment: the earlier renewal improved correctness and completeness but did not challenge retained machinery enough. The completed Changes and their guarantees stay; machinery that the requirements do not need goes.
-**Integration:** `main`, standalone squash, from `2516cd02c`, merged with `main` `d45111547`, `5719cd85b` and `dfad7142a` (no Storyteller, database or migration files changed by any merge). Branch `change/sto-simp-02-architecture`, worktree `../offscreen-rpg-sto-simp-02`.
+**Integration:** `main`, standalone squash, from `2516cd02c`, merged with `main` `d45111547`, `5719cd85b` and `dfad7142a` (no Storyteller, database or migration files changed by any merge). Branch `change/sto-simp-02-architecture`; worktree retired at the join.
 
 ## Outcome (Part A)
 
@@ -34,7 +34,7 @@
 | Specimen only: selectable as `UNION ALL` of built-ins and owned    | 16 ms (does not use the index)                           | 13–18 ms                                            |
 
 - **Conclusion from the evidence:** the index helps only `listProfiles`, which has no production caller. It makes the production-connected `listSelectableProfiles` (API catalogue, Story Play) about 6 times slower at this scale, because the planner expects matching rows early in `(created_at, id)` order and they are not there. No production latency is qualified by this experiment.
-- **Decision (review of `1b1637817`, H01):** the index is not added. It significantly improves the unconnected general catalogue but causes an approximately sixfold regression in the connected selectable catalogue on the tested sparse-eligibility workload. Reconsider it together with a selective eligibility-first selectable query when `listProfiles` receives its production consumer. No query rewrite is commissioned here. The specimen and its results above stay as evidence.
+- **Decision (review of `1b1637817`, H01):** the index is not added. It significantly improves the unconnected general catalogue but causes an approximately sixfold regression in the connected selectable catalogue on the tested sparse-eligibility workload. Reconsider it together with a selective eligibility-first selectable query when `listProfiles` receives its production consumer. No query rewrite is commissioned here. The specimen and its results above stay as evidence. Reproducing them needs the experimental index, which is intentionally absent from the integrated schema: the specimen expects `storyteller_profile_created_at_id_idx` to exist after migration and drops it inside a rolled-back transaction, so a rerun must first create that index on the disposable database (the `CREATE INDEX` statement above).
 
 ## Part B
 
