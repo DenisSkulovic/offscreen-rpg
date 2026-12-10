@@ -36,7 +36,9 @@ export type DefinitionValidation =
   | { ok: true; definition: ExecutionDefinition }
   | { ok: false; code: DefinitionRefusal; detail: string };
 
-export const TOOL_NAME_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
+const TOOL_NAME_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
+/** Names that would collide with object machinery wherever a tool name becomes a key. */
+const UNSAFE_NAMES: ReadonlySet<string> = new Set(['constructor', 'prototype']);
 const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$/;
 const DIGEST_PATTERN = /^[0-9a-f]{64}$/;
 
@@ -72,6 +74,11 @@ function record(
   return value as Record<string, unknown>;
 }
 
+function toolName(value: unknown, where: string): string {
+  const name = text(value, TOOL_NAME_PATTERN, where);
+  return UNSAFE_NAMES.has(name) ? fail('malformed', where) : name;
+}
+
 function text(value: unknown, pattern: RegExp, where: string): string {
   return typeof value === 'string' && pattern.test(value)
     ? value
@@ -97,7 +104,7 @@ function descriptor(value: unknown, i: number): ToolDescriptor {
     return fail('malformed', `tools[${i}].kind`);
   }
   return {
-    name: text(t.name, TOOL_NAME_PATTERN, `tools[${i}].name`),
+    name: toolName(t.name, `tools[${i}].name`),
     version: text(t.version, VERSION_PATTERN, `tools[${i}].version`),
     kind: t.kind,
     digest: text(t.digest, DIGEST_PATTERN, `tools[${i}].digest`),
@@ -113,9 +120,8 @@ function terminalOf(
   if (value === 'text' || value === 'object') {
     return value;
   }
-  const name = text(
+  const name = toolName(
     record(value, ['tool'], 'terminal').tool,
-    TOOL_NAME_PATTERN,
     'terminal.tool',
   );
   if (tools.find((t) => t.name === name)?.kind !== 'write') {

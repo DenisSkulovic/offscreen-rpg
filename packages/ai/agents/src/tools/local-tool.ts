@@ -72,11 +72,6 @@ export interface LocalToolBinding {
   /** Native schema-only definition (no `execute`); the only part that may reach the model. */
   readonly definition: Tool;
   invoke(input: unknown, context: InvocationContext): Promise<InvocationResult>;
-  /** Same as `invoke` for raw JSON text: also refuses duplicate and prototype keys. */
-  invokeText(
-    text: string,
-    context: InvocationContext,
-  ): Promise<InvocationResult>;
 }
 
 const DEFAULT_MAX_INPUT_BYTES = 1024;
@@ -108,85 +103,6 @@ function hasUnsafeKey(value: unknown, depth = 0): boolean {
     );
   }
   return false;
-}
-
-/** Throws on a duplicate object key anywhere in valid JSON text (JSON.parse silently keeps the last). */
-function assertNoDuplicateKeys(text: string): void {
-  let index = 0;
-  const skip = (): void => {
-    while (index < text.length && ' \t\r\n'.includes(text[index] as string)) {
-      index += 1;
-    }
-  };
-  const readString = (): string => {
-    const start = index;
-    index += 1;
-    while (index < text.length && text[index] !== '"') {
-      index += text[index] === '\\' ? 2 : 1;
-    }
-    index += 1;
-    return JSON.parse(text.slice(start, index)) as string;
-  };
-  const readValue = (): void => {
-    skip();
-    const ch = text[index];
-    if (ch === '{') {
-      index += 1;
-      const seen = new Set<string>();
-      skip();
-      if (text[index] === '}') {
-        index += 1;
-        return;
-      }
-      for (;;) {
-        skip();
-        const key = readString();
-        if (seen.has(key)) {
-          throw new Error('duplicate-key');
-        }
-        seen.add(key);
-        skip();
-        index += 1; // ':'
-        readValue();
-        skip();
-        if (text[index] === ',') {
-          index += 1;
-          continue;
-        }
-        index += 1; // '}'
-        return;
-      }
-    }
-    if (ch === '[') {
-      index += 1;
-      skip();
-      if (text[index] === ']') {
-        index += 1;
-        return;
-      }
-      for (;;) {
-        readValue();
-        skip();
-        if (text[index] === ',') {
-          index += 1;
-          continue;
-        }
-        index += 1; // ']'
-        return;
-      }
-    }
-    if (ch === '"') {
-      readString();
-      return;
-    }
-    while (
-      index < text.length &&
-      !',]} \t\r\n'.includes(text[index] as string)
-    ) {
-      index += 1;
-    }
-  };
-  readValue();
 }
 
 function isStrictObject(schema: z.ZodType): boolean {
@@ -231,29 +147,6 @@ export function prevalidateRaw(
     return recoverable('input-too-large');
   }
   return undefined;
-}
-
-/** Text bound (2x the input bound), duplicate-key refusal and JSON parse. */
-export function parseJsonText(
-  text: string,
-  maxInputBytes: number,
-): { value: unknown } | { refusal: InvocationResult } {
-  if (encoder.encode(text).length > maxInputBytes * 2) {
-    return { refusal: recoverable('input-too-large') };
-  }
-  try {
-    assertNoDuplicateKeys(text);
-    return { value: JSON.parse(text) as unknown };
-  } catch (error) {
-    return {
-      refusal: recoverable(
-        'invalid-input',
-        error instanceof Error && error.message === 'duplicate-key'
-          ? 'duplicate-key'
-          : 'not-json',
-      ),
-    };
-  }
 }
 
 export interface SettleInput {
@@ -427,46 +320,10 @@ export function bindLocalTool<Input, Output extends JSONValue>(
     });
   }
 
-  async function invokeText(
-    text: string,
-    context: InvocationContext,
-  ): Promise<InvocationResult> {
-    const parsed = parseJsonText(text, maxInputBytes);
-    return 'refusal' in parsed ? parsed.refusal : invoke(parsed.value, context);
-  }
-
   return Object.freeze({
     name: descriptor.name,
     kind: descriptor.kind,
     definition,
     invoke,
-    invokeText,
-  });
-}
-
-/** Own-key lookup over a frozen finite set of bindings; rejects duplicates and unsafe names at build. */
-export function createLocalToolInvoker(bindings: readonly LocalToolBinding[]) {
-  const byName = new Map<string, LocalToolBinding>();
-  for (const binding of bindings) {
-    if (byName.has(binding.name)) {
-      throw new Error(`duplicate local tool: ${binding.name}`);
-    }
-    byName.set(binding.name, binding);
-  }
-  return Object.freeze({
-    definitions: Object.freeze(
-      Object.fromEntries(bindings.map((b) => [b.name, b.definition])),
-    ),
-    async invoke(
-      name: string,
-      input: unknown,
-      context: InvocationContext,
-    ): Promise<InvocationResult> {
-      const binding = byName.get(name);
-      if (binding === undefined) {
-        return recoverable('unknown-tool');
-      }
-      return binding.invoke(input, context);
-    },
   });
 }
