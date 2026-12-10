@@ -1,5 +1,7 @@
 # @offscreen/stories-web
 
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 Browser screens for a participant's stories: the stories home, the story list, new-story creation and launch progress. Routes in `apps/web` mount them.
 
 ## Entry points

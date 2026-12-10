@@ -1,5 +1,7 @@
 # Gateway platform
 
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 The cluster edge: Traefik Proxy implementing the Gateway API, and the one Gateway `lab-edge` that the [workload chart](../../workloads/README.md)'s HTTPRoute attaches to ([deployment view](../../../docs/architecture/deployment.md#release)). It stays cluster-internal: the Traefik Service is `ClusterIP`, and the host reaches it only through a loopback port-forward.
 
 | Path | Holds |

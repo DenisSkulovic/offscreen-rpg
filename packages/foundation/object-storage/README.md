@@ -1,5 +1,7 @@
 # @offscreen/object-storage
 
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 Foundation workspace for **physical byte transport** only: opaque relative object keys, bounded reads, and write-once puts against a private S3-compatible bucket through a caller-owned AWS SDK client. A trusted-directory filesystem adapter exists for tests only.
 
 ## Ownership and non-responsibilities

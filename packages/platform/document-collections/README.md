@@ -69,7 +69,7 @@ A generic, transport-independent store of versioned document collections: stable
 - **Incomplete retrieval is explicit.** A search or grep that cannot examine its whole requested scope within its bounds says `incomplete`, never presenting partial coverage as complete. Whatever it does return is authorized, carries correct provenance and follows the deterministic order and continuation the operation promises. Returning the results found so far is permitted, not guaranteed (an indexed search that times out returns none). A page size or match limit the caller requested is ordinary pagination, not incompleteness.
 - **Adoption is frozen.** A committed adoption survives every later ordinary source action and is never upgraded to a later edition. Retirement or revocation either precedes the admission check or follows the consumer's commit.
 - **Durability and uncertain commit.** A write is reported only after it commits, and a committed edition survives process and database restarts. A caller that cannot tell whether a commit happened repeats the same operation id with the same input and receives either the committed outcome or a first execution, never a second edition. An uncertain managed commit resolves through the consumer's receipt and the matching collection operation, read on the primary.
-- **Aggregate resource safety.** Concurrent operations share bounded process resources: decoding takes [Text Versioning admission](../../foundation/text-versioning/CONTRACT.md#admission) and is refused, not over-committed, when busy. Cross-request on-demand memory is not yet capped ([known limitations](#known-limitations-and-deferred-proof)).
+- **Aggregate resource safety.** Concurrent operations share bounded process resources: decoding takes [Text Versioning admission](../../foundation/text-versioning/CONTRACT.md#required-behavior) and is refused, not over-committed, when busy. Cross-request on-demand memory is not yet capped ([known limitations](#known-limitations-and-deferred-proof)).
 - **Database recovery.** A restore or logical replica reconstructs every collection's state and content exactly as of its selected recovery point, with valid content chains; this is not a promise of zero data loss. The backup/restore and recovery gates are owned by [durability and recovery](../../../docs/system/durability-and-recovery.md).
 - **No outside effects in a write.** No network or object-storage call happens inside a write transaction.
 
@@ -89,7 +89,7 @@ A generic, transport-independent store of versioned document collections: stable
 | Query, pattern and overlay mask | query and pattern ≤ 1,000 characters; ≤ 5,000 masked documents (set at construction, not yet backed by evidence) |
 | Eager adoption indexing | an edition with ≤ 64 MiB and ≤ 500 bodies of unindexed text; otherwise `on-demand` |
 
-Chain depth, reconstruction size and decode admission are owned by [Text Versioning](../../foundation/text-versioning/CONTRACT.md#admission).
+Chain depth, reconstruction size and decode admission are owned by [Text Versioning](../../foundation/text-versioning/CONTRACT.md#bounds).
 
 **Objectives: none accepted.** No latency or capacity objective is selected. Candidate figures (p95 under 500 ms for a 5,000-document search; ranked p95 ≤ 300 ms and grep p95 ≤ 1 s) are not binding. **Needs clarification:** the latency, capacity and lock-hold objectives are for the owner to select.
 
@@ -140,7 +140,7 @@ Chain depth, reconstruction size and decode admission are owned by [Text Version
 ## Known limitations and deferred proof
 
 - **Not measured.** Codec load, peak memory and event-loop delay; on-demand latency at its bound; adoption lock hold; dump and restore and logical replication; and calibration against a real agent workload.
-- **Decode admission.** Every codec call that decompresses takes one of the codec's process-wide permits ([codec contract](../../foundation/text-versioning/CONTRACT.md#admission)). A chain rebuild calls the codec once per step, so one read can queue several times and be refused partway. `CodecBusyError` then leaves the operation unconverted and rolls back its transaction; callers treat it as transient.
+- **Decode admission.** Every codec call that decompresses takes one of the codec's process-wide permits ([codec contract](../../foundation/text-versioning/CONTRACT.md#required-behavior)). A chain rebuild calls the codec once per step, so one read can queue several times and be refused partway. `CodecBusyError` then leaves the operation unconverted and rolls back its transaction; callers treat it as transient.
 - **Snapshot proof granularity.** The native snapshot-consistency case holds the reader open before its first page, not between pages. The page fetcher is internal.
 - **Eager adoption stall.** Eager adoption indexes up to 64 MiB / 500 bodies while holding the source root `FOR UPDATE`. Decoding cost scales with chain depth, not only with bytes. The lock hold time is not measured; the eager threshold may need a decode-cost estimate.
 - **Adoption isolation.** `requireAdoptableEdition` refuses any isolation other than READ COMMITTED. Its "not yet indexed" read must see prunes committed before the root lock.

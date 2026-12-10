@@ -1,5 +1,7 @@
 # @offscreen/web-http
 
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 Shared native Fetch transport for web features. It is a lower-level dependency, not a feature package.
 
 ## Browser

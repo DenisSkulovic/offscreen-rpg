@@ -1,5 +1,7 @@
 # @offscreen/authn-web
 
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 Browser sign-in and account screens, and the session owner scope that fences private browser state to one session.
 
 ## Entry points

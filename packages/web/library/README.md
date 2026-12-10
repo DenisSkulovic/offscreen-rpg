@@ -1,5 +1,7 @@
 # @offscreen/library-web
 
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 The story archive screen: a story's Library documents as of a chosen publication, with their version history.
 
 ## Entry points

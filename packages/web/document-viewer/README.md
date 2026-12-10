@@ -1,5 +1,7 @@
 # @offscreen/document-viewer
 
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 Read-only rendering of one Markdown document, whole or as a range, with sanitized links.
 
 ## Entry points

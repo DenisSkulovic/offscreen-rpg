@@ -1,5 +1,7 @@
 # Host preparation
 
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 Run from a fresh clone, before requiring Node or pnpm:
 
 ```bash

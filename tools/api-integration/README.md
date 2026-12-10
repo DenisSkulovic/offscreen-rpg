@@ -1,5 +1,7 @@
 # API integration: disposable full-stack verification
 
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 `@offscreen/api-integration` runs tests across real application/database/API/web/worker boundaries. It is a **verification harness**, not a feature owner or the default way to explore the architecture. Use the [acceptance scenarios](../../docs/product/README.md) for scenarios.
 
 **Start small:** [test-source map](test/README.md) routes one scenario to one test and explains real Nest/DB/worker side effects. For a pure React component, use web-local Vitest; do not read or run this integration harness.

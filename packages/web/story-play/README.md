@@ -1,5 +1,7 @@
 # @offscreen/story-play-web
 
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 Browser screens for reading and continuing a story: the current passage and its options, the journal and a single past passage. Routes in `apps/web` mount them.
 
 ## Entry points

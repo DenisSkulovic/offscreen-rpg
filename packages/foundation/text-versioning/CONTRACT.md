@@ -1,62 +1,68 @@
-# Text Versioning contract
+# Text Versioning requirements
 
-A pure, storage-free codec for versioned UTF-8 text. It encodes a text as a self-describing
-frame, optionally as a zstd delta against a base text, and decodes a chain of frames back to
-the text, verifying a SHA-256 digest. It performs no I/O: callers persist frames, track chain
-metadata and decide when to use a delta.
+Component requirements of `@offscreen/text-versioning`. **Owns:** the frame format of versioned text, exact digest-verified reconstruction, the delta-chain admissibility predicates and the per-process bound on codec work. **Does not own:** storing frames or chain metadata, or deciding which version is a delta's base (the consumers below). Usage and development notes are in the [README](README.md).
 
-## Frames
+## Purpose
 
-`Frame = { encoding: 'raw' | 'zstd' | 'zstd-delta', payload: Buffer }`
+A storage-free codec for versioned UTF-8 text: it encodes a text as a self-describing frame, optionally as a delta against a base text, and rebuilds the exact text from a chain of frames. [Document Collections](../../platform/document-collections/README.md#requirements) and [Story Play](../../domain/story-play/REQUIREMENTS.md) persist the frames and digests it produces and rebuild texts from them.
 
-| Encoding | Payload |
-| --- | --- |
-| `raw` | The UTF-8 bytes. Used when zstd does not make them smaller. May be empty (the empty text). |
-| `zstd` | A zstd frame of the text, level 3. Never empty. |
-| `zstd-delta` | A zstd frame of the text with the base text as dictionary, level 9, window log `max(17, ceil(log2(baseBytes + textBytes + 1)))`, hash and chain logs `min(windowLog, 22)`. Never empty. |
+## Required behavior
 
-The delta window must cover base plus target, and the hash and chain tables must be sized to
-index a multi-MB dictionary; at level 9 defaults a high-entropy base degenerates to a near-full
-frame. Frames decode with `ZSTD_d_windowLogMax = 27` (128 MiB) and are
-interoperable with the reference `zstd --long=27 --patch-from` tool.
+**Frames.** The frame format is persisted by the consumers. Its interface specification is the `Frame` and `ContentEncoding` types in [`src/index.ts`](src/index.ts).
 
-## Exports
+- A frame names its encoding: `raw`, `zstd` or `zstd-delta`.
+- A `raw` payload is the text's UTF-8 bytes and may be empty (the empty text). A `zstd` payload is a zstd frame of those bytes. A `zstd-delta` payload is a zstd frame of those bytes with the base text's UTF-8 bytes as dictionary. A compressed payload is never empty.
+- Every frame decodes with the reference `zstd` tool (`zstd --long=27`, with `--patch-from` the base for a delta), so stored content stays readable without this package.
 
-- `digestOf(text)`: SHA-256 hex of the UTF-8 bytes. `RangeError` for a lone surrogate or text over `MAX_TEXT_BYTES` (8 MiB).
-- `encodeFull(text)`, `encodeDelta(text, baseText)`: async, return a `Frame`.
-- `decodeChain(framesRootFirst, expectedDigest)`: decodes root first, each delta using the previous text as its dictionary, and verifies the digest.
-- `decodeFrom(baseText, framesAfterBase, expectedDigest)`: the same, starting from an already decoded ancestor.
-- Failure: `CorruptContentError` for a delta-first chain, an empty compressed payload, an unknown encoding, a non-Buffer payload, an undecodable frame, an empty chain, or a digest mismatch.
-- `CHAIN_POLICY` and `ChainPolicy`: `maxDepth 32`, `maxReconstructionBytes 128 MiB`, `maxChainFactor 2`, `maxDependents 16`. The policy is tunable without a format change.
-- `deltaAllowed(base, textBytes, policy?)`, with `base = {depth, chainBytes, liveDependents}`:
-  - `liveDependents < maxDependents`
-  - `depth + 1 <= maxDepth`
-  - `(depth + 2) * textBytes <= maxReconstructionBytes`
-- `acceptDelta(base, textBytes, deltaBytes, fullBytes?, policy?)`:
-  - `base.chainBytes + deltaBytes <= maxChainFactor * textBytes`
-  - and either `deltaBytes * 4 < textBytes` or `deltaBytes < fullBytes`. The caller encodes the full frame only when the first alternative fails.
+**Text validity and digest.**
 
-The base's liveness and dependent count are the caller's facts; this package only applies the numbers.
+- `digestOf(text)` is the lowercase hexadecimal SHA-256 of the text's UTF-8 bytes. Consumers persist it.
+- If a text or base text is not well-formed Unicode or exceeds the [text limit](#bounds), `digestOf`, `encodeFull`, `encodeDelta` and `decodeFrom` throw `RangeError` and produce nothing.
 
-## Admission
+**Encoding.**
 
-One per-process limiter with 4 permits and 64 waiters is shared by encoding and decoding. When 64 callers already wait, a further call that needs a permit rejects with `CodecBusyError` immediately rather than queue.
+- `encodeFull(text)` returns one frame that decodes alone to exactly the text. When compression does not make the text smaller, the frame is `raw`.
+- `encodeDelta(text, baseText)` returns one `zstd-delta` frame that decodes to exactly the text given exactly the base text.
 
-| Call | Takes one permit when |
-| --- | --- |
-| `encodeFull`, `encodeDelta` | The text or the base exceeds 1 MiB of UTF-8 |
-| `decodeChain`, `decodeFrom` | Any frame is not `raw` (whatever its size), or a raw payload or the `decodeFrom` base exceeds 1 MiB |
+**Decoding.**
 
-A reconstruction holds its single permit for the whole call: every frame, the digest check and the string result. Small compressed reads are therefore limited too. `digestOf` is synchronous and never limited.
+- `decodeChain(framesRootFirst, expectedDigest)` decodes the frames in order, each delta against the text decoded before it, and returns the text only when its digest equals `expectedDigest`.
+- `decodeFrom(baseText, framesAfterBase, expectedDigest)` does the same starting from an already decoded ancestor.
+- If the chain is empty or starts with a delta, or a frame has an unknown encoding, a payload that is not a `Buffer`, an empty compressed payload or content that does not decode, or the result exceeds the text limit or fails the digest, the call fails with `CorruptContentError` and returns no text.
 
-The codec allocates its UTF-8 copies of the text and base after admission. Admission limits how many metered codec calls run at once. It does not bound memory the caller holds (texts, frames, results), memory of waiting callers' inputs, unmetered calls, or a caller's larger operation that makes several codec calls, such as a Collections transaction. Such an operation takes a permit per call and can be refused partway through.
+**Delta-chain admissibility.** The consumer supplies the facts about the base (`depth`, `chainBytes`, `liveDependents`); this package only applies the policy to them.
 
-## Module format
+- `deltaAllowed(base, textBytes, policy?)` is true only when the base has fewer live dependents than the policy allows, the new delta stays within the maximum depth, and rebuilding the new text, counted as `(depth + 2) × textBytes`, stays within the reconstruction cap.
+- `acceptDelta(base, textBytes, deltaBytes, fullBytes?, policy?)` is true only when the chain's delta bytes stay within the chain factor times the text size, and the delta is either under a quarter of the text or smaller than the full frame. The caller encodes the full frame only when the first condition fails.
 
-ESM with no top-level `await`, so CommonJS consumers can `require()` it on Node 24.
+**Admission.** Constrained by [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants).
+
+- A metered call holds one process-wide permit for its whole duration: every frame, the digest check and the result. Encoding is metered when the text or base exceeds the admission threshold; decoding is metered when any frame is compressed, or when a raw payload or the base exceeds the threshold.
+- When every permit is held and the waiting queue is full, a further metered call is refused immediately with `CodecBusyError` and encodes or decodes nothing. Consumers treat it as transient.
+- `digestOf` and unmetered calls never wait for a permit.
+
+**Module format.** The package is ESM without top-level `await`, so CommonJS consumers can `require()` it on Node 24.
+
+## Invariants
+
+- A returned text is exactly the text that was encoded: decoding never returns a text that failed digest verification, and never a partial text.
+- The package performs no I/O and holds no state other than the admission limiter.
+- Changing the chain policy or the admission policy never changes the frame format and never makes a stored frame undecodable.
+
+## Bounds
+
+- **Limit:** a text is at most `MAX_TEXT_BYTES`, 8 MiB of UTF-8, on encoding and on decoding. Consumers rely on the exported value.
+- **Limit:** decoding never uses a window larger than 128 MiB (2^27). A frame that requires more fails as corrupt instead of allocating.
+- **Policy:** maximum chain depth, reconstruction cap, chain factor and dependents per base: `CHAIN_POLICY` in [`src/index.ts`](src/index.ts). A consumer may pass its own policy.
+- **Policy:** admission threshold, permits and queue length: `DEFAULT_ADMISSION` in [`src/admission.ts`](src/admission.ts).
+
+## Best effort
+
+- A delta is attempted to be much smaller than the full text when the base and the text share content. A poor delta is permitted: `acceptDelta` lets the consumer store a full frame instead, and delta size never affects correctness.
 
 ## Not required
 
-- Storage of any kind: persisting frames, chain metadata and content tables belongs to the consumer, today [Document Collections](../../platform/document-collections/README.md#requirements).
-- Authorization, SQL and I/O.
-- Deletion, retention or erasure of stored text: no erasure policy follows from the codec; it belongs to the consumer that stores the text ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure)).
+- Storing frames, digests, chain metadata and content tables, and deciding which version is a delta's base: the consumers ([Document Collections](../../platform/document-collections/README.md#requirements), [Story Play](../../domain/story-play/REQUIREMENTS.md)).
+- Authorization, SQL and any other I/O.
+- Deletion, retention or erasure of stored text: the consumer that stores it ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure)).
+- Bounding memory the caller holds (texts, frames, results), the inputs of waiting callers, unmetered calls, or a caller's operation that makes several codec calls. Such an operation takes a permit per call and can be refused partway through; the consumer bounds it.

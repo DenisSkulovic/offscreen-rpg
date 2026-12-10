@@ -1,0 +1,58 @@
+# <Unit name> requirements
+
+Component requirements of `<package name or path>`. **Owns:** <what this unit guarantees to its consumers, in one clause>. **Does not own:** <the nearest things a reader might expect here, linked to their owners>. The source map, development notes and known gaps are in the README (link `README.md`).
+
+<!--
+Template for one unit's requirement set. Procedure and writing practice:
+.agents/skills/component-requirements/SKILL.md. Worked example:
+packages/foundation/text-versioning/CONTRACT.md.
+
+Delete every comment, and every heading that would be empty, before handing off.
+The heading carries the strength; statements are plain present tense, without "shall/should/must".
+Each statement is necessary, singular, unambiguous, verifiable, free of implementation and says what happens on failure.
+-->
+
+## Purpose
+
+<!-- One or two sentences: what the unit is for and who consumes it (name the consuming units). -->
+
+## Required behavior
+
+<!--
+Group by capability. Open a group with its source when it is not the unit's own purpose:
+"Constrained by [<product or system heading>](<link>)."
+For a library export: precondition, result, failure (error and what stays unchanged), concurrency.
+Link a machine-readable interface specification instead of restating its shape.
+Mark an accepted but unbuilt statement `(not built)`.
+-->
+
+**<Capability>.** Constrained by <source, as a link>.
+
+- When <trigger>, <subject> <observable result>.
+- If <invalid input or failure>, <response>; <what stays unchanged>.
+
+## Invariants
+
+<!-- What holds in every execution, including failure, retry and concurrency. Link a system invariant instead of restating it. -->
+
+## Bounds
+
+<!--
+Each bound is labelled. A chosen number that serves a requirement is labelled Policy and points at its source constant.
+Never invent a number: a consequential unknown bound is a Needs clarification note.
+-->
+
+- **Limit:** <what is never exceeded, and what happens at the limit>.
+- **Objective:** <measured target, with workload, percentile and measurement>.
+
+> **Needs clarification:** <the open question, and whose decision it is>.
+
+## Best effort
+
+<!-- The attempt, its resource bound, its permitted failure and what it must never obstruct. -->
+
+## Not required
+
+<!-- What a reader might assume this unit does, and who does it instead (linked). -->
+
+- <Responsibility>: <owner, as a link>.

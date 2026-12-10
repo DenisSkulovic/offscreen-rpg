@@ -1,5 +1,7 @@
 # @offscreen/storyteller-publish
 
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 Operator CLI for validating and publishing built-in Storyteller profiles and craft skills from `content/storyteller/`.
 
 ```bash

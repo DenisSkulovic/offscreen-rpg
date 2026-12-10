@@ -1,5 +1,7 @@
 # @offscreen/story-workbench-web
 
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 The Storyteller's workspace for a story, for designated developers: a full screen or a panel embedded in the story page. It shows only what the development inspection API returns.
 
 ## Entry points

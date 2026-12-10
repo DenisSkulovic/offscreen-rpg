@@ -1,8 +1,10 @@
 # @offscreen/text-versioning
 
+Requirements: [CONTRACT.md](CONTRACT.md).
+
 Storage-free codec for versioned UTF-8 text: full and delta encoding with zstd, chain policy
-predicates, digest-verified decoding and a per-process admission limiter. See
-[CONTRACT.md](CONTRACT.md) for the exact behavior.
+predicates, digest-verified decoding and a per-process admission limiter. The encoder's
+compression parameters and their reasons are commented in [`src/index.ts`](src/index.ts).
 
 ```ts
 import { digestOf, encodeFull, encodeDelta, decodeChain } from '@offscreen/text-versioning';

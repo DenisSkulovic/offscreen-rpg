@@ -1,5 +1,7 @@
 # @offscreen/temporal-payloads
 
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 Server-only foundation package: the one Temporal data converter shared by every Client and Worker.
 
 - **Encryption:** `EncryptionCodec` seals each serialized Payload with AES-256-GCM (12-byte random IV, key id as associated data). `KeyRing` holds the current key and previous keys for decoding during rotation. A wrong key id or failed tag throws the non-retryable `PayloadDecodeError`.
