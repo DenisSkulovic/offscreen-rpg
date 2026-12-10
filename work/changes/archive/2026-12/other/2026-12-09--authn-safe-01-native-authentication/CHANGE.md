@@ -1,6 +1,6 @@
 # AUTHN-SAFE-01 | Native authentication correctness and simplification
 
-**State:** Done at source scope (2026-12-10). [Review](REVIEW.md): REVISE of `d6b838983`, focused ACCEPT of `48bf369ab`; closure corrections, then squash join to `main`. External activation stays blocked pending real GitHub OAuth and infrastructure URL-privacy qualification; public registration and exposure remain separate owner decisions.
+**State:** Done at source scope (2026-12-10). [Review](REVIEW.md): REVISE of `d6b838983`, focused ACCEPT of `48bf369ab`; closure corrections; squash join `f9f2a1ffc` on `main`. External activation stays blocked pending real GitHub OAuth and infrastructure URL-privacy qualification; public registration and exposure remain separate owner decisions.
 
 **Kind:** implementation, compact direct Change; one agent, sequential, no child agents.
 **Commission:** owner, 2026-12-09, through the ChatGPT planner, who is also the independent reviewer. The commission also authorizes:
