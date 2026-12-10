@@ -16,19 +16,19 @@ if str(MONITORING_ROOT) not in sys.path:
 
 from collector import (  # noqa: E402
     CollectorConfig,
-    FAST_TICK_S,
     MonitoringCollector,
     RuntimeExtensionStatus,
 )
 from host import build_meminfo_text  # noqa: E402
 from processes import FakeProcRoot  # noqa: E402
-from records import InjectableClock, build_scope_id  # noqa: E402
+from records import FAST_TICK_NS, InjectableClock, build_scope_id  # noqa: E402
 from runtime import (  # noqa: E402
     RELEASE_API_PORT,
     CommandOutcome,
 )
 from storage import PRIVATE_DIR_MODE, read_all_complete_records  # noqa: E402
 
+FAST_TICK_S = FAST_TICK_NS / 1_000_000_000
 INSTALLATION_ID = "install-runtime-collector"
 CONTAINER_ID = "a" * 64
 
