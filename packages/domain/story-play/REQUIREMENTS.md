@@ -10,15 +10,15 @@ Play a story: admit what a participant asked for, run the writer on that admitte
 
 Story Play owns gameplay admission, writing execution, private working changes, publication, gameplay history and its inspection contracts. It relies on, and does not restate:
 
-| Owner                                                                                                                               | Responsibility Story Play consumes                                                              |
-| ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| [Stories](../stories/README.md)                                                                                                     | Story identity, membership, participant authority, immutable configuration revisions            |
-| [Storyteller](../storyteller/README.md)                                                                                             | Reusable creative profiles and skills at exact versions                                         |
-| [Document Collections](../../platform/document-collections/README.md)                                                               | Committed documents, immutable bodies, editions, adoption and managed publication               |
-| [Agents](../../ai/agents/README.md)                                                                                                 | Generic agent turn execution, effect keys and terminal outcomes                                 |
-| [Models](../../ai/models/README.md) and [inference](../../../docs/system/platform/inference.md)                                     | Guarded provider dispatch, transports and preview                                               |
-| [Usage](../../commerce/usage/README.md) and [spending and entitlements](../../../docs/system/platform/spending-and-entitlements.md) | Financial custody: operations, reservations, dispatch permits, settlement, holds, lanes, policy |
-| [Security and trust boundaries](../../../docs/system/platform/security-and-trust-boundaries.md)                                     | Per-resource authorization, revocation, concealment and the player-data lifecycle               |
+| Owner                                                                                                          | Responsibility Story Play consumes                                                              |
+| -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [Stories](../stories/README.md)                                                                                | Story identity, membership, participant authority, immutable configuration revisions            |
+| [Storyteller](../storyteller/README.md)                                                                        | Reusable creative profiles and skills at exact versions                                         |
+| [Document Collections](../../platform/document-collections/README.md)                                          | Committed documents, immutable bodies, editions, adoption and managed publication               |
+| [Agents](../../ai/agents/README.md)                                                                            | Generic agent turn execution, effect keys and terminal outcomes                                 |
+| [Models](../../ai/models/README.md) and [requirements](../../ai/models/CONTRACT.md)                            | Guarded provider dispatch, transports and preview                                               |
+| [Usage](../../commerce/usage/README.md) and [financial integrity](../../../docs/system/financial-integrity.md) | Financial custody: operations, reservations, dispatch permits, settlement, holds, lanes, policy |
+| [Identity and access](../../../docs/system/identity-and-access.md)                                             | Per-resource authorization, revocation, concealment and the player-data lifecycle               |
 
 Apps remain composition roots: they parse configuration, authenticate, map refusals to HTTP and host the runtime; they hold no story logic.
 
@@ -47,7 +47,7 @@ Apps remain composition roots: they parse configuration, authenticate, map refus
 
 - **Quotes.** Every command that can spend is preceded by a server-signed quote bound to the actor, the command key, the purpose, the exact selection and the price terms, with a bounded lifetime. A prepared launch is quoted with zero caps and no route. A new admission requires a current valid quote; one that is expired, foreign, altered or for other terms is refused.
 - **Exact replay.** Every command (launch, decision, opening start, retry) has one receipt holding its complete canonical intent. Repeating the same command key with the same intent, by an actor who can still read the story, returns the original receipt with no new effect. Replay of a committed receipt does not depend on an unexpired quote or consent, current funding, a currently configured execution runtime or unchanged commercial terms. The same key with a different intent is refused as a conflict. Equality is exact, not by digest alone; free-text parts are referenced so that erasure does not change replay equality.
-- **Atomic admission.** Admission, the opening of the financial operation, the story creation (for a launch) and the receipt commit together or not at all. A refusal at any step leaves nothing behind. Financial locks are taken first, in the canonical order owned by [spending and entitlements](../../../docs/system/platform/spending-and-entitlements.md); Story Play rows are locked last.
+- **Atomic admission.** Admission, the opening of the financial operation, the story creation (for a launch) and the receipt commit together or not at all. A refusal at any step leaves nothing behind. Financial locks are taken first, in the canonical order owned by [Usage](../../commerce/usage/REQUIREMENTS.md#required-behavior); Story Play rows are locked last.
 - **Combined affordability.** A custom launch is refused unless the initialization and the opening are affordable together; initialization funds are released before the opening is funded.
 - **Closed refusals.** Every refusal is one code from a closed set that the API host maps to a stable HTTP problem. Refusals do not reveal whether a story the actor cannot access exists.
 
@@ -113,7 +113,7 @@ Apps remain composition roots: they parse configuration, authenticate, map refus
 - Erasure never terminates an attempt that may have a paid effect in flight; the attempt is marked, cancellation is requested, and its operational history is deleted once it is closed or held.
 - The authoritative body is erased in the story store at once, and operational execution history is deleted. Encrypted, access-restricted claim copies held by the execution engine expire under their lifecycle bound; erasure does not promise immediate physical deletion of every infrastructure copy ([DUR §9](../../../work/archive/2026-12/other/2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#9-temporal-history-content-payloads-versioning-and-run-transfer-dur-inv-1-concluded)).
 - Settlement never depends on erased bytes; financial and recovery records keep digests, charges and states.
-- Story Play exposes erasure to no caller of its own choosing. Who may invoke it externally is unresolved with the player-data lifecycle owner ([security and trust boundaries](../../../docs/system/platform/security-and-trust-boundaries.md#what-this-page-does-not-grant)) and with Document Collections withdrawal; no such authority is granted here.
+- Story Play exposes erasure to no caller of its own choosing. Who may invoke it externally is unresolved with the player-data lifecycle owner ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure)) and with Document Collections withdrawal; no such authority is granted here.
 
 ### Development inspection
 
@@ -128,7 +128,7 @@ Apps remain composition roots: they parse configuration, authenticate, map refus
 
 - Every command, read and stream authorizes the actor against the current resource before reading or returning protected data. A missing or foreign story is a concealed not-found.
 - Only a current participant with decision authority can spend or progress a story. Reading, ownership or inspection grants neither.
-- Removing participation revokes it immediately and fences unfinished execution under the same serialization as publication; reinvitation never revives a fenced attempt ([security](../../../docs/system/platform/security-and-trust-boundaries.md)).
+- Removing participation revokes it immediately and fences unfinished execution under the same serialization as publication; reinvitation never revives a fenced attempt ([story membership](../../../docs/system/identity-and-access.md#story-membership)).
 - Development inspection grants no spend, start, retry, publication, mutation, recovery, cancellation or access to anything other than the designated story.
 
 **Progression and identity.**

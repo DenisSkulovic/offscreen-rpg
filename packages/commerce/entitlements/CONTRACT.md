@@ -3,7 +3,7 @@
 **Standing.** Requirements-first consolidation, prepared 2026-12-09 from `main` `9746cfb4b` (ENT-REQ-01). These statements restate accepted intent from the following sources:
 
 - ENT-D01 E1 pure account eligibility, owner-ratified 2026-12-04 ([corrected candidate](https://github.com/DenisSkulovic/offscreen-rpg/blob/26e18f5764376b597cae81880ed93b6fa8cc02ed/work/designs/open/entitlements/E1-DRAFT.md), [independent pass 02](../../../work/archive/2026-12/other/2026-12-10--ent-d01-entitlements/reviews/design-review-02.md));
-- the AUTHZ/ENT boundary in the [spending contract](../../../docs/system/platform/spending-and-entitlements.md#selected-authority-and-dispatch-boundary);
+- the AUTHZ/ENT boundary, now owned by [identity and access](../../../docs/system/identity-and-access.md#authorization);
 - the owner decision of 2026-12-07 that the allowance belongs to the account.
 
 Marker conventions:
@@ -95,7 +95,7 @@ This path does not evaluate the account-grant eligibility described above.
 
 The sponsored-allowance shape check is Usage's, and so are its exact rule shape and refusals ([Usage requirements](../usage/REQUIREMENTS.md#required-behavior)). It confirms that a Usage-held allowance exists; it is not an independently persisted capability entitlement.
 
-None of this authorizes production use. The production integration gates in [verification programmes](../../../docs/system/platform/verification-programmes.md#authorization-and-eligibility-integration-obligations) still apply in full.
+None of this authorizes production use. The production integration gates (G-ENT-01/02) still apply in full.
 
 **Persisted account eligibility** (not selected). This applies only if actual production entitlement integration is selected. In that case Entitlements would own the current capability policy, the account grants, the restriction semantics and their durable writes:
 
@@ -148,7 +148,7 @@ Their host-time availability and optional legacy restrictions were never current
   - A capability grant is never unlimited funding.
 - **Expiry and revocation.**
   - Expiry or revocation committed before a new authorization (an admission, a reservation or a dispatch authorization) refuses it.
-  - An authorization committed first that is still valid and bounded may permit its one already-authorized physical effect, under Usage's one-use permit contract and the [spending contract's ordering of revocation against dispatch](../../../docs/system/platform/spending-and-entitlements.md#selected-authority-and-dispatch-boundary). No new authorization, retry, replacement or publication follows from it.
+  - An authorization committed first that is still valid and bounded may permit its one already-authorized physical effect, under Usage's one-use permit contract and the [financial integrity's ordering of revocation against dispatch](../../../docs/system/financial-integrity.md#required-behavior). No new authorization, retry, replacement or publication follows from it.
   - Losing permission never erases incurred liability, outstanding exposure or original attribution. Original liability remains settleable under Usage.
 - **Historical conservation.**
   - Legitimate revisions are allowed through the rule's owner. For money, Usage's [policy revisions](../usage/REQUIREMENTS.md#required-behavior) may lower or raise a stable rule's limit and may add independent rules. A lowered limit refuses further admission and never erases consumption.
@@ -190,12 +190,12 @@ The retired legacy V1 shapes' limits are preserved in their provenance source. N
 
 ## Not required
 
-- Authentication belongs to [AuthN](../../platform/authn/README.md). Resource authorization and domain command eligibility belong to the owning domain ([resource authorization](../../../docs/system/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1)).
+- Authentication belongs to [AuthN](../../platform/authn/README.md). Resource authorization and domain command eligibility belong to the owning domain ([resource authorization](../../../docs/system/identity-and-access.md#authorization)).
 - Usage alone owns the following ([requirement set](../usage/REQUIREMENTS.md)):
   - monetary allowances, accounting, reservations, settlement, holds, recovery and supplier expense;
   - physical dispatch permission;
   - the choice of funding mode.
-- Logical task limits belong to LLM execution and the owning domain. Exact wire, route and privacy bounds belong to [Models](../../../docs/system/platform/inference.md).
+- Logical task limits belong to LLM execution and the owning domain. Exact wire, route and privacy bounds belong to [Models](../../ai/models/CONTRACT.md).
 - Pricing, payments, subscriptions, service credits, tiers, offers and grant issuance products are out of scope; see [Pricing](../pricing/README.md) and [Billing](../billing/README.md).
 - Operation-bound or task-bound grants are not selected.
 - None of the following exists: a policy DSL, a universal policy registry or ACL, a default grant, or a second counter ledger.

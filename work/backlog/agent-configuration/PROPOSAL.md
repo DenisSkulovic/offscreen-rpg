@@ -18,7 +18,7 @@ No admin or product configuration need yet; publication, tenancy and audit need 
 
 ## Inherited constraints
 
-Configuration is never executable; cannot widen code-owned allowlists or limits; versions pinned per run and never silently substituted on resume. Inherits unchanged: C01, H01, H02 ([inference](../../../docs/system/platform/inference.md)), LLM-IR-H01/H02/H03, USG monetary custody and recovery, AUTHZ G-AUTHZ-01–04, ENT gates, [agent-core](../../../docs/system/platform/agent-core.md) future gates. Activation and qualification gates stay in those canonical owners; this record does not restate or relax them.
+Configuration is never executable; cannot widen code-owned allowlists or limits; versions pinned per run and never silently substituted on resume. Inherits unchanged: C01, H01, H02 ([Models](../../../packages/ai/models/CONTRACT.md#required-behavior)), LLM-IR-H01/H02/H03, USG monetary custody and recovery, AUTHZ G-AUTHZ-01–04, ENT gates, [agent security boundaries](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution) future gates. Activation and qualification gates stay in those canonical owners; this record does not restate or relax them.
 
 ## Dependencies
 

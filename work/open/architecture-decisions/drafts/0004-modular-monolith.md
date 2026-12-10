@@ -15,8 +15,8 @@ This record supersedes [0001](0001-modular-engine.md). 0001 also carried the rul
 
 ## Decision drivers
 
-- **Atomic changes across capabilities.** Each kind of state has one owner, and owners commit together through transaction-scoped operations ([P4](../architecture/solution-strategy.md#p4-one-owner-for-each-kind-of-state), [transactions and idempotency](../architecture/concepts/transactions-and-idempotency.md#how-it-works), [selected provider-expense custody](../system/platform/spending-and-entitlements.md#selected-provider-expense-custody)).
-- **Long work outside the request, recovered without repeating effects.** Admitted work runs durably after the request returns ([P7](../architecture/solution-strategy.md#p7-durable-work-is-admitted-before-it-runs), [dispatch and recovery guarantees](../system/platform/inference.md#dispatch-and-recovery-guarantees), [quality goal 4](../architecture/README.md#quality-goals)).
+- **Atomic changes across capabilities.** Each kind of state has one owner, and owners commit together through transaction-scoped operations ([P4](../architecture/solution-strategy.md#p4-one-owner-for-each-kind-of-state), [transactions and idempotency](../architecture/concepts/transactions-and-idempotency.md#how-it-works), [financial integrity](../system/financial-integrity.md#required-behavior)).
+- **Long work outside the request, recovered without repeating effects.** Admitted work runs durably after the request returns ([P7](../architecture/solution-strategy.md#p7-durable-work-is-admitted-before-it-runs), [durability and recovery](../system/durability-and-recovery.md#required-behavior), [quality goal 4](../architecture/README.md#quality-goals)).
 - **Guarantees enforced by their owner**, whichever process calls it ([P6](../architecture/solution-strategy.md#p6-guarantees-live-with-their-owner)).
 - **Operability.** One person can build, release and recover the whole system.
 - **Scalability and fault isolation.** Story writing can be scaled and restarted without taking the HTTP interface down.

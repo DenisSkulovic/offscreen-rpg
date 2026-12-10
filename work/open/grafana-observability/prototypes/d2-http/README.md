@@ -90,7 +90,7 @@ With all five, the only sentinel left in spans, metrics, logs and stdout was `tr
 ## Also observed
 
 - The workspace holds two `@opentelemetry/api` copies. With the global registered by 1.9.1 (what `@offscreen/observability` resolves), a 1.10.0 consumer gets a no-op tracer. Checked with the repository's two installed copies. HTTP instrumentation is unaffected; manual spans from a package resolving 1.10.0 would vanish.
-- `npm audit` on the fixture reported a `multer` advisory, recorded with its owner in [verification programmes](../../../../../docs/system/platform/verification-programmes.md).
+- `npm audit` on the fixture reported a `multer` advisory, recorded with its owner in [verification programmes](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/verification-programmes.md).
 
 ## Limits
 

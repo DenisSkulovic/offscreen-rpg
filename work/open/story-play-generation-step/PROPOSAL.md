@@ -373,7 +373,7 @@ A small `StepFacts` snapshot is kept for diagnostics only. It is filled from ack
   - the second release after an acknowledged T2 refusal (L529–550).
 - The test asserting false ambiguity (`execution-activities.test.ts:1530-1544`), which is replaced.
 
-**Documentation corrected in place at retirement:** Models `CONTRACT.md:15-23,45`, `README.md:13`, `docs/system/platform/inference.md:30` and `docs/system/platform/agent-core.md:23`.
+**Documentation corrected in place at retirement:** Models `CONTRACT.md:15-23,45`, `README.md:13`, [`docs/system/platform/inference.md:30`](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/inference.md) and [`docs/system/platform/agent-core.md:23`](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/agent-core.md).
 
 **Before retirement**, a complete repository census of `stepOperation`, `StepOperationPorts`, `LaneObservation`, `AttemptRef`, the financial disposition types and any remaining lane exports. It covers source, tests, documentation and generated declarations. Genuinely shared native types stay.
 

@@ -1,6 +1,6 @@
 # Stories requirements
 
-The requirement set of `@offscreen/stories`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). It states what must hold, not how the current code does it. Product intent stays with its product owners ([first contact](../../../docs/product/experience/first-contact.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md), [stories home](../../../docs/product/experience/stories-home.md)); shared authorization and privacy policy stays in [selected resource authorization](../../../docs/system/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1). Realization, mechanisms and known gaps are in the [package README](README.md).
+The requirement set of `@offscreen/stories`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). It states what must hold, not how the current code does it. Product intent stays with its product owners ([first contact](../../../docs/product/experience/first-contact.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md), [stories home](../../../docs/product/experience/stories-home.md)); shared authorization and privacy policy stays in [identity and access](../../../docs/system/identity-and-access.md) and [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md). Realization, mechanisms and known gaps are in the [package README](README.md).
 
 `(not built)` marks selected intent without an implementation. **Needs clarification** marks an unresolved matter; the behavior it describes stays until its owner settles it. **Policy** marks a selected value or technical choice that stays until it is changed with evidence through its owner.
 
@@ -68,12 +68,12 @@ Inconsistent stored data is an integrity failure, never a client outcome.
 - **Immutable history.** Configuration revisions, their references and receipts are ordinary historical records: never edited and never removed by ordinary operation, subject only to separately authorized erasure and retention obligations. The current revision is always one of the story's own revisions. Story and membership state change only through the owning operations.
 - **Serialized changes.** Membership changes and configuration saves are serialized with each other and with Story Play's admission and publication on the same story. An admission therefore captures one consistent configuration and one current authority. **Policy** (WVW-04, CAM E1 §6): every caller acquires the story, then the member, then profiles, then source collections (each in a stable order), then Story Play rows, or a prefix of that sequence.
 - **Revocation.** Once a removal or capability loss commits, no later authoritative participant check grants that authority, and a check whose grant an effect relies on is ordered before or after the revocation, never across it. A non-locking check that reads from a snapshot may scope a read, but a consumer must not release a result or apply an effect on its basis; the authoritative check runs in the effect's own transaction. Stories never revives a removed authority.
-- **Execution after revocation.** Removing participation also invalidates the affected unfinished execution under the story and attempt serialization ([AUTHZ](../../../docs/system/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1)). Stories owns only the membership change and its ordering. The execution fence, and its proof, belong to Story Play: a membership change alone does not prove the complete guarantee.
+- **Execution after revocation.** Removing participation also invalidates the affected unfinished execution under the story and attempt serialization ([story membership](../../../docs/system/identity-and-access.md#story-membership)). Stories owns only the membership change and its ordering. The execution fence, and its proof, belong to Story Play: a membership change alone does not prove the complete guarantee.
 - **Indistinguishable refusal.** A missing story, a non-member and a member without the capability get the same outcome from every operation.
 - **Frozen adoption.** A reference pins one exact edition and is never re-resolved to a newer one. Adoption grants nothing on the source.
 - **Exact text.** The direction round-trips exactly, including NUL; text that is not well-formed Unicode is refused, never repaired. Nothing is truncated.
 - **Trusted inputs stay trusted.** The actor, the origin, a prepared ceiling and the locks never come from a client body.
-- **Private configuration.** The direction, the creative guidance and the receipts are given only to trusted consumers. Discovery returns no configuration, and story read access does not grant the raw private prompt ([AUTHZ](../../../docs/system/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1)).
+- **Private configuration.** The direction, the creative guidance and the receipts are given only to trusted consumers. Discovery returns no configuration, and story read access does not grant the raw private prompt ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)).
 - **Erasure reaches Stories (not built).** Once erasure is authorized:
   - it must reach every applicable copy Stories holds: the direction of every revision, the creative guidance, and the free text that receipts retain;
   - it keeps only the evidence permitted to remain, such as identities, digests, states and recovery or financial records;
@@ -82,7 +82,7 @@ Inconsistent stored data is an integrity failure, never a client outcome.
 
   Today these copies are outside the reach of Story Play's content erasure, which reaches the same Story Prompt it stores. Stories must not depend on Story Play to close the gap.
 
-  > **Needs clarification.** The invoking authority, whole-story deletion, receipt retention and any retention period are unselected. They remain behind the [player data lifecycle](../../../docs/system/platform/security-and-trust-boundaries.md#what-this-page-does-not-grant) activation gate; this set selects none of them.
+  > **Needs clarification.** The invoking authority, whole-story deletion, receipt retention and any retention period are unselected. They remain behind the [player data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure) activation gate; this set selects none of them.
 
 **Compatibility obligations.** Consumers rely on the following, so a change needs a coordinated migration with them:
 
@@ -124,7 +124,7 @@ No objective is selected, and none is invented for discovery capacity.
   - **Rulesets.** Stories governed by a supported RPG ruleset, with the governing rules visible and consequences narrated (MOD-02 to MOD-04), depend on a future Mechanics owner.
 - **Archive, finish and deletion.** These are intended capabilities ("STR-05, Later"), not yet designed. `archived` and `finished` are reserved values that nothing reaches. Discovery does not distinguish them.
 
-  > **Needs clarification.** Their semantics, including what discovery and play do for such a story, belong to that later design. Ordinary story retirement requires an affirmative settled disposition of the story's operations ([AUTHZ](../../../docs/system/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1)).
+  > **Needs clarification.** Their semantics, including what discovery and play do for such a story, belong to that later design. Ordinary story retirement requires an affirmative settled disposition of the story's operations ([financial integrity](../../../docs/system/financial-integrity.md#invariants)).
 
 - **Source withdrawal.** The ordinary upstream lifecycle (visibility, archive, retirement) never affects a carried reference or a captured configuration.
 

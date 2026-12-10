@@ -14,8 +14,8 @@ There are three environments. Two have a supported route today; the third is own
 
 | Purpose | Read | Status |
 | --- | --- | --- |
-| Host development (Compose PostgreSQL, host API and Web) | [development.md](../docs/guides/development.md); target contract in [developer environments](../docs/system/platform/developer-environments.md#ratified-dev-d01-e2-development-target-2026-12-04) | Source-checked; native matrix partial (see Evidence) |
-| Deployment testing on the dedicated Kind cluster (native Helm chart, explicit migration Job) | [infra/clusters/README.md](clusters/README.md), [deployment-testing.md](../docs/runbooks/deployment-testing.md); target contract in [deployment and compatibility](../docs/system/platform/deployment-and-compatibility.md#ratified-infra-d01-deployment-target-2026-12-03) | Source-only; native NOT RUN; separately authorized |
+| Host development (Compose PostgreSQL, host API and Web) | [development.md](../docs/guides/development.md); target contract in [engineering environment](../docs/system/engineering-environment.md#local-environments) | Source-checked; native matrix partial (see Evidence) |
+| Deployment testing on the dedicated Kind cluster (native Helm chart, explicit migration Job) | [infra/clusters/README.md](clusters/README.md), [deployment-testing.md](../docs/runbooks/deployment-testing.md); target contract in [compatibility and delivery](../docs/system/compatibility-and-delivery.md#environment-parity) | Source-only; native NOT RUN; separately authorized |
 
 Fresh workstation preparation: [fresh-clone-bootstrap.md](../docs/guides/fresh-clone-bootstrap.md).
 

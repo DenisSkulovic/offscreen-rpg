@@ -2,7 +2,7 @@
 
 **View:** cross-cutting concept. **Concern:** how is money spent on model providers kept within every limit, charged once, and never lost track of when something fails?
 
-**Requirements it satisfies:** [distinct authorities](../../system/platform/spending-and-entitlements.md#distinct-authorities), [selected provider-expense custody](../../system/platform/spending-and-entitlements.md#selected-provider-expense-custody), [window accounting and admission](../../system/platform/spending-and-entitlements.md#window-accounting-and-admission), [hold and recovery semantics](../../system/platform/spending-and-entitlements.md#hold-and-recovery-semantics), and the [Usage invariants](../../../packages/commerce/usage/REQUIREMENTS.md#invariants).
+**Requirements it satisfies:** [financial integrity: required behavior](../../system/financial-integrity.md#required-behavior) and [invariants](../../system/financial-integrity.md#invariants), and the [Usage invariants](../../../packages/commerce/usage/REQUIREMENTS.md#invariants).
 
 ## How it works
 

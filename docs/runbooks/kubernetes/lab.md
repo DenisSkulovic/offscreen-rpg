@@ -2,7 +2,7 @@
 
 **Qualification / historical disposable experiment, not the normal development startup path.** Use the [local platform quick reference](previous-release-cluster.md) and [host development](../../guides/development.md) for ordinary development. An existing release target can contain other owned proof or data; creating, probing or deleting it requires separate scope, exact context and verified custody. Do not execute these destructive experiment steps as part of ordinary development.
 
-Disposable local kind cluster for the [educational laboratory](../../system/platform/topology.md#distributed-learning-target). This is not the game, not Compose, and not [First hosted deployment](../../system/platform/deployment-and-compatibility.md#deployment-sequencing-and-database-compatibility).
+Disposable local kind cluster for the educational laboratory. This is not the game, not Compose, and not a hosted deployment.
 
 ## What this procedure is
 

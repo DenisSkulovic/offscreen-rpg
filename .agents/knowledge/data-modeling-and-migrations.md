@@ -48,7 +48,7 @@ A price at booking time should survive later catalog price changes. A snapshot i
 | Dedicated search index            | Ranking/fuzzy retrieval over lots of content                                                     | Freshness, version/canonical-source references, eventual convergence                           |
 | Cache                             | Derived fast read when DB remains authority                                                      | TTL, eviction, stampede, privacy, invalidation and stale publication                           |
 
-**A common false dilemma:** “relational database versus documents.” The same product can use SQL as transaction/identity owner and immutable documents as long-form source content, with a **single atomic selected root**. That doesn't authorize a second mechanical-state writer. See [data contract](../../docs/system/platform/persistence-and-caching.md).
+**A common false dilemma:** “relational database versus documents.” The same product can use SQL as transaction/identity owner and immutable documents as long-form source content, with a **single atomic selected root**. That doesn't authorize a second mechanical-state writer. See [data integrity requirements](../../docs/system/data-integrity.md).
 
 ### Normalization versus denormalization
 

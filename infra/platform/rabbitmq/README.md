@@ -2,7 +2,7 @@
 
 Optional singleton broker on the owned **release** cluster (`kind-offscreen-release`). This is not the product, not Compose, and not activated by default warm release ensure.
 
-Canonical contract: [rabbitmq-native-infrastructure](../../../docs/system/platform/rabbitmq-native-infrastructure.md). **Runtime NOT RUN** for fresh install, migration, and fault scenarios until separately authorized live acceptance.
+Canonical contract: [Requirements](#requirements). **Runtime NOT RUN** for fresh install, migration, and fault scenarios until separately authorized live acceptance.
 
 ## Requirements
 

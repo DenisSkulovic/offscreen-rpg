@@ -17,7 +17,7 @@ Object storage was not new to the project. The 2026-09-17 architecture listed S3
 
 - **Bounded execution history.** A step whose input exceeds its bound, or an attempt whose history reaches its cutoff, sends no further step ([writing execution](../../packages/domain/story-play/REQUIREMENTS.md#writing-execution)).
 - **Erasure with a stated bound.** Encrypted, access-restricted claim copies held for the execution engine expire under their lifecycle bound ([erasure](../../packages/domain/story-play/REQUIREMENTS.md#erasure)).
-- **Write-once bytes, owned keys.** The storage package does conditional immutable writes and exact bounded reads; callers own keys, authorization and reconciliation ([object storage boundary](../system/platform/persistence-and-caching.md#object-storage-boundary), [write-once and read semantics](../../packages/foundation/object-storage/README.md#write-once-and-read-semantics)).
+- **Write-once bytes, owned keys.** The storage package does conditional immutable writes and exact bounded reads; callers own keys, authorization and reconciliation ([object storage package](../../packages/foundation/object-storage/README.md), [write-once and read semantics](../../packages/foundation/object-storage/README.md#write-once-and-read-semantics)).
 - **Portability.** The same code runs against a local provider and a hosted one.
 - **Cost and operability.** Keep the authoritative database and the workflow store free of bulk transient bytes.
 - **Confidentiality.** Large payloads stay encrypted at rest, readable only by the service identities that need them.
@@ -70,5 +70,5 @@ Workflow history and PostgreSQL keep only references to these objects. The stora
 - [Building blocks](../architecture/building-blocks.md)
 - [Durable execution](../architecture/concepts/durable-execution.md)
 - [Deployment](../architecture/deployment.md)
-- [Object storage boundary](../system/platform/persistence-and-caching.md#object-storage-boundary)
+- [Object storage package](../../packages/foundation/object-storage/README.md)
 - [Erasure](../../packages/domain/story-play/REQUIREMENTS.md#erasure)

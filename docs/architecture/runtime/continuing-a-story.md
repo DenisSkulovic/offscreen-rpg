@@ -4,8 +4,8 @@
 
 **Requirements this flow keeps:**
 - [Continuing a story](../../../packages/domain/story-play/REQUIREMENTS.md#continuing-a-story), [commands, quotes and consent](../../../packages/domain/story-play/REQUIREMENTS.md#commands-quotes-and-consent), [writing execution](../../../packages/domain/story-play/REQUIREMENTS.md#writing-execution) and [publication](../../../packages/domain/story-play/REQUIREMENTS.md#publication) (Story Play).
-- [Selected authority and dispatch boundary](../../system/platform/spending-and-entitlements.md#selected-authority-and-dispatch-boundary) and [hold and recovery semantics](../../system/platform/spending-and-entitlements.md#hold-and-recovery-semantics) (spending).
-- [Frozen operation identity](../../system/platform/http-api-and-client-contracts.md#frozen-operation-identity), [accepted response versus committed world](../../system/platform/http-api-and-client-contracts.md#accepted-response-versus-committed-world) and [GET truth and SSE hints](../../system/platform/http-api-and-client-contracts.md#get-truth-and-sse-hints) (HTTP contract).
+- [Financial integrity: required behavior](../../system/financial-integrity.md#required-behavior) and [invariants](../../system/financial-integrity.md#invariants) (spending).
+- [Data integrity: required behavior](../../system/data-integrity.md#required-behavior) (command identity, reads and progress hints) and [invariants](../../system/data-integrity.md#invariants) (an acknowledgement is not a committed result).
 
 ## Normal path
 

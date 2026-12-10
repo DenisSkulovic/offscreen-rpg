@@ -19,8 +19,8 @@ The [Wave V technology consolidation](https://github.com/DenisSkulovic/offscreen
 
 ## Decision drivers
 
-- **Spending custody on every physical send.** Each model call is admitted, permitted once and settled, and an uncertain send is not retried ([dispatch and recovery guarantees](../system/platform/inference.md#dispatch-and-recovery-guarantees), [selected provider-expense custody](../system/platform/spending-and-entitlements.md#selected-provider-expense-custody)).
-- **One durable progress authority.** The same turn runs as Temporal workflow code, and Temporal alone records progress ([Wave IV agent foundation](../system/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04)).
+- **Spending custody on every physical send.** Each model call is admitted, permitted once and settled, and an uncertain send is not retried ([durability and recovery](../system/durability-and-recovery.md#required-behavior), [financial integrity](../system/financial-integrity.md#required-behavior)).
+- **One durable progress authority.** The same turn runs as Temporal workflow code, and Temporal alone records progress ([Agents required behavior](../../packages/ai/agents/REQUIREMENTS.md#required-behavior)).
 - **Admitted, authorized tool effects.** A whole proposal batch is admitted before any effect, and each effect is authorized by its owner ([Agents required behavior](../../packages/ai/agents/REQUIREMENTS.md#required-behavior)).
 - **Bounded work.** Steps, calls, attempts and context stay within admitted limits ([Agents bounds](../../packages/ai/agents/REQUIREMENTS.md#bounds)).
 - **Model choice without per-provider accounts or an operated gateway.** Operability and cost.
@@ -64,9 +64,9 @@ Mastra's Agent, Memory, Workflows and Server are not part of this decision, and 
 
 ## Realized in
 
-- [Agents selected boundary](../system/platform/agent-core.md#selected-boundary)
+- [Agents selected boundary](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/agent-core.md#selected-boundary)
 - [Agents required behavior](../../packages/ai/agents/REQUIREMENTS.md#required-behavior)
-- [AI-D01 OpenRouter-first E1](../system/platform/inference.md#ai-d01-openrouter-first-e1)
+- [AI-D01 OpenRouter-first E1](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/inference.md#ai-d01-openrouter-first-e1)
 - [Building blocks](../architecture/building-blocks.md)
 - [Context](../architecture/context.md)
 - [Continuing a story](../architecture/runtime/continuing-a-story.md)

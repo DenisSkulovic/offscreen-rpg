@@ -1,6 +1,6 @@
 # Kubernetes Postgres
 
-Disposable CloudNativePG primary on the [kind lab](lab.md). This is not the game database, not Compose, and not [First hosted deployment](../../system/platform/deployment-and-compatibility.md#deployment-sequencing-and-database-compatibility).
+Disposable CloudNativePG primary on the [kind lab](lab.md). This is not the game database, not Compose, and not a hosted deployment.
 
 ## What this procedure is
 
@@ -44,7 +44,7 @@ infra/clusters/kind/release/destroy.sh kind-offscreen-release
 
 ### Baseline instance topology (read and explicit scale)
 
-Normative contract: [Local CNPG topology](../../system/platform/database-infrastructure.md#local-cnpg-topology). Operator for the baseline cluster `lab-pg` only:
+Normative contract: [PostgreSQL requirements](../../../infra/platform/postgres/README.md#required-behavior). Operator for the baseline cluster `lab-pg` only:
 
 ```bash
 # Read-only plan / status (human text by default; add --json for machine receipts)
@@ -69,7 +69,7 @@ Reserve baseline scaling for the human owner. `plan` and `status` never mutate. 
 
 ### Owned independent clusters (INF54)
 
-[INF54](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/archive/2026-11/platform-operations/2026-11-25--inf54-postgres-owned-clusters/CHANGE.md) adds non-baseline cluster names scoped by `--owner` (run-owned DNS label, 1–24 characters). The baseline name `lab-pg` refuses `--owner`. The owner maps to namespace `offscreen-pg-<ownerId>` in the selected profile context. Rendering and reconciliation live in `infra/platform/postgres/topology.mjs`; the public shortcut is `pnpm infra:postgres` (same as `topology-cli.mjs`). A future CNPG verification resource adapter must call this shared builder only; it does not maintain a second manifest algorithm (see [verification programmes](../../system/platform/verification-programmes.md)).
+[INF54](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/archive/2026-11/platform-operations/2026-11-25--inf54-postgres-owned-clusters/CHANGE.md) adds non-baseline cluster names scoped by `--owner` (run-owned DNS label, 1–24 characters). The baseline name `lab-pg` refuses `--owner`. The owner maps to namespace `offscreen-pg-<ownerId>` in the selected profile context. Rendering and reconciliation live in `infra/platform/postgres/topology.mjs`; the public shortcut is `pnpm infra:postgres` (same as `topology-cli.mjs`). A future CNPG verification resource adapter must call this shared builder only; it does not maintain a second manifest algorithm.
 
 Agent verification uses explicit isolated RW/RO endpoints returned by the resource adapter for the owned run; nothing in this path rebinding application Deployments, Secrets, or Compose to an experiment cluster.
 

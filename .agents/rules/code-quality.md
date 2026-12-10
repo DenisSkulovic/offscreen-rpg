@@ -1,6 +1,6 @@
 # Code quality | readable, strongly typed and safe implementation
 
-**Applies whenever code, public types, schemas, queries or tests are created or materially changed.** [AGENTS.md](../../AGENTS.md) owns the construction rules and who decides; [architecture boundaries](architecture-boundaries.md) own where code lives; [verification](verification.md) owns proof. This file says how code is written once placed; the [monorepo engineering requirements](../../docs/system/platform/monorepo-engineering.md) say what the quality system as a whole must guarantee. Clean formatting, a passing compiler or green tests are not a readability or security review.
+**Applies whenever code, public types, schemas, queries or tests are created or materially changed.** [AGENTS.md](../../AGENTS.md) owns the construction rules and who decides; [architecture boundaries](architecture-boundaries.md) own where code lives; [verification](verification.md) owns proof. This file says how code is written once placed; the [engineering environment requirements](../../docs/system/engineering-environment.md) say what the quality system as a whole must guarantee. Clean formatting, a passing compiler or green tests are not a readability or security review.
 
 **Stack conventions:** load only the one matching the code you touch: [web](stack-web.md) (Next.js, React, UI, styling, client state, forms), [data](stack-data.md) (PostgreSQL, Drizzle, migrations, Redis) or [server](stack-server.md) (Nest, HTTP, authorization, async, SDKs, Temporal, configuration, observability).
 

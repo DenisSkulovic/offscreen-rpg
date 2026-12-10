@@ -17,8 +17,8 @@ The repository does not record a side-by-side comparison with other authenticati
 
 ## Decision drivers
 
-- **Authoritative revocation and fail-closed reads.** An expired or revoked session cannot authenticate at any API replica, and an unavailable store is distinguished from a bad credential ([sessions and sign-in](../system/platform/identities-and-access.md#sessions-and-sign-in-implemented), [authn invariants](../../packages/platform/authn/README.md#invariants)).
-- **Authorization stays with the resource owner.** The session establishes an actor and grants nothing ([authorization is separate from the session](../system/platform/identities-and-access.md#authorization-is-separate-from-the-session)).
+- **Authoritative revocation and fail-closed reads.** An expired or revoked session cannot authenticate at any API replica, and an unavailable store is distinguished from a bad credential ([authentication](../system/identity-and-access.md#authentication), [authn invariants](../../packages/platform/authn/README.md#invariants)).
+- **Authorization stays with the resource owner.** The session establishes an actor and grants nothing ([authorization](../system/identity-and-access.md#authorization)).
 - **Stable local identity.** One provider identity maps to one local user, created atomically ([authn required behavior](../../packages/platform/authn/README.md#required-behavior)).
 - **Minimized credential exposure.** Tokens stay out of script, URLs, payloads and logs ([authn invariants](../../packages/platform/authn/README.md#invariants)).
 - **Maintainability.** No custom credential, session or OAuth handling, and no separate authentication service ([authn not required](../../packages/platform/authn/README.md#not-required)).
@@ -58,7 +58,7 @@ We will authenticate with Better Auth, using GitHub OAuth as the only sign-in me
 
 ## Realized in
 
-- [Sessions and sign-in](../system/platform/identities-and-access.md#sessions-and-sign-in-implemented)
+- [Identity and access: authentication](../system/identity-and-access.md#authentication)
 - [Authn requirements](../../packages/platform/authn/README.md#requirements)
 - [Identity and authorization](../architecture/concepts/identity-and-authorization.md)
 - [Building blocks](../architecture/building-blocks.md)

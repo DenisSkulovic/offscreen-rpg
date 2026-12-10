@@ -1,6 +1,6 @@
 # Kubernetes observability
 
-Selected **native platform** path for optional Prometheus, Loki, Tempo, OpenTelemetry Collector, and Grafana on the release Kind cluster. Daily development uses the [Compose observability group](../../guides/development-observability.md) instead. Canonical contract: [Native observability infrastructure](../../system/platform/observability-native-infrastructure.md). This is not the game, not Compose, and not [First hosted deployment](../../system/platform/deployment-and-compatibility.md#deployment-sequencing-and-database-compatibility). Application enrollment remains unselected. Release E1 live mutation and certification remain separately gated.
+Selected **native platform** path for optional Prometheus, Loki, Tempo, OpenTelemetry Collector, and Grafana on the release Kind cluster. Daily development uses the [Compose observability group](../../guides/development-observability.md) instead. Canonical contract: [observability requirements](../../../infra/platform/observability/REQUIREMENTS.md#release-stack). This is not the game, not Compose, and not a hosted deployment. Application enrollment remains unselected. Release E1 live mutation and certification remain separately gated.
 
 The workstation Python observer in `infra/monitoring/` is separate. [Workstation observability](../workstation-observability.md) records host-level measurement only.
 

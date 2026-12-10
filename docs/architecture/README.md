@@ -23,7 +23,7 @@ Storyhand's Web, API and Worker applications, the packages they compose, the sto
 
 ## Quality goals
 
-1. **Money is never lost track of.** Every provider charge stays within its limits, is charged once and is known or held until known ([selected provider-expense custody](../system/platform/spending-and-entitlements.md#selected-provider-expense-custody)).
-2. **A participant's story is theirs alone.** No account reads or acts on another's stories, and no operator exceeds a grant ([selected resource authorization](../system/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1)).
+1. **Money is never lost track of.** Every provider charge stays within its limits, is charged once and is known or held until known ([financial integrity](../system/financial-integrity.md#required-behavior)).
+2. **A participant's story is theirs alone.** No account reads or acts on another's stories, and no operator exceeds a grant ([authorization](../system/identity-and-access.md#authorization)).
 3. **Published history is exact and permanent.** A passage, once published, is kept exactly as it was, with what it was made from ([Story Play publication](../../packages/domain/story-play/REQUIREMENTS.md#publication)).
-4. **Interrupted work recovers without repeating effects.** A crash, a lost message or a timeout never sends a paid request twice or loses admitted work ([dispatch and recovery guarantees](../system/platform/inference.md#dispatch-and-recovery-guarantees)).
+4. **Interrupted work recovers without repeating effects.** A crash, a lost message or a timeout never sends a paid request twice or loses admitted work ([durability and recovery](../system/durability-and-recovery.md#required-behavior)).

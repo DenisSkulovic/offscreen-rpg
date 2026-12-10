@@ -13,4 +13,6 @@
 | F         | Lean telemetry activation in a named test profile                                                                                                                      | With the [release environment](../release-environment/PROPOSAL.md)                   |
 | G         | The first real Worker deployment                                                                                                                                       | A selected workload needs the Worker in a cluster                                    |
 
+- Moving the remaining custom infrastructure commands onto one operator-experience standard, with per-command acceptance criteria: [migration map](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/infrastructure-operator-experience.md#migration-map-dated-status-and-remaining-proposals-not-implementation-commissions).
+
 **Unverified at closure (2026-12-05).** Seven Redis advisories list no patched version and were not checked against the pinned 8.2.11. CVE-2026-89139 and CVE-2026-120091 for Temporal CLI 1.10.1 were not checked against NVD.

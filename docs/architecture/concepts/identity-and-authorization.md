@@ -2,7 +2,7 @@
 
 **View:** cross-cutting concept. **Concern:** how does every request establish who is acting, and how is access to each resource decided?
 
-**Requirements it satisfies:** [sessions and sign-in](../../system/platform/identities-and-access.md#sessions-and-sign-in-implemented), [session incarnation tag](../../system/platform/identities-and-access.md#session-incarnation-tag), [authorization is separate from the session](../../system/platform/identities-and-access.md#authorization-is-separate-from-the-session), [selected resource authorization](../../system/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1), [cross-owner 404](../../system/platform/security-and-trust-boundaries.md#cross-owner-404), [authenticated actor scope](../../system/platform/http-api-and-client-contracts.md#authenticated-actor-scope).
+**Requirements it satisfies:** [authentication](../../system/identity-and-access.md#authentication) and [authorization](../../system/identity-and-access.md#authorization) (identity and access).
 
 ## How it works
 

@@ -1,8 +1,8 @@
 # Kubernetes Redis
 
-Disposable Redis on the [Kubernetes lab](lab.md) cluster. This is **optional** lab acceleration only. It is not the game, not Compose, not a shared development service, and not [First hosted deployment](../../system/platform/deployment-and-compatibility.md#deployment-sequencing-and-database-compatibility). Nothing in the application packages or dev stack turns it on by default.
+Disposable Redis on the [Kubernetes lab](lab.md) cluster. This is **optional** lab acceleration only. It is not the game, not Compose, not a shared development service, and not a hosted deployment. Nothing in the application packages or dev stack turns it on by default.
 
-The cache rule stays on [Redis boundary](../../system/platform/persistence-and-caching.md#redis-boundary). PostgreSQL remains the authoritative record. Redis is an unauthenticated, explicitly isolated, disposable instance. It is not an automatic application runtime and not a shared dev cache until a separate CACHE isolation and authentication contract is selected.
+The cache rule stays in [data integrity](../../system/data-integrity.md#invariants). PostgreSQL remains the authoritative record. Redis is an unauthenticated, explicitly isolated, disposable instance. It is not an automatic application runtime and not a shared dev cache until a separate CACHE isolation and authentication contract is selected.
 
 Chart, installers, and focused tests live in `infra/platform/redis/`. The Helm chart is `infra/platform/redis/chart/`. The release profile renders three identities (ConfigMap `redis-config`, Deployment `redis`, Service `redis`) in namespace `lab-a`. `install.mjs` (also reached through the thin `install.sh`) is the only mutation entrypoint. Install and smoke here do not modify application env or package manifests.
 

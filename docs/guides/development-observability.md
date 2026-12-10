@@ -3,10 +3,10 @@
 **Provisional local development use** (owner authorized 2026-12-08). Not a release or production route, and not fully qualified.
 
 - **Seen working** (2026-12-08, scripted model): a story played in the browser, the Worker's activity records in Loki, and runtime metrics for API, Web and Worker in Grafana. Group start, stop, restart, several recovery cases and the client certificate checks ran on real Docker.
-- **Not yet qualified:** shutdown ordering, backend outages with the Worker, the remaining dashboard checks, resource measurements over time, and any run with a live model. Joint G1-G4 has not passed ([obligations](../system/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07), [results](../../work/open/grafana-observability/implementation/graf-d01-04-qualification/VERIFICATION.md)).
+- **Not yet qualified:** shutdown ordering, backend outages with the Worker, the remaining dashboard checks, resource measurements over time, and any run with a live model. Joint G1-G4 has not passed ([results](../../work/open/grafana-observability/implementation/graf-d01-04-qualification/VERIFICATION.md)).
 - **Known quirks:** the launcher may occasionally refuse with `docker-command` (a WSL to Docker connection fault; run the command again). On a busy machine an application may start with export off even though the group is healthy (restart that application). The Worker's last `worker stopped` record may not arrive.
 
-The platform guarantees are owned by [native local observability](../system/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07). The stack is Collector, Prometheus, Loki, Tempo and Grafana in Compose. The API, Web and Worker stay on the host. Nothing here starts or needs Kubernetes.
+The platform guarantees are owned by the [development group requirements](../../infra/platform/observability/REQUIREMENTS.md#development-group). The stack is Collector, Prometheus, Loki, Tempo and Grafana in Compose. The API, Web and Worker stay on the host. Nothing here starts or needs Kubernetes.
 
 ## Before the first start
 
@@ -96,7 +96,7 @@ To confirm data, generate ordinary local traffic, allow at least one 15 s metric
 | Explore, Prometheus         | `up` for backend scrapes, and application runtime series.                                                       |
 | Explore, Loki               | `{service_name="game-api"}` or `{service_name="game-worker"}`. Request IDs and activity names are structured metadata, not labels. |
 
-The admitted producers are `game-api`, `game-web` and `game-worker` in `development`; the [admitted records](../system/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) are listed in the platform contract. Web sends runtime metrics; do not expect Web log records. `activity completed` means the Activity returned, not that the story or payment step succeeded; its `outcome` says what was decided. Tempo holds the API's [request traces](#request-traces); there are no other application traces and no dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
+The admitted producers are `game-api`, `game-web` and `game-worker` in `development`; the admitted records are listed in the [Collector configuration](../../infra/platform/observability/dev/collector.yaml). Web sends runtime metrics; do not expect Web log records. `activity completed` means the Activity returned, not that the story or payment step succeeded; its `outcome` says what was decided. Tempo holds the API's [request traces](#request-traces); there are no other application traces and no dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
 
 Every request ends in exactly one of `request completed`, `request failed` or `request aborted`. An aborted record means the response did not finish: usually the client left, but a server that drops its own response, or shuts down with it open, looks the same. Without a `status`, no response headers were sent; with one, the response had started. It does not say whether the work behind the request was done: check the current state before retrying a command.
 
@@ -116,7 +116,7 @@ Two API warnings concern story play (`{service_name="game-api"} | severity_text=
 
 ### Request traces
 
-Each API request is one trace. Its root span has method, route template, status and whether the response completed. Under it are [child spans](../system/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07) for the session check and for story quotes, commands, reads and the request to start an attempt. Time outside those spans is not broken down: there are no database, Redis or Temporal spans.
+Each API request is one trace. Its root span has method, route template, status and whether the response completed. Under it are [child spans](../../apps/api/REQUIREMENTS.md#request-telemetry) for the session check and for story quotes, commands, reads and the request to start an attempt. Time outside those spans is not broken down: there are no database, Redis or Temporal spans.
 
 A child's `returned` means the call came back, not that it succeeded: a refusal is returned too. `story.request_attempt_start` returning does not mean a Workflow started; look for the `story play attempt start failed; left to the reconciler` record and the Worker's `activity` records.
 

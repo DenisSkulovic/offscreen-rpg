@@ -64,4 +64,4 @@ Do not target another user’s kubeconfig, a foreign context, or a non-lab clust
 ## Related runbooks
 
 - [Kubernetes lab](lab.md) — disposable two-node educational cluster (`lab-a` / `lab-b` probes), API `127.0.0.1:6443`, context `kind-offscreen-release`.
-- [Local platform topology](../../system/platform/topology.md) — how Compose, kind, and deployment targets relate.
+- [Deployment](../../architecture/deployment.md) — how Compose, kind, and deployment targets relate.

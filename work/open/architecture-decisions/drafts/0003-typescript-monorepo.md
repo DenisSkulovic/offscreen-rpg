@@ -16,10 +16,10 @@ Two later choices refined it. On 2026-11-27 the owner selected [grouped package 
 ## Decision drivers
 
 - **One contract, defined once, for browser and server.** Request and response schemas live in the server package and the browser imports them ([P3](../architecture/solution-strategy.md#p3-the-browser-side-is-separate)).
-- **Concurrent, reproducible change.** A small team and its agents change any part of the workspace at once, and every result builds reproducibly ([monorepo purpose](../system/platform/monorepo-engineering.md#purpose), [required behavior](../system/platform/monorepo-engineering.md#required-behavior)).
-- **Conventional tools, no custom machinery.** The engineering system uses maintained tools in their usual shape ([required behavior](../system/platform/monorepo-engineering.md#required-behavior)).
+- **Concurrent, reproducible change.** A small team and its agents change any part of the workspace at once, and every result builds reproducibly ([engineering environment purpose](../system/engineering-environment.md#purpose), [engineering system](../system/engineering-environment.md#engineering-system)).
+- **Conventional tools, no custom machinery.** The engineering system uses maintained tools in their usual shape ([engineering system](../system/engineering-environment.md#engineering-system)).
 - **Enforceable package boundaries.** Dependencies point one way and public surfaces are deliberate ([P2](../architecture/solution-strategy.md#p2-dependencies-point-one-way), [P5](../architecture/solution-strategy.md#p5-public-surfaces-are-deliberate)).
-- **Per-application release closure.** Each application image is built from only the dependencies it uses ([application workloads and images](../system/platform/deployment-and-compatibility.md#application-workloads-and-images)).
+- **Per-application release closure.** Each application image is built from only the dependencies it uses ([image requirements](../../infra/images/README.md#required-behavior)).
 - **Maintainability.** An engineer new to the code finds a capability by where it lives.
 
 ## Considered options
@@ -48,10 +48,10 @@ Applications live under `apps/` and developer tools under `tools/`. A family dir
 
 - A required component depends on a runtime or library that has no maintained TypeScript or Node equivalent.
 - A part of the system gets a separate owning team or a release cadence that needs independent versioning.
-- Turborepo, measured on this repository, cannot provide a capability the [monorepo requirements](../system/platform/monorepo-engineering.md#required-behavior) need, such as correct cache restore or release pruning, and another maintained tool can.
+- Turborepo, measured on this repository, cannot provide a capability the [engineering environment requirements](../system/engineering-environment.md#engineering-system) need, such as correct cache restore or release pruning, and another maintained tool can.
 
 ## Realized in
 
-- [Monorepo engineering: required behavior](../system/platform/monorepo-engineering.md#required-behavior) and [invariants](../system/platform/monorepo-engineering.md#invariants)
+- [Engineering environment: engineering system](../system/engineering-environment.md#engineering-system) and [invariants](../system/engineering-environment.md#invariants)
 - [Building blocks: package families](../architecture/building-blocks.md#package-families)
 - [Solution strategy: P2](../architecture/solution-strategy.md#p2-dependencies-point-one-way) and [P5](../architecture/solution-strategy.md#p5-public-surfaces-are-deliberate)

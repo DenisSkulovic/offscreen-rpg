@@ -2,7 +2,7 @@
 
 **View:** cross-cutting concept. **Concern:** how does each change commit coherently, and why does repeating a request never repeat its effect?
 
-**Requirements it satisfies:** [frozen operation identity](../../system/platform/http-api-and-client-contracts.md#frozen-operation-identity), [error and uncertainty recovery](../../system/platform/http-api-and-client-contracts.md#error-and-uncertainty-recovery), [commands, quotes and consent](../../../packages/domain/story-play/REQUIREMENTS.md#commands-quotes-and-consent) and [publication](../../../packages/domain/story-play/REQUIREMENTS.md#publication) (Story Play), [selected authority and dispatch boundary](../../system/platform/spending-and-entitlements.md#selected-authority-and-dispatch-boundary) (spending).
+**Requirements it satisfies:** [data integrity: required behavior](../../system/data-integrity.md#required-behavior) and [invariants](../../system/data-integrity.md#invariants), [durability and recovery](../../system/durability-and-recovery.md#required-behavior), [commands, quotes and consent](../../../packages/domain/story-play/REQUIREMENTS.md#commands-quotes-and-consent) and [publication](../../../packages/domain/story-play/REQUIREMENTS.md#publication) (Story Play), [financial integrity](../../system/financial-integrity.md#required-behavior) (spending).
 
 ## How it works
 

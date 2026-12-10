@@ -43,6 +43,8 @@ flowchart LR
 
 Each checkout gets its own Compose project, ports and data, so several checkouts can run side by side. No Kubernetes is involved.
 
+The browser reaches the API through the Web dev server, which forwards the `/api` prefix to the API over checkout-local TLS ([`next.config.ts`](../../apps/web/next.config.ts)). In release the Gateway routes `/api` to the API, and Web forwards nothing.
+
 ## Release
 
 ```mermaid
@@ -71,3 +73,5 @@ flowchart LR
 | Cluster | One disposable Kind node | [`infra/clusters/`](../../infra/clusters/README.md) |
 
 The release environment runs Web, API, migrations and PostgreSQL only. It has no Worker, Temporal, object storage, Redis or telemetry yet, so story writing cannot run in it ([risks and debt](risks-and-debt.md)).
+
+The infrastructure source also holds installers for Temporal (the upstream Helm chart on CloudNativePG), Redis, RabbitMQ, object storage and an observability stack, written for an earlier, separate Kind cluster (`infra/platform/`, mapped in [infrastructure](../../infra/README.md)). They are not part of the release composition above, and no application uses RabbitMQ.

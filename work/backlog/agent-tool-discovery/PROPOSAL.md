@@ -14,13 +14,15 @@ Discovery beyond the E1 closed-enum group selector: metadata or lexical search o
 
 Advanced into E1: `select_tool_group` as one implementation of a generic exposure-selection control operation with next-step staging. Deferred: other selection implementations.
 
+- Group selection (`select_tool_group_v1`) was retired by owner decision S-1 (2026-12-05) until a consumer needs it; a definition now exposes its authorized tool set directly ([tool exposure](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04)).
+
 ## Reason for deferral
 
 Scripted fixtures cannot measure semantic selection quality; no real large catalog exists.
 
 ## Inherited constraints
 
-Exposure ⊆ admission ⊆ authority; never expose all on failure; same-step use of newly exposed tools rejected; discovery consumes shared attempts. Inherits unchanged: C01, H01, H02 ([inference](../../../docs/system/platform/inference.md)), LLM-IR-H01/H02/H03, USG monetary custody and recovery, AUTHZ G-AUTHZ-01–04, ENT gates, [agent-core](../../../docs/system/platform/agent-core.md) future gates. Activation and qualification gates stay in those canonical owners; this record does not restate or relax them.
+Exposure ⊆ admission ⊆ authority; never expose all on failure; same-step use of newly exposed tools rejected; discovery consumes shared attempts. Inherits unchanged: C01, H01, H02 ([Models](../../../packages/ai/models/CONTRACT.md#required-behavior)), LLM-IR-H01/H02/H03, USG monetary custody and recovery, AUTHZ G-AUTHZ-01–04, ENT gates, [agent security boundaries](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution) future gates. Activation and qualification gates stay in those canonical owners; this record does not restate or relax them.
 
 ## Dependencies
 

@@ -1,6 +1,6 @@
 # @offscreen/authn
 
-Server-side authentication for the product: one native Better Auth instance (GitHub sign-in, database-backed cookie sessions) over the `@offscreen/db` Drizzle client. The [requirements](#requirements) below are its contract. The cross-package rules it serves are owned by [identity and access](../../../docs/system/platform/identities-and-access.md) and the [HTTP contract](../../../docs/system/platform/http-api-and-client-contracts.md#authenticated-actor-scope).
+Server-side authentication for the product: one native Better Auth instance (GitHub sign-in, database-backed cookie sessions) over the `@offscreen/db` Drizzle client. The [requirements](#requirements) below are its contract. The cross-package rules it serves are owned by [identity and access](../../../docs/system/identity-and-access.md) and the [API requirements](../../../apps/api/REQUIREMENTS.md#actor).
 
 ## Requirements
 
@@ -20,13 +20,13 @@ Establish who a request is: a stable local user identity behind a verified, data
 - `unauthenticated`: no session, or a missing, expired, revoked or forged one;
 - `unavailable`: the identity store could not answer.
 
-Any other failure propagates. Before any operation runs, the host lets an authenticated request proceed, answers an unauthenticated one 401 and an unavailable one 503, and turns an unexpected failure into a sanitized 500 ([HTTP contract](../../../docs/system/platform/http-api-and-client-contracts.md#authenticated-actor-scope)).
+Any other failure propagates. Before any operation runs, the host lets an authenticated request proceed, answers an unauthenticated one 401 and an unavailable one 503, and turns an unexpected failure into a sanitized 500 ([API requirements](../../../apps/api/REQUIREMENTS.md#actor)).
 
 **Sign-out.** Sign-out reports success only after the current session's revocation is confirmed, or the session is confirmed absent. On a failed or uncertain revocation it withholds success and does not clear the browser credential, so the player can retry. It does not promise that the session row survived an ambiguous deletion.
 
 **Browser-safe projection.** The projection given to browsers is exactly the user id, display name, email and the session incarnation tag, strictly validated. It carries no session id, session token, cookie, provider token or secret.
 
-**Session incarnation tag.** The package derives, from the verified session, an opaque tag that correlates browser state with one session, and classifies a caller-supplied tag as missing, malformed, changed or matching. The tag's properties are owned by [identity and access](../../../docs/system/platform/identities-and-access.md#session-incarnation-tag), its HTTP use and the browser fencing by the [HTTP contract](../../../docs/system/platform/http-api-and-client-contracts.md#session-incarnation).
+**Session incarnation tag.** The package derives, from the verified session, an opaque tag that correlates browser state with one session, and classifies a caller-supplied tag as missing, malformed, changed or matching. The guarantees it serves are owned by [identity and access](../../../docs/system/identity-and-access.md#authentication), its HTTP use by the [API requirements](../../../apps/api/REQUIREMENTS.md#session-incarnation).
 
 - The tag is a keyed derivation from the verified session, with the key derived from the auth secret, so it reveals neither the session id nor the secret.
 - It is the same for one session at every API replica, changes on re-login, and is invalidated by rotating the secret.
@@ -69,11 +69,11 @@ Selected policies:
 
 ### Not required
 
-- Resource authorization, membership, staff grants, financial eligibility and spending belong to the owning domains ([AUTHZ-D01](../../../docs/system/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1), [spending and entitlements](../../../docs/system/platform/spending-and-entitlements.md)).
+- Resource authorization, membership, staff grants, financial eligibility and spending belong to the owning domains ([identity and access](../../../docs/system/identity-and-access.md#authorization), [financial integrity](../../../docs/system/financial-integrity.md)).
 - Route mounting, request body limits, operation draining, HTTP refusals and the HTTP error boundary belong to the API (`apps/api/src/modules/auth`).
 - Browser cache fencing and the sign-in and sign-out UI belong to `@offscreen/authn-web`.
 - The database pool and its lifecycle belong to `@offscreen/db`. A session gives Workers no execution authority.
-- Staff step-up and terminal pairing stay intended capabilities under their [existing owners](../../../docs/system/platform/identities-and-access.md#intended-capabilities-without-current-source); this package neither implements nor specifies them.
+- Staff step-up and terminal pairing stay intended capabilities ([identity and access](../../../docs/system/identity-and-access.md#not-required)); this package neither implements nor specifies them.
 - Not required at all: a generic IAM system, a separate authentication service, custom credential or session handling, session listing or management routes, a public get-session route, and a player directory.
 
 ## Source layout
@@ -118,7 +118,7 @@ The API mounts exactly three native operations: `POST /api/auth/sign-in/social`,
 
 ## Known gaps
 
-Their proof is tracked in the [foundation closure obligations](../../../docs/system/platform/verification-programmes.md#foundation-batch-closure-obligations-2026-12-04).
+Their proof is still owed.
 
 - **Paths outside the API.** API request logs and spans never record URLs, so the event-stream `?owner=` tag and the OAuth callback parameters do not reach API telemetry. Whether Next rewrites, the ingress or other telemetry record them is unproved; that proof belongs to the infrastructure owner.
 

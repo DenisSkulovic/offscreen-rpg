@@ -17,8 +17,8 @@ The repository records the reasons for dropping the custom estate and for keepin
 
 ## Decision drivers
 
-- **A repeatable, ordered release path.** Immutable images, migrations applied with their own database role before the application rolls out, a separate runtime role, and compatible upgrades on the same database ([INFRA-D01 deployment target](../system/platform/deployment-and-compatibility.md#ratified-infra-d01-deployment-target-2026-12-03), [deployment sequencing](../system/platform/deployment-and-compatibility.md#deployment-sequencing-and-database-compatibility)).
-- **Daily development stays light.** No Kubernetes on the daily path ([DEV-D01 development target](../system/platform/developer-environments.md#ratified-dev-d01-e1-development-target-2026-12-03)).
+- **A repeatable, ordered release path.** Immutable images, migrations applied with their own database role before the application rolls out, a separate runtime role, and compatible upgrades on the same database ([schema changes](../system/compatibility-and-delivery.md#schema-changes), [rollout](../system/compatibility-and-delivery.md#rollout), [environment parity](../system/compatibility-and-delivery.md#environment-parity)).
+- **Daily development stays light.** No Kubernetes on the daily path ([local environments](../system/engineering-environment.md#local-environments)).
 - **Industry convention and learning value.** The owner's stated purpose is to practice Kubernetes as companies run it.
 - **Maintainability.** Upstream tools and native commands instead of custom infrastructure code.
 - **Cost.** Local, no paid hosting.
@@ -60,7 +60,7 @@ We will rehearse deployment on a disposable one-node Kind cluster that runs Post
 ## Realized in
 
 - [Deployment](../architecture/deployment.md)
-- [INFRA-D01 deployment target](../system/platform/deployment-and-compatibility.md#ratified-infra-d01-deployment-target-2026-12-03)
-- [Application workloads and images](../system/platform/deployment-and-compatibility.md#application-workloads-and-images)
-- [Deployment sequencing and database compatibility](../system/platform/deployment-and-compatibility.md#deployment-sequencing-and-database-compatibility)
-- [DEV-D01 development target](../system/platform/developer-environments.md#ratified-dev-d01-e1-development-target-2026-12-03)
+- [INFRA-D01 deployment target](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/deployment-and-compatibility.md#ratified-infra-d01-deployment-target-2026-12-03)
+- [Compatibility and delivery: rollout](../system/compatibility-and-delivery.md#rollout)
+- [Compatibility and delivery: schema changes](../system/compatibility-and-delivery.md#schema-changes)
+- [DEV-D01 development target](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/developer-environments.md#ratified-dev-d01-e1-development-target-2026-12-03)

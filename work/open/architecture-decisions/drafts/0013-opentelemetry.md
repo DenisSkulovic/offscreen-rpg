@@ -17,11 +17,11 @@ For agent trajectories, the [agent observability design](https://github.com/Deni
 
 ## Decision drivers
 
-- **Telemetry does not change the outcome.** Export failure, outage or overflow loses telemetry and nothing else ([platform invariants](../system/platform/observability-native-infrastructure.md#invariants), [package invariants](../../packages/foundation/observability/README.md#invariants)).
-- **No protected content in ordinary telemetry.** No story text, prompts, model output, credentials or user identifiers, with bounded vocabularies ([platform invariants](../system/platform/observability-native-infrastructure.md#invariants)).
-- **Optional activation and useful coverage.** Logs, runtime metrics, HTTP and database diagnostics, and a navigable operator view, all switched off unless configured ([platform required behavior](../system/platform/observability-native-infrastructure.md#required-behavior)).
-- **Agent observability.** A developer can inspect a selected Storyteller attempt, failed and held attempts included ([platform required behavior](../system/platform/observability-native-infrastructure.md#required-behavior)).
-- **Bounded workstation resources.** Every queue and service has a ceiling ([platform bounds](../system/platform/observability-native-infrastructure.md#bounds)).
+- **Telemetry does not change the outcome.** Export failure, outage or overflow loses telemetry and nothing else ([observability invariants](../system/observability-and-operability.md#invariants), [package invariants](../../packages/foundation/observability/README.md#invariants)).
+- **No protected content in ordinary telemetry.** No story text, prompts, model output, credentials or user identifiers, with bounded vocabularies ([privacy invariants](../system/privacy-and-data-lifecycle.md#invariants)).
+- **Optional activation and useful coverage.** Logs, runtime metrics, HTTP and database diagnostics, and a navigable operator view, all switched off unless configured ([telemetry](../system/observability-and-operability.md#telemetry)).
+- **Agent observability.** A developer can inspect a selected Storyteller attempt, failed and held attempts included ([telemetry](../system/observability-and-operability.md#telemetry)).
+- **Bounded workstation resources.** Every queue and service has a ceiling ([observability bounds](../../infra/platform/observability/REQUIREMENTS.md#bounds)).
 - **Replaceable backends.** Applications know only a standard endpoint, not a vendor. Portability.
 - **Maintainability.** Native SDKs instead of application-owned telemetry machinery.
 
@@ -64,6 +64,6 @@ We will instrument every Node process with one OpenTelemetry Node SDK and Pino, 
 - [Telemetry](../architecture/concepts/telemetry.md)
 - [Context](../architecture/context.md)
 - [Deployment](../architecture/deployment.md)
-- [Accepted observability architecture](../system/platform/observability-native-infrastructure.md#accepted-architecture)
-- [Agent observability](../system/platform/observability-native-infrastructure.md#agent-observability)
+- [Accepted observability architecture](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/observability-native-infrastructure.md#accepted-architecture)
+- [Agent observability](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/observability-native-infrastructure.md#agent-observability)
 - [Observability package requirements](../../packages/foundation/observability/README.md#requirements)

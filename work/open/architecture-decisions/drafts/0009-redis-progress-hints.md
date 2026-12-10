@@ -9,14 +9,14 @@
 
 While the Storyteller writes, an open browser should learn that a passage was published or that a status changed, so it can read the new state. In the development deployment, a developer who opted a story into inspection also sees the in-progress text. The Worker does the writing, but the browser's event stream is held by the API, which may run as several processes. Something has to carry a signal from the Worker to every API process.
 
-The [first live writer progress design](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/agent-streaming/E1-DRAFT.md) compared Redis publish and subscribe, PostgreSQL LISTEN/NOTIFY, plain polling, Redis Streams and Temporal queries. The [current candidate (LWP-D01)](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/other/2026-12-10--first-playable/live-writer-progress/E2-CANDIDATE.md), ratified by the owner on 2026-12-06, selected Redis publish and subscribe, with server-sent events to the browser and polling as the fallback. Redis was already a selected optional foundation ([Redis boundary](../system/platform/persistence-and-caching.md#redis-boundary)), and the 2026-09-17 architecture had named live fan-out as one of its possible uses.
+The [first live writer progress design](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/agent-streaming/E1-DRAFT.md) compared Redis publish and subscribe, PostgreSQL LISTEN/NOTIFY, plain polling, Redis Streams and Temporal queries. The [current candidate (LWP-D01)](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/other/2026-12-10--first-playable/live-writer-progress/E2-CANDIDATE.md), ratified by the owner on 2026-12-06, selected Redis publish and subscribe, with server-sent events to the browser and polling as the fallback. Redis was already a selected optional foundation ([data integrity invariants](../system/data-integrity.md#invariants)), and the 2026-09-17 architecture had named live fan-out as one of its possible uses.
 
 ## Decision drivers
 
 - **Hints are best effort.** Progress hints and live previews are attempted; a missed hint is recovered by the next read, and losing a preview does not block, retry, settle or cancel paid work ([best effort](../../packages/domain/story-play/REQUIREMENTS.md#best-effort)).
 - **Reads are the truth.** A hint carries no content, and the stream re-checks authority before each read it triggers ([reading and history](../../packages/domain/story-play/REQUIREMENTS.md#reading-and-history)).
 - **Previews exist only in development and are audited.** Preview disclosure is limited to designated stories and revoked readers lose it ([development inspection](../../packages/domain/story-play/REQUIREMENTS.md#development-inspection)).
-- **Redis is not authority.** Loss, eviction or restart of Redis changes no committed state ([Redis boundary](../system/platform/persistence-and-caching.md#redis-boundary)).
+- **Redis is not authority.** Loss, eviction or restart of Redis changes no committed state ([data integrity invariants](../system/data-integrity.md#invariants)).
 - **Simplicity.** One delivery mechanism, and no new infrastructure.
 - **Confidentiality.** In-progress text is visible only to the intended consumer.
 
@@ -68,4 +68,4 @@ Previews use a separate Redis user from hints and caching. PostgreSQL reads stay
 - [Information view](../architecture/information.md)
 - [Continuing a story](../architecture/runtime/continuing-a-story.md)
 - [Best effort](../../packages/domain/story-play/REQUIREMENTS.md#best-effort)
-- [Redis boundary](../system/platform/persistence-and-caching.md#redis-boundary)
+- [data integrity invariants](../system/data-integrity.md#invariants)

@@ -2,7 +2,7 @@
 
 **Do not activate on a production workstation from this repository alone.** Source composition for [INF49](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/archive/2026-11/platform-operations/2026-11-24--inf49-monitor-composition/CHANGE.md) is proven by staged fixture tests (real `install.sh` tree + real `collector.py --config` under unprivileged temp roots). Historical status/report/export CLIs for [INF47](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/changes/archive/2026-11/platform-operations/2026-11-24--inf47-historical-observability-queries/CHANGE.md) are fixture-tested against private temp state. Live native install, Netdata activation, nested runtime visibility, and live historical queries remain **separately operator-authorized**.
 
-[Technical contract](../system/platform/workstation-observability.md). Workstation collector independent of Kubernetes and game. No cloud connection, no raw process argv exports.
+[Requirements](../../infra/monitoring/REQUIREMENTS.md). Workstation collector independent of Kubernetes and game. No cloud connection, no raw process argv exports.
 
 **Source acceptance (INF44–49):** `infra/monitoring/` ships the guarded installer, flat-module collector entrypoint, host cadence, and nested runtime modules (`runtime.py`, `kube.py`, `cgroup_probe.sh`). Staged fixtures demonstrate emitted JSONL (`schemaVersion=1`) including host windows, rollups, process snapshots, coverage, and health. They **do not** claim a live systemd-managed collector, live Netdata dbengine tier counts, or live Docker/Kind/cgroup visibility until an operator completes native package install and **authorized** activation.
 

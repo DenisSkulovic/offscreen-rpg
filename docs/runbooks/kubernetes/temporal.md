@@ -1,6 +1,6 @@
 # Kubernetes Temporal
 
-Operate the release cluster Temporal platform using the pinned upstream Helm chart and existing CNPG. See [technical contract](../../system/platform/temporal-infrastructure.md) for ownership, configuration and invariants. This replaces the removed embedded-database installer and toy smoke scripts. The old [2026-11-19 run](https://github.com/DenisSkulovic/offscreen-rpg/blob/3bf63b3ab46de8974b76886031853249c15e1e10/docs/runbooks/kubernetes-temporal.md#observed-local-run) is historical evidence only.
+Operate the release cluster Temporal platform using the pinned upstream Helm chart and existing CNPG. See [Temporal requirements](../../../infra/platform/temporal/README.md#requirements) for ownership, configuration and invariants. This replaces the removed embedded-database installer and toy smoke scripts. The old [2026-11-19 run](https://github.com/DenisSkulovic/offscreen-rpg/blob/3bf63b3ab46de8974b76886031853249c15e1e10/docs/runbooks/kubernetes-temporal.md#observed-local-run) is historical evidence only.
 
 ## Prerequisites and targets
 

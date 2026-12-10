@@ -16,9 +16,9 @@ Two later choices shaped the present form. The [package architecture convention 
 ## Decision drivers
 
 - **Atomic and durable commits.** Admission, publication and effect commits are atomic with their records, and duplicate deliveries converge to one outcome ([Story Play invariants](../../packages/domain/story-play/REQUIREMENTS.md#invariants)).
-- **One owner per kind of data.** A package owns its declarations, writes and transactions; a shared database or foreign key confers no write authority ([ownership and dependency law](../system/platform/database-infrastructure.md#ownership-and-dependency-law), [storage ownership](../system/platform/persistence-and-caching.md#storage-ownership)).
-- **Short transactions with database-enforced integrity.** Constraints, row locks and domain-owned idempotency inside short SQL-only transactions ([transaction execution and errors](../system/platform/database-infrastructure.md#transaction-execution-and-errors)).
-- **Reviewed, preserved schema history.** Generated migrations are reviewed and kept; incompatible changes go through expand and contract ([schema composition and evolution](../system/platform/database-infrastructure.md#schema-composition-and-evolution)).
+- **One owner per kind of data.** A package owns its declarations, writes and transactions; a shared database or foreign key confers no write authority ([data integrity invariants](../system/data-integrity.md#invariants), [information](../architecture/information.md)).
+- **Short transactions with database-enforced integrity.** Constraints, row locks and domain-owned idempotency inside short SQL-only transactions ([data integrity invariants](../system/data-integrity.md#invariants), [durability and recovery](../system/durability-and-recovery.md#required-behavior)).
+- **Reviewed, preserved schema history.** Generated migrations are reviewed and kept; incompatible changes go through expand and contract ([schema changes](../system/compatibility-and-delivery.md#schema-changes)).
 - **Exact historical reads.** A past publication reads back exactly as it was ([reading and history](../../packages/domain/story-play/REQUIREMENTS.md#reading-and-history)).
 - **Maintainability.** An engineer new to the code can see the SQL that runs, and the locks it takes.
 
@@ -76,5 +76,5 @@ The database foundation package provides the pool, the Drizzle client and the mi
 - [Building blocks](../architecture/building-blocks.md)
 - [Solution strategy: one owner for each kind of state](../architecture/solution-strategy.md#p4-one-owner-for-each-kind-of-state)
 - [Transactions and idempotency](../architecture/concepts/transactions-and-idempotency.md)
-- [Ownership and dependency law](../system/platform/database-infrastructure.md#ownership-and-dependency-law)
+- [Data integrity: invariants](../system/data-integrity.md#invariants)
 - [Where domain SQL lives](../../packages/foundation/db/README.md#where-domain-sql-lives)

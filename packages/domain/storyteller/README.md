@@ -2,7 +2,7 @@
 
 Storyteller profiles: reusable creative instructions a story is written with, and the writing skills they pin. The package owns their tables, rules and transactions.
 
-[Requirements](#requirements) below are this package's requirement set. Player-facing behavior is owned by [reusable profiles](../../../docs/product/storyteller/profiles-and-settings.md). Cross-package authorization (named roles, live public read, frozen story selection) is owned by [selected resource authorization](../../../docs/system/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1). Design history: [STO-D01](../../../work/archive/2026-12/other/2026-12-10--domain-capabilities/storyteller/PROPOSAL.md). The source is built and source-tested; that is not operational qualification or activation.
+[Requirements](#requirements) below are this package's requirement set. Player-facing behavior is owned by [reusable profiles](../../../docs/product/storyteller/profiles-and-settings.md). Cross-package authorization (named roles, live public read, frozen story selection) is owned by [identity and access](../../../docs/system/identity-and-access.md#authorization). Design history: [STO-D01](../../../work/archive/2026-12/other/2026-12-10--domain-capabilities/storyteller/PROPOSAL.md). The source is built and source-tested; that is not operational qualification or activation.
 
 ## Requirements
 
@@ -28,7 +28,7 @@ Keep reusable creative profiles and immutable writing skills, decide who may rea
 **Story use**
 
 - **New selection.** Within the consuming owner's transaction, a pin `{ profileId, revisionId }` is admitted only for an active built-in or an active custom profile the selector owns, and only for a revision of that profile. Editors, readers and public readers get `copy-first`; anything else is `not-available`. Stories writes the configuration in that same transaction.
-- **Continued use.** A trusted read returns exactly the pinned revision (content, skill versions, creative defaults) whatever the profile's current archive, visibility, membership or head. The consuming story authorizes continued use. A pin grants no direct read of the profile, no reuse in another story and no right to edit it ([selected resource authorization](../../../docs/system/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1)).
+- **Continued use.** A trusted read returns exactly the pinned revision (content, skill versions, creative defaults) whatever the profile's current archive, visibility, membership or head. The consuming story authorizes continued use. A pin grants no direct read of the profile, no reuse in another story and no right to edit it ([adopted sources](../../../docs/system/identity-and-access.md#adopted-sources)).
 
 **Built-ins**
 
@@ -78,7 +78,7 @@ Exported from `@offscreen/storyteller/schemas`. Profile revisions persist it, an
 - **Immutable history.** Ordinary operations never rewrite a revision, skill version, skill blob, revision-skill link or built-in release, and never physically delete content a story may have pinned.
 - **Exact pins.** An exact read never falls back to the head. A missing revision or a body that no longer matches its digest is an integrity failure, not an absence.
 - **Exact heads under concurrency.** Competing valid content-changing saves from one expected revision append at most one new revision; the others refuse as stale, so there is no lost update. A save whose content equals the head appends none. A profile's head is always its latest committed revision.
-- **Coherent authorization.** Every single-profile read, history page and mutation is decided against one committed state of the profile's visibility, archive state and the actor's role. A revocation that commits first is honored; disclosure after a read is not atomic with that check ([selected resource authorization](../../../docs/system/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1)).
+- **Coherent authorization.** Every single-profile read, history page and mutation is decided against one committed state of the profile's visibility, archive state and the actor's role. A revocation that commits first is honored; disclosure after a read is not atomic with that check ([identity and access](../../../docs/system/identity-and-access.md#authorization)).
 - **Idempotent mutations.** Every profile mutation carries a request key. The same actor, scope, action and key with the same request returns the stored result; with a different request it conflicts. A replay is returned only to a caller still authorized for the stored result. After an unknown commit outcome the caller retries with the same key, and the effect is never applied twice.
 - **Copy replay.** A completed copy replays even after the source is unshared, the copier's access to the source is revoked, or the source is archived, provided the actor is still currently authorized for the copied profile (for an archived copy, as an owner). Membership alone is not enough. A new copy still needs current access to the source.
 - **Last owner.** Every custom profile has at least one owner, under concurrent demotion and removal.
@@ -89,7 +89,7 @@ Exported from `@offscreen/storyteller/schemas`. Profile revisions persist it, an
   - every later page is authorized again;
   - a catalogue entry grants no right to read private instructions, copy, edit or select a profile.
 
-  Single-profile reads, history, mutations, copying and new story selection keep the stronger rule above; continued story use keeps its captured-pin contract; delayed disclosure and other sensitive effects keep the shared obligations of [selected resource authorization](../../../docs/system/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1). This is not a platform-wide weakening of authorization.
+  Single-profile reads, history, mutations, copying and new story selection keep the stronger rule above; continued story use keeps its captured-pin contract; delayed disclosure and other sensitive effects keep the shared obligations of [identity and access](../../../docs/system/identity-and-access.md#authorization). This is not a platform-wide weakening of authorization.
 
 - **Concealment.** A profile the actor cannot read is indistinguishable from a missing one; lists never reveal private entries or counts.
 - **Public is read-only.** Public visibility never grants editing, history or direct selection.

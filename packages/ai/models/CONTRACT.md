@@ -4,7 +4,7 @@
 
 **Selected contract:** owner-ratified 2026-11-30, exact candidate `54718c9bf7fd12dec1b4ce768d927915d4f03d19`; [independent DEFENDED pass 02](https://github.com/DenisSkulovic/offscreen-rpg/blob/0c11d82004f1a59d70ec698c934e86c49513ebda/work/designs/open/inference-foundation/committee/pass-02.md). Source construction and native/funded qualification NOT RUN. Not a grant, deployment, implementation commission or proof of implementation.
 
-Owns the Node-side model boundary and the private generation policy that survives in this package. [Platform inference](../../../docs/system/platform/inference.md) routes consumers and remaining proof. The independent budget rules and the single financial authority are owned by `@offscreen/usage/budgets` and `@offscreen/usage`. Existing synthetic Workflow history stays unchanged.
+Owns the Node-side model boundary and the private generation policy that survives in this package. The independent budget rules and the single financial authority are owned by `@offscreen/usage/budgets` and `@offscreen/usage`. Existing synthetic Workflow history stays unchanged.
 
 ## Requirements
 
@@ -38,7 +38,7 @@ Make one guarded, authorized model generation step for a consumer: build the exa
 
 ## Retired route, wire and receipt design
 
-The package composition, SDK interface and result contract, route (one model, one provider, one pricing revision), strict wire projection, receipt shape, provider prefix cache notes and the bounds/operational-ownership text described the retired pre-SDK utilities and the retired guarded paid path. That design is deleted from this file (AGF-00, 2026-12-05); it remains readable at the [pre-retirement revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/3f698d4efd530bcfcc89226cee0827bb6bba979a/packages/ai/models/CONTRACT.md). The package's only public entry is `@offscreen/models/execution`. The C01 obligations (decimal precision, missing metering is not zero, exact receipt and generation identity, unknown financial outcomes and recovery, trusted route and wire constraints) are carried, with historical regression pointers, in [platform inference](../../../docs/system/platform/inference.md#c01-obligations-carried-from-the-retired-pre-sdk-utilities-owner-d2-2026-12-05) and must be re-proved by any future funded composition.
+The package composition, SDK interface and result contract, route (one model, one provider, one pricing revision), strict wire projection, receipt shape, provider prefix cache notes and the bounds/operational-ownership text described the retired pre-SDK utilities and the retired guarded paid path. That design is deleted from this file (AGF-00, 2026-12-05); it remains readable at the [pre-retirement revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/3f698d4efd530bcfcc89226cee0827bb6bba979a/packages/ai/models/CONTRACT.md). The package's only public entry is `@offscreen/models/execution`. The C01 obligations (decimal precision, missing metering is not zero, exact receipt and generation identity, unknown financial outcomes and recovery, trusted route and wire constraints) are carried in [Required behavior](#required-behavior) and must be re-proved by any future funded composition.
 
 ## Stream guard and streaming profile (source scope)
 
