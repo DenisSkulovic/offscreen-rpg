@@ -1,12 +1,5 @@
 // Public root. Trusted composition operations (adoption, managed publication, provider)
 // are added by later WVW-01 tasks.
-export {
-  chunkBounds,
-  chunkTexts,
-  CHUNK_MAX_CP,
-  prepareBody,
-} from './bodies.js';
-export type { ChunkBound, PreparedBody } from './bodies.js';
 export { createCollection } from './collections/create-collection.js';
 export { listCollections } from './collections/list-collections.js';
 export type {
@@ -56,9 +49,8 @@ export type {
   LineBounds,
 } from './search/lines.js';
 export {
-  localizeLine,
   MAX_WORKING_BODIES,
-  MAX_WORKING_TOTAL_BYTES,
+  rankingPrefix,
   rankWorkingBodies,
   searchDocuments,
   searchDocumentsAt,

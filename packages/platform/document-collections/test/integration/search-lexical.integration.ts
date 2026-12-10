@@ -11,7 +11,6 @@ import { Client } from 'pg';
 import type { Db } from '@offscreen/db';
 import {
   applyBatch,
-  chunkBounds,
   documentHistory,
   rankWorkingBodies,
   searchDocuments,
@@ -32,6 +31,7 @@ import {
   refusingAuthorize,
   runGrep,
 } from '../fixtures/search.js';
+import { chunkBounds } from '../../src/bodies.js';
 
 let fx: CollectionsFixture;
 let db: Db;
@@ -451,7 +451,7 @@ describe('46-case port', () => {
       });
       assert.deepEqual(
         r.results.map((x) => x.path),
-        ['distant.md'],
+        ['manuscript/distant.md'],
       );
       const ranked = await db.transaction((tx) =>
         rankWorkingBodies(
@@ -888,7 +888,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
       [['big.md', 1]],
     );
   });
-  test('rankWorkingBodies on the 8 MiB working text equals the stored-chunk ranking', async () => {
+  test('rankWorkingBodies on the 8 MiB working text equals the stored-chunk ranking and locator', async () => {
     const sha = createHash('sha256').update(big.text).digest('hex');
     for (const query of [
       'dragon',
@@ -899,20 +899,28 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
       '"frosted harbors"',
       'amber -lantern',
     ]) {
-      const stored = await db.execute<{ score: string; ord: number }>(sql`
+      const stored = await db.execute<{ score: string }>(sql`
         with q as (select websearch_to_tsquery('simple', ${query}) as tsq)
-        select distinct on (c.digest) ts_rank(c.tsv, q.tsq)::text as score, c.chunk_ordinal as ord
+        select max(ts_rank(c.tsv, q.tsq))::text as score
         from collection_search_chunk c cross join q
         where c.collection_id = ${big.ref.collectionId}::uuid and c.digest = ${sha} and c.tsv @@ q.tsq
-        order by c.digest, ts_rank(c.tsv, q.tsq) desc, c.chunk_ordinal`);
+        having count(*) > 0`);
+      const indexed = await items(big.ref, query);
       const working = await db.transaction((tx) =>
         rankWorkingBodies(tx, [{ id: 'b', text: big.text }], query),
       );
       assert.ok(working.kind === 'ok');
       assert.deepEqual(
-        working.ranked.map((r) => [r.score, r.bestChunk]),
-        stored.rows.map((r) => [Number(r.score), Number(r.ord)]),
+        working.ranked.map((r) => r.score),
+        stored.rows.map((r) => Number(r.score)),
         query,
+      );
+      assert.deepEqual(
+        working.ranked.map((r) => [r.score, r.line]),
+        indexed
+          .filter((i) => i.documentId === big.id)
+          .map((i) => [i.score, i.line]),
+        `${query}: score and line equal the indexed search`,
       );
     }
   });

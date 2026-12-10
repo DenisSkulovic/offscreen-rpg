@@ -8,7 +8,6 @@ import { Client } from 'pg';
 import type { Db } from '@offscreen/db';
 import {
   applyBatch,
-  chunkBounds,
   commitManagedEdition,
   createCollection,
   createManagedCollection,
@@ -24,6 +23,7 @@ import {
   setGrantRole,
   type EditResult,
 } from '../../src/index.js';
+import { chunkBounds } from '../../src/bodies.js';
 import { canonicalDigest } from '../../src/operations.js';
 import { prepareBatch } from '../../src/documents/changes.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';

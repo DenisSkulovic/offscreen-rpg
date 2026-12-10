@@ -33,9 +33,29 @@ export const MAX_QUERY_LENGTH = 1000;
 export { MAX_MASKED_DOCUMENTS };
 export const MAX_CURSOR_LENGTH = 4096;
 export const DEFAULT_SEARCH_TIMEOUT_MS = 10_000;
-/** Bounds of `rankWorkingBodies`: one body is at most the stored-body ceiling. */
+/** Bounds of ranking text outside the index (on demand and working): bodies and UTF-8 bytes. */
 export const MAX_WORKING_BODIES = 500;
 export const MAX_WORKING_TOTAL_BYTES = 64 * 1024 * 1024;
+
+/**
+ * The bodies one ranking may decode: the longest prefix of `ordered` within 500 bodies and
+ * 64 MiB, judged by stored sizes before anything is decoded. `incomplete` when the bound cut
+ * a candidate; fetch one candidate past `MAX_WORKING_BODIES` so a count cut is seen. Pure.
+ */
+export function rankingPrefix<T extends { readonly byteLength: number }>(
+  ordered: readonly T[],
+): { readonly prefix: T[]; readonly incomplete: boolean } {
+  const prefix: T[] = [];
+  let total = 0;
+  for (const candidate of ordered.slice(0, MAX_WORKING_BODIES)) {
+    total += candidate.byteLength;
+    if (total > MAX_WORKING_TOTAL_BYTES) {
+      return { prefix, incomplete: true };
+    }
+    prefix.push(candidate);
+  }
+  return { prefix, incomplete: ordered.length > MAX_WORKING_BODIES };
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -445,6 +465,15 @@ export function localizeLine(
 const compareC = (a: string, b: string): number =>
   Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
 
+/** A decoded body; its absence is a failure, never an empty text. */
+function decoded(texts: ReadonlyMap<string, string>, digest: string): string {
+  const text = texts.get(digest);
+  if (text === undefined) {
+    throw new Error('document text is missing');
+  }
+  return text;
+}
+
 /** Decode batch of on-demand ranked search: the deadline is checked between batches. */
 const DECODE_BATCH_BODIES = 50;
 const DECODE_BATCH_BYTES = 8 * 1024 * 1024;
@@ -485,18 +514,9 @@ async function searchOnDemand(
     digest: string;
     byte_length: number | string;
   }>(buildOnDemandSelection(scope, masked, MAX_WORKING_BODIES + 1));
-  let incomplete = rows.length > MAX_WORKING_BODIES;
-  const prefix: typeof rows = [];
-  let total = 0;
-  for (const row of rows.slice(0, MAX_WORKING_BODIES)) {
-    const bytes = Number(row.byte_length);
-    if (total + bytes > MAX_WORKING_TOTAL_BYTES) {
-      incomplete = true;
-      break;
-    }
-    total += bytes;
-    prefix.push(row);
-  }
+  const { prefix, incomplete } = rankingPrefix(
+    rows.map((row) => ({ ...row, byteLength: Number(row.byte_length) })),
+  );
 
   const texts = new Map<string, string>();
   for (let from = 0; from < prefix.length;) {
@@ -511,7 +531,7 @@ async function searchOnDemand(
       from += 1
     ) {
       const row = prefix[from]!;
-      const size = Number(row.byte_length);
+      const size = row.byteLength;
       if (digests.length > 0 && bytes + size > DECODE_BATCH_BYTES) {
         break;
       }
@@ -534,7 +554,7 @@ async function searchOnDemand(
 
   const bodies = prefix.map((row) => ({
     id: row.document_id,
-    text: texts.get(row.digest) ?? '',
+    text: decoded(texts, row.digest),
   }));
   const ranked = await rankWorkingBodies(tx, bodies, input.query);
   if (ranked.kind !== 'ok') {
@@ -566,24 +586,13 @@ async function searchOnDemand(
     .slice(0, fetch);
 
   return {
-    items: ordered.map(({ hit, row }) => {
-      const text = texts.get(row.digest) ?? '';
-      const chunks = chunkTexts(text, chunkBounds(text));
-      const linesBefore = chunks
-        .slice(0, hit.bestChunk)
-        .reduce((count, chunk) => count + chunk.split('\n').length - 1, 0);
-      return {
-        documentId: row.document_id,
-        versionId: row.version_id,
-        path: row.path,
-        line: localizeLine(
-          input.query,
-          chunks[hit.bestChunk] ?? null,
-          linesBefore,
-        ),
-        score: hit.score,
-      };
-    }),
+    items: ordered.map(({ hit, row }) => ({
+      documentId: row.document_id,
+      versionId: row.version_id,
+      path: row.path,
+      line: hit.line,
+      score: hit.score,
+    })),
     keys: ordered.map(({ hit, row }) => ({
       score: String(hit.score),
       path: row.path,
@@ -780,7 +789,8 @@ export interface WorkingBody {
 export interface RankedWorkingBody {
   readonly id: string;
   readonly score: number;
-  readonly bestChunk: number;
+  /** 1-based line of the first positive term in the best chunk, as the indexed search gives it. */
+  readonly line: number | null;
 }
 export type RankWorkingResult =
   | { readonly kind: 'ok'; readonly ranked: readonly RankedWorkingBody[] }
@@ -796,17 +806,19 @@ export type RankWorkingResult =
         | 'nul';
     };
 
-/** Rows `{id, ord, chunk}` for every chunk of every body; pure, bounds checked here. */
-export function workingChunkRows(
-  bodies: readonly WorkingBody[],
-):
-  | { rows: { id: string; ord: number; chunk: string }[] }
+/** Rows `{id, ord, chunk}` for every chunk of every body, and each body's chunks; pure, bounds checked here. */
+export function workingChunkRows(bodies: readonly WorkingBody[]):
+  | {
+      rows: { id: string; ord: number; chunk: string }[];
+      chunks: Map<string, string[]>;
+    }
   | Extract<RankWorkingResult, { kind: 'invalid-bodies' }> {
   if (bodies.length > MAX_WORKING_BODIES) {
     return { kind: 'invalid-bodies', reason: 'too-many' };
   }
   const seen = new Set<string>();
   const rows: { id: string; ord: number; chunk: string }[] = [];
+  const chunked = new Map<string, string[]>();
   let total = 0;
   for (const body of bodies) {
     if (seen.has(body.id)) {
@@ -832,9 +844,10 @@ export function workingChunkRows(
       return { kind: 'invalid-bodies', reason: 'nul' };
     }
     const chunks = chunkTexts(body.text, chunkBounds(body.text));
+    chunked.set(body.id, chunks);
     chunks.forEach((chunk, ord) => rows.push({ id: body.id, ord, chunk }));
   }
-  return { rows };
+  return { rows, chunks: chunked };
 }
 
 /** Same per-chunk expression as `searchDocuments`, over text not in the index. */
@@ -853,9 +866,10 @@ export function buildWorkingStatement(
 }
 
 /**
- * Ranks working text (Story Play) with the per-chunk expression of `searchDocuments`;
- * no whole-body vector is built. Runs in the caller's transaction. Callers merge the
- * result with base results under (score desc, path C, document id) before `limit`.
+ * Ranks text outside the index (on-demand editions, Story Play working text) with the
+ * per-chunk expression of `searchDocuments` and localizes the line in the best chunk as the
+ * indexed search does; no whole-body vector is built. Runs in the caller's transaction.
+ * Callers merge the result with base results under (score desc, path C, document id).
  */
 export async function rankWorkingBodies(
   tx: Tx,
@@ -881,11 +895,18 @@ export async function rankWorkingBodies(
   return {
     kind: 'ok',
     ranked: rows
-      .map((row) => ({
-        id: row.id,
-        score: Number(row.score),
-        bestChunk: Number(row.best_chunk),
-      }))
+      .map((row) => {
+        const chunks = prepared.chunks.get(row.id) ?? [];
+        const best = Number(row.best_chunk);
+        const linesBefore = chunks
+          .slice(0, best)
+          .reduce((count, chunk) => count + chunk.split('\n').length - 1, 0);
+        return {
+          id: row.id,
+          score: Number(row.score),
+          line: localizeLine(query, chunks[best] ?? null, linesBefore),
+        };
+      })
       .sort((a, b) => {
         if (b.score !== a.score) {
           return b.score - a.score;
