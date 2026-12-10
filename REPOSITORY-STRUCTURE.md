@@ -56,7 +56,7 @@ Requirements live close to the boundary that owns them, in the [requirement-set 
 
 - A package states its requirements in one document. `REQUIREMENTS.md` is the preferred name for a dedicated one; an existing `CONTRACT.md` that already serves that purpose clearly keeps its name.
 - The rest of the README is the source map, build and test notes, and known gaps. Folders, classes and helpers inside a package get no requirement files of their own.
-- A Design dossier under `work/` is never the only place an accepted requirement is written. Promote it to its home when the Design is accepted, or at its next touch if that was missed.
+- A Design dossier under `work/` is never the only place an accepted requirement is written. Promotion into its home is a condition of completed design acceptance and of implementation readiness. A missed promotion is an engineering failure to repair before construction, not a deferred activity.
 
 ### Agent rules live in layers
 

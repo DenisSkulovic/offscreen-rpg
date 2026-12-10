@@ -2,7 +2,7 @@
 
 **Owns:** how coding agents (Claude Code, Cursor, Codex, Copilot, ChatGPT) load this repository's instructions: `.agents/`, `AGENTS.md`, `CLAUDE.md`, `CHATGPT.md`, `.cursor/`, `.claude/` and `.github/copilot-instructions.md`. **Not:** the in-game Storyteller, its prompts or model behavior. [WORKFLOW.md](../WORKFLOW.md) is the human lifecycle map; [ENGINEERING.md](../ENGINEERING.md) is the public tour. Neither is a second policy owner.
 
-The harness keeps three authority layers apart: product documentation (what and why), technical documentation (architecture, authority and invariants) and code with tests (what is built). Code never becomes the product specification.
+The harness keeps three authority layers apart: product documentation (what and why), technical documentation (architecture, authority and invariants) and code with tests (what is built). The binding order is the [requirements law](../AGENTS.md#requirements-are-the-authority-code-is-an-artifact) in `AGENTS.md`, which every client that loads that file receives at startup. Code never becomes the product specification.
 
 ## What each client loads
 
@@ -32,9 +32,9 @@ Written policy guides behavior but cannot guarantee it. Structural growth is the
 
 ## Context expansion
 
-- **R0:** the task statement, `AGENTS.md` and the constraints it names.
-- **R1:** one product or technical section, or the exact rule or skill. Search filenames and headings before opening large documents.
-- **R2:** the owning code, its callers and the relevant failure path. For an implementation card, the whole mechanism it names.
+- **R0:** the task statement, `AGENTS.md` (including the requirements law) and the constraints it names.
+- **R1:** the affected requirement owners, then one product or technical section, or the exact rule or skill. Search filenames and headings before opening large documents.
+- **R2:** the owning code, its callers and the relevant failure path, after those requirements. For an implementation card, the whole mechanism it names.
 - **R3:** broader investigation, history or specialist references, only for a named remaining uncertainty.
 
 Stop widening when you can state the authority, the current route, a meaningful negative case and the next action. At a role change, pass decisions and evidence identifiers, not the transcript. Before deep source, read the nearest source-adjacent README.
@@ -55,4 +55,4 @@ Stop widening when you can state the authority, the current route, a meaningful 
 
 ## Proving that clients load it
 
-Static Markdown checks do not prove tool behavior. After an instruction change, check in a fresh Claude Code, Cursor and Codex session, and one delegated Claude worker, that each names the file it must load for a task (for example a database migration) and the command that must pass before handoff (`pnpm check:structure`). Record what actually loaded. At the 2026-12-09 activation, Claude Code and a delegated Claude worker passed; Cursor (not logged in) and Codex (not installed) were not run. Run the Cursor check before substantial construction in Cursor. Claim no token saving until it is measured. When a coding-agent session goes wrong, use the `harness-audit` skill for setup problems or [context economics](references/context-economics.md) for waste, and fix one owning layer.
+Static Markdown checks do not prove tool behavior. After an instruction change, check in a fresh Claude Code, Cursor and Codex session, and one delegated Claude worker, that each can state the requirements law (requirements are the authority; code is the artifact; read them before assessing the implementation) and names the file it must load for a task (for example a database migration) and the command that must pass before handoff (`pnpm check:structure`). Record what actually loaded. Reading the rule text in this file is not evidence that a fresh session reasoned from it. At the 2026-12-09 activation, Claude Code and a delegated Claude worker passed the earlier load check (name the migration file and `pnpm check:structure`); they were not asked to state the requirements law, which this Change adds. Cursor (not logged in) and Codex (not installed) were not run. Run the Cursor check before substantial construction in Cursor. Claim no token saving until it is measured. When a coding-agent session goes wrong, use the `harness-audit` skill for setup problems or [context economics](references/context-economics.md) for waste, and fix one owning layer.

@@ -1,6 +1,6 @@
 # Agent knowledge and operating model
 
-This is the file index for `.agents/`. [HARNESS.md](HARNESS.md) explains what each client loads and when. Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction and routes each task to what it needs. [Repository structure](../REPOSITORY-STRUCTURE.md) owns where files belong and when they retire; check it before adding harness folders or instruction files.
+This is the file index for `.agents/`. [HARNESS.md](HARNESS.md) explains what each client loads and when. Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction. Its first engineering law is that requirements are the authority and code is an artifact. It then routes each task to what it needs. [Repository structure](../REPOSITORY-STRUCTURE.md) owns where files belong and when they retire; check it before adding harness folders or instruction files.
 
 **Orientation for people:** the [engineering tour](../ENGINEERING.md) explains why the system works this way and [How we work](../WORKFLOW.md) maps the lifecycle. For an ordinary scoped task, skip both and load only what the task needs.
 
@@ -10,7 +10,7 @@ Permanent product and technical truth lives under [docs/product](../docs/product
 
 | Kind | Purpose | Loading |
 | --- | --- | --- |
-| `AGENTS.md` | Goal, construction rules, authority, safety and task routing | Every session |
+| `AGENTS.md` | Requirements law, then goal, construction rules, authority, safety and task routing | Every session |
 | `STATUS.md`, `ROADMAP.md` | Demonstrated boundary and strategy | Orientation; not authorization |
 | `.agents/rules/` | Durable project rules, one owner per rule | When the task triggers them |
 | `.agents/references/` | Role procedures and curated expertise | When the role needs them |
