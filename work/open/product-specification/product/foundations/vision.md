@@ -1,10 +1,10 @@
 # Vision
 
-**Type:** vision. **Owns:** why Offscreen RPG exists, for whom, the design pillars that settle product trade-offs, and what the product is not. **Does not own:** any feature, rule, screen, increment or status; the documents that own those cite the pillars below by heading.
+**Type:** vision. **Owns:** why Storyhand exists, for whom, the design pillars that settle product trade-offs, and what the product is not. **Does not own:** any feature, rule, screen, increment or status; the documents that own those cite the pillars below by heading.
 
-## What Offscreen RPG is
+## What Storyhand is
 
-Offscreen RPG is an experience of co-creating any story you want with a writer. The Storyteller writes; you take part as the hand of god, steering the story through the options the Storyteller offers. It is not a game: there is no gameplay to master, no win condition, and no fixed genre. You can make it a D&D adventure, explore what a sequel to a beloved saga might be, or live a day as a cartoon character. Whatever the story, the Storyteller writes it and you shape where it goes.
+Storyhand is an experience of co-creating any story you want with a writer. The Storyteller writes; you take part as the hand of god, steering the story through the options the Storyteller offers. It is not a game: there is no gameplay to master, no win condition, and no fixed genre. You can make it a D&D adventure, explore what a sequel to a beloved saga might be, or live a day as a cartoon character. Whatever the story, the Storyteller writes it and you shape where it goes.
 
 The continuing unit is the story. A story may follow an individual, an ensemble, a fellowship, a colony, successive rulers, competing factions, a family across generations, an observer, a place, an abstract phenomenon, or an evolving mixture. It need not keep any one protagonist, or even contain conventional characters. Ordinary stretches and dramatic ones both belong.
 
@@ -12,7 +12,7 @@ The promise is a story that stays true to itself, not a chat window that forgets
 
 ## Why it exists
 
-An ordinary chat with a language model can tell a story, but it forgets, contradicts itself, and loses the thread. Offscreen RPG exists to give a story what that chat lacks: a writer that keeps a durable body of knowledge about its world, a history that stays true, and participants who can steer it without having to write it themselves.
+An ordinary chat with a language model can tell a story, but it forgets, contradicts itself, and loses the thread. Storyhand exists to give a story what that chat lacks: a writer that keeps a durable body of knowledge about its world, a history that stays true, and participants who can steer it without having to write it themselves.
 
 The makers build it as an experience they want to have, and as a portfolio work: a hosted link where a visitor reaches a story, makes a meaningful choice, and sees it continue.
 
@@ -42,7 +42,7 @@ A story outlives any one character, viewpoint or cast. Actors may join, leave, d
 
 ### Shaped for co-op from the start
 
-Offscreen RPG is a co-op experience whose first iteration allows at most one participant per story. It is not a solo experience that may later grow co-op. Every rule is stated for the participants of a story, never for a single user as the only possible one. Inviting friends into one story is the direction of the product, with or without mechanics, and nothing built now may make that direction harder.
+Storyhand is a co-op experience whose first iteration allows at most one participant per story. It is not a solo experience that may later grow co-op. Every rule is stated for the participants of a story, never for a single user as the only possible one. Inviting friends into one story is the direction of the product, with or without mechanics, and nothing built now may make that direction harder.
 
 ### History is exact and persistent
 
@@ -72,7 +72,7 @@ The core assumes no human body, profession, economy, geography or inventory. Any
 
 Opening the product should feel like returning to a story. The screen centers the current passage and the options actually available now; it is not a dashboard of systems. The experience never fakes: while the Storyteller works, the participant sees what it is actually doing, and what is shown as happening is happening.
 
-## What Offscreen RPG is not
+## What Storyhand is not
 
 - **Not a game.** There is no gameplay, no score, no win or loss, and no mechanics unless a story enables a rules family.
 - **Not a role-playing game by definition.** Playing a character is one way to take part, not the product's shape.
