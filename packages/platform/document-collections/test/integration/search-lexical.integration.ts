@@ -26,6 +26,7 @@ import {
   commit,
   commitMany,
   create,
+  headEdition,
   newCollection,
   refOf,
   refusingAuthorize,
@@ -522,6 +523,7 @@ describe('46-case port', () => {
       const stale = await applyBatch(db, alice, {
         collectionId: W,
         operationId: randomUUID(),
+        baseEdition: await headEdition(db, W),
         changes: [
           create('rollback/new.md', 'rollback-marker body'),
           {
@@ -531,7 +533,7 @@ describe('46-case port', () => {
           },
         ],
       });
-      assert.notEqual(stale.kind, 'committed');
+      assert.equal(stale.kind, 'conflict');
       assert.equal(await count(), before);
       assert.equal(await coverage(W), 0);
     },
