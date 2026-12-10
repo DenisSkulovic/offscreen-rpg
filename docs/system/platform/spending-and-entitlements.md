@@ -53,7 +53,7 @@ The whole task cap is held under every applicable platform and account rule when
 
 ## Hold and recovery semantics
 
-Expense is independent of valid output, cancellation, logout and current eligibility. Unknown effect, identity, cost or finality holds the original exposure until conclusively resolved; recovery is protected, incident-specific and explicit, and never resends, delivers, debits or resets money. Usage's [incidents and recovery](../../../packages/commerce/usage/REQUIREMENTS.md#required-behavior) own the exact rules. Correcting a supplier invoice requires a separately approved adjustment, never an arbitrary refund.
+Expense is independent of valid output, cancellation, logout and current eligibility. Who bears it is not: an account allowance bears an operation's expense only when the operation publishes its result; the expense of an operation that ends in a resolved failure without publication is borne by the platform and counts against its safety ceilings only (owner decision 2026-12-10, `(not built)`). Until the outcome is known, the exposure is held against both. Unknown effect, identity, cost or finality holds the original exposure until conclusively resolved; recovery is protected, incident-specific and explicit, and never resends, delivers, debits or resets money. Usage's [incidents and recovery](../../../packages/commerce/usage/REQUIREMENTS.md#required-behavior) own the exact rules. Correcting a supplier invoice requires a separately approved adjustment, never an arbitrary refund.
 
 ## Historical liability and paid activation
 
