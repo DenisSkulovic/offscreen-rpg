@@ -32,7 +32,7 @@ Adjacent owners: [Entitlements](../entitlements/CONTRACT.md) (capability permiss
 | `src/composition/finance.ts` | The one transaction runner: opens the transaction, takes the finance lock, classifies refusal, conflict and commit-unknown |
 | `src/operations.ts` | Open (T0), reserve (T1), close, release, inspect; the one stored-admission reconstruction and authority check (also used by authorize), lane, rule and snapshot checks |
 | `src/dispatch.ts` | Authorize (T2), permit claim and synchronous consume |
-| `src/settlement.ts` | Observations, final charge, hold reasons and incidents |
+| `src/settlement.ts` | Observations, the one reserved-attempt release write (`recordRelease`), final charge, hold reasons and incidents |
 | `src/admin.ts` | Protected operator commands and policy publication |
 | `src/account-administration.ts` | Local allowance read and lane-bound write; replays `local-account-allowance-v1` receipts and writes `-v2` |
 | `src/db/queries.ts` | Finance lock, the shared A/P/U/H expressions for totals and rule sums, windows, the trusted latest-policy read, lane eligibility, the exact unresolved-incident predicate, and the operation identity read for the composer |

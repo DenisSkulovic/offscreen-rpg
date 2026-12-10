@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   checkRevisionVector,
@@ -44,7 +44,8 @@ import {
   type FinanceLock,
 } from './composition/finance.js';
 import { requireRun, type RunRef } from './composition/run.js';
-import { usageAttempt, usageObservation, usageOperation } from './db/tables.js';
+import { recordRelease } from './settlement.js';
+import { usageAttempt, usageOperation } from './db/tables.js';
 import {
   admissionDigest,
   admissionSchema,
@@ -944,9 +945,9 @@ export async function releaseReservedAttempt(
     operationId: operation.id,
     physicalDispatchKey: attempt.physicalDispatchKey,
     logicalAttemptId: attempt.logicalAttemptId,
-    executionInvocationId: z
-      .strictObject({ executionInvocationId: z.uuid() })
-      .parse(operation.executionBinding).executionInvocationId,
+    executionInvocationId: operationBindingSchema.parse(
+      operation.executionBinding,
+    ).executionInvocationId,
     routeId: operation.routeId,
     issuer: lane.issuer,
     billingNamespace: lane.billingNamespace,
@@ -956,39 +957,28 @@ export async function releaseReservedAttempt(
     measurements: [],
     evidenceDigest: canonicalDigest({ releaseDigest, attemptId: attempt.id }),
   });
-  const observationId = randomUUID();
   const digest = canonicalDigest({
     kind: 'release_reserved',
     evidence,
     actorId: operation.actorId,
     source: 'runtime',
   });
-  await tx.insert(usageObservation).values({
-    id: observationId,
-    attemptId: attempt.id,
-    kind: 'release_reserved',
-    evidence,
-    digest,
-    actorId: operation.actorId,
-    source: 'runtime',
-    observedAt: now,
-    requiresHold: false,
-    holdLaneRevision: null,
-  });
-  const moved = await tx
-    .update(usageAttempt)
-    .set({
-      state: 'released',
-      releaseObservationId: observationId,
-      finalizedAt: now,
-    })
-    .where(
-      and(eq(usageAttempt.id, attempt.id), eq(usageAttempt.state, 'reserved')),
-    )
-    .returning({ id: usageAttempt.id });
-  if (moved.length !== 1) {
-    throw new Rollback({ status: 'conflict' });
-  }
+  await recordRelease(
+    tx,
+    {
+      id: randomUUID(),
+      attemptId: attempt.id,
+      kind: 'release_reserved',
+      evidence,
+      digest,
+      actorId: operation.actorId,
+      source: 'runtime',
+      observedAt: now,
+      requiresHold: false,
+      holdLaneRevision: null,
+    },
+    now,
+  );
 }
 
 export type ReleaseReservedResult =
@@ -1119,9 +1109,7 @@ export async function closeIn(
   if (row === undefined) {
     return denied('operation_missing');
   }
-  const owner = z
-    .strictObject({ executionInvocationId: z.uuid() })
-    .safeParse(row.executionBinding);
+  const owner = operationBindingSchema.safeParse(row.executionBinding);
   if (!owner.success) {
     return denied('operation_integrity');
   }
@@ -1155,9 +1143,16 @@ export async function closeIn(
 
   // Only reserved (never sent) rows are released; committed and uncertain
   // attempts keep their pending bound.
-  const reserved = (await listAttempts(tx, row.id)).filter(
-    (attempt) => attempt.state === 'reserved',
-  );
+  const reserved = await tx
+    .select()
+    .from(usageAttempt)
+    .where(
+      and(
+        eq(usageAttempt.operationId, row.id),
+        eq(usageAttempt.state, 'reserved'),
+      ),
+    )
+    .orderBy(asc(usageAttempt.ordinal));
   for (const attempt of reserved) {
     await releaseReservedAttempt(tx, row, lane, attempt, closeDigest, now);
   }
