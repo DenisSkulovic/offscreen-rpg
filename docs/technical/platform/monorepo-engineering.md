@@ -23,7 +23,7 @@ Let a small team and its coding agents change any part of the workspace concurre
 
 ## Required behavior
 
-**Human-ownable engineering.** The engineering system itself (configuration, scripts, task graph, CI) passes the same [tired-engineer test](../../../.agents/rules/code-quality.md#the-tired-engineer-test-owner-direction-2026-12-08) as product code. It uses conventional tools in their conventional shape, so an engineer can find a check, run it and understand a failure without project-specific knowledge.
+**Human-ownable engineering.** The engineering system itself (configuration, scripts, task graph, CI) passes the same [tired-engineer test](../../../.agents/rules/code-quality.md#the-tired-engineer-test) as product code. It uses conventional tools in their conventional shape, so an engineer can find a check, run it and understand a failure without project-specific knowledge.
 
 **No unnecessary machinery.** A repository script exists only when no native feature or maintained dependency can do the job, and its reason is stated. No second task orchestrator, dependency-graph checker, coverage registry or enforcement framework duplicates a selected tool. A maintained tool that does somewhat less is preferred over custom code ([repository tooling](../../../scripts/repo-tools/README.md)). **Policy:** the selected tools (pnpm workspaces, Turborepo, TypeScript, ESLint, dependency-cruiser, Knip, Prettier) are recorded in the [engineering tour](../../../ENGINEERING.md#selected-monorepo-engineering-direction).
 

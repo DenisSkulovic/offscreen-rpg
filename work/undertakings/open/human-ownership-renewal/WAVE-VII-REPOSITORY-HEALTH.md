@@ -4,7 +4,7 @@ Status: RH-01–08 evidence collection complete for the 2026-12-07 cycle. Owner 
 
 ## Next working-session assessment | 2026-12-07 handoff
 
-**Owner direction:** conduct a targeted cleanliness and actual-code quality investigation, including process overhead and new product source. Use [the recurring cleanliness procedure](../../../../.agents/references/repository-maintenance.md#recurring-repository-cleanliness-assessment). No implementation, blanket demolition, resource deletion or pause of independently commissioned work.
+**Owner direction:** conduct a targeted cleanliness and actual-code quality investigation, including process overhead and new product source. Use [the recurring cleanliness procedure](../../../../.agents/references/repository-maintenance.md#procedure). No implementation, blanket demolition, resource deletion or pause of independently commissioned work.
 
 ### Current checkpoint | RH-01–07 (2026-12-07)
 
@@ -293,7 +293,7 @@ Desired residual state after separately authorized owner work: obsolete executab
 
 ## Policy disposition
 
-Current AGENTS.md already binds in-place current-state editing, preproduction retirement at accepted cutover, standard-first engineering and credible production capacity/resource efficiency. Existing code-quality rules require scan-first narration, structural review of large/mixed functions and advisory file/directory growth checks. The earlier proposed duplicate legacy-retirement amendment is withdrawn. Around 300–500 lines merits a human responsibility review, above 500 challenge cohesion and above 800 strongly challenge continued growth, but these are investigation heuristics rather than new lint gates or a mandatory refactor quota. Keep coherent transactions, schemas, tests and algorithms intact when that is clearer and safer. The recurring cleanliness assessment is owned by the existing [repository-maintenance reference](../../../../.agents/references/repository-maintenance.md#recurring-repository-cleanliness-assessment). No new analyzer, ledger, scoring system or approval gate.
+Current AGENTS.md already binds in-place current-state editing, preproduction retirement at accepted cutover, standard-first engineering and credible production capacity/resource efficiency. Existing code-quality rules require scan-first narration, structural review of large/mixed functions and advisory file/directory growth checks. The earlier proposed duplicate legacy-retirement amendment is withdrawn. Around 300–500 lines merits a human responsibility review, above 500 challenge cohesion and above 800 strongly challenge continued growth, but these are investigation heuristics rather than new lint gates or a mandatory refactor quota. Keep coherent transactions, schemas, tests and algorithms intact when that is clearer and safer. The recurring cleanliness assessment is owned by the existing [repository-maintenance reference](../../../../.agents/references/repository-maintenance.md#procedure). No new analyzer, ledger, scoring system or approval gate.
 
 ## Recommended sequence and next checkpoint
 

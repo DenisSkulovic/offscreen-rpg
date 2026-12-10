@@ -41,7 +41,7 @@ A **Change** is a planned lasting implementation **or substantive authoritative-
 
 **Only [work/QUEUE.md](work/QUEUE.md) selects independently tracked executable work.** `Current work: none` is a legitimate state, not a reason to pick a random old ticket. Upon landing code, reconcile the affected permanent docs, implementation evidence and a closeout ledger. Retire completed packets to archive so the live queue stays narrow.
 
-See the [Change work-unit standard](.agents/references/planning.md#issue-shape), [workflow skill](.agents/skills/change-workflow/SKILL.md) and [change reconciliation guard](.agents/rules/documentation.md). Avoid inventing implementation Changes for research-only work or trivial text fixes; a substantive canonical documentation revision may legitimately be a documentation Change.
+See the [Change work-unit standard](.agents/references/planning.md#issue-shape), [workflow skill](.agents/skills/issue-workflow/SKILL.md) and [change reconciliation guard](.agents/rules/documentation.md). Avoid inventing implementation Changes for research-only work or trivial text fixes; a substantive canonical documentation revision may legitimately be a documentation Change.
 
 ## 3. Make documentation a navigable, testable wiki
 
@@ -56,15 +56,15 @@ pnpm docs:check
 
 `docs:check` runs `remark-validate-links` for broken paths and anchors, then confirms every `docs/` page can be reached from `docs/README.md`.
 
-Read the [wiki operating design](https://github.com/DenisSkulovic/offscreen-rpg/blob/34e2b4fd8d9d9967e13311da3a938460b1a02244/work/designs/open/wiki-operating-model/README.md) and [agent navigation standard](.agents/references/documentation-navigation-standard.md). The objective is _correct source discovery with bounded context_, not keeping an agent busy reading.
+Read the [wiki operating design](https://github.com/DenisSkulovic/offscreen-rpg/blob/34e2b4fd8d9d9967e13311da3a938460b1a02244/work/designs/open/wiki-operating-model/README.md) and [agent navigation standard](.agents/rules/documentation.md). The objective is _correct source discovery with bounded context_, not keeping an agent busy reading.
 
 ## 4. Separate responsibilities from models and tools
 
-The [role catalog](.agents/roles/README.md) distinguishes **responsibility** (designer, planner, independent reviewer, implementer, acceptance lead, custodian), **specialization** (React, persistence, security), **execution surface** (whichever client is selected), and **permissions**.
+The [role catalog](.agents/references/roles.md) distinguishes **responsibility** (designer, planner, independent reviewer, implementer, acceptance lead, custodian), **specialization** (React, persistence, security), **execution surface** (whichever client is selected), and **permissions**.
 
 The same procedure works for any capable client. A designer, planner, reviewer or implementation coordinator may use ChatGPT, Claude Code, Cursor or another authorized environment. [CHATGPT.md](CHATGPT.md), [CLAUDE.md](CLAUDE.md) and [.cursor/MODEL-POLICY.md](.cursor/MODEL-POLICY.md) are client adapters. They do not own the roles. The owner's ChatGPT session is currently read-only and delivers artifacts for a local custodian. An independent review context is required where independence matters. A specialist agent is optional when it can change the judgment.
 
-The [layer-zero harness](.agents/HARNESS.md) and [context economics](.agents/references/context-economics.md) emphasize smallest useful evidence, avoiding giant always-on prompts and preserving decisions across sessions. A handoff should pass named authority headings, a few source anchors, known traps, negative tests and unresolved decisions, **not a transcript dump**.
+The [layer-zero harness](.agents/HARNESS.md) and [context economics](.agents/HARNESS.md#context-budget) emphasize smallest useful evidence, avoiding giant always-on prompts and preserving decisions across sessions. A handoff should pass named authority headings, a few source anchors, known traps, negative tests and unresolved decisions, **not a transcript dump**.
 
 ## 5. Make evidence and source freshness part of the design
 

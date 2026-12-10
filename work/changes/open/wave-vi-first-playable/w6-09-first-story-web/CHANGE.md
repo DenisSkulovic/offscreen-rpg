@@ -20,7 +20,7 @@
   - [PLIB §2.1](../../../../designs/open/product-library/E2-CANDIDATE.md#21-creation-the-exact-reference-picker-composed-by-fsx), the picker composed inside the creation form;
   - [shared contracts §5](../../../../designs/committee/first-playable/CONVERGENCE.md#5-creative-settings) (Customize).
 - **Rules:**
-  - [architecture boundaries, web family](../../../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages-owner-decision-2026-12-03);
+  - [architecture boundaries, web family](../../../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages);
   - [stack web](../../../../../.agents/rules/stack-web.md).
 - **Baseline:** latest main with accepted ownerTag source incorporated. Each screen consumes the actual committed owner DTOs; do not wait for the complete W6-08 join to author source. Final activation and proof consume the actual joined API. Source facts are in [SOURCE-MAP](SOURCE-MAP.md). Library and dev controls retain their explicit unavailable/absent behavior until their own routes land; no mutual whole-Change join dependency.
 

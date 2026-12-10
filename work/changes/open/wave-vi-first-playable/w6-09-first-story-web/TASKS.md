@@ -30,7 +30,7 @@
     - It handles 401 and 409 `web_owner_changed` centrally in the `QueryCache` and `MutationCache` `onError`, by matching the Problem Details `status` and `code`: it cancels queries, clears the cache, records the refusal watermark and routes to a re-bootstrap.
     - It never replays the click. It exports no fetch helper; capability packages do not import it.
   - Sign-in `callbackURL` = `/home`. A `returnTo` value passes only if it matches the allowlist `^/(home|stories(/new|/launches/<uuid>|/<uuid>(/history(/\d+)?)?)?)$`. Otherwise it is dropped.
-  - **Placement:** `OwnerScope` lives in `@offscreen/authn-web` and is imported only by the app layout, so no capability package imports another ([architecture boundaries](../../../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages-owner-decision-2026-12-03)).
+  - **Placement:** `OwnerScope` lives in `@offscreen/authn-web` and is imported only by the app layout, so no capability package imports another ([architecture boundaries](../../../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages)).
 - **Test:**
   - A tag change remounts the scope and the old cache is gone.
   - A 409 `web_owner_changed` from any query or mutation reaches the central handler once.
@@ -179,7 +179,7 @@
   - `apps/web/app/(authenticated)/{home/{page,loading}.tsx,stories/{page,new/page,launches/[launchId]/page,[storyId]/page,[storyId]/history/page,[storyId]/history/[sequence]/page}.tsx}`;
   - `apps/web/next.config.ts`;
   - `apps/web/package.json` dependencies;
-  - `apps/web/eslint` restrictions extended to `packages/web/*` ([architecture boundaries](../../../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages-owner-decision-2026-12-03) "Activation work").
+  - `apps/web/eslint` restrictions extended to `packages/web/*` ([architecture boundaries](../../../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages) "Activation work").
 - **Algorithm:**
   - Each page awaits its params, calls `requireUser`, and renders the screen with the props and the tag. It contains no logic.
   - `loading.tsx` and `error.tsx` exist per segment where FSX names states.
