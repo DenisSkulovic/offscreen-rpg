@@ -586,16 +586,28 @@ test('publication changes read the two editions and audit the publication id', a
     target,
     [[1]],
     [[1], [2]],
-    [delta(1, null, [id(1), 'a.md'], 'passage')],
+    [delta(1, null, [id(1), 'a.md'], null).slice(0, 5)],
+    [[docId(1), id(1), 'passage']],
   ]);
   const read = await result;
   assert.equal(read.kind, 'ok');
-  assert.equal(read.kind === 'ok' && read.page.state, 'available');
+  assert.ok(read.kind === 'ok' && read.page.state === 'available');
+  assert.equal(
+    read.kind === 'ok' && read.page.state === 'available'
+      ? read.page.changes[0]?.role
+      : undefined,
+    'passage',
+  );
   assert.deepEqual(run.audits[0]?.includes('publication-changes'), true);
   assert.ok(run.audits[0]?.includes(PUBLICATION));
-  const last = run.selects.at(-1)!;
-  assert.ok(!/body|title|labels|sha256/.test(last.sql));
-  assert.ok(last.params.includes(id(22)) && last.params.includes(2));
+  const [versions, roles] = run.selects.slice(-2);
+  assert.ok(!/body|title|labels|sha256/.test(versions!.sql));
+  assert.ok(versions!.params.includes(id(22)) && versions!.params.includes(2));
+  // One batched role lookup for the page, matched by publication and version.
+  assert.match(roles!.sql, /story_publication_document/);
+  assert.ok(
+    roles!.params.includes(PUBLICATION) && roles!.params.includes(id(1)),
+  );
 });
 
 test('a foreign publication is not found and a bad cursor is refused after association', async () => {

@@ -18,6 +18,8 @@ import {
   listDocuments,
   prepareManagedEdition,
   readDocument,
+  readEditionChanges,
+  readVersionMetadata,
   requireAdoptableEdition,
   revokeGrant,
   setGrantRole,
@@ -1153,4 +1155,177 @@ test('chunk storage: the extension and the GIN indexes exist', async () => {
     ),
     2,
   );
+});
+
+test('Q2 edition changes: added, removed, changed and moved in document order, bounded and continued', async () => {
+  const id = await newCollection();
+  const made = committed(
+    await batch(id, [
+      create('a.md', 'a0'),
+      create('b.md', 'b0'),
+      create('c.md', 'c0'),
+    ]),
+  ).changed;
+  const v = (path: string) => made.find((c) => c.path === path)!;
+  const next = committed(
+    await batch(id, [
+      {
+        kind: 'update',
+        documentId: v('a.md').documentId,
+        expectedVersionId: v('a.md').versionId,
+        body: 'a1',
+      },
+      {
+        kind: 'rename',
+        documentId: v('b.md').documentId,
+        expectedVersionId: v('b.md').versionId,
+        path: 'moved/b.md',
+      },
+      {
+        kind: 'remove',
+        documentId: v('c.md').documentId,
+        expectedVersionId: v('c.md').versionId,
+      },
+      create('d.md', 'd0'),
+    ]),
+  );
+  const after = (path: string) => next.changed.find((c) => c.path === path)!;
+  const d = after('d.md');
+  const expected = [
+    {
+      documentId: v('a.md').documentId,
+      before: { versionId: v('a.md').versionId, path: 'a.md' },
+      after: { versionId: after('a.md').versionId, path: 'a.md' },
+    },
+    {
+      documentId: v('b.md').documentId,
+      before: { versionId: v('b.md').versionId, path: 'b.md' },
+      after: { versionId: after('moved/b.md').versionId, path: 'moved/b.md' },
+    },
+    {
+      documentId: v('c.md').documentId,
+      before: { versionId: v('c.md').versionId, path: 'c.md' },
+      after: null,
+    },
+    {
+      documentId: d.documentId,
+      before: null,
+      after: { versionId: d.versionId, path: 'd.md' },
+    },
+  ].sort((x, y) => (x.documentId < y.documentId ? -1 : 1));
+  const at = (
+    edition: number,
+    page: { afterDocumentId?: string; limit: number },
+  ) =>
+    db.transaction((tx) =>
+      readEditionChanges(tx, { collectionId: id, edition }, page),
+    );
+
+  assert.deepEqual(await at(next.edition, { limit: 100 }), {
+    kind: 'ok',
+    changes: expected,
+  });
+  // The first edition lists its creates only; a later edition never leaks into it.
+  const first = await at(1, { limit: 100 });
+  assert.ok(first.kind === 'ok');
+  assert.ok(
+    first.changes.every((c) => c.before === null) && first.changes.length === 3,
+  );
+
+  // Bounded pages continue by document id without duplicates or gaps.
+  const one = await at(next.edition, { limit: 3 });
+  assert.ok(one.kind === 'ok');
+  assert.deepEqual(one.changes, expected.slice(0, 3));
+  const two = await at(next.edition, {
+    afterDocumentId: one.changes[2]!.documentId,
+    limit: 3,
+  });
+  assert.deepEqual(two, { kind: 'ok', changes: expected.slice(3) });
+
+  // Missing editions, and editions of another collection, are not available.
+  assert.deepEqual(
+    await at(next.edition + 1, { limit: 10 }),
+    NOT_AVAILABLE_RESULT,
+  );
+  assert.deepEqual(await at(0, { limit: 10 }), NOT_AVAILABLE_RESULT);
+  const other = await newCollection();
+  assert.deepEqual(
+    await db.transaction((tx) =>
+      readEditionChanges(
+        tx,
+        { collectionId: other, edition: next.edition },
+        { limit: 10 },
+      ),
+    ),
+    NOT_AVAILABLE_RESULT,
+  );
+
+  // An empty managed checkpoint is an edition with no changes.
+  const manager = { scopeId: 'changes-scope', actorId: 'play' };
+  const managed = await db.transaction((tx) =>
+    createManagedCollection(tx, manager, {
+      operationId: op(),
+      title: 'Managed',
+    }),
+  );
+  assert.ok(managed.kind === 'created');
+  const empty = prepareManagedEdition(manager, {
+    collectionId: managed.collectionId,
+    operationId: op(),
+    baseEdition: 0,
+    changes: [],
+  });
+  assert.ok(empty.kind === 'ok');
+  committed(
+    await db.transaction((tx) =>
+      commitManagedEdition(tx, manager, empty.prepared),
+    ),
+  );
+  assert.deepEqual(
+    await db.transaction((tx) =>
+      readEditionChanges(
+        tx,
+        { collectionId: managed.collectionId, edition: 1 },
+        { limit: 10 },
+      ),
+    ),
+    { kind: 'ok', changes: [] },
+  );
+});
+
+test('Q2 version metadata: only versions live at that exact edition of that collection', async () => {
+  const id = await newCollection();
+  const [a] = committed(
+    await batch(id, [
+      { ...create('a.md', 'a0'), title: 'Alpha', labels: ['lore'] },
+    ]),
+  ).changed;
+  const [a1] = committed(
+    await batch(id, [
+      {
+        kind: 'update',
+        documentId: a!.documentId,
+        expectedVersionId: a!.versionId,
+        title: 'Alpha two',
+      },
+    ]),
+  ).changed;
+  const other = await newCollection();
+  const [foreign] = committed(
+    await batch(other, [create('x.md', 'x')]),
+  ).changed;
+  const lookup = (edition: number, ids: string[]) =>
+    db.transaction((tx) =>
+      readVersionMetadata(tx, { collectionId: id, edition }, ids),
+    );
+
+  assert.deepEqual(
+    await lookup(1, [a!.versionId, a1!.versionId, foreign!.versionId]),
+    new Map([[a!.versionId, { title: 'Alpha', labels: ['lore'] }]]),
+  );
+  assert.deepEqual(
+    await lookup(2, [a!.versionId, a1!.versionId]),
+    new Map([[a1!.versionId, { title: 'Alpha two', labels: ['lore'] }]]),
+  );
+  assert.deepEqual(await lookup(2, []), new Map());
 });
