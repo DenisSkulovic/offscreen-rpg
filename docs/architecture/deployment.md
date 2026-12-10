@@ -2,7 +2,7 @@
 
 **View:** deployment. **Concern:** what runs where? Commands are in the [development guide](../guides/development.md) and the [deployment testing runbook](../runbooks/deployment-testing.md); the infrastructure source is mapped in [infrastructure](../../infra/README.md).
 
-There are two environments with source today. A release environment is owner intent without a design (risks and debt (`risks-and-debt.md`)).
+There are two environments with source today. A release environment is owner intent without a design ([risks and debt](risks-and-debt.md)).
 
 ## Development
 

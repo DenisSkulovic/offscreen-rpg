@@ -1,0 +1,76 @@
+# Solution strategy
+
+**View:** solution strategy. **Concern:** which principles and fundamental choices shape every part of Storyhand? This page owns the architecture principles; every other document links them. How agents enforce them in plans, code and reviews is in [architecture boundaries](../../.agents/rules/architecture-boundaries.md).
+
+## Principles
+
+Each principle names its automated check. "Review only" means no tool catches a violation, and the review checklist in [architecture boundaries](../../.agents/rules/architecture-boundaries.md#checklist-for-tech-leads-developers-and-reviewers) does.
+
+### P1. Applications are composition roots
+
+An application runs, routes, hosts and assembles; packages hold what the product does. Business rules, SQL, workflows, activities, provider calls, prompts, billing and authorization decisions live in packages, never in `apps/*`.
+
+- **Web** mounts screens from `web` packages in its routes and owns routing, rendering policy, access boundaries and configuration.
+- **API** controllers authorize, parse, delegate to a package and map the result to HTTP.
+- **Worker** is a generic host that knows how to perform work and not what the work is: one role per process, selected by validated configuration from compiled compositions, with bounded intake and ordered shutdown. Workflows, activities and their business meaning live in packages.
+
+**Check:** `domain-no-nestjs` in `pnpm lint:deps` keeps framework code out of domain packages; placing logic in an app is review only.
+
+### P2. Dependencies point one way
+
+`apps → packages`, never the reverse; runtime code never imports a tool; there are no package cycles. Within packages, families are navigation, not permissions: a new edge needs a reason.
+
+**Check:** `pnpm lint:deps` (`no-import-app`, `no-import-tool`, `no-cycle`, `no-undeclared`, `no-cross-package-relative`), and Turborepo rejects workspace dependency cycles.
+
+### P3. The browser side is separate
+
+Browser code lives in the `web` family: `apps/web → <capability>-web → design-system`, plus the browser-safe `./schemas` entry of a server package. A `web` package never imports a server entry, a database driver, a secret, a workflow or an activity, and capability `web` packages do not import each other; composition across capabilities happens in the route. The browser reaches the backend only over HTTP, with request and response schemas defined once in the server package's `./schemas`.
+
+**Check:** `pnpm lint:deps` (`browser-no-server`, `schemas-pure`, `web-peer-isolation`, `web-http-leaf`, `sql-free`) and `pnpm lint:web`.
+
+### P4. One owner for each kind of state
+
+Each kind of data has one owning package, which alone declares its tables, writes them and opens the transactions that change them ([information](information.md)). Others use the owner's public operations, including its transaction-scoped operations when they must commit together. Each responsibility has one home: two clients for one resource, two schemas for one payload or two implementations of one rule are defects.
+
+**Check:** `db-package-leaf` and `db-subpaths` in `pnpm lint:deps` keep the database package free of domain tables; ownership of tables and rules is review only.
+
+### P5. Public surfaces are deliberate
+
+A package exposes a curated entry through its `package.json` `exports`. Deep imports into another package's source, path aliases around `exports` and relative cross-package paths are not used. Sensitive entries, such as Usage's composition and administration, are importable only by their named consumers.
+
+**Check:** `pnpm lint:deps` (`no-cross-package-relative`, `testing-subpath-test-only`, `usage-composition-importers`, `usage-administration-importers`) and package resolution through `exports`.
+
+### P6. Guarantees live with their owner
+
+Authorization, idempotency, transactions, spending limits, isolation between accounts and recovery are enforced by the package that owns the resource, inside its own operations ([identity and authorization](concepts/identity-and-authorization.md), [transactions and idempotency](concepts/transactions-and-idempotency.md)). A thin application never means a skipped guarantee.
+
+**Check:** review only.
+
+### P7. Durable work is admitted before it runs
+
+Work that outlives a request is first committed as a record by its owning package, then executed by a durable workflow that checks it is the exact execution bound to that record. Domain functions stay callable without the workflow engine; workflows coordinate, activities adapt ([durable execution](concepts/durable-execution.md)).
+
+**Check:** `workflow-deterministic` in `pnpm lint:deps`, with the Temporal bundler and replay tests as the authority on determinism; the admission-first order is review only.
+
+### P8. The model proposes; the system decides
+
+Model output is a proposal. What becomes part of a story, what is spent and who may act are decided by the owning packages against committed state, never by the model alone ([continuing a story](runtime/continuing-a-story.md)).
+
+**Check:** review only.
+
+## Fundamental choices
+
+| Choice | Where it applies | Decision record |
+| --- | --- | --- |
+| A TypeScript monorepo on pnpm workspaces and Turborepo | Every unit | [Not yet recorded](risks-and-debt.md) |
+| Next.js and React for the web application | Web, `web` packages | [0002](../decisions/0002-react-next-client.md) |
+| NestJS on Express for the HTTP API | API | Not yet recorded |
+| PostgreSQL as the one authoritative store, through Drizzle | Every package with state | Not yet recorded |
+| Temporal for durable execution | Worker, story-play, API | Not yet recorded |
+| Better Auth with GitHub sign-in and database sessions | authn, API | Not yet recorded |
+| Mastra agents with the AI SDK, reaching models through OpenRouter | agents, models, story-play | Not yet recorded |
+| A modular monolith of packages with separate API and Worker processes, not services per capability | Every unit | Not yet recorded |
+| Redis publish and subscribe for progress hints | API, Worker, story-play | Not yet recorded |
+| S3-compatible object storage for large immutable bytes | temporal-payloads, API, Worker | Not yet recorded |
+| OpenTelemetry for logs, traces and metrics | observability, every application | Not yet recorded |
+| Kubernetes (Kind locally) with CloudNativePG, the Gateway API and Helm for deployment | Deployment testing | Not yet recorded |

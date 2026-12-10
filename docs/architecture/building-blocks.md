@@ -44,7 +44,7 @@ Telemetry export from every application, and calls to external systems, are in [
 
 ## Package families
 
-Every package lives at `packages/<family>/<leaf>/` with a unique `@offscreen/<name>` identity. Families are navigation, not dependency permissions; the dependency rules are in solution strategy (`solution-strategy.md`).
+Every package lives at `packages/<family>/<leaf>/` with a unique `@offscreen/<name>` identity. Families are navigation, not dependency permissions;[the dependency rules are in solution strategy](solution-strategy.md).
 
 | Family | Holds |
 | --- | --- |
@@ -53,7 +53,7 @@ Every package lives at `packages/<family>/<leaf>/` with a unique `@offscreen/<na
 | `ai` | Agent execution and guarded model inference |
 | `commerce` | Spending custody and entitlements |
 | `foundation` | Technical building blocks with no product meaning: database, cache, object storage, observability, text versioning, Temporal payloads, shared configuration |
-| `web` | Browser-side feature packages, the design system and the HTTP transport. Six of them have no README yet (risks and debt (`risks-and-debt.md`)). |
+| `web` | Browser-side feature packages, the design system and the HTTP transport. Six of them have no README yet ([risks and debt](risks-and-debt.md)). |
 
 ## Server-side packages
 

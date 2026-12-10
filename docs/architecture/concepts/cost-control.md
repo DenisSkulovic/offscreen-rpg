@@ -12,4 +12,4 @@
 - **One send per permit.** Each model call is reserved within the envelope, authorized as a one-use permit, sent once without retrying at the transport, and settled with its exact charge. No provider call runs inside a financial transaction.
 - **Unknown is not zero.** A charge, effect or finality that is not known stays held against every limit until it is resolved by evidence, through protected operator recovery. Publication waits for clearance.
 - **Lanes.** Live and scripted execution spend on separate lanes with separate policies, so scripted development never touches live money.
-- **Failed steps.** The owner decided on 2026-12-10 that a step that fails without publishing costs the participant nothing; the platform bears that expense. This is not built: today every settled charge counts against the account (risks and debt (`../risks-and-debt.md`)).
+- **Failed steps.** The owner decided on 2026-12-10 that a step that fails without publishing costs the participant nothing; the platform bears that expense. This is not built: today every settled charge counts against the account ([risks and debt](../risks-and-debt.md)).
