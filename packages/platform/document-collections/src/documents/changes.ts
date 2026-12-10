@@ -57,7 +57,8 @@ const restore = z.strictObject({
 export const batchSchema = z.strictObject({
   collectionId: z.uuid(),
   operationId: z.uuid(),
-  // Absent for a single-document edit, which conflicts only on its own version.
+  // Optional here, required at commit for every batch except one existing-document edit;
+  // enforced after receipt replay (`commitEdit`).
   baseEdition: z.number().int().min(0).optional(),
   title: title.optional(),
   changes: z.array(

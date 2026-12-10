@@ -16,6 +16,7 @@ import {
   applyBatch,
   createCollection,
   editionFilesystem,
+  getCurrentEdition,
   grepEdition,
   type EditionRef,
   type EditResult,
@@ -68,6 +69,16 @@ export function committed(result: EditResult): Committed {
   return result;
 }
 
+/** The collection's current edition, as `alice` reads it; the base of the next batch. */
+export async function headEdition(
+  db: Db,
+  collectionId: string,
+): Promise<number> {
+  const head = await getCurrentEdition(db, alice, collectionId);
+  assert.equal(head.kind, 'ok', JSON.stringify(head));
+  return head.kind === 'ok' ? head.edition : 0;
+}
+
 export async function commit(
   db: Db,
   collectionId: string,
@@ -77,6 +88,7 @@ export async function commit(
     await applyBatch(db, alice, {
       collectionId,
       operationId: randomUUID(),
+      baseEdition: await headEdition(db, collectionId),
       changes,
     }),
   );
