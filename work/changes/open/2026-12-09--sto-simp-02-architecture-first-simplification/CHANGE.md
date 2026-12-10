@@ -1,9 +1,9 @@
 # STO-SIMP-02 | Architecture-first Storyteller simplification
 
-**State:** Built, awaiting independent built-result review. Not joined.
+**State:** Corrected after the independent review of `1b1637817` (REVISE, A5 only; A1–A4 accepted); awaiting focused confirmation. Not joined.
 **Kind:** implementation, compact direct route, plus a bounded evidence specimen (Part B).
 **Approval and owner:** ChatGPT direction of 2026-12-09 ("Storyteller | Architecture-first simplification"). The owner reopened Storyteller's architectural necessity assessment: the earlier renewal improved correctness and completeness but did not challenge retained machinery enough. The completed Changes and their guarantees stay; machinery that the requirements do not need goes.
-**Integration:** `main`, standalone squash, from `2516cd02c`, merged with `main` `d45111547` (no Storyteller, database or migration files changed by either merge). Branch `change/sto-simp-02-architecture`, worktree `../offscreen-rpg-sto-simp-02`.
+**Integration:** `main`, standalone squash, from `2516cd02c`, merged with `main` `d45111547` and `5719cd85b` (no Storyteller, database or migration files changed by any merge). Branch `change/sto-simp-02-architecture`, worktree `../offscreen-rpg-sto-simp-02`.
 
 ## Outcome (Part A)
 
@@ -13,14 +13,14 @@
 | A2 last-owner check    | `count()` of owners, then a second `roleOf` of the target                                                                                                               | One existence query: same profile, role OWNER, another user, `limit 1`, under the root lock the callers already hold                                                                                                                                                                                                                                                                                                                                                                 |
 | A3 source tree         | `clone-profile.ts`, `profile-use.ts`, `sharing.ts` at the root; `profiles/queries.ts` mixed persistence, content conversion and access construction                     | `profiles/copy.ts`, `profiles/selection.ts`, `profiles/sharing.ts` (now also `accessOf`). `db/queries.ts`: root lock, revision and role lookups, revision-skill reads, the revision writer, receipts. `profiles/content.ts`: stored content to `ProfileContent`, head equality, the skill-set rule. No repository class, query interface or wrapper. Public names and the `.`, `./db` and `./schemas` exports unchanged; `schemas.ts` still imports Zod and the settings schema only |
 | A4 structure           | `db/tables.ts` over the length limit; `prepareSkill` over complexity and length; misleading `skills/publish.ts`                                                         | `db/tables/{columns,profiles,skills,index}.ts` (Story Play's arrangement); `./db` points at `db/tables/index.js`; the registry is untouched. `prepareSkill` reads as collect, `frontmatterOf`, `fileSetRefusal`, digest, with the same refusal order. File renamed `skills/prepare.ts`. Two baseline entries pruned; none added, raised or moved                                                                                                                                     |
-| A5 catalogue index     | No index for the `(created_at, id)` keyset                                                                                                                              | `storyteller_profile_created_at_id_idx`, migration `0019_storyteller_catalogue_order.sql`, in its own commit for a review decision (below)                                                                                                                                                                                                                                                                                                                                           |
+| A5 catalogue index     | No index for the `(created_at, id)` keyset                                                                                                                              | Unchanged: the index and its migration (`86312db06`) were reverted by a corrective commit after review. The candidate changes no migration file. Deferred (below)                                                                                                                                                                                                                                                                                                                    |
 
 **Removed:** the per-revision link query in history; the owner count and second role lookup; `profiles/queries.ts` as a mixed module; the unused `PROFILE_KINDS` and `MEMBER_ROLES` constants (the types remain); `prepareSkill`'s re-hash of blob bytes (Mastra's `collectSkillForPublish` computes those hashes with `TextEncoder` over the same strings, and `persistPreparedSkill` verifies the prepared blobs again before storing); the `db/tables.ts` and `skills/publish.ts` baseline entries.
 **Kept:** `createRoot` and `mutateExisting` with their baseline entries. Each is one cohesive transaction sequence; splitting them only to meet a number is not allowed. `skillSetRefusal`, which reads `skill_version`, stays in `profiles/content.ts` as a domain rule, not a revision-skill primitive.
 
 **Footprint:** `packages/domain/storyteller/src` 3,522 → 3,602 lines; tests 3,494 → 3,676. The source growth comes from the batched link reader, the import blocks and headers of the four table files and two new modules, and the two named preparation steps. Nothing was split to reduce a count.
 
-## A5: index evidence and the decision it needs
+## A5: index evidence and decision
 
 - **Absent before:** no index on `storyteller_profile (created_at, id)` in the declaration, the 0000–0018 SQL or the 0018 snapshot. No active worktree had migration changes.
 - **Generated:** `0019_storyteller_catalogue_order.sql` is exactly `CREATE INDEX "storyteller_profile_created_at_id_idx" ON "storyteller_profile" USING btree ("created_at","id");`. The journal and snapshot add only that index. `check:history`, `check:schema` and `review:change` (one new entry; hint `CREATE INDEX`; checklist: locking, transaction compatibility, verification) pass. It is a plain `CREATE INDEX`, which blocks writes to `storyteller_profile` while it builds.
@@ -34,11 +34,18 @@
 | Specimen only: selectable as `UNION ALL` of built-ins and owned    | 16 ms (does not use the index)                           | 13–18 ms                                            |
 
 - **Conclusion from the evidence:** the index helps only `listProfiles`, which has no production caller. It makes the production-connected `listSelectableProfiles` (API catalogue, Story Play) about 6 times slower at this scale, because the planner expects matching rows early in `(created_at, id)` order and they are not there. No production latency is qualified by this experiment.
-- **Recommendation:** do not join A5 as it stands. Either drop the commit, or add the index together with a selectable query that does not depend on scan order. That is a query change outside this commission and needs its own decision.
+- **Decision (review of `1b1637817`, H01):** the index is not added. It significantly improves the unconnected general catalogue but causes an approximately sixfold regression in the connected selectable catalogue on the tested sparse-eligibility workload. Reconsider it together with a selective eligibility-first selectable query when `listProfiles` receives its production consumer. No query rewrite is commissioned here. The specimen and its results above stay as evidence.
 
 ## Part B
 
-Evidence for the skill-storage decision is in [SKILL-STORAGE-EVIDENCE.md](SKILL-STORAGE-EVIDENCE.md). It selects nothing, and no production skill storage changed.
+Evidence is in [SKILL-STORAGE-EVIDENCE.md](SKILL-STORAGE-EVIDENCE.md); the specimen stays as evidence, not production code.
+
+**Decision (review of `1b1637817`): the incumbent skill storage stays.** `skill_version`, `skill_blob`, the revision-skill links, the small PostgreSQL `BlobStore` adapter and Mastra's native versioned skill sources are retained. No storage migration, dependency or production change.
+
+- **`@mastra/pg` rejected:** it cannot join the Drizzle transaction, has no digest identity, uses text ids that the `uuid` foreign keys cannot target and exposes public delete and update operations, so keeping the existing contracts would need custom integration (B3).
+- **Eager per-mission bundle hydration rejected as the default:** retained memory and bytes transferred grow with the permitted skill sizes and worker activity concurrency (about +30 MiB heap for 16 and +94 MiB for 64 maximum-size sources, against under 1 MiB lazily; 2.15 MB received per source) (B2). No cache is introduced to compensate.
+
+The conclusion is also in the package README's storage explanation.
 
 ## Proof (candidate-bound)
 
@@ -57,6 +64,8 @@ Statement counts come from the existing pooled-client test hooks (`recordStateme
 
 ## Remaining
 
-- A5 decision (above).
-- The inherited db-migrations fixture failures (above).
+- **Catalogue order index:** deferred (A5 decision above).
+- **Inherited db-migrations fixture failures:** the two frozen-at-0016 tests (above) belong to database migration tooling; not modified here.
+- **Runtime blob integrity:** publication and reuse verify blob hashes and sizes (`verifySkillTreeBlobs`), but runtime reads through Mastra's `VersionedSkillSource` and `PostgresBlobStore` return stored text without recomputing its hash. Recorded only; no construction here.
+- **Lone-surrogate text ingress (inherited):** a lone UTF-16 surrogate in skill text is stored as U+FFFD and hashed as the same replaced bytes, so it is not refused; only an in-memory source can produce one (B1). Recorded only; no construction here.
 - The package README's remaining obligations are unchanged.

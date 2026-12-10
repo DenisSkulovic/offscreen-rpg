@@ -1,6 +1,6 @@
 # STO-SIMP-02 Part B | Skill-storage specimen evidence
 
-This is evidence for ChatGPT's skill-storage decision. It selects nothing: production skill storage, `skill_blob`, historical versions and release digests are unchanged, and no migration was written. The specimen is [`specimens/skill-bundle.mjs`](specimens/skill-bundle.mjs). It ran twice on disposable PostgreSQL 18 under WSL2 with matching results.
+This is evidence for ChatGPT's skill-storage decision. The decision, to retain the incumbent storage, is recorded in [CHANGE.md](CHANGE.md#part-b). The specimen itself selects nothing: production skill storage, `skill_blob`, historical versions and release digests are unchanged, and no migration was written. The specimen is [`specimens/skill-bundle.mjs`](specimens/skill-bundle.mjs). It ran twice on disposable PostgreSQL 18 under WSL2 with matching results.
 
 ## Mastra sources read (installed `@mastra/core` 1.82.0)
 
