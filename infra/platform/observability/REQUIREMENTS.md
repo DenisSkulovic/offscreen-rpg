@@ -1,20 +1,12 @@
 # Observability platform requirements
 
-**Type:** component requirements. **Owns:** what the development observability group and the release observability stack provide. **Does not own:** what every application reports, honest observations, bounded vocabularies and the infrastructure lifecycle rule ([observability and operability](../../../docs/system/observability-and-operability.md)); telemetry content and redaction ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md)); development trust ([security boundaries](../../../docs/system/security-boundaries.md#development-and-release-separation)); telemetry resource bounds ([performance and capacity](../../../docs/system/performance-and-capacity.md#invariants)); the application SDK ([`@offscreen/observability`](../../../packages/foundation/observability/README.md)); workstation evidence ([infra/monitoring](../../monitoring/REQUIREMENTS.md)).
+**Type:** component requirements. **Owns:** what the release observability stack provides. The development group has its own [requirements](dev/REQUIREMENTS.md). **Does not own:** what every application reports, honest observations, bounded vocabularies and the infrastructure lifecycle rule ([observability and operability](../../../docs/system/observability-and-operability.md)); telemetry content and redaction ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md)); development trust ([security boundaries](../../../docs/system/security-boundaries.md#development-and-release-separation)); telemetry resource bounds ([performance and capacity](../../../docs/system/performance-and-capacity.md#invariants)); the application SDK ([`@offscreen/observability`](../../../packages/foundation/observability/README.md)); workstation evidence ([infra/monitoring](../../monitoring/REQUIREMENTS.md)).
 
 ## Purpose
 
-Receive, admit, store and show the telemetry of the running applications: in development through an optional checkout-local group, and on a Kubernetes cluster through the release stack (the `release` profile; it targets the toolkit cluster `offscreen-release` today).
+Receive, admit, store and show the telemetry of the running applications on a Kubernetes cluster through the release stack (the `release` profile; it targets the toolkit cluster `offscreen-release` today).
 
 ## Required behavior
-
-### Development group
-
-- **The Collector is the admission point.** It admits only the enrolled producer identities and, for each, the selected runtime metrics, the request duration histogram, the database pool metrics and query durations, the API's request and operation spans and the declared static log messages, as listed in [`dev/collector.yaml`](dev/collector.yaml). Unknown services, messages and metric shapes are rejected rather than merged into another series; where a producer's contract says so, an invalid optional field is removed and the record kept.
-- **Authenticated interfaces.** The dashboard interface requires login, with no anonymous access or sign-up. Its metrics endpoint is authenticated separately with its own credential; the administrative credential is never reused or echoed and never reaches an application. Startup downloads nothing: no plugin is installed or updated.
-- **Checkout-local TLS.** Each checkout has its own certificate authority and leaves, trusted exclusively, with no global TLS change. Private keys are readable only by their owner.
-- **Custody separate from activation.** Structural custody and the validity of activation credentials are distinct. A verified owned group that is partial or failed can be inspected and stopped by exact identity even when only its activation credentials are invalid, never when its mount identity or ownership cannot be proven. Mount identity is what Docker can show: for Docker Desktop sources under WSL, the exact path under this checkout, so a file replaced at that path is accepted; where Docker exposes an inode, it must also match. There is no automatic key rotation, adoption, deletion, sibling stop or repair.
-- **Recovery.** The group can be inspected, stopped and restarted under verified ownership.
 
 ### Release stack
 
@@ -30,22 +22,19 @@ Receive, admit, store and show the telemetry of the running applications: in dev
 
 ## Invariants
 
-- **Checkout isolation** of the development group ([local environments](../../../docs/system/engineering-environment.md#local-environments)): lifecycle commands refuse foreign, ambiguous or unprovable ownership and never adopt, delete, repair or stop a sibling's group.
 - **Release trust is limited.** The release stack receives only synthetic telemetry, on cluster-internal addresses, with no host networking, external ingress or backend access control. Its producers share one Collector, its queues and its failure domain. A producer's service name is classification, not authentication. No hostile-producer or tenant confidentiality is claimed.
 
 ## Bounds
 
-- **Objective:** the development group's steady memory stays at or below 1.25 GiB sampled total (not yet measured). The memory ceilings, retention and exporter timeout are policy in the group's configuration ([`dev/`](dev/), root `compose.observability.yaml`) and the release [`values/`](values/).
+- The memory ceilings, retention and exporter timeout are policy in the release [`values/`](values/).
 - A measurement that misses a target does not authorize removing a backend, shortening retention, raising limits or changing release budgets.
-
-> **Needs clarification:** application-side telemetry overhead has no quantitative objective.
 
 > **Needs clarification:** the release stack's deadline budgets in [`identity.mjs`](identity.mjs) differ from the budgets selected in its design, and the source measures some deadlines with the wall clock where the monotonic clock is required. Which budgets are correct is the owner's decision.
 
 ## Not required
 
 - A telemetry ledger or durable queue, lossless traces, exact totals or crash durability.
-- Hostile same-host or tenant isolation, encrypted HTTP inside the local group, production capacity or a hosted deployment.
+- Hostile tenant isolation, production capacity or a hosted deployment.
 - Volume quotas: named volumes and time retention are not quotas.
 - Application enrollment on the release stack, generalized upgrades or recovery, and full drift, provenance or executable-filesystem attestation.
 - Workstation evidence: [infra/monitoring](../../monitoring/REQUIREMENTS.md).

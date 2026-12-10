@@ -1,6 +1,6 @@
 # Observability platform
 
-Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+Requirements: release stack [REQUIREMENTS.md](REQUIREMENTS.md); development group [dev/REQUIREMENTS.md](dev/REQUIREMENTS.md).
 
 The telemetry backends: the optional checkout-local development group (Collector, Prometheus, Loki, Tempo, Grafana) and the cluster observability stack of the `release` profile (the release stack). Development operation: [development observability guide](../../../docs/guides/development-observability.md); release operation is [below](#operating). The application SDK is [`@offscreen/observability`](../../../packages/foundation/observability/README.md).
 
@@ -16,7 +16,7 @@ The telemetry backends: the optional checkout-local development group (Collector
 | `artifacts.mjs`, `artifact-history.mjs` | Release descriptors shared by render and install |
 | `identity.mjs`, `custody.mjs`, `forward.mjs`, `exec-owned.py` | Target identity, lock and pending fence, owned child processes |
 | `install.mjs`, `inventory.mjs`, `readiness.mjs`, `receipt.mjs` | Release install, structural inventory, readiness and the ensure receipt |
-| `tests/` | Source tests |
+| `tests/` | Release source tests (`*.test.mjs`); the development group's Docker specification suite `dev-group.integration.mjs` (`pnpm test:observability`) and its producer |
 
 ## Operating
 

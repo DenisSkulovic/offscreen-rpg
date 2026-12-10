@@ -2,16 +2,14 @@
   "uid": "offscreen-telemetry",
   "title": "Offscreen | Telemetry",
   "schemaVersion": 41,
-  "version": 1,
+  "version": 2,
   "editable": false,
   "refresh": "30s",
   "time": {
     "from": "now-1h",
     "to": "now"
   },
-  "tags": [
-    "offscreen"
-  ],
+  "tags": ["offscreen"],
   "links": [
     {
       "type": "link",
@@ -39,8 +37,8 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "Metric points/s",
-      "description": "Native counters at separate pipeline stages. No exact loss calculation; missing is unknown.",
+      "title": "Log records/s: received, dropped, exported",
+      "description": "Collector counters at each stage. Dropped by admission: undeclared producer, deployment, name or key (OBG-3, OBG-4). Refused: the Collector memory limit. Export failed: the backend refused, the retries ended or the queue was full.",
       "datasource": {
         "type": "prometheus",
         "uid": "offscreen-metrics"
@@ -54,16 +52,16 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(otelcol_receiver_accepted_metric_points{job=\"collector\"}[5m]))",
+          "expr": "sum(rate(otelcol_receiver_accepted_log_records{job=\"collector\"}[$__rate_interval]))",
           "datasource": {
             "type": "prometheus",
             "uid": "offscreen-metrics"
           },
-          "legendFormat": "Accepted"
+          "legendFormat": "Received"
         },
         {
           "refId": "B",
-          "expr": "sum(rate(otelcol_receiver_refused_metric_points{job=\"collector\"}[5m]))",
+          "expr": "sum(rate(otelcol_receiver_refused_log_records{job=\"collector\"}[$__rate_interval]))",
           "datasource": {
             "type": "prometheus",
             "uid": "offscreen-metrics"
@@ -72,12 +70,30 @@
         },
         {
           "refId": "C",
-          "expr": "sum(rate(otelcol_exporter_sent_metric_points{job=\"collector\"}[5m]))",
+          "expr": "sum(rate(otelcol_processor_filter_logs_filtered{job=\"collector\",filter=\"filter/admission\"}[$__rate_interval]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "Dropped by admission"
+        },
+        {
+          "refId": "D",
+          "expr": "sum(rate(otelcol_exporter_sent_log_records{job=\"collector\"}[$__rate_interval]))",
           "datasource": {
             "type": "prometheus",
             "uid": "offscreen-metrics"
           },
           "legendFormat": "Exported"
+        },
+        {
+          "refId": "E",
+          "expr": "sum(rate(otelcol_exporter_send_failed_log_records{job=\"collector\"}[$__rate_interval])) + sum(rate(otelcol_exporter_enqueue_failed_log_records{job=\"collector\"}[$__rate_interval]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "Export failed"
         }
       ],
       "fieldConfig": {
@@ -94,8 +110,8 @@
     {
       "id": 2,
       "type": "timeseries",
-      "title": "Log records/s",
-      "description": "Native counters at separate pipeline stages. No exact loss calculation; missing is unknown.",
+      "title": "Metric points/s: received, dropped, exported",
+      "description": "Collector counters at each stage. Dropped by admission: undeclared producer, deployment, name or key (OBG-3, OBG-4). Refused: the Collector memory limit. Export failed: the backend refused, the retries ended or the queue was full.",
       "datasource": {
         "type": "prometheus",
         "uid": "offscreen-metrics"
@@ -109,16 +125,16 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(otelcol_receiver_accepted_log_records{job=\"collector\"}[5m]))",
+          "expr": "sum(rate(otelcol_receiver_accepted_metric_points{job=\"collector\"}[$__rate_interval]))",
           "datasource": {
             "type": "prometheus",
             "uid": "offscreen-metrics"
           },
-          "legendFormat": "Accepted"
+          "legendFormat": "Received"
         },
         {
           "refId": "B",
-          "expr": "sum(rate(otelcol_receiver_refused_log_records{job=\"collector\"}[5m]))",
+          "expr": "sum(rate(otelcol_receiver_refused_metric_points{job=\"collector\"}[$__rate_interval]))",
           "datasource": {
             "type": "prometheus",
             "uid": "offscreen-metrics"
@@ -127,12 +143,30 @@
         },
         {
           "refId": "C",
-          "expr": "sum(rate(otelcol_exporter_sent_log_records{job=\"collector\"}[5m]))",
+          "expr": "sum(rate(otelcol_processor_filter_datapoints_filtered{job=\"collector\",filter=\"filter/admission\"}[$__rate_interval]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "Dropped by admission"
+        },
+        {
+          "refId": "D",
+          "expr": "sum(rate(otelcol_exporter_sent_metric_points{job=\"collector\"}[$__rate_interval]))",
           "datasource": {
             "type": "prometheus",
             "uid": "offscreen-metrics"
           },
           "legendFormat": "Exported"
+        },
+        {
+          "refId": "E",
+          "expr": "sum(rate(otelcol_exporter_send_failed_metric_points{job=\"collector\"}[$__rate_interval])) + sum(rate(otelcol_exporter_enqueue_failed_metric_points{job=\"collector\"}[$__rate_interval]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "Export failed"
         }
       ],
       "fieldConfig": {
@@ -149,8 +183,8 @@
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Backend scrape success",
-      "description": "Metrics endpoint scrape only; missing is unknown.",
+      "title": "Spans/s: received, dropped, exported",
+      "description": "Collector counters at each stage. Dropped by admission: undeclared producer, deployment, name or key (OBG-3, OBG-4). Refused: the Collector memory limit. Export failed: the backend refused, the retries ended or the queue was full.",
       "datasource": {
         "type": "prometheus",
         "uid": "offscreen-metrics"
@@ -158,13 +192,86 @@
       "gridPos": {
         "x": 0,
         "y": 8,
-        "w": 24,
+        "w": 12,
         "h": 8
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "up{job=~\"collector|prometheus|loki|tempo|grafana\"}",
+          "expr": "sum(rate(otelcol_receiver_accepted_spans{job=\"collector\"}[$__rate_interval]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "Received"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(otelcol_receiver_refused_spans{job=\"collector\"}[$__rate_interval]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "Refused"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(otelcol_processor_filter_spans_filtered{job=\"collector\",filter=\"filter/admission\"}[$__rate_interval]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "Dropped by admission"
+        },
+        {
+          "refId": "D",
+          "expr": "sum(rate(otelcol_exporter_sent_spans{job=\"collector\"}[$__rate_interval]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "Exported"
+        },
+        {
+          "refId": "E",
+          "expr": "sum(rate(otelcol_exporter_send_failed_spans{job=\"collector\"}[$__rate_interval])) + sum(rate(otelcol_exporter_enqueue_failed_spans{job=\"collector\"}[$__rate_interval]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "Export failed"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Backend scrape success",
+      "description": "1 when Prometheus scraped the member last time; a gap is no data.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=~\"collector|prometheus|loki|tempo\"}",
           "datasource": {
             "type": "prometheus",
             "uid": "offscreen-metrics"
@@ -175,6 +282,8 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
+          "min": 0,
+          "max": 1,
           "custom": {
             "spanNulls": false
           }

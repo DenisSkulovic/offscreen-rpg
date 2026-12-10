@@ -6,7 +6,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  realpathSync,
   rmSync,
   readdirSync,
   statSync,
@@ -874,74 +873,49 @@ test('malformed unrelated optional metadata blocks only temporal setup, never DB
 
 const OBS_PORTS = '.env.observability.ports';
 const OBS_ADMIN = '.env.observability.grafana';
-const OBS_ROLES = [
-  'observabilityPorts',
-  'observabilityActivation',
-  'observabilityClient',
-];
 const observability = { port: '14317', uiPort: '13300' };
-const obsDir = (dir) => join(dir, '.offscreen-dev-runtime', 'observability');
 function observed() {
   const dir = dbOnly();
   setupService(dir, 'observability', observability);
   return dir;
 }
 
-test('observability setup writes exact private ports, admin credential and identity', () => {
+test('OBG-11 OBG-18 setup writes the ports and a generated Grafana credential to private files, and nothing else', () => {
   const dir = dbOnly();
+  const before = readdirSync(dir).sort();
   const project = setupService(dir, 'observability', observability);
   assert.equal(
     readFileSync(join(dir, OBS_PORTS), 'utf8'),
     `COMPOSE_PROJECT_NAME=${project}\nOTLP_PORT=14317\nGRAFANA_PORT=13300\n`,
   );
-  const admin = readFileSync(join(dir, OBS_ADMIN), 'utf8');
   assert.match(
-    admin,
+    readFileSync(join(dir, OBS_ADMIN), 'utf8'),
     /^GF_SECURITY_ADMIN_USER=admin\nGF_SECURITY_ADMIN_PASSWORD=[A-Za-z0-9_-]{43}\n$/,
   );
-  const metrics = readFileSync(
-    join(obsDir(dir), 'grafana-metrics-password'),
-    'utf8',
-  );
-  assert.ok(!admin.includes(metrics));
   for (const name of [OBS_PORTS, OBS_ADMIN])
     assert.equal(statSync(join(dir, name)).mode & 0o777, 0o600, name);
+  assert.deepEqual(
+    readdirSync(dir).sort(),
+    [...before, OBS_ADMIN, OBS_PORTS].sort(),
+  );
 });
 
-test('observability projections carry exactly their finite keys and no credential reaches any role', () => {
+test('OBG-25 the ports role carries exactly the project and ports, and no role carries a Grafana credential', () => {
   const dir = checkout();
   setupHost(dir, options());
   setupService(dir, 'observability', observability);
-  const project = projectName(dir);
-  const structural = [
-    `COMPOSE_PROJECT_NAME=${project}`,
+  assert.deepEqual(lines(dir, 'observabilityPorts'), [
+    `COMPOSE_PROJECT_NAME=${projectName(dir)}`,
     'OTLP_PORT=14317',
     'GRAFANA_PORT=13300',
-    `OBS_UID=${process.getuid()}`,
-    `OBS_GID=${process.getgid()}`,
-  ];
-  assert.deepEqual(lines(dir, 'observabilityPorts'), structural);
-  assert.deepEqual(lines(dir, 'observabilityActivation'), structural);
-  const real = realpathSync(obsDir(dir));
-  assert.deepEqual(lines(dir, 'observabilityClient'), [
-    'OTEL_SDK_DISABLED=false',
-    'OTEL_EXPORTER_OTLP_ENDPOINT=https://127.0.0.1:14317',
-    'DEPLOYMENT_ENVIRONMENT=development',
-    `OTEL_EXPORTER_OTLP_CERTIFICATE=${join(real, 'ca.crt')}`,
-    `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE=${join(real, 'client.crt')}`,
-    `OTEL_EXPORTER_OTLP_CLIENT_KEY=${join(real, 'client.key')}`,
   ]);
-  for (const role of [...ROLES])
+  for (const role of [...ROLES, 'observabilityPorts'])
     for (const entry of lines(dir, role))
-      assert.ok(!/OTEL|OTLP|GRAFANA|GF_|OBS_/.test(entry), `${role} ${entry}`);
-  for (const role of OBS_ROLES)
-    assert.throws(() => emit(dir, role, { admit: true }), /no admit/, role);
-  for (const role of ['observabilityActivation', 'observabilityClient'])
-    assert.throws(() => readRole(dir, role), /unknown role/, role);
+      assert.ok(!/GF_|GRAFANA_ADMIN/.test(entry), `${role} ${entry}`);
   assert.throws(() => emit(dir, 'observabilityGrafana'), /unknown role/);
 });
 
-test('observability ports must be distinct canonical ports clear of base and optional metadata', () => {
+test('OBG-18 setup refuses equal ports and ports this checkout already uses, without writing', () => {
   const dir = dbOnly();
   setupService(dir, 'temporal', { port: '17233', uiPort: '18233' });
   for (const [port, uiPort] of [
@@ -963,7 +937,6 @@ test('observability ports must be distinct canonical ports clear of base and opt
     );
   assert.ok(!existsSync(join(dir, OBS_PORTS)));
   assert.ok(!existsSync(join(dir, OBS_ADMIN)));
-  assert.ok(!existsSync(obsDir(dir)));
   setupService(dir, 'observability', observability);
   for (const taken of ['14317', '13300'])
     assert.throws(
@@ -972,76 +945,22 @@ test('observability ports must be distinct canonical ports clear of base and opt
     );
 });
 
-test('observability setup refuses any partial state without writing', () => {
-  for (const plant of [
-    (dir) => write(dir, OBS_PORTS, 'X=1\n'),
-    (dir) => write(dir, OBS_ADMIN, 'X=1\n'),
-    (dir) => mkdirSync(obsDir(dir), { recursive: true, mode: 0o700 }),
-  ]) {
+test('OBG-18 setup refuses when either file exists, without writing', () => {
+  for (const name of [OBS_PORTS, OBS_ADMIN]) {
     const dir = dbOnly();
-    plant(dir);
-    const present = () =>
-      [join(dir, OBS_PORTS), join(dir, OBS_ADMIN), obsDir(dir)].map(existsSync);
-    const before = present();
+    write(dir, name, 'X=1\n');
     assert.throws(
       () => setupService(dir, 'observability', observability),
       /already exists/,
     );
-    assert.deepEqual(present(), before);
+    assert.deepEqual(
+      [OBS_PORTS, OBS_ADMIN].map((file) => existsSync(join(dir, file))),
+      [OBS_PORTS, OBS_ADMIN].map((file) => file === name),
+    );
   }
 });
 
-test('structural projection survives broken activation inputs that activation and client refuse', () => {
-  const refused = (dir) => {
-    assert.ok(emit(dir, 'observabilityPorts').endsWith(`${SENTINEL}\0`));
-    for (const role of ['observabilityActivation', 'observabilityClient'])
-      assert.throws(
-        () => emit(dir, role),
-        (error) => !/[A-Za-z0-9_-]{43}/.test(error.message),
-        role,
-      );
-  };
-  const metrics = (dir) =>
-    readFileSync(join(obsDir(dir), 'grafana-metrics-password'), 'utf8');
-  for (const damage of [
-    (dir) => rmSync(join(dir, OBS_ADMIN)),
-    (dir) => write(dir, OBS_ADMIN, 'garbage\n'),
-    (dir) =>
-      write(
-        dir,
-        OBS_ADMIN,
-        `GF_SECURITY_ADMIN_USER=root\nGF_SECURITY_ADMIN_PASSWORD=${'a'.repeat(43)}\n`,
-      ),
-    (dir) =>
-      write(
-        dir,
-        OBS_ADMIN,
-        'GF_SECURITY_ADMIN_USER=admin\nGF_SECURITY_ADMIN_PASSWORD=has space\n',
-      ),
-    (dir) =>
-      write(
-        dir,
-        OBS_ADMIN,
-        `GF_SECURITY_ADMIN_USER=admin\nGF_SECURITY_ADMIN_PASSWORD=${metrics(dir)}\n`,
-      ),
-    (dir) => rmSync(join(obsDir(dir), 'client.key')),
-    // An unchanged certificate that fails validation, as an expired one would.
-    (dir) => writeFileSync(join(obsDir(dir), 'server.crt'), 'garbage\n'),
-    (dir) => write(dir, '.env.objects.ports', 'garbage\n'),
-    (dir) =>
-      write(
-        dir,
-        '.env.objects.ports',
-        `COMPOSE_PROJECT_NAME=${projectName(dir)}\nOBJECT_STORAGE_PORT=13300\n`,
-      ),
-  ]) {
-    const dir = observed();
-    damage(dir);
-    refused(dir);
-  }
-});
-
-test('observability role refuses bad grammar or custody and never disturbs DB-only reads', () => {
+test('a malformed ports file refuses the observability role and never disturbs DB-only reads', () => {
   const dir = observed();
   const project = projectName(dir);
   const body = (p, a, b) =>
@@ -1054,14 +973,10 @@ test('observability role refuses bad grammar or custody and never disturbs DB-on
     `${body(project, 14317, 13300)}EXTRA=1\n`,
   ]) {
     write(dir, OBS_PORTS, bad);
-    for (const role of OBS_ROLES)
-      assert.throws(() => emit(dir, role), undefined, `${role} ${bad}`);
+    assert.throws(() => emit(dir, 'observabilityPorts'), undefined, bad);
     for (const role of ['compose', 'postgres', 'migrate'])
       assert.ok(emit(dir, role).endsWith(`${SENTINEL}\0`), role);
   }
-  write(dir, OBS_PORTS, body(project, 14317, 13300));
-  chmodSync(join(obsDir(dir), 'lock'), 0o644);
-  assert.throws(() => emit(dir, 'observabilityPorts'), /lock/);
 });
 
 const PHOENIX_PORTS = '.env.phoenix.ports';
@@ -1237,29 +1152,16 @@ test('phoenix admission and role validation refuse foreign, malformed or unsafe 
 
 const PHOENIX_INGEST = '.env.phoenix.ingest';
 
-function withPhoenixPort(value, body) {
-  process.env.PHOENIX_PORT = value;
-  try {
-    body();
-  } finally {
-    delete process.env.PHOENIX_PORT;
-  }
-}
-
-test('agent tracing ingest emits only AGENT_TRACING_API_KEY and never through the worker role', () => {
+test('OBP-11 the tracing projection is the configured Phoenix port and the ingest key, never through the worker role', () => {
   const dir = dbOnly();
   setupService(dir, 'phoenix', { port: '16006' });
   const key = 'a'.repeat(43);
   write(dir, PHOENIX_INGEST, `PHOENIX_API_KEY=${key}\n`);
   chmodSync(join(dir, PHOENIX_INGEST), 0o600);
-  // The port is the caller's, even when the file says something else by now.
-  withPhoenixPort('16999', () =>
-    assert.deepEqual(lines(dir, 'agentTracingClient'), [
-      'AGENT_TRACING_ENDPOINT=http://127.0.0.1:16999/v1/traces',
-      `AGENT_TRACING_API_KEY=${key}`,
-    ]),
-  );
-  assert.throws(() => lines(dir, 'agentTracingClient'), /PHOENIX_PORT/);
+  assert.deepEqual(lines(dir, 'agentTracingClient'), [
+    'AGENT_TRACING_ENDPOINT=http://127.0.0.1:16006/v1/traces',
+    `AGENT_TRACING_API_KEY=${key}`,
+  ]);
   assert.throws(() => lines(dir, 'worker'), /readable regular file/);
 });
 
@@ -1270,11 +1172,9 @@ test('agent tracing ingest refuses malformed, duplicate, symlink or unsafe files
   const refuse = (body, pattern) => {
     write(dir, PHOENIX_INGEST, body);
     chmodSync(join(dir, PHOENIX_INGEST), 0o600);
-    withPhoenixPort('16006', () =>
-      assert.throws(
-        () => emit(dir, 'agentTracingClient'),
-        (error) => pattern.test(error.message) && !error.message.includes(key),
-      ),
+    assert.throws(
+      () => emit(dir, 'agentTracingClient'),
+      (error) => pattern.test(error.message) && !error.message.includes(key),
     );
   };
   refuse('PHOENIX_API_KEY=\n', /malformed|must not be empty/);
@@ -1283,21 +1183,14 @@ test('agent tracing ingest refuses malformed, duplicate, symlink or unsafe files
   refuse(`PHOENIX_API_KEY=${key}\nEXTRA=1\n`, /literal|expected keys/);
   refuse(`PHOENIX_API_KEY=${key}\nPHOENIX_API_KEY=other\n`, /repeat/);
   chmodSync(join(dir, PHOENIX_INGEST), 0o644);
-  withPhoenixPort('16006', () =>
-    assert.throws(
-      () => emit(dir, 'agentTracingClient'),
-      /0600|group or others/,
-    ),
-  );
+  assert.throws(() => emit(dir, 'agentTracingClient'), /0600|group or others/);
   const linked = dbOnly();
   setupService(linked, 'phoenix', { port: '16007' });
   write(linked, PHOENIX_INGEST, `PHOENIX_API_KEY=${key}\n`);
   chmodSync(join(linked, PHOENIX_INGEST), 0o600);
   rmSync(join(dir, PHOENIX_INGEST));
   symlinkSync(join(linked, PHOENIX_INGEST), join(dir, PHOENIX_INGEST));
-  withPhoenixPort('16006', () =>
-    assert.throws(() => emit(dir, 'agentTracingClient'), /regular file/),
-  );
+  assert.throws(() => emit(dir, 'agentTracingClient'), /regular file/);
 });
 
 const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';

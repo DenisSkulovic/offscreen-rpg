@@ -31,13 +31,6 @@ import {
   validateIdentity,
   waitForApi,
 } from './host-identity.mjs';
-import {
-  observabilityIdentityAbsent,
-  readMetricsPassword,
-  setupObservabilityIdentity,
-  validateObservabilityIdentity,
-  validateObservabilityStructure,
-} from './observability-identity.mjs';
 
 export const DATABASE = 'game';
 export const SENTINEL = 'OFFSCREEN_CONFIG_OK';
@@ -67,12 +60,8 @@ const PHOENIX_SECRETS_KEYS = [
 /** Operator-written Phoenix ingest API key; read only by agent tracing projection, never an emitted role. */
 const PHOENIX_INGEST_FILE = '.env.phoenix.ingest';
 const PHOENIX_INGEST_KEYS = ['PHOENIX_API_KEY'];
-/** Initial Grafana admin credential: read by Compose and activation validation, never an emitted role. */
+/** Grafana administrator credential: read by Compose and the readiness check, never an emitted role. */
 const GRAFANA_ADMIN_FILE = '.env.observability.grafana';
-const GRAFANA_ADMIN_KEYS = [
-  'GF_SECURITY_ADMIN_USER',
-  'GF_SECURITY_ADMIN_PASSWORD',
-];
 /** Optional services admitted by `setupService`. */
 const SERVICES = ['phoenix', 'redis', 'temporal', 'objects', 'observability'];
 /** Optional port metadata that a new optional port must not collide with (read-only; a service skips its own file). */
@@ -181,8 +170,6 @@ const UTC_INSTANT =
   /^([0-9]{4}-[0-9]{2}-[0-9]{2})T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]+)?Z$/;
 const EMPTY_ALLOWED = new Set(['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET']);
 const SECRET = /^[A-Za-z0-9_-]{43}$/;
-/** Local Grafana login only (127.0.0.1): any short word is allowed; setup still generates a strong one. */
-const LOCAL_GRAFANA_PASSWORD = /^[A-Za-z0-9_-]+$/;
 /** Phoenix requires at least 32 characters with a lowercase letter and a digit. */
 const PHOENIX_SIGNING_SECRET = /^(?=.*[a-z])(?=.*[0-9])[a-z0-9]{32,}$/;
 
@@ -742,8 +729,8 @@ function setupTemporal(root, compose, requested, requestedUi) {
 }
 
 /**
- * Observability: scoped TLS identity, initial Grafana admin credential and, last, the ports file, so a
- * failed setup never looks configured. Partial state stays private and refuses any later setup.
+ * Observability: the Grafana administrator credential, then the ports file, so a failed setup never
+ * looks configured. Either file present refuses any later setup.
  */
 function setupObservability(root, compose, requestedOtlp, requestedGrafana) {
   const otlpPort = port(requestedOtlp, 'otlp port');
@@ -765,15 +752,10 @@ function setupObservability(root, compose, requestedOtlp, requestedGrafana) {
     );
   const portsFile = join(root, ROLE_FILES.observabilityPorts);
   const adminFile = join(root, GRAFANA_ADMIN_FILE);
-  if (
-    exists(portsFile) ||
-    exists(adminFile) ||
-    !observabilityIdentityAbsent(root)
-  )
+  if (exists(portsFile) || exists(adminFile))
     throw new Error(
       'observability state already exists; setup never overwrites or adopts it',
     );
-  setupObservabilityIdentity(root, project);
   writeExclusive(
     adminFile,
     serialize({
@@ -1120,36 +1102,6 @@ export function readRole(root, role) {
   return values;
 }
 
-/** Everything `up`, `restart` and app binding require: credentials, identity and collision admission. */
-function admitObservability(root) {
-  const ports = readRole(root, 'observabilityPorts');
-  const project = ports.COMPOSE_PROJECT_NAME;
-  const identity = validateObservabilityIdentity(realpathSync(root), project);
-  const admin = readPrivateNamed(root, GRAFANA_ADMIN_FILE, [
-    GRAFANA_ADMIN_KEYS,
-  ]);
-  if (
-    admin.GF_SECURITY_ADMIN_USER !== 'admin' ||
-    !LOCAL_GRAFANA_PASSWORD.test(admin.GF_SECURITY_ADMIN_PASSWORD)
-  )
-    throw new Error(`${GRAFANA_ADMIN_FILE} is malformed`);
-  if (
-    admin.GF_SECURITY_ADMIN_PASSWORD === readMetricsPassword(realpathSync(root))
-  )
-    throw new Error(`${GRAFANA_ADMIN_FILE}: credentials must be independent`);
-  const taken = otherOptionalPorts(
-    root,
-    project,
-    ROLE_FILES.observabilityPorts,
-  );
-  if (
-    taken.includes(Number(ports.OTLP_PORT)) ||
-    taken.includes(Number(ports.GRAFANA_PORT))
-  )
-    throw new Error('observability port collides with another optional port');
-  return { ports, identity };
-}
-
 /** Admission for Phoenix lifecycle: private secrets and no port collisions with other optional files. */
 function admitPhoenix(root) {
   const ports = readRole(root, 'phoenixPorts');
@@ -1184,36 +1136,10 @@ function readPhoenixIngestKey(root) {
   return values.PHOENIX_API_KEY;
 }
 
-/**
- * The three observability projections. `observabilityPorts` is structural (owned directory and lock
- * only), `observabilityActivation` adds full activation admission and `observabilityClient` is the exact
- * application exporter environment (paths only, never contents).
- */
-const OBSERVABILITY_PROJECTIONS = {
-  observabilityPorts(root) {
-    const ports = readRole(root, 'observabilityPorts');
-    const { uid, gid } = validateObservabilityStructure(realpathSync(root));
-    return { ...ports, OBS_UID: uid, OBS_GID: gid };
-  },
-  observabilityActivation(root) {
-    const { ports, identity } = admitObservability(root);
-    return { ...ports, OBS_UID: identity.uid, OBS_GID: identity.gid };
-  },
-  observabilityClient(root) {
-    const { ports, identity } = admitObservability(root);
-    return {
-      OTEL_SDK_DISABLED: 'false',
-      OTEL_EXPORTER_OTLP_ENDPOINT: `https://127.0.0.1:${ports.OTLP_PORT}`,
-      DEPLOYMENT_ENVIRONMENT: 'development',
-      OTEL_EXPORTER_OTLP_CERTIFICATE: identity.paths.caCert,
-      OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE: identity.paths.clientCert,
-      OTEL_EXPORTER_OTLP_CLIENT_KEY: identity.paths.clientKey,
-    };
-  },
-  // PHOENIX_PORT comes from the launcher, which just proved ownership of the pair on that
-  // port. It is not read from the file again.
+/** Projections that are not a role file: the Worker's agent tracing environment. */
+const PROJECTIONS = {
   agentTracingClient(root) {
-    const phoenixPort = port(process.env.PHOENIX_PORT, 'PHOENIX_PORT');
+    const phoenixPort = readRole(root, 'phoenixPorts').PHOENIX_PORT;
     return {
       AGENT_TRACING_ENDPOINT: `http://127.0.0.1:${phoenixPort}/v1/traces`,
       AGENT_TRACING_API_KEY: readPhoenixIngestKey(root),
@@ -1333,9 +1259,9 @@ function frame(entries) {
  * their derived host-identity entries (paths only, never contents) after the identity validates.
  */
 export function emit(root, role, { admit = false } = {}) {
-  if (Object.hasOwn(OBSERVABILITY_PROJECTIONS, role)) {
+  if (Object.hasOwn(PROJECTIONS, role)) {
     if (admit) throw new Error(`${role} takes no admit action`);
-    return frame(Object.entries(OBSERVABILITY_PROJECTIONS[role](root)));
+    return frame(Object.entries(PROJECTIONS[role](root)));
   }
   if (role === 'worker') return frame(Object.entries(playWorker(root)));
   // Only `api-start` asks for this, and only the Admin password leaves the profile this way.

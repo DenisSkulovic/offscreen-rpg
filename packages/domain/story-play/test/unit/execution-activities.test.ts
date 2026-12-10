@@ -19,6 +19,7 @@ import {
 import {
   activityTraceFrom,
   stepNumberFromId,
+  type TraceRecord,
 } from '../../src/activities/trace.js';
 import type {
   ActivityReport,
@@ -1751,7 +1752,7 @@ test('a throwing trace callback does not change Activity results or reports', as
 });
 
 test('wrapped Activities emit traces without input, result or error text', async () => {
-  const traces: ActivityTrace[] = [];
+  const traces: TraceRecord[] = [];
   const activities = createActivities({
     db: ownedDb({ set_id: null }),
     authority: {
@@ -1764,7 +1765,7 @@ test('wrapped Activities emit traces without input, result or error text', async
       scripted: { invokeNative: async () => ({ kind: 'ok' }) } as never,
     },
     runtime: () => ({ run: RUN }),
-    traceActivity: (trace: ActivityTrace) => traces.push(trace),
+    traceActivity: (trace: TraceRecord) => traces.push(trace),
     operations: {
       bindAttempt: async () => ({
         status: 'committed',
@@ -1774,13 +1775,12 @@ test('wrapped Activities emit traces without input, result or error text', async
   } as unknown as StoryPlayActivityDeps);
   await activities.bind({ attemptId: 'a1' });
   assert.equal(traces.length, 1);
-  assert.deepEqual(present(traces[0]), {
-    span: 'story.bind',
-    outcome: 'refused',
-    failed: false,
-    attemptId: 'a1',
-    startedAtMs: traces[0]!.startedAtMs,
-    endedAtMs: traces[0]!.endedAtMs,
+  assert.equal(traces[0]!.name, 'story.bind');
+  assert.equal(traces[0]!.failed, false);
+  assert.deepEqual(present(traces[0]!.attributes), {
+    'offscreen.attempt_id': 'a1',
+    'session.id': 'a1',
+    'offscreen.outcome': 'refused',
   });
   assert.doesNotMatch(JSON.stringify(traces), /secret-refusal-reason/);
 });

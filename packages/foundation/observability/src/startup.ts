@@ -16,6 +16,7 @@ import {
   type SpanProcessor,
 } from '@opentelemetry/sdk-trace-base';
 import { postgresMetrics } from './postgres-metrics.js';
+import { boundedShutdown } from './shutdown.js';
 
 export type { ReadableSpan } from '@opentelemetry/sdk-trace-base';
 
@@ -29,7 +30,7 @@ export interface TelemetryOptions {
   readonly traces?: boolean | undefined;
   /** With traces on, a span for which this is not `true` is dropped before the export queue. */
   readonly admitSpan?: ((span: ReadableSpan) => boolean) | undefined;
-  /** Trace sample ratio in [0, 1]; default 0.1. */
+  /** Fraction of new traces recorded, in [0, 1]; default 1 (every trace). */
   readonly sampleRatio?: number | undefined;
   /** `pg` query durations, and no `pg` spans; API and Worker set it in development. */
   readonly postgres?: boolean | undefined;
@@ -114,18 +115,31 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
   if (endpoint.protocol !== 'http:' && endpoint.protocol !== 'https:') {
     throw new Error('Telemetry endpoint must be http or https.');
   }
-  const ratio = options.sampleRatio ?? 0.1;
+  const ratio = options.sampleRatio ?? 1;
   if (!(ratio >= 0 && ratio <= 1)) {
     throw new Error('Telemetry sample ratio must be within 0..1.');
   }
 
+  try {
+    return startSdk(options, endpoint.origin, ratio);
+  } catch {
+    // Telemetry is optional: the application starts with export off.
+    process.stderr.write('telemetry failed to start; export is off\n');
+    return NOOP;
+  }
+}
+
+function startSdk(
+  options: TelemetryOptions,
+  url: string,
+  ratio: number,
+): Telemetry {
   // ESM imports of CommonJS packages (Pino) bypass `require` patching; the import hook makes
   // instrumentation effective for modules loaded after this point.
   if (options.esmHook !== false) {
     register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
   }
 
-  const url = endpoint.origin;
   const traces = options.traces === true;
   const postgres = options.postgres === true ? postgresMetrics() : undefined;
   const sdk = new NodeSDK({
@@ -172,7 +186,7 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
   let stopped: Promise<void> | undefined;
   return {
     shutdown() {
-      stopped ??= sdk.shutdown().catch(() => undefined);
+      stopped ??= boundedShutdown(() => sdk.shutdown()).then(() => undefined);
       return stopped;
     },
   };

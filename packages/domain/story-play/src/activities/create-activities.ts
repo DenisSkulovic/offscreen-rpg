@@ -55,10 +55,9 @@ import {
   createStepFacts,
   type StepFacts,
 } from '../writing/steps/step-facts.js';
-import { activityTraceFrom } from './trace.js';
+import { activityTraceFrom, traceRecordOf, type TraceRecord } from './trace.js';
 import type {
   ActivityReport,
-  ActivityTrace,
   CompletedDetail,
   GenerateStepActivityInput,
   StoryPlayActivities,
@@ -86,7 +85,7 @@ export interface StoryPlayActivityDeps extends ReconcileDeps {
   /** Told when each Activity starts and how it ends. */
   readonly reportActivity?: (report: ActivityReport) => void;
   /** Metadata-only span per Activity; must not throw back into the Activity. */
-  readonly traceActivity?: (trace: ActivityTrace) => void;
+  readonly traceActivity?: (trace: TraceRecord) => void;
   /** Replaced only by unit tests. */
   readonly runtime?: () => ActivityRuntime;
   readonly operations?: Partial<typeof OPERATIONS>;
@@ -555,7 +554,7 @@ export function createActivities(
         stepFacts,
       );
       if (record !== undefined) {
-        deps.traceActivity?.(record);
+        deps.traceActivity?.(traceRecordOf(record));
       }
     } catch {
       // Tracing never changes what the Activity does.

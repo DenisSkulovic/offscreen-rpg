@@ -20,7 +20,7 @@ The API and Worker report how full their own database pools are and how many cal
 
 ## Rollout
 
-Follow the [steps for mounted files](../../../../../docs/runbooks/development-observability.md#pulling-changes-to-mounted-files): the Collector configuration and a dashboard change. An older Collector drops every pool point and the new panels show no data.
+Follow the [steps for mounted files](../../../../../docs/runbooks/development-observability.md#after-a-pull): the Collector configuration and a dashboard change. An older Collector drops every pool point and the new panels show no data.
 
 ## Limits
 

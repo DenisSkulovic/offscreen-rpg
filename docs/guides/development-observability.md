@@ -2,7 +2,7 @@
 
 **Guide.** Run this checkout's observability group (Collector, Prometheus, Loki, Tempo and Grafana in Docker Compose), send the API, Web and Worker telemetry to it, and read the dashboards. **Reader:** a contributor whose checkout [runs locally](fresh-clone-bootstrap.md).
 
-What the group guarantees is in the [development group requirements](../../infra/platform/observability/REQUIREMENTS.md#development-group); its configuration and dashboards are in [`infra/platform/observability/`](../../infra/platform/observability/README.md) and [`compose.observability.yaml`](../../compose.observability.yaml), which also sets each container's memory ceiling. Tracing the Storyteller's agent work is a separate tool: [trace agent work with Phoenix](agent-tracing.md).
+What the group guarantees is in its [requirements](../../infra/platform/observability/dev/REQUIREMENTS.md); its configuration and dashboards are in [`infra/platform/observability/`](../../infra/platform/observability/README.md) and [`compose.observability.yaml`](../../compose.observability.yaml), which also sets each container's memory ceiling. Tracing the Storyteller's agent work is a separate tool: [trace agent work with Phoenix](agent-tracing.md).
 
 ## Prerequisites
 
@@ -14,13 +14,13 @@ What the group guarantees is in the [development group requirements](../../infra
 
 ## Steps
 
-1. Set up the group once per checkout. It writes private, Git-ignored files (`.env.observability.ports`, `.env.observability.grafana` and `.offscreen-dev-runtime/observability/`) and makes no Docker change:
+1. Set up the group once per checkout. It writes two private, Git-ignored files (`.env.observability.ports` and `.env.observability.grafana`, with a generated Grafana password) and makes no Docker change:
 
    ```sh
    pnpm dev:service observability setup <otlp-port> <grafana-port>
    ```
 
-   It refuses if any of those files already exists. Its certificates are valid for 365 days and are not rotated.
+   It refuses if either file already exists. A checkout set up before 2026-12-10 also has `.offscreen-dev-runtime/observability/` (certificates): nothing reads it any more, and you can delete it.
 
 2. Start the group:
 
@@ -28,13 +28,13 @@ What the group guarantees is in the [development group requirements](../../infra
    pnpm dev:service observability up
    ```
 
-   It starts the five services, waits for them, then checks Grafana. Success prints `group started; Grafana ready`.
+   It creates or starts the five services and waits until Grafana, its three data sources and the Collector answer. Success prints `dev: observability group ready; Grafana http://127.0.0.1:<grafana-port>`. Otherwise it names what is not ready and leaves the group in place.
 
-3. Restart `pnpm dev` (Ctrl-C, then start it again). At start, the launcher checks the group and turns export on for the API, Web and Worker. Do not set `OTEL_*` or TLS variables yourself; the launcher discards them. If the group is not running or not usable, the applications still start, with export off and a short message.
+3. Restart `pnpm dev` (Ctrl-C, then start it again). At start, the launcher checks that this checkout's Collector is running and turns export on for the API, Web and Worker. Do not set `OTEL_*` variables yourself. If the group is not running, the applications still start, with export off and a one-line message.
 
 4. Open `http://127.0.0.1:<grafana-port>` and sign in as `admin` with the password `GF_SECURITY_ADMIN_PASSWORD` from `.env.observability.grafana`. Open that file yourself in an editor; do not paste it anywhere or let an agent read it. Editing the file later does not change the password: Grafana keeps the first one.
 
-5. Day to day, the group takes these commands. `ps` and `logs` only read. `stop` keeps containers and data. `restart` needs all five members; after a configuration change use `up`.
+5. Day to day, the group takes these commands. `ps` and `logs` only read. `stop` keeps containers and data. `restart` restarts every member, which then reads the configuration and dashboard files now in the checkout.
 
    ```sh
    pnpm dev:service observability ps
@@ -45,17 +45,17 @@ What the group guarantees is in the [development group requirements](../../infra
 
    To turn export off, stop the group and restart `pnpm dev`.
 
-### Pulling changes to mounted files
+### After a pull
 
-The containers read their configuration, dashboard and rule files from the checkout. To take a change to any of them:
+The members mount `infra/platform/observability/dev/` and the dashboards as directories. After a change to those files, run `restart`. After a change to `compose.observability.yaml`, run `up`: it recreates the changed members and keeps the volumes, so data and the Grafana login stay.
 
-1. Stop the applications (Ctrl-C on `pnpm dev`).
-2. Run `pnpm dev:service observability stop`.
-3. Pull, check out or merge.
-4. Run `pnpm dev:service observability up`, then start `pnpm dev`.
-5. Check that the change took effect, for example that a changed dashboard shows its new panel.
+### Adding a log message, metric or span
 
-A container may keep the old file content until it is recreated, and `up` and `restart` do not recreate it. If the old behavior remains, stop there and keep the volumes; no launcher command recreates the group.
+The Collector admits only what each application declares in [`collector.yaml`](../../infra/platform/observability/dev/collector.yaml): log messages, metric names and span scopes, each with its attribute keys. Anything else is dropped whole and counted under **Dropped by admission** on the Telemetry dashboard. When you add one, declare it there in both `transform/declare` and `filter/admission`, then run the group's specification suite (it starts its own disposable group):
+
+```sh
+pnpm test:observability
+```
 
 ## Result
 
@@ -65,7 +65,7 @@ Generate some local traffic, wait at least one 15-second metric interval, then l
 | --- | --- |
 | `Offscreen \| Overview` | A recent runtime sample, backend scrape success 1, and the HTTP and story writing panels |
 | `Offscreen \| Node runtime` | Event loop utilization, heap, database connection pools and query durations per process; filter by `job` and `instance` |
-| `Offscreen \| Telemetry` | Metric points and log records per second at each pipeline stage |
+| `Offscreen \| Telemetry` | Per signal (log records, metric points, spans): received, refused at the memory limit, dropped by admission, exported and failed to export |
 | Explore, Loki | `{service_name="game-api"}` and `{service_name="game-worker"}` records. Web sends metrics only |
 | Explore, Tempo | One trace per API request, with child spans for the session check and story calls |
 
@@ -101,10 +101,8 @@ Two API warnings concern story writing:
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| A launcher command fails with `docker-command` | A transient WSL to Docker connection fault | Run the command again |
-| An application starts with export off although the group is healthy | The launcher's check at start failed on a busy machine | Restart that application |
-| `up` fails or times out | A member did not become healthy; the partial group is left in place | Read `ps` and `logs`, fix the cause, run `up` again |
-| `restart` refuses | A member is missing | Run `up` |
-| Every command refuses, including `ps` | The launcher cannot prove the containers, volumes, network, mounts or Docker context are this checkout's | Keep the volumes and identity files; nothing is adopted, repaired or deleted for you. Mount checks: [engine and bind-source identity](../../infra/development/README.md#engine-and-bind-source-identity) |
-| `up` or export refuses after the certificates expire or a credential file is damaged | The identity is no longer valid | `ps`, `logs` and `stop` still work; no command re-enrolls them |
-| Memory or disk runs short | The group's volumes grow with retention; they have no size quota | Stop this group. Do not prune, delete volumes or change limits |
+| An application starts with export off although the group is up | The launcher's check at start found no running Collector, or Docker did not answer in time | Run `ps`; restart that application |
+| `up` or `restart` says `not ready: <members>` | Those members did not answer within the start bound; the group is left in place | Read `logs`, fix the cause, run `up` again |
+| Every command refuses with `not confirmed as this checkout's` | A container of this checkout's Compose project was created from another directory, for example before the checkout moved | Nothing is adopted or removed for you. If it is yours, remove it with Docker and run `up` |
+| A new log message, metric or span never appears | The Collector drops what is not declared; the Telemetry dashboard counts it | Declare it in `collector.yaml` ([above](#adding-a-log-message-metric-or-span)) |
+| Memory or disk runs short | Retention bounds the volumes (7 days or 3 GB of metrics, 72 hours of logs and traces), but `up` does not check free disk | Stop this group. Do not prune or delete volumes you still want |

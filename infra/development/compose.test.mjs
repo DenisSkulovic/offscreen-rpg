@@ -389,14 +389,16 @@ const PHOENIX_DUMMY_PASSWORD = 'fixture-admin-pass-b2c3d4e5';
 
 function phoenixFixture(name, port) {
   const target = join(dir, name);
-  mkdirSync(join(target, 'infra/development'), { recursive: true });
+  mkdirSync(join(target, 'infra/platform/observability/phoenix'), {
+    recursive: true,
+  });
   copyFileSync(
     join(root, 'compose.phoenix.yaml'),
     join(target, 'compose.phoenix.yaml'),
   );
   copyFileSync(
-    join(root, 'infra/development/phoenix-haproxy.cfg'),
-    join(target, 'infra/development/phoenix-haproxy.cfg'),
+    join(root, 'infra/platform/observability/phoenix/haproxy.cfg'),
+    join(target, 'infra/platform/observability/phoenix/haproxy.cfg'),
   );
   writeFileSync(
     join(target, '.env.phoenix.ports'),
@@ -430,9 +432,9 @@ function composePhoenix(target, project, args) {
   );
 }
 
-test('phoenix haproxy config relays one TCP listener with no extras', () => {
+test('OBP-1 the phoenix relay forwards one TCP listener with no extras', () => {
   const cfg = readFileSync(
-    join(root, 'infra/development/phoenix-haproxy.cfg'),
+    join(root, 'infra/platform/observability/phoenix/haproxy.cfg'),
     'utf8',
   );
   // HAProxy refuses to start on a file whose last line has no newline.
@@ -446,7 +448,7 @@ test('phoenix haproxy config relays one TCP listener with no extras', () => {
   }
 });
 
-test('the phoenix file alone renders the pinned pair with isolated backend and one loopback port', () => {
+test('OBP-1 OBP-3 OBP-4 OBP-14 the phoenix file alone renders the pinned pair, an internal backend, one loopback port and a kept volume', () => {
   const target = phoenixFixture('x1', 59206);
   const project = 'offscreen-fixture-x1';
   const result = composePhoenix(target, project, [
@@ -461,7 +463,9 @@ test('the phoenix file alone renders the pinned pair with isolated backend and o
   );
   const config = JSON.parse(result.stdout);
   assert.deepEqual(Object.keys(config.services).sort(), ['haproxy', 'phoenix']);
-  assert.equal(config.volumes, undefined);
+  assert.deepEqual(config.volumes, {
+    'phoenix-data': { name: `${project}_phoenix-data` },
+  });
 
   const phoenix = config.services.phoenix;
   assert.equal(phoenix.image, PHOENIX_IMAGE);
@@ -473,10 +477,15 @@ test('the phoenix file alone renders the pinned pair with isolated backend and o
   assert.equal(phoenix.restart, undefined);
   assert.equal(phoenix.ports, undefined);
   assert.deepEqual(Object.keys(phoenix.networks), ['phoenix-backend']);
-  assert.deepEqual(phoenix.tmpfs, [
-    '/data:uid=65532,gid=65532,mode=0700,size=192m',
-    '/tmp:size=32m',
-  ]);
+  assert.deepEqual(phoenix.tmpfs, ['/tmp:size=32m']);
+  assert.deepEqual(
+    phoenix.volumes.map(({ type, source, target }) => ({
+      type,
+      source,
+      target,
+    })),
+    [{ type: 'volume', source: 'phoenix-data', target: '/home/nonroot' }],
+  );
   assert.equal(
     phoenix.deploy.resources.limits.memory,
     String(768 * 1024 * 1024),
@@ -497,7 +506,7 @@ test('the phoenix file alone renders the pinned pair with isolated backend and o
     PHOENIX_HOST: '0.0.0.0',
     PHOENIX_SECRET: PHOENIX_DUMMY_SECRET,
     PHOENIX_TELEMETRY_ENABLED: 'false',
-    PHOENIX_WORKING_DIR: '/data',
+    PHOENIX_WORKING_DIR: '/home/nonroot',
   });
 
   const haproxy = config.services.haproxy;
@@ -524,7 +533,7 @@ test('the phoenix file alone renders the pinned pair with isolated backend and o
   const tail = (v) => v.source.replaceAll('\\', '/').replace(/^.*\/x1\//, '');
   assert.equal(
     tail(haproxy.volumes[0]),
-    'infra/development/phoenix-haproxy.cfg',
+    'infra/platform/observability/phoenix/haproxy.cfg',
   );
   assert.equal(
     haproxy.deploy.resources.limits.memory,

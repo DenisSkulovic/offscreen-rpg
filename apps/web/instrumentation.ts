@@ -8,7 +8,8 @@ export async function register() {
     return;
   }
   const { startTelemetry } = await import('@offscreen/observability/startup');
-  const { readTelemetryConfig } = await import('./src/server/telemetry-config');
+  const { readTelemetryConfig } =
+    await import('@offscreen/observability/config');
   const config = readTelemetryConfig(process.env);
   startTelemetry({
     serviceName: 'game-web',

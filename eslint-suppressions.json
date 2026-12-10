@@ -747,25 +747,6 @@
       "count": 1
     }
   },
-  "packages/foundation/observability/src/agent-tracing.ts": {
-    "complexity": {
-      "count": 4
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/foundation/observability/src/startup.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/foundation/text-versioning/src/index.ts": {
     "complexity": {
       "count": 1

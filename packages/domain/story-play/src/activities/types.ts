@@ -83,8 +83,8 @@ export type ActivitySpanName =
   | 'story.reconcile';
 
 /**
- * Metadata-only description of one Activity execution for optional tracing. Field names match
- * the Worker observability record; Story Play does not import that package.
+ * Metadata-only description of one Activity execution for optional tracing; `traceRecordOf`
+ * turns it into the record the Worker's tracer exports.
  */
 export interface ActivityTrace {
   readonly span: ActivitySpanName;

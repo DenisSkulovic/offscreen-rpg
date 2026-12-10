@@ -2,6 +2,8 @@
 // Needs TEMPORAL_CLI (absolute path); skipped without it. The database is never reached.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { Buffer } from 'node:buffer';
+import http from 'node:http';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -69,25 +71,30 @@ describe(
         PAYLOAD_CODEC_KEYS: JSON.stringify({
           current: { id: 'k1', key: Buffer.alloc(32).toString('base64url') },
         }),
-        WRITER_ROUTE: JSON.stringify({
-          transport: 'scripted',
-          routeId: 'r',
-          routeVersion: '1',
-          providerId: 'p',
-          modelId: 'model-a',
-          issuer: 'i',
-          billingNamespace: 'b',
-          endpoint: 'https://provider.invalid/v1/chat/completions',
-          priceVersion: '1',
-          unitPrices: {
-            inputMicrousdPerMillionTokens: '1',
-            outputMicrousdPerMillionTokens: '1',
+        WRITER_ROUTES: JSON.stringify({
+          scripted: {
+            transport: 'scripted',
+            routeId: 'r',
+            routeVersion: '1',
+            providerId: 'p',
+            modelId: 'model-a',
+            issuer: 'i',
+            billingNamespace: 'b',
+            endpoint: 'https://provider.invalid/v1/chat/completions',
+            priceVersion: '1',
+            unitPrices: {
+              inputMicrousdPerMillionTokens: '1',
+              outputMicrousdPerMillionTokens: '1',
+            },
+            maxPhysicalDispatches: 1,
+            maxOutputTokensPerStep: 65536,
+            capMicrousd: {
+              initialization: '1',
+              opening: '1',
+              continuation: '1',
+            },
           },
-          maxPhysicalDispatches: 1,
-          maxOutputTokensPerStep: 65536,
-          capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
         }),
-        MODELS_TRANSPORT: 'scripted',
         MODELS_SCRIPT_MODULE: script,
         AGENT_TRACING_ENDPOINT: ENDPOINT,
         AGENT_TRACING_API_KEY: 'test-key',
@@ -113,11 +120,7 @@ describe(
 
     const tracer =
       (shutdown, record = () => {}) =>
-      () => ({
-        record,
-        shutdown,
-        rejectedSpanCount: () => 0,
-      });
+      () => ({ record, shutdown });
 
     test('starts tracing with the configured route and shuts it down on close', async () => {
       let options;
@@ -126,13 +129,17 @@ describe(
         options = given;
         return tracer(async () => void (shutDowns += 1))();
       });
-      const { onDiagnostic, ...rest } = options;
+      const { onDiagnostic, vocabulary, ...rest } = options;
       assert.deepEqual(rest, {
-        deployment: 'development-poc',
         endpoint: ENDPOINT,
         apiKey: 'test-key',
-        modelNames: ['model-a'],
+        serviceName: 'game-worker',
+        projectName: 'offscreen-development',
       });
+      assert.deepEqual(
+        vocabulary['story.generate'].attributes['llm.model_name'].values,
+        ['model-a'],
+      );
       assert.equal(typeof onDiagnostic, 'function');
       assert.equal(shutDowns, 1);
       assert.deepEqual(logged, []);
@@ -154,7 +161,7 @@ describe(
         },
       );
       assert.deepEqual(
-        records.map(({ span, failed }) => [span, failed]),
+        records.map(({ name, failed }) => [name, failed]),
         [['story.bind', true]],
       );
     });
@@ -166,23 +173,19 @@ describe(
       assert.deepEqual(logged, ['agent_tracing_start_failed']);
     });
 
-    for (const [name, shutdown] of [
-      [
-        'throws',
+    test('outside development-poc tracing never starts', async () => {
+      let started = false;
+      const logged = await run(
         () => {
-          throw new Error('secret');
+          started = true;
+          return tracer(async () => {})();
         },
-      ],
-      ['rejects', () => Promise.reject(new Error('secret'))],
-      ['never settles', () => new Promise(() => {})],
-    ]) {
-      test(`close succeeds when tracer shutdown ${name}`, async () => {
-        const began = Date.now();
-        const logged = await run(tracer(shutdown));
-        assert.deepEqual(logged, ['agent_tracing_shutdown_failed']);
-        assert.ok(Date.now() - began < 10_000);
-      });
-    }
+        undefined,
+        { OFFSCREEN_DEPLOYMENT: 'development' },
+      );
+      assert.equal(started, false);
+      assert.deepEqual(logged, []);
+    });
 
     for (const [name, overrides, expected] of [
       [
@@ -204,6 +207,36 @@ describe(
         assert.deepEqual(logged, expected);
       });
     }
+
+    test("an Activity trace is accepted by the real tracer with Story Play's vocabulary", async () => {
+      const bodies = [];
+      const receiver = http.createServer((request, response) => {
+        const chunks = [];
+        request.on('data', (chunk) => chunks.push(chunk));
+        request.on('end', () => {
+          bodies.push(Buffer.concat(chunks).toString('latin1'));
+          response.writeHead(200).end();
+        });
+      });
+      await new Promise((resolve) => receiver.listen(0, '127.0.0.1', resolve));
+      const logged = await run(
+        undefined,
+        async (role) => {
+          await assert.rejects(
+            role.activities.bind({
+              attemptId: '550e8400-e29b-41d4-a716-446655440000',
+            }),
+          );
+        },
+        {
+          AGENT_TRACING_ENDPOINT: `http://127.0.0.1:${receiver.address().port}/v1/traces`,
+        },
+      );
+      await new Promise((resolve) => receiver.close(resolve));
+      assert.deepEqual(logged, []);
+      assert.match(bodies.join(''), /story\.bind/);
+      assert.match(bodies.join(''), /550e8400-e29b-41d4-a716-446655440000/);
+    });
 
     test('the real tracer starts and closes with nothing listening', async () => {
       assert.deepEqual(await run(undefined), []);

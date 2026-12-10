@@ -89,7 +89,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "up{job=~\"collector|prometheus|loki|tempo|grafana\"}",
+          "expr": "up{job=~\"collector|prometheus|loki|tempo\"}",
           "datasource": {
             "type": "prometheus",
             "uid": "offscreen-metrics"

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { startTelemetry } from '../../dist/startup.js';
 
 // Own process (node --test runs each file separately): the ESM import hook is process-global.
-test('enabled telemetry instruments Pino loaded afterwards from ESM', async () => {
+test('OBS-8 a record written inside an active span carries its trace id, with Pino loaded after the start', async () => {
   const sdkRequire = createRequire(
     createRequire(import.meta.url).resolve('@opentelemetry/sdk-node'),
   );

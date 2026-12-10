@@ -2,7 +2,7 @@
 
 **Guide.** Run this checkout's Phoenix trace viewer and send the Worker's agent metadata traces to it. **Reader:** a contributor whose checkout already [writes stories locally](story-play.md).
 
-Phoenix is separate from the [observability group](development-observability.md): its own Compose project, credentials and commands, and `pnpm dev` never starts it. The service is described in [`infra/development/`](../../infra/development/README.md#optional-phoenix-service) and [`compose.phoenix.yaml`](../../compose.phoenix.yaml). Only metadata is sent: no story text, prompts, tool input or output, or error bodies.
+Phoenix is separate from the [observability group](development-observability.md): its own Compose project, credentials and commands, and `pnpm dev` never starts it. What the service guarantees is in its [requirements](../../infra/platform/observability/phoenix/REQUIREMENTS.md) (`OBP`). Only metadata is sent: no story text, prompts, tool input or output, or error bodies.
 
 ## Prerequisites
 
@@ -29,19 +29,20 @@ Phoenix is separate from the [observability group](development-observability.md)
 
 4. Save the key in `.env.phoenix.ingest` in the checkout root, mode `0600`, as the only line `PHOENIX_API_KEY=<key>`.
 
-5. Restart `pnpm dev`. At Worker start the launcher checks Phoenix and gives the Worker alone the trace endpoint and key. Do not set `AGENT_TRACING_*` yourself.
+5. Restart `pnpm dev`. At Worker start the launcher asks Phoenix whether it accepts the key, and only then gives the Worker alone the trace endpoint and key. Do not set `AGENT_TRACING_*` yourself.
 
-6. Day to day, Phoenix takes `ps`, `logs`, `stop` and `restart` (`pnpm dev:service phoenix <command>`). Run them from one terminal at a time.
+6. Day to day, Phoenix takes `ps`, `logs`, `stop` and `restart` (`pnpm dev:service phoenix <command>`). `stop` and `restart` keep traces, the password and API keys.
 
 ## Result
 
-After a story step, Phoenix shows the Worker's Activity spans, each as its own trace grouped by attempt. Without a usable Phoenix the Worker prints `dev: agent tracing is off (Phoenix is not running or its configuration is invalid); starting without it` and runs untraced.
+After a story step, Phoenix shows the Worker's Activity spans, each as its own trace grouped by attempt. When tracing cannot work the Worker prints one line naming why, for example `dev: agent tracing is off (Phoenix is not running); starting without it`, and runs untraced. Without `.env.phoenix.ingest` it prints nothing.
 
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Traces stop after `stop` or `restart` | Phoenix keeps its store in memory: stopping discards traces and the API keys created in the UI | Create a new system key, rewrite `.env.phoenix.ingest`, restart `pnpm dev` |
+| `agent tracing is off (Phoenix refused the key …)` | The key in `.env.phoenix.ingest` was deleted or belongs to another Phoenix | Create a new system key, rewrite `.env.phoenix.ingest`, restart `pnpm dev` |
+| `agent tracing is off (.env.phoenix.ingest is invalid)` | The file is not mode `0600` or holds more than the one `PHOENIX_API_KEY=<key>` line | Rewrite it as in step 4 |
 | Old traces are still there after 7 days | Retention is swept weekly, so a trace can stay for up to about 14 days while Phoenix runs | Expected |
-| A command refuses | The launcher cannot prove the pair, network, image, ports or mounts are this checkout's | Keep your containers and networks; nothing is adopted or removed for you |
-| `stop` stopped both members but then refused with `docker-command` | A transient Docker command failure during its follow-up check | Check with `ps` |
+| A command refuses: `not confirmed as this checkout's` | A container of this checkout's Phoenix project was created from another directory | Remove that container yourself; nothing is adopted or removed for you |
+| `up` says Phoenix did not answer | Phoenix is still starting, or failed | Check `pnpm dev:service phoenix logs`, then run `restart` |

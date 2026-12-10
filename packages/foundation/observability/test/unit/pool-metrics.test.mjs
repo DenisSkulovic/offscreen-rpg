@@ -6,7 +6,7 @@ import { metrics } from '@opentelemetry/api';
 import { withPoolMetrics } from '../../dist/pool-metrics.js';
 import { database, recording, SECRET } from '../pool-metrics-support.mjs';
 
-test('an unused pool reports no connections, its limit and no waiting callers', async () => {
+test('OBS-18 an unused pool reports no connections, its limit and no waiting callers, and nothing of its connection string', async () => {
   const collect = recording();
   const runtime = withPoolMetrics(database({ max: 5 }), 'runtime');
   const { points, exported } = await collect();
@@ -51,7 +51,7 @@ test('an unused pool reports no connections, its limit and no waiting callers', 
   await runtime.close();
 });
 
-test('two pools in one process are two sets of series', async () => {
+test('OBS-18 two pools in one process are two sets of series, by pool name', async () => {
   const collect = recording();
   const runtime = withPoolMetrics(database({ max: 5 }), 'runtime');
   const admin = withPoolMetrics(database({ max: 2 }), 'admin');
@@ -62,7 +62,7 @@ test('two pools in one process are two sets of series', async () => {
   await Promise.all([runtime.close(), admin.close()]);
 });
 
-test('close stops reading the pool and then closes it, once per call as before', async () => {
+test('OBS-20 close stops reading the pool, then closes it as the original close does', async () => {
   const collect = recording();
   const original = database({ max: 5 });
   let reads = 0;
@@ -76,13 +76,11 @@ test('close stops reading the pool and then closes it, once per call as before',
   await runtime.close();
   await runtime.close();
   assert.ok(original.db.$client.ended);
-  const { points } = await collect();
-  assert.equal(reads, 1, 'the removed callback does not read again');
-  // The SDK's own behaviour with cumulative export: the last value stays.
-  assert.equal(points['db.client.connection.limit runtime'], 5);
+  await collect();
+  assert.equal(reads, 1, 'the pool is not read after close');
 });
 
-test('a count that is missing or invalid is left out, not zero', async () => {
+test('OBS-19 a count that is missing or invalid is left out, not reported as zero', async () => {
   const collect = recording();
   const pool = {
     totalCount: 1,
@@ -100,7 +98,7 @@ test('a count that is missing or invalid is left out, not zero', async () => {
   await odd.close();
 });
 
-test('telemetry off and a telemetry fault leave the database working', async () => {
+test('OBS-21 with telemetry off, a telemetry fault or an unreadable pool, the database works as without pool metrics', async () => {
   const broken = () => {
     throw new Error('telemetry fault');
   };

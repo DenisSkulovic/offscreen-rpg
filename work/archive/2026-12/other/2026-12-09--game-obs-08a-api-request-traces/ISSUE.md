@@ -18,7 +18,7 @@ In the `development` deployment the API makes one server span per request, admit
 
 ## Rollout
 
-Follow the [steps for mounted files](../../../../../docs/runbooks/development-observability.md#pulling-changes-to-mounted-files): stop the API and the observability group before pulling, start both afterwards, and check. A restart alone may leave a container on the old files. An older Collector drops every log record of a traced request.
+Follow the [steps for mounted files](../../../../../docs/runbooks/development-observability.md#after-a-pull): stop the API and the observability group before pulling, start both afterwards, and check. A restart alone may leave a container on the old files. An older Collector drops every log record of a traced request.
 
 ## Focused review of `88b374088`
 

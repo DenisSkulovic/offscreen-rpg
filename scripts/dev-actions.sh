@@ -268,108 +268,60 @@ service_roles() {
   load_role "$role" "${2:-}"
 }
 
-# Optional Phoenix pair (application container + loopback relay): separate Compose project; custody and
-# readiness live in phoenix-ownership.mjs. Session SQLite lives in tmpfs; stop and restart discard it.
+# The optional Phoenix service (infra/platform/observability/phoenix/REQUIREMENTS.md): Phoenix and its
+# relay in the Compose project `<project>-phoenix`. compose-members.mjs decides ownership; phoenix.mjs
+# readiness and whether Phoenix accepts the Worker's ingest key.
+PHOENIX_HELPER="$ROOT/infra/development/phoenix.mjs"
 
 phoenix_roles() {
   load_role compose
   [ -e "$ROOT/.env.phoenix.ports" ] || [ -L "$ROOT/.env.phoenix.ports" ] \
     || refuse "Phoenix is not configured for this checkout; run: pnpm dev:service phoenix setup <port>"
   load_role phoenixPorts "${1:-}"
+  verify_local_docker_context
 }
 
 phoenix_compose() {
   timeout --kill-after=10 180 docker --context "$DOCKER_CONTEXT" compose --project-name "${COMPOSE_PROJECT_NAME}-phoenix" \
-    --project-directory "$ROOT" --env-file "$ROOT/.env.phoenix.ports" \
-    -f "$ROOT/compose.phoenix.yaml" "$@"
+    --project-directory "$ROOT" --env-file "$ROOT/.env.phoenix.ports" -f "$ROOT/compose.phoenix.yaml" "$@"
 }
 
-# Prints "absent" or "present <phoenixStatus> <phoenixHealth> <haproxyStatus> <haproxyHealth>".
-# Requires Phoenix roles to be loaded already.
-phoenix_inspect() {
-  local project answer
-  project="${COMPOSE_PROJECT_NAME}-phoenix"
-  verify_local_docker_context
-  answer="$(node "$ROOT/infra/development/phoenix-ownership.mjs" inspect "$ROOT" "$DOCKER_CONTEXT" \
-    "$project" "$PHOENIX_PORT")" || exit 1
-  case "$answer" in
-    absent) echo absent ;;
-    *) echo "present $answer" ;;
-  esac
+# One `<member> <status> <health>` line per member; refuses a service created from another directory.
+phoenix_members() {
+  timeout --kill-after=5 60 node "$ROOT/infra/development/compose-members.mjs" "$ROOT" "$DOCKER_CONTEXT" \
+    "${COMPOSE_PROJECT_NAME}-phoenix" phoenix haproxy \
+    || refuse "Phoenix service was not confirmed as this checkout's"
 }
 
-phoenix_state() {
-  phoenix_roles
-  phoenix_inspect
-}
-
-phoenix_wait_version() {
-  node "$ROOT/infra/development/phoenix-ownership.mjs" version "$1" \
-    || refuse "Phoenix did not report version 22.1.0 on the loopback port; inspect with: pnpm dev:service phoenix logs"
-}
-
-phoenix_require_both_running() {
-  local action="$1" state _present p_status _p_health h_status _h_health
-  state="$(phoenix_state)"
-  read -r _present p_status _p_health h_status _h_health <<<"$state"
-  [ "${p_status:-}" = running ] && [ "${h_status:-}" = running ] \
-    || refuse "Phoenix $action did not leave both members running; inspect with: pnpm dev:service phoenix ps"
-}
-
-phoenix_loss_warning() {
-  echo "dev: Phoenix stop and restart discard stored traces and native API keys in this checkout's session store" >&2
-}
-
-phoenix_verify_stopped() {
-  local state _present p_status _p_health h_status _h_health
-  state="$(phoenix_state)"
-  [ "$state" = absent ] && return 0
-  read -r _present p_status _p_health h_status _h_health <<<"$state"
-  case "$p_status:$h_status" in
-    exited:exited|exited:created|created:exited|created:created) return 0 ;;
-    *) refuse "Phoenix stop did not complete; inspect with: pnpm dev:service phoenix ps" ;;
-  esac
+phoenix_ready() {
+  node "$PHOENIX_HELPER" ready "$PHOENIX_PORT" >/dev/null \
+    || refuse "Phoenix did not answer on 127.0.0.1:$PHOENIX_PORT; inspect with: pnpm dev:service phoenix logs"
 }
 
 phoenix_action() {
-  local action="$1" state
+  local action="$1" members
   case "$action" in
     up) phoenix_roles admit ;;
     *) phoenix_roles ;;
   esac
-  state="$(phoenix_state)"
+  members="$(phoenix_members)" || exit 1
   case "$action" in
     ps)
-      case "$state" in
-        absent) echo "dev: no Phoenix containers for this checkout"; return 0 ;;
-        present\ *)
-          read -r _present p_status p_health h_status h_health <<<"$state"
-          printf 'phoenix - %s %s configured-port=127.0.0.1:%s\nhaproxy - %s %s port=127.0.0.1:%s\n' \
-            "$p_status" "$p_health" "$PHOENIX_PORT" "$h_status" "$h_health" "$PHOENIX_PORT"
-          return 0 ;;
-      esac ;;
-    logs)
-      [ "$state" != absent ] || { echo "dev: no Phoenix containers for this checkout"; return 0; }
-      phoenix_compose logs --tail 200 phoenix haproxy
-      return 0 ;;
+      printf '%s\n' "$members"
+      echo "Phoenix http://127.0.0.1:$PHOENIX_PORT" ;;
+    logs) phoenix_compose logs --no-color --tail 200 ;;
     stop)
-      [ "$state" != absent ] || { echo "dev: no Phoenix containers for this checkout"; return 0; }
-      phoenix_loss_warning
-      phoenix_compose stop phoenix haproxy || refuse "Phoenix stop did not complete; inspect with: pnpm dev:service phoenix ps"
-      phoenix_verify_stopped
-      return 0 ;;
+      phoenix_compose stop || refuse "Phoenix stop did not complete"
+      echo "dev: Phoenix stopped; traces and API keys are kept" ;;
     restart)
-      [ "$state" != absent ] || refuse "no Phoenix containers for this checkout; run: pnpm dev:service phoenix up"
-      phoenix_loss_warning
-      phoenix_compose restart phoenix haproxy \
-        || refuse "Phoenix restart did not complete; resources are left in place"
-      phoenix_wait_version "$PHOENIX_PORT"
-      phoenix_require_both_running restart ;;
+      phoenix_compose restart || refuse "Phoenix restart did not complete"
+      phoenix_ready
+      echo "dev: Phoenix restarted; http://127.0.0.1:$PHOENIX_PORT" ;;
     up)
-      phoenix_compose up -d --wait phoenix haproxy \
+      phoenix_compose up --detach --pull never \
         || refuse "Phoenix up did not complete; resources are left in place"
-      phoenix_wait_version "$PHOENIX_PORT"
-      phoenix_require_both_running up ;;
+      phoenix_ready
+      echo "dev: Phoenix ready; http://127.0.0.1:$PHOENIX_PORT" ;;
     *) refuse "unknown phoenix action" ;;
   esac
 }
@@ -385,241 +337,74 @@ check_db() {
   )
 }
 
-# The optional observability group: five fixed members, custody decided only by observability-custody.mjs.
-# ps/logs/stop use structural custody and never load the Compose model or activation material.
-OBS_SERVICES=(collector prometheus loki tempo grafana)
-OBS_IDS=()
-OBS_STATUSES=()
-OBS_HEALTH=()
+# The optional observability group (infra/platform/observability/dev/REQUIREMENTS.md): five members in
+# this checkout's Compose project. compose-members.mjs decides ownership, observability-group.mjs readiness.
+OBS_GROUP="$ROOT/infra/development/observability-group.mjs"
 
 observability_roles() {
   load_role compose
   [ -e "$ROOT/.env.observability.ports" ] || [ -L "$ROOT/.env.observability.ports" ] \
     || refuse "Observability is not configured for this checkout; run: pnpm dev:service observability setup <otlp-port> <grafana-port>"
   load_role observabilityPorts
+  verify_local_docker_context
 }
 
-# Held on fd 9 (inherited by Docker children) until the action and its re-verification have settled.
-observability_lock() {
-  local lock="$ROOT/.offscreen-dev-runtime/observability/lock" held named
-  exec 9<"$lock" || refuse "observability lock is unreadable"
-  flock -n 9 || refuse "another observability action is in progress"
-  held="$(stat -L -c '%d:%i' /proc/self/fd/9)" && named="$(stat -c '%d:%i' "$lock")" \
-    && [ "$held" = "$named" ] || refuse "observability lock changed while it was being taken"
-}
-
-# $1 = inspect | activate. Accepts only the complete exact answer and fills the OBS_* arrays.
-observability_custody() {
-  local out lines=() i line
-  out="$(node "$ROOT/infra/development/observability-custody.mjs" "$1" "$ROOT" "$DOCKER_CONTEXT" \
-    "$COMPOSE_PROJECT_NAME" "$OTLP_PORT" "$GRAFANA_PORT" && printf .)" \
-    || refuse "observability custody was not confirmed"
-  [[ "$out" == *$'\nok\n.' ]] || refuse "observability custody answer is incomplete"
-  mapfile -t lines < <(printf '%s' "${out%.}")
-  [ "${#lines[@]}" -eq 6 ] && [ "${lines[5]}" = ok ] || refuse "observability custody answer is incomplete"
-  for i in "${!OBS_SERVICES[@]}"; do
-    line="${lines[$i]}"
-    [[ "$line" =~ ^${OBS_SERVICES[$i]}\ (-\ absent\ none|[0-9a-f]{64}\ (created|running|restarting|paused|exited)\ [a-z]{1,16})$ ]] \
-      || refuse "observability custody answer is malformed"
-    read -r _ "OBS_IDS[$i]" "OBS_STATUSES[$i]" "OBS_HEALTH[$i]" <<<"$line"
-  done
+# One `<member> <status> <health>` line per member; refuses a group created from another directory.
+observability_members() {
+  timeout --kill-after=5 60 node "$ROOT/infra/development/compose-members.mjs" "$ROOT" "$DOCKER_CONTEXT" \
+    "$COMPOSE_PROJECT_NAME" collector prometheus loki tempo grafana \
+    || refuse "observability group was not confirmed as this checkout's"
 }
 
 observability_compose() {
-  # Windows docker.exe sees only the variables WSLENV names: bridge the two numeric identities, nothing else.
-  WSLENV=OBS_UID/w:OBS_GID/w timeout --kill-after=10 180 docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
-    --project-directory "$ROOT" --env-file "$ROOT/.env.observability.ports" -f "$ROOT/compose.observability.yaml" "$@" \
-    "${OBS_SERVICES[@]}"
+  timeout --kill-after=10 180 docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
+    --project-directory "$ROOT" --env-file "$ROOT/.env.observability.ports" -f "$ROOT/compose.observability.yaml" "$@"
 }
 
-observability_require_running() {
-  local i
-  for i in "${!OBS_SERVICES[@]}"; do
-    [ "${OBS_STATUSES[$i]}" = running ] || refuse "${OBS_SERVICES[$i]} is not running"
-  done
+observability_ready() {
+  local answer
+  answer="$(node "$OBS_GROUP" ready "$GRAFANA_PORT" "$ROOT/.env.observability.grafana")" \
+    || refuse "the observability group is $answer; inspect with: pnpm dev:service observability logs"
 }
 
 observability_action() {
-  local action="$1" i id line port present=0 running=() before=() verified=() ready
+  local action="$1" members
   observability_roles
-  case "$action" in
-    up|restart|stop) observability_lock ;;
-  esac
-  case "$action" in
-    up|restart)
-      load_role observabilityActivation
-      observability_custody activate ;;
-    *) observability_custody inspect ;;
-  esac
-  for id in "${OBS_IDS[@]}"; do [ "$id" = - ] || present=$((present + 1)); done
+  members="$(observability_members)" || exit 1
   case "$action" in
     ps)
-      for i in "${!OBS_SERVICES[@]}"; do
-        line="${OBS_SERVICES[$i]} ${OBS_IDS[$i]} ${OBS_STATUSES[$i]} ${OBS_HEALTH[$i]}"
-        # Only these two publish a port; custody has validated the mapping of every present member.
-        case "${OBS_SERVICES[$i]}" in
-          collector) port="$OTLP_PORT" ;;
-          grafana) port="$GRAFANA_PORT" ;;
-          *) port='' ;;
-        esac
-        if [ -n "$port" ]; then
-          case "${OBS_STATUSES[$i]}" in
-            running) line+=" port=127.0.0.1:$port" ;;
-            *) line+=" configured-port=127.0.0.1:$port" ;;
-          esac
-        fi
-        echo "$line"
-      done
-      return 0 ;;
-    logs)
-      [ "$present" -gt 0 ] || echo "dev: no observability containers for this checkout"
-      for i in "${!OBS_SERVICES[@]}"; do
-        [ "${OBS_IDS[$i]}" != - ] || continue
-        echo "== ${OBS_SERVICES[$i]}"
-        timeout --kill-after=5 30 docker --context "$DOCKER_CONTEXT" logs --tail 200 "${OBS_IDS[$i]}" \
-          || refuse "logs for ${OBS_SERVICES[$i]} are unreadable"
-      done
-      return 0 ;;
+      printf '%s\n' "$members"
+      echo "OTLP 127.0.0.1:$OTLP_PORT  Grafana http://127.0.0.1:$GRAFANA_PORT" ;;
+    logs) observability_compose logs --no-color --tail 200 ;;
     stop)
-      [ "$present" -gt 0 ] || { echo "dev: no observability containers for this checkout"; return 0; }
-      for i in "${!OBS_SERVICES[@]}"; do
-        case "${OBS_STATUSES[$i]}" in running|restarting|paused) running+=("${OBS_IDS[$i]}") ;; esac
-      done
-      before=("${OBS_IDS[@]}")
-      if [ "${#running[@]}" -gt 0 ]; then
-        timeout --kill-after=10 180 docker --context "$DOCKER_CONTEXT" container stop --time 30 "${running[@]}" \
-          || refuse "observability stop did not complete; inspect with: pnpm dev:service observability ps"
-        observability_custody inspect
-      fi
-      [ "${OBS_IDS[*]}" = "${before[*]}" ] || refuse "observability containers changed during stop"
-      for i in "${!OBS_SERVICES[@]}"; do
-        case "${OBS_STATUSES[$i]}" in
-          running|restarting|paused) refuse "${OBS_SERVICES[$i]} is still running after stop" ;;
-        esac
-      done
-      echo "dev: observability group stopped; data is kept"
-      return 0 ;;
+      observability_compose stop --timeout 30 || refuse "observability stop did not complete"
+      echo "dev: observability group stopped; data is kept" ;;
+    restart)
+      observability_compose restart || refuse "observability restart did not complete"
+      observability_ready
+      echo "dev: observability group restarted; Grafana http://127.0.0.1:$GRAFANA_PORT" ;;
+    up)
+      observability_compose up --detach --pull never \
+        || refuse "observability up did not complete; resources are left in place"
+      observability_ready
+      echo "dev: observability group ready; Grafana http://127.0.0.1:$GRAFANA_PORT" ;;
   esac
-  before=("${OBS_IDS[@]}")
-  if [ "$action" = restart ]; then
-    [ "$present" -eq 5 ] || refuse "the observability group is incomplete; run: pnpm dev:service observability up"
-    observability_compose restart \
-      || refuse "observability restart did not complete; resources are left in place"
-  else
-    observability_compose up -d --wait --wait-timeout 60 --pull never \
-      || refuse "observability up did not complete; resources are left in place"
-  fi
-  observability_custody activate
-  observability_require_running
-  # `up` may create or recreate owned members; `restart` must keep all five.
-  [ "$action" != restart ] || [ "${OBS_IDS[*]}" = "${before[*]}" ] \
-    || refuse "observability containers changed during restart"
-  verified=("${OBS_IDS[@]}")
-  ready="$(node "$ROOT/infra/development/observability-custody.mjs" health "$GRAFANA_PORT")" && [ "$ready" = ok ] \
-    || refuse "Grafana did not become ready"
-  # The health answer counts only if the same five members are still verified and running.
-  observability_custody activate
-  observability_require_running
-  [ "${OBS_IDS[*]}" = "${verified[*]}" ] || refuse "observability containers changed during the readiness check"
-  echo "group started; Grafana ready"
 }
 
-# Optional application telemetry. A credential-clean child of the public launcher decides it; this
-# shell accepts only the complete expected projection, before any application secret is loaded. Every
-# failure leaves export off and never stops the application.
+# Application telemetry: export goes to this checkout's group only while its Collector is running.
+# Every failure leaves export off and never stops the application.
 OBS_PROJECTION=()
-OBS_SCRATCH=''
-OBS_CAPTURE_REASON=''
 
-observability_scratch_remove() {
-  [ -n "$OBS_SCRATCH" ] || return 0
-  rm -f -- "$OBS_SCRATCH/projection"
-  rmdir -- "$OBS_SCRATCH" 2>/dev/null || true
-  OBS_SCRATCH=''
-}
-
-# Runs in a condition context (no errexit): every step returns explicitly.
-observability_capture() {
-  local file port dir entries=() want found entry expected=() capture_status=0
-  OBS_CAPTURE_REASON=''
-  OBS_SCRATCH="$(mktemp -d 2>/dev/null)" || return 1
-  file="$OBS_SCRATCH/projection"
-  (umask 077; : >"$file") || return 1
-  # dev.sh re-scrubs the environment. The child writes to a file capped at 16 KiB, never to a pipe.
-  exec 3>&2
-  exec 2>/dev/null
-  capture_status=0
-  (
-    umask 077
-    ulimit -f 16
-    exec timeout --signal=TERM --kill-after=1s 9s bash "$ROOT/scripts/dev.sh" observability-client
-  ) </dev/null >"$file" 2>/dev/null || capture_status=$?
-  exec 2>&3
-  exec 3>&-
-  if [ "$capture_status" -ne 0 ]; then
-    case "$capture_status" in
-      124) OBS_CAPTURE_REASON='projection timed out' ;;
-      137) OBS_CAPTURE_REASON='projection force-terminated' ;;
-      143) OBS_CAPTURE_REASON='projection terminated' ;;
-      *) OBS_CAPTURE_REASON='projection child failed' ;;
-    esac
-    return 1
-  fi
-  port="$(load_role observabilityPorts && printf '%s' "$OTLP_PORT")" 2>/dev/null \
-    || { OBS_CAPTURE_REASON='invalid projection'; return 1; }
-  dir="$ROOT/.offscreen-dev-runtime/observability"
-  expected=(
-    OTEL_SDK_DISABLED=false
-    "OTEL_EXPORTER_OTLP_ENDPOINT=https://127.0.0.1:$port"
-    DEPLOYMENT_ENVIRONMENT=development
-    "OTEL_EXPORTER_OTLP_CERTIFICATE=$dir/ca.crt"
-    "OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE=$dir/client.crt"
-    "OTEL_EXPORTER_OTLP_CLIENT_KEY=$dir/client.key"
-  )
-  mapfile -d '' -t entries <"$file" || {
-    OBS_CAPTURE_REASON='invalid projection'
-    return 1
-  }
-  [ "${#entries[@]}" -eq 7 ] && [ "${entries[6]}" = OFFSCREEN_CONFIG_OK ] || {
-    OBS_CAPTURE_REASON='invalid projection'
-    return 1
-  }
-  # Byte equality rejects an unterminated last field.
-  printf '%s\0' "${entries[@]}" | cmp -s - "$file" || {
-    OBS_CAPTURE_REASON='invalid projection'
-    return 1
-  }
-  unset 'entries[6]'
-  # Six entries containing each of six distinct literals once: nothing extra, duplicate or altered.
-  for want in "${expected[@]}"; do
-    found=0
-    for entry in "${entries[@]}"; do [ "$entry" != "$want" ] || found=$((found + 1)); done
-    [ "$found" -eq 1 ] || {
-      OBS_CAPTURE_REASON='invalid projection'
-      return 1
-    }
-  done
-  OBS_PROJECTION=("${entries[@]}")
-}
-
-# Fills OBS_PROJECTION or leaves it empty. Without any observability configuration nothing runs.
 observability_projection() {
-  local path selected=0
-  for path in .env.observability.ports .env.observability.grafana .offscreen-dev-runtime/observability; do
-    if [ -e "$ROOT/$path" ] || [ -L "$ROOT/$path" ]; then selected=1; fi
-  done
-  [ "$selected" -eq 1 ] || return 0
-  trap observability_scratch_remove EXIT
-  observability_capture || {
-    if [ -n "$OBS_CAPTURE_REASON" ]; then
-      echo "dev: observability export is off (optional telemetry was not admitted: $OBS_CAPTURE_REASON); starting without it" >&2
-    else
-      echo "dev: observability export is off (optional telemetry was not admitted); starting without it" >&2
-    fi
-  }
-  # Removed here: the final exec would never run the trap.
-  observability_scratch_remove
-  trap - EXIT
+  [ -e "$ROOT/.env.observability.ports" ] || return 0
+  local port members
+  if port="$(load_role observabilityPorts && printf '%s' "$OTLP_PORT")" 2>/dev/null \
+    && members="$( (load_role compose && verify_local_docker_context && observability_members) 2>/dev/null)" \
+    && [[ "$members" == *$'collector running '* ]]; then
+    OBS_PROJECTION=(OTEL_SDK_DISABLED=false "OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:$port" DEPLOYMENT_ENVIRONMENT=development)
+  else
+    echo "dev: observability export is off (the observability group is not running); starting without it" >&2
+  fi
 }
 
 # Only immediately before the final exec of an application.
@@ -628,52 +413,31 @@ observability_export() {
   for entry in "${OBS_PROJECTION[@]}"; do export "${entry%%=*}=${entry#*=}"; done
 }
 
-# Optional agent metadata tracing to a running owned Phoenix pair. Same fail-open posture as Grafana export.
+# Agent metadata tracing for the story Worker: only with an ingest key that this checkout's running
+# Phoenix accepts. Every failure leaves tracing off, says why and never stops the Worker.
 AGENT_TRACING_PROJECTION=()
-AGENT_TRACING_SCRATCH=''
-
-agent_tracing_scratch_remove() {
-  [ -n "$AGENT_TRACING_SCRATCH" ] || return 0
-  rm -f -- "$AGENT_TRACING_SCRATCH/projection"
-  rmdir -- "$AGENT_TRACING_SCRATCH" 2>/dev/null || true
-  AGENT_TRACING_SCRATCH=''
-}
-
-# Runs in a condition context (no errexit): every step returns explicitly.
-agent_tracing_capture() {
-  local file entries=() capture_status=0
-  AGENT_TRACING_SCRATCH="$(mktemp -d 2>/dev/null)" || return 1
-  file="$AGENT_TRACING_SCRATCH/projection"
-  (umask 077; : >"$file") || return 1
-  exec 3>&2
-  exec 2>/dev/null
-  capture_status=0
-  (
-    umask 077
-    ulimit -f 16
-    exec timeout --signal=TERM --kill-after=1s 9s bash "$ROOT/scripts/dev.sh" agent-tracing-client
-  ) </dev/null >"$file" 2>/dev/null || capture_status=$?
-  exec 2>&3
-  exec 3>&-
-  [ "$capture_status" -eq 0 ] || return 1
-  mapfile -d '' -t entries <"$file" || return 1
-  [ "${#entries[@]}" -eq 3 ] && [ "${entries[2]}" = OFFSCREEN_CONFIG_OK ] || return 1
-  printf '%s\0' "${entries[@]}" | cmp -s - "$file" || return 1
-  unset 'entries[2]'
-  [[ "${entries[0]}" =~ ^AGENT_TRACING_ENDPOINT=http://127\.0\.0\.1:[0-9]{4,5}/v1/traces$ ]] \
-    || return 1
-  [[ "${entries[1]}" =~ ^AGENT_TRACING_API_KEY=[!-~]{1,512}$ ]] || return 1
-  AGENT_TRACING_PROJECTION=("${entries[@]}")
-}
 
 agent_tracing_projection() {
   [ -e "$ROOT/.env.phoenix.ingest" ] || [ -L "$ROOT/.env.phoenix.ingest" ] || return 0
-  trap agent_tracing_scratch_remove EXIT
-  agent_tracing_capture || {
-    echo "dev: agent tracing is off (Phoenix is not running or its configuration is invalid); starting without it" >&2
-  }
-  agent_tracing_scratch_remove
-  trap - EXIT
+  local state port entries=() answer reason=''
+  state="$( (phoenix_roles >/dev/null && printf '%s\n' "$PHOENIX_PORT" && phoenix_members) 2>/dev/null)" || state=''
+  port="${state%%$'\n'*}"
+  if [[ "$state" != *$'\nphoenix running '* || "$state" != *$'\nhaproxy running '* ]]; then
+    reason='Phoenix is not running'
+  else
+    mapfile -d '' -t entries < <(node "$ROOT/infra/development/config.mjs" emit agentTracingClient 2>/dev/null)
+    if [ "${#entries[@]}" -ne 3 ] || [ "${entries[2]}" != OFFSCREEN_CONFIG_OK ]; then
+      reason='.env.phoenix.ingest is invalid'
+    elif ! answer="$(PHOENIX_API_KEY="${entries[1]#*=}" node "$PHOENIX_HELPER" accepts "$port" 2>/dev/null)"; then
+      case "$answer" in
+        refused) reason='Phoenix refused the key in .env.phoenix.ingest; save a current system key there' ;;
+        *) reason='Phoenix did not answer' ;;
+      esac
+    else
+      AGENT_TRACING_PROJECTION=("${entries[0]}" "${entries[1]}")
+    fi
+  fi
+  [ -z "$reason" ] || echo "dev: agent tracing is off ($reason); starting without it" >&2
 }
 
 agent_tracing_export() {
@@ -911,24 +675,6 @@ case "$action" in
     check_db
     admit api
     watch_apps --filter=@offscreen/api ;;
-  observability-client)
-    # Private child of observability_projection: stdout carries only the final projection.
-    arity 0 "$@"
-    observability_roles
-    load_role observabilityActivation
-    observability_custody activate
-    [ "${OBS_STATUSES[0]}" = running ] || refuse "the observability collector is not running"
-    exec node "$ROOT/infra/development/config.mjs" emit observabilityClient ;;
-  agent-tracing-client)
-    # Private child of agent_tracing_projection: stdout carries only the Worker tracing projection.
-    arity 0 "$@"
-    phoenix_roles
-    state="$(phoenix_inspect)"
-    [ "$state" != absent ] || refuse "Phoenix is not running"
-    read -r _present p_status _p_health h_status _h_health <<<"$state"
-    [ "${p_status:-}" = running ] && [ "${h_status:-}" = running ] \
-      || refuse "Phoenix is not running"
-    exec node "$ROOT/infra/development/config.mjs" emit agentTracingClient ;;
   web)
     arity 0 "$@"
     for name in .env .env.local .env.development .env.development.local; do

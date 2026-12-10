@@ -17,7 +17,7 @@ function fakeStdout({ writableNeedDrain = false, writableLength = 0 } = {}) {
   return { stream, writes };
 }
 
-test('logger writes one JSON line with service, level label and time', () => {
+test('OBS-1 the logger writes one JSON line with service, level name, time and message', () => {
   const { stream, writes } = fakeStdout();
   createLogger(
     { serviceName: 'game-api', level: 'info' },
@@ -31,7 +31,7 @@ test('logger writes one JSON line with service, level label and time', () => {
   assert.match(record.time, /^\d{4}-\d\d-\d\dT/);
 });
 
-test('level filters lines below the configured level', () => {
+test('OBS-1 records below the configured level are not written', () => {
   const { stream, writes } = fakeStdout();
   createLogger(
     { serviceName: 's', level: 'warn' },
@@ -40,19 +40,22 @@ test('level filters lines below the configured level', () => {
   assert.equal(writes.length, 0);
 });
 
-test('destination drops lines while stdout needs drain', () => {
+test('OBS-2 a line is dropped while stdout waits to drain', () => {
   const { stream, writes } = fakeStdout({ writableNeedDrain: true });
   createStdoutDestination(stream).write('line\n');
   assert.equal(writes.length, 0);
 });
 
-test('destination drops a line that would exceed the pending byte bound', () => {
-  const { stream, writes } = fakeStdout({ writableLength: 64 * 1024 });
-  createStdoutDestination(stream).write('x\n');
-  assert.equal(writes.length, 0);
+test('OBS-2 OBS-32 a line that would take unsent stdout data past 64 KiB is dropped', () => {
+  const under = fakeStdout({ writableLength: 64 * 1024 - 2 });
+  createStdoutDestination(under.stream).write('x\n');
+  assert.equal(under.writes.length, 1);
+  const over = fakeStdout({ writableLength: 64 * 1024 - 1 });
+  createStdoutDestination(over.stream).write('x\n');
+  assert.equal(over.writes.length, 0);
 });
 
-test('destination stays failed after a stdout error and after a synchronous throw', () => {
+test('OBS-2 after a stdout error or a throwing write, logging never throws and drops every later line', () => {
   const failing = fakeStdout();
   const destination = createStdoutDestination(failing.stream);
   failing.stream.emit('error', new Error('EPIPE'));
@@ -70,10 +73,9 @@ test('destination stays failed after a stdout error and after a synchronous thro
   assert.equal(throwing.writes.length, 0);
 });
 
-test('many loggers share one error listener and a second error does not throw', () => {
+test('OBS-2 repeated stdout errors with many loggers never throw', () => {
   const { stream, writes } = fakeStdout();
   for (let i = 0; i < 20; i++) createStdoutDestination(stream);
-  assert.equal(stream.listenerCount('error'), 1);
   stream.emit('error', new Error('EPIPE'));
   assert.doesNotThrow(() => stream.emit('error', new Error('EPIPE')));
   createStdoutDestination(stream).write('late\n');

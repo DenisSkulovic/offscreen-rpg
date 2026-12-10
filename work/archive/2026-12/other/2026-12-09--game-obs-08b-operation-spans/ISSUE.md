@@ -12,7 +12,7 @@ A request trace shows its session check, story operation and start request as ch
 
 ## Rollout
 
-Follow the [steps for mounted files](../../../../../docs/runbooks/development-observability.md#pulling-changes-to-mounted-files). An older Collector drops every child span; a record written inside an operation then names a span Tempo does not have, and its trace link still opens the request.
+Follow the [steps for mounted files](../../../../../docs/runbooks/development-observability.md#after-a-pull). An older Collector drops every child span; a record written inside an operation then names a span Tempo does not have, and its trace link still opens the request.
 
 ## Concurrent work
 

@@ -17,7 +17,6 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:https';
-import { createServer as createHttp } from 'node:http';
 import { createServer as createTcp } from 'node:net';
 import { tmpdir } from 'node:os';
 import process from 'node:process';
@@ -81,13 +80,11 @@ before(async () => {
     'infra/development/config.mjs',
     'infra/development/scripted-route.json',
     'infra/development/host-identity.mjs',
-    'infra/development/observability-identity.mjs',
     'infra/development/docker-identity.mjs',
-    'infra/development/phoenix-ownership.mjs',
     'compose.phoenix.yaml',
-    'infra/development/phoenix-haproxy.cfg',
   ])
     copyFileSync(join(repo, file), join(tree, file));
+  installStandIns();
   writeFileSync(join(tree, 'compose.yaml'), 'services: {}\n');
   // The "applications" report which environment variable names they received.
   const names = `Object.keys(process.env).sort().join(',')`;
@@ -211,8 +208,6 @@ exec "$real" "$@"`,
 });
 after(async () => {
   await new Promise((resolve) => apiServer.close(resolve));
-  if (phoenixVersionServer)
-    await new Promise((resolve) => phoenixVersionServer.close(resolve));
   rmSync(tree, { recursive: true, force: true });
 });
 
@@ -1196,196 +1191,41 @@ test('redis state never gates or alters the PostgreSQL commands', async () => {
   assert.doesNotMatch(stopped.log, /redis/);
 });
 
-const PHOENIX_IMAGE =
-  'docker.io/arizephoenix/phoenix@sha256:c72f6ca6d61b19d1f037c4e0830d030ef219d6ef31076a7d2b8b0adc191dcccd';
-const HAPROXY_IMAGE =
-  'docker.io/library/haproxy@sha256:12f5bd5226e570b7f600a3569406c1a53b000e2359d163d5960b357b92918e82';
-const PHOENIX_APP_ID = 'c'.repeat(64);
-const PHOENIX_RELAY_ID = 'd'.repeat(64);
-const PHOENIX_BACKEND_NET_ID = 'b'.repeat(64);
-const PHOENIX_INGRESS_NET_ID = 'e'.repeat(64);
-const PHOENIX_FOREIGN_ID = 'f'.repeat(64);
-const PHOENIX_MEMORY = 768 * 1024 * 1024;
-const HAPROXY_MEMORY = 128 * 1024 * 1024;
+// The Phoenix service actions (infra/platform/observability/phoenix/REQUIREMENTS.md). Ownership and
+// readiness are compose-members.mjs's and phoenix.mjs's; here they are the scripted stand-ins below.
 let phoenixPort;
-let phoenixProject;
-let phoenixVersionServer;
-
-function phoenixMember(service, id, extra = {}) {
-  const relay = service === 'haproxy';
-  const projectName = phoenixProject ?? `${project}-phoenix`;
-  const port = phoenixPort ?? '59206';
-  const backendNet = `${projectName}_phoenix-backend`;
-  const ingressNet = `${projectName}_phoenix-ingress`;
-  const status = extra.status ?? 'running';
-  const running = status === 'running';
-  const endpoint = (netId) =>
-    running
-      ? { NetworkID: netId, EndpointID: 'a'.repeat(64) }
-      : { NetworkID: '' };
-  return {
-    id,
-    name: `/${projectName}-${service}-1`,
-    labels: {
-      'com.docker.compose.project': projectName,
-      'com.docker.compose.service': service,
-      'com.docker.compose.project.working_dir': tree,
-      'com.docker.compose.project.config_files': `${tree}/compose.phoenix.yaml`,
-      'com.docker.compose.container-number': '1',
-      'com.docker.compose.oneoff': 'False',
-    },
-    image: relay ? HAPROXY_IMAGE : PHOENIX_IMAGE,
-    user: relay ? 'haproxy' : '65532',
-    ports: relay
-      ? { '6006/tcp': [{ HostIp: '127.0.0.1', HostPort: port }] }
-      : {},
-    mounts: relay
-      ? [
-          {
-            Type: 'bind',
-            Source: `${tree}/infra/development/phoenix-haproxy.cfg`,
-            Destination: '/usr/local/etc/haproxy/haproxy.cfg',
-            RW: false,
-          },
-        ]
-      : [
-          { Type: 'tmpfs', Destination: '/data' },
-          { Type: 'tmpfs', Destination: '/tmp' },
-        ],
-    tmpfs: relay
-      ? {}
-      : {
-          '/data': 'uid=65532,gid=65532,mode=0700,size=192m',
-          '/tmp': 'size=32m',
-        },
-    networks: relay
-      ? {
-          [backendNet]: endpoint(PHOENIX_BACKEND_NET_ID),
-          [ingressNet]: endpoint(PHOENIX_INGRESS_NET_ID),
-        }
-      : { [backendNet]: endpoint(PHOENIX_BACKEND_NET_ID) },
-    privileged: false,
-    capDrop: ['ALL'],
-    capAdd: [],
-    readonlyRootfs: true,
-    securityOpt: ['no-new-privileges:true'],
-    sysctls: { 'net.ipv4.ip_forward': '0' },
-    memory: relay ? HAPROXY_MEMORY : PHOENIX_MEMORY,
-    status,
-    health: null,
-    ...extra,
-  };
-}
-
-function ownedPhoenix(overrides = {}) {
-  phoenixProject = `${project}-phoenix`;
-  const backend = {
-    id: PHOENIX_BACKEND_NET_ID,
-    name: `${phoenixProject}_phoenix-backend`,
-    labels: {
-      'com.docker.compose.project': phoenixProject,
-      'com.docker.compose.network': 'phoenix-backend',
-    },
-    driver: 'bridge',
-    internal: true,
-    enableIPv6: false,
-    options: { 'com.docker.network.bridge.gateway_mode_ipv4': 'isolated' },
-    containers: {
-      [PHOENIX_APP_ID]: {},
-      [PHOENIX_RELAY_ID]: {},
-    },
-  };
-  const ingress = {
-    id: PHOENIX_INGRESS_NET_ID,
-    name: `${phoenixProject}_phoenix-ingress`,
-    labels: {
-      'com.docker.compose.project': phoenixProject,
-      'com.docker.compose.network': 'phoenix-ingress',
-    },
-    driver: 'bridge',
-    internal: false,
-    enableIPv6: false,
-    options: {},
-    containers: { [PHOENIX_RELAY_ID]: {} },
-  };
-  return structuredClone({
-    ctxhost: 'unix:///var/run/docker.sock',
-    'ps-phoenix': PHOENIX_APP_ID,
-    'ps-haproxy': PHOENIX_RELAY_ID,
-    'ls-phoenix': PHOENIX_APP_ID,
-    'ls-haproxy': PHOENIX_RELAY_ID,
-    networks: `other\n${phoenixProject}_phoenix-backend\n${phoenixProject}_phoenix-ingress`,
-    'networks-ls': `${PHOENIX_BACKEND_NET_ID}|${phoenixProject}_phoenix-backend\n${PHOENIX_INGRESS_NET_ID}|${phoenixProject}_phoenix-ingress`,
-    'holders-phoenix-backend': `${PHOENIX_APP_ID}\n${PHOENIX_RELAY_ID}`,
-    'holders-phoenix-ingress': PHOENIX_RELAY_ID,
-    'network-phoenix-backend': backend,
-    'network-phoenix-ingress': ingress,
-    [`container-${PHOENIX_APP_ID}`]: phoenixMember(
-      'phoenix',
-      PHOENIX_APP_ID,
-      overrides.phoenix,
-    ),
-    [`container-${PHOENIX_RELAY_ID}`]: phoenixMember(
-      'haproxy',
-      PHOENIX_RELAY_ID,
-      overrides.haproxy,
-    ),
-    ps: '',
-    ls: '',
-    container: phoenixMember('phoenix', PHOENIX_APP_ID),
-    ...overrides.scenario,
-  });
-}
-
-const ABSENT_PHOENIX = () =>
-  ownedPhoenix({
-    scenario: {
-      'ps-phoenix': '',
-      'ps-haproxy': '',
-      'ls-phoenix': '',
-      'ls-haproxy': '',
-      [`container-${PHOENIX_APP_ID}`]: 'null',
-      [`container-${PHOENIX_RELAY_ID}`]: 'null',
-      networks: 'other',
-      'networks-ls': 'other',
-      'network-phoenix-backend': 'null',
-      'network-phoenix-ingress': 'null',
-      'holders-phoenix-backend': null,
-      'holders-phoenix-ingress': null,
-    },
-  });
-
-const PHOENIX_COMPOSE = (verb) =>
-  new RegExp(
-    `docker --context ctx compose --project-name ${project}-phoenix --project-directory ${tree} --env-file ${tree}/\\.env\\.phoenix\\.ports -f ${tree}/compose\\.phoenix\\.yaml ${verb}`,
-  );
+const PHX = (phoenix, haproxy = phoenix) =>
+  `phoenix ${phoenix} none\nhaproxy ${haproxy} none\n`;
 
 async function configuredPhoenix() {
-  if (!phoenixPort) {
-    const portsFile = join(tree, '.env.phoenix.ports');
-    if (existsSync(portsFile)) {
-      phoenixPort = readFileSync(portsFile, 'utf8').match(
-        /PHOENIX_PORT=(\S+)/,
-      )[1];
-    } else {
-      phoenixPort = await freePort();
-      setupService(tree, 'phoenix', { port: phoenixPort });
-    }
-    phoenixVersionServer = createHttp((req, res) => {
-      if (req.url === '/arize_phoenix_version') res.end('22.1.0');
-      else {
-        res.statusCode = 404;
-        res.end();
-      }
-    });
-    await new Promise((resolve, reject) => {
-      phoenixVersionServer.on('error', reject);
-      phoenixVersionServer.listen(Number(phoenixPort), '127.0.0.1', resolve);
-    });
+  if (phoenixPort) return;
+  const portsFile = join(tree, '.env.phoenix.ports');
+  if (existsSync(portsFile)) {
+    phoenixPort = readFileSync(portsFile, 'utf8').match(
+      /PHOENIX_PORT=(\S+)/,
+    )[1];
+  } else {
+    phoenixPort = String(await freePort());
+    setupService(tree, 'phoenix', { port: phoenixPort });
   }
 }
 
-test('an unconfigured phoenix refuses every action with the setup instruction and no Docker call', async () => {
+/** `members` are the stand-in's successive ownership answers for the Phoenix project; null is foreign. */
+function phoenixRun(action, members = [], { ready = true } = {}) {
+  writeFileSync(join(bin, 'phoenix-members.json'), JSON.stringify(members));
+  writeFileSync(join(bin, 'phoenix-ready.json'), JSON.stringify(ready));
+  return run(['service', 'phoenix', ...action.split(' ')]);
+}
+const phoenixComposeCalls = (log) =>
+  log
+    .split('\n')
+    .filter(
+      (line) =>
+        line.startsWith('docker') && line.includes('/compose.phoenix.yaml '),
+    )
+    .map((line) => line.split('/compose.phoenix.yaml ')[1]);
+
+test('OBP-6 an unconfigured phoenix refuses every action with the setup instruction and no Docker call', async () => {
   for (const action of ['up', 'ps', 'logs', 'stop', 'restart']) {
     const result = await run(['service', 'phoenix', action]);
     assert.notEqual(result.status, 0, action);
@@ -1394,7 +1234,7 @@ test('an unconfigured phoenix refuses every action with the setup instruction an
   }
 });
 
-test('service phoenix setup forwards one port and never overwrites', async () => {
+test('OBP-6 service phoenix setup forwards one port and never overwrites', async () => {
   const port = await freePort();
   const created = await run(['service', 'phoenix', 'setup', port]);
   assert.equal(created.status, 0, created.stderr);
@@ -1405,210 +1245,91 @@ test('service phoenix setup forwards one port and never overwrites', async () =>
   assert.match(again.stderr, /already exists/);
 });
 
-test('phoenix up, ps, logs and stop verify the owned pair first and run one literal Compose call', async () => {
+test('OBP-7 a service created from another directory refuses every action before Compose', async () => {
   await configuredPhoenix();
-  const exited = ownedPhoenix({
-    phoenix: { status: 'exited' },
-    haproxy: { status: 'exited' },
-  });
-  for (const [action, tail, scenario] of [
-    ['up', 'up -d --wait phoenix haproxy', ownedPhoenix()],
-    ['ps', null, ownedPhoenix()],
-    ['logs', 'logs --tail 200 phoenix haproxy', ownedPhoenix()],
-    ['stop', 'stop phoenix haproxy', exited],
-  ]) {
-    const result = await run(['service', 'phoenix', action], scenario);
-    assert.equal(result.status, 0, `${action}: ${result.stderr}`);
-    if (tail) assert.match(result.log, PHOENIX_COMPOSE(tail), action);
-    else assert.doesNotMatch(result.log, / compose --project-name /);
-    assert.doesNotMatch(result.log, / down |-v\b|prune|--remove-orphans/);
-    if (action === 'stop') assert.match(result.stderr, /discard stored traces/);
+  for (const action of ['up', 'ps', 'logs', 'stop', 'restart']) {
+    const result = await phoenixRun(action, [null]);
+    assert.notEqual(result.status, 0, action);
+    assert.match(result.stderr, /not confirmed as this checkout's/, action);
+    assert.deepEqual(phoenixComposeCalls(result.log), [], action);
+    assert.match(
+      result.log,
+      new RegExp(
+        `^members ${tree} ctx ${project}-phoenix phoenix haproxy$`,
+        'm',
+      ),
+      action,
+    );
   }
 });
 
-test('phoenix actions refuse a foreign, partial, or ambiguous pair without mutation', async () => {
+test('OBP-9 ps and logs only read, and stop keeps the data', async () => {
   await configuredPhoenix();
-  const mutate = (change) => {
-    const scenario = ownedPhoenix();
-    change(scenario);
-    return scenario;
-  };
-  const cases = {
-    'half pair': mutate((s) => {
-      s['ps-haproxy'] = '';
-      s['ls-haproxy'] = '';
-      s[`container-${PHOENIX_RELAY_ID}`] = 'null';
-    }),
-    'wrong phoenix image': mutate((s) => {
-      s[`container-${PHOENIX_APP_ID}`].image = 'other@sha256:deadbeef';
-    }),
-    'extra published port on phoenix': mutate((s) => {
-      s[`container-${PHOENIX_APP_ID}`].ports = {
-        '6006/tcp': [{ HostIp: '127.0.0.1', HostPort: '1' }],
-      };
-    }),
-    'wrong relay port': mutate((s) => {
-      s[`container-${PHOENIX_RELAY_ID}`].ports = {
-        '6006/tcp': [{ HostIp: '127.0.0.1', HostPort: '9999' }],
-      };
-    }),
-    'backend not internal': mutate((s) => {
-      s['network-phoenix-backend'].internal = false;
-    }),
-    'backend gateway': mutate((s) => {
-      delete s['network-phoenix-backend'].options[
-        'com.docker.network.bridge.gateway_mode_ipv4'
-      ];
-    }),
-    'foreign phoenix project': mutate((s) => {
-      s[`container-${PHOENIX_APP_ID}`].labels['com.docker.compose.project'] =
-        'other';
-    }),
-    'extra backend holder': mutate((s) => {
-      s['holders-phoenix-backend'] =
-        `${PHOENIX_APP_ID}\n${PHOENIX_RELAY_ID}\n${PHOENIX_FOREIGN_ID}`;
-      s['network-phoenix-backend'].containers[PHOENIX_FOREIGN_ID] = {};
-    }),
-    'extra ingress holder': mutate((s) => {
-      s['holders-phoenix-ingress'] =
-        `${PHOENIX_RELAY_ID}\n${PHOENIX_FOREIGN_ID}`;
-      s['network-phoenix-ingress'].containers[PHOENIX_FOREIGN_ID] = {};
-    }),
-    'mismatched backend network id': mutate((s) => {
-      s[`container-${PHOENIX_APP_ID}`].networks[
-        `${phoenixProject}_phoenix-backend`
-      ].NetworkID = 'a'.repeat(64);
-    }),
-    'extra capability': mutate((s) => {
-      s[`container-${PHOENIX_APP_ID}`].capAdd = ['NET_ADMIN'];
-    }),
-    'writable root filesystem': mutate((s) => {
-      s[`container-${PHOENIX_RELAY_ID}`].readonlyRootfs = false;
-    }),
-    'privilege escalation allowed': mutate((s) => {
-      s[`container-${PHOENIX_APP_ID}`].securityOpt = [];
-    }),
-    'root user': mutate((s) => {
-      s[`container-${PHOENIX_RELAY_ID}`].user = '';
-    }),
-    'wrong memory limit': mutate((s) => {
-      s[`container-${PHOENIX_APP_ID}`].memory = 0;
-    }),
-    'unbounded tmpfs': mutate((s) => {
-      s[`container-${PHOENIX_APP_ID}`].tmpfs['/tmp'] = '';
-    }),
-    'paused member without a network id': mutate((s) => {
-      const app = s[`container-${PHOENIX_APP_ID}`];
-      app.status = 'paused';
-      app.networks[`${phoenixProject}_phoenix-backend`].NetworkID = '';
-    }),
-  };
-  for (const [name, scenario] of Object.entries(cases)) {
-    for (const action of ['up', 'ps', 'logs', 'stop', 'restart']) {
-      const result = await run(['service', 'phoenix', action], scenario);
-      assert.notEqual(result.status, 0, `${action}: ${name}`);
+  const ps = await phoenixRun('ps', [PHX('running')]);
+  assert.equal(ps.status, 0, ps.stderr);
+  assert.equal(
+    ps.stdout,
+    `${PHX('running')}Phoenix http://127.0.0.1:${phoenixPort}\n`,
+  );
+  assert.deepEqual(phoenixComposeCalls(ps.log), []);
+  const logs = await phoenixRun('logs', [PHX('running')]);
+  assert.deepEqual(phoenixComposeCalls(logs.log), [
+    'logs --no-color --tail 200',
+  ]);
+  const stop = await phoenixRun('stop', [PHX('running')]);
+  assert.equal(stop.status, 0, stop.stderr);
+  assert.equal(
+    stop.stdout,
+    'dev: Phoenix stopped; traces and API keys are kept\n',
+  );
+  assert.deepEqual(phoenixComposeCalls(stop.log), ['stop']);
+  assert.match(
+    stop.log,
+    new RegExp(` compose --project-name ${project}-phoenix `),
+  );
+});
+
+test('OBP-8 OBP-9 up and restart succeed only when Phoenix answers on its port', async () => {
+  await configuredPhoenix();
+  for (const [action, verb] of [
+    ['up', 'up --detach --pull never'],
+    ['restart', 'restart'],
+  ]) {
+    const ready = await phoenixRun(action, [PHX('running')]);
+    assert.equal(ready.status, 0, `${action}: ${ready.stderr}`);
+    assert.match(
+      ready.stdout,
+      new RegExp(`http://127\\.0\\.0\\.1:${phoenixPort}\\n$`),
+    );
+    assert.deepEqual(phoenixComposeCalls(ready.log), [verb]);
+    assert.match(
+      ready.log,
+      new RegExp(`^phoenix ready ${phoenixPort} key=unset$`, 'm'),
+    );
+    const late = await phoenixRun(action, [PHX('running')], { ready: false });
+    assert.notEqual(late.status, 0, action);
+    assert.match(
+      late.stderr,
+      new RegExp(`Phoenix did not answer on 127\\.0\\.0\\.1:${phoenixPort}`),
+      action,
+    );
+  }
+});
+
+test('OBP-10 no phoenix action removes, prunes or pulls', async () => {
+  await configuredPhoenix();
+  for (const action of ['up', 'ps', 'logs', 'stop', 'restart']) {
+    const result = await phoenixRun(action, [PHX('running')]);
+    for (const line of result.log
+      .split('\n')
+      .filter((entry) => entry.startsWith('docker'))) {
       assert.doesNotMatch(
-        result.log,
-        / compose --project-name /,
-        `${action}: ${name}`,
+        line,
+        / (down|rm|prune|pull)( |$)|--volumes|(^| )-v( |$)/,
+        `${action}: ${line}`,
       );
     }
   }
-  const secretsPath = join(tree, '.env.phoenix');
-  const savedSecrets = readFileSync(secretsPath, 'utf8');
-  writeFileSync(
-    secretsPath,
-    'PHOENIX_SECRET=short\nPHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD=x\n',
-  );
-  const invalidUp = await run(['service', 'phoenix', 'up'], ownedPhoenix());
-  assert.notEqual(invalidUp.status, 0);
-  assert.equal(invalidUp.log, '');
-  writeFileSync(secretsPath, savedSecrets);
-});
-
-test('phoenix inspect accepts stopped or created pairs without compose', async () => {
-  await configuredPhoenix();
-  for (const status of ['exited', 'created']) {
-    const scenario = ownedPhoenix({
-      phoenix: { status },
-      haproxy: { status },
-    });
-    const result = await run(['service', 'phoenix', 'ps'], scenario);
-    assert.equal(result.status, 0, `${status}: ${result.stderr}`);
-    assert.doesNotMatch(result.log, / compose --project-name /);
-    assert.match(result.stdout, new RegExp(`phoenix - ${status}`));
-  }
-});
-
-test('phoenix up and restart require both members running and version 22.1.0', async () => {
-  await configuredPhoenix();
-  const up = await run(['service', 'phoenix', 'up'], ownedPhoenix());
-  assert.equal(up.status, 0, up.stderr);
-  assert.match(up.log, PHOENIX_COMPOSE('up -d --wait phoenix haproxy'));
-
-  const asymmetric = ownedPhoenix({
-    phoenix: { status: 'running' },
-    haproxy: { status: 'exited' },
-  });
-  const badRestart = await run(['service', 'phoenix', 'restart'], asymmetric);
-  assert.notEqual(badRestart.status, 0);
-  assert.match(badRestart.stderr, /did not leave both members running/);
-});
-
-test('phoenix version wait refuses wrong, oversized, truncated and slow responses', async () => {
-  const { waitForPhoenixVersion } = await import('./phoenix-ownership.mjs');
-  const responses = {
-    'wrong version': (res) => res.end('22.0.0'),
-    'error status': (res) => {
-      res.statusCode = 503;
-      res.end('22.1.0');
-    },
-    oversized: (res) => res.end('22.1.0' + ' '.repeat(200)),
-    truncated: (res) => {
-      res.writeHead(200, { 'content-length': '64' });
-      res.write('22.1.0', () => res.destroy());
-    },
-    'slow trickle': (res) => {
-      res.writeHead(200);
-      const drip = setInterval(() => res.write(' '), 50);
-      res.on('close', () => clearInterval(drip));
-    },
-  };
-  for (const [name, respond] of Object.entries(responses)) {
-    const server = createHttp((req, res) => respond(res));
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const startedAt = Date.now();
-    const ready = await waitForPhoenixVersion(server.address().port, {
-      attemptMs: 200,
-      totalMs: 500,
-      pauseMs: 50,
-    });
-    server.closeAllConnections();
-    await new Promise((resolve) => server.close(resolve));
-    assert.equal(ready, false, name);
-    assert.ok(Date.now() - startedAt < 3000, `${name}: bounded`);
-  }
-});
-
-test('phoenix ps and stop succeed when no pair exists', async () => {
-  await configuredPhoenix();
-  for (const action of ['ps', 'stop']) {
-    const result = await run(['service', 'phoenix', action], ABSENT_PHOENIX());
-    assert.equal(result.status, 0, `${action}: ${result.stderr}`);
-    assert.doesNotMatch(result.stdout, /present/);
-    assert.doesNotMatch(result.log, / compose --project-name /);
-  }
-});
-
-test('phoenix stop verifies both members are stopped or created', async () => {
-  await configuredPhoenix();
-  const half = ownedPhoenix({
-    phoenix: { status: 'exited' },
-    haproxy: { status: 'running' },
-  });
-  const fail = await run(['service', 'phoenix', 'stop'], half);
-  assert.notEqual(fail.status, 0);
-  assert.match(fail.stderr, /stop did not complete/);
 });
 
 test('phoenix lifecycle does not change redis service commands', async () => {
@@ -1621,7 +1342,6 @@ test('phoenix lifecycle does not change redis service commands', async () => {
 });
 
 let temporalPorts;
-const TEMPORAL_FILE = () => join(tree, '.env.temporal.ports');
 
 function ownedTemporal(overrides = {}) {
   const [grpc, ui] = temporalPorts;
@@ -2207,54 +1927,82 @@ test('non-unix engines other than the exact Desktop pipe are refused without mut
   });
 });
 
-// The observability launcher actions. Custody itself is covered by observability-custody.test.mjs, so
-// here the helper is a scripted stand-in that records its argv and whether the group lock was held.
+// The observability group actions (infra/platform/observability/dev/REQUIREMENTS.md). Ownership and
+// readiness are observability-group.mjs's; here it is a scripted stand-in that records its argv.
 const OBS = ['collector', 'prometheus', 'loki', 'tempo', 'grafana'];
 const OBS_PORTS = ['24317', '23000'];
-const obsId = (i) => String(i + 1).repeat(64);
-const obsAnswer = (statuses, ids = OBS.map((_, i) => obsId(i))) =>
-  `${OBS.map((name, i) =>
-    statuses[i] === 'absent'
-      ? `${name} - absent none\n`
-      : `${name} ${ids[i]} ${statuses[i]} none\n`,
-  ).join('')}ok\n`;
+const obsAnswer = (statuses) =>
+  OBS.map((name, i) => `${name} ${statuses[i]} none\n`).join('');
 const all = (status) => OBS.map(() => status);
-const obsLock = () => join(tree, '.offscreen-dev-runtime/observability/lock');
 
-/** `answers` are the helper's successive custody replies; null is a refusal. */
-function obsRun(action, answers = [], { health = true, fail } = {}) {
-  writeFileSync(join(bin, 'custody.json'), JSON.stringify(answers));
-  writeFileSync(join(bin, 'health.json'), JSON.stringify(health));
-  rmSync(join(bin, 'dockerfail'), { force: true });
-  if (fail) writeFileSync(join(bin, 'dockerfail'), fail);
-  return run(['service', 'observability', ...action.split(' ')]).finally(() =>
-    rmSync(join(bin, 'dockerfail'), { force: true }),
-  );
-}
-const mutations = / compose |container stop| logs /;
-
-test('observability actions need explicit setup and strict arity before any Docker call', async () => {
-  writeFileSync(
-    join(tree, 'infra/development/observability-custody.mjs'),
-    `import { spawnSync } from 'node:child_process';
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+/**
+ * Scripted stand-ins for the launcher's Docker-facing helpers. Each records its argv in the receipts.
+ * compose-members answers from members.json (the observability group) or phoenix-members.json
+ * (Phoenix); null or nothing queued is a foreign project. phoenix.mjs records whether it got a key and
+ * keeps the key in phoenix-key, never in the receipts.
+ */
+function installStandIns() {
+  const helper = (name, body) =>
+    writeFileSync(
+      join(tree, 'infra/development', name),
+      `import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 const bin = ${JSON.stringify(bin)};
-const [mode, ...args] = process.argv.slice(2);
-const locked = spawnSync('flock', ['-n', ${JSON.stringify(obsLock())}, 'true']).status === 1;
-appendFileSync(bin + '/receipts.log', ['custody', mode, ...args, 'locked=' + locked].join(' ') + '\\n');
-appendFileSync(bin + '/custody-env.log', Object.keys(process.env).sort().join(',') + '\\n');
-if (mode === 'health') {
-  if (!JSON.parse(readFileSync(bin + '/health.json'))) process.exit(1);
-  process.stdout.write('ok\\n');
-} else {
-  const answers = JSON.parse(readFileSync(bin + '/custody.json'));
-  const answer = answers.shift();
-  writeFileSync(bin + '/custody.json', JSON.stringify(answers));
-  if (typeof answer !== 'string') process.exit(1);
-  process.stdout.write(answer);
+const args = process.argv.slice(2);
+const read = (file, fallback) => { try { return JSON.parse(readFileSync(bin + '/' + file)); } catch { return fallback; } };
+${body}`,
+    );
+  helper(
+    'compose-members.mjs',
+    `appendFileSync(bin + '/receipts.log', ['members', ...args].join(' ') + '\\n');
+appendFileSync(bin + '/members-env.log', Object.keys(process.env).sort().join(',') + '\\n');
+const file = args.includes('phoenix') ? 'phoenix-members.json' : 'members.json';
+const answers = read(file, []);
+const answer = answers.shift();
+writeFileSync(bin + '/' + file, JSON.stringify(answers));
+if (typeof answer !== 'string') {
+  process.stdout.write('the x container of project p was created from another directory\\n');
+  process.exit(1);
 }
+process.stdout.write(answer);
 `,
   );
+  helper(
+    'observability-group.mjs',
+    `appendFileSync(bin + '/receipts.log', ['group', ...args].join(' ') + '\\n');
+const ready = read('ready.json', true);
+process.stdout.write(ready === true ? 'ready\\n' : 'not ready: ' + ready + '\\n');
+process.exit(ready === true ? 0 : 1);
+`,
+  );
+  helper(
+    'phoenix.mjs',
+    `const key = process.env.PHOENIX_API_KEY;
+appendFileSync(bin + '/receipts.log', ['phoenix', ...args, 'key=' + (key ? 'set' : 'unset')].join(' ') + '\\n');
+if (key) writeFileSync(bin + '/phoenix-key', key);
+if (args[0] === 'ready') {
+  const ready = read('phoenix-ready.json', true);
+  process.stdout.write(ready ? 'ready\\n' : 'not ready\\n');
+  process.exit(ready ? 0 : 1);
+}
+const answer = read('phoenix-accepts.json', 'accepted');
+if (answer !== 'accepted') process.stdout.write(answer + '\\n');
+process.exit(answer === 'accepted' ? 0 : 1);
+`,
+  );
+}
+
+/** `members` are the stand-in's successive ownership answers; null is a foreign group. */
+function obsRun(action, members = [], { ready = true } = {}) {
+  writeFileSync(join(bin, 'members.json'), JSON.stringify(members));
+  writeFileSync(join(bin, 'ready.json'), JSON.stringify(ready));
+  return run(['service', 'observability', ...action.split(' ')]);
+}
+const composeCalls = (log) =>
+  log
+    .split('\n')
+    .filter((line) => line.startsWith('docker') && line.includes(' compose '));
+
+test('OBG-18 observability actions need setup and exact arity before any Docker call', async () => {
   for (const action of ['up', 'ps', 'logs', 'stop', 'restart']) {
     const result = await obsRun(action);
     assert.notEqual(result.status, 0, action);
@@ -2273,169 +2021,104 @@ if (mode === 'health') {
   });
 });
 
-test('ps, logs and stop use structural custody and exact IDs, never Compose or activation', async () => {
-  const key = join(tree, '.offscreen-dev-runtime/observability/server.key');
-  const original = readFileSync(key);
-  writeFileSync(key, 'broken');
-  try {
-    const partial = ['running', 'absent', 'exited', 'paused', 'restarting'];
-    const ps = await obsRun('ps', [obsAnswer(partial)]);
-    assert.equal(ps.status, 0, ps.stderr);
-    assert.equal(
-      ps.stdout,
-      [
-        `collector ${obsId(0)} running none port=127.0.0.1:${OBS_PORTS[0]}`,
-        'prometheus - absent none',
-        `loki ${obsId(2)} exited none`,
-        `tempo ${obsId(3)} paused none`,
-        `grafana ${obsId(4)} restarting none configured-port=127.0.0.1:${OBS_PORTS[1]}`,
-        '',
-      ].join('\n'),
-    );
+test('OBG-19 a group created from another directory refuses every action before Compose', async () => {
+  for (const action of ['up', 'ps', 'logs', 'stop', 'restart']) {
+    const result = await obsRun(action, [null]);
+    assert.notEqual(result.status, 0, action);
+    assert.match(result.stderr, /not confirmed as this checkout's/, action);
+    assert.deepEqual(composeCalls(result.log), [], action);
     assert.match(
-      ps.log,
+      result.log,
       new RegExp(
-        `^custody inspect ${tree} ctx ${project} ${OBS_PORTS.join(' ')} locked=false\n$`,
+        `^members ${tree} ctx ${project} collector prometheus loki tempo grafana$`,
+        'm',
       ),
-    );
-    const logs = await obsRun('logs', [obsAnswer(partial)]);
-    assert.equal(logs.status, 0, logs.stderr);
-    assert.deepEqual(
-      logs.log.split('\n').filter((line) => line.startsWith('docker ')),
-      [0, 2, 3, 4].map(
-        (i) => `docker --context ctx logs --tail 200 ${obsId(i)}`,
-      ),
-    );
-    const settled = ['exited', 'absent', 'exited', 'exited', 'exited'];
-    const stop = await obsRun('stop', [obsAnswer(partial), obsAnswer(settled)]);
-    assert.equal(stop.status, 0, stop.stderr);
-    assert.deepEqual(
-      stop.log.split('\n').filter((line) => line.startsWith('docker ')),
-      [
-        `docker --context ctx container stop --time 30 ${[0, 3, 4].map(obsId).join(' ')}`,
-      ],
-    );
-    assert.equal(stop.log.match(/custody inspect .* locked=true/g).length, 2);
-    const absent = await obsRun('stop', [obsAnswer(all('absent'))]);
-    assert.equal(absent.status, 0, absent.stderr);
-    assert.doesNotMatch(absent.log, mutations);
-    const still = await obsRun('stop', [
-      obsAnswer(partial),
-      obsAnswer(partial),
-    ]);
-    assert.notEqual(still.status, 0);
-    // The same broken credential refuses a start before custody or Docker.
-    const up = await obsRun('up', [obsAnswer(all('absent'))]);
-    assert.notEqual(up.status, 0);
-    assert.equal(up.log, '');
-  } finally {
-    writeFileSync(key, original);
-  }
-});
-
-test('a refused, truncated or malformed custody answer never mutates', async () => {
-  const good = obsAnswer(all('running'));
-  for (const answer of [
-    null,
-    '',
-    good.replace('ok\n', ''),
-    good.slice(0, -1),
-    `${good}ok\n`,
-    good.replace(obsId(0), 'abc'),
-    good.replace('loki', 'other'),
-  ]) {
-    for (const action of ['up', 'restart', 'stop', 'logs']) {
-      const result = await obsRun(action, [answer]);
-      assert.notEqual(result.status, 0, `${action}: ${answer}`);
-      assert.doesNotMatch(result.log, mutations, `${action}: ${answer}`);
-    }
-  }
-});
-
-test('up and restart run the selected five services under the lock, then reverify and check health', async () => {
-  const running = obsAnswer(all('running'));
-  const selected = `docker --context ctx compose --project-name ${project} --project-directory ${tree} --env-file ${tree}/.env.observability.ports -f ${tree}/compose.observability.yaml`;
-  for (const [action, before, verb] of [
-    ['up', all('absent'), 'up -d --wait --wait-timeout 60 --pull never'],
-    ['restart', all('running'), 'restart'],
-  ]) {
-    rmSync(join(bin, 'wslenv.log'), { force: true });
-    const result = await obsRun(action, [obsAnswer(before), running, running]);
-    assert.equal(result.status, 0, result.stderr);
-    // Only the two identities cross to a Windows CLI; the ambient bridge is gone.
-    assert.equal(
-      readFileSync(join(bin, 'wslenv.log'), 'utf8'),
-      'OBS_UID/w:OBS_GID/w\n',
       action,
     );
-    assert.equal(result.stdout, 'group started; Grafana ready\n');
-    const lines = result.log.trim().split('\n');
-    assert.equal(lines.length, 5, result.log);
-    assert.match(lines[0], /^custody activate .* locked=true$/);
-    assert.equal(lines[1], `${selected} ${verb} ${OBS.join(' ')}`);
-    assert.match(lines[2], /^custody activate .* locked=true$/);
-    assert.match(lines[3], /^custody health 23000 /);
-    assert.match(lines[4], /^custody activate .* locked=true$/);
-  }
-  const partial = await obsRun('restart', [
-    obsAnswer(['running', 'absent', 'running', 'running', 'running']),
-  ]);
-  assert.notEqual(partial.status, 0);
-  assert.match(partial.stderr, /observability up/);
-  assert.doesNotMatch(partial.log, mutations);
-  const replaced = OBS.map((_, i) => (i === 4 ? 'f'.repeat(64) : obsId(i)));
-  const recreated = obsAnswer(all('running'), replaced);
-  const some = ['running', 'absent', 'exited', 'running', 'running'];
-  for (const [name, answers] of [
-    ['recreated by up', [running, recreated, recreated]],
-    ['partial group', [obsAnswer(some), running, running]],
-  ]) {
-    const result = await obsRun('up', answers);
-    assert.equal(result.status, 0, `${name}: ${result.stderr}`);
-    assert.equal(result.stdout, 'group started; Grafana ready\n', name);
-  }
-  const changed = await obsRun('restart', [running, recreated, recreated]);
-  assert.notEqual(changed.status, 0);
-  assert.match(changed.stderr, /changed during restart/);
-  assert.equal(changed.stdout, '');
-  assert.doesNotMatch(changed.log, /custody health/);
-  for (const [name, answers, options] of [
-    ['compose failure', [running], { fail: 'compose' }],
-    ['member exited', [running, obsAnswer(all('exited'))], {}],
-    ['replaced after health', [running, running, recreated], {}],
-    ['exited after health', [running, running, obsAnswer(all('exited'))], {}],
-    ['custody refused after health', [running, running, null], {}],
-    ['not healthy', [running, running], { health: false }],
-  ]) {
-    const result = await obsRun('up', answers, options);
-    assert.notEqual(result.status, 0, name);
-    assert.doesNotMatch(result.stdout, /Grafana ready/, name);
-    assert.doesNotMatch(result.log, / down | rm |container stop/, name);
   }
 });
 
-test('a concurrent holder of the observability lock refuses every mutating action', async () => {
-  const holder = spawn('flock', [obsLock(), 'sh', '-c', 'echo held; cat']);
-  await new Promise((resolve) => holder.stdout.once('data', resolve));
-  try {
-    for (const action of ['up', 'restart', 'stop']) {
-      const result = await obsRun(action, [obsAnswer(all('running'))]);
-      assert.notEqual(result.status, 0, action);
-      assert.match(result.stderr, /in progress/, action);
-      assert.equal(result.log, '', action);
+test('OBG-22 ps and logs only read, and stop keeps the data', async () => {
+  const ps = await obsRun('ps', [obsAnswer(all('running'))]);
+  assert.equal(ps.status, 0, ps.stderr);
+  assert.equal(
+    ps.stdout,
+    `${obsAnswer(all('running'))}OTLP 127.0.0.1:${OBS_PORTS[0]}  Grafana http://127.0.0.1:${OBS_PORTS[1]}\n`,
+  );
+  assert.deepEqual(composeCalls(ps.log), []);
+  const logs = await obsRun('logs', [obsAnswer(all('running'))]);
+  assert.equal(logs.status, 0, logs.stderr);
+  assert.deepEqual(
+    composeCalls(logs.log).map(
+      (line) => line.split('/compose.observability.yaml ')[1],
+    ),
+    ['logs --no-color --tail 200'],
+  );
+  const stop = await obsRun('stop', [obsAnswer(all('running'))]);
+  assert.equal(stop.status, 0, stop.stderr);
+  assert.equal(stop.stdout, 'dev: observability group stopped; data is kept\n');
+  assert.deepEqual(
+    composeCalls(stop.log).map(
+      (line) => line.split('/compose.observability.yaml ')[1],
+    ),
+    ['stop --timeout 30'],
+  );
+});
+
+test('OBG-20 OBG-22 up and restart succeed only when the group is ready, and name what is not', async () => {
+  for (const [action, verb] of [
+    ['up', 'up --detach --pull never'],
+    ['restart', 'restart'],
+  ]) {
+    const ready = await obsRun(action, [obsAnswer(all('running'))]);
+    assert.equal(ready.status, 0, `${action}: ${ready.stderr}`);
+    assert.match(
+      ready.stdout,
+      new RegExp(`Grafana http://127\\.0\\.0\\.1:${OBS_PORTS[1]}\\n$`),
+    );
+    assert.deepEqual(
+      composeCalls(ready.log).map(
+        (line) => line.split('/compose.observability.yaml ')[1],
+      ),
+      [verb],
+    );
+    assert.match(
+      ready.log,
+      new RegExp(
+        `^group ready ${OBS_PORTS[1]} ${tree}/\\.env\\.observability\\.grafana$`,
+        'm',
+      ),
+    );
+    const late = await obsRun(action, [obsAnswer(all('running'))], {
+      ready: 'loki, tempo',
+    });
+    assert.notEqual(late.status, 0, action);
+    assert.match(
+      late.stderr,
+      /the observability group is not ready: loki, tempo/,
+      action,
+    );
+  }
+});
+
+test('OBG-23 no observability action removes, prunes or pulls', async () => {
+  for (const action of ['up', 'ps', 'logs', 'stop', 'restart']) {
+    const result = await obsRun(action, [obsAnswer(all('running'))]);
+    for (const line of result.log
+      .split('\n')
+      .filter((entry) => entry.startsWith('docker'))) {
+      assert.doesNotMatch(
+        line,
+        / (down|rm|prune|pull)( |$)|--volumes|(^| )-v( |$)/,
+        `${action}: ${line}`,
+      );
     }
-  } finally {
-    holder.stdin.end();
-    await new Promise((resolve) => holder.on('close', resolve));
   }
 });
 
-// Optional application telemetry (the custody stand-in and observability setup above are reused).
+// Export activation in `pnpm dev` (OBG-24, OBG-25). The stand-in above and the setup are reused.
 const TELEMETRY = [
   'DEPLOYMENT_ENVIRONMENT',
-  'OTEL_EXPORTER_OTLP_CERTIFICATE',
-  'OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE',
-  'OTEL_EXPORTER_OTLP_CLIENT_KEY',
   'OTEL_EXPORTER_OTLP_ENDPOINT',
   'OTEL_SDK_DISABLED',
 ];
@@ -2443,25 +2126,13 @@ const APPS = [
   ['api-start', (log) => mainKeys(log, 'API-MAIN')],
   ['web', (log) => keysOf(log, 'pnpm exec next')],
 ];
-const REASON = {
-  childFailed: 'projection child failed',
-  invalid: 'invalid projection',
-  timedOut: 'projection timed out',
-  forceTerminated: 'projection force-terminated',
-  terminated: 'projection terminated',
-};
+const EXPORT_OFF =
+  'dev: observability export is off (the observability group is not running); starting without it\n';
 
-function diagnostic(reason) {
-  if (!reason) {
-    return 'dev: observability export is off (optional telemetry was not admitted); starting without it\n';
-  }
-  return `dev: observability export is off (optional telemetry was not admitted: ${reason}); starting without it\n`;
-}
-
-/** Launches one application with scripted custody and a private TMPDIR that must be left empty. */
+/** Launches one application with scripted ownership answers and a private TMPDIR that must be left empty. */
 async function appRun(action, answers, scenario = owned(), extraEnv = {}) {
-  writeFileSync(join(bin, 'custody.json'), JSON.stringify(answers));
-  writeFileSync(join(bin, 'custody-env.log'), '');
+  writeFileSync(join(bin, 'members.json'), JSON.stringify(answers));
+  writeFileSync(join(bin, 'members-env.log'), '');
   const scratch = mkdtempSync(join(tree, 'tmp-'));
   const result = await run(action.split(' '), scenario, {
     TMPDIR: scratch,
@@ -2473,46 +2144,46 @@ async function appRun(action, answers, scenario = owned(), extraEnv = {}) {
   });
   assert.deepEqual(readdirSync(scratch), [], 'scratch is removed before exec');
   rmSync(scratch, { recursive: true });
-  return {
-    ...result,
-    childEnv: readFileSync(join(bin, 'custody-env.log'), 'utf8'),
-  };
+  return result;
 }
 
-function assertDisabled(result, keys, name, reason) {
+function assertDisabled(result, keys, name) {
   assert.equal(result.status, 0, `${name}: ${result.stderr}`);
-  assert.equal(result.stderr, diagnostic(reason), name);
+  assert.equal(result.stderr, EXPORT_OFF, name);
   assert.equal(result.stdout, '', name);
   const got = keys(result.log);
   for (const key of [...TELEMETRY, 'OTEL_EXPORTER_OTLP_HEADERS'])
     assert.ok(!got.has(key), `${name}: ${key}`);
 }
 
-test('without any observability configuration the applications start with no optional child', async () => {
-  const paths = [
-    '.env.observability.ports',
-    '.env.observability.grafana',
-    '.offscreen-dev-runtime/observability',
-  ].map((path) => join(tree, path));
+function withoutObservability(body) {
+  const paths = ['.env.observability.ports', '.env.observability.grafana'].map(
+    (path) => join(tree, path),
+  );
   for (const path of paths) renameSync(path, `${path}.away`);
-  try {
+  return Promise.resolve()
+    .then(body)
+    .finally(() => {
+      for (const path of paths) renameSync(`${path}.away`, path);
+    });
+}
+
+test('OBG-24 without observability configuration the applications start with export off and no group call', async () => {
+  await withoutObservability(async () => {
     for (const [action, keys] of APPS) {
       const result = await appRun(action, []);
       assert.equal(result.status, 0, result.stderr);
       assert.equal(result.stderr, '');
-      assert.doesNotMatch(result.log, /custody/);
-      if (action === 'web') assert.doesNotMatch(result.log, /docker/);
+      assert.doesNotMatch(result.log, /^members .* collector /m);
       for (const key of TELEMETRY) assert.ok(!keys(result.log).has(key), key);
     }
-  } finally {
-    for (const path of paths) renameSync(`${path}.away`, path);
-  }
+  });
 });
 
-test('a running owned Collector adds exactly six fields; its child sees no application secret', async () => {
+test('OBG-24 OBG-25 a running Collector adds exactly the three telemetry fields and never a Grafana credential', async () => {
   for (const [action, keys] of APPS) {
-    const off = await appRun(action, [null]);
-    assertDisabled(off, keys, `${action}: refused`, REASON.childFailed);
+    const off = await appRun(action, [obsAnswer(all('exited'))]);
+    assertDisabled(off, keys, `${action}: stopped`);
     const on = await appRun(action, [obsAnswer(all('running'))]);
     assert.equal(on.status, 0, on.stderr);
     assert.equal(on.stderr, '');
@@ -2526,191 +2197,35 @@ test('a running owned Collector adds exactly six fields; its child sees no appli
     for (const key of [
       'OTEL_EXPORTER_OTLP_HEADERS',
       'GF_SECURITY_ADMIN_PASSWORD',
-      'OFFSCREEN_DEPLOYMENT',
-      'NODE_TLS_REJECT_UNAUTHORIZED',
+      'GF_SECURITY_ADMIN_USER',
       'OTLP_PORT',
-      'COMPOSE_PROJECT_NAME',
+      'GRAFANA_PORT',
     ])
       assert.ok(!keys(on.log).has(key), `${action}: ${key}`);
-    assert.match(on.log, /^custody activate .* locked=false$/m);
-    const child = new Set(on.childEnv.trim().split(','));
-    assert.ok(child.has('COMPOSE_PROJECT_NAME'));
-    for (const key of [
-      ...AMBIENT,
-      'DATABASE_URL',
-      'BETTER_AUTH_SECRET',
-      'GITHUB_CLIENT_SECRET',
-      'DEV_API_TLS_KEY_FILE',
-      'API_INTERNAL_URL',
-      'NODE_OPTIONS',
-      'SSL_CERT_FILE',
-      'GF_SECURITY_ADMIN_PASSWORD',
-      ...TELEMETRY,
-    ])
-      assert.ok(!child.has(key), `${action} child: ${key}`);
   }
 });
 
-test('absent, stopped, foreign or invalid groups leave the base launch working with export off', async () => {
-  const key = join(tree, '.offscreen-dev-runtime/observability/client.key');
+test('OBG-24 a stopped, absent or foreign group starts the applications with export off and one line', async () => {
   for (const [action, keys] of APPS) {
     for (const [name, answer] of [
       ['absent', obsAnswer(all('absent'))],
       ['stopped', obsAnswer(all('exited'))],
+      [
+        'collector stopped',
+        obsAnswer(['exited', 'running', 'running', 'running', 'running']),
+      ],
       ['foreign', null],
-      ['truncated', obsAnswer(all('running')).replace('ok\n', '')],
     ])
       assertDisabled(
         await appRun(action, [answer]),
         keys,
-        name,
-        REASON.childFailed,
+        `${action}: ${name}`,
       );
-    const original = readFileSync(key);
-    writeFileSync(key, 'broken');
-    try {
-      const result = await appRun(action, [obsAnswer(all('running'))]);
-      assertDisabled(result, keys, 'invalid identity', REASON.childFailed);
-      assert.doesNotMatch(result.log, /custody/);
-    } finally {
-      writeFileSync(key, original);
-    }
   }
 });
 
-/** Replaces config.mjs so the projection child answers from `fixture` while that file exists. */
-function fakeProjectionReplies(agentFixtureName = 'projection.json') {
-  const config = join(tree, 'infra/development/config.mjs');
-  const real = join(tree, 'infra/development/config-real.mjs');
-  const observabilityFixture = join(bin, 'projection.json');
-  const agentFixture = join(bin, agentFixtureName);
-  renameSync(config, real);
-  writeFileSync(
-    config,
-    `import { existsSync, fstatSync, readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-const observabilityFixture = ${JSON.stringify(observabilityFixture)};
-const agentFixture = ${JSON.stringify(agentFixture)};
-const fixture =
-  process.argv[3] === 'agentTracingClient' ? agentFixture : observabilityFixture;
-if (
-  (process.argv[3] === 'observabilityClient' ||
-    process.argv[3] === 'agentTracingClient') &&
-  existsSync(fixture)
-) {
-  const payload = JSON.parse(readFileSync(fixture));
-  const { text, stall, ignoreTerm, exitCode } = payload;
-  writeFileSync(fixture + '.mode', (fstatSync(1).mode & 0o777).toString(8));
-  process.stdout.write(text);
-  if (stall) setInterval(() => {}, 1000);
-  else if (ignoreTerm) {
-    process.on('SIGTERM', () => {});
-    setInterval(() => {}, 1000);
-  }
-  else if (exitCode) process.exit(Number(exitCode));
-  else process.exit(0);
-} else {
-  process.argv[1] = fileURLToPath(new URL('./config-real.mjs', import.meta.url));
-  await import('./config-real.mjs');
-}
-`,
-  );
-  return {
-    fixture:
-      agentFixtureName === 'projection.json'
-        ? observabilityFixture
-        : agentFixture,
-    agentFixture,
-    restore() {
-      rmSync(observabilityFixture, { force: true });
-      rmSync(agentFixture, { force: true });
-      rmSync(`${observabilityFixture}.mode`, { force: true });
-      rmSync(`${agentFixture}.mode`, { force: true });
-      renameSync(real, config);
-    },
-  };
-}
-
-test('a partial, altered, failed, oversized or stalled projection is discarded whole', async () => {
-  const { fixture, restore } = fakeProjectionReplies();
-  try {
-    const dir = join(tree, '.offscreen-dev-runtime/observability');
-    const fields = [
-      'OTEL_SDK_DISABLED=false',
-      `OTEL_EXPORTER_OTLP_ENDPOINT=https://127.0.0.1:${OBS_PORTS[0]}`,
-      'DEPLOYMENT_ENVIRONMENT=development',
-      `OTEL_EXPORTER_OTLP_CERTIFICATE=${dir}/ca.crt`,
-      `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE=${dir}/client.crt`,
-      `OTEL_EXPORTER_OTLP_CLIENT_KEY=${dir}/client.key`,
-    ];
-    const frame = (entries) =>
-      [...entries, 'OFFSCREEN_CONFIG_OK'].map((e) => `${e}\0`).join('');
-    const swap = (i, value) => fields.map((e, j) => (i === j ? value : e));
-    const launch = (reply) => {
-      const encoded = JSON.stringify(reply);
-      writeFileSync(fixture, encoded);
-      assert.equal(readFileSync(fixture, 'utf8'), encoded);
-      return appRun('api-start', [obsAnswer(all('running'))]);
-    };
-    const umask = process.umask(0o022);
-    const accepted = await launch({ text: frame(fields) }).finally(() =>
-      process.umask(umask),
-    );
-    assert.equal(readFileSync(`${fixture}.mode`, 'utf8'), '600');
-    assert.equal(accepted.stderr, '');
-    assert.ok(mainKeys(accepted.log, 'API-MAIN').has('OTEL_SDK_DISABLED'));
-    for (const [name, reply] of Object.entries({
-      empty: { text: '' },
-      partial: { text: frame(fields.slice(1)) },
-      'no sentinel': { text: fields.map((e) => `${e}\0`).join('') },
-      unterminated: { text: frame(fields).slice(0, -1) },
-      'trailing data': { text: `${frame(fields)}X=1` },
-      extra: { text: frame([...fields, 'NODE_TLS_REJECT_UNAUTHORIZED=0']) },
-      duplicate: { text: frame(swap(2, fields[0])) },
-      'other key': { text: frame(swap(2, 'OFFSCREEN_DEPLOYMENT=development')) },
-      'plain http': {
-        text: frame(swap(1, fields[1].replace('https', 'http'))),
-      },
-      'other port': { text: frame(swap(1, `${fields[1]}1`)) },
-      'foreign path': {
-        text: frame(swap(5, 'OTEL_EXPORTER_OTLP_CLIENT_KEY=/tmp/client.key')),
-      },
-      oversized: { text: `${frame(fields)}${'x'.repeat(20000)}` },
-    })) {
-      const result = await launch(reply);
-      assertDisabled(
-        result,
-        (log) => mainKeys(log, 'API-MAIN'),
-        name,
-        REASON.invalid,
-      );
-    }
-    for (const [name, reply, reason] of [
-      [
-        'child exit 1',
-        { text: frame(fields), exitCode: 1 },
-        REASON.childFailed,
-      ],
-      ['timeout', { text: frame(fields), stall: true }, REASON.timedOut],
-      [
-        'force-terminated',
-        { text: frame(fields), ignoreTerm: true },
-        REASON.forceTerminated,
-      ],
-      ['exit 143', { text: frame(fields), exitCode: 143 }, REASON.terminated],
-    ]) {
-      const result = await launch(reply);
-      assertDisabled(result, (log) => mainKeys(log, 'API-MAIN'), name, reason);
-    }
-  } finally {
-    restore();
-  }
-});
-
-// `play worker`. Its role already says OTEL_SDK_DISABLED=true, so only the other five fields are new.
-const CERTIFICATE_AND_ENDPOINT = TELEMETRY.filter(
-  (key) => key !== 'OTEL_SDK_DISABLED',
-);
+// `play worker`. Its role already says OTEL_SDK_DISABLED=true, so only the other two fields are new.
+const ENDPOINT_FIELDS = TELEMETRY.filter((key) => key !== 'OTEL_SDK_DISABLED');
 const WORKER_CREDENTIALS = [
   'DATABASE_URL',
   'PAYLOAD_CODEC_KEYS',
@@ -2766,31 +2281,8 @@ function ownedObjects(port) {
   };
 }
 
-function phoenixDockerTail() {
-  return `
-*" container ls "*) case " $* " in
-  *-phoenix-phoenix-1*) [ -f "$dir/ls-phoenix" ] && emit_phx ls-phoenix ;;
-  *-phoenix-haproxy-1*) [ -f "$dir/ls-haproxy" ] && emit_phx ls-haproxy ;; esac ;;
-*" ps "*) case " $* " in
-  *network=*) case " $* " in
-    *phoenix-backend*|*bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb*)
-      [ -f "$dir/holders-phoenix-backend" ] && emit_phx holders-phoenix-backend ;;
-    *phoenix-ingress*|*eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee*)
-      [ -f "$dir/holders-phoenix-ingress" ] && emit_phx holders-phoenix-ingress ;; esac ;;
-  *label=com.docker.compose.service=phoenix*) [ -f "$dir/ps-phoenix" ] && emit_phx ps-phoenix ;;
-  *label=com.docker.compose.service=haproxy*) [ -f "$dir/ps-haproxy" ] && emit_phx ps-haproxy ;; esac ;;
-*" container inspect "*) id="\${@: -1}"
-  [ -f "$dir/container-$id" ] && emit_phx "container-$id" ;;
-*" network inspect "*) case " $* " in
-  *phoenix-backend*|*bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb*)
-    [ -f "$dir/network-phoenix-backend" ] && emit_phx network-phoenix-backend ;;
-  *phoenix-ingress*|*eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee*)
-    [ -f "$dir/network-phoenix-ingress" ] && emit_phx network-phoenix-ingress ;; esac ;;
-`;
-}
-
 /** A docker stub that, unlike the shared one, answers for all four services `play` checks at once. */
-function playDockerStub(objectsPort, { includePhoenix = false } = {}) {
+function playDockerStub(objectsPort) {
   const dir = join(bin, 'play');
   mkdirSync(dir, { recursive: true });
   const services = {
@@ -2828,26 +2320,16 @@ function playDockerStub(objectsPort, { includePhoenix = false } = {}) {
     );
     cases.push(`*"service=${service} "*|*"-${service}-1\\$ "*) echo ${id} ;;`);
   });
-  const networkLs = includePhoenix
-    ? `*" network ls "*) case " $* " in
-  *--no-trunc*) [ -f "$dir/networks-ls" ] && cat "$dir/networks-ls" ;;
-  *) printf '%s\\n' ${networks.join(' ')} ;; esac ;;`
-    : `*" network ls "*) printf '%s\\n' ${networks.join(' ')} ;;`;
-  const phoenixCases = includePhoenix ? phoenixDockerTail() : '';
-  const phoenixHelper = includePhoenix
-    ? 'emit_phx() { [ -f "$dir/$1" ] || exit 1; cat "$dir/$1"; }\n'
-    : '';
   return `dir="$(dirname "$0")"
-${phoenixHelper}echo "docker $*" >> "$dir/receipts.log"
+echo "docker $*" >> "$dir/receipts.log"
 if [ -f "$dir/dockerfail" ]; then fail="$(cat "$dir/dockerfail")"
   case " $* " in *"$fail"*) exit 1 ;; esac; fi
 case " $* " in
 " context inspect "*) echo 'unix:///var/run/docker.sock|false' ;;
 *" volume ls "*) printf '%s\\n' ${volumes.join(' ')} ;;
-${networkLs}
+*" network ls "*) printf '%s\\n' ${networks.join(' ')} ;;
 *" port postgres 5432 "*) echo 127.0.0.1:${ports.pg} ;;
 ${cases.join('\n')}
-${phoenixCases}
 esac`;
 }
 
@@ -2857,7 +2339,7 @@ let objectsPort;
  * Live-mode story play (fake provider key, no call is made) so the Worker holds every credential it
  * can. The play files are removed again: they would also change what the API role receives.
  */
-async function withPlayWorker(body, { includePhoenix = false } = {}) {
+async function withPlayWorker(body) {
   await configured();
   await temporalConfigured();
   if (!objectsPort) {
@@ -2905,7 +2387,7 @@ async function withPlayWorker(body, { includePhoenix = false } = {}) {
   );
   const shared = join(bin, 'docker');
   renameSync(shared, `${shared}.shared`);
-  stub('docker', playDockerStub(objectsPort, { includePhoenix }));
+  stub('docker', playDockerStub(objectsPort));
   try {
     await body();
   } finally {
@@ -2919,13 +2401,13 @@ function assertWorkerExportOff(result, name, stderr) {
   assert.equal(result.stderr, stderr, name);
   assert.match(result.log, /^WORKER-MAIN sdk-disabled=true /m, name);
   const got = mainKeys(result.log, 'WORKER-MAIN');
-  for (const key of [...CERTIFICATE_AND_ENDPOINT, 'OTEL_EXPORTER_OTLP_HEADERS'])
+  for (const key of [...ENDPOINT_FIELDS, 'OTEL_EXPORTER_OTLP_HEADERS'])
     assert.ok(!got.has(key), `${name}: ${key}`);
 }
 
-test('play worker gets the six fields from a running owned Collector; the child sees no Worker credential', async () => {
+test('OBG-24 the play worker gets the endpoint and deployment from a running Collector', async () => {
   await withPlayWorker(async () => {
-    const off = await appRun('play worker', [null]);
+    const off = await appRun('play worker', [obsAnswer(all('exited'))]);
     const on = await appRun('play worker', [obsAnswer(all('running'))]);
     assert.equal(on.status, 0, on.stderr);
     assert.equal(on.stderr, '');
@@ -2935,348 +2417,177 @@ test('play worker gets the six fields from a running owned Collector; the child 
     const onKeys = mainKeys(on.log, 'WORKER-MAIN');
     assert.deepEqual(
       [...onKeys].filter((key) => !offKeys.has(key)).sort(),
-      CERTIFICATE_AND_ENDPOINT,
+      ENDPOINT_FIELDS,
     );
     for (const key of offKeys) assert.ok(onKeys.has(key), key);
-    const child = new Set(on.childEnv.trim().split(','));
-    assert.ok(child.has('COMPOSE_PROJECT_NAME'));
-    for (const key of WORKER_CREDENTIALS) {
+    for (const key of WORKER_CREDENTIALS)
       assert.ok(onKeys.has(key), `worker: ${key}`);
-      assert.ok(!child.has(key), `child: ${key}`);
-    }
-    for (const key of [...AMBIENT, 'STORY_QUOTE_KEYS', ...TELEMETRY])
-      assert.ok(!child.has(key), `child: ${key}`);
+    const group = readFileSync(join(bin, 'members-env.log'), 'utf8');
+    for (const key of WORKER_CREDENTIALS)
+      assert.ok(!group.includes(key), `group child: ${key}`);
   });
 });
 
-test('play worker still launches with export off when telemetry is not admitted', async () => {
+test('OBG-24 the play worker launches with export off when the group is not running or not configured', async () => {
   await withPlayWorker(async () => {
     for (const [name, answer] of [
       ['absent', obsAnswer(all('absent'))],
       ['stopped', obsAnswer(all('exited'))],
       ['foreign', null],
-      ['malformed', obsAnswer(all('running')).replace('ok\n', '')],
     ])
       assertWorkerExportOff(
         await appRun('play worker', [answer]),
         name,
-        diagnostic(REASON.childFailed),
+        EXPORT_OFF,
       );
-
-    const { fixture, restore } = fakeProjectionReplies();
-    try {
-      writeFileSync(fixture, JSON.stringify({ text: '', stall: true }));
-      assertWorkerExportOff(
-        await appRun('play worker', [obsAnswer(all('running'))]),
-        'timed out',
-        diagnostic(REASON.timedOut),
-      );
-    } finally {
-      restore();
-    }
-
-    const paths = [
-      '.env.observability.ports',
-      '.env.observability.grafana',
-      '.offscreen-dev-runtime/observability',
-    ].map((path) => join(tree, path));
-    for (const path of paths) renameSync(path, `${path}.away`);
-    try {
+    await withoutObservability(async () => {
       const result = await appRun('play worker', []);
       assertWorkerExportOff(result, 'not configured', '');
-      assert.doesNotMatch(result.log, /custody/);
+      assert.doesNotMatch(result.log, /^members .* collector /m);
+    });
+  });
+});
+
+// The story Worker's agent tracing activation (OBP-11, OBP-12). The stand-ins above answer for Phoenix.
+const AGENT_TRACING = ['AGENT_TRACING_API_KEY', 'AGENT_TRACING_ENDPOINT'];
+const PHOENIX_INGEST_KEY = 'a'.repeat(43);
+const tracingOff = (reason) =>
+  `dev: agent tracing is off (${reason}); starting without it\n`;
+
+function writePhoenixIngest(
+  body = `PHOENIX_API_KEY=${PHOENIX_INGEST_KEY}\n`,
+  mode = 0o600,
+) {
+  const path = join(tree, '.env.phoenix.ingest');
+  rmSync(path, { force: true });
+  writeFileSync(path, body, { mode });
+  chmodSync(path, mode);
+}
+
+/** Starts the Worker with the observability group stopped and the given Phoenix answers. */
+function workerRun(phoenixMembers, accepts = 'accepted') {
+  writeFileSync(
+    join(bin, 'phoenix-members.json'),
+    JSON.stringify(phoenixMembers),
+  );
+  writeFileSync(join(bin, 'phoenix-accepts.json'), JSON.stringify(accepts));
+  rmSync(join(bin, 'phoenix-key'), { force: true });
+  return appRun('play worker', [obsAnswer(all('exited'))]);
+}
+
+function assertTracingOff(result, name, reason) {
+  assert.equal(result.status, 0, `${name}: ${result.stderr}`);
+  assert.equal(result.stderr, `${EXPORT_OFF}${tracingOff(reason)}`, name);
+  const got = mainKeys(result.log, 'WORKER-MAIN');
+  for (const key of AGENT_TRACING) assert.ok(!got.has(key), `${name}: ${key}`);
+  assert.ok(!result.log.includes(PHOENIX_INGEST_KEY), name);
+}
+
+test('OBP-11 without an ingest key file the worker starts untraced, silently and without asking Phoenix', async () => {
+  await configuredPhoenix();
+  await withPlayWorker(async () => {
+    rmSync(join(tree, '.env.phoenix.ingest'), { force: true });
+    const result = await workerRun([PHX('running')]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr, EXPORT_OFF);
+    assert.doesNotMatch(result.log, /^(members .* phoenix haproxy|phoenix )/m);
+    for (const key of AGENT_TRACING)
+      assert.ok(!mainKeys(result.log, 'WORKER-MAIN').has(key), key);
+  });
+});
+
+test('OBP-11 OBP-12 a running Phoenix that accepts the key gives the worker alone the endpoint and key', async () => {
+  await configuredPhoenix();
+  await withPlayWorker(async () => {
+    writePhoenixIngest();
+    try {
+      const on = await workerRun([PHX('running')]);
+      assert.equal(on.status, 0, on.stderr);
+      assert.equal(on.stderr, EXPORT_OFF);
+      assert.deepEqual(
+        [...mainKeys(on.log, 'WORKER-MAIN')]
+          .filter((key) => key.startsWith('AGENT_TRACING'))
+          .sort(),
+        AGENT_TRACING,
+      );
+      assert.equal(
+        readFileSync(join(bin, 'phoenix-key'), 'utf8'),
+        PHOENIX_INGEST_KEY,
+      );
+      assert.match(
+        on.log,
+        new RegExp(`^phoenix accepts ${phoenixPort} key=set$`, 'm'),
+      );
+      assert.ok(!(on.log + on.stdout + on.stderr).includes(PHOENIX_INGEST_KEY));
+      for (const [action, keys] of APPS) {
+        const app = await appRun(action, [obsAnswer(all('exited'))]);
+        assert.equal(app.status, 0, app.stderr);
+        for (const key of [
+          ...AGENT_TRACING,
+          'PHOENIX_SECRET',
+          'PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD',
+          'PHOENIX_API_KEY',
+        ])
+          assert.ok(!keys(app.log).has(key), `${action}: ${key}`);
+      }
+      for (const key of [
+        'PHOENIX_SECRET',
+        'PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD',
+        'PHOENIX_API_KEY',
+      ])
+        assert.ok(!mainKeys(on.log, 'WORKER-MAIN').has(key), key);
     } finally {
-      for (const path of paths) renameSync(`${path}.away`, path);
+      rmSync(join(tree, '.env.phoenix.ingest'), { force: true });
     }
   });
 });
 
-// Optional agent metadata tracing through a running owned Phoenix pair.
-const AGENT_TRACING = ['AGENT_TRACING_ENDPOINT', 'AGENT_TRACING_API_KEY'];
-const AGENT_TRACING_OFF =
-  'dev: agent tracing is off (Phoenix is not running or its configuration is invalid); starting without it\n';
-const PHOENIX_INGEST_KEY = 'a'.repeat(43);
-
-function writePhoenixIngest(key = PHOENIX_INGEST_KEY) {
-  writeFileSync(join(tree, '.env.phoenix.ingest'), `PHOENIX_API_KEY=${key}\n`, {
-    mode: 0o600,
-  });
-}
-
-function workerAppRun(scenario, extraEnv = {}) {
-  const answers = existsSync(join(tree, '.env.observability.ports'))
-    ? [obsAnswer(all('running'))]
-    : [];
-  return appRun('play worker', answers, scenario, extraEnv);
-}
-
-function phoenixScenario(extra = {}) {
-  const base = owned();
-  const phoenix = ownedPhoenix();
-  delete phoenix.ps;
-  delete phoenix.ls;
-  delete phoenix.container;
-  return {
-    ...base,
-    ...phoenix,
-    ...extra,
-    ps: base.ps,
-    ls: base.ls,
-    container: base.container,
-    port: base.port,
-    volumes: base.volumes,
-    volume: base.volume,
-  };
-}
-
-function assertAgentTracingOff(result, name) {
-  assert.equal(result.status, 0, `${name}: ${result.stderr}`);
-  assert.equal(result.stderr, AGENT_TRACING_OFF, name);
-  assert.equal(result.stdout, '', name);
-  assert.ok(!result.stdout.includes(PHOENIX_INGEST_KEY), name);
-  assert.ok(!result.stderr.includes(PHOENIX_INGEST_KEY), name);
-  assert.ok(!result.log.includes(PHOENIX_INGEST_KEY), name);
-  const got = mainKeys(result.log, 'WORKER-MAIN');
-  for (const key of [
-    ...AGENT_TRACING,
-    'OTEL_EXPORTER_OTLP_HEADERS',
-    'OTEL_EXPORTER_OTLP_TRACES_HEADERS',
-  ])
-    assert.ok(!got.has(key), `${name}: ${key}`);
-}
-
-test('without a Phoenix ingest file the worker starts with no tracing child or Phoenix Docker call', async () => {
-  await withPlayWorker(
-    async () => {
-      const result = await workerAppRun(owned());
-      assert.equal(result.status, 0, result.stderr);
-      assert.equal(result.stderr, '');
-      assert.doesNotMatch(
-        result.log,
-        /phoenix-ownership|ps-phoenix|ls-phoenix/,
-      );
-      for (const key of AGENT_TRACING)
-        assert.ok(!mainKeys(result.log, 'WORKER-MAIN').has(key), key);
-    },
-    { includePhoenix: false },
-  );
-});
-
-test('a running owned Phoenix pair admits exactly two agent tracing fields on the worker only', async () => {
+test('OBP-11 a stopped, foreign or key-refusing Phoenix, or an invalid key file, starts the worker untraced and says why', async () => {
   await configuredPhoenix();
-  await withPlayWorker(
-    async () => {
+  await withPlayWorker(async () => {
+    try {
       writePhoenixIngest();
-      const off = await workerAppRun(phoenixScenario(ABSENT_PHOENIX()));
-      assert.equal(off.stderr, AGENT_TRACING_OFF);
-      const on = await workerAppRun(phoenixScenario());
-      assert.equal(on.status, 0, on.stderr);
-      assert.equal(on.stderr, '');
-      assert.equal(on.stdout, '');
-      assert.ok(!on.stdout.includes(PHOENIX_INGEST_KEY));
-      assert.ok(!on.log.includes(PHOENIX_INGEST_KEY));
-      const offKeys = mainKeys(off.log, 'WORKER-MAIN');
-      const onKeys = mainKeys(on.log, 'WORKER-MAIN');
-      assert.deepEqual(
-        [...onKeys].filter((key) => !offKeys.has(key)).sort(),
-        [...AGENT_TRACING].sort(),
-      );
-      assert.ok(onKeys.has('AGENT_TRACING_ENDPOINT'));
-      for (const key of offKeys) assert.ok(onKeys.has(key), key);
-      for (const [action, keys] of APPS) {
-        const app = await appRun(action, [], phoenixScenario());
-        assert.equal(app.status, 0, app.stderr);
-        const got = keys(app.log);
-        for (const key of AGENT_TRACING)
-          assert.ok(!got.has(key), `${action}: ${key}`);
-      }
-      assert.doesNotMatch(on.log, /PHOENIX_API_KEY=/);
-      assert.doesNotMatch(on.log, new RegExp(`docker .+${PHOENIX_INGEST_KEY}`));
-    },
-    { includePhoenix: true },
-  );
-});
-
-test('stopped, foreign, half, hung or invalid Phoenix or ingest states start the worker without agent tracing', async () => {
-  await configuredPhoenix();
-  await withPlayWorker(
-    async () => {
-      writePhoenixIngest();
-      const frame = (endpoint, key) =>
-        [
-          `AGENT_TRACING_ENDPOINT=${endpoint}`,
-          `AGENT_TRACING_API_KEY=${key}`,
-          'OFFSCREEN_CONFIG_OK',
-        ]
-          .map((entry) => `${entry}\0`)
-          .join('');
-      const endpoint = `http://127.0.0.1:${phoenixPort}/v1/traces`;
-      for (const [name, scenario] of [
-        ['absent', phoenixScenario(ABSENT_PHOENIX())],
-        [
-          'stopped',
-          phoenixScenario(
-            ownedPhoenix({
-              phoenix: { status: 'exited' },
-              haproxy: { status: 'exited' },
-            }),
-          ),
-        ],
-        ['foreign', phoenixScenario({ 'ps-phoenix': null })],
-        [
-          'half pair',
-          phoenixScenario(
-            ownedPhoenix({
-              phoenix: { status: 'running' },
-              haproxy: { status: 'exited' },
-            }),
-          ),
-        ],
+      for (const [name, members] of [
+        ['absent', [PHX('absent')]],
+        ['stopped', [PHX('exited')]],
+        ['relay stopped', [PHX('running', 'exited')]],
+        ['foreign', [null]],
       ])
-        assertAgentTracingOff(await workerAppRun(scenario), name);
-      writeFileSync(
-        join(bin, 'dockerfail'),
-        'label=com.docker.compose.service=phoenix',
-      );
-      try {
-        assertAgentTracingOff(
-          await workerAppRun(phoenixScenario()),
-          'hung docker',
+        assertTracingOff(
+          await workerRun(members),
+          name,
+          'Phoenix is not running',
         );
-      } finally {
-        rmSync(join(bin, 'dockerfail'), { force: true });
+      assertTracingOff(
+        await workerRun([PHX('running')], 'refused'),
+        'refused',
+        'Phoenix refused the key in .env.phoenix.ingest; save a current system key there',
+      );
+      assertTracingOff(
+        await workerRun([PHX('running')], 'unreachable'),
+        'unreachable',
+        'Phoenix did not answer',
+      );
+      for (const [name, body, mode] of [
+        ['loose mode', `PHOENIX_API_KEY=${PHOENIX_INGEST_KEY}\n`, 0o644],
+        [
+          'extra entry',
+          `PHOENIX_API_KEY=${PHOENIX_INGEST_KEY}\nOTHER=1\n`,
+          0o600,
+        ],
+        ['bad key', 'PHOENIX_API_KEY=has space\n', 0o600],
+      ]) {
+        writePhoenixIngest(body, mode);
+        const result = await workerRun([PHX('running')]);
+        assertTracingOff(result, name, '.env.phoenix.ingest is invalid');
+        assert.doesNotMatch(result.log, /^phoenix accepts/m, name);
       }
-      chmodSync(join(tree, '.env.phoenix.ingest'), 0o644);
-      assertAgentTracingOff(
-        await workerAppRun(phoenixScenario()),
-        'wrong mode',
-      );
-      chmodSync(join(tree, '.env.phoenix.ingest'), 0o600);
-      writeFileSync(
-        join(tree, '.env.phoenix.ingest'),
-        `PHOENIX_API_KEY=${PHOENIX_INGEST_KEY}\nEXTRA=1\n`,
-        { mode: 0o600 },
-      );
-      assertAgentTracingOff(await workerAppRun(phoenixScenario()), 'extra key');
-      writeFileSync(
-        join(tree, '.env.phoenix.ingest'),
-        'PHOENIX_API_KEY=has space\n',
-        { mode: 0o600 },
-      );
-      assertAgentTracingOff(await workerAppRun(phoenixScenario()), 'bad key');
-      writePhoenixIngest();
-      const dangling = join(tree, '.env.phoenix.ingest.broken');
-      rmSync(join(tree, '.env.phoenix.ingest'));
-      symlinkSync(dangling, join(tree, '.env.phoenix.ingest'));
-      assertAgentTracingOff(await workerAppRun(phoenixScenario()), 'symlink');
-      rmSync(join(tree, '.env.phoenix.ingest'));
-      writePhoenixIngest();
-      const { agentFixture, restore } = fakeProjectionReplies(
-        'agent-projection.json',
-      );
-      try {
-        writeFileSync(
-          agentFixture,
-          JSON.stringify({
-            text: frame(endpoint, PHOENIX_INGEST_KEY),
-            ignoreTerm: true,
-          }),
-        );
-        assertAgentTracingOff(
-          await workerAppRun(phoenixScenario()),
-          'hung projection',
-        );
-        for (const [name, reply] of [
-          ['empty', { text: '' }],
-          [
-            'partial',
-            { text: frame(endpoint, PHOENIX_INGEST_KEY).slice(0, 10) },
-          ],
-          [
-            'foreign host',
-            {
-              text: frame(
-                'http://example.com:6006/v1/traces',
-                PHOENIX_INGEST_KEY,
-              ),
-            },
-          ],
-          [
-            'another variable',
-            {
-              text: frame(endpoint, PHOENIX_INGEST_KEY).replace(
-                'AGENT_TRACING_API_KEY=',
-                'NODE_OPTIONS=',
-              ),
-            },
-          ],
-          ['bad key', { text: frame(endpoint, 'has space') }],
-        ]) {
-          writeFileSync(agentFixture, JSON.stringify(reply));
-          assertAgentTracingOff(await workerAppRun(phoenixScenario()), name);
-        }
-      } finally {
-        restore();
-      }
-    },
-    { includePhoenix: true },
-  );
+    } finally {
+      rmSync(join(tree, '.env.phoenix.ingest'), { force: true });
+    }
+  });
 });
 
-test('captured agent tracing values survive ingest changes and ambient OTLP headers never reach the worker', async () => {
-  await configuredPhoenix();
-  await withPlayWorker(
-    async () => {
-      rmSync(join(bin, 'dockerfail'), { force: true });
-      writePhoenixIngest();
-      const captured = 'c'.repeat(44);
-      writeFileSync(
-        join(tree, 'apps/worker/dist/main.js'),
-        `require('node:fs').appendFileSync(${JSON.stringify(receipts)}, 'WORKER-MAIN sdk-disabled=' + process.env.OTEL_SDK_DISABLED + ' agent-key-len=' + (process.env.AGENT_TRACING_API_KEY?.length ?? 0) + ' ' + Object.keys(process.env).sort().join(',') + '\\n');`,
-      );
-      const { agentFixture, restore } = fakeProjectionReplies(
-        'agent-projection.json',
-      );
-      try {
-        const endpoint = `http://127.0.0.1:${phoenixPort}/v1/traces`;
-        writeFileSync(
-          agentFixture,
-          JSON.stringify({
-            text: [
-              `AGENT_TRACING_ENDPOINT=${endpoint}`,
-              `AGENT_TRACING_API_KEY=${captured}`,
-              'OFFSCREEN_CONFIG_OK',
-            ]
-              .map((entry) => `${entry}\0`)
-              .join(''),
-          }),
-        );
-        writeFileSync(
-          join(tree, '.env.phoenix.ingest'),
-          `PHOENIX_API_KEY=${'b'.repeat(43)}\n`,
-          { mode: 0o600 },
-        );
-        const result = await workerAppRun(phoenixScenario());
-        assert.equal(result.status, 0, result.stderr);
-        assert.equal(result.stderr, '');
-        assert.match(result.log, /agent-key-len=44 /);
-        assert.doesNotMatch(result.log, /agent-key-len=43 /);
-        const got = mainKeys(result.log, 'WORKER-MAIN');
-        assert.ok(got.has('AGENT_TRACING_API_KEY'));
-        assert.ok(!result.stdout.includes(captured));
-        assert.ok(!result.stderr.includes(captured));
-        assert.ok(!got.has('OTEL_EXPORTER_OTLP_HEADERS'));
-        assert.ok(!got.has('OTEL_EXPORTER_OTLP_TRACES_HEADERS'));
-      } finally {
-        restore();
-      }
-    },
-    { includePhoenix: true },
-  );
-});
-
-// Developer inspection opt-in. `dev.sh` already drops the caller's environment, so the internal
-// actions script is also run directly (fixture only) to show that each role drops these itself.
 const HOSTILE_INSPECTION = {
   DEV_INSPECTORS: 'ambient',
   PREVIEW_REDIS_URL: 'ambient',
@@ -3298,7 +2609,7 @@ async function withRoleLine(name, line, body) {
 }
 
 async function launch(action, script) {
-  writeFileSync(join(bin, 'custody.json'), '[null]');
+  writeFileSync(join(bin, 'members.json'), '[null]');
   const result = await run(
     action.split(' '),
     owned(),

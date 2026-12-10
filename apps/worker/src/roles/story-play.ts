@@ -25,6 +25,7 @@ import {
 import type { ExecutionMode } from '@offscreen/story-play/schemas';
 import {
   createActivities,
+  storyTraceVocabulary,
   type ActivityReport,
 } from '@offscreen/story-play/activities';
 import { createHintPublisher } from '@offscreen/story-play/progress';
@@ -114,30 +115,6 @@ function invokerFor(
     routing,
     caps: STREAM_CAPS,
   });
-}
-
-const TRACING_SHUTDOWN_MS = 3_000;
-
-/** Best effort: a slow or broken tracer never holds up or fails the Worker's shutdown. */
-async function shutDownTracing(
-  tracing: AgentTracing,
-  log: (message: string) => void,
-): Promise<void> {
-  let deadline: NodeJS.Timeout | undefined;
-  try {
-    await Promise.race([
-      tracing.shutdown(),
-      new Promise((_, reject) => {
-        deadline = setTimeout(() => {
-          reject(new Error('tracing shutdown timed out'));
-        }, TRACING_SHUTDOWN_MS);
-      }),
-    ]);
-  } catch {
-    log('agent_tracing_shutdown_failed');
-  } finally {
-    clearTimeout(deadline);
-  }
 }
 
 /** The database package's refusal names variables only, so it is safe to print. */
@@ -256,12 +233,17 @@ export async function createStoryPlayRole(
     }),
     async start(): Promise<void> {
       await ensureReconcileSchedule(client, config.TEMPORAL_TASK_QUEUE);
+      // Agent traces go to the development trace store only.
+      if (config.OFFSCREEN_DEPLOYMENT !== 'development-poc') {
+        return;
+      }
       try {
         tracing = startTracing({
-          deployment: config.OFFSCREEN_DEPLOYMENT,
           endpoint: config.AGENT_TRACING_ENDPOINT,
           apiKey: config.AGENT_TRACING_API_KEY,
-          modelNames,
+          serviceName: 'game-worker',
+          projectName: 'offscreen-development',
+          vocabulary: storyTraceVocabulary(modelNames),
           onDiagnostic: (code) => {
             log(code);
           },
@@ -279,9 +261,8 @@ export async function createStoryPlayRole(
         await database.close();
         s3.destroy();
       } finally {
-        if (tracing) {
-          await shutDownTracing(tracing, log);
-        }
+        // Bounded by the tracer; a slow or failed export is reported, never thrown.
+        await tracing?.shutdown();
       }
     },
   };

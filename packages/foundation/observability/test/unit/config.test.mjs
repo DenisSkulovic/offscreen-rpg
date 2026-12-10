@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readTelemetryConfig } from '../../dist/config.js';
 
-test('export is off unless explicitly enabled', () => {
+test('OBS-3 export is off unless OTEL_SDK_DISABLED is false, and the variables map to the configuration', () => {
   assert.deepEqual(readTelemetryConfig({}), {
     level: 'info',
     enabled: false,
@@ -25,7 +25,7 @@ test('export is off unless explicitly enabled', () => {
   );
 });
 
-test('a refusal names the variables and never their values', () => {
+test('OBS-4 a refusal names the invalid variables and none of their values', () => {
   assert.throws(
     () =>
       readTelemetryConfig({
@@ -33,9 +33,10 @@ test('a refusal names the variables and never their values', () => {
         OTEL_SDK_DISABLED: 'secret-canary',
         DEPLOYMENT_ENVIRONMENT: 'secret-canary'.repeat(10),
       }),
-    {
-      message:
-        'Invalid telemetry configuration: LOG_LEVEL, OTEL_SDK_DISABLED, DEPLOYMENT_ENVIRONMENT',
-    },
+    (error) =>
+      /LOG_LEVEL/.test(error.message) &&
+      /OTEL_SDK_DISABLED/.test(error.message) &&
+      /DEPLOYMENT_ENVIRONMENT/.test(error.message) &&
+      !error.message.includes('secret-canary'),
   );
 });

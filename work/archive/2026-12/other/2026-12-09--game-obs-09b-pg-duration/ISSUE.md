@@ -16,7 +16,7 @@ The API and Worker record how long their database queries take in `development`.
 
 ## Rollout
 
-Follow the [steps for mounted files](../../../../../docs/runbooks/development-observability.md#pulling-changes-to-mounted-files), and run `pnpm install` after pulling.
+Follow the [steps for mounted files](../../../../../docs/runbooks/development-observability.md#after-a-pull), and run `pnpm install` after pulling.
 
 ## Limits
 

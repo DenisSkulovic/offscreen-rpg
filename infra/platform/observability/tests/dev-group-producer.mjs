@@ -1,0 +1,117 @@
+// One producer process for the development group's specification suite. argv[2] is JSON:
+// { endpoint, service, deployment, markers }. It sends declared and undeclared signals through the
+// real observability package, then shuts down, which flushes everything it queued.
+import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const PACKAGE = fileURLToPath(
+  new URL('../../../../packages/foundation/observability/', import.meta.url),
+);
+const { startTelemetry } = await import(`${PACKAGE}dist/startup.js`);
+const options = JSON.parse(process.argv[2]);
+const markers = options.markers;
+
+const telemetry = startTelemetry({
+  serviceName: options.service,
+  enabled: true,
+  endpoint: options.endpoint,
+  deployment: options.deployment,
+  traces: true,
+});
+const { createLogger } = await import(`${PACKAGE}dist/index.js`);
+const require = createRequire(
+  createRequire(`${PACKAGE}package.json`).resolve('@opentelemetry/sdk-node'),
+);
+const api = require('@opentelemetry/api');
+const log = createLogger({ serviceName: options.service, level: 'info' });
+
+const declared = {
+  'http.request.method': 'GET',
+  'offscreen.http.outcome': 'completed',
+  'http.response.status_code': 200,
+  'http.route': '/probe/:id',
+};
+
+// Declared: a request span with its request record inside it, and its duration point. The meter's
+// version is one no producer uses (OBG-5).
+api.trace
+  .getTracer('offscreen.http')
+  .startActiveSpan(
+    'GET /probe/:id',
+    { kind: api.SpanKind.SERVER, attributes: declared },
+    (span) => {
+      log.info(
+        {
+          requestId: markers.declared,
+          method: 'GET',
+          status: 200,
+          route: '/probe/:id',
+          responseTime: 3,
+        },
+        'request completed',
+      );
+      span.end();
+    },
+  );
+api.metrics
+  .getMeter('offscreen.http', '9.9.9')
+  .createHistogram('http.server.request.duration', { unit: 's' })
+  .record(0.01, declared);
+
+// Undeclared: a key, a message, a metric name, a metric attribute key and a span scope.
+log.info(
+  { requestId: markers.extraKey, undeclaredField: 'x' },
+  'request completed',
+);
+log.info({ requestId: markers.message }, 'probe undeclared message');
+api.metrics.getMeter('offscreen.http').createCounter('probe.undeclared').add(1);
+api.metrics
+  .getMeter('offscreen.http')
+  .createHistogram('http.server.request.duration', { unit: 's' })
+  .record(0.01, {
+    ...declared,
+    'http.route': '/probe/extra-key',
+    'user.id': 'u',
+  });
+api.trace
+  .getTracer('probe.undeclared.scope')
+  .startSpan('probe-undeclared-span')
+  .end();
+
+await telemetry.shutdown();
+
+// A record whose resource carries a detected attribute, which the group removes (OBG-6). Built
+// with the SDK directly: the package never sends one.
+if (markers.resource) {
+  const {
+    LoggerProvider,
+    BatchLogRecordProcessor,
+  } = require('@opentelemetry/sdk-logs');
+  const { OTLPLogExporter } = createRequire(`${PACKAGE}package.json`)(
+    '@opentelemetry/exporter-logs-otlp-grpc',
+  );
+  const { resourceFromAttributes } = createRequire(`${PACKAGE}package.json`)(
+    '@opentelemetry/resources',
+  );
+  const provider = new LoggerProvider({
+    resource: resourceFromAttributes({
+      'service.name': options.service,
+      'service.instance.id': randomUUID(),
+      'deployment.environment.name': options.deployment,
+      'host.name': markers.resource,
+    }),
+    processors: [
+      new BatchLogRecordProcessor({
+        exporter: new OTLPLogExporter({ url: options.endpoint }),
+      }),
+    ],
+  });
+  provider.getLogger('@opentelemetry/instrumentation-pino').emit({
+    body: 'request completed',
+    severityNumber: 9,
+    severityText: 'info',
+    attributes: { service: options.service, requestId: markers.resource },
+  });
+  await provider.shutdown();
+}

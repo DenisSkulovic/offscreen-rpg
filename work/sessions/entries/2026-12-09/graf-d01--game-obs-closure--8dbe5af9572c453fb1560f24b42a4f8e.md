@@ -24,4 +24,4 @@
 
 ## Next
 
-Nothing is queued by this session. When the owner resumes, start from the operational work above; follow the [steps for mounted files](../../../../docs/runbooks/development-observability.md#pulling-changes-to-mounted-files) and run `pnpm install`.
+Nothing is queued by this session. When the owner resumes, start from the operational work above; follow the [steps for mounted files](../../../../docs/runbooks/development-observability.md#after-a-pull) and run `pnpm install`.

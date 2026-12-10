@@ -171,3 +171,59 @@ export function activityTraceFrom(
     costUsd: stepFacts?.costUsd,
   };
 }
+
+/** One trace in the vocabulary of `storyTraceVocabulary`, as the Worker's tracer records it. */
+export interface TraceRecord {
+  readonly name: ActivitySpanName;
+  readonly startedAtMs: number;
+  readonly endedAtMs: number;
+  readonly failed: boolean;
+  readonly attributes: Readonly<Record<string, string | number | undefined>>;
+}
+
+/** `observed` says what was seen of the send, not that the money cleared. */
+function coverageOf(trace: ActivityTrace): 'partial' | 'observed' {
+  const partial =
+    trace.dispatch === 'unknown' ||
+    trace.settlement === 'unacknowledged' ||
+    (trace.dispatch === 'sent' && trace.settlement === undefined);
+  return partial ? 'partial' : 'observed';
+}
+
+/**
+ * The trace in OpenInference attribute keys. The attempt is also the session, so a trace viewer
+ * groups an attempt's spans. Generation facts appear only on `story.generate`, and a cost only
+ * when the settlement is compatible.
+ */
+export function traceRecordOf(trace: ActivityTrace): TraceRecord {
+  const generation =
+    trace.span === 'story.generate'
+      ? {
+          'llm.model_name': trace.modelName,
+          'llm.token_count.prompt': trace.inputTokens,
+          'llm.token_count.completion': trace.outputTokens,
+          'offscreen.transport': trace.transport,
+          'offscreen.dispatch': trace.dispatch,
+          'offscreen.settlement': trace.settlement,
+          'offscreen.cost_usd':
+            trace.settlement === 'compatible' ? trace.costUsd : undefined,
+          'offscreen.coverage': coverageOf(trace),
+        }
+      : {};
+  return {
+    name: trace.span,
+    startedAtMs: trace.startedAtMs,
+    endedAtMs: trace.endedAtMs,
+    failed: trace.failed,
+    attributes: {
+      'offscreen.attempt_id': trace.attemptId,
+      'session.id': trace.attemptId,
+      'offscreen.step_ordinal': trace.step,
+      'offscreen.try': trace.try,
+      'offscreen.outcome': trace.outcome,
+      'tool.name': trace.toolName,
+      'offscreen.hold_reason': trace.holdReason,
+      ...generation,
+    },
+  };
+}

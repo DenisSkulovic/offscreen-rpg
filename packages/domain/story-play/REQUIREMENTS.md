@@ -196,6 +196,7 @@ No capacity or latency objective is selected yet: no admission latency, publicat
 - **Live preview** of model output to a designated developer is attempted. Its loss, throttling or failure never blocks, retries, settles or cancels paid work, and it is never evidence.
 - **Progress hints** to an open browser are attempted. A missed hint is recovered by the next read; the hint never carries content.
 - **Activity diagnostics** (start and end records, metadata-only traces) are reported to host callbacks. A failing callback is ignored and never changes an Activity result. A record's absence does not mean nothing happened.
+- **The Storyteller trace vocabulary** (`storyTraceVocabulary`) is Story Play's: every span name, attribute key and string value an Activity trace may carry. Every trace it reports is in that vocabulary, so the [metadata tracer](../../foundation/observability/REQUIREMENTS.md#required-behavior) exports it rather than dropping it.
 
 ## Not required
 

@@ -10,7 +10,7 @@ assert.ok(
   'DB_TEST_ADMIN_URL is required (disposable instance only)',
 );
 
-test('acquired, saturated, waiting and released connections are what the pool holds', async () => {
+test('OBS-18 acquired, saturated, waiting and released connections are reported as the pool holds them', async () => {
   const collect = recording();
   const runtime = withPoolMetrics(
     database({ connectionString: URL_VARIABLE, max: 2 }),

@@ -1,7 +1,8 @@
-# Optional authenticated Phoenix trace UI for ONE checkout. Not part of default development:
-# run only through `pnpm dev:service phoenix <action>` (explicit --project-name,
-# --project-directory, --env-file .env.phoenix.ports); secrets stay in `.env.phoenix` for Compose
-# only. Stop/restart discards the session SQLite store. See infra/development/README.md.
+# The development Phoenix service of one checkout: requirements in
+# infra/platform/observability/phoenix/REQUIREMENTS.md. Run only through `pnpm dev:service phoenix`,
+# which passes the checkout's project name and port; the secrets in `.env.phoenix` reach Phoenix only.
+# Phoenix keeps its SQLite store in the `phoenix-data` volume, mounted at its user's home so the
+# volume starts owned by that user.
 services:
   phoenix:
     image: docker.io/arizephoenix/phoenix@sha256:c72f6ca6d61b19d1f037c4e0830d030ef219d6ef31076a7d2b8b0adc191dcccd
@@ -17,7 +18,7 @@ services:
       - .env.phoenix
     environment:
       PHOENIX_HOST: '0.0.0.0'
-      PHOENIX_WORKING_DIR: /data
+      PHOENIX_WORKING_DIR: /home/nonroot
       PHOENIX_ENABLE_AUTH: 'true'
       PHOENIX_ALLOW_EXTERNAL_RESOURCES: 'false'
       PHOENIX_TELEMETRY_ENABLED: 'false'
@@ -26,8 +27,11 @@ services:
       PHOENIX_ALLOWED_PROVIDERS: NONE
       PHOENIX_ALLOWED_SANDBOX_PROVIDERS: NONE
       PHOENIX_DEFAULT_RETENTION_POLICY_DAYS: '7'
+    volumes:
+      - type: volume
+        source: phoenix-data
+        target: /home/nonroot
     tmpfs:
-      - /data:uid=65532,gid=65532,mode=0700,size=192m
       - /tmp:size=32m
     networks:
       - phoenix-backend
@@ -57,7 +61,7 @@ services:
       - '127.0.0.1:${PHOENIX_PORT:?required}:6006'
     volumes:
       - type: bind
-        source: ./infra/development/phoenix-haproxy.cfg
+        source: ./infra/platform/observability/phoenix/haproxy.cfg
         target: /usr/local/etc/haproxy/haproxy.cfg
         read_only: true
         bind:
@@ -74,6 +78,9 @@ services:
       options:
         max-size: 10m
         max-file: '2'
+
+volumes:
+  phoenix-data: {}
 
 networks:
   phoenix-backend:

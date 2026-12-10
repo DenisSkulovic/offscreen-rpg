@@ -66,4 +66,4 @@ We will instrument every Node process with one OpenTelemetry Node SDK and Pino, 
 - [Deployment](../architecture/deployment.md)
 - [Accepted observability architecture](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/observability-native-infrastructure.md#accepted-architecture)
 - [Agent observability](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/observability-native-infrastructure.md#agent-observability)
-- [Observability package requirements](../../packages/foundation/observability/README.md#requirements)
+- [Observability package requirements](../../packages/foundation/observability/REQUIREMENTS.md)
