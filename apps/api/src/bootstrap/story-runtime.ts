@@ -10,7 +10,7 @@ import {
 } from '@offscreen/story-play/execution';
 import type { ExecutionMode } from '@offscreen/story-play/schemas';
 import { createHintPublisher } from '@offscreen/story-play/progress';
-import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
+import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
 import {
   readInspectionConfig,
@@ -62,7 +62,7 @@ export async function createStoryRuntime(
     ...(endpoint !== undefined && { endpoint }),
   });
   const dataConverter = createDataConverter({
-    keyRing: new KeyRing(payloadKeys),
+    keyRing: payloadKeys,
     claimCheck: {
       storage: new S3ObjectStorage({
         client: s3,

@@ -7,10 +7,6 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    },
-    "./testing": {
-      "types": "./dist/testing.d.ts",
-      "default": "./dist/testing.js"
     }
   },
   "scripts": {
@@ -23,15 +19,8 @@
   "dependencies": {
     "@offscreen/object-storage": "workspace:*",
     "@temporalio/common": "1.24.0",
-    "@temporalio/proto": "1.24.0"
-  },
-  "peerDependencies": {
-    "@temporalio/worker": "1.24.0"
-  },
-  "peerDependenciesMeta": {
-    "@temporalio/worker": {
-      "optional": true
-    }
+    "@temporalio/proto": "1.24.0",
+    "zod": "4.6.5"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",

@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import type { DataConverter, PayloadCodec } from '@temporalio/common';
+import type { DataConverter } from '@temporalio/common';
 import { ClaimCheckCodec, type ClaimCheckOptions } from './claim-check.js';
 import { EncryptionCodec } from './codec.js';
 import type { KeyRing } from './key-ring.js';
@@ -15,11 +15,13 @@ export const failureConverterPath = fileURLToPath(
  */
 export function createDataConverter(options: {
   keyRing: KeyRing;
-  claimCheck?: ClaimCheckOptions;
+  claimCheck: ClaimCheckOptions;
 }): DataConverter {
-  const payloadCodecs: PayloadCodec[] = [new EncryptionCodec(options.keyRing)];
-  if (options.claimCheck) {
-    payloadCodecs.push(new ClaimCheckCodec(options.claimCheck));
-  }
-  return { payloadCodecs, failureConverterPath };
+  return {
+    payloadCodecs: [
+      new EncryptionCodec(options.keyRing),
+      new ClaimCheckCodec(options.claimCheck),
+    ],
+    failureConverterPath,
+  };
 }

@@ -2,6 +2,7 @@ import { readRedisConfig } from '@offscreen/cache';
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
 import { writerRoutesConfigurationSchema } from '@offscreen/story-play/execution';
 import { inspectionConfigSchema } from '@offscreen/story-play/inspection';
+import { readKeyRing } from '@offscreen/temporal-payloads';
 import { z } from 'zod';
 
 const RETIRED_ENV_VARS = [
@@ -59,25 +60,16 @@ const json = z.string().transform((text, context): unknown => {
   }
 });
 
-// PAYLOAD_CODEC_KEYS, WRITER_ROUTES and OBJECT_STORAGE_* are parsed exactly as the Worker
-// host parses them: both processes must agree on the payload converter and the routes.
-const payloadKeySchema = z.strictObject({
-  id: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/),
-  key: z
-    .base64url()
-    .transform((text) => Buffer.from(text, 'base64url'))
-    .refine((key) => key.length === 32),
+// WRITER_ROUTES and OBJECT_STORAGE_* are parsed exactly as the Worker host parses them, and
+// PAYLOAD_CODEC_KEYS by its owner: both processes must agree on the payload converter and the routes.
+const payloadKeyRing = z.string().transform((value, context) => {
+  try {
+    return readKeyRing({ PAYLOAD_CODEC_KEYS: value });
+  } catch {
+    context.addIssue({ code: 'custom' });
+    return z.NEVER;
+  }
 });
-
-const payloadKeyRingSchema = z
-  .strictObject({
-    current: payloadKeySchema,
-    previous: z.array(payloadKeySchema).default([]),
-  })
-  .refine(({ current, previous }) => {
-    const ids = [current, ...previous].map((entry) => entry.id);
-    return new Set(ids).size === ids.length;
-  });
 
 const storySchema = z
   .object({
@@ -93,7 +85,7 @@ const storySchema = z
     TEMPORAL_ADDRESS: z.string().min(1),
     TEMPORAL_NAMESPACE: z.string().min(1),
     TEMPORAL_TASK_QUEUE: z.string().min(1),
-    PAYLOAD_CODEC_KEYS: json.pipe(payloadKeyRingSchema),
+    PAYLOAD_CODEC_KEYS: payloadKeyRing,
     WRITER_ROUTES: json.pipe(
       writerRoutesConfigurationSchema.superRefine((routes, context) => {
         for (const route of [routes.live, routes.scripted]) {

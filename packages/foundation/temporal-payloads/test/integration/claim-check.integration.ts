@@ -13,7 +13,6 @@ import {
   type ObjectStorage,
 } from '@offscreen/object-storage';
 import { createDataConverter, KeyRing } from '../../dist/index.js';
-import { replayWithConverter } from '../../dist/testing.js';
 import * as activities from './fixtures/activities.ts';
 import {
   observableSurfaces,
@@ -25,7 +24,7 @@ const workflowsPath = fileURLToPath(
   new URL('./fixtures/canary.workflow.ts', import.meta.url),
 );
 
-test('E4 claim check: 600 KiB round trip, references in history, outage blocks decode, sweep breaks replay', async () => {
+test('TP-10 TP-13 TP-17 a 600 KiB payload round-trips with only a reference in history; a storage outage holds the task; a missing object fails replay', async () => {
   const cli = requireNativeSandbox();
   const root = await mkdtemp(join(tmpdir(), 'claim-native-'));
   const local = new LocalObjectStorage(root);
@@ -41,6 +40,8 @@ test('E4 claim check: 600 KiB round trip, references in history, outage blocks d
     keyRing: new KeyRing({ current: { id: 'a', key: randomBytes(32) } }),
     claimCheck: { storage, namespace: 'native' },
   });
+  const replay = (history: Parameters<typeof Worker.runReplayHistory>[1]) =>
+    Worker.runReplayHistory({ workflowsPath, dataConverter }, history);
   const env = await startServer(cli);
   try {
     const client = new Client({
@@ -79,7 +80,7 @@ test('E4 claim check: 600 KiB round trip, references in history, outage blocks d
       return handle.fetchHistory();
     });
     // Worker restart plus replay through the same converter.
-    await replayWithConverter({ workflowsPath, history, dataConverter });
+    await replay(history);
     const newWorker = () =>
       Worker.create({
         connection: env.nativeConnection,
@@ -114,7 +115,7 @@ test('E4 claim check: 600 KiB round trip, references in history, outage blocks d
     });
     assert.ok(outage);
 
-    // Sweep: blobs aged past the lifecycle window make the closed history undecodable.
+    // Objects aged out by a lifecycle rule make the closed history undecodable.
     const aged = new Date(Date.now() - 20 * 86_400_000);
     for (const name of await readdir(join(root, 'temporal', 'native'))) {
       await utimes(join(root, 'temporal', 'native', name), aged, aged);
@@ -122,9 +123,7 @@ test('E4 claim check: 600 KiB round trip, references in history, outage blocks d
     assert.ok(
       (await local.sweepOlderThan('temporal/native', 10 * 86_400_000)) > 0,
     );
-    await assert.rejects(
-      replayWithConverter({ workflowsPath, history, dataConverter }),
-    );
+    await assert.rejects(replay(history));
   } finally {
     await env.teardown();
     await rm(root, { recursive: true, force: true });

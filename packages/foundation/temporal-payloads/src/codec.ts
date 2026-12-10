@@ -7,9 +7,9 @@ import {
 import proto from '@temporalio/proto';
 import type { KeyRing } from './key-ring.js';
 
-export const encryptedEncoding = 'binary/encrypted';
+const encryptedEncoding = 'binary/encrypted';
 export const encodingKey = 'encoding';
-export const keyIdKey = 'encryption-key-id';
+const keyIdKey = 'encryption-key-id';
 
 const ivBytes = 12;
 const tagBytes = 16;

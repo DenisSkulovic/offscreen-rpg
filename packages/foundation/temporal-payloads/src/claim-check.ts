@@ -6,6 +6,7 @@ import {
 } from '@temporalio/common';
 import {
   maximumObjectBytes,
+  ObjectStorageError,
   type ObjectStorage,
 } from '@offscreen/object-storage';
 import {
@@ -16,8 +17,10 @@ import {
   PayloadDecodeError,
 } from './codec.js';
 
-export const claimEncoding = 'offscreen/claim-v1';
-export const defaultClaimThresholdBytes = 131_072;
+/** Encrypted payloads larger than this are stored in object storage. */
+export const CLAIM_THRESHOLD_BYTES = 131_072;
+
+const claimEncoding = 'offscreen/claim-v1';
 
 const text = new TextEncoder();
 const namespacePattern = /^[A-Za-z0-9._-]{1,128}$/;
@@ -36,7 +39,6 @@ export class PayloadTooLargeError extends ApplicationFailure {
 export interface ClaimCheckOptions {
   storage: ObjectStorage;
   namespace: string;
-  thresholdBytes?: number;
 }
 
 const sha256Hex = (bytes: Uint8Array) =>
@@ -49,7 +51,6 @@ const sha256Hex = (bytes: Uint8Array) =>
 export class ClaimCheckCodec implements PayloadCodec {
   private readonly storage: ObjectStorage;
   private readonly namespace: string;
-  private readonly thresholdBytes: number;
 
   constructor(options: ClaimCheckOptions) {
     if (!namespacePattern.test(options.namespace)) {
@@ -59,7 +60,6 @@ export class ClaimCheckCodec implements PayloadCodec {
     }
     this.storage = options.storage;
     this.namespace = options.namespace;
-    this.thresholdBytes = options.thresholdBytes ?? defaultClaimThresholdBytes;
   }
 
   private keyFor(hash: string) {
@@ -70,7 +70,7 @@ export class ClaimCheckCodec implements PayloadCodec {
     const out: Payload[] = [];
     for (const payload of payloads) {
       const bytes = encodePayload(payload);
-      if (bytes.byteLength <= this.thresholdBytes) {
+      if (bytes.byteLength <= CLAIM_THRESHOLD_BYTES) {
         out.push(payload);
         continue;
       }
@@ -102,7 +102,15 @@ export class ClaimCheckCodec implements PayloadCodec {
         continue;
       }
       const { sha256, size } = parseClaim(payload.data);
-      const bytes = await this.storage.get(this.keyFor(sha256), size);
+      const bytes = await this.storage
+        .get(this.keyFor(sha256), size)
+        .catch((error: unknown) => {
+          // A missing object never comes back; any other storage failure may.
+          if (error instanceof ObjectStorageError && error.code === 'missing') {
+            throw new PayloadDecodeError('claim check blob is missing');
+          }
+          throw error;
+        });
       if (bytes.byteLength !== size || sha256Hex(bytes) !== sha256) {
         throw new PayloadDecodeError(
           'claim check blob does not match its reference',

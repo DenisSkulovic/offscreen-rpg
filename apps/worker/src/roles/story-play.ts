@@ -29,7 +29,7 @@ import {
 } from '@offscreen/story-play/activities';
 import { createHintPublisher } from '@offscreen/story-play/progress';
 import { installPreviewPublisher } from '@offscreen/story-play/inspection';
-import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
+import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
 import { ConfigurationError, type WorkerConfig } from '../config/env.schema.js';
 
@@ -186,7 +186,7 @@ export async function createStoryPlayRole(
       : { endpoint: config.OBJECT_STORAGE_ENDPOINT }),
   });
   const dataConverter = createDataConverter({
-    keyRing: new KeyRing(config.PAYLOAD_CODEC_KEYS),
+    keyRing: config.PAYLOAD_CODEC_KEYS,
     claimCheck: {
       storage: new S3ObjectStorage({
         client: s3,
