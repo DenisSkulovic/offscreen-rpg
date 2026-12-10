@@ -1,6 +1,6 @@
 # Cursor model-budget policy
 
-**Scope:** this policy applies only when the Cursor client is selected. It is not a universal model allowlist. Do not weaken the allowlist or rename executable model identifiers. Engineering roles, task readiness, acceptance and Git integration stay in [AGENTS.md](../AGENTS.md), the [task execution standard](../.agents/references/task-execution-standard.md) and [implementation coordination](../.agents/references/bounded-parent-orchestration.md).
+**Scope:** this policy applies only when the Cursor client is selected. It is not a universal model allowlist. Do not weaken the allowlist or rename executable model identifiers. Engineering roles, task readiness, acceptance and Git integration stay in [AGENTS.md](../AGENTS.md), the [task execution standard](../.agents/references/planning.md#subtasks) and [implementation coordination](../.agents/references/coordination.md).
 
 **Status:** selected operational policy, not product architecture. Measure quality and billing before claiming savings. Owner direction 2026-11-19 superseded the earlier default-Grok routing. The approved model identifiers below are unchanged.
 
@@ -27,7 +27,7 @@ Never use Grok 4.7, Grok High or XHigh, Fast, Inherit, unlisted models, silent s
 
 ## How this client dispatches
 
-Follow the shared [dispatcher contract](../.agents/references/bounded-parent-orchestration.md#dispatcher-contract) and the portable [task card](../.agents/references/task-execution-standard.md#tasksmd-format). Cursor adds only the model choice:
+Follow the shared [dispatcher contract](../.agents/references/coordination.md#before-dispatch) and the portable [task card](../.agents/references/planning.md#subtasks). Cursor adds only the model choice:
 
 - The coordinator is Composer 2.5 Standard, Fast off.
 - The first substantive PATCH goes to the Composer implementer. A truly trivial, locally obvious edit may stay with the coordinator. Do not chain substantive direct implementations.

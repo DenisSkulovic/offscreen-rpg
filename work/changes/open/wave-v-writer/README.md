@@ -571,7 +571,7 @@ Publication **can** be built and tested without a bypass under PD-2.
 
 - **Target:** `implementation/domain-wave-v`, created from verified `main` that contains the ratified design (`5a11570e9` or later). It is created by the commissioned coordinator, not by this planner.
 - **Per Change:** branch `change/wvw-NN-<slug>` in its own linked sibling worktree cut from the target head.
-- **Guard:** the [pre-edit checks](../../../../.agents/rules/git-lifecycle.md#mandatory-change-branch-policy) against `implementation/domain-wave-v`.
+- **Guard:** the [pre-edit checks](../../../../.agents/rules/git-lifecycle.md#issue-branch-procedure) against `implementation/domain-wave-v`.
 - **Joins:** take the `change-lifecycle.mjs integrate` lock. Retire worktrees with `change-lifecycle.mjs retire`.
 - **Exceptions:** the direct-`main` exception does not apply. Nothing joins `main` until owner acceptance.
 

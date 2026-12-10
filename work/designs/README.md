@@ -70,4 +70,4 @@ Run the six investigations concurrently once individually launched. DOM-D01 coor
 
 Raw inputs: [docs/Denis_stuff_dont_delete](../../docs/Denis_stuff_dont_delete/).
 
-[Work taxonomy](../WORK-TAXONOMY.md) · [QUEUE](../QUEUE.md) · [Git lifecycle](../../.agents/rules/git-lifecycle.md)
+[Work taxonomy](../../WORKFLOW.md#work-items) · [QUEUE](../QUEUE.md) · [Git lifecycle](../../.agents/rules/git-lifecycle.md)

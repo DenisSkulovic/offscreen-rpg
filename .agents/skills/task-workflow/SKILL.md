@@ -5,7 +5,7 @@ description: Prepare, execute or reconcile one independently tracked operational
 
 # Standalone Task workflow
 
-**Start:** [work taxonomy](../../../work/WORK-TAXONOMY.md) → [single selection queue](../../../work/QUEUE.md) → [Task catalog/template](../../../work/tasks/README.md). This procedure is for one **independently tracked operational run** with no intended lasting source or normative-document diff. A Change's internal `TASKS.md` T-ID stays in that Change, not here.
+**Start:** [work taxonomy](../../../WORKFLOW.md#work-items) → [single selection queue](../../../work/QUEUE.md) → [Task catalog/template](../../../work/tasks/README.md). This procedure is for one **independently tracked operational run** with no intended lasting source or normative-document diff. A Change's internal `TASKS.md` T-ID stays in that Change, not here.
 
 ## 1. Classify and prepare
 

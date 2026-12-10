@@ -4,7 +4,7 @@
 - Ratified by the owner 2026-12-06 at `7aa286d42` (scope: design and canon promotion and construction planning). Not commissioned, qualified or activated. No paid call, namespace or Worker activation.
 - DUR-INV-1 is concluded in candidate §9. Review B defended the candidate and the Usage, Models and Agents counterpart reviews accepted it with conditions. OD-W6-10 is deferred to the Usage lane-concurrency selection; ratification does not wait on it.
 - Shared Wave VI contracts: [first-playable shared contracts](../../committee/first-playable/CONVERGENCE.md).
-- Governed by [work authority](../../../../.agents/rules/work-authority.md) and the [design method](../../../../.agents/rules/target-driven-renewal.md).
+- Governed by [work authority](../../../../.agents/rules/decision-rights.md) and the [design method](../../../../.agents/rules/design.md).
 
 **Provenance:**
 - This dossier was recorded 2026-12-04 by the [Wave IV central convergence](../../committee/foundation-wave-iv/portfolio-convergence.md) and launched by the owner 2026-12-05.

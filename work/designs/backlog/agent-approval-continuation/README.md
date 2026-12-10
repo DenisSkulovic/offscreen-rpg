@@ -1,6 +1,6 @@
 # Agent approval and continuation | Wave IV deferred design
 
-**State:** recorded 2026-12-04 by the [Wave IV central convergence](../../committee/foundation-wave-iv/portfolio-convergence.md). **Unlaunched backlog candidate: not selected, designed, ready or commissioned.** No queue change, owner decision or successor Change exists. Reactivation requires an explicit owner launch through [work authority](../../../../.agents/rules/work-authority.md) and the [design method](../../../../.agents/rules/target-driven-renewal.md).
+**State:** recorded 2026-12-04 by the [Wave IV central convergence](../../committee/foundation-wave-iv/portfolio-convergence.md). **Unlaunched backlog candidate: not selected, designed, ready or commissioned.** No queue change, owner decision or successor Change exists. Reactivation requires an explicit owner launch through [work authority](../../../../.agents/rules/decision-rights.md) and the [design method](../../../../.agents/rules/design.md).
 
 **Original Design and provenance:** [AGT-D01 E1](../../open/agent-execution/E1-DRAFT.md) §1 non-goals (blob `21cdcaab27aa6f96cc14363bc84e701076ed77e5` at `cc7200fd7`); [TOOL-D01 E1](../../open/agent-tools/E1-DRAFT.md) §6 step 2 (approval signals rejected) (blob `37d0a836c3e6086a49ee471bf56fdb62515bc451` at `cc7200fd7`); convergence record at the commit that publishes it.
 

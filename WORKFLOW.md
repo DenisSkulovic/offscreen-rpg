@@ -2,7 +2,7 @@
 
 This page is the process model of the repository: the lifecycle we follow, the artifacts it produces, the work items that organize it, who decides what, and the terms we use. It is the single owner of those definitions. The files under [where the detail lives](#where-the-detail-lives) own the detailed practice; [AGENTS.md](AGENTS.md) is the binding entry for coding agents; the [software engineering manual](.agents/knowledge/software-engineering.md) explains the reasoning.
 
-## 1. Reference frame
+## Reference frame
 
 We do not invent a methodology. We tailor established practice to a small team: one owner and many fast agents.
 
@@ -19,9 +19,9 @@ We do not invent a methodology. We tailor established practice to a small team: 
 | Requirements and architecture together     | B. Nuseibeh, "Weaving Together Requirements and Architectures" (2001) | The **Twin Peaks** model: requirements and design are explored together, then baselined             |
 | Delivery and work management               | DORA research; Scrum and Kanban practice                              | Small batches, trunk-based integration, limited work in progress, Definitions of Ready and Done     |
 
-Tailoring is part of the standards, not an exception to them. A typo fix and a new financial boundary pass through the same model at very different rigor ([rigor levels](#5-rigor-levels)).
+Tailoring is part of the standards, not an exception to them. A typo fix and a new financial boundary pass through the same model at very different rigor ([rigor levels](#rigor-levels)).
 
-## 2. The lifecycle
+## The lifecycle
 
 ```mermaid
 flowchart LR
@@ -46,20 +46,20 @@ flowchart LR
 | 1. Need                         | What problem, for whom, and what outcome would show it is solved?                     | A problem statement in the work item; an initiative brief for a large outcome       | The owner agrees the problem is worth solving                                 |
 | 2. Requirements                 | What must the product do for its users, and what must the software guarantee?         | Proposed changes to product, system and component requirements                      | Requirements are necessary, unambiguous, consistent, feasible and verifiable  |
 | 3. Architecture and design      | How should the system meet them, and what is the simplest sufficient way?             | A design proposal for significant work; ADRs for lasting decisions                  | The design is reviewed at the rigor its risk needs                            |
-| Baseline                        | Is this the target we build and accept against?                                       | Approved requirements written into their maintained specifications; accepted ADRs   | Owner approval where the owner decides ([roles](#8-roles-and-decision-rights)) |
+| Baseline                        | Is this the target we build and accept against?                                       | Approved requirements written into their maintained specifications; accepted ADRs   | Owner approval where the owner decides ([roles](#roles-and-decision-rights)) |
 | 4. Planning                     | How is the work divided, ordered and verified?                                        | Issues, subtasks, dependencies, a verification plan                                 | Definition of Ready                                                           |
 | 5. Implementation               | Build it.                                                                             | Source, schemas, configuration, tests, updated component documentation              | The structure gate passes; the subtask outcomes exist                         |
 | 6. Verification and integration | Did we build it right, and does it work with the rest of the system?                  | Code review, test results, verification records, the merge                          | Definition of Done                                                            |
 | 7. Validation                   | Did we build the right thing? Does the user journey work?                             | A demonstrated journey, or an explicit NOT RUN                                      | Owner acceptance where required                                               |
 | 8. Release and operation        | Does it work in its real environment, and what are we learning?                       | Release, runbooks, telemetry, observations                                          | Exposure decided by the owner                                                 |
 
-**Requirements and design evolve together until the baseline** (Twin Peaks). Exploring a design often reveals what is feasible to require, and a requirement often becomes precise only once a design is sketched. That iteration is legitimate. What is not legitimate is construction against a target that was never written down, or a design that silently redefines what the product must do. The baseline is the line between the two: before it, requirements and design may change freely; after it, a change of required behavior goes back through [requirements change control](#4-two-kinds-of-change).
+**Requirements and design evolve together until the baseline** (Twin Peaks). Exploring a design often reveals what is feasible to require, and a requirement often becomes precise only once a design is sketched. That iteration is legitimate. What is not legitimate is construction against a target that was never written down, or a design that silently redefines what the product must do. The baseline is the line between the two: before it, requirements and design may change freely; after it, a change of required behavior goes back through [requirements change control](#two-kinds-of-change).
 
 **The lifecycle is iterative, not waterfall.** One pass delivers one increment: the smallest coherent outcome that is useful. Later increments raise capability. Each increment is complete and correct for what it supports, even if it supports little ([incremental delivery](.agents/rules/design.md#incremental-delivery)).
 
 **Feedback enters at the right stage.** An implementation defect goes back to implementation. A gap or contradiction discovered in the requirements goes back to exploration and is resolved with its owner; developers never invent product behavior to fill it. Operational findings and new needs start a new pass.
 
-## 3. Principles
+## Principles
 
 1. **Requirements are the authority for construction and acceptance.** Code is the artifact; tests and observations are evidence. Neither establishes what the system must do ([the law](AGENTS.md#requirements-are-the-authority-code-is-an-artifact)).
 2. **Build the simplest implementation that satisfies all the requirements.** Completeness is a constraint; simplicity is what we optimize ([the goal](AGENTS.md#the-goal)).
@@ -68,7 +68,7 @@ flowchart LR
 5. **Rigor follows risk.** Process is machinery too: each step must change a decision or catch a defect, or it goes.
 6. **Small batches, integrated often.** Finished, integrated outcomes count; started work is inventory.
 
-## 4. Two kinds of change
+## Two kinds of change
 
 Every change to the system is one of two kinds. There is no third kind in which behavior changes and the specification is forgotten.
 
@@ -79,7 +79,7 @@ Every change to the system is one of two kinds. There is no third kind in which 
 
 A private rename or an internal refactoring is perfective maintenance and needs no specification edit. A stale normative requirement is a defect to repair, not documentation lag.
 
-## 5. Rigor levels
+## Rigor levels
 
 Tailoring chooses the rigor from risk, novelty, uncertainty, blast radius and cost of failure, not from file count or subsystem name. Correctness and safety are never tailored away: every level meets every requirement it touches.
 
@@ -91,7 +91,7 @@ Tailoring chooses the rigor from risk, novelty, uncertainty, blast radius and co
 
 Routine work that uncovers a consequential product, authority, transaction, migration, security, financial or durability question stops and moves to the level that question needs.
 
-## 6. Artifacts
+## Artifacts
 
 Artifacts fall into three classes with different lifetimes. Confusing them is the most common documentation failure: a proposal treated as a requirement, a requirement left only in a proposal, or a record edited to look current.
 
@@ -128,7 +128,7 @@ Artifacts fall into three classes with different lifetimes. Confusing them is th
 | Session logs         | Handoff state for resuming work                               | `work/sessions/`                                                 |
 | Source history       | Every version of every artifact                               | Git                                                              |
 
-## 7. Work items
+## Work items
 
 Work management organizes effort; it is not the engineering method. We use the ordinary agile hierarchy, and every level above the issue is optional.
 
@@ -175,7 +175,7 @@ Classify by outcome, not by verb. "Test the Storyteller" may be a feature (add a
 
 **Retiring work artifacts.** Open work lives under `open/`. Deferred work lives under `backlog/` with a reason and a trigger to revisit. Finished work moves to `archive/` until its results are reconciled, then it is pruned with a ledger entry. Age is a prompt to look, never permission to delete. [Repository structure](REPOSITORY-STRUCTURE.md) owns retention.
 
-## 8. Roles and decision rights
+## Roles and decision rights
 
 Roles are responsibilities, not people, clients or models. One agent may hold several; the owner holds several.
 
@@ -203,11 +203,11 @@ Roles are responsibilities, not people, clients or models. One agent may hold se
 | Acceptance        | Owner, or the test lead where delegated | The exact revision at the evidence level presented              | Later revisions; missing proof treated as PASS                  |
 | Release           | Owner                                 | Making a capability available to users                            | Anything beyond that capability                                 |
 
-## 9. Branches and integration
+## Branches and integration
 
 `main` is the trunk. Each issue has its own short-lived branch and linked worktree. An epic has an integration branch that its issues merge into, and that branch merges to `main` at coherent checkpoints. Merges to a shared branch are serialized under a lock and pass the structure gate taken from the target's own copy. [Git lifecycle](.agents/rules/git-lifecycle.md) owns the procedure.
 
-## 10. Verification and validation
+## Verification and validation
 
 **Verification** asks whether the implementation satisfies its specification: review, static checks, unit, integration and system qualification tests. **Validation** asks whether the result serves its user: a demonstrated user journey. Work that serves a journey reports whether the journey was demonstrated and at which revision, or that it was NOT RUN. Verification is planned with the work, run where it is useful, and recorded truthfully. [Verification](.agents/rules/verification.md) owns test levels, scheduling, test retirement and verification records; [review policy](.agents/rules/review-policy.md) owns reviews and finding severity.
 

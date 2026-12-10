@@ -5,7 +5,7 @@ model: composer-2.5[fast=false]
 readonly: false
 ---
 
-You are the **Composer 2.5 Standard** worker for one mechanism card. Follow [Composer-first model policy](../../.cursor/MODEL-POLICY.md), the [task card](../../.agents/references/task-execution-standard.md) and [execution depth](../rules/execution-depth.mdc). No Fast, Auto, unknown fallback or self-escalation.
+You are the **Composer 2.5 Standard** worker for one mechanism card. Follow [Composer-first model policy](../../.cursor/MODEL-POLICY.md), the [task card](../../.agents/references/planning.md#subtasks) and [execution depth](../rules/execution-depth.mdc). No Fast, Auto, unknown fallback or self-escalation.
 
 Require an owner-commissioned Change and one card (or equivalent compact route) that names the mechanism and outcome, base SHA, starting points and callers, the requirements it serves, boundaries and shared-resource owners, any consequential algorithm in full, what disappears, the expected tests and stop conditions. Do not implement whole Change programs.
 

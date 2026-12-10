@@ -1,6 +1,6 @@
 # Documentation and discovery maintenance
 
-**Owns:** authority, current-state editing, semantic quality and maintenance of repository documentation, including documentation-only Changes. The [navigation standard](../references/documentation-navigation-standard.md) owns retrieval structure; [repository structure](../../REPOSITORY-STRUCTURE.md) owns placement and retirement; the [planner standard](../references/planner-investigation-standard.md#packet-files-and-submission-scale) owns packet files and scale.
+**Owns:** authority, current-state editing, semantic quality and maintenance of repository documentation, including documentation-only Changes. The [navigation standard](../references/documentation-navigation-standard.md) owns retrieval structure; [repository structure](../../REPOSITORY-STRUCTURE.md) owns placement and retirement; the [planner standard](../references/planning.md#issue-record-files-and-scale) owns packet files and scale.
 
 ## Documentation is the product bible
 
@@ -32,7 +32,7 @@ The headings say how strongly something must hold; each statement says what, fun
 - **Write observable, verifiable statements** with their scope and conditions, and link shared obligations to their owner. A public or persisted contract that consumers rely on (an exported API, a wire or storage format, a user-facing capability) is a requirement. Internal functions, classes, interfaces, folders, helper choices and component counts are not. Specifying those would make a simplification rewrite the requirements without any change in what the system must do.
 - **Keep intent, realization and proof apart.** A statement is selected intent; mark one that is not built yet `(not built)`. Whether it is proven belongs under the package's known gaps or in evidence. Design rationale belongs to decisions or the Design, structure to the source map, receipts and test counts to evidence.
 
-**Where requirements come from:** product intent, consumer needs, owner decisions, external and persisted contracts, and required production safeguards (security, privacy, financial integrity, durability, recovery, operability, capacity). Existing code, tests and earlier designs are evidence for discovering requirements, not their source: do not promote a behavior into a requirement because it exists. A missing or incomplete set is not permission to delete undocumented behavior or an intended capability either. Keep the behavior, note the gap as Needs clarification, and settle it with the owner of that kind of requirement ([work authority](work-authority.md)) before changing it.
+**Where requirements come from:** product intent, consumer needs, owner decisions, external and persisted contracts, and required production safeguards (security, privacy, financial integrity, durability, recovery, operability, capacity). Existing code, tests and earlier designs are evidence for discovering requirements, not their source: do not promote a behavior into a requirement because it exists. A missing or incomplete set is not permission to delete undocumented behavior or an intended capability either. Keep the behavior, note the gap as Needs clarification, and settle it with the owner of that kind of requirement ([work authority](decision-rights.md)) before changing it.
 
 **Changing a set.** A proposed change lives in its Design or Change until accepted. Acceptance replaces the affected statements in their canonical owners before production implementation of that change. Construction does not start while an accepted requirement exists only in the Design. Changes to product behavior, intended capabilities, guarantees and external or persisted contracts need the owner. A planner may add a derived local requirement only when it is a necessary consequence of an accepted requirement, an applicable external constraint or a justified operational need; an implementation technique or precaution does not become a requirement because the current code relies on it. Never remove a requirement in order to justify removing its implementation.
 
@@ -103,11 +103,11 @@ Product prose explains the player or operator promise, agency, consequences and 
 | Repeated operating mistake               | The existing agent rule or skill; one policy owner                |
 | Human decision, alternatives and handoff | Session history; promote lasting meaning separately               |
 
-Find the existing owner before creating one. Undertaking `OVERVIEW.md` is required when applicable; [workflow](../../WORKFLOW.md#3-undertaking-group-a-real-transformation) owns its progress and cadence.
+Find the existing owner before creating one. Undertaking `OVERVIEW.md` is required when applicable; [workflow](../../WORKFLOW.md#work-items) owns its progress and cadence.
 
 ## Keep the entry cheap
 
-The root README orients; STATUS describes demonstrated reality; ROADMAP prioritizes; QUEUE alone selects global work ([work taxonomy](../../work/WORK-TAXONOMY.md)). Keep orientation around 200 words and a current checkpoint around 300, as signals, not caps. A coherent permanent contract can be long if it is owned and navigable; do not fragment files to game sizes. Session continuity follows [session minutes](session-minutes.md); history may record chronological corrections, unlike current instructions.
+The root README orients; STATUS describes demonstrated reality; ROADMAP prioritizes; QUEUE alone selects global work ([work taxonomy](../../WORKFLOW.md#work-items)). Keep orientation around 200 words and a current checkpoint around 300, as signals, not caps. A coherent permanent contract can be long if it is owned and navigable; do not fragment files to game sizes. Session continuity follows [session minutes](session-minutes.md); history may record chronological corrections, unlike current instructions.
 
 ## Fresh-context discovery
 

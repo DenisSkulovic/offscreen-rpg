@@ -1,6 +1,6 @@
 # Documentation as a coding-agent knowledge interface
 
-**Owns:** selective retrieval, page structure, typed dependency edges and navigation checks. [Documentation rule](../rules/documentation.md) owns authority/semantic maintenance; [geography](../../REPOSITORY-STRUCTURE.md) owns folder lifecycle; [submission standard](planner-investigation-standard.md#packet-files-and-submission-scale) owns planning artifact budgets. No automatic preload.
+**Owns:** selective retrieval, page structure, typed dependency edges and navigation checks. [Documentation rule](../rules/documentation.md) owns authority/semantic maintenance; [geography](../../REPOSITORY-STRUCTURE.md) owns folder lifecycle; [submission standard](planning.md#issue-record-files-and-scale) owns planning artifact budgets. No automatic preload.
 
 ## The ideal: specification before archaeology
 

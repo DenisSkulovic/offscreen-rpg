@@ -19,7 +19,7 @@
 > **Primary governing heading:** [exact selected product/technical claim with Markdown link/fragment; distinguish proposals].  
 > **Known trap / contrary case:** [one explicit reason a plausible edit would be wrong].  
 > **Scope/permission:** [for documentation: named canonical heading edits and links only; for implementation: the owned mechanism and its tests; no unapproved side effects]. A construction Change names its downstream proof owner and always runs `pnpm check:structure`.
-> **Mechanism card:** [outcome; owned mechanism; verified starting points and callers; what disappears; concurrent-write boundaries; assigned checks]. Format: [task card](../../../references/task-execution-standard.md).
+> **Mechanism card:** [outcome; owned mechanism; verified starting points and callers; what disappears; concurrent-write boundaries; assigned checks]. Format: [task card](../../../references/planning.md#subtasks).
 
 The parent reads the front door and dispatch index; each worker reads its mechanism card and the whole mechanism it names. The full packet remains binding but is not mandatory preload. Permanent product/technical owners, not this handoff, hold authority. Avoid copying whole historical audits or lengthy research.
 

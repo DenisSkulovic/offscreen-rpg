@@ -22,7 +22,7 @@ The target is **accepted, maintainable work per unit of total cost**: coding sub
 
 For Claude Code, use `/clear` between unrelated tasks, `/compact` within a long continuing one, `/context all` to inspect eager instructions and `/usage` for reported usage. Subscription usage bars are not API-billed price per token. See [official cost guidance](https://code.claude.com/docs/en/costs).
 
-Do not make the implementation agent redo settled design. Provide the [implementation handoff](task-execution-standard.md) with exact heading anchors, 2–5 likely code owners, one rejection or retry case and the cheapest relevant proof. The planner reasons from authoritative specs and a compact source investigation.
+Do not make the implementation agent redo settled design. Provide the [implementation handoff](planning.md#subtasks) with exact heading anchors, 2–5 likely code owners, one rejection or retry case and the cheapest relevant proof. The planner reasons from authoritative specs and a compact source investigation.
 
 **Tool costs:** Auto-loading every MCP server description, spinning up parallel workers, or pasting one client's raw notes into another can waste more than a few extra paragraphs of needed contract. Use a tool or a new context only when its information gain justifies it.
 

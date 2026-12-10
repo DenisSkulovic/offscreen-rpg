@@ -10,7 +10,7 @@ This page owns the requirements, not the rules or mechanisms that satisfy them. 
 | Where code lives and which dependency directions are allowed | [Architecture boundaries](../../../.agents/rules/architecture-boundaries.md) |
 | What proof a change needs and what PASS means | [Verification](../../../.agents/rules/verification.md) |
 | Branches, worktrees, the join lock and how joins enforce the gate | [Git lifecycle](../../../.agents/rules/git-lifecycle.md) |
-| Who decides, commissions and live or paid operations | [Work authority](../../../.agents/rules/work-authority.md) |
+| Who decides, commissions and live or paid operations | [Work authority](../../../.agents/rules/decision-rights.md) |
 | Release images and deployment order | [Deployment and compatibility](deployment-and-compatibility.md) |
 | Local services and the development stack | [Developer environments](developer-environments.md) |
 | Selected tool direction and everyday commands | [Engineering tour](../../../ENGINEERING.md#selected-monorepo-engineering-direction) |
@@ -61,7 +61,7 @@ A rule held at `warn` reports without blocking. It needs a named owner and a sta
 
 **No new structural debt; inherited debt only shrinks.** New production source may not add a structural violation, and a file may not gain violations of a rule. Inherited violations are recorded per file and rule, may only be removed, and cannot be hidden by inline disables. Every workspace has no unused production code except those that inherited it; that list only shrinks, and a workspace leaves it once clean. Unused-code findings are leads, never automatic permission to delete ([code quality](../../../.agents/rules/code-quality.md#structure-gate)).
 
-**Quality admission.** Before a candidate joins its target, its quality is judged by the target's own controls. That judgment cannot be changed by the candidate ([Git lifecycle](../../../.agents/rules/git-lifecycle.md#structure-gate-at-the-join)). CI reports the code checks for every code change and the structure gate for every push and pull request. One failing check does not hide the results of independent checks in the same run.
+**Quality admission.** Before a candidate joins its target, its quality is judged by the target's own controls. That judgment cannot be changed by the candidate ([Git lifecycle](../../../.agents/rules/git-lifecycle.md#structure-gate-at-merge)). CI reports the code checks for every code change and the structure gate for every push and pull request. One failing check does not hide the results of independent checks in the same run.
 
 **Quality controls are protected against unauthorized weakening.** Quality controls are the configurations and commands that decide admission: the structure gate and its thresholds, suppressions, lint and dependency rules and their scopes, compiler strictness and the CI checks. A product Change never changes them and never adds or raises a suppression ([AGENTS.md](../../../AGENTS.md#before-you-change-code-every-role)). Only a commissioned tooling Change changes them, bound to its reviewed revision.
 
@@ -77,7 +77,7 @@ This protects the tools from silent change; it is not a supply-chain guarantee.
 
 **Truthful, correctly scoped verification.** A check reports PASS only when it ran and succeeded on the stated revision. Affected selection is a local optimization: an empty or incomplete plan is never acceptance evidence. When selection cannot establish the scope, the full commands run ([engineering tour](../../../ENGINEERING.md#local-commands-and-developer-checks)). Mandatory CI checks do not depend on affected selection. A check's report states what it does not cover.
 
-**Concurrent construction and serialized integration.** Every check and task runs correctly from any linked worktree, against a named target revision. It does not read or change another worktree's state; shared content-addressed stores are allowed. Integration into a target happens one candidate at a time under the join lock ([Git lifecycle](../../../.agents/rules/git-lifecycle.md#concurrent-joins-and-revision-recovery)).
+**Concurrent construction and serialized integration.** Every check and task runs correctly from any linked worktree, against a named target revision. It does not read or change another worktree's state; shared content-addressed stores are allowed. Integration into a target happens one candidate at a time under the join lock ([Git lifecycle](../../../.agents/rules/git-lifecycle.md#parallel-work-and-recovery)).
 
 **Discoverable developer commands.** Root `package.json` scripts are the entry point for every check a contributor is expected to run: build, typecheck, test, lint, dependency rules, formatting, documentation checks and the structure gate. Each script has a plain name and one stable meaning. It runs the same way locally and in CI, and states its prerequisite (for example `lint:deps` needs a prior build). Operator and development-stack commands keep their own owners.
 
@@ -86,7 +86,7 @@ This protects the tools from silent change; it is not a supply-chain guarantee.
 - **Every output has one owning task.** Each task declares the outputs it writes. Two tasks never write the same output concurrently, a task never reads an output another task is writing, and a test task does not rewrite a build output.
 - **A cached result is equivalent to a fresh run** for every real consumer. A task whose cache correctness is unproven is not cached. Tasks with external or live effects are never cached: development servers, database integration, migrations and operations.
 - **Ordinary lint never inherits structural debt.** The structure gate's inherited-debt baseline and ordinary lint suppressions are separate. Ordinary lint runs with no suppressions.
-- **Automated checks are provider-free.** No build, test, lint or CI check calls a paid provider, needs a production or personal credential, or changes live infrastructure ([verification](../../../.agents/rules/verification.md#evidence-receipt)). Database integration uses only a disposable PostgreSQL, under separate authorization.
+- **Automated checks are provider-free.** No build, test, lint or CI check calls a paid provider, needs a production or personal credential, or changes live infrastructure ([verification](../../../.agents/rules/verification.md#verification-records)). Database integration uses only a disposable PostgreSQL, under separate authorization.
 - **An empty affected plan is never evidence** that a change is safe.
 - **One owner per fact.** Each threshold, rule and covered scope has one configuration owner. Several tools may enforce the same law only when each serves a distinct purpose: ESLint gives direct-import feedback in the editor, and dependency-cruiser checks the resolved graph.
 

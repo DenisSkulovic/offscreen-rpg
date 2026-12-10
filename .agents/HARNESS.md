@@ -28,7 +28,7 @@ Do not preload all rules, skills, docs or code because the context window is lar
 
 ## The structure gate
 
-Written policy guides behavior but cannot guarantee it. Structural growth is therefore checked mechanically: agents run `pnpm check:structure` while building and before handoff; the locked join runs the target's copy of the gate, so a candidate cannot weaken it; the pre-push hook and CI give earlier, bypassable signals. The quality controls are owner-controlled, and a product Change cannot change them. [Code quality](rules/code-quality.md#structure-gate) owns what the gate checks; [Git lifecycle](rules/git-lifecycle.md#structure-gate-at-the-join) owns how joins enforce it and what is preventive versus detection only.
+Written policy guides behavior but cannot guarantee it. Structural growth is therefore checked mechanically: agents run `pnpm check:structure` while building and before handoff; the locked join runs the target's copy of the gate, so a candidate cannot weaken it; the pre-push hook and CI give earlier, bypassable signals. The quality controls are owner-controlled, and a product Change cannot change them. [Code quality](rules/code-quality.md#structure-gate) owns what the gate checks; [Git lifecycle](rules/git-lifecycle.md#structure-gate-at-merge) owns how joins enforce it and what is preventive versus detection only.
 
 ## Context expansion
 
@@ -42,7 +42,7 @@ Stop widening when you can state the authority, the current route, a meaningful 
 ## Sessions, roles and receipts
 
 - **Continuity:** [session minutes](rules/session-minutes.md) keep significant owner statements and decisions across chats. Fresh substantive sessions read the latest relevant entry; minutes are context, not contracts or permission.
-- **Roles:** [work authority](rules/work-authority.md#engineering-roles) owns who decides what. The [role catalog](roles/README.md) helps choose specialist roles. A subagent or independent chat is a context cost, not a mandatory step or a permission grant. A native read-only critic does not replace an independent review context when one is required.
+- **Roles:** [work authority](rules/decision-rights.md#roles) owns who decides what. The [role catalog](roles/README.md) helps choose specialist roles. A subagent or independent chat is a context cost, not a mandatory step or a permission grant. A native read-only critic does not replace an independent review context when one is required.
 - **Receipts:** for substantial investigations, designs, reviews and writes, name the inspected branch and full HEAD SHA, recheck affected paths if the branch moved, and separate committed HEAD from dirty files. An agent that cannot see the local worktree says it is unobservable, not clean. Separate ratified target, observed implementation, test proof, live proof and proposal.
 
 ## Guardrails

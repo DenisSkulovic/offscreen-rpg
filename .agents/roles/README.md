@@ -2,7 +2,7 @@
 
 **Layer-zero authority:** This file defines how software-development roles collaborate to improve Offscreen RPG. The **role** is an assignment and accountability boundary; the **agent** is one way to execute it. This is not the game's runtime Storyteller or an instruction to spawn agents automatically.
 
-Start with [work authority](../rules/work-authority.md#engineering-roles), then use [the role catalog](catalog.md) and [the assignment/handoff contract](assignments.md). For a concrete end-to-end example use [the UI feature playbook](playbooks/ui-feature.md).
+Start with [work authority](../rules/decision-rights.md#roles), then use [the role catalog](catalog.md) and [the assignment/handoff contract](assignments.md). For a concrete end-to-end example use [the UI feature playbook](playbooks/ui-feature.md).
 
 ## Four axes, not one giant job title
 
@@ -29,7 +29,7 @@ For significant work, the person or coordinating chat first identifies **the sma
 | Long-running independent workstreams | Distinct sessions/worktrees, only with explicit authorization | Coordination overhead, duplicated infrastructure, merge conflicts |
 | Complex cross-talk between specialists | Agent team, only when coordination itself pays off | High token spend; experimental/fragile in some clients |
 
-**No unapproved agent teams.** For an explicitly authorized batch of disjoint Changes, parallel execution is a preferred schedule when it reduces wall-clock time without creating write or resource conflicts. Native workers may consume additional quota and may lack write isolation. The coordinator must verify the client's actual capabilities and use the [batch execution rules](../references/planner-investigation-standard.md#dependencies-and-parallel-dispatch). Parallel research can proceed while infrastructure installs wait. Shared Kubernetes operations and final integration remain serialized. A new native agent costs allowance. Dispatch should justify expected wall-clock savings and independent scope.
+**No unapproved agent teams.** For an explicitly authorized batch of disjoint Changes, parallel execution is a preferred schedule when it reduces wall-clock time without creating write or resource conflicts. Native workers may consume additional quota and may lack write isolation. The coordinator must verify the client's actual capabilities and use the [batch execution rules](../references/planning.md#dependencies-and-parallel-dispatch). Parallel research can proceed while infrastructure installs wait. Shared Kubernetes operations and final integration remain serialized. A new native agent costs allowance. Dispatch should justify expected wall-clock savings and independent scope.
 
 ## Optional native agents
 

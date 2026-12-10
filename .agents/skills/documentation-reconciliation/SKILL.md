@@ -25,4 +25,4 @@ When promoting or retiring temporary work, reconcile still-relevant findings, kn
 
 When a documentation Change creates, splits, merges, moves, or retires an owner, declare it under `## Document shape | shape-ops.v1` and, once the diff exists, under `## Migration receipt | shape-receipt.v1`. A split or merge is not reconciled while a unique claim or negative constraint is missing from the successor, or while an inbound anchor still points at a heading that moved. Retiring a proposed page does not ratify its text. A reviewed page left untouched is `NO-OP` and stays out of the diff. Checked links do not prove the meaning survived.
 
-Prefer clear ownership, bounded reading and preserved semantics. [Submission standard](../../references/planner-investigation-standard.md#packet-files-and-submission-scale) governs planning artifact size; a permanent contract may remain long when coherent and selectively readable.
+Prefer clear ownership, bounded reading and preserved semantics. [Submission standard](../../references/planning.md#issue-record-files-and-scale) governs planning artifact size; a permanent contract may remain long when coherent and selectively readable.

@@ -126,7 +126,7 @@ Practices that follow:
 
 - **Quantify the requirement first.** A performance requirement without a workload, a percentile and a bound cannot guide a design. Do not invent the numbers; ask the owner or measure the current system.
 - **Label claims by kind.** An observation names its source and revision. An inference says what it rests on. An assumption is marked as one. "Probably" and "should work" are not evidence.
-- **Prefer the cheapest discriminating experiment.** A ten-minute local measurement beats a day of design argument. Safe, bounded, provider-free experiments are already authorized ([work authority](../rules/work-authority.md#resource-authority-and-live-operations)).
+- **Prefer the cheapest discriminating experiment.** A ten-minute local measurement beats a day of design argument. Safe, bounded, provider-free experiments are already authorized ([work authority](../rules/decision-rights.md#resource-authority-and-live-operations)).
 - **Agreement is not evidence.** Several models agreeing, or a reviewer accepting the author's summary, establishes nothing about the system ([pack standard](pack-standard.md#independent-reviewer-obligations)).
 
 The [testing manual](testing-and-quality-evidence.md) owns how to design discriminating tests.
@@ -144,7 +144,7 @@ For this project, the validation targets are user journeys: the player can play 
 
 Most of a system's cost arrives after its first version. Design for the change that will come, not the one that just happened.
 
-- **Change in place and retire by guarantee.** [AGENTS.md](../../AGENTS.md#before-you-change-code-every-role) and [verification](../rules/verification.md#retiring-code-and-its-proof) own these rules; the reason behind them is that a parallel mechanism beside the old one doubles the system's lifetime cost.
+- **Change in place and retire by guarantee.** [AGENTS.md](../../AGENTS.md#before-you-change-code-every-role) and [verification](../rules/verification.md#retiring-code-and-its-tests) own these rules; the reason behind them is that a parallel mechanism beside the old one doubles the system's lifetime cost.
 - **Watch change amplification.** If a small requirement change keeps touching many files, the ownership is wrong. Fix the ownership, not each touch.
 - **Rewrite or maintain is an economic decision.** Rewrite when the existing structure prevents meeting the requirements at reasonable cost; keep working code that meets them, even if it is not how you would write it today.
 - **Dependencies age.** Every adopted library or service is a stream of future upgrades, advisories and behavior changes. Prefer fewer, mainstream dependencies over many niche ones.
@@ -159,10 +159,10 @@ Little's law makes this concrete: average lead time equals work in progress divi
 What follows for planners and coordinators:
 
 - **Work in small batches.** A small, self-contained Change is cheaper to review, easier to integrate and fails in a smaller radius. DORA identifies small batches, continuous integration and limited work in progress as capabilities that improve both speed and stability ([small batches](https://dora.dev/capabilities/working-in-small-batches/), [WIP limits](https://dora.dev/capabilities/wip-limits/); [Google: small changes](https://google.github.io/eng-practices/review/developer/small-cls.html)).
-- **Separate admission from execution.** Execution of commissioned, independent work is parallel by default under the [coordination rule](../references/bounded-parent-orchestration.md#named-multi-change-dispatch). Admission is where judgment applies: when proposing more work, look at what is actually constraining delivery now (review, owner decisions, integration, machine resources or dependencies) and recommend what to admit and in what order. There is no fixed limit; capacity is managed from what is observed. Prefer finishing and joining useful work over starting more of it.
+- **Separate admission from execution.** Execution of commissioned, independent work is parallel by default under the [coordination rule](../references/coordination.md#parallel-dispatch). Admission is where judgment applies: when proposing more work, look at what is actually constraining delivery now (review, owner decisions, integration, machine resources or dependencies) and recommend what to admit and in what order. There is no fixed limit; capacity is managed from what is observed. Prefer finishing and joining useful work over starting more of it.
 - **Integrate often.** A branch that lives for weeks accumulates conflict and stale assumptions. Join small verified increments.
 - **Requirements-first is not waterfall.** Establish the requirements for one bounded outcome, design it, build it, verify and validate it, integrate it, learn, repeat. A new persisted contract deserves preparation; a filter on an established API does not.
-- **Bring the owner decisions, not inventory.** Batch owner questions, each with a recommendation ([owner decision briefing](../references/owner-decision-briefing.md)); do not hand over a pile of half-finished options.
+- **Bring the owner decisions, not inventory.** Batch owner questions, each with a recommendation ([owner decision briefing](../references/decision-briefing.md)); do not hand over a pile of half-finished options.
 
 Measure outcomes, not activity:
 
@@ -219,7 +219,7 @@ These are illustrative patterns, not records of specific incidents in this repos
 
 - **Owner conversation:** keep the levels of [§2](#2-from-need-to-proof-keep-the-levels-apart) separate, apply [§10](#10-professional-conduct-advise-the-owner-do-not-just-obey), and give a recommendation.
 - **Planner or designer:** start from the journey and requirements ([§2](#2-from-need-to-proof-keep-the-levels-apart), [§3](#3-systems-thinking-the-outcome-is-owned-end-to-end)), compare alternatives economically ([§5](#5-trade-offs-and-engineering-economics)), plan verification and validation together ([§7](#7-verification-and-validation-are-different-questions)), then load the relevant specialist manual for the mechanism.
-- **Coordinator:** when proposing new work, recommend admission and sequencing based on observed delivery bottlenecks ([§9](#9-delivery-flow-optimize-finished-outcomes)); dispatch already commissioned independent mechanisms in parallel under the [coordination rule](../references/bounded-parent-orchestration.md#named-multi-change-dispatch).
+- **Coordinator:** when proposing new work, recommend admission and sequencing based on observed delivery bottlenecks ([§9](#9-delivery-flow-optimize-finished-outcomes)); dispatch already commissioned independent mechanisms in parallel under the [coordination rule](../references/coordination.md#parallel-dispatch).
 - **Implementer:** trace each retained mechanism to a requirement; raise a mismatch instead of silently widening scope.
 - **Reviewer:** ask whether the result serves the journey, whether every mechanism earns its place ([§4](#4-complexity-is-the-cost-that-compounds)), and whether the evidence could have failed ([§6](#6-empirical-engineering-measure-instead-of-guessing)).
 - **Harness maintainer:** treat every procedure as machinery with a cost; add or keep one only for a measured benefit ([§4](#4-complexity-is-the-cost-that-compounds)).

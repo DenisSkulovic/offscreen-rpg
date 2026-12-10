@@ -111,7 +111,7 @@ Prefer explicit, typed, cohesive contracts, composition, encapsulated state and 
 
 **Example changed requirements, not product commitments:** a second provider meters a different unit; a subscription adds overlapping model and modality quotas; a new document representation must coexist with historical revisions; a previously immediate operation becomes asynchronous; another client needs a narrower read surface. Follow the concrete scenario: what can be configuration or an added adapter, what requires a local change, what changes persisted authority or requires migration, and what would force unrelated consumers to change? Compare those impacts against the cost of introducing an extension seam now. A new modality may need a distinct job lifecycle while still sharing a financial ledger; shared responsibility does not imply identical transport or result types. Conversely, an unlikely new use case with cheap future adaptation does not warrant a framework today.
 
-See the normative [design-for-change rule](../rules/target-driven-renewal.md#design-for-change-not-just-the-first-use-case) for designer and committee obligations. Use this lens with the relevant data, trust, operations and product contracts; it is not a separate review phase.
+See the normative [design-for-change rule](../rules/design.md#design-for-change) for designer and committee obligations. Use this lens with the relevant data, trust, operations and product contracts; it is not a separate review phase.
 
 ## 4. Data, communication and deployment choices
 

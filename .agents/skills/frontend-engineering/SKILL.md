@@ -7,7 +7,7 @@ description: Review or design React 19 and Next.js App Router implementation dec
 
 **Trigger:** A real `apps/web` feature or high-risk React/Next.js diff, especially scene state, saved choice, pending narration, historical data, forms, accessibility or rendering performance. Use `player-experience-design` separately to settle _what the player should experience_. This skill is about building that experience correctly.
 
-**For an area-wide React/Next.js renewal:** start from the agreed [target-driven renewal process](../../rules/target-driven-renewal.md), define the intended render/state/data/auth/accessibility/testing architecture before scoring existing components, and audit source against that target. Keep visual art direction as a separate but compatible design track. For a narrow bug, use the current technical contract directly.
+**For an area-wide React/Next.js renewal:** start from the agreed [target-driven renewal process](../../rules/design.md), define the intended render/state/data/auth/accessibility/testing architecture before scoring existing components, and audit source against that target. Keep visual art direction as a separate but compatible design track. For a narrow bug, use the current technical contract directly.
 
 **Implementation default:** a selected Change already carries the architecture decision and source-adjacent README route. Read **those two first** and open a professional manual **only if a real source or contract discrepancy demands independent judgment**. The designer reviews upstream. Do not re-run the entire role workshop per feature edit.
 
