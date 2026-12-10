@@ -56,7 +56,7 @@ Same pattern elsewhere: authorize → parse → delegate to owning package → m
 | **Story Play** | launch quotes, commands, reads, `/:storyId/events` SSE | Same as Stories |
 | **Collections** | `GET /collections/...` previews | Always (operations may refuse when data unavailable) |
 | **Story Archive** | `GET /stories/:storyId/archive/...` | When `readStoryArchiveEnabled` env is set |
-| **Developer Workbench** | `GET /dev/capabilities`, `GET /dev/stories/...` | Only through `dev-main.ts` or `admin-dev-main.ts` with `OFFSCREEN_DEPLOYMENT=development-poc`. Each user must be listed in `DEV_INSPECTORS` ([local opt-in](../../docs/guides/development.md#developer-inspection-panels)). Not in the release image. |
+| **Developer Workbench** | `GET /dev/capabilities`, `GET /dev/stories/...` | Only through `dev-main.ts` or `admin-dev-main.ts` with `OFFSCREEN_DEPLOYMENT=development-poc`. Each user must be listed in `DEV_INSPECTORS` ([local opt-in](../../docs/guides/story-play.md#inspection-panels-optional)). Not in the release image. |
 | **Local Admin** | `GET /admin/me`, `GET /admin/accounts`, `GET /admin/accounts/:userId`, `GET /admin/accounts/:userId/usage`, `PUT /admin/accounts/:userId/usage/allowance/:commandId` | Only through `admin-dev-main.ts`, which `scripts/dev.sh api-start` picks when the checkout has `.env.admin`. Startup requires `NODE_ENV=development` and checks that the ordinary pool is an unprivileged `game_runtime`. A second pool (2 connections, `game_admin_allowance`) must match `infra/development/admin-allowance-grants.sql`. Decisions live in `@offscreen/admin`. Not for production. |
 
 Held or synthetic capabilities (synthetic funding, unfunded writer routes, missing Temporal/Redis) are refused at runtime with `503` / domain refusals — not production-qualified merely because routes exist.
@@ -94,6 +94,6 @@ pnpm --filter @offscreen/api test
 pnpm --filter @offscreen/api test:integration   # optional; compiles story-play test tsconfig first
 ```
 
-Development host: `pnpm --filter @offscreen/api dev` (checkout launcher via `scripts/dev.sh api-dev`, which runs `dist/src/dev-main.js`). Database role, TLS and ports are described in the [development guide](../../docs/guides/development.md). Deployment and production configuration are owned by application-deployment and infrastructure docs — not duplicated here.
+Development host: `pnpm --filter @offscreen/api dev` (checkout launcher via `scripts/dev.sh api-dev`, which runs `dist/src/dev-main.js`). Database role, TLS and ports are described in the [local development guide](../../docs/guides/fresh-clone-bootstrap.md). Deployment and production configuration are owned by application-deployment and infrastructure docs — not duplicated here.
 
 Integration harness: [`tools/api-integration`](../../tools/api-integration).

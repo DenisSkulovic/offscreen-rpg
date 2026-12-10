@@ -1,14 +1,16 @@
 # Guides
 
-A guide is a procedure a contributor carries out in their own checkout or workstation, on resources they own and can throw away: preparing a machine, running and testing the system locally, authoring content. It gives prerequisites, exact commands, the expected result and troubleshooting. It states no requirements, explains no design and records no history. What a guide must contain and how it is audited is the [operations documentation rule](../../.agents/rules/operations-documentation.md). Operating an environment that others rely on is a [runbook](../runbooks/README.md).
+A guide is a procedure a contributor carries out in their own checkout or workstation, on resources they own and can throw away. It gives prerequisites, exact commands, the expected result and troubleshooting. What a guide contains and how it is audited is the [operations documentation rule](../../.agents/rules/operations-documentation.md); operating the release environment is a [runbook](../runbooks/README.md).
 
-**Start here:** [fresh-clone bootstrap](fresh-clone-bootstrap.md).
+**Start here:** [run Storyhand locally](fresh-clone-bootstrap.md), from a fresh clone to a running local system.
 
-| Guide | Task |
+| Task | Guide |
 | --- | --- |
-| [Fresh-clone bootstrap](fresh-clone-bootstrap.md) | Prepare a workstation and reach a running local system |
-| [Local development](local-development.md) | Choose between source-only work and host development, and run the tests that need no infrastructure |
-| [Development](development.md) | Set up, run and stop host development with a per-checkout PostgreSQL |
-| [Development observability](development-observability.md) | Run the optional per-checkout Grafana stack |
-| [Local integration tests](local-integration-tests.md) | Run database and identity checks on a disposable database |
-| [Content package authoring](content-package-authoring.md) | Author, validate and pin a world, rule or start package |
+| Write stories locally, with the scripted or a live model, and inspect them | [Write stories locally](story-play.md) |
+| Check and test a change | [Check and test a change](testing.md) |
+| Debug the API or Worker | [Debug the API or Worker](debugging.md) |
+| Give your account local Admin access | [Use local Admin](local-admin.md) |
+| See local metrics, logs and traces in Grafana | [Observe the local system](development-observability.md) |
+| Trace the Storyteller's agent work | [Trace agent work with Phoenix](agent-tracing.md) |
+| Add or change starter content | [Author starter content](content-package-authoring.md) |
+| Find what used your workstation's resources | [Find what used your workstation's resources](workstation-monitoring.md) |

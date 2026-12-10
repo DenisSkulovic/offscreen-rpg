@@ -938,7 +938,7 @@ test('parseInfraCliArgs rejects duplicate, conflicting, and invalid format flags
 test('buildInfraCliHelp is static and needs no host access', () => {
   const text = buildInfraCliHelp('status');
   assert.match(text, /status\s+legacy recovery status/);
-  assert.match(text, /deployment-testing\.md/);
+  assert.match(text, /release\/deploy\.md/);
   assert.doesNotMatch(text, /\bup\b/);
   assert.doesNotMatch(text, /\bplan\b/);
   assert.match(text, /--human/);

@@ -102,7 +102,7 @@ Historical generator metadata drift was recovered in G1; keep `check:history`/`c
 
 ## Side effects
 
-`build` and `typecheck` do not require PostgreSQL. `migrate` and `test:integration` are destructive to the target database. Read [local development](../../../docs/guides/development.md) and [verification policy](../../../.agents/rules/verification.md) before running them.
+`build` and `typecheck` do not require PostgreSQL. `migrate` and `test:integration` are destructive to the target database. Read [check and test a change](../../../docs/guides/testing.md) and [verification policy](../../../.agents/rules/verification.md) before running them.
 ## Drizzle transaction patch
 
 `patches/drizzle-orm@0.45.2.patch` (pnpm `patchedDependencies`, CJS and ESM) corrects only the top-level `NodePgSession.transaction`: a pooled connection is reused only after an acknowledged BEGIN and COMMIT/ROLLBACK with no client error; otherwise it is destroyed. A `ROLLBACK` tag from COMMIT rejects with `TransactionRollbackError`; the callback's original error is never masked. Drizzle 0.45.3/0.45.4 ship an identical `session.cjs` (sha256 `0df62713…`), so there is no stable fix to take instead. `test/unit/native-transaction.test.ts` is the regression guard (injected client; real PostgreSQL behavior NOT RUN). Drop the patch when upstream fixes the seam.

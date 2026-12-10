@@ -1,6 +1,6 @@
 # Deployment
 
-**View:** deployment. **Concern:** what runs where? Commands are in the [development guide](../guides/development.md) and the [release runbook](../runbooks/deployment-testing.md); the infrastructure source is mapped in [infrastructure](../../infra/README.md).
+**View:** deployment. **Concern:** what runs where? Commands are in the [local development guide](../guides/fresh-clone-bootstrap.md) and the [release runbooks](../runbooks/README.md); the infrastructure source is mapped in [infrastructure](../../infra/README.md).
 
 There are two environments. Development runs the applications on the host beside Docker Compose. Release runs the built images on Kubernetes. The chart and installers target any conforming cluster, hosted or local; today the release environment is a one-node Kind cluster on a workstation.
 

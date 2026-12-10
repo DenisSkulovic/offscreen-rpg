@@ -14,10 +14,10 @@ There are three environments. Two have a supported route today; the third is own
 
 | Purpose | Read | Status |
 | --- | --- | --- |
-| Host development (Compose PostgreSQL, host API and Web) | [development.md](../docs/guides/development.md); target contract in [engineering environment](../docs/system/engineering-environment.md#local-environments) | Source-checked; native matrix partial (see Evidence) |
-| Deployment testing on the dedicated Kind cluster (native Helm chart, explicit migration Job) | [infra/clusters/README.md](clusters/README.md), [deployment-testing.md](../docs/runbooks/deployment-testing.md); target contract in [compatibility and delivery](../docs/system/compatibility-and-delivery.md#environment-parity) | Source-only; native NOT RUN; separately authorized |
+| Host development (Compose PostgreSQL, host API and Web) | [run Storyhand locally](../docs/guides/fresh-clone-bootstrap.md); target contract in [engineering environment](../docs/system/engineering-environment.md#local-environments) | Source-checked; native matrix partial (see Evidence) |
+| Deployment testing on the dedicated Kind cluster (native Helm chart, explicit migration Job) | [infra/clusters/README.md](clusters/README.md), [deploy a version](../docs/runbooks/release/deploy.md); target contract in [compatibility and delivery](../docs/system/compatibility-and-delivery.md#environment-parity) | Source-only; native NOT RUN; separately authorized |
 
-Fresh workstation preparation: [fresh-clone-bootstrap.md](../docs/guides/fresh-clone-bootstrap.md).
+Fresh workstation preparation: [run Storyhand locally](../docs/guides/fresh-clone-bootstrap.md).
 
 ## Read the current source
 
@@ -34,7 +34,7 @@ Fresh workstation preparation: [fresh-clone-bootstrap.md](../docs/guides/fresh-c
 
 ## Optional facilities
 
-- Redis and the Temporal dev server are Compose services, source only; commands are in [development.md](../docs/guides/development.md).
+- Redis and the Temporal dev server are Compose services, source only; commands are in [write stories locally](../docs/guides/story-play.md).
 - Object storage (S3) is held as DEV-D01-06 (C-G01).
 - There is no Worker image or deployment: [apps/worker](../apps/worker/README.md) is a dormant composition root.
 - Observability export is off.

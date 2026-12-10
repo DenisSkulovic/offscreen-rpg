@@ -90,7 +90,7 @@ export function buildStackPlan(input) {
       exitCode: 2,
       commands: [],
       messages: [
-        `Refusing stack ${input.command}: the legacy release stack is retired; use docs/runbooks/deployment-testing.md.`,
+        `Refusing stack ${input.command}: the legacy release stack is retired; use docs/runbooks/release/deploy.md.`,
       ],
       urls,
     };

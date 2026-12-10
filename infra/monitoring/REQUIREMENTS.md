@@ -1,6 +1,6 @@
 # Workstation monitoring requirements
 
-**Type:** component requirements. **Owns:** what the workstation flight recorder (the native Netdata Agent and the Python companion in this directory) records, how it measures, what it keeps private and how it bounds itself. **Does not own:** application and platform telemetry ([infra/platform/observability](../platform/observability/REQUIREMENTS.md)), operation ([runbook](../../docs/runbooks/workstation-observability.md)), or the v1 record schema itself, which is the [`records.py`](records.py) source.
+**Type:** component requirements. **Owns:** what the workstation flight recorder (the native Netdata Agent and the Python companion in this directory) records, how it measures, what it keeps private and how it bounds itself. **Does not own:** application and platform telemetry ([infra/platform/observability](../platform/observability/REQUIREMENTS.md)), operation ([operating](README.md#operating) and the [workstation monitoring guide](../../docs/guides/workstation-monitoring.md)), or the v1 record schema itself, which is the [`records.py`](records.py) source.
 
 ## Purpose
 

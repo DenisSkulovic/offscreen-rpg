@@ -1,6 +1,6 @@
 # Infrastructure | permanent capability acceptance catalog
 
-Canonical repeatable scenario catalog for repository infrastructure, 2026-11-24. Requirements: [infrastructure verification](README.md#requirements). [Current operator entry](../../docs/runbooks/kubernetes/previous-release-cluster.md). Baseline 91bc2af40a94cdf9a95ee7db31a846d60f3abd0c; INF01–INF28 and INF30–INF36 source Done; current integrated live suite NOT-RUN. This catalog is durable; dated run receipts belong in evidence, not this document. No live permission is granted by a checklist.
+Canonical repeatable scenario catalog for repository infrastructure, 2026-11-24. Requirements: [infrastructure verification](README.md#requirements). [Current operator entry](../../docs/runbooks/README.md). Baseline 91bc2af40a94cdf9a95ee7db31a846d60f3abd0c; INF01–INF28 and INF30–INF36 source Done; current integrated live suite NOT-RUN. This catalog is durable; dated run receipts belong in evidence, not this document. No live permission is granted by a checklist.
 
 ## Automated diagnostic entry (INF51)
 
@@ -25,13 +25,16 @@ Agent reads this catalog and current operator entry, verifies HEAD, checkout, ho
 | PL-06 | Observability alone (optional) | native five-release installer (`infra/platform/observability/install.mjs`); diagnostic `--observability` selects native source tests | structural readiness only; no synthetic query proof harness; no app wiring | release qualification NOT RUN; see [requirements](../platform/observability/REQUIREMENTS.md) |
 | PL-07 | Gateway selection | gateway release installer | loopback route fixture passes; no app inferred | release live NOT-RUN |
 | PL-08 | arbitrary supported combination; none/core/all | selection parsing only; no generic ensure planner | exact selected dependency plan; omission never removes existing service | target-only |
+| PL-10 | PostgreSQL primary Pod replacement | `infra/verification/smoke/postgres/smoke.sh` on `offscreen-release` | a committed row survives deletion of the primary Pod; claim UID unchanged, Pod UID changed; one instance | live NOT-RUN on current source |
+| PL-11 | Redis cache loss | `infra/verification/smoke/redis/smoke.sh` | a miss after TTL expiry, `FLUSHALL` and scale to zero and back; no authoritative state affected | live NOT-RUN on current source |
+| PL-12 | Redis install fault fence | `infra/verification/smoke/redis/smoke.sh failure release` | an expected install fault retains the generated namespace and the pending record; the next ensure or smoke refuses before any write | live NOT-RUN on current source |
 | PL-09 | warm backing ensure | existing platform installers | existing DB/PVC/credential identities retained, no schema replay | complete backing proof NOT-RUN |
 | DATA-02 | sanitized snapshot restore | DB restore/runbook owner | compatible schema, local-only copy, no prod write | target design / explicit data permission |
 | DATA-03 | external isolated staging binding | target binding contract | compatible schema; no implicit migration or shared queue; explicit test identity | target-only |
 | DATA-04 | production read-only diagnostic | target diagnostic contract | write/migration/app activation refused; no actual prod access in routine suite | target-only |
 | RES-01 | small/default resource preset | workload/platform Helm values | observed requests/limits match chosen preset; useful flow within measured budget | target-only |
 | RES-02 | per-role custom override | workload chart render overlay | only specified resource/replica keys differ, invalid config refuses | target-only |
-| REL-01 | cold release full | legacy `stack:up` retired; native procedure `docs/runbooks/deployment-testing.md` | migration proof, intended rollout, actual images, host route | live NOT-RUN |
+| REL-01 | cold release full | legacy `stack:up` retired; native procedure `docs/runbooks/release/deploy.md` | migration proof, intended rollout, actual images, host route | live NOT-RUN |
 | REL-02 | warm release config-only change | INF32 rollout | same image + changed spec applies, correct replicas | source + live NOT-RUN |
 | REL-03 | partial release application | target profile, existing image-family installer | selected roles current, unselected parked, no unrelated build/tenant changes | target-only |
 | REL-04 | multiple replicas per selected role | target values overlay | every expected Pod ready and current, service distributes requests | target-only; release rollout fixture-tested |
@@ -56,7 +59,7 @@ pnpm infra:verify --suite source --json
 - `node --test infra/environments/release/test/*.test.mjs`.
 - `node --test infra/platform/rabbitmq/tests/install.test.mjs infra/platform/rabbitmq/tests/inventory.test.mjs infra/platform/rabbitmq/tests/readiness.test.mjs infra/platform/rabbitmq/tests/lifecycle.test.mjs` (`rabbitmq` source group).
 - `node --test infra/platform/rabbitmq/tests/render.test.mjs` (`rabbitmq-render`; Helm required).
-- Service-specific live probes under smoke/{postgres,object-storage,redis,gateway}; use linked runbooks.
+- Service-specific live probes under smoke/{postgres,object-storage,redis,gateway}; operating steps are in each unit's README.
 - Native observability source proof: `node --test infra/platform/observability/tests/*.test.mjs` (Helm required for render); diagnostic suite adds rows when `pnpm infra:verify --suite diagnostic --observability` is used.
 - Release acceptance under release-acceptance/; fault/chaos scenarios have independent authorization and oracles.
 

@@ -237,7 +237,7 @@ function defaultRunner(argv) {
 export async function runStackCliArgv(argv, deps = {}) {
   if (argv[0] === 'up' || argv[0] === 'reset') {
     console.error(
-      `Refusing stack ${argv[0]}: the legacy release stack is retired; use docs/runbooks/deployment-testing.md.`,
+      `Refusing stack ${argv[0]}: the legacy release stack is retired; use docs/runbooks/release/deploy.md.`,
     );
     return { exitCode: 2 };
   }

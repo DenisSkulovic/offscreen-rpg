@@ -4,7 +4,7 @@
 
 ## Outcome
 
-One recorded answer to: does Boundary A work on real containers, and is it safe to use during ordinary local development? Either the [guide](../../../../docs/guides/development-observability.md#optional-phoenix-trace-ui-obs-01) drops "provisional", or it names exactly what failed.
+One recorded answer to: does Boundary A work on real containers, and is it safe to use during ordinary local development? Either the [guide](../../../../docs/guides/agent-tracing.md) drops "provisional", or it names exactly what failed.
 
 ## What is proved, and by which run
 

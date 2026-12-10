@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-The telemetry backends: the optional checkout-local development group (Collector, Prometheus, Loki, Tempo, Grafana) and the observability stack of the release environment. Development operation: [development observability guide](../../../docs/guides/development-observability.md); release operation: [observability runbook](../../../docs/runbooks/kubernetes/observability.md). The application SDK is [`@offscreen/observability`](../../../packages/foundation/observability/README.md).
+The telemetry backends: the optional checkout-local development group (Collector, Prometheus, Loki, Tempo, Grafana) and the observability stack of the release environment. Development operation: [development observability guide](../../../docs/guides/development-observability.md); release operation is [below](#operating). The application SDK is [`@offscreen/observability`](../../../packages/foundation/observability/README.md).
 
 ## Source map
 
@@ -17,3 +17,22 @@ The telemetry backends: the optional checkout-local development group (Collector
 | `identity.mjs`, `custody.mjs`, `forward.mjs`, `exec-owned.py` | Target identity, lock and pending fence, owned child processes |
 | `install.mjs`, `inventory.mjs`, `readiness.mjs`, `receipt.mjs` | Release install, structural inventory, readiness and the ensure receipt |
 | `tests/` | Source tests |
+
+## Operating
+
+The installer targets `offscreen-release` and namespace `offscreen-observability`. Create the cluster first ([clusters](../../clusters/README.md#create-check-and-delete-offscreen-release)). Run these commands from the repository root.
+
+```bash
+node infra/platform/observability/install.mjs plan release kind-offscreen-release
+OFFSCREEN_OBSERVABILITY_ENSURE=authorized node infra/platform/observability/install.mjs ensure release kind-offscreen-release
+node infra/platform/observability/install.mjs status release kind-offscreen-release
+```
+
+`plan` and `status` are read-only. `ensure` installs the five pinned Helm releases (`obs-prometheus`, `obs-loki`, `obs-tempo`, `obs-collector`, `obs-grafana`) only when they are absent, and does nothing when they exactly match. It never upgrades or repairs.
+
+Render the manifests offline, and run the source checks:
+
+```bash
+node infra/platform/common/cli.mjs render observability release all --format yaml
+node --test infra/platform/observability/tests/*.test.mjs
+```

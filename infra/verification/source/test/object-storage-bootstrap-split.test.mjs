@@ -33,14 +33,6 @@ const RELEASE_INSTALL = join(
   REPO_ROOT,
   'infra/platform/object-storage/release-install.mjs',
 );
-const OBJECT_RUNBOOK = join(
-  REPO_ROOT,
-  'docs/runbooks/kubernetes/object-storage.md',
-);
-const BOOTSTRAP_RUNBOOK = join(
-  REPO_ROOT,
-  'docs/runbooks/kubernetes/content-bootstrap.md',
-);
 
 const admin = {
   accessKeyId: 'admin-access',
@@ -177,32 +169,5 @@ describe('platform install boundary', () => {
     assert.equal(result.status, 2);
     assert.match(result.stderr, /sole writer/);
     assert.equal(result.stdout, '');
-  });
-});
-
-describe('runbooks match split ownership', () => {
-  test('object storage runbook names install and gates smoke', () => {
-    const body = readFileSync(OBJECT_RUNBOOK, 'utf8');
-    assert.match(body, /infra\/platform\/object-storage\/install\.sh/);
-    assert.doesNotMatch(
-      body,
-      /applies `infra\/platform\/object-storage\/store\.yaml`/,
-    );
-    assert.match(
-      body,
-      /infra\/verification\/smoke\/object-storage\/smoke\.sh.*(refuses|is not the current proof)/is,
-    );
-    assert.doesNotMatch(body, /OFFSCREEN_OBJECT_STORAGE_POD_DELETE_CONFIRM/);
-  });
-
-  test('content bootstrap runbook requires existing store and gates smoke', () => {
-    const body = readFileSync(BOOTSTRAP_RUNBOOK, 'utf8');
-    assert.match(body, /infra\/platform\/object-storage\/install\.sh/);
-    assert.doesNotMatch(body, /applies the existing SeaweedFS store manifest/);
-    assert.match(
-      body,
-      /infra\/verification\/release-acceptance\/content-bootstrap\/smoke\.sh.*(refuses|is not the current proof)/is,
-    );
-    assert.doesNotMatch(body, /s3\.configure/);
   });
 });

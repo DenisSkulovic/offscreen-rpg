@@ -1,27 +1,51 @@
-# Dedicated test platform (`kind-offscreen-test`)
+# Clusters
 
-Source for one disposable one-node Kind cluster, a native CloudNativePG database and the pinned
-Gateway. **Nothing here has been run.** Every command below needs separate explicit authority; no
-script creates, applies or deletes anything. `kind-offscreen-release` (the previous release estate,
-whose successor is not yet designed) is recovery-only and is never a target of this platform. Every
-`kubectl` and `helm` call names `--context kind-offscreen-test` explicitly; never switch the default
-context.
+Kind cluster definitions. [`kind.yaml`](kind.yaml) defines the one-node release cluster `offscreen-test` ([deployment view](../../docs/architecture/deployment.md#release)). [`kind/`](kind/) holds the two-node cluster `offscreen-release`, which the installers under [`infra/platform/`](../platform/) target today, and its lifecycle scripts.
 
-| File | Role |
+| Path | Holds |
 | --- | --- |
-| [kind.yaml](kind.yaml) | One control-plane node, loopback API server on a native-assigned port, no worker or mounts |
-| [../platform/postgres/cluster.yaml](../platform/postgres/cluster.yaml) | CNPG `lab-pg`, database `lab` (owner `lab`), managed roles `game_migrate` (2 connections) and `game_runtime` (20), PostgreSQL 18.7, single instance, provisional unmeasured capacity |
-| [../platform/postgres/test-app-grants.sql](../platform/postgres/test-app-grants.sql) | One transaction of grants for a fresh `lab` only; refuses anything occupied, replica or foreign |
+| [`kind.yaml`](kind.yaml) | The release cluster: one control-plane node, the API server on loopback at a port Kind assigns, no worker, no mounts |
+| `kind/release/` | `up.sh`, `destroy.sh` and their shared guards (`lib.sh`) for `offscreen-release` |
+| `kind/release/kind.yaml` | `offscreen-release`: one control plane and one worker, the API server on `127.0.0.1:6443` |
+| `kind/manager/` | The cluster create logic and host memory probe that `up.sh` calls |
+| `kind/common/local-path-storage.yaml` | The pinned local-path provisioner that `up.sh` applies |
 
-## Future provisioning sequence (not authorized by this source)
+## Operating
 
-1. `kind create cluster --name offscreen-test --config infra/clusters/kind.yaml`; observe the native default StorageClass (this config assumes it works for `1Gi`; do not assume the legacy `local-path` name).
-2. Create namespaces `lab-postgres`, `lab-edge`, `lab-gateway`.
-3. Verify the CNPG manifest SHA256 against `infra/platform/postgres/operator.pin`, apply the vendored manifest, wait for the CRDs and operator.
-4. Generate two distinct test-only passwords outside Git and create the `kubernetes.io/basic-auth` Secrets `game-db-migrate-auth` (username `game_migrate`) and `game-db-runtime-auth` (username `game_runtime`) in `lab-postgres` from files, never from argv or output.
-5. Apply `cluster.yaml`; observe the owned primary and the managed role status.
-6. Run `test-app-grants.sql` once on the owned primary. Superuser access is disabled in the Cluster, so the operator uses an explicit, owned native maintenance procedure and records it. Do not run it on retained data.
-7. Gateway: apply the pinned Gateway API CRDs, install the existing chart archive with ordinary Helm (context, namespace `lab-gateway`, existing values), create the existing Gateway in `lab-edge`. It stays ClusterIP.
-8. URI projections `game-db-migrate:uri` (migration Job only) and `game-db-runtime:uri` (API only) in `lab-edge` belong to the later release packets.
+Every `kubectl` and `helm` command names its context. Never switch the default context. Provisioning the whole release environment is the [create the cluster](../../docs/runbooks/release/create-cluster.md) runbook; this section holds only the cluster steps.
 
-After provisioning, in each fresh environment verify: the database owner is still `lab`; `public` is owned directly by `game_migrate`; `drizzle` is initially absent and afterwards owned by `game_migrate`. The migration then runs through the compiled DB CLI with `DATABASE_URL` (real migrator credential), `DB_MIGRATE_EXPECTED_DATABASE=lab` and `DB_MIGRATE_EXPECTED_ROLE=game_migrate`. Native qualification (NOT RUN) must prove first migration and matching no-op, relation ownership, runtime DML allowed but CREATE/ALTER/TRUNCATE and ledger access denied, and, on separately authorized disposable fixtures, refusal of a wrong-owner or occupied target before any grant or DDL with no automatic repair. Unknown COMMIT acknowledgement qualification is pending; an uncertain outcome is never replayed automatically.
+### Create the release cluster
+
+```sh
+kind create cluster --name offscreen-test --config infra/clusters/kind.yaml
+kubectl --context kind-offscreen-test wait --for=condition=Ready nodes --all --timeout=180s
+kubectl --context kind-offscreen-test get storageclass
+```
+
+Expected: the cluster is created, its one node is `Ready`, and a default StorageClass is listed. The database requests `1Gi` from that default class. If you run `kind create cluster` again, it refuses because the cluster exists.
+
+### Delete the release cluster
+
+Deleting the cluster deletes its database and every volume on its node. No backup exists.
+
+```sh
+kind delete cluster --name offscreen-test
+```
+
+Expected: `kind get clusters` no longer lists `offscreen-test`. Docker volumes outside the cluster and other contexts are unchanged.
+
+### Create, check and delete `offscreen-release`
+
+Run these from the repository root.
+
+```sh
+infra/clusters/kind/release/up.sh
+infra/verification/smoke/release.sh
+infra/clusters/kind/release/destroy.sh kind-offscreen-release
+```
+
+- `up.sh` takes no arguments. It refuses when the cluster exists, or when `MemAvailable` is below 4 GiB. It creates the cluster, applies the local-path provisioner, and checks that the API server is published on `127.0.0.1` only. It also checks that no Docker volume or foreign context disappeared.
+- `release.sh` checks cluster DNS, an HTTP call between two namespaces, and a file that survives a new Pod on the same claim. It removes its probe objects when it exits, including after a failure.
+- `destroy.sh` requires the confirmation argument `kind-offscreen-release`. It deletes only that cluster and the volumes attached to its nodes.
+
+If a check reports a lost Docker volume or a lost context, stop. Do not run a broader Docker prune. If `up.sh` reports low memory, stop. Do not raise the WSL memory limit and do not delete volumes to make room.

@@ -16,7 +16,7 @@ The Storyteller investigates and writes. Game Authority decides what becomes tru
 
 ## Local setup
 
-Start with the [fresh-clone bootstrap guide](docs/guides/fresh-clone-bootstrap.md) for incremental host, cluster and platform preparation. Windows + WSL2 is the initial supported host path; native Linux and macOS setup are not implemented.
+Start with the [run Storyhand locally guide](docs/guides/fresh-clone-bootstrap.md), from a fresh clone to a running local system. Windows + WSL2 is the initial supported host path; native Linux and macOS setup are not implemented.
 
 ## Two systems, developed together
 
@@ -68,7 +68,7 @@ The current method emphasizes:
 
 ### Try the repository navigation
 
-With the [pinned local toolchain](docs/guides/local-development.md), from the repository root:
+With the [pinned local toolchain](docs/guides/fresh-clone-bootstrap.md), from the repository root:
 
 ```bash
 rg -n "^#+ .*reward" docs/
@@ -110,7 +110,7 @@ The [architecture atlas](docs/architecture/README.md) distinguishes **current so
 | **Exploring the game design** | [Product wiki](docs/product/README.md) and [architecture atlas](docs/architecture/README.md) |
 | **A planner on any capable client** | [AGENTS.md](AGENTS.md) → the client adapter ([CHATGPT.md](CHATGPT.md), [CLAUDE.md](CLAUDE.md), or Cursor rules) → the relevant planning standard |
 | **An implementation agent** | [AGENTS.md](AGENTS.md) → commissioned Change → bounded task and worktree instructions |
-| **Running locally or checking proofs** | [Choose a local test tier](docs/guides/local-development.md); for a Change worktree, [host development guide](docs/guides/development.md) → focused tests/evidence |
+| **Running locally or checking proofs** | [Run Storyhand locally](docs/guides/fresh-clone-bootstrap.md); [check and test a change](docs/guides/testing.md) |
 
 This project deliberately exposes its assumptions, gaps, unsuccessful experiments and development process. Its goal is not to appear finished, but to make both **the software and the way it gets built** understandable and testable.
 

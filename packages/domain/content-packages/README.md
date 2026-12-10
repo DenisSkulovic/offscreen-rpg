@@ -32,7 +32,7 @@ The invention domains, levels, presets and locks, and the direction bound that `
 **Inventory history.** Three obligations are distinct:
 
 - **Maintainer obligation.** The inventory is append-only: a recorded `(kind, key, version)` keeps its digest forever, and changed content gets a new version and a new entry.
-- **Historical verification.** Checking that a release keeps every earlier recorded entry and digest needs the earlier reviewed inventory, so it is a repository verification obligation, not a runtime check and not automatic CI enforcement. `pnpm --filter @offscreen/content-packages verify:history <baseline>` performs it ([authoring guide](../../../docs/guides/content-package-authoring.md#starter-release)); a Change that edits the starter release runs it against its reviewed baseline and again against the integration target if that moved.
+- **Historical verification.** Checking that a release keeps every earlier recorded entry and digest needs the earlier reviewed inventory, so it is a repository verification obligation, not a runtime check and not automatic CI enforcement. `pnpm --filter @offscreen/content-packages verify:history <baseline>` performs it ([authoring guide](../../../docs/guides/content-package-authoring.md)); a Change that edits the starter release runs it against its reviewed baseline and again against the integration target if that moved.
 - **Runtime validation.** The reader proves only that the current tree agrees with the current inventory. It cannot prove historical consistency.
 
 ### Invariants

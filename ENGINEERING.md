@@ -1,6 +1,6 @@
 # Engineering System Tour
 
-[Operating commands](docs/guides/development.md) and [engineering-environment requirements](docs/system/engineering-environment.md#local-environments) are separate because an operator procedure and a system invariant answer different questions.
+[Operating commands](docs/guides/README.md) and [engineering-environment requirements](docs/system/engineering-environment.md#local-environments) are separate because an operator procedure and a system invariant answer different questions.
 
 **Practical lifecycle and agent onboarding:** [WORKFLOW.md](WORKFLOW.md). This page is a public tour of _why_ the method exists, not an alternate set of operating instructions.
 

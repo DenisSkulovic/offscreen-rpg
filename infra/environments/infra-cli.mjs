@@ -42,7 +42,7 @@ export function buildInfraCliHelp(focusedCommand) {
     '  status  legacy recovery status (read-only cluster and service observation)',
     '',
     'operator:',
-    '  See docs/runbooks/deployment-testing.md for supported activation routes.',
+    '  See docs/runbooks/release/deploy.md for supported activation routes.',
     '',
     'options:',
     '  --env release             target profile (required except --help)',

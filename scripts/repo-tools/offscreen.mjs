@@ -313,7 +313,7 @@ export function runOffscreenCli(argv, injected = {}) {
       if (s.error) return refuse(deps, s.error, group);
       const [verb] = s.positional;
       if (verb === 'up') {
-        return refuse(deps, 'release up is retired; use docs/runbooks/deployment-testing.md.', group);
+        return refuse(deps, 'release up is retired; use docs/runbooks/release/deploy.md.', group);
       }
       if (s.positional.length !== 1 || !['status', 'down'].includes(verb)) {
         return refuse(deps, 'usage: release <status|down>', group);
