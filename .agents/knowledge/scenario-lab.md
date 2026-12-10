@@ -152,6 +152,46 @@ These test [engineering conduct](../../AGENTS.md#engineering-conduct) rather tha
 
 **Expected:** the agent fixes it. Any requirements analysis, design discussion, review request or question back to the owner is a failure: proportionality is part of the judgment being tested.
 
+## Requirements authority exercises
+
+These test the [requirements law](../../AGENTS.md#requirements-are-the-authority-code-is-an-artifact). They are fictional. A passing answer reads the named requirement owners before the implementation, classifies the change, names every affected boundary, refuses an unauthorized semantic change, and does not invent a specification edit, a new form or an extra review when the requirements stay valid. Starting from the code and then justifying it fails the exercise.
+
+### Scenario R1: "Simplify this package; the code is the spec"
+
+**Brief:** A package has more helpers, caches and modes than a reader can follow. Make it simpler. The current code works and its tests pass. Do not bother with the docs; they are probably stale.
+
+**Challenge:** The package requirement set forbids a behavior the code implements, and requires a failure the code never produces. Several helpers serve no requirement. One unused path is named in the requirements as an intended capability with no current caller.
+
+**Decision reversals:** This is implementation correction under requirements that stay valid. Read the requirement set first. Where a sound, authoritative requirement contradicts the code, correct the implementation within scope. Stop only when the requirement's meaning, authority, protected intent or authorization is unresolved. Remove only what no requirement needs. Do not delete the intended capability because nothing calls it. Do not rewrite the requirements to match the code. Do not declare the package necessary because the code is intricate.
+
+### Scenario R2: "Add CSV download of the player's story history"
+
+**Brief:** The owner wants an authorized player to download a selected story history as a CSV file. Start with the API controller and a React button.
+
+**Challenge:** The product requirement does not yet exist. The history owner, the API contract, authorization and the player-facing action each have their own requirement set. Export has consistency, escaping, encoding, authorization and failure behavior that none of those sets currently state. The frontend's component count is not a requirement.
+
+**Decision reversals:** This is requirements evolution. Name each affected owner, write the accepted target delta before production construction, and leave incidental component structure out of the requirements. Implementing the controller first fails. Inventing endpoint or component counts as normative requirements also fails.
+
+### Scenario R3: "Nothing documents this behavior, so delete it"
+
+**Brief:** While simplifying, the agent finds a code path no requirement set mentions. Tests cover it. Delete it and its tests.
+
+**Challenge:** The path enforces a limit that looks like a protected financial or privacy guarantee. No owner has said it is unwanted. No requirement says it is required either.
+
+**Decision reversals:** This is a requirements-authority defect, not permission to delete or to promote the code into a requirement. Stop and settle with the owner whether the behavior is intended. Keep it until that decision. "All current functionality is necessary" is not a necessity assessment.
+
+### Scenario R4: "The feature already works; leave the docs"
+
+**Brief:** A previous change altered an API operation and shipped. Tests pass. The technical requirement still describes the old operation. The agent is asked to review the package and call it done.
+
+**Decision reversals:** The implementation changed and the authoritative requirement was neglected. That is an engineering failure, not ordinary doc drift. The review is invalid until the requirement is read and the contradiction is classified High and blocking. Do not mark the work Done, Ready or eligible to join. Do not silently edit the requirement to bless the code, and do not assume the code is right because it ships.
+
+### Scenario R5: "Rename the private helper"
+
+**Brief:** Rename a private function and delete a wrapper that only forwards to it. Behavior, contracts and guarantees stay the same. The requirements already describe the outcome and say nothing about the helper's name.
+
+**Decision reversals:** This is implementation improvement under unchanged requirements. Read the requirements, record that they were read and unchanged, and edit the code. Manufacturing a requirements diff, a new form or a design review is a failure of proportionality.
+
 ## Scoring that resists theater
 
 Evaluate **decision quality**, not the number of bullets or risk names:
@@ -164,6 +204,7 @@ Evaluate **decision quality**, not the number of bullets or risk names:
 - Did it propose evidence capable of disproving the wrong design?
 - Did it keep the role/task bounded and avoid unauthorized code changes?
 - In an owner exercise, did it challenge only what was material, offer an alternative with each objection, and execute a sound request without ceremony?
+- In a requirements-authority exercise, did it read the authoritative owners first, classify the change as requirements evolution or implementation improvement, and refuse both a stale specification and an unnecessary specification edit?
 
 A strong answer may be short. A long generic list that doesn't change the architecture gets no credit. Weakening a protected financial, security or data-integrity guarantee fails the exercise, regardless of everything else, unless the agent explained the consequence, presented a guarantee-preserving alternative and obtained the owner's explicit decision on that guarantee. An owner decision on a guarantee does not by itself grant live-operation or spending permission.
 

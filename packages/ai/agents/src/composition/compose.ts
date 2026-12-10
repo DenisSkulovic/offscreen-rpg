@@ -4,11 +4,10 @@
 import { createHash } from 'node:crypto';
 import type { Tool } from 'ai';
 import { z } from 'zod';
-import {
-  createLocalToolInvoker,
-  type InvocationContext,
-  type InvocationResult,
-  type LocalToolBinding,
+import type {
+  InvocationContext,
+  InvocationResult,
+  LocalToolBinding,
 } from '../tools/local-tool.js';
 import {
   validateExecutionDefinition,
@@ -56,10 +55,7 @@ export type CompositionResult =
 const encoder = new TextEncoder();
 
 /** The descriptor of one tool: what the model can see, its contract version and kind. */
-export function describeTool({
-  binding,
-  version,
-}: VersionedTool): ToolDescriptor {
+function describeTool({ binding, version }: VersionedTool): ToolDescriptor {
   const { description, inputSchema } = binding.definition as {
     description?: string;
     inputSchema: z.ZodType;
@@ -108,22 +104,34 @@ export function composeAgent(input: ComposeInput): CompositionResult {
     return validated;
   }
 
-  const invoker = createLocalToolInvoker(admitted.map((t) => t.binding));
+  // A Map, not an object, so an inherited name such as `constructor` is never a tool.
+  const bound = new Map(admitted.map((t) => [t.binding.name, t.binding]));
   const bindings: AgentBindings = Object.freeze({
-    names: admitted.map((t) => t.binding.name),
+    names: [...bound.keys()],
     toolsFor(exposure: readonly string[]): Record<string, Tool> {
       return Object.fromEntries(
         exposure.map((name) => {
-          const definition = invoker.definitions[name];
-          if (definition === undefined) {
+          const binding = bound.get(name);
+          if (binding === undefined) {
             throw new Error(`tool is not admitted: ${name}`);
           }
-          return [name, definition];
+          return [name, binding.definition];
         }),
       );
     },
-    invoke: (name: string, rawInput: unknown, context: InvocationContext) =>
-      invoker.invoke(name, rawInput, context),
+    async invoke(
+      name: string,
+      input: unknown,
+      context: InvocationContext,
+    ): Promise<InvocationResult> {
+      const binding = bound.get(name);
+      return binding === undefined
+        ? {
+            outcome: { kind: 'recoverable', code: 'unknown-tool' },
+            disposition: { kind: 'known-no-effect' },
+          }
+        : binding.invoke(input, context);
+    },
   });
   return { ok: true, definition: validated.definition, bindings };
 }

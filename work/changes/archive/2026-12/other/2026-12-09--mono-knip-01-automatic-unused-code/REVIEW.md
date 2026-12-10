@@ -1,0 +1,21 @@
+# MONO-KNIP-01 | Independent built-result review
+
+**Reviewer:** ChatGPT, 2026-12-09. **Reviewed candidate:** `0f76a5092379da1a93f6b1d07aae1010f75f3852`, baseline `efa7264d2`, against `main` `1484e630a`.
+
+**Verdict: REVISE, focused correction.** The native negated-workspace enforcement, the initial census, the monotonic allowance policy and the implementation footprint are accepted and kept.
+
+| ID  | Finding                                                                                                                                           | Correction                                                                                                                                                                                                                                                                                                                |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| H01 | Only `Array.isArray(report.issues)` was checked, so a malformed row such as `"exports": "invalid"` could read as a clean workspace and be pruned. | The report is validated against the Knip 6.53.0 JSON reporter (relative file, `owners` metadata, the 18 category keys as arrays of objects, at least one finding per row) before anything is derived. The analysis now runs before either allowance file can be pruned; with `--prune` a bad report stops the gate first. |
+| M01 | A candidate could omit the allowance file.                                                                                                        | The candidate must always have it (`[]` when empty). Migration still needs authorization and a valid reviewed list. Fixtures default to a migrated `[]`; one pre-migration fixture remains.                                                                                                                               |
+| M02 | A malformed target fell through to membership checks.                                                                                             | Missing or malformed candidate, target and reviewed lists are refused by name, and no membership check runs.                                                                                                                                                                                                              |
+
+Proof required: a malformed record refused with neither allowance file changed; an unused-file-only workspace kept; a valid clean result pruned; a missing candidate list in migration refused; a malformed target refused; existing tests passing; the corrected witness and replacement gate run; main refreshed, pruning any newly clean entry and never adding one. Stop before integration for focused confirmation.
+
+## Focused confirmation
+
+**Reviewer:** ChatGPT, 2026-12-09. **Accepted candidate:** `75b8a85beaebc9ddf991f799f656ac3672b3f909`, compared with `main` `8c9a375f6`, against `main` `6aa96e450`.
+
+**Verdict: ACCEPT.** The complete nine-file diff was inspected. H01, M01 and M02 are resolved, and the pnpm reporter correction is accepted. The native enforcement, the shrink-only allowance, the migration boundary and the retained MONO-CTL-01 protections are satisfactory. The 13/13 witness, the 20 native checks and the replacement-gate PASS are accepted as reported, not rerun by the reviewer.
+
+Closure: clarify in CHANGE.md that a missing target list is permitted for the initial authorized migration; refresh main and prune any newly stale entry, never adding one; publish with `CHECK_STRUCTURE_FLAGS="--allow-control-change 75b8a85beaebc9ddf991f799f656ac3672b3f909"`; under the join lock run the target's gate and the replacement gate with that authorization, and the witness. Stop if control content changes, a required check fails or a new workspace would need an inherited allowance.

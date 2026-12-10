@@ -220,6 +220,13 @@ export function resolveSnapshot(
 const isUnfiltered = (rule: MoneyRule) =>
   selectorEntries(rule.selector).length === 0;
 
+/** The key of the account's sponsored allowance rule. */
+export const SPONSORED_RULE_KEY = 'sponsored-lifetime';
+
+/** No selector at all: an empty selector is unfiltered, but not a plain allowance. */
+export const isPlainLifetime = (rule: MoneyRule): boolean =>
+  rule.window.kind === 'lifetime' && rule.selector === undefined;
+
 /** Platform and account need an unfiltered lifetime cap; platform also a local day cap. */
 export function mandatoryRuleGap(
   kind: ScopeKind,

@@ -43,7 +43,7 @@ export type AdmittedTurn = Readonly<{
   limits: unknown;
 }>;
 
-export const WRAP_UP_INSTRUCTION =
+const WRAP_UP_INSTRUCTION =
   'Produce the final result now from the known work. Do not call tools. State plainly what is incomplete.';
 const submitInstruction = (name: string): string =>
   `Submit the final result now from the known work by calling ${name}. Call no other tool. State plainly what is incomplete.`;
@@ -102,7 +102,6 @@ export async function runTurn(
   const visible = checkedDefinition.tools.map((tool) => tool.name);
 
   let active: readonly ModelMessage[] = [];
-  let attempts = 0;
   let resultBytes = 0;
   let forceFinal = false;
   let finalSteps = 0; // steps run in the final phase of a tool terminal; bounded by `reserve`
@@ -157,11 +156,11 @@ export async function runTurn(
       submission === undefined
         ? forceFinal ||
           stepNumber >= limits.maxSteps ||
-          attempts >= limits.maxToolAttempts ||
+          recorder.toolAttempts >= limits.maxToolAttempts ||
           limits.deadlineAt - ports.now() <= limits.finalTimeReserveMs
         : forceFinal ||
           stepNumber > limits.maxSteps - reserve ||
-          attempts >= limits.maxToolAttempts - reserve ||
+          recorder.toolAttempts >= limits.maxToolAttempts - reserve ||
           limits.deadlineAt - ports.now() <= limits.finalTimeReserveMs;
     if (submission !== undefined && finalOnly) {
       if (finalSteps >= reserve) {
@@ -271,11 +270,10 @@ export async function runTurn(
     const ordinaryCeiling = finalOnly
       ? limits.maxToolAttempts
       : limits.maxToolAttempts - reserve;
-    if (attempts + calls.length > ordinaryCeiling) {
+    if (recorder.toolAttempts + calls.length > ordinaryCeiling) {
       return stopWith(recorder, 'tool-limit');
     }
-    const first = attempts;
-    attempts += calls.length;
+    const first = recorder.toolAttempts;
     recorder.reserveAttempts(calls.length);
     for (const call of calls) {
       seenCallIds.add(call.toolCallId);
@@ -296,8 +294,6 @@ export async function runTurn(
       calls.some((call) => call.toolName === submission);
     if (mixed) {
       skipFrom(0);
-    }
-    if (mixed) {
       settled.push(
         ...calls.map((): ToolOutcome => ({
           kind: 'recoverable',
@@ -396,11 +392,9 @@ export async function runTurn(
         return 'cancelled';
       case 'unknown':
         recorder.unresolvedEffect(outcome.recoveryRef);
-        recorder.quarantine();
         return 'unknown-effect';
       default:
         recorder.unresolvedEffect(`recover:${effectKey}`);
-        recorder.quarantine();
         return 'unknown-effect';
     }
   }

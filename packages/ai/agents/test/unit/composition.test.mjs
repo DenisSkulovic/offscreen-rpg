@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { z } from 'zod';
-import { composeAgent, describeTool } from '../../dist/composition/compose.js';
+import { composeAgent } from '../../dist/composition/compose.js';
 import {
   DEFINITION_CAPS,
   validateExecutionDefinition,
@@ -116,20 +116,21 @@ test('a descriptor digest and bytes derive from the native schema, description, 
       .digest('hex'),
     bytes: Buffer.byteLength(descriptor),
   };
-  assert.deepEqual(describeTool({ binding, version: '1.0.0' }), expected);
+  const describe = (tool, version) =>
+    composeAgent({
+      tools: [{ binding: tool, version }],
+      terminal: 'text',
+      limits: { maxSteps: 1, maxToolCalls: 1 },
+    }).definition.tools[0];
+  assert.deepEqual(describe(binding, '1.0.0'), expected);
   assert.deepEqual(composed().definition.tools[0], expected);
 
   const differs = (other) => assert.notEqual(other.digest, expected.digest);
-  differs(describeTool({ binding, version: '1.0.1' }));
+  differs(describe(binding, '1.0.1'));
   differs(
-    describeTool({
-      binding: readTool('catalog_ping_v1', 'Different description.'),
-      version: '1.0.0',
-    }),
+    describe(readTool('catalog_ping_v1', 'Different description.'), '1.0.0'),
   );
-  differs(
-    describeTool({ binding: { ...binding, kind: 'write' }, version: '1.0.0' }),
-  );
+  differs(describe({ ...binding, kind: 'write' }, '1.0.0'));
 });
 
 test('the definition round-trips through JSON and validation is strict', () => {
@@ -158,6 +159,12 @@ test('the definition round-trips through JSON and validation is strict', () => {
   assert.equal(code(withoutDigest), 'malformed');
   assert.equal(code(withTool({ name: 'Bad-Name' })), 'malformed');
   assert.equal(code(withTool({ name: 'a'.repeat(65) })), 'malformed');
+  assert.equal(code(withTool({ name: 'constructor' })), 'malformed');
+  assert.equal(code(withTool({ name: 'prototype' })), 'malformed');
+  assert.equal(
+    code({ ...carried(), terminal: { tool: 'constructor' } }),
+    'malformed',
+  );
   assert.equal(code(withTool({ version: ' 1' })), 'malformed');
   assert.equal(code(withTool({ digest: 'F'.repeat(64) })), 'malformed');
   assert.equal(code(withTool({ digest: 'f'.repeat(63) })), 'malformed');
@@ -226,6 +233,14 @@ test('bindings expose only the requested step tools and refuse uncomposed names'
     kind: 'recoverable',
     code: 'unknown-tool',
   });
+  // Inherited object properties are never tools.
+  for (const name of ['constructor', 'toString', '__proto__']) {
+    assert.throws(() => bindings.toolsFor([name]), /not admitted/);
+    assert.equal(
+      (await bindings.invoke(name, {}, ctx())).outcome.code,
+      'unknown-tool',
+    );
+  }
 });
 
 test('a tool removed by the allowlist is refused by the invoker before dispatch', async () => {

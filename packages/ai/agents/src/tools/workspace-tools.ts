@@ -11,7 +11,6 @@ import {
 import type { Workspace, WorkspaceToolsConfig } from '@mastra/core/workspace';
 import {
   LocalToolRefusal,
-  parseJsonText,
   prevalidateRaw,
   settleInvocation,
   type InvocationContext,
@@ -24,7 +23,7 @@ import {
 /** The exact pinned tool version; part of the effect-intent digest. */
 export const MASTRA_TOOL_VERSION = '@mastra/core@1.82.0';
 /** Code-owned marker an authority error carries so Agents matches it without importing a domain package. */
-export const AUTHORITY_DENIED_MARKER: unique symbol = Symbol.for(
+const AUTHORITY_DENIED_MARKER: unique symbol = Symbol.for(
   'offscreen.authority-denied',
 ) as never;
 
@@ -461,15 +460,7 @@ function bindMastraTool(spec: BindingSpec): LocalToolBinding {
     return { ...result, custody: custody(effective) };
   }
 
-  async function invokeText(
-    text: string,
-    context: InvocationContext,
-  ): Promise<InvocationResult> {
-    const parsed = parseJsonText(text, spec.maxInputBytes);
-    return 'refusal' in parsed ? parsed.refusal : invoke(parsed.value, context);
-  }
-
-  return Object.freeze({ name, kind, definition, invoke, invokeText });
+  return Object.freeze({ name, kind, definition, invoke });
 }
 
 /** The six Mastra file tools under plain names (read_file, write_file, edit_file, list_files, delete, grep). */
