@@ -53,7 +53,7 @@ AGF-02 ──> AGF-03 ───────┼──> AGF-05 ──> AGF-06
 ## Branches and joins
 
 - Target: `implementation/agent-foundation`, created from `main` `e4157ef74` (which carries the accepted Design) and pushed. The integration checkout is `/home/dskul/projects/offscreen-rpg-agent-foundation`. Head `a9805fd50` carries the dependency commit.
-- Per Change: `change/agf-0N-<slug>`, in its own linked sibling worktree cut from the integration head, after the [pre-edit checks](../../../../.agents/rules/git-lifecycle.md#mandatory-change-branch-policy).
+- Per Change: `change/agf-0N-<slug>`, in its own linked sibling worktree cut from the integration head, after the [pre-edit checks](../../../../.agents/rules/git-lifecycle.md#issue-branch-procedure).
 - **First coordinator step (any commission): merge the final Wave III `main`.**
   - **Final Wave III `main` is `68235c75875944d44bda0fc27dd92bd169b2292f`** (Wave III coordinator, 2026-12-05). USG-D01-01 was the last lockfile writer, frozen install is clean there, and no further Wave III change touches the lockfile.
   - Merge that exact revision into `implementation/agent-foundation` with an ordinary `git merge` under the join lock. The only conflict is `pnpm-lock.yaml`; `packages/ai/models/package.json` auto-merges.

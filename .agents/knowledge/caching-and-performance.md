@@ -1,8 +1,8 @@
-# Caching and performance: a decision manual for faster, correct systems
+# Caching and performance: a decision guide for faster, correct systems
 
 **Roles:** performance architect, backend/React engineer, database specialist, caching designer, operational reviewer and test strategist. **Trigger:** slow or expensive path, new cache proposal, throughput/latency target, stale UI, read-model choice, Redis incident, request waterfall, memory or contention. Not a mandatory primer for routine code edits.
 
-**Navigate:** [start with a budget](#1-define-performance-in-terms-of-workload-and-user-outcome) · [diagnose first](#2-identify-the-bottleneck-before-changing-the-architecture) · [cache options](#3-choose-a-cache-location-and-consistency-contract) · [invalidation](#4-freshness-invalidation-and-race-design) · [Redis realities](#5-redis-is-an-operational-system-not-just-a-map) · [other optimizations](#6-performance-is-more-than-caching) · [validation](#7-design-and-measurement-receipt).
+**Navigate:** [start with a budget](#1-define-performance-in-terms-of-workload-and-user-outcome) · [diagnose first](#2-identify-the-bottleneck-before-changing-the-architecture) · [cache options](#3-choose-a-cache-location-and-consistency-contract) · [invalidation](#4-freshness-invalidation-and-race-design) · [Redis realities](#5-redis-is-an-operational-system-not-just-a-map) · [other optimizations](#6-performance-is-more-than-caching) · [evidence](#7-design-and-measurement-evidence).
 
 ## Engineering premise
 
@@ -156,9 +156,9 @@ Service rate, concurrent occupancy and queueing are different. If a request take
 
 Performance gains have opportunity cost. A cache that saves 5 ms on occasional requests but requires hours maintaining invalidation and privacy guards is a bad trade for a pre-POC. A 300-ms UI delay on every action could matter much more. Record **measured before/after**, operational costs, and whether you accidentally changed semantic behavior.
 
-## 7. Design and measurement receipt
+## 7. Design and measurement evidence
 
-Before proposing a cache or optimization, the role should provide:
+A cache or optimization proposal provides:
 
 | Item                    | Expected evidence                                                            |
 | ----------------------- | ---------------------------------------------------------------------------- |
@@ -177,8 +177,8 @@ Before proposing a cache or optimization, the role should provide:
 - **Hot key at midnight:** 500 clients miss after simultaneous expiry; show actual origin load with and without singleflight/jitter.
 - **High hit ratio, slow page:** Redis hit rate is 99%, but client has a waterfall of 20 requests and DB lock waits on one endpoint; identify why a cache-centric “fix” isn't the answer.
 
-**Project owners:** [persistence and caching](../../docs/technical/platform/persistence-and-caching.md), [cache adapter](../../packages/foundation/cache/README.md), [web workspace](../../apps/web/README.md), [observability knowledge](observability-and-production-diagnostics.md).
+**Project owners:** [persistence and caching](../../docs/technical/platform/persistence-and-caching.md), [cache adapter](../../packages/foundation/cache/README.md), [web workspace](../../apps/web/README.md), [observability guide](observability-and-production-diagnostics.md).
 
 **Deep study:** [SE320 caching and consistency](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE320-backend-services/SE320-L02-caching-trading-freshness-for-speed.md), [SE335 Redis production forensics](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE335-queues-caches-production-diagnostics/SE335-L01-redis-in-production-memory-latency-and-cache-failures.md), [SE240 frontend performance](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE240-frontend-engineering/SE240-L05-performance-why-fast-code-can-feel-slow.md). Primary: [Redis cache-aside](https://redis.io/docs/latest/develop/use-cases/cache-aside/), [Redis eviction](https://redis.io/docs/latest/reference/eviction/).
 
-**Status:** professional knowledge for a coding-agent design role, not permission to introduce Redis, change memory settings, run load tests or deploy infrastructure.
+**Scope:** professional knowledge for coding-agent design and review, not permission to introduce Redis, change memory settings, run load tests or deploy infrastructure.

@@ -2,7 +2,7 @@
 
 An **Undertaking** is a finite, named, owner-directed development programme: a flexible sequence of Design–implementation–qualification cycles and focused Changes or Tasks converging on a concrete, observable system state. It is larger than a Design or Change, narrower than the product roadmap, and can span several intensive working days or longer. It is outcome-bounded, not a fixed-duration sprint or a fixed list of deliverables.
 
-This page owns Undertaking-specific coordination. [Workflow](../../WORKFLOW.md), [repository structure](../../REPOSITORY-STRUCTURE.md#4-work-is-temporary-coordination-not-product-truth), [work authority](../../.agents/rules/work-authority.md) and [Git lifecycle](../../.agents/rules/git-lifecycle.md) own the general lifecycle and permission boundaries.
+This page owns Undertaking-specific coordination. [Workflow](../../WORKFLOW.md), [repository structure](../../REPOSITORY-STRUCTURE.md#4-work-is-temporary-coordination-not-product-truth), [work authority](../../.agents/rules/decision-rights.md) and [Git lifecycle](../../.agents/rules/git-lifecycle.md) own the general lifecycle and permission boundaries.
 
 ## Lifecycle catalog
 

@@ -1,8 +1,8 @@
 # Testing and quality evidence: choose proofs that distinguish real correctness
 
-**Audience:** test strategist, frontend/backend engineer, E2E designer, independent reviewer, QA investigator and workflow coordinator. **Trigger:** new feature acceptance, changing critical behavior, uncertainty about coverage, designing a test suite, assessing AI-written tests, failure reproduction or release evidence. This is **coding-agent methodology**, not a mandate to add tests indiscriminately.
+**For:** test strategists, tech leads, developers, test leads, independent reviewers and coordinators. **Trigger:** new feature acceptance, changing critical behavior, uncertainty about coverage, designing a test suite, assessing AI-written tests, failure reproduction or release evidence. This is methodology for choosing evidence, not a mandate to add tests indiscriminately.
 
-**Route:** [what to prove](#1-the-test-must-match-the-claim) · [test architecture](#2-choose-the-cheapest-truthful-test-boundary) · [test design](#3-design-cases-before-reading-the-implementation) · [isolation and doubles](#4-test-doubles-contracts-and-real-dependencies) · [concurrency/faults](#5-concurrency-fault-injection-and-sequence-coverage) · [browser/E2E](#6-browser-e2e-accessibility-and-flaky-tests) · [coverage and evaluation](#7-coverage-statistics-and-nondeterministic-components) · [strategy handoff](#8-risk-weighted-proof-plan-and-evidence-receipt).
+**Route:** [what to prove](#1-the-test-must-match-the-claim) · [test architecture](#2-choose-the-cheapest-truthful-test-boundary) · [test design](#3-design-cases-before-reading-the-implementation) · [isolation and doubles](#4-test-doubles-contracts-and-real-dependencies) · [concurrency/faults](#5-concurrency-fault-injection-and-sequence-coverage) · [browser/E2E](#6-browser-e2e-accessibility-and-flaky-tests) · [coverage and evaluation](#7-coverage-statistics-and-nondeterministic-components) · [verification plan](#8-risk-weighted-verification-plan).
 
 ## Central model
 
@@ -14,15 +14,15 @@ Agent-generated tests often pass because they share the implementation's assumpt
 
 Start with an approved product outcome and the technical invariant that protects it.
 
-| Claim                                              | Likely relevant evidence                                                                            | Misleading weaker test                    |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| D20 result is deterministic under a supplied draw  | Pure rule unit, boundary inputs                                                                     | A browser screenshot showing success text |
-| Two concurrent action submissions settle once      | Real DB/operation integration with overlapping attempts                                             | Unit test calling resolve once            |
-| Browser never displays story A under story B       | Component/browser controlled response ordering                                                      | Only render B with a fixture              |
-| Accepted action does not imply published narration | State-transition test and public projection                                                         | HTTP route responds 200                   |
-| A worker survives crash-before-ack                 | Fault-injected durable integration                                                                  | Fake queue callback returns success       |
-| An accessible form supports keyboard recovery      | Browser keyboard/focus/semantic check                                                               | TypeScript compiles                       |
-| A model recalled an old memory correctly           | Captured source → selected evidence → packed packet → accepted output → later observed continuation | Retrieval returned a relevant document    |
+| Claim                                              | Likely relevant evidence                                                                          | Misleading weaker test                    |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| D20 result is deterministic under a supplied draw  | Pure rule unit, boundary inputs                                                                   | A browser screenshot showing success text |
+| Two concurrent action submissions settle once      | Real DB/operation integration with overlapping attempts                                           | Unit test calling resolve once            |
+| Browser never displays story A under story B       | Component/browser controlled response ordering                                                    | Only render B with a fixture              |
+| Accepted action does not imply published narration | State-transition test and public projection                                                       | HTTP route responds 200                   |
+| A worker survives crash-before-ack                 | Fault-injected durable integration                                                                | Fake queue callback returns success       |
+| An accessible form supports keyboard recovery      | Browser keyboard/focus/semantic check                                                             | TypeScript compiles                       |
+| A model recalled an old memory correctly           | Captured source → selected evidence → packed model request → accepted output → later continuation | Retrieval returned a relevant document    |
 
 **Distinguish:** specification, source inspection, unit fixture, real dependency exercise, browser scenario, live provider run and human acceptance. A local pass can be a meaningful result without proving every tier.
 
@@ -102,7 +102,7 @@ A race test needs control of the critical ordering; sleeping a random duration i
 `T2`: B attempts stale commit.
 `T3`: assert only one accepted effect and B observes conflict/original result.
 
-Test the **persisted receipt and public projection**, not merely the number of calls to a fake function.
+Test the **persisted result and public projection**, not merely the number of calls to a fake function.
 
 ### Durability timeline for external effects
 
@@ -119,7 +119,7 @@ Test the **persisted receipt and public projection**, not merely the number of c
 
 ### Test execution economics
 
-Run focused tests for the changed seam first. Broader integration may be justified after cross-package changes; a test that resets the disposable database is a side-effecting operation, not a free compile. Record exact environment, scripts, commands and output, including failures. A failing pre-existing test shouldn't be “fixed” by weakening its assertion without identifying whether it encodes a real contract.
+Run focused tests for the changed seam first. Broader integration may be justified after cross-package changes; a test that resets the disposable database is a side-effecting operation, not a free compile. Record the exact environment, scripts, commands and output, including failures ([verification records](../rules/verification.md#verification-records)). A failing pre-existing test shouldn't be “fixed” by weakening its assertion without identifying whether it encodes a real contract.
 
 ## 6. Browser E2E, accessibility and flaky tests
 
@@ -165,19 +165,19 @@ Useful techniques:
 
 Split **hard constraints** (schema, authorized tool use, cost ceilings, source provenance, no wrong owner, one reward) from **graded qualities** (narrative taste, relevance, usefulness, fluency). Deterministic graders should enforce hard facts when possible; model-judge results require calibration and awareness of position/style bias.
 
-A single successful generated turn is not an overall success rate. A few trials cannot certify rare failure probability. Track observed sample sizes, source/campaign identities, current vs historical packet and whether a later step actually consumed accepted evidence.
+A single successful generated turn is not an overall success rate. A few trials cannot certify rare failure probability. Track observed sample sizes, source and run identities, which model request version was used and whether a later step actually consumed accepted evidence.
 
 A result can be coherent but rejected by semantic admission; a retrieved document can be relevant but omitted from the final packed model context. **Test the pipeline stage you claim.**
 
 Deep: [study: evaluating nondeterministic software](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/AI/AI410-agentic-ai-systems/AI410-L06-evaluating-nondeterministic-software.md).
 
-## 8. Risk-weighted proof plan and evidence receipt
+## 8. Risk-weighted verification plan
 
 The test strategist should return a small matrix:
 
 | Claim                             | Failure mechanism          | Minimum useful test                                             | Required owner/dependency | Side effect / cost                                          |
 | --------------------------------- | -------------------------- | --------------------------------------------------------------- | ------------------------- | ----------------------------------------------------------- |
-| One action effect per intent      | Duplicate worker delivery  | Same operation twice, assert one durable receipt                | Application/DB            | Disposable DB                                               |
+| One action effect per intent      | Duplicate worker delivery  | Same operation twice, assert one durable result                 | Application/DB            | Disposable DB                                               |
 | UI never regresses                | Stale response ordering    | Resolve v13 then v12                                            | Frontend transport/state  | Provider-free                                               |
 | No private plan leak              | Public projection mismatch | Authenticated public API response excludes private fields       | Contracts/API             | Local composition                                           |
 | Long-term recall actually happens | Packed evidence omitted    | Capture final model-visible source and accepted later reference | Memory admission          | Provider-free probe first, separately authorized live proof |
@@ -188,4 +188,4 @@ The test strategist should return a small matrix:
 
 **Primary references:** [Practical Test Pyramid](https://martinfowler.com/articles/practical-test-pyramid.html), [Playwright best practices](https://playwright.dev/docs/best-practices). **Deeper study:** [frontend testing and reliability](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/SE/SE240-frontend-engineering/SE240-L06-testing-and-reliability-in-the-frontend.md), [evaluation of AI software](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/AI/AI410-agentic-ai-systems/AI410-L06-evaluating-nondeterministic-software.md), [business workflow design](https://github.com/DenisSkulovic/the-modern-software-engineer/blob/main/book/CS/CS430-distributed-systems/CS430-L05-designing-reliable-business-workflows.md).
 
-**Boundary:** This is methodology for choosing evidence, not permission to write tests, start servers, reset DB, browse production or call external models. The selected role and approved task govern those actions.
+**Boundary:** this guide grants no permission to write tests, start servers, reset a database, browse production or call external models. The assigned work and [decision rights](../rules/decision-rights.md#resource-authority-and-live-operations) govern those actions.

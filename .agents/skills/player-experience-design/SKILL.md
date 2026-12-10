@@ -5,11 +5,11 @@ description: Design or review an Offscreen RPG player-facing screen, narrative i
 
 # Player-experience design
 
-**Trigger:** New/changed Play, Story creation, return/chronology, status, waiting, resolution or recovery UI; or a player says the experience feels like debugging a backend. This skill produces a **focused UI contract and acceptance scenario**; implementation belongs in a separate coding slice.
+**Trigger:** New/changed Play, Story creation, return/chronology, status, waiting, resolution or recovery UI; or a player says the experience feels like debugging a backend. This skill produces a **focused UI contract and acceptance scenario**; implementation belongs in a separate implementation issue.
 
 ## Ground the screen in the actual game
 
-Read only the relevant portions of `docs/product/experience/README.md`, `docs/product/gameplay/actions-and-commitments.md`, `docs/technical/engine/authority-and-transitions.md` and `docs/product/gameplay/acceptance-scenarios.md`. Source routes are in `apps/web/app/` and `apps/web/src/features/`; use `docs/README.md` to find the actual owners.
+Read only the relevant portions of `docs/product/experience/README.md`, `docs/product/gameplay/actions-and-commitments.md`, `packages/domain/story-play/REQUIREMENTS.md` and `docs/product/gameplay/acceptance-scenarios.md`. Routes are in `apps/web/app/` and screens in `packages/web/*`; use `docs/README.md` to find the actual owners.
 
 The intended UI is a place to **inhabit a character's situation**. A current scene and the available interaction lead; possessions, mechanics, event history and developer traces are secondary unless the player explicitly opens them. Quiet life must not become a mandatory escalation carousel. A debug state machine is not a player-first hierarchy.
 
@@ -33,6 +33,6 @@ For the chosen screen, specify visual/reading order, primary action, secondary d
 
 ## Output and review
 
-Return a **screen contract** with: (1) user intent, (2) primary hierarchy, (3) state-to-copy/action table for only affected states, (4) specific source/components to adjust, (5) one representative offline fixture journey and one human visual/interaction question. An implementation agent receives these links and the current selected feature checkpoint, **not** a pasted copy of every product/technical document.
+Return a **screen contract** with: (1) user intent, (2) primary hierarchy, (3) state-to-copy/action table for only affected states, (4) specific source/components to adjust, (5) one representative offline fixture journey and one human visual/interaction question. A developer receives these links and the selected issue, **not** a pasted copy of every product/technical document.
 
-Review screenshots/actual browser behavior only when available and explicitly exercised. Do not claim visual acceptance from reading TSX. Keep Storyteller inference disabled unless separately authorized. If an aesthetic idea conflicts with a game/time/persistence contract, flag it to the architect instead of silently changing mechanics.
+Review screenshots/actual browser behavior only when available and explicitly exercised. Do not claim visual acceptance from reading TSX. Keep Storyteller inference disabled unless separately authorized. If an aesthetic idea conflicts with a game/time/persistence contract, flag it to the designer instead of silently changing mechanics.

@@ -1,6 +1,6 @@
 ---
 name: harness-audit
-description: Audit, troubleshoot and redesign Offscreen RPG's coding-agent harness: AGENTS.md, Claude/Cursor rules and skills, context routing, expert sources and handoffs. No gameplay code changes.
+description: Audit, troubleshoot or improve the coding-agent harness - AGENTS.md, client adapters, rules, skills, context loading, cost of agent sessions and handoffs. Not for the in-game Storyteller or gameplay code.
 ---
 
-Read and follow [the canonical harness-audit procedure](../../../.agents/skills/harness-audit/SKILL.md). Do not duplicate its instructions here.
+Read and follow [the shared harness-audit skill](../../../.agents/skills/harness-audit/SKILL.md). Resolve its links relative to that file. This adapter adds no policy.

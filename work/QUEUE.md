@@ -10,7 +10,7 @@ Current work: none
 
 The [open Changes](changes/open/README.md) are the current sprint, including all current proposed, blocked and dependency-gated packets, not just the next dispatch. The [domain backlog](changes/backlog/README.md) holds genuinely deferred work outside that sprint (potentially weeks or months later). Neither location selects work or confers commission, spend or deploy permission. `Current work:` remains the one default selector.
 
-This is the **one active selection pointer** for independently tracked work. The current themed integration envelope, when one exists, is recorded separately under [Undertakings](undertakings/README.md) and never selects execution by itself. [Vocabulary and routing](WORK-TAXONOMY.md) · [Change catalog](changes/README.md) · [Standalone Task catalog](tasks/README.md) · [Open designs](designs/README.md).
+This is the **one active selection pointer** for independently tracked work. The current themed integration envelope, when one exists, is recorded separately under [Undertakings](undertakings/README.md) and never selects execution by itself. [Vocabulary and routing](../WORKFLOW.md#work-items) · [Change catalog](changes/README.md) · [Standalone Task catalog](tasks/README.md) · [Open designs](designs/README.md).
 
 Use exactly one `Current work:` line near the top. Valid values are `none`, a Markdown link to `changes/open/<leaf>/CHANGE.md`, or a Markdown link to `tasks/open/<leaf>/TASK.md`. Examples (illustrative, **not selected**): a Markdown link to an existing open `changes/open/<leaf>/CHANGE.md` or `tasks/open/<leaf>/TASK.md`. Do not copy placeholder paths into the selector. No `TASKS.md#Txx` or open design is a top-level selection.
 
@@ -28,9 +28,9 @@ Use exactly one `Current work:` line near the top. Valid values are `none`, a Ma
 
 ## Dispatch
 
-**Finite parent control:** a named user-authorized batch is a temporary schedule, not another selector or permission to drain every Ready Change. Checkpoint after 2–5 T-IDs, then continue. A full dedicated Change commission continues within the same Change. A batch commission stops at its agreed boundary. A routine checkpoint does not require another owner confirmation of an already commissioned task. Follow [parent policy](../.agents/references/bounded-parent-orchestration.md). A Done T-ID leaves its parent Change open until the Change's actual acceptance is proved; completed Changes should be archived in the same batch window, not forgotten.
+**Finite parent control:** a named user-authorized batch is a temporary schedule, not another selector or permission to drain every Ready Change. Checkpoint after 2–5 T-IDs, then continue. A full dedicated Change commission continues within the same Change. A batch commission stops at its agreed boundary. A routine checkpoint does not require another owner confirmation of an already commissioned task. Follow [parent policy](../.agents/references/coordination.md). A Done T-ID leaves its parent Change open until the Change's actual acceptance is proved; completed Changes should be archived in the same batch window, not forgotten.
 
-Start with this pointer, then the selected packet, then **one** T-ID when the selection is a Change. The owner selects the execution client per commission; the queue selects work, not a client or model. Model choice belongs to the selected client's execution policy. An unresolved technical decision goes back to the planner for source-backed investigation. Do not turn it into a paid investigation by default. [Task execution standard](../.agents/references/task-execution-standard.md).
+Start with this pointer, then the selected packet, then **one** T-ID when the selection is a Change. The owner selects the execution client per commission; the queue selects work, not a client or model. Model choice belongs to the selected client's execution policy. An unresolved technical decision goes back to the planner for source-backed investigation. Do not turn it into a paid investigation by default. [Task execution standard](../.agents/references/planning.md#subtasks).
 
 ## Transition
 

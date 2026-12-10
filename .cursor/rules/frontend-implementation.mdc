@@ -1,6 +1,6 @@
 ---
-description: Cursor implementation of an explicitly commissioned frontend code Change; not a read-only reviewer or a path-only trigger
+description: Cursor implementation of a selected frontend issue; not a read-only reviewer or a path-only trigger
 alwaysApply: false
 ---
 
-Use [frontend engineering](../../.agents/skills/frontend-engineering/SKILL.md) and the selected T-ID's exact contract/source/test anchors. Load the [construction adapter](execution-depth.mdc) for commissioned code work. No path match authorizes work. Preserve frontend state/authority and assigned focused negative checks; do not run broad tests or reset a database without named permission. [Verification](../../.agents/rules/verification.md) owns proof scheduling; [web owner map](../../apps/web/README.md) is on demand.
+Use [frontend engineering](../../.agents/skills/frontend-engineering/SKILL.md) and the selected subtask's exact requirement, source and test anchors. Load the [construction rule](execution-depth.mdc) for code work. No path match authorizes work. Preserve frontend state/authority and assigned focused negative checks; do not run broad tests or reset a database without named permission. [Verification](../../.agents/rules/verification.md) owns verification scheduling; [web owner map](../../apps/web/README.md) is on demand.

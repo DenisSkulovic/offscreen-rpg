@@ -1,6 +1,6 @@
 # Data modeling and schema evolution: choose a truth model that survives change
 
-**Roles:** data architect, backend engineer, API architect, database reviewer, migration/release planner and test strategist. **Trigger:** a persistent entity or relation, authority/identity decision, new query pattern, schema change, document-versus-relational choice, history/retention or migration. Not necessary for an isolated query typo.
+**Roles:** data architect, backend engineer, API architect, database reviewer, migration/release engineer and test strategist. **Trigger:** a persistent entity or relation, authority/identity decision, new query pattern, schema change, document-versus-relational choice, history/retention or migration. Not necessary for an isolated query typo.
 
 **Navigate:** [domain model](#1-model-the-domain-and-identities-before-tables) · [representation choices](#2-choose-how-facts-are-represented-and-owned) · [constraints](#3-model-invariants-relationships-and-time) · [access paths](#4-design-queries-indexes-and-read-models-together) · [online change](#5-online-schema-evolution-is-a-multi-version-protocol) · [PostgreSQL/Drizzle mechanics](#6-postgresql-and-drizzle-migration-mechanics) · [proof](#7-review-and-verification-contract).
 
@@ -93,7 +93,7 @@ Use `EXPLAIN (ANALYZE, BUFFERS)` thoughtfully on representative safe data, and e
 
 ### One important cross-layer point
 
-A paginated UI may request records sorted by publish time, while SQL uses a nonunique timestamp. Under concurrent inserts, pages can skip or duplicate rows. Stable order and cursor identity belong to **the API contract and the data model together**. See [API/network knowledge](api-and-network-contracts.md).
+A paginated UI may request records sorted by publish time, while SQL uses a nonunique timestamp. Under concurrent inserts, pages can skip or duplicate rows. Stable order and cursor identity belong to **the API contract and the data model together**. See [API and network contracts](api-and-network-contracts.md).
 
 ## 5. Online schema evolution is a multi-version protocol
 
@@ -139,7 +139,7 @@ A DDL command can be fast **once it gets a lock** but wait behind a long transac
 
 ## 7. Review and verification contract
 
-**Before a model recommends schema design**, it should present a compact decision packet: entity identities/uniqueness, relationship constraints, temporal meaning, likely queries, 2–3 representation options, authoritative ownership, evolution/retention and one constraint that reverses the chosen approach.
+**Before a model recommends schema design**, it presents a compact decision summary: entity identities/uniqueness, relationship constraints, temporal meaning, likely queries, 2–3 representation options, authoritative ownership, evolution/retention and one constraint that reverses the chosen approach.
 
 **Before authorizing migration execution**, the responsible role needs: current schema version, DB size/traffic, app/version overlap, migration method and transactional behavior, lock expectations, old/new writer semantics, backfill/retry plan, validation, rollback/forward-fix and an explicitly safe target environment.
 

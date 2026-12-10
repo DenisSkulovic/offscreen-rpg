@@ -1,8 +1,8 @@
-# Software engineering: the discipline that governs the specialist manuals
+# Software engineering: the discipline that governs the specialist guides
 
-**For:** every role that plans, designs, reviews or coordinates work, and every agent in a consequential conversation with the owner. **Not:** a specialist technique (the other manuals in this library own those), a binding rule (`AGENTS.md` and `.agents/rules/` own those) or the product specification. Load the section a decision needs; a settled small edit needs none.
+**For:** every role that plans, designs, reviews or coordinates work, and every agent in a consequential conversation with the owner. **Not:** a specialist technique (the other [engineering guides](README.md) own those), a binding rule (`AGENTS.md` and `.agents/rules/` own those) or the product specification. Load the section a decision needs; a settled small edit needs none.
 
-**Coverage map.** This manual and the specialist packs together cover the discipline. The manual owns the general reasoning; the packs own mechanism depth.
+**Coverage map.** This manual and the specialist guides together cover the discipline. The manual owns the general reasoning; the guides own mechanism depth.
 
 | Discipline                                  | Where                                                                                                                                                             |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -16,13 +16,13 @@
 | Lifecycle engineering                       | [§8](#8-software-is-maintained-not-finished); [observability](observability-and-production-diagnostics.md), [data migrations](data-modeling-and-migrations.md)    |
 | Professional conduct                        | [§10](#10-professional-conduct-advise-the-owner-do-not-just-obey)                                                                                                 |
 
-**Quick route:** [central model](#central-model) · [from need to proof](#2-from-need-to-proof-keep-the-levels-apart) · [systems](#3-systems-thinking-the-outcome-is-owned-end-to-end) · [complexity](#4-complexity-is-the-cost-that-compounds) · [trade-offs](#5-trade-offs-and-engineering-economics) · [evidence](#6-empirical-engineering-measure-instead-of-guessing) · [verification and validation](#7-verification-and-validation-are-different-questions) · [evolution](#8-software-is-maintained-not-finished) · [delivery flow](#9-delivery-flow-optimize-finished-outcomes) · [professional conduct](#10-professional-conduct-advise-the-owner-do-not-just-obey) · [counterexamples](#11-counterexamples-that-defeat-the-obvious-answer) · [roles](#12-how-roles-use-this-manual) · [references](#13-references)
+**Quick route:** [central model](#central-model) · [from need to proof](#2-from-need-to-proof-keep-the-levels-apart) · [systems](#3-systems-thinking-the-outcome-is-owned-end-to-end) · [complexity](#4-complexity-is-the-cost-that-compounds) · [trade-offs](#5-trade-offs-and-engineering-economics) · [evidence](#6-empirical-engineering-measure-instead-of-guessing) · [verification and validation](#7-verification-and-validation-are-different-questions) · [maintenance](#8-software-is-maintained-not-finished) · [delivery flow](#9-delivery-flow-optimize-finished-outcomes) · [professional conduct](#10-professional-conduct-advise-the-owner-do-not-just-obey) · [counterexamples](#11-counterexamples-that-defeat-the-obvious-answer) · [roles](#12-how-roles-use-this-manual) · [references](#13-references)
 
 ## Central model
 
 **Software engineering is the economical delivery and evolution of correct, useful, maintainable systems over time.** Code is the material, not the measure of the work. Google's engineers call it "programming integrated over time": a program that only has to work once is programming; a system that must keep working while people change it for years is engineering ([Software Engineering at Google, ch. 1](https://abseil.io/resources/swe-book/html/ch01.html)).
 
-This matters more, not less, with coding agents. They make code nearly free to produce, so the scarce resources move elsewhere: deciding what should exist, proving it works, integrating it, understanding it later and owner attention. DORA's 2025 research describes AI as an amplifier of the organization using it: it magnifies a disciplined process and an undisciplined one alike ([DORA 2025](https://dora.dev/research/2025/dora-report/)). The specialist manuals in this library teach how to choose a mechanism. This manual teaches how to decide whether a mechanism should exist, how to know it serves its purpose, and how to behave while doing so.
+This matters more, not less, with coding agents. They make code nearly free to produce, so the scarce resources move elsewhere: deciding what should exist, proving it works, integrating it, understanding it later and owner attention. DORA's 2025 research describes AI as an amplifier of the organization using it: it magnifies a disciplined process and an undisciplined one alike ([DORA 2025](https://dora.dev/research/2025/dora-report/)). The specialist guides teach how to choose a mechanism. This manual teaches how to decide whether a mechanism should exist, how to know it serves its purpose, and how to behave while doing so.
 
 ## 1. Engineering is constrained optimization over the lifetime
 
@@ -52,7 +52,7 @@ A common and costly reasoning error is collapsing different levels into one sent
 | Stakeholder need    | "I want to continue my story when I come back tomorrow."                                                  | Owner                                       | Owner statement                       |
 | Product requirement | The player can resume an admitted story without losing committed narrative progress.                      | Product docs                                | Validation: a player actually resumes |
 | Technical guarantee | A committed story revision survives a process restart and a stale generation attempt cannot overwrite it. | Technical docs and package requirement sets | Verification against the guarantee    |
-| Design decision     | Transactional persistence with revision-checked publication.                                              | Design record                               | Review against alternatives           |
+| Design decision     | Transactional persistence with revision-checked publication.                                              | ADR or design proposal                      | Review against alternatives           |
 | Implementation      | PostgreSQL constraint, Drizzle query, one transaction boundary.                                           | Code                                        | Source review, structure gate         |
 | Verification        | Restart test and stale-writer overlap test.                                                               | Tests                                       | Observed PASS at a named revision     |
 
@@ -95,7 +95,7 @@ Complexity has several forms. A change can reduce one and raise another.
 | Evolutionary | Places that must change for one requirement           | Duplicated facts, unclear ownership                         |
 | Procedural   | Work needed to authorize, review and deliver a change | Process steps without a measured benefit                    |
 
-**Procedural complexity is complexity.** The coding-agent harness, its rules, reviews, dossiers and qualification campaigns are a system too, and they obey the same economics as product code. A procedure that does not change decisions or catch defects is machinery to remove. Replacing vibe-coded code with vibe-coded bureaucracy is not progress. Google's review standard aims at steady improvement of overall code health, not perfection in every change ([Google engineering practices](https://google.github.io/eng-practices/review/reviewer/standard.html)).
+**Procedural complexity is complexity.** The coding-agent harness, its rules, reviews, design proposals and verification runs are a system too, and they obey the same economics as product code. A procedure that does not change decisions or catch defects is machinery to remove. Replacing vibe-coded code with vibe-coded bureaucracy is not progress. Google's review standard aims at steady improvement of overall code health, not perfection in every change ([Google engineering practices](https://google.github.io/eng-practices/review/reviewer/standard.html)).
 
 ## 5. Trade-offs and engineering economics
 
@@ -126,8 +126,8 @@ Practices that follow:
 
 - **Quantify the requirement first.** A performance requirement without a workload, a percentile and a bound cannot guide a design. Do not invent the numbers; ask the owner or measure the current system.
 - **Label claims by kind.** An observation names its source and revision. An inference says what it rests on. An assumption is marked as one. "Probably" and "should work" are not evidence.
-- **Prefer the cheapest discriminating experiment.** A ten-minute local measurement beats a day of design argument. Safe, bounded, provider-free experiments are already authorized ([work authority](../rules/work-authority.md#resource-authority-and-live-operations)).
-- **Agreement is not evidence.** Several models agreeing, or a reviewer accepting the author's summary, establishes nothing about the system ([pack standard](pack-standard.md#independent-reviewer-obligations)).
+- **Prefer the cheapest discriminating experiment.** A ten-minute local measurement beats a day of design argument. Safe, bounded, provider-free experiments are already authorized ([decision rights](../rules/decision-rights.md#resource-authority-and-live-operations)).
+- **Agreement is not evidence.** Several models agreeing, or a reviewer accepting the author's summary, establishes nothing about the system ([using a guide in review](README.md#using-a-guide)).
 
 The [testing manual](testing-and-quality-evidence.md) owns how to design discriminating tests.
 
@@ -144,25 +144,25 @@ For this project, the validation targets are user journeys: the player can play 
 
 Most of a system's cost arrives after its first version. Design for the change that will come, not the one that just happened.
 
-- **Change in place and retire by guarantee.** [AGENTS.md](../../AGENTS.md#before-you-change-code-every-role) and [verification](../rules/verification.md#retiring-code-and-its-proof) own these rules; the reason behind them is that a parallel mechanism beside the old one doubles the system's lifetime cost.
+- **Change in place and retire by guarantee.** [AGENTS.md](../../AGENTS.md#before-you-change-code-every-role) and [verification](../rules/verification.md#retiring-code-and-its-tests) own these rules; the reason behind them is that a parallel mechanism beside the old one doubles the system's lifetime cost.
 - **Watch change amplification.** If a small requirement change keeps touching many files, the ownership is wrong. Fix the ownership, not each touch.
 - **Rewrite or maintain is an economic decision.** Rewrite when the existing structure prevents meeting the requirements at reasonable cost; keep working code that meets them, even if it is not how you would write it today.
 - **Dependencies age.** Every adopted library or service is a stream of future upgrades, advisories and behavior changes. Prefer fewer, mainstream dependencies over many niche ones.
-- **Own the whole lifecycle.** Understand, specify, build, verify and validate, release, operate, diagnose, evolve and finally retire. A design that cannot be diagnosed in operation or retired without data loss is unfinished; the [observability](observability-and-production-diagnostics.md) and [release](release-and-delivery-engineering.md) packs own the mechanisms.
+- **Own the whole lifecycle.** Understand, specify, build, verify and validate, release, operate, diagnose, evolve and finally retire. A design that cannot be diagnosed in operation or retired without data loss is unfinished; the [observability](observability-and-production-diagnostics.md) and [release](release-and-delivery-engineering.md) guides own the mechanisms.
 
 ## 9. Delivery flow: optimize finished outcomes
 
-This project has an unusual organization: one owner and many fast agents. Construction capacity is effectively unlimited; review capacity, integration and owner decisions are not. **Adding construction when the bottleneck is review or decision does not increase throughput. It increases inventory**: unreviewed branches, unratified designs, unjoined Changes, open questions and integration risk.
+This project has an unusual organization: one owner and many fast agents. Construction capacity is effectively unlimited; review capacity, integration and owner decisions are not. **Adding construction when the bottleneck is review or decision does not increase throughput. It increases inventory**: unreviewed branches, unapproved designs, unmerged issues, open questions and integration risk.
 
 Little's law makes this concrete: average lead time equals work in progress divided by throughput. With throughput fixed by review and owner attention, every additional item started makes every item finish later.
 
-What follows for planners and coordinators:
+What follows for tech leads and coordinators:
 
-- **Work in small batches.** A small, self-contained Change is cheaper to review, easier to integrate and fails in a smaller radius. DORA identifies small batches, continuous integration and limited work in progress as capabilities that improve both speed and stability ([small batches](https://dora.dev/capabilities/working-in-small-batches/), [WIP limits](https://dora.dev/capabilities/wip-limits/); [Google: small changes](https://google.github.io/eng-practices/review/developer/small-cls.html)).
-- **Separate admission from execution.** Execution of commissioned, independent work is parallel by default under the [coordination rule](../references/bounded-parent-orchestration.md#named-multi-change-dispatch). Admission is where judgment applies: when proposing more work, look at what is actually constraining delivery now (review, owner decisions, integration, machine resources or dependencies) and recommend what to admit and in what order. There is no fixed limit; capacity is managed from what is observed. Prefer finishing and joining useful work over starting more of it.
-- **Integrate often.** A branch that lives for weeks accumulates conflict and stale assumptions. Join small verified increments.
-- **Requirements-first is not waterfall.** Establish the requirements for one bounded outcome, design it, build it, verify and validate it, integrate it, learn, repeat. A new persisted contract deserves preparation; a filter on an established API does not.
-- **Bring the owner decisions, not inventory.** Batch owner questions, each with a recommendation ([owner decision briefing](../references/owner-decision-briefing.md)); do not hand over a pile of half-finished options.
+- **Work in small batches.** A small, self-contained issue is cheaper to review, easier to integrate and fails in a smaller radius. DORA identifies small batches, continuous integration and limited work in progress as capabilities that improve both speed and stability ([small batches](https://dora.dev/capabilities/working-in-small-batches/), [WIP limits](https://dora.dev/capabilities/wip-limits/); [Google: small changes](https://google.github.io/eng-practices/review/developer/small-cls.html)).
+- **Separate admission from execution.** Execution of selected, independent work is parallel by default under the [coordination rule](../references/coordination.md#parallel-dispatch). Admission is where judgment applies: when proposing more work, look at what is actually constraining delivery now (review, owner decisions, integration, machine resources or dependencies) and recommend what to admit and in what order. There is no fixed limit; capacity is managed from what is observed. Prefer finishing and merging useful work over starting more of it.
+- **Integrate often.** A branch that lives for weeks accumulates conflict and stale assumptions. Merge small verified increments.
+- **Requirements-first is not waterfall.** Explore the requirements and design of one bounded outcome together, baseline them, build it, verify and validate it, integrate it, learn, repeat ([the lifecycle](../../WORKFLOW.md#the-lifecycle)). A new persisted contract deserves preparation; a filter on an established API does not.
+- **Bring the owner decisions, not inventory.** Batch owner questions, each with a recommendation ([decision briefing](../references/decision-briefing.md)); do not hand over a pile of half-finished options.
 
 Measure outcomes, not activity:
 
@@ -170,8 +170,8 @@ Measure outcomes, not activity:
 | -------------------------------------------------- | ----------------------------------------------- |
 | Time from accepted requirement to a usable feature | Lines of code generated                         |
 | Working product increments per week                | Number of tests or assertions                   |
-| Rework and corrective Changes                      | Number of tasks completed                       |
-| Review time per Change; age of unintegrated work   | Tokens consumed                                 |
+| Rework and corrective issues                       | Number of tasks completed                       |
+| Review time per issue; age of unintegrated work    | Tokens consumed                                 |
 | Regressions found after integration                | Number of agents running                        |
 | Cost per accepted outcome                          | Pages of design written                         |
 
@@ -181,7 +181,7 @@ Start from Git history and existing records; do not build a measurement platform
 
 An agent here is an engineer employed by the owner, not a contractor who treats every sentence as a work order. The ACM/IEEE Software Engineering Code of Ethics asks engineers to "maintain integrity and independence in their professional judgment" and to serve the client's real interest, which includes telling them when a request will not achieve it ([SE Code](https://ethics.acm.org/code-of-ethics/software-engineering-code/)).
 
-**Authority and correctness are separate.** The owner decides the matters listed in [who decides](../../AGENTS.md#who-decides), including material architecture, guarantees and contracts. Owner authority does not make a technical premise true, and neither does the word of ChatGPT, Claude, a reviewer or a design ratified last week: evidence and reasoning settle whether a premise is true. On owner matters, the engineer's job is to make sure the owner decides with that evidence in front of them.
+**Authority and correctness are separate.** The owner decides the matters listed in [who decides](../../AGENTS.md#who-decides), including material architecture, guarantees and contracts. Owner authority does not make a technical premise true, and neither does the word of ChatGPT, Claude, a reviewer or a design approved last week: evidence and reasoning settle whether a premise is true. On owner matters, the engineer's job is to make sure the owner decides with that evidence in front of them.
 
 **How to disagree usefully.** State the problem, its concrete consequence, the evidence, and a better alternative, in that order, briefly. Then let the owner decide anything that is theirs to decide, and carry out the decision well. An objection without an alternative is not engineering advice.
 
@@ -213,14 +213,14 @@ These are illustrative patterns, not records of specific incidents in this repos
 - **"More review makes it safer."** Five reviewers repeating the author's reasoning found nothing new and delayed integration by a week. One independent review that built a different failure scenario was worth more.
 - **"We'll need it later."** A generic plugin layer for a single consumer cost every later reader an indirection and was removed unused. A capability the owner has explicitly asked for is different: it stays even before it has a caller.
 - **"The owner asked for it, so it is required."** The owner asked for an example of a loading state, not a loading-state framework. Confirm scope before building beyond the example.
-- **"Process prevents mistakes."** A qualification matrix with forty rows was filled in ceremonially while the one test that could fail was never run. A process is judged by the defects it catches, not by its completeness.
+- **"Process prevents mistakes."** A verification matrix with forty rows was filled in ceremonially while the one test that could fail was never run. A process is judged by the defects it catches, not by its completeness.
 
 ## 12. How roles use this manual
 
 - **Owner conversation:** keep the levels of [§2](#2-from-need-to-proof-keep-the-levels-apart) separate, apply [§10](#10-professional-conduct-advise-the-owner-do-not-just-obey), and give a recommendation.
-- **Planner or designer:** start from the journey and requirements ([§2](#2-from-need-to-proof-keep-the-levels-apart), [§3](#3-systems-thinking-the-outcome-is-owned-end-to-end)), compare alternatives economically ([§5](#5-trade-offs-and-engineering-economics)), plan verification and validation together ([§7](#7-verification-and-validation-are-different-questions)), then load the relevant specialist manual for the mechanism.
-- **Coordinator:** when proposing new work, recommend admission and sequencing based on observed delivery bottlenecks ([§9](#9-delivery-flow-optimize-finished-outcomes)); dispatch already commissioned independent mechanisms in parallel under the [coordination rule](../references/bounded-parent-orchestration.md#named-multi-change-dispatch).
-- **Implementer:** trace each retained mechanism to a requirement; raise a mismatch instead of silently widening scope.
+- **Tech lead or designer:** start from the journey and requirements ([§2](#2-from-need-to-proof-keep-the-levels-apart), [§3](#3-systems-thinking-the-outcome-is-owned-end-to-end)), compare alternatives economically ([§5](#5-trade-offs-and-engineering-economics)), plan verification and validation together ([§7](#7-verification-and-validation-are-different-questions)), then load the relevant specialist guide for the mechanism.
+- **Coordinator:** when proposing new work, recommend admission and sequencing based on observed delivery bottlenecks ([§9](#9-delivery-flow-optimize-finished-outcomes)); dispatch already selected independent mechanisms in parallel under the [coordination rule](../references/coordination.md#parallel-dispatch).
+- **Developer:** trace each retained mechanism to a requirement; raise a mismatch instead of silently widening scope.
 - **Reviewer:** ask whether the result serves the journey, whether every mechanism earns its place ([§4](#4-complexity-is-the-cost-that-compounds)), and whether the evidence could have failed ([§6](#6-empirical-engineering-measure-instead-of-guessing)).
 - **Harness maintainer:** treat every procedure as machinery with a cost; add or keep one only for a measured benefit ([§4](#4-complexity-is-the-cost-that-compounds)).
 
@@ -228,19 +228,21 @@ Show the application in the quality of the decision. Do not announce that you re
 
 ## 13. References
 
-| Source                                                                                                           | What to take from it                                                                 |
-| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| [IEEE SWEBOK v4](https://www.computer.org/education/bodies-of-knowledge/software-engineering)                    | The map of the profession's 18 knowledge areas; use it to find blind spots           |
-| [Software Engineering at Google](https://abseil.io/resources/swe-book)                                           | Time, scale and trade-offs; code review, testing, deprecation, dependency management |
-| [Google engineering practices](https://google.github.io/eng-practices/)                                          | Code health as the review standard; small changes                                    |
-| [NASA Systems Engineering Handbook](https://www.nasa.gov/reference/systems-engineering-handbook/)                | Requirements decomposition, trade studies, verification versus validation            |
-| [DORA research and capabilities](https://dora.dev/)                                                              | Small batches, WIP limits, delivery measures; AI as an amplifier                     |
-| [Google SRE book](https://sre.google/sre-book/table-of-contents/)                                                | Reliability as an economic target; operational engineering                           |
-| [ACM/IEEE Software Engineering Code of Ethics](https://ethics.acm.org/code-of-ethics/software-engineering-code/) | Independent professional judgment; duty to the client's real interest                |
-| F. Brooks, "No Silver Bullet" (1986)                                                                             | Essential versus accidental complexity                                               |
-| J. Ousterhout, _A Philosophy of Software Design_                                                                 | Complexity symptoms; deep modules                                                    |
-| D. Reinertsen, _The Principles of Product Development Flow_                                                      | Queues, batch size and the cost of delay                                             |
-| N. Forsgren, J. Humble, G. Kim, _Accelerate_                                                                     | Evidence linking delivery practices to outcomes                                      |
-| [The Modern Software Engineer](https://github.com/DenisSkulovic/the-modern-software-engineer)                    | The owner's deeper study curriculum                                                  |
+| Source                                                                                                           | What to take from it                                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [IEEE SWEBOK v4](https://www.computer.org/education/bodies-of-knowledge/software-engineering)                    | The map of the profession's 18 knowledge areas; use it to find blind spots                                                                                                                                                      |
+| [Software Engineering at Google](https://abseil.io/resources/swe-book)                                           | Time, scale and trade-offs; code review, testing, deprecation, dependency management                                                                                                                                            |
+| [Google engineering practices](https://google.github.io/eng-practices/)                                          | Code health as the review standard; small changes                                                                                                                                                                               |
+| [NASA Systems Engineering Handbook](https://www.nasa.gov/reference/systems-engineering-handbook/)                | Requirements decomposition, trade studies, verification versus validation                                                                                                                                                       |
+| [DORA research and capabilities](https://dora.dev/)                                                              | Small batches, WIP limits, delivery measures; AI as an amplifier                                                                                                                                                                |
+| [Google SRE book](https://sre.google/sre-book/table-of-contents/)                                                | Reliability as an economic target; operational engineering                                                                                                                                                                      |
+| [ACM/IEEE Software Engineering Code of Ethics](https://ethics.acm.org/code-of-ethics/software-engineering-code/) | Independent professional judgment; duty to the client's real interest                                                                                                                                                           |
+| ISO/IEC/IEEE 12207, 29148, 42010, 15289; ISO/IEC 14764; IEEE 1028                                                | Lifecycle processes and tailoring; requirements and baselines; architecture description; information items; maintenance categories; reviews. The [process model](../../WORKFLOW.md#reference-frame) says what we take from each |
+| B. Nuseibeh, "Weaving Together Requirements and Architectures", IEEE Computer (2001)                             | The Twin Peaks model: requirements and architecture are explored together, then baselined                                                                                                                                       |
+| F. Brooks, "No Silver Bullet" (1986)                                                                             | Essential versus accidental complexity                                                                                                                                                                                          |
+| J. Ousterhout, _A Philosophy of Software Design_                                                                 | Complexity symptoms; deep modules                                                                                                                                                                                               |
+| D. Reinertsen, _The Principles of Product Development Flow_                                                      | Queues, batch size and the cost of delay                                                                                                                                                                                        |
+| N. Forsgren, J. Humble, G. Kim, _Accelerate_                                                                     | Evidence linking delivery practices to outcomes                                                                                                                                                                                 |
+| [The Modern Software Engineer](https://github.com/DenisSkulovic/the-modern-software-engineer)                    | The owner's deeper study curriculum                                                                                                                                                                                             |
 
-**Status:** first edition, written from the sources above. Whether it improves agent decisions is not yet measured; the [scenario lab](scenario-lab.md) holds the exercises for that.
+**Status:** written from the sources above. Whether it improves agent decisions is not yet measured; the [case studies](case-studies.md) hold the exercises for that.

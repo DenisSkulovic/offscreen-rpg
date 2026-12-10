@@ -1,6 +1,6 @@
 # Agent foundation | Combined packet-readiness review 01
 
-**Standing.** One independent read-only reviewer, in a fresh context separate from the packet author, reviewed on 2026-12-04 per [packet-readiness review](../../../../.agents/references/packet-readiness-review.md).
+**Standing.** One independent read-only reviewer, in a fresh context separate from the packet author, reviewed on 2026-12-04 per [packet-readiness review](../../../../.agents/rules/review-policy.md#plan-review).
 
 - Planning revision: `main` `d278c71ad33b947c5c99e34ea3290f16c861920d`.
 - Integration target: `implementation/agent-foundation` `a9805fd50`.

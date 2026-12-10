@@ -1,15 +1,68 @@
-# Domain design and living benchmarks
+# Domain design and the benchmark corpus
 
-Read before changing shared domain contracts, progression, or benchmark/fixture behavior. [Work authority](work-authority.md) owns commission and permissions; [documentation](documentation.md) owns product/technical authority.
+Read this before changing shared domain contracts, progression, or benchmark and fixture behavior.
 
-Before changing shared domain contracts or progression logic, use [Vision](../../docs/product/foundations/vision.md) and the [benchmark playthroughs](../../docs/product/gameplay/acceptance-scenarios.md) as design constraints. Distinguish a universal invariant, selected ruleset/content, an illustrative fixture and an explicit implementation limit. Trace the proposed boundary through the immediate example and a contrasting existing benchmark, including the small/abstract benchmark when introducing character, world or resource assumptions. Record the short reasoning in the active feature plan. This is source/design reasoning, not a requirement to run tests or implement every example. A fixture must exercise the same application contract as generated play; moving constants to a fixture file is insufficient if shared handlers still interpret scenario names. Do not weaken acceptance or relabel an unfinished integration as future work to declare completion.
+## Design against the benchmarks
 
-Treat the benchmark stories, examples and worked playthroughs as a living design corpus. Preserve them as long-term reference points even when the current POC does not implement their full behavior. Maintain existing traces when contracts change, expand the corpus when a new story or world exposes a materially different assumption, and link discovered gaps to the owning product or technical contract. Do not delete a difficult benchmark merely to simplify implementation, silently rewrite it to match current limitations, or turn every example detail into a universal subsystem. The purpose of the corpus is to keep the engine honest across radically different stories over time.
+Before changing shared domain contracts or progression logic, use the [vision](../../docs/product/foundations/vision.md) and the [benchmark playthroughs](../../docs/product/gameplay/acceptance-scenarios.md) as design constraints.
 
-During the POC, repeatedly drive connected game flows against that corpus; a checklist is a falsifiable expectation, not ceremonial release evidence. Classify each discrepancy before changing anything: implementation defect, missing mechanic, incomplete or incorrect expectation, fixture/harness limitation, or unresolved qualitative judgment. Fix the owning code or specification and update the nearest durable example/checklist when understanding changes. Preserve the original run evidence, and never weaken an expectation merely to make a run pass. Inspect exact provider packets without dispatch before live inference when prompt composition or authority is under investigation, but only after the corresponding application flow produces representative authoritative state.
+- **Classify the assumption** as one of:
+  - a universal invariant;
+  - a selected ruleset or content;
+  - an illustrative fixture;
+  - an explicit implementation limit.
+- **Trace the proposed boundary** through the immediate example and a contrasting existing benchmark. When you introduce assumptions about characters, worlds or resources, include the small or abstract benchmark.
+- **Record the reasoning** briefly in the issue record or design proposal. This is design reasoning, not a requirement to run tests or to implement every example.
+- **Exercise the same contract as generated play.** A fixture must use the same application contract as generated play. Moving constants into a fixture file is not enough if shared handlers still interpret scenario names.
+- **Do not lower the bar to finish.** Never weaken acceptance, or relabel an unfinished integration as future work, in order to declare completion.
 
-The core is world-independent: D&D checks, Storyteller judgment and time. Currency, employment, wages, species and example activities belong to scenario content, never mandatory character/outcome fields. Favor generic story progression over a simulation for each activity or population. Fixtures must exercise ordinary application authority rather than installing hidden scenario-specific behavior.
+## The benchmark corpus
 
-## Shared creative and domain invariants
+The benchmark stories, examples and worked playthroughs form a living design corpus. Keep them as long-term reference points, even where the current implementation does not support their full behavior.
 
-The engine is world-independent and creatively neutral. Selected profile/world determines tone, pace and fiction. Game/application authority owns mechanics, fictional time, rights, persistence, model budget and publication. [Concepts](../../docs/product/foundations/concepts.md) distinguishes Storyteller turn, scene, passage, model round and memory segment; no chapters as a substitute for these concepts. Narration, offers and generated changes are proposals until validated and published against authoritative state. Do not convert fictional prose to mechanical effects without admission. Preserve idempotency, clock advancement, transaction ordering, durable outbox/Temporal execution, document-root commits, budget reservations and ambiguous provider failure boundaries.
+- **Maintaining the corpus.**
+  - Keep the existing traces current when contracts change.
+  - Add to the corpus when a new story or world exposes a materially different assumption.
+  - Link each discovered gap to its owning product or technical requirement.
+- **Changing a benchmark.**
+  - Never delete a difficult benchmark to simplify implementation.
+  - Never rewrite a benchmark to match current limitations.
+  - Never turn every example detail into a universal subsystem.
+
+The corpus exists to keep the engine honest across radically different stories.
+
+Drive connected game flows against the corpus repeatedly. A checklist is a falsifiable expectation, not ceremonial release evidence. Before changing anything, classify each discrepancy as one of:
+
+- an implementation defect;
+- a missing mechanic;
+- an incomplete or incorrect expectation;
+- a fixture or harness limitation;
+- an unresolved qualitative judgment.
+
+Then:
+
+- fix the owning code or specification;
+- update the nearest durable example or checklist when understanding changes;
+- preserve the original run evidence;
+- never weaken an expectation to make a run pass.
+
+When prompt composition or authority is under investigation, inspect the exact provider requests without dispatching them before any live inference. Do this only after the application flow has produced representative authoritative state.
+
+## Shared domain invariants
+
+- **The engine is world-independent and creatively neutral.**
+  - Its core is D&D checks, Storyteller judgment and time.
+  - Scenario content supplies currency, employment, wages, species and example activities. None of these is ever a mandatory character or outcome field.
+  - Favor generic story progression over a simulation per activity or population.
+  - The selected profile and world determine tone, pace and fiction.
+- **Game and application authority** owns mechanics, fictional time, rights, persistence, the model budget and publication. Fixtures use ordinary application authority, never hidden scenario-specific behavior.
+- **Narrative units.** [Concepts](../../docs/product/foundations/concepts.md) distinguishes the Storyteller turn, scene, passage, model round and memory segment. Do not use chapters as a substitute for these.
+- **Generated content is a proposal.** Narration, offers and generated changes stay proposals until validated and published against authoritative state. Never convert fictional prose into mechanical effects without admission.
+- **Preserve these guarantees:**
+  - idempotency;
+  - clock advancement;
+  - transaction ordering;
+  - durable outbox and Temporal execution;
+  - document-root commits;
+  - budget reservations;
+  - ambiguous provider failure boundaries.

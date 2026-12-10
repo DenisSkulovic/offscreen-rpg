@@ -1,6 +1,6 @@
-# Frontend state and asynchronous correctness: field manual
+# Frontend state and asynchronous correctness: field guide
 
-**Audience:** React/Next.js architects, implementers, independent reviewers, test strategists and UX-state designers. **Trigger:** changing identity-scoped UI state, fetches, subscriptions, forms, mutations, loading/recovery or client/server boundaries. **Not:** routine static styling. This is engineering knowledge, **not** new game product requirements.
+**Audience:** React/Next.js architects, developers, independent reviewers, test strategists and UX-state designers. **Trigger:** changing identity-scoped UI state, fetches, subscriptions, forms, mutations, loading/recovery or client/server boundaries. **Not:** routine static styling. This is engineering knowledge, **not** new game product requirements.
 
 **Navigate:** [ownership](#1-state-inventory-before-library-choice) · [Effects](#2-effects-are-lifetimes-not-generic-event-handlers) · [two race defects](#3-races-can-break-update-authority-and-display-consistency) · [cache](#4-server-state-is-a-cache-with-identity) · [optimistic updates](#5-mutations-and-optimism-are-temporary-claims) · [SSR and security](#6-rendering-and-identity-boundaries) · [testing](#7-adversarial-proof-matrix).
 
@@ -170,13 +170,13 @@ Project sources: [Web workspace map](../../apps/web/README.md), [player experien
 | Accepted but not settled             | Enqueue acknowledged, worker still pending          | UI announces earned reward/final completion            | UI state + server transition test |
 | Long prose and focus                 | Open error/blocked state on narrow viewport         | Invisible recovery, lost keyboard focus                | Browser/human acceptance          |
 
-**Role proof obligations:**
+**What each role contributes:**
 
 - Product/UX designer: precisely distinguish accepted, pending, blocked, failed, uncertain and settled in player-visible language.
 - React architect: provide state authority/identity/lifetime inventory and at least one credible concurrency timeline.
-- Implementer: preserve approved semantics, do not invent a second version policy, run narrowly relevant checks.
+- Developer: preserve approved semantics, do not invent a second version policy, run narrowly relevant checks.
 - Frontend reviewer: find an _independent_ stale/identity/rollback counterexample, not “hooks look good.”
 - Test strategist: select 2–4 scenarios that would fail under a plausible wrong implementation.
 - Visual reviewer: actual browser evidence; do not certify usability from source.
 
-**This manual should not be loaded for every JSX file.** The relevant skill loads it when a consequential state/lifecycle decision or review warrants it. Its deep links are optional, not the next mandatory reading step.
+**This guide should not be loaded for every JSX file.** The relevant skill loads it when a consequential state/lifecycle decision or review warrants it. Its deep links are optional, not the next mandatory reading step.
