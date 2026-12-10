@@ -7,6 +7,9 @@ The December 2026 repository reset retired the previous application architecture
 - [Context](context.md): what surrounds Storyhand and what crosses each boundary.
 - [Building blocks](building-blocks.md): the applications, services and packages, and what each owns.
 - [Deployment](deployment.md): what runs where.
+- [Information](information.md): where each kind of data lives and who is its authority.
+- Runtime flows: [starting a story](runtime/starting-a-story.md), [continuing a story](runtime/continuing-a-story.md).
+- Cross-cutting concepts: [identity and authorization](concepts/identity-and-authorization.md), [transactions and idempotency](concepts/transactions-and-idempotency.md), [durable execution](concepts/durable-execution.md), [cost control](concepts/cost-control.md), [telemetry](concepts/telemetry.md).
 
 ## What exists
 
