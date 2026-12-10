@@ -1,6 +1,6 @@
 # Stories requirements
 
-The requirement set of `@offscreen/stories`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). It states what must hold, not how the current code does it. Product intent stays with its product owners ([entry and onboarding](../../../docs/product/experience/entry-and-onboarding.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md), [navigation and stories](../../../docs/product/experience/navigation-and-stories.md)); shared authorization and privacy policy stays in [selected resource authorization](../../../docs/system/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1). Realization, mechanisms and known gaps are in the [package README](README.md).
+The requirement set of `@offscreen/stories`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). It states what must hold, not how the current code does it. Product intent stays with its product owners ([first contact](../../../docs/product/experience/first-contact.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md), [stories home](../../../docs/product/experience/stories-home.md)); shared authorization and privacy policy stays in [selected resource authorization](../../../docs/system/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1). Realization, mechanisms and known gaps are in the [package README](README.md).
 
 `(not built)` marks selected intent without an implementation. **Needs clarification** marks an unresolved matter; the behavior it describes stays until its owner settles it. **Policy** marks a selected value or technical choice that stays until it is changed with evidence through its owner.
 
@@ -27,7 +27,7 @@ Stories owns a story's persistent identity, who may administer, read or play it,
 - Each reference has a server-chosen, path-safe alias, unique within its revision and unchanged for as long as the reference is carried.
 - The invention ceiling and the locks are fixed at creation and hold for every later revision. A save that supplies a ceiling is refused, not ignored.
 - The origin is recorded once, with the story's first configuration. A save never changes or reapplies it.
-- A creative change governs only work admitted after it, and an admission keeps the revision it captured ([changes during play](../../../docs/product/storyteller/profiles-and-settings.md#changes-during-play)). Configuration editing is an intended capability with no player route (not built).
+- A creative change governs only work admitted after it, and an admission keeps the revision it captured ([adjusting a story](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story)). Configuration editing is an intended capability with no player route (not built).
 
 **Creative settings.**
 
@@ -99,7 +99,7 @@ All are **limits**: a request beyond one is refused, never truncated.
 
 | Bound                           | Value                                                                                               | Standing                                                                                                          |
 | ------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Direction                       | 24,000 UTF-16 code units, NUL allowed                                                               | Product requirement ([launch](../../../docs/product/experience/entry-and-onboarding.md#launch-and-first-arrival)) |
+| Direction                       | 24,000 UTF-16 code units, NUL allowed                                                               | Product requirement ([configuration](../../../docs/product/story/configuration.md#bounds)) |
 | Title                           | 1–200 code points, no NUL                                                                           | Policy                                                                                                            |
 | Client key                      | 1–128 characters, no NUL                                                                            | Policy                                                                                                            |
 | References per revision         | 4                                                                                                   | Policy                                                                                                            |
@@ -118,7 +118,7 @@ No objective is selected, and none is invented for discovery capacity.
   - **Home and recency.** One dominant Continue action for the most recently played eligible story, with bounded recent cards (HOM-01, HOM-02). Recency is per user, not the story's last update. It is set by an explicit authorized enter-play or accepted choice, never by a read, and another member's progress never changes it.
   - **Finding and inspecting stories.** Search, sort and filter of accessible stories, and a details view that does not enter play (STR-02, STR-03).
   - **Editing.** Title, synopsis, cover image and tags (STR-04). A cover image needs an approved asset owner; no paid image generation is implied.
-  - **Sharing and co-op.** Public reading or private sharing that never implies play; invitations and adding members, with revocation generations; seeing whose decision is required; catching up after an absence with no actions taken without consent (COP-01 to COP-05). Who pays for generated content in a shared story (COP-06) is an open business rule in [commercial and trust](../../../docs/product/admin/commercial-and-trust.md).
+  - **Sharing and co-op.** Public reading or private sharing that never implies play; invitations and adding members, with revocation generations; seeing whose decision is required; catching up after an absence with no actions taken without consent (COP-01 to COP-05). Who pays for generated content in a shared story (COP-06) is an open business rule in [operator accounts and spending](../../../docs/product/admin/accounts-and-spending.md).
   - **Forks** of a historical checkpoint (PLY-07).
   - **Rulesets.** Stories governed by a supported RPG ruleset, with the governing rules visible and consequences narrated (MOD-02 to MOD-04), depend on a future Mechanics owner.
 - **Archive, finish and deletion.** These are intended capabilities ("STR-05, Later"), not yet designed. `archived` and `finished` are reserved values that nothing reaches. Discovery does not distinguish them.

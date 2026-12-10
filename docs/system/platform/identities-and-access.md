@@ -2,7 +2,7 @@
 
 **Owns:** who a request is, and the identity-side access boundaries. Resource authorization is not here: under the [selected AUTHZ-D01 E1 contract](security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1) the owning domain enforces resource, action, purpose and business state, not the session or a central authorization package.
 
-**Does not own:** the browser client architecture, Query, forms or SSE delivery; return and journal behavior ([product return](../../product/experience/return-and-journal.md)); scene media honesty ([product presentation](../../product/experience/presentation.md)); the cross-route HTTP rules ([HTTP contract](http-api-and-client-contracts.md)).
+**Does not own:** the browser client architecture, Query, forms or SSE delivery; return and journal behavior ([product return](../../product/experience/journal-and-return.md)); scene media honesty ([product presentation](../../product/experience/reading-and-choosing.md)); the cross-route HTTP rules ([HTTP contract](http-api-and-client-contracts.md)).
 
 ## Who owns the boundary
 
@@ -11,7 +11,7 @@
 | Sessions and sign-in | This page, [authentication and sessions](#authentication-and-sessions) |
 | Invitations and membership | This page, selected and not implemented ([below](#selected-not-implemented-invitations-and-shared-membership)) |
 | Entitlement, funding allowance, task recipe, usage window | [Distinct authorities](spending-and-entitlements.md#distinct-authorities) |
-| Creative setting | [Settings with distinct meanings](../../product/storyteller/profiles-and-settings.md#settings-with-distinct-meanings) |
+| Creative setting | [Profiles and settings](../../product/storyteller/profiles-and-settings.md) |
 | Selected topology | [Runtime shape](topology.md#runtime-shape) |
 
 ## Authentication and sessions
@@ -49,7 +49,7 @@ An expired session during a choice sends the user through sign-in and back to th
 
 The HOR demolition removed the source of two implemented capabilities. Their product intent stays; their next contracts belong to the named owners and are not selected here.
 - **Staff step-up:** staff console entry is a separate, recent-authentication step-up on the player's session, never a staff credential by itself, with denial audited before any staff principal is selected (previous contract: [`2a13b78ba`](https://github.com/DenisSkulovic/offscreen-rpg/blob/2a13b78ba36a2c2b4fecd8199fced50f109b0595/docs/technical/platform/identities-and-access.md#staff-step-up-implemented)). Owner: [Administration](../../../work/backlog/administration/PROPOSAL.md).
-- **Terminal pairing:** the terminal is a second presentation over the same authority ([play and decisions](../../product/experience/play-and-decisions.md#terminal-access-is-a-second-presentation-not-a-second-authority)). Its credential is a distinct, browser-approved, revocable, single-scope bearer from a short one-time pairing, stored only as hashes, never accepted as a staff credential or in a query string (previous contract: [`2a13b78ba`](https://github.com/DenisSkulovic/offscreen-rpg/blob/2a13b78ba36a2c2b4fecd8199fced50f109b0595/docs/technical/platform/identities-and-access.md#terminal-pairing-authorization-boundary)). Owner: the future terminal client design; the [FSX](../../../work/archive/2026-12/other/2026-12-10--first-playable/first-story-experience/E2-CANDIDATE.md) web routes neither accept nor exclude it.
+- **Terminal pairing:** the terminal is a second presentation over the same authority ([reading and choosing](../../product/experience/reading-and-choosing.md)). Its credential is a distinct, browser-approved, revocable, single-scope bearer from a short one-time pairing, stored only as hashes, never accepted as a staff credential or in a query string (previous contract: [`2a13b78ba`](https://github.com/DenisSkulovic/offscreen-rpg/blob/2a13b78ba36a2c2b4fecd8199fced50f109b0595/docs/technical/platform/identities-and-access.md#terminal-pairing-authorization-boundary)). Owner: the future terminal client design; the [FSX](../../../work/archive/2026-12/other/2026-12-10--first-playable/first-story-experience/E2-CANDIDATE.md) web routes neither accept nor exclude it.
 
 ### Rate limits and funding
 

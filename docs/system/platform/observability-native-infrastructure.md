@@ -66,7 +66,7 @@ Delivery of every signal: bounded in-memory queues and timeouts, loss possible o
 - A telemetry ledger or durable telemetry queue, lossless traces or exact totals.
 - Hostile same-host or tenant isolation, encrypted HTTP inside the local group, production capacity, hosted deployment.
 - Phoenix replacing Grafana or the Workbench: authorized Workbench evidence and its capabilities remain ([trust boundaries](security-and-trust-boundaries.md#what-this-page-does-not-grant)).
-- Staff investigation in Admin: a [proposed product workspace](../../product/admin/ai-engineering-and-investigation.md), not selected here.
+- Staff investigation in Admin: a [proposed product workspace](../../product/admin/investigation.md), not selected here.
 - Workstation evidence: [workstation observability](workstation-observability.md).
 
 ## Accepted architecture

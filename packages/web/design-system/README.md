@@ -26,7 +26,7 @@ pnpm --filter @offscreen/design-system test
 
 ## Visual language
 
-Storyhand is one stable reading and choosing surface whose atmosphere may change with the story. Whatever the world (a harbor, a cave, a ship, a galaxy), a participant recognizes the same reading roles, controls, statuses and navigation. What the product must do for readers is in the [reading and choosing experience](../../../work/open/product-specification/product/experience/reading-and-choosing.md) and the [accessibility policy](../../../work/open/product-specification/product/policies/accessibility.md); this section is how the interface looks while doing it. The final art direction is not selected.
+Storyhand is one stable reading and choosing surface whose atmosphere may change with the story. Whatever the world (a harbor, a cave, a ship, a galaxy), a participant recognizes the same reading roles, controls, statuses and navigation. What the product must do for readers is in the [reading and choosing experience](../../../docs/product/experience/reading-and-choosing.md) and the [accessibility policy](../../../docs/product/policies/accessibility.md); this section is how the interface looks while doing it. The final art direction is not selected.
 
 - **One foundation.** Typography, spacing, focus, disabled and pending controls, panels, menus, notifications and motion share one deliberate identity across every surface. A one-off that contradicts the rest is a design failure.
 - **Layers, from most to least authority:**

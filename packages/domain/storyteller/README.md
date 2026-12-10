@@ -2,7 +2,7 @@
 
 Storyteller profiles: reusable creative instructions a story is written with, and the writing skills they pin. The package owns their tables, rules and transactions.
 
-[Requirements](#requirements) below are this package's requirement set. Player-facing behavior is owned by [reusable profiles](../../../docs/product/storyteller/profiles-and-settings.md#reusable-profiles). Cross-package authorization (named roles, live public read, frozen story selection) is owned by [selected resource authorization](../../../docs/system/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1). Design history: [STO-D01](../../../work/archive/2026-12/other/2026-12-10--domain-capabilities/storyteller/PROPOSAL.md). The source is built and source-tested; that is not operational qualification or activation.
+[Requirements](#requirements) below are this package's requirement set. Player-facing behavior is owned by [reusable profiles](../../../docs/product/storyteller/profiles-and-settings.md). Cross-package authorization (named roles, live public read, frozen story selection) is owned by [selected resource authorization](../../../docs/system/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1). Design history: [STO-D01](../../../work/archive/2026-12/other/2026-12-10--domain-capabilities/storyteller/PROPOSAL.md). The source is built and source-tested; that is not operational qualification or activation.
 
 ## Requirements
 
@@ -71,7 +71,7 @@ Exported from `@offscreen/storyteller/schemas`. Profile revisions persist it, an
 - **Closed.** Every object is strict: an unknown field is refused. Strings are well-formed Unicode without NUL.
 - **Absence means no direction.** An absent field gives no direction, and nothing is inferred from profile Markdown. In persisted profile creative defaults, an empty object and `null` are the same and stored as `null`.
 - **Not in V1.** Surprise frequency, risk permissions and pace keep their product meaning and are reserved for a later schema version.
-- **Stories owns the rest.** Campaign permissions, effective resolution and configuration capture belong to Stories. Meaning and precedence are owned by [creative settings](../../../docs/product/storyteller/profiles-and-settings.md#settings-with-distinct-meanings): application invariants, campaign permissions, mechanical facts and explicit overrides all outrank profile defaults.
+- **Stories owns the rest.** Campaign permissions, effective resolution and configuration capture belong to Stories. Meaning and precedence are owned by [creative settings](../../../docs/product/storyteller/profiles-and-settings.md): application invariants, campaign permissions, mechanical facts and explicit overrides all outrank profile defaults.
 
 ### Invariants
 
@@ -121,7 +121,7 @@ Selected policy values. Changing one is a policy change through this package, wi
 - Actor and member-target identity are verified by the calling boundary ([AuthN](../../platform/authn/README.md)); this package trusts the account ids it is given.
 - No source link, synchronization or update propagation between a copy and its original, and no per-story profile copies.
 - No realtime co-editing, ratings, marketplace or notifications.
-- Lawful erasure, account closure, abuse takedown, security withdrawal and retention are unresolved platform obligations with no selected owner ([product note](../../../docs/product/storyteller/profiles-and-settings.md#reusable-profiles)). They are neither prohibited nor authorized here; nothing deletes profile content today.
+- Lawful erasure, account closure, abuse takedown, security withdrawal and retention are unresolved platform obligations with no selected owner ([profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md)). They are neither prohibited nor authorized here; nothing deletes profile content today.
 
 ## How it is built
 

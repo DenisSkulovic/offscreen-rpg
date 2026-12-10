@@ -2,7 +2,7 @@
 
 The requirement set of `@offscreen/admin`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). It states what must hold, not how the current code does it. The source map, verification and known gaps live in the [package README](README.md).
 
-Accepted scope: ADM-D01 E1/A, owner-ratified and accepted for local development on 2026-12-08 ([design](../../../work/backlog/administration/E1-DRAFT.md) §§4–7, [archived Change](../../../work/archive/2026-12/other/2026-12-08--adm-d01-a-local-control/ISSUE.md)). Product intent is on the [Admin product page](../../../docs/product/admin/README.md); browser obligations are in [Admin Web](../../web/admin/REQUIREMENTS.md).
+Accepted scope: ADM-D01 E1/A, owner-ratified and accepted for local development on 2026-12-08 ([design](../../../work/backlog/administration/E1-DRAFT.md) §§4–7, [archived Change](../../../work/archive/2026-12/other/2026-12-08--adm-d01-a-local-control/ISSUE.md)). Product intent is in [operator accounts and spending](../../../docs/product/admin/accounts-and-spending.md); browser obligations are in [Admin Web](../../web/admin/REQUIREMENTS.md).
 
 ## Purpose
 
@@ -67,7 +67,7 @@ Financial bounds of the rules themselves (rule count per policy, revision overfl
 ## Not required
 
 - A general-purpose lane management interface: creating, configuring, resuming or choosing lanes is not an Admin capability.
-- Production staff access, staff identity, step-up authentication, live grant revocation, grant issuance UI, audit retention, audit viewing or export. These remain future intent ([staff step-up](../../../docs/system/platform/identities-and-access.md#intended-capabilities-without-current-source), [authority and governance](../../../docs/product/admin/authority-and-governance.md)); the accepted local grants are not a production model.
+- Production staff access, staff identity, step-up authentication, live grant revocation, grant issuance UI, audit retention, audit viewing or export. These remain future intent ([staff step-up](../../../docs/system/platform/identities-and-access.md#intended-capabilities-without-current-source), [operator authority](../../../docs/product/admin/authority.md)); the accepted local grants are not a production model.
 - Grant changes without restart: grants are fixed when the process starts.
 - Arbitrary SQL, general IAM, impersonation, refunds, payments, policy editing beyond the sponsored lifetime cap, story or membership reads or changes, raw prompts, provider activation, payer enablement, lane resumption and automatic gameplay. B1 (story membership read) and B2/C (attempt and publication investigation) remain planned intent under the [Administration design](../../../work/backlog/administration/PROPOSAL.md), not commissioned.
 - Lane policy, accounting and every financial rule and liability: [Usage](../../commerce/usage/REQUIREMENTS.md#invariants).

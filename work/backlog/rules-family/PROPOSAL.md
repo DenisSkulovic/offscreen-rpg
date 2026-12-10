@@ -4,7 +4,7 @@
 
 ## Product intent
 
-A story may enable a rules family. The product specification states what must hold when it does ([mechanics](../../open/product-specification/product/story/mechanics.md)). The exact rules of a family, such as the D&D-style subset (natural 1 and 20, advantage and disadvantage, how they stack), and the executable shape of its library are the requirements of the component that implements that family.
+A story may enable a rules family. The product specification states what must hold when it does ([mechanics](../../../docs/product/story/mechanics.md)). The exact rules of a family, such as the D&D-style subset (natural 1 and 20, advantage and disadvantage, how they stack), and the executable shape of its library are the requirements of the component that implements that family.
 
 ## Why it is deferred
 

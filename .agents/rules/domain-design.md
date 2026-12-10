@@ -4,7 +4,7 @@ Read this before changing shared domain contracts, progression, or benchmark and
 
 ## Design against the benchmarks
 
-Before changing shared domain contracts or progression logic, use the [vision](../../docs/product/foundations/vision.md) and the [benchmark playthroughs](../../docs/product/gameplay/acceptance-scenarios.md) as design constraints.
+Before changing shared domain contracts or progression logic, use the [vision](../../docs/product/foundations/vision.md) and the [acceptance scenarios](../../docs/product/README.md) as design constraints.
 
 - **Classify the assumption** as one of:
   - a universal invariant;
@@ -56,7 +56,7 @@ When prompt composition or authority is under investigation, inspect the exact p
   - Favor generic story progression over a simulation per activity or population.
   - The selected profile and world determine tone, pace and fiction.
 - **Game and application authority** owns mechanics, fictional time, rights, persistence, the model budget and publication. Fixtures use ordinary application authority, never hidden scenario-specific behavior.
-- **Narrative units.** [Concepts](../../docs/product/foundations/concepts.md) distinguishes the Storyteller turn, scene, passage, model round and memory segment. Do not use chapters as a substitute for these.
+- **Narrative units.** [Glossary](../../docs/product/foundations/glossary.md) distinguishes the Storyteller turn, scene, passage, model round and memory segment. Do not use chapters as a substitute for these.
 - **Generated content is a proposal.** Narration, offers and generated changes stay proposals until validated and published against authoritative state. Never convert fictional prose into mechanical effects without admission.
 - **Preserve these guarantees:**
   - idempotency;

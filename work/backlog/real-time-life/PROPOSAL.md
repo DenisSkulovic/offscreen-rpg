@@ -16,7 +16,7 @@ An explicit owner decision to explore a living-world mode. It would be a require
 
 ## Recorded legacy text
 
-The sections below are the legacy product specification text the [harvest ledger](../../open/product-specification/HARVEST.md) sends here, copied whole. They use the legacy vocabulary (player, game, campaign) and describe a product shape the specification no longer has. Links to legacy pages are reduced to their text. Where only part of a section belongs here, the whole section is copied and its ledger row names the part.
+The sections below are the legacy product specification text the harvest ledger of the product specification restructure (closed 2026-12-10, kept in Git) sends here, copied whole. They use the legacy vocabulary (player, game, campaign) and describe a product shape the specification no longer has. Links to legacy pages are reduced to their text. Where only part of a section belongs here, the whole section is copied and its ledger row names the part.
 
 ### `experience/navigation-and-stories.md`: Surfaces and primary jobs
 

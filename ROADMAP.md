@@ -2,23 +2,25 @@
 
 **Owner strategy, not a work selector.** [QUEUE](work/QUEUE.md) holds the selection, and the [open work](work/README.md) records hold each item's plan, dependencies and evidence. [STATUS](STATUS.md) distinguishes demonstrated maturity from this direction.
 
-## Current direction | first playable campaign
+## Current direction | first increment of Storyhand
 
-Build a continuing fictional life, not another disconnected infrastructure demo. A single authenticated player can enter a narrative-only campaign, choose an offered decision, read the next committed scene and reopen the same history after reload. The target uses the renewed distributed application and supported local kind platform. The accepted programme is the [Undertaking](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/undertakings/open/first-playable-campaign/UNDERTAKING.md); its scope and proof gates govern, not a second schedule here.
+Storyhand is story co-creation with a writer, the Storyteller ([product specification](docs/product/README.md)). The first increment proves one continuing story for one participant, not another disconnected infrastructure demo. The earlier First Playable Campaign programme is retired ([STATUS](STATUS.md)); this section is the scope that replaces it, and [QUEUE](work/QUEUE.md) selects the work.
 
-| Converging capability        | What must become real                                                                                                        |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Local platform and execution | Adopt bounded native infrastructure, Temporal and Agent Core; resolve Worker recovery/custody and qualify the real consumers |
-| Browser and API              | Compose renewed hosts with authenticated, durable product operations; synthetic private endpoints are not gameplay           |
-| Knowledge and preparation    | Versioned documents, authorized pinned Library views and mission-private work; publication selects authoritative roots       |
-| Intelligence                 | Bounded Storyteller mission and guarded model inference, usage and uncertainty custody                                       |
-| Campaign authority           | Admit decisions, validate proposals and commit coherent scenes; recover the same committed history on reload                 |
+**In the first increment** (narrative only, one participant per story):
 
-The programme proceeds through a provider-free integrated path, an explicitly authorized guarded real scene, and a continuing campaign with at least five model-authored scenes (aim ten), subject to its actual proof criteria. These are targets, not completed stages. Read the [programme overview](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/work/undertakings/open/first-playable-campaign/OVERVIEW.md) for the latest recorded estimates and evidence; do not infer progress from the number of Designs or packets.
+- A story begins from a prepared experience with **Play**, or from one Story Prompt of up to 24,000 characters, kept without truncation.
+- The participant reads the current passage, continues it by choosing one of the offered options, and reopens the same history after a reload or on return.
+- The Storyteller works from the story's Library, and its admitted changes to the Library are kept with the passages they produced. Only the story's owner reaches it.
+- A failed step can be retried explicitly, and a blocked opening restarted without regenerating what was already prepared; a retry never produces a second continuation or a second charge.
+- The first journal is modest: history in pages, newest first, with **Load older** until direct seeking exists, no generated synopsis, and an explicit way back to the current passage.
+- The Storyteller works with one profile per story. The opening and each continuation are separate steps, and each passage offers between two and five distinct options (a count for this increment, not a product rule). There is no free text, no automatic ending, and nothing is generated while the participant is away.
+- One story Library plus up to four mounted reference Libraries form the Storyteller's exact sources. Automatic source upgrades, public editing, branching and semantic retrieval are not part of this increment.
 
-## Scope and non-goals
+**What it should demonstrate.** A visitor reaches a first passage quickly, makes a meaningful choice and returns to a coherent continuation; a fact remembered from long ago changes a later passage ([long callback](docs/product/scenarios/long-callback.md)). The aim is a hosted link from a CV or portfolio that shows sound abstraction, persistent state, background execution, model orchestration, context management and cost control through the story itself. Reading the repository is optional. No provider spend follows from this page.
 
-The first playable slice does not require full mechanics, an economy, universal inventory, a clock, autonomy, player-facing forks, multiplayer, visual overhaul, hosted release or commercial billing. The long-term selected product remains world-neutral, with optional rules and exact time when enabled. Historical state and knowledge identity, refusal of later contamination and authoritative publication remain essential. See [vision](docs/product/foundations/vision.md), [gameplay rules](docs/product/gameplay/rules.md) and [journal and return](docs/product/experience/return-and-journal.md). No gameplay Economy service or mandatory inventory follows from platform billing. The previous Cognee rejection concerns repository-agent retrieval, not a game-memory evaluation; any optional index remains derived, not canon.
+**Not in the first increment:** a story clock, dice, combat, inventory, an economy, autonomous activities, scheduled events, forks, several participants, steering in a participant's own words, a visual overhaul, hosted release and payments.
+
+**Later, unscheduled.** Co-op stories with a small group are the next ambition: not cancelled, not built and not required by the first increment. Clock-based story life, large shared worlds, the operator back office and rules families are [backlog proposals](work/backlog/README.md).
 
 ## Selected and still binding
 
@@ -26,8 +28,8 @@ The first playable slice does not require full mechanics, an economy, universal 
 - Retain sound, evidenced mechanisms; evolve or replace exploratory implementations only through the selected contracts and actual source review. The modular-monolith choice in [D-0001](docs/decisions/0001-modular-engine.md) has a revisit rule; the standing authority restriction survives changes of process/package shape. [D-0002](docs/decisions/0002-react-next-client.md) records the client choice; its current [client owner](.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages) owns subsequent selected boundaries.
 - Separate commands, events and Workflow execution from authoritative committed facts. Keep privacy, authorization, concurrency, idempotency, durable recovery, migration and financial integrity throughout. Do not use a green Pod count as evidence of a playable campaign.
 - Maintain documentation as part of material Changes. E1–E5 wiki renewal is accepted and closed; [E5](https://github.com/DenisSkulovic/offscreen-rpg/blob/cfa863550be962b04e1a169fdfb408936dc654e9/work/designs/archive/whole-wiki-integration/README.md) is archived and was never a First Playable dependency. Neither documentation nor a roadmap authorizes a live operation.
-- The owner aims to understand the responsibilities, failure modes, alternatives and proof of every system introduced. Use scoped experiments and real evidence proportionate to risk; expand infrastructure only for a demonstrated or selected need. Coding-agent spend and in-game provider spend are separate permissions.
-- Chamber remains a developer fixture/rehearsal environment, not a player feature. Public hosting, real customer data, production Support/raw prompt grants and live inference require their own authority.
+- The owner aims to understand the responsibilities, failure modes, alternatives and proof of every system introduced. Use scoped experiments and real evidence proportionate to risk; expand infrastructure only for a demonstrated or selected need. Coding-agent spend and Storyteller provider spend are separate permissions.
+- Chamber remains a developer fixture/rehearsal environment, not a participant feature. Public hosting, real customer data, production Support/raw prompt grants and live inference require their own authority.
 
 ## Current owner priority | 2026-11-19: distributed architecture laboratory
 

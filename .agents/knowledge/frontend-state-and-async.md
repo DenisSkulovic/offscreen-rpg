@@ -154,7 +154,7 @@ Options: avoid shared optimistic state and show pending locally; serialize confl
 
 **Accessibility and actual UX:** Keyboard focus, busy states, disabled actions, live updates, long text, mobile sizes and errors need actual rendered review. A good TypeScript build does not show whether the user can understand the pending/uncertain state.
 
-Project sources: [Web workspace map](../../apps/web/README.md), [player experience](../../docs/product/experience/README.md), [technical client/identity](../../docs/system/platform/identities-and-access.md).
+Project sources: [Web workspace map](../../apps/web/README.md), [product specification](../../docs/product/README.md), [technical client/identity](../../docs/system/platform/identities-and-access.md).
 
 ## 7. Adversarial proof matrix
 
