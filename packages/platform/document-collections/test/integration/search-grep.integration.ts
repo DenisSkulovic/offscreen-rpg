@@ -1,14 +1,13 @@
-// WVW-02 native gate RET-Q1: the edition provider's grep against Mastra's real local grep.
+// WVW-02 native gate RET-Q1: the direct grep route (`grepEdition`, bounded worker matcher, one
+// deadline) against Mastra's real local grep.
 // Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
-import {
-  FileNotFoundError,
-  UnsupportedGrepPatternError,
-} from '@mastra/core/workspace';
-import type { Db } from '@offscreen/db';
-import { GrepIncompleteError, extractLines } from '../../src/index.js';
+import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
+import type { Db, Tx } from '@offscreen/db';
+import type { EditionRef, GrepEditionOptions } from '../../src/index.js';
+import { extractLines } from '../../src/search/lines.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 import {
   assertSameView,
@@ -19,9 +18,8 @@ import {
   create,
   mastraWorkspace,
   newCollection,
+  grepView,
   prng,
-  providerFs,
-  providerView,
   refOf,
   refusingAuthorize,
   runGrep,
@@ -47,6 +45,18 @@ before(async () => {
 after(async () => {
   await fx?.cleanup();
 });
+
+/** Path and matches only, for comparison with a body-level expectation. */
+const withoutIdentity = (
+  results: readonly { path: string; matches: unknown[] }[],
+) => results.map(({ path, matches }) => ({ path, matches }));
+
+/** The direct route's matching documents, keyed by logical path. */
+const grepResults = async (
+  ref: EditionRef,
+  options: Omit<GrepEditionOptions, 'deadlineAt' | 'matcher'>,
+  authorize?: (tx: Tx) => Promise<void>,
+) => (await runGrep(db, ref, options, authorize)).results;
 
 // A corpus of awkward text: BOM, CRLF, astral characters, empty, blank lines, many matches,
 // anchors on later lines, case folding of non-ASCII letters.
@@ -105,7 +115,7 @@ const PATTERNS = [
 test('RET-Q1 identical line, UTF-16 column, text, context and per-file maximum to Mastra local grep', async () => {
   const mastra = await mastraWorkspace(CORPUS);
   try {
-    const fs = providerFs(db, refOf(collectionId, edition));
+    const grepRef = refOf(collectionId, edition);
     let cases = 0;
     for (const pattern of PATTERNS) {
       for (const caseSensitive of [true, false]) {
@@ -118,16 +128,15 @@ test('RET-Q1 identical line, UTF-16 column, text, context and per-file maximum t
               contextLines,
               maxCount,
             });
-            const results = await fs.grep!({
+            const results = await grepResults(grepRef, {
               pattern,
-              path: '.',
+              path: '',
               caseSensitive,
-              includeHidden: false,
               contextLines,
               ...(maxCount === undefined ? {} : { maxCountPerFile: maxCount }),
               maxTotalMatches: 1000,
             });
-            assertSameView(providerView(results), expected.view, label);
+            assertSameView(grepView(results), expected.view, label);
             cases += 1;
           }
         }
@@ -140,14 +149,13 @@ test('RET-Q1 identical line, UTF-16 column, text, context and per-file maximum t
 });
 
 test('RET-Q1 ^ and $ match on lines other than the first, with BOM and CRLF kept in the line', async () => {
-  const fs = providerFs(db, refOf(collectionId, edition));
+  const grepRef = refOf(collectionId, edition);
   const at = async (pattern: string) =>
     (
-      await fs.grep!({
+      await grepResults(grepRef, {
         pattern,
-        path: '/b/later.md',
+        path: 'b/later.md',
         caseSensitive: true,
-        includeHidden: false,
       })
     )[0]?.matches.map((m) => [m.line, m.column]);
   assert.deepEqual(await at('^foo$'), [[4, 0]]);
@@ -159,30 +167,27 @@ test('RET-Q1 ^ and $ match on lines other than the first, with BOM and CRLF kept
   // `$` does not match before the kept \r; the BOM shifts the column of line 1.
   assert.equal(
     (
-      await fs.grep!({
+      await grepResults(grepRef, {
         pattern: 'foo$',
-        path: '/a/one.md',
+        path: 'a/one.md',
         caseSensitive: true,
-        includeHidden: false,
       })
     )[0]?.matches.some((m) => m.line === 1),
     false,
   );
   const first = (
-    await fs.grep!({
+    await grepResults(grepRef, {
       pattern: 'foo',
-      path: '/a/one.md',
+      path: 'a/one.md',
       caseSensitive: true,
-      includeHidden: false,
     })
   )[0]?.matches[0];
   assert.deepEqual([first?.line, first?.column], [1, 1]);
   assert.equal(first?.text.endsWith('\r'), true);
-  const ends = await fs.grep!({
+  const ends = await grepResults(grepRef, {
     pattern: 'foo$',
-    path: '/a/one.md',
+    path: 'a/one.md',
     caseSensitive: true,
-    includeHidden: false,
   });
   assert.deepEqual(
     ends[0]?.matches.map((m) => [m.line, m.column]),
@@ -194,14 +199,14 @@ test('RET-Q1 ^ and $ match on lines other than the first, with BOM and CRLF kept
 });
 
 test('RET-Q1 astral and non-ASCII case-insensitive patterns are never narrowed away', async () => {
-  const fs = providerFs(db, refOf(collectionId, edition));
+  const grepRef = refOf(collectionId, edition);
   const grep = (pattern: string, caseSensitive = true) =>
-    fs.grep!({ pattern, path: '/c', caseSensitive, includeHidden: false });
+    grepResults(grepRef, { pattern, path: 'c', caseSensitive });
   // `.` counts UTF-16 units without the u flag: a lone emoji line is two of them.
   const emoji = await grep('^..$');
   assert.deepEqual(
     emoji.map((r) => [r.path, r.matches.map((m) => m.line)]),
-    [['astral.md', [1]]],
+    [['c/astral.md', [1]]],
   );
   assert.equal((await grep('^.$')).length, 0);
   const negated = await grep('^[^x]$');
@@ -212,7 +217,7 @@ test('RET-Q1 astral and non-ASCII case-insensitive patterns are never narrowed a
   const viaNegated = await grep('^[^x][^x]$');
   assert.deepEqual(
     viaNegated.map((r) => [r.path, r.matches.map((m) => m.line)]),
-    [['astral.md', [1]]],
+    [['c/astral.md', [1]]],
   );
   // non-ASCII case-insensitive: JS decides; the provider must not narrow it away.
   const e = await grep('é', false);
@@ -223,7 +228,7 @@ test('RET-Q1 astral and non-ASCII case-insensitive patterns are never narrowed a
   assert.ok(want.length >= 1);
   assert.deepEqual(
     e.map((r) => [r.path, r.matches.map((m) => [m.line, m.column])]),
-    [['unicode.md', want.map((m) => [m.line, m.column])]],
+    [['c/unicode.md', want.map((m) => [m.line, m.column])]],
   );
 });
 
@@ -237,14 +242,13 @@ test('RET-Q1 total maximum equals Mastra at its 1000-match cap; a caller cap is 
       pattern: 'line',
       caseSensitive: true,
     });
-    const results = await providerFs(db, refOf(id, e)).grep!({
+    const results = await grepResults(refOf(id, e), {
       pattern: 'line',
-      path: '.',
+      path: '',
       caseSensitive: true,
-      includeHidden: false,
       maxTotalMatches: 1000,
     });
-    assertSameView(providerView(results), expected.view, 'cap');
+    assertSameView(grepView(results), expected.view, 'cap');
     assert.equal(results[0]?.matches.length, 1000);
     const direct = await runGrep(db, refOf(id, e), {
       pattern: 'line',
@@ -296,36 +300,33 @@ test('RET-Q1 total maximum across files is the C-order prefix and per-file maxim
 test('RET-Q1 path-scoped grep (directory and file root) agrees with Mastra and never reaches outside', async () => {
   const mastra = await mastraWorkspace(CORPUS);
   try {
-    const fs = providerFs(db, refOf(collectionId, edition));
-    const dir = await fs.grep!({
+    const grepRef = refOf(collectionId, edition);
+    const dir = await grepResults(grepRef, {
       pattern: 'foo',
-      path: '/a',
+      path: 'a',
       caseSensitive: true,
-      includeHidden: false,
     });
     const expected = await mastra.grep({
       pattern: 'foo',
       path: 'a',
       caseSensitive: true,
     });
-    assertSameView(providerView(dir, 'a/'), expected.view, 'dir');
+    assertSameView(grepView(dir), expected.view, 'dir');
     // a sibling prefix is not under the directory
-    const near = await fs.grep!({
+    const near = await grepResults(grepRef, {
       pattern: 'foo',
-      path: '/c/many',
+      path: 'c/many',
       caseSensitive: true,
-      includeHidden: false,
     });
     assert.deepEqual(near, []);
-    const file = await fs.grep!({
+    const file = await grepResults(grepRef, {
       pattern: 'foo',
-      path: '/a/two.md',
+      path: 'a/two.md',
       caseSensitive: true,
-      includeHidden: false,
     });
     assert.deepEqual(
       file.map((r) => [r.path, r.matches.length]),
-      [['two.md', 1]],
+      [['a/two.md', 1]],
     );
   } finally {
     await mastra.cleanup();
@@ -355,7 +356,7 @@ test('RET-Q1 masked documents are absent from results and counts', async () => {
       contextLines: 1,
       maskedDocumentIds: masked,
     });
-    assertSameView(providerView(direct.results), expected.view, 'masked');
+    assertSameView(grepView(direct.results), expected.view, 'masked');
     // The cap fills from unmasked documents only: masked matches take no budget.
     const capped = await runGrep(db, ref, {
       pattern: 'foo',
@@ -416,13 +417,11 @@ test('RET-Q1 an upper-case masked UUID is excluded from grep; a non-UUID mask is
 test('RET-Q1 authorize(tx) runs once, first, before any data read; a refusal yields and counts nothing', async () => {
   const ref = refOf(collectionId, edition);
   const probe = authorizeProbe();
-  const fs = providerFs(db, ref, probe.authorize);
-  const found = await fs.grep!({
-    pattern: 'foo',
-    path: '.',
-    caseSensitive: true,
-    includeHidden: false,
-  });
+  const found = await grepResults(
+    ref,
+    { pattern: 'foo', path: '', caseSensitive: true },
+    probe.authorize,
+  );
   assert.ok(found.length > 0);
   assert.equal(probe.calls, 1);
   await runGrep(
@@ -446,16 +445,6 @@ test('RET-Q1 authorize(tx) runs once, first, before any data read; a refusal yie
     return Number(rows[0]?.n);
   };
   const base = await scans();
-  const refusing = providerFs(db, ref, refusingAuthorize);
-  await assert.rejects(
-    refusing.grep!({
-      pattern: 'foo',
-      path: '.',
-      caseSensitive: true,
-      includeHidden: false,
-    }),
-    /not authorized/,
-  );
   await assert.rejects(
     runGrep(
       db,
@@ -467,29 +456,23 @@ test('RET-Q1 authorize(tx) runs once, first, before any data read; a refusal yie
   );
   // authorize also precedes the edition lookup: a refused read of a missing edition is a refusal.
   await assert.rejects(
-    providerFs(db, refOf(collectionId, edition + 50), refusingAuthorize).grep!({
-      pattern: 'foo',
-      path: '.',
-      caseSensitive: true,
-      includeHidden: false,
-    }),
+    grepResults(
+      refOf(collectionId, edition + 50),
+      { pattern: 'foo', path: '', caseSensitive: true },
+      refusingAuthorize,
+    ),
     /not authorized/,
   );
   const afterRefused = await scans();
   assert.equal(afterRefused, base, 'a refused grep read nothing');
-  await fs.grep!({
-    pattern: 'foo',
-    path: '.',
-    caseSensitive: true,
-    includeHidden: false,
-  });
+  await grepResults(ref, { pattern: 'foo', path: '', caseSensitive: true });
   assert.ok(
     (await scans()) > afterRefused,
     'positive control: an authorized grep is visible in the statistics',
   );
 });
 
-test('RET-Q1 a nonexistent or future edition is FileNotFoundError, never current content', async () => {
+test('RET-Q1 a nonexistent or future edition is refused, never current content', async () => {
   const id = await newCollection(db, 'q1-editions');
   const e1 = (await commit(db, id, [create('d.md', 'old secret')])).edition;
   const ids1 = (await commit(db, id, [create('e.md', 'future-only')])).edition;
@@ -497,22 +480,20 @@ test('RET-Q1 a nonexistent or future edition is FileNotFoundError, never current
   const head = ids1;
   for (const edition of [head + 1, head + 100, 0 - 1, 9_999_999]) {
     await assert.rejects(
-      providerFs(db, refOf(id, edition)).grep!({
+      grepResults(refOf(id, edition), {
         pattern: '.',
-        path: '.',
+        path: '',
         caseSensitive: true,
-        includeHidden: false,
       }),
-      (error: unknown) => error instanceof FileNotFoundError,
+      /edition does not exist/,
       `edition ${edition}`,
     );
   }
   // Editions are exact: edition e1 has no e.md, head has both.
-  const old = await providerFs(db, refOf(id, e1)).grep!({
+  const old = await grepResults(refOf(id, e1), {
     pattern: 'future|secret',
-    path: '.',
+    path: '',
     caseSensitive: true,
-    includeHidden: false,
   });
   assert.deepEqual(
     old.map((r) => r.path),
@@ -520,17 +501,16 @@ test('RET-Q1 a nonexistent or future edition is FileNotFoundError, never current
   );
   // A collection that does not exist is not available either.
   await assert.rejects(
-    providerFs(db, refOf('00000000-0000-4000-8000-000000000000', 1)).grep!({
+    grepResults(refOf('00000000-0000-4000-8000-000000000000', 1), {
       pattern: 'x',
-      path: '.',
+      path: '',
       caseSensitive: true,
-      includeHidden: false,
     }),
-    (error: unknown) => error instanceof FileNotFoundError,
+    /edition does not exist/,
   );
 });
 
-test('RET-Q1 scan-byte bound: deterministic identical prefix, incomplete reason and GrepIncompleteError', async () => {
+test('RET-Q1 scan-byte bound: deterministic identical prefix and an explicit incomplete reason', async () => {
   const id = await newCollection(db, 'q1-bound');
   const docs = Array.from({ length: 12 }, (_, i) => ({
     path: `d/${String(i).padStart(2, '0')}.md`,
@@ -554,7 +534,7 @@ test('RET-Q1 scan-byte bound: deterministic identical prefix, incomplete reason 
         path: '',
         caseSensitive: true,
         pageSize: 3,
-        limits: { maxScanBytes: limit, statementTimeoutMs: 10_000 },
+        maxScanBytes: limit,
       }),
     );
   }
@@ -566,33 +546,18 @@ test('RET-Q1 scan-byte bound: deterministic identical prefix, incomplete reason 
     );
   }
   assert.deepEqual(runs[0], runs[3]);
-  // The Mastra-facing grep refuses rather than return a silent prefix.
-  const fs = providerFs(db, ref, undefined, {
-    maxScanBytes: limit,
-    statementTimeoutMs: 10_000,
-  });
-  await assert.rejects(
-    fs.grep!({
-      pattern: 'foo',
-      path: '.',
-      caseSensitive: true,
-      includeHidden: false,
-    }),
-    (error: unknown) =>
-      error instanceof GrepIncompleteError && error.reason === 'scan-bytes',
-  );
   // Under the bound nothing is incomplete.
   const whole = await runGrep(db, ref, {
     pattern: 'foo',
     path: '',
     caseSensitive: true,
-    limits: { maxScanBytes: bytes * 20, statementTimeoutMs: 10_000 },
+    maxScanBytes: bytes * 20,
   });
   assert.equal(whole.incomplete, undefined);
   assert.equal(whole.results.length, 12);
 });
 
-test('RET-Q1 statement-timeout bound: deterministic empty prefix on repeated calls and GrepIncompleteError', async () => {
+test('RET-Q1 deadline bound: deterministic empty prefix on repeated calls', async () => {
   const id = await newCollection(db, 'q1-timeout');
   // A first-ordered ~6 MiB body that an un-narrowable pattern must detoast and ship.
   const big = Array.from(
@@ -611,7 +576,7 @@ test('RET-Q1 statement-timeout bound: deterministic empty prefix on repeated cal
         path: '',
         caseSensitive: true,
         maxTotalMatches: 5,
-        limits: { statementTimeoutMs: 1 },
+        deadlineAt: performance.now() + 1,
       }),
     );
   }
@@ -619,21 +584,10 @@ test('RET-Q1 statement-timeout bound: deterministic empty prefix on repeated cal
     assert.equal(outcome.incomplete, 'statement-timeout');
     assert.deepEqual(outcome.results, []);
   }
-  await assert.rejects(
-    providerFs(db, ref, undefined, { statementTimeoutMs: 1 }).grep!({
-      pattern: '.',
-      path: '.',
-      caseSensitive: true,
-      includeHidden: false,
-    }),
-    (error: unknown) =>
-      error instanceof GrepIncompleteError &&
-      error.reason === 'statement-timeout',
-  );
 });
 
 test('RET-Q1 patterns outside the dialect are refused, not widened', async () => {
-  const fs = providerFs(db, refOf(collectionId, edition));
+  const grepRef = refOf(collectionId, edition);
   for (const pattern of [
     '\\w+',
     '(?=foo)',
@@ -646,11 +600,10 @@ test('RET-Q1 patterns outside the dialect are refused, not widened', async () =>
     '[[:alpha:]]',
   ]) {
     await assert.rejects(
-      fs.grep!({
+      grepResults(grepRef, {
         pattern,
-        path: '.',
+        path: '',
         caseSensitive: true,
-        includeHidden: false,
       }),
       (error: unknown) => error instanceof UnsupportedGrepPatternError,
       pattern,
@@ -858,7 +811,7 @@ test('RET-Q1 property: PostgreSQL narrowing never misses a JavaScript match over
         }))
         .filter((r) => r.matches.length > 0);
       assert.deepEqual(
-        actual.results,
+        withoutIdentity(actual.results),
         expected,
         `pattern /${pattern}/ ci=${!caseSensitive}`,
       );
@@ -933,7 +886,7 @@ test('RET-Q1 each dialect feature, hand-written, against pure JavaScript over ev
         }))
         .filter((r) => r.matches.length > 0);
       assert.deepEqual(
-        actual.results,
+        withoutIdentity(actual.results),
         expected,
         `/${pattern}/ ci=${!caseSensitive}`,
       );
@@ -1009,7 +962,7 @@ test('RET-Q1 bulk equivalence on a generated multi-directory corpus, with maskin
         maxTotalMatches: 1000,
       });
       assertSameView(
-        providerView(direct.results),
+        grepView(direct.results),
         expected.view,
         `bulk /${pattern}/`,
       );

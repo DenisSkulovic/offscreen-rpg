@@ -3,10 +3,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { boundedMatch } from '../../src/search/bounded-match.js';
-import {
-  scanPages,
-  type CandidateRow,
-} from '../../src/adapters/mastra-filesystem/grep.js';
+import { scanPages, type CandidateRow } from '../../src/search/grep.js';
 
 const soon = (ms: number): number => performance.now() + ms;
 
@@ -161,18 +158,20 @@ test('scanPages keeps collected matches and reports the incomplete shape: deadli
     try {
       let calls = 0;
       const out = await scanPages(fetch, {
-        regex: /hit/g,
-        scope: '',
         maxScanBytes: 1e9,
         pageSize: 10,
-        matcher: async (text, bounds) => {
-          calls += 1;
-          if (calls === 1) {
-            return matcher.matchBody(text, bounds);
-          }
-          const { BoundedMatchStopped } =
-            await import('../../src/search/bounded-match.js');
-          throw new BoundedMatchStopped(stop);
+        pageMaxBytes: 1e9,
+        deadlineAt: soon(5000),
+        matcher: {
+          matchBody: async (text, bounds) => {
+            calls += 1;
+            if (calls === 1) {
+              return matcher.matchBody(text, bounds);
+            }
+            const { BoundedMatchStopped } =
+              await import('../../src/search/bounded-match.js');
+            throw new BoundedMatchStopped(stop);
+          },
         },
       });
       assert.equal(out.incomplete, expected);
@@ -196,10 +195,13 @@ test('an aborted signal stops the page loop before any page', async () => {
       return [];
     },
     {
-      regex: /a/g,
-      scope: '',
       maxScanBytes: 1,
       pageSize: 1,
+      pageMaxBytes: 1,
+      deadlineAt: soon(5000),
+      matcher: {
+        matchBody: () => Promise.reject(new Error('never matched')),
+      },
       signal: controller.signal,
     },
   );

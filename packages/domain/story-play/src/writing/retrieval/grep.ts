@@ -459,7 +459,7 @@ export async function editionCandidates(
         maskedDocumentIds,
         deadlineAt: scan.deadlineAt,
         signal: scan.signal,
-        matcher: (text, bounds) => scan.matcher.matchBody(text, bounds),
+        matcher: scan.matcher,
       }),
     );
     if (out.incomplete === 'scan-bytes') {
@@ -577,7 +577,7 @@ export function workingGrepMount(options: {
           new Set(rows.map((row) => row.document_id)),
         )) {
           scan.add({
-            path: r.documentPath,
+            path: r.path,
             source: {
               scope: effectScope,
               document_id: r.documentId,

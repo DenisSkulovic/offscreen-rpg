@@ -585,7 +585,7 @@ test('IDX an edition over 64 MiB of unindexed text is pinned on-demand, indexes 
     pattern: 'zyxhistorical',
     path: '',
     caseSensitive: true,
-    limits: { statementTimeoutMs: 120_000 },
+    deadlineAt: performance.now() + 120_000,
   });
   assert.deepEqual(
     grep.results.map((r) => r.path),
@@ -775,7 +775,8 @@ test('OND grep and ranked search over a non-indexed historical edition find a hi
     pattern: 'histonlyterm',
     path: '',
     caseSensitive: true,
-    limits: { maxScanBytes: MIB, statementTimeoutMs: 60_000 },
+    maxScanBytes: MIB,
+    deadlineAt: performance.now() + 60_000,
   });
   assert.equal(bounded.incomplete, 'scan-bytes');
   assert.deepEqual(

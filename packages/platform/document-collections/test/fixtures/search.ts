@@ -15,14 +15,16 @@ import type { Db, Tx } from '@offscreen/db';
 import {
   applyBatch,
   createCollection,
-  editionFilesystem,
+  boundedMatch,
   getCurrentEdition,
   grepEdition,
+  type BoundedMatcher,
   type EditionRef,
   type EditResult,
   type GrepEditionOptions,
   type GrepEditionResult,
 } from '../../src/index.js';
+import type { LineBounds } from '../../src/search/lines.js';
 
 export const alice = { userId: 'alice' };
 
@@ -139,34 +141,47 @@ export const refusingAuthorize = async (): Promise<void> => {
   throw new Error('not authorized');
 };
 
-/** grepEdition in its own REPEATABLE READ transaction, authorize first (as the provider does). */
-export function runGrep(
+/** The aggregate grep deadline Story Play applies (README "Bounds"). */
+export const GREP_DEADLINE_MS = 5000;
+
+/**
+ * grepEdition as its production caller runs it: its own REPEATABLE READ transaction with
+ * `authorize` first, one operation deadline and one bounded worker matcher (opened on first
+ * use and closed after).
+ */
+export async function runGrep(
   db: Db,
   ref: EditionRef,
-  options: GrepEditionOptions,
+  options: Omit<GrepEditionOptions, 'deadlineAt' | 'matcher'> & {
+    readonly deadlineAt?: number;
+  },
   authorize: (tx: Tx) => Promise<void> = async () => undefined,
 ): Promise<GrepEditionResult> {
-  return db.transaction(
-    async (tx) => {
-      await authorize(tx);
-      return grepEdition(tx, ref, options);
-    },
-    { isolationLevel: 'repeatable read' },
-  );
+  const deadlineAt = options.deadlineAt ?? performance.now() + GREP_DEADLINE_MS;
+  let opened: Promise<BoundedMatcher> | undefined;
+  const matcher = {
+    matchBody: async (text: string, bounds?: LineBounds) =>
+      (
+        await (opened ??= boundedMatch({
+          source: options.pattern,
+          flags: options.caseSensitive ? 'g' : 'gi',
+          deadlineAt,
+          signal: options.signal,
+        }))
+      ).matchBody(text, bounds),
+  };
+  try {
+    return await db.transaction(
+      async (tx) => {
+        await authorize(tx);
+        return grepEdition(tx, ref, { ...options, deadlineAt, matcher });
+      },
+      { isolationLevel: 'repeatable read' },
+    );
+  } finally {
+    await (await opened?.catch(() => undefined))?.close();
+  }
 }
-
-export const providerFs = (
-  db: Db,
-  ref: EditionRef,
-  authorize: (tx: Tx) => Promise<void> = async () => undefined,
-  grepLimits?: { maxScanBytes?: number; statementTimeoutMs: number },
-) =>
-  editionFilesystem({
-    db,
-    edition: ref,
-    authorize,
-    ...(grepLimits === undefined ? {} : { grepLimits }),
-  });
 
 // ---------------------------------------------------------------- Mastra local grep
 
@@ -246,8 +261,8 @@ export async function mastraWorkspace(files: ReadonlyMap<string, string>) {
   };
 }
 
-/** Provider result in the same shape; `prefix` re-roots a path-scoped result. */
-export function providerView(
+/** A direct grep result in the same shape, keyed by logical path. */
+export function grepView(
   results: readonly {
     path: string;
     matches: readonly {
@@ -258,7 +273,6 @@ export function providerView(
       after?: string[] | undefined;
     }[];
   }[],
-  prefix = '',
 ): GrepView {
   const view: GrepView = new Map();
   for (const result of results) {
@@ -273,7 +287,7 @@ export function providerView(
     for (const line of file.matches.keys()) {
       file.context.delete(line);
     }
-    view.set(prefix + result.path, file);
+    view.set(result.path, file);
   }
   return view;
 }

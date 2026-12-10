@@ -395,7 +395,7 @@ describe('46-case port', () => {
     port(++n, `scan ${label}`, () =>
       assert.deepEqual(scanKeys(scope, query, maskFor(scope)), want),
     );
-    port(++n, `provider grep (trigram narrowing) ${label}`, async () =>
+    port(++n, `grep (trigram narrowing) ${label}`, async () =>
       assert.deepEqual(await grepKeys(scope, query, maskFor(scope)), want),
     );
   }

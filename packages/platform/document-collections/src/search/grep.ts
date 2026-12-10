@@ -1,30 +1,26 @@
 import {
   FilesystemError,
   UnsupportedGrepPatternError,
-  type FilesystemGrepResult,
 } from '@mastra/core/workspace';
 import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { readTexts } from '../../content/content.js';
+import { readTexts } from '../content/content.js';
 import {
   collectionContent,
   collectionDocumentVersion,
   collectionSearchText,
-} from '../../db/tables.js';
-import { liveAt, type EditionRef } from '../../editions/read.js';
-import { toCandidateSql } from '../../search/dialect.js';
-import { BoundedMatchStopped } from '../../search/bounded-match.js';
-import {
-  extractLines,
-  type ExtractedLines,
-  type LineBounds,
-} from '../../search/lines.js';
-import { maskedOut, normalizeMaskedIds } from '../../search/mask.js';
-import { isIndexedEdition } from '../../search/search.js';
+} from '../db/tables.js';
+import { editionExists, liveAt, type EditionRef } from '../editions/read.js';
+import { toCandidateSql } from './dialect.js';
+import { BoundedMatchStopped, type BoundedMatcher } from './bounded-match.js';
+import type { ExtractedLines, GrepLineMatch } from './lines.js';
+import { maskedOut, normalizeMaskedIds } from './mask.js';
+import { isIndexedEdition } from './search.js';
 
-/** Mastra's own host-side grep refuses longer patterns; the provider agrees. */
+/** The longest accepted pattern (the dialect bound). */
 export const MAX_GREP_PATTERN_LENGTH = 1000;
-export const DEFAULT_MAX_SCAN_BYTES = 64 * 1024 * 1024;
+/** UTF-8 bytes of candidate bodies one grep examines (STOR-INV-1 §7.1). */
+export const MAX_SCAN_BYTES = 64 * 1024 * 1024;
 /** Large pages in rows (one statement execution per page), bounded in bytes below. */
 export const DEFAULT_PAGE_SIZE = 500;
 /** UTF-8 bytes of bodies one page may carry (at least its first row, whatever its size). */
@@ -36,27 +32,12 @@ const QUERY_CANCELED = '57014';
 export type IncompleteReason =
   'scan-bytes' | 'statement-timeout' | 'aborted' | 'resource';
 
-/**
- * Matches one body. The default is the synchronous `extractLines`; a bounded caller passes
- * the `matchBody` of a `boundedMatch` worker, which rejects with `BoundedMatchStopped`.
- */
-export type BodyMatcher = (
-  text: string,
-  bounds: LineBounds,
-) => Promise<ExtractedLines>;
-
-export interface GrepLimits {
-  /** UTF-8 bytes of candidate bodies examined in JavaScript. Default 64 MiB. */
-  readonly maxScanBytes?: number;
-  readonly statementTimeoutMs: number;
-}
+/** The worker matcher of one grep operation, shared by every scan of that operation. */
+export type BodyMatcher = Pick<BoundedMatcher, 'matchBody'>;
 
 export interface GrepEditionOptions {
   readonly pattern: string;
-  /**
-   * Logical path of the file or directory root ('' = whole edition), as produced by
-   * `toLogicalPath`. A path no document can have is the caller's "no results".
-   */
+  /** Logical path of the file or directory root ('' = whole edition). */
   readonly path: string;
   readonly caseSensitive: boolean;
   readonly maxCountPerFile?: number | undefined;
@@ -64,57 +45,33 @@ export interface GrepEditionOptions {
   readonly contextLines?: number | undefined;
   /** Documents excluded before ranking, limits and counting (Story Play overlay). */
   readonly maskedDocumentIds?: ReadonlySet<string>;
-  readonly limits?: GrepLimits;
+  /** UTF-8 bytes of bodies to examine; at most, and by default, `MAX_SCAN_BYTES`. */
+  readonly maxScanBytes?: number;
   readonly pageSize?: number;
   readonly pageMaxBytes?: number;
-  /** Absolute `performance.now()` end of the operation: each page runs under the remaining time. */
-  readonly deadlineAt?: number;
+  /** Absolute `performance.now()` end of the whole operation: each page runs under the remaining time. */
+  readonly deadlineAt: number;
   /** Abort ends the scan as `aborted` (a canceled in-flight query is reported the same way). */
   readonly signal?: AbortSignal;
-  /** Bounded worker matching; its regex must be the pattern's (`g`, or `gi` when case-insensitive). */
-  readonly matcher?: BodyMatcher;
+  /**
+   * The operation's bounded worker matcher (`boundedMatch` with the pattern's source and
+   * `g`, or `gi` when case-insensitive). No body is matched on the calling thread.
+   */
+  readonly matcher: BodyMatcher;
 }
 
-/** One matching document: Mastra's shape plus the identity of the row that was read. */
-export type GrepEditionMatch = FilesystemGrepResult & {
+/** One matching document, identified by the row that was read. */
+export interface GrepEditionMatch {
   readonly documentId: string;
-  /** Logical path in the edition; `path` is relative to the search root. */
-  readonly documentPath: string;
-};
+  /** Logical path in the edition. */
+  readonly path: string;
+  readonly matches: GrepLineMatch[];
+}
 
 export interface GrepEditionResult {
   readonly results: GrepEditionMatch[];
   /** Set when a scan bound stopped the search. A caller-requested match cap is NOT incomplete. */
   readonly incomplete: IncompleteReason | undefined;
-}
-
-function incompleteMessage(reason: IncompleteReason): string {
-  switch (reason) {
-    case 'scan-bytes':
-      return 'grep stopped: the scan-byte bound was reached before the whole scope was searched; narrow the path or pattern';
-    case 'statement-timeout':
-      return 'grep stopped: the statement timeout was reached before the whole scope was searched; narrow the path or pattern';
-    case 'aborted':
-    case 'resource':
-      return `grep stopped: ${reason} before the whole scope was searched; narrow the path or pattern`;
-  }
-}
-
-/**
- * Thrown by the Mastra-facing `grep` when a scan bound stopped the search. Mastra 1.82.0's
- * `grep()` return type has no `incomplete` channel, so a silent prefix would look like a
- * complete answer. NOTE: Mastra's tool catches every error from a native `grep` and falls
- * back to its own host-side walk (60 s budget, 1,000-match cap), so the error text is only
- * logged there; the structured flag is available to direct callers of `grepEdition`.
- */
-export class GrepIncompleteError extends FilesystemError {
-  constructor(
-    readonly reason: IncompleteReason,
-    path: string,
-  ) {
-    super(incompleteMessage(reason), 'GREP_INCOMPLETE', path);
-    this.name = 'GrepIncompleteError';
-  }
 }
 
 /**
@@ -392,17 +349,14 @@ function pgFetcher(
   where: SQL | undefined,
   source: PageSource,
   collectionId: string,
-  deadlineAt?: number,
-  signal?: AbortSignal,
+  deadlineAt: number,
+  signal: AbortSignal | undefined,
 ): PageFetcher {
-  // Each page statement runs under the time that remains (the transaction-wide value is only
-  // the starting budget); an exhausted budget or an abort stops before the query.
+  // Each page statement runs under the time that remains; an exhausted budget or an abort
+  // stops before the query.
   const budget = async (page: Tx): Promise<void> => {
     if (signal?.aborted === true) {
       throw new DecodeDeadlineError();
-    }
-    if (deadlineAt === undefined) {
-      return;
     }
     const remaining = deadlineAt - performance.now();
     if (remaining <= 0) {
@@ -433,10 +387,7 @@ function pgFetcher(
       );
       const texts = new Map<string, string>();
       for (const batch of decodeBatches(rows)) {
-        if (
-          (deadlineAt !== undefined && performance.now() > deadlineAt) ||
-          signal?.aborted === true
-        ) {
+        if (performance.now() > deadlineAt || signal?.aborted === true) {
           throw new DecodeDeadlineError();
         }
         for (const [digest, text] of await readTexts(
@@ -497,29 +448,16 @@ const isStatementTimeout = (error: unknown): boolean => {
   return false;
 };
 
-/** Path shown to Mastra: relative to the search root; a file root yields its basename. */
-export function relativeTo(scope: string, documentPath: string): string {
-  if (scope === '') {
-    return documentPath;
-  }
-  if (documentPath === scope) {
-    return documentPath.slice(documentPath.lastIndexOf('/') + 1);
-  }
-  return documentPath.slice(scope.length + 1);
-}
-
 export interface ScanOptions {
-  readonly regex: RegExp;
-  readonly scope: string;
   readonly maxCountPerFile?: number | undefined;
   readonly maxTotalMatches?: number | undefined;
   readonly contextLines?: number | undefined;
   readonly maxScanBytes: number;
   readonly pageSize: number;
-  readonly pageMaxBytes?: number;
-  readonly matcher?: BodyMatcher;
-  readonly deadlineAt?: number;
-  readonly signal?: AbortSignal;
+  readonly pageMaxBytes: number;
+  readonly matcher: BodyMatcher;
+  readonly deadlineAt: number;
+  readonly signal?: AbortSignal | undefined;
 }
 
 /**
@@ -538,23 +476,16 @@ export async function scanPages(
   if (remaining <= 0) {
     return { results, incomplete: undefined };
   }
-  const match: BodyMatcher =
-    scan.matcher ??
-    (async (text, bounds) => extractLines(text, scan.regex, bounds));
   for (;;) {
     if (isAborted(scan.signal)) {
       return { results, incomplete: 'aborted' };
     }
-    if (scan.deadlineAt !== undefined && performance.now() >= scan.deadlineAt) {
+    if (performance.now() >= scan.deadlineAt) {
       return { results, incomplete: 'statement-timeout' };
     }
     let page: readonly CandidateRow[];
     try {
-      page = await fetchPage(
-        after,
-        scan.pageSize,
-        scan.pageMaxBytes ?? DEFAULT_PAGE_MAX_BYTES,
-      );
+      page = await fetchPage(after, scan.pageSize, scan.pageMaxBytes);
     } catch (error) {
       if (isStatementTimeout(error)) {
         return {
@@ -571,7 +502,7 @@ export async function scanPages(
       scanned += row.utf8Bytes;
       let extracted: ExtractedLines;
       try {
-        extracted = await match(row.text, {
+        extracted = await scan.matcher.matchBody(row.text, {
           ...(scan.maxCountPerFile === undefined
             ? {}
             : { maxCountPerFile: scan.maxCountPerFile }),
@@ -592,12 +523,7 @@ export async function scanPages(
       }
       const { matches, truncatedBy } = extracted;
       if (matches.length > 0) {
-        results.push({
-          documentId: row.documentId,
-          documentPath: row.path,
-          path: relativeTo(scan.scope, row.path),
-          matches,
-        });
+        results.push({ documentId: row.documentId, path: row.path, matches });
         remaining -= matches.length;
       }
       // The caller's own cap: done, and not incomplete.
@@ -617,27 +543,19 @@ export async function scanPages(
 }
 
 /**
- * Greps one exact edition. The caller must already hold the REPEATABLE READ transaction
- * in which `authorize(tx)` ran and the edition was verified to exist (one snapshot, so a
- * concurrent edit's prune can never hide an indexed text); any other isolation level is
- * refused. This function reads nothing outside the edition scope (and the optional `path`
- * under it). An indexed edition is narrowed and read from `collection_search_text`; any
- * other edition is decoded page by page with no narrowing.
+ * Greps one exact edition. The caller holds the REPEATABLE READ transaction in which it
+ * authorized the read (one snapshot, so a concurrent edit's prune can never hide an indexed
+ * text); any other isolation level is refused, and so is an edition that does not exist.
+ * This function reads nothing outside the edition scope (and the optional `path` under it).
+ * An indexed edition is narrowed and read from `collection_search_text`; any other edition
+ * is decoded page by page with no narrowing.
  */
 export async function grepEdition(
   tx: Tx,
   ref: EditionRef,
   options: GrepEditionOptions,
-  fetcherFor: (
-    tx: Tx,
-    where: SQL | undefined,
-    source: PageSource,
-    collectionId: string,
-    deadlineAt?: number,
-    signal?: AbortSignal,
-  ) => PageFetcher = pgFetcher,
+  fetcherFor: typeof pgFetcher = pgFetcher,
 ): Promise<GrepEditionResult> {
-  const startedAt = performance.now();
   if (options.pattern.length > MAX_GREP_PATTERN_LENGTH) {
     throw new UnsupportedGrepPatternError(
       options.pattern,
@@ -659,6 +577,9 @@ export async function grepEdition(
       `grepEdition requires a REPEATABLE READ transaction, found ${rows[0]?.level ?? 'unknown'}`,
     );
   }
+  if (!(await editionExists(tx, ref))) {
+    throw new Error('grepEdition: the edition does not exist');
+  }
   const source: PageSource = (await isIndexedEdition(tx, ref))
     ? 'indexed'
     : 'on-demand';
@@ -668,29 +589,28 @@ export async function grepEdition(
       ? predicate
       : undefined;
   const where = buildCandidateWhere(ref, scope, masked.ids, narrowing);
-  const limits = options.limits;
-  if (limits !== undefined) {
-    await tx.execute(
-      sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(limits.statementTimeoutMs)))}, true)`,
-    );
-  }
-  const deadlineAt =
-    options.deadlineAt ??
-    (limits === undefined ? undefined : startedAt + limits.statementTimeoutMs);
   return scanPages(
-    fetcherFor(tx, where, source, ref.collectionId, deadlineAt, options.signal),
+    fetcherFor(
+      tx,
+      where,
+      source,
+      ref.collectionId,
+      options.deadlineAt,
+      options.signal,
+    ),
     {
-      regex: predicate.regex,
-      scope,
       maxCountPerFile: options.maxCountPerFile,
       maxTotalMatches: options.maxTotalMatches,
       contextLines: options.contextLines,
-      maxScanBytes: limits?.maxScanBytes ?? DEFAULT_MAX_SCAN_BYTES,
+      maxScanBytes: Math.min(
+        options.maxScanBytes ?? MAX_SCAN_BYTES,
+        MAX_SCAN_BYTES,
+      ),
       pageSize: options.pageSize ?? DEFAULT_PAGE_SIZE,
       pageMaxBytes: options.pageMaxBytes ?? DEFAULT_PAGE_MAX_BYTES,
-      ...(options.matcher === undefined ? {} : { matcher: options.matcher }),
-      ...(deadlineAt === undefined ? {} : { deadlineAt }),
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
+      matcher: options.matcher,
+      deadlineAt: options.deadlineAt,
+      signal: options.signal,
     },
   );
 }

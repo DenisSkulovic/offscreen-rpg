@@ -2,10 +2,8 @@ import { Worker } from 'node:worker_threads';
 import path from 'node:path';
 import type { ExtractedLines, LineBounds } from './lines.js';
 
-/** One aggregate operation deadline for a grep (semaphore wait, SQL pages, decoding, matching). */
-export const GREP_DEADLINE_MS = 5000;
-/** Per-process cap on concurrent grep workers; waiting counts against the deadline. */
-export const MAX_GREP_WORKERS = 2;
+/** Per-process cap on concurrent grep workers; waiting counts against the caller's deadline. */
+const MAX_GREP_WORKERS = 2;
 const RESOURCE_LIMITS = Object.freeze({
   maxOldGenerationSizeMb: 64,
   maxYoungGenerationSizeMb: 16,

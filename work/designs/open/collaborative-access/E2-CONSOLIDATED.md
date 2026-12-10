@@ -24,7 +24,7 @@ Each resource owner enforces access. **There is no generic IAM or ACL package.**
 | Mastra `Workspace` construction (Story Play composition) | Every mount is built **after** server-side authorization: exact adoption association, current story/participant/attempt authority, current ordinary rights for ordinary reads. The model cannot name or add a mount. Mastra tools have no authorization concept of their own. | All; D, E |
 | LIB edition provider (read-only) | Bound to one authorized `EditionRef`. Never filtered by upstream lifecycle for adopted editions. Public-only scope reads the current head only. | A, frozen adoption, O1 |
 | Working-file provider | Scoped to one working set. **Writer-private:** never exposed to human routes, including story owners. Every write transaction runs the consumer `fence(tx)`, so a participant removed by E fences effects. | D, E |
-| Provider `grep` and `search_documents` (RET E2) | Scope filter **before** counts, snippets, ranks and line results. The working overlay never reveals a private prior version through a readable successor. | D, A |
+| `grep` and `search_documents` (RET E2) | Scope filter **before** counts, snippets, ranks and line results. The working overlay never reveals a private prior version through a readable successor. | D, A |
 | Mastra BM25 in-memory index | **Not adopted.** It would hold cross-scope content in process memory outside the authorization filter, and its index goes stale. | D |
 | Tool output | **No host or absolute path disclosure.** Providers omit `resolveAbsolutePath` (observed leak with `LocalFilesystem`). | Privacy |
 | Skills (`VersionedSkillSource`) | The exact captured digest is read only. Activation grants nothing. | Wave IV accepted |
