@@ -69,3 +69,7 @@ Their realization is [E2-CANDIDATE](E2-CANDIDATE.md). The policy questions this 
 Canonical owners: [Usage](../../../../packages/commerce/usage/REQUIREMENTS.md), [Admin](../../../../packages/domain/admin/REQUIREMENTS.md), [Admin Web](../../../../packages/web/admin/REQUIREMENTS.md) and the [spending contract](../../../../docs/technical/platform/spending-and-entitlements.md). The binding E1 restrictions remain until a successor is implemented, independently qualified and explicitly authorized for activation.
 
 Every gate above (C01, H01, H02, DBF-H03/G2, G03, G04) and the 2026-12-09 target requirements are unchanged. No construction, migration, grant, paid call or activation is authorized.
+
+## E2 deferral (2026-12-10)
+
+**Owner decision (relayed by the coordinating ChatGPT commission, after committee pass 04).** Development priority moves to package simplification, elegance and removal of accidental complexity; unimplemented requirements and safely contained limitations may stay recorded as TODOs. USG-D01 E2 development is deferred. [Committee pass 04](committee/pass-04.md) reviewed candidate `8612861fa97f46e4a0482b533aac83f3a0d13c91` as REVISE AND RE-DEFEND with five High findings (R04-H01–H05), one Medium and one Low; they stay open at their original severity, and the deferral is not acceptance of the architecture. The four target policy decisions above remain ratified requirements. No correction, defense, benchmark campaign or construction is commissioned; the binding E1 restrictions remain.
