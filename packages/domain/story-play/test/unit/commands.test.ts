@@ -7,17 +7,20 @@ import {
   type FinanceLock,
 } from '@offscreen/usage/composition';
 import type { Tx } from '@offscreen/db';
-import { admitDecision } from '../../src/commands/decision.js';
-import type { CommandDeps } from '../../src/commands/run-command.js';
+import {
+  admitDecision,
+  admitOpeningStart,
+  admitRetry,
+  type CommandDeps,
+} from '../../src/commands/run-command.js';
 import { prepareIntent } from '../../src/commands/intent.js';
 import {
   currentTerms,
   readUnverifiedQuoteTerms,
 } from '../../src/commands/consent.js';
-import { admitOpeningStart } from '../../src/commands/start-opening.js';
 import { admitOpeningInTransaction } from '../../src/commands/continue-opening.js';
 import { commandSelectionDigest } from '../../src/commands/quotes.js';
-import { admitRetry, isClearedForRetry } from '../../src/commands/retry.js';
+import { isClearedForRetry } from '../../src/commands/retry.js';
 import {
   signQuote,
   type QuoteKeyRing,
@@ -262,6 +265,14 @@ test('each command keeps its refusal codes and calls no Usage operation', async 
       'retry_not_eligible',
     ],
     ['retry', { attempt: failed }, 'retry_not_eligible'],
+    // The quote is checked before opening eligibility and before the payer.
+    [
+      'opening-start',
+      { head: PASSAGE, live: false, payerEnabled: false },
+      'quote_expired',
+    ],
+    // A missing retry target is refused before the quote.
+    ['retry', { live: false }, 'retry_not_eligible'],
   ];
   for (const [kind, world, code] of cases) {
     const sent = send(kind, world);
@@ -279,15 +290,15 @@ test('each command keeps its refusal codes and calls no Usage operation', async 
   }
 });
 
-test('a replay precedes quote expiry, payer state and eligibility', async () => {
-  const { tuple } = COMMANDS.decision;
-  const quoteToken = token('decision', tuple);
+async function receiptOf(kind: keyof typeof COMMANDS) {
+  const { tuple } = COMMANDS[kind];
+  const quoteToken = token(kind, tuple);
   const terms = readUnverifiedQuoteTerms(quoteToken);
   assert.ok(terms);
   const { intent, intentDigest } = await prepareIntent({
     envelope: {
       v: 1,
-      kind: 'decision',
+      kind,
       actor: ACTOR.userId,
       storyId: STORY,
       tuple,
@@ -296,23 +307,30 @@ test('a replay precedes quote expiry, payer state and eligibility', async () => 
     },
     texts: {},
   });
-  const receipt = { intent, intentDigest, admissionId: ID, attemptId: OTHER };
-  const world = { receipt, live: false, payerEnabled: false };
-  const request = {
-    storyId: STORY,
-    operationId: OPERATION,
-    quoteToken,
-    ...tuple,
-  };
-  assert.deepEqual(await admitDecision(fake(world).db, DEPS, ACTOR, request), {
-    status: 'replayed',
-    storyId: STORY,
-    admissionId: ID,
-    attemptId: OTHER,
-  });
+  return { intent, intentDigest, admissionId: ID, attemptId: OTHER };
+}
+
+test('a replay precedes quote expiry, payer state, eligibility and the retry target', async () => {
+  // No head (eligibility unavailable) and no attempt (retry target unavailable).
+  for (const kind of ['decision', 'opening-start', 'retry'] as const) {
+    const world = {
+      receipt: await receiptOf(kind),
+      live: false,
+      payerEnabled: false,
+    };
+    const sent = send(kind, world);
+    assert.deepEqual(
+      await sent.result,
+      { status: 'replayed', storyId: STORY, admissionId: ID, attemptId: OTHER },
+      kind,
+    );
+    assert.ok(!sent.log.includes('usage_lane'), kind);
+    assert.ok(!sent.log.includes('story_play_attempt'), kind);
+  }
+  const world = { receipt: await receiptOf('decision') };
   assert.deepEqual(
     await admitDecision(fake(world).db, DEPS, ACTOR, {
-      ...request,
+      ...send('decision', world).request,
       optionOrdinal: 1,
     }),
     { status: 'refused', code: 'operation_conflict' },

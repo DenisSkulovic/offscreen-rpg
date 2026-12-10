@@ -21,7 +21,7 @@ import {
   readOpeningHold,
   slotTaken,
 } from './eligibility.js';
-import { createFundedAdmission } from './run-command.js';
+import { createFundedAdmission } from './funding.js';
 import { openingAfter } from './records.js';
 import { requireReadCommitted } from './transaction.js';
 import { canonicalIntentJson, type JsonValue } from './intent.js';

@@ -7,6 +7,12 @@ import {
 } from '@offscreen/stories';
 import type { Tx } from '@offscreen/db';
 import { storyPlayAdmission, storyPublication } from '../db/tables/index.js';
+import type { CommandTuple } from './quotes.js';
+import {
+  continuationAfter,
+  openingAfter,
+  type GeneratedAdmission,
+} from './records.js';
 
 /*
  * The current head, hold, slot and participant checks that the command composers and the
@@ -184,6 +190,42 @@ export async function decisionEligibility(
       slotTaken: head ? await slotTaken(tx, storyId, head.sequence) : false,
     }),
   };
+}
+
+/**
+ * The admission a decision or an opening start creates from the current head, or the
+ * reason it may not; an opening start must also name the current foundation.
+ */
+export async function eligibleAdmission(
+  tx: Tx,
+  storyId: string,
+  command: Extract<CommandTuple, { purpose: 'decision' | 'opening-start' }>,
+): Promise<
+  | { readonly admission: GeneratedAdmission; readonly refusal?: undefined }
+  | { readonly refusal: PlayRefusalReason }
+> {
+  const { head, refusal } =
+    command.purpose === 'decision'
+      ? await decisionEligibility(
+          tx,
+          storyId,
+          command.tuple.expectedPublicationId,
+          command.tuple.optionOrdinal,
+        )
+      : await openingStartEligibility(tx, storyId);
+  if (refusal) {
+    return { refusal: refusal.reason };
+  }
+  if (!head) {
+    throw new Error('head check passed without a head');
+  }
+  if (command.purpose === 'decision') {
+    return { admission: continuationAfter(head, command.tuple.optionOrdinal) };
+  }
+  if (head.id !== command.tuple.expectedFoundationId) {
+    return { refusal: 'stale-head' };
+  }
+  return { admission: openingAfter(head) };
 }
 
 /**

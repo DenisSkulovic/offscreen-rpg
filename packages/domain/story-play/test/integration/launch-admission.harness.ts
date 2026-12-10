@@ -28,10 +28,12 @@ import {
   type Quote,
 } from '@offscreen/usage/composition';
 import { storyPlayTrustedContext } from '../../src/writing/usage.js';
-import { admitDecision } from '../../src/commands/decision.js';
-import type { CommandDeps } from '../../src/commands/run-command.js';
-import { admitOpeningStart } from '../../src/commands/start-opening.js';
-import { admitRetry } from '../../src/commands/retry.js';
+import {
+  admitDecision,
+  admitOpeningStart,
+  admitRetry,
+  type CommandDeps,
+} from '../../src/commands/run-command.js';
 import { readOperationStatus } from '../../src/commands/status.js';
 import {
   launchStory,

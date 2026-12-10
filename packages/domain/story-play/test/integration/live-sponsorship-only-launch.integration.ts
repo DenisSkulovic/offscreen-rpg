@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';
 import { financeTransaction } from '@offscreen/usage/composition';
-import { admitDecision } from '../../src/commands/decision.js';
+import { admitDecision } from '../../src/commands/run-command.js';
 import { admitOpeningInTransaction } from '../../src/commands/continue-opening.js';
 import {
   openManaged,
