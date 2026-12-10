@@ -32,6 +32,7 @@ from storage import PRIVATE_DIR_MODE, read_all_complete_records  # noqa: E402
 
 FAST_TICK_S = FAST_TICK_NS / 1_000_000_000
 INSTALLATION_ID = "install-offscreen-test"
+BOOT_ID = "boot-collector"
 
 
 def _stat_line(pid: int, comm: str, *, starttime: int = 42_000, rss: int = 512) -> bytes:
@@ -72,7 +73,6 @@ class FakeClock:
 
     def clock(self) -> InjectableClock:
         return InjectableClock(
-            boot_id=self.boot_id,
             wall_seconds=lambda: 1_764_000_000.0 + self._mono_ns / 1e9,
             monotonic_ns=lambda: self._mono_ns,
         )
@@ -434,7 +434,7 @@ class FastCollectionTest(unittest.TestCase):
             proc=FakeProcRoot({}),
             store=__import__("storage").RecordStore(
                 self.state_root,
-                build_scope_id(INSTALLATION_ID, self.clock.boot_id),
+                build_scope_id(INSTALLATION_ID, BOOT_ID),
                 self.clock.clock(),
                 create_root=True,
             ),

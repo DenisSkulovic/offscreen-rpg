@@ -193,9 +193,8 @@ def build_scope_id(
 
 @dataclass
 class InjectableClock:
-    """Wall and monotonic sources for tests and production."""
+    """Wall and monotonic time sources for tests and production; no identity."""
 
-    boot_id: str = "unknown-boot"
     wall_seconds: Optional[Callable[[], float]] = None
     monotonic_ns: Optional[Callable[[], int]] = None
 

@@ -632,6 +632,7 @@ def collect_process_cycle_records(
     *,
     clock: InjectableClock,
     installation_id: str,
+    boot_id: str,
     collector_session: str,
     sequence_start: int,
     prior_keys: Optional[dict[int, int]] = None,
@@ -639,7 +640,7 @@ def collect_process_cycle_records(
     atop_enabled: bool = False,
     include_pss: bool = False,
 ) -> tuple[list[dict[str, Any]], int, dict[int, int]]:
-    scope_id = build_scope_id(installation_id, clock.boot_id, "host")
+    scope_id = build_scope_id(installation_id, boot_id, "host")
     sequence = sequence_start
     observations, coverage = observe_all_processes(proc, scope_id, prior_keys=prior_keys)
     if atop_consent and atop_enabled:

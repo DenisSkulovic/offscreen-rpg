@@ -15,10 +15,16 @@ from runtime import (
     COMMAND_TIMEOUT_S,
     CommandOutcome,
     CommandRunner,
+    DockerEndpoint,
+    KindInventory,
+    KindNode,
     KubeProbeState,
     RuntimeConfig,
     default_command_runner,
+    discover_kind_nodes,
+    resolve_docker_endpoint,
     run_bounded_command,
+    runtime_command_environment,
     verify_kubeconfig_identity,
 )
 
@@ -982,16 +988,12 @@ def partition_cgroup_container_ids(
     return accepted, gaps
 
 
-def cgroup_docker_exec_argv(config: RuntimeConfig, kind_node: str) -> list[str]:
-    """Fixed argv for one bounded docker exec per Kind node; IDs never appear in args."""
-    return [
-        "--context",
-        config.docker_context,
-        "exec",
-        "-i",
-        kind_node,
-        KIND_CGROUP_PROBE_PATH,
-    ]
+def cgroup_docker_exec_argv(endpoint: DockerEndpoint, node: KindNode) -> list[str]:
+    """Fixed argv for one bounded docker exec per Kind node, addressed by its verified full ID.
+
+    Pod container IDs never appear in args; they arrive on stdin.
+    """
+    return endpoint.args("exec", "-i", node.container_id, KIND_CGROUP_PROBE_PATH)
 
 
 def default_cgroup_stdin_runner(
@@ -1002,13 +1004,16 @@ def default_cgroup_stdin_runner(
     stdin_text: str,
 ) -> CommandOutcome:
     return run_bounded_command(
-        [command, *args], timeout_s=timeout_s, stdin_bytes=stdin_text.encode("utf-8")
+        [command, *args],
+        timeout_s=timeout_s,
+        stdin_bytes=stdin_text.encode("utf-8"),
+        env=runtime_command_environment(),
     )
 
 
 def fetch_cgroup_probe(
-    config: RuntimeConfig,
-    kind_node: str,
+    endpoint: DockerEndpoint,
+    node: KindNode,
     container_ids: list[str],
     *,
     run_stdin: CgroupStdinRunner = default_cgroup_stdin_runner,
@@ -1017,7 +1022,7 @@ def fetch_cgroup_probe(
     if not accepted:
         return None, CgroupAccessState.GAP, "no valid container ids"
     stdin_text = "\n".join(accepted) + "\n"
-    argv = cgroup_docker_exec_argv(config, kind_node)
+    argv = cgroup_docker_exec_argv(endpoint, node)
     outcome = run_stdin(
         "docker",
         argv,
@@ -1307,7 +1312,7 @@ class CgroupCollector:
         *,
         clock: InjectableClock,
         collector_session: str,
-        kind_nodes: list[str],
+        kind: Optional[KindInventory],
         container_ids_by_node: Mapping[str, list[str]],
         state: CgroupCollectionState,
         now_mono_s: float,
@@ -1318,42 +1323,32 @@ class CgroupCollector:
             self.config.boot_id,
             f"cgroup:{self.config.kube_context}",
         )
-        if not kube_probes_permitted:
-            return (
-                [
-                    _cgroup_coverage_record(
-                        clock=clock,
-                        collector_session=collector_session,
-                        scope_id=scope_id,
-                        sequence=state.sequence + 1,
-                        reason="kube probes not permitted",
-                        access=CgroupAccessState.SKIPPED,
-                    )
-                ],
-                CgroupAccessState.SKIPPED,
+        def skipped(reason: str) -> tuple[list[dict[str, Any]], CgroupAccessState]:
+            coverage = _cgroup_coverage_record(
+                clock=clock,
+                collector_session=collector_session,
+                scope_id=scope_id,
+                sequence=state.sequence + 1,
+                reason=reason,
+                access=CgroupAccessState.SKIPPED,
             )
+            return [coverage], CgroupAccessState.SKIPPED
 
+        if not kube_probes_permitted or kind is None:
+            return skipped("kube probes not permitted")
         permitted, gap = refuse_cross_target(self.config, self.run)
         if not permitted:
-            return (
-                [
-                    _cgroup_coverage_record(
-                        clock=clock,
-                        collector_session=collector_session,
-                        scope_id=scope_id,
-                        sequence=state.sequence + 1,
-                        reason=gap,
-                        access=CgroupAccessState.SKIPPED,
-                    )
-                ],
-                CgroupAccessState.SKIPPED,
-            )
+            return skipped(gap)
+        endpoint, admitted_gap = self._admit_nodes(kind)
+        if endpoint is None:
+            return skipped(admitted_gap)
 
         records: list[dict[str, Any]] = []
         sequence = state.sequence
         worst = CgroupAccessState.OK
 
-        for node_name in kind_nodes:
+        for node in kind.nodes:
+            node_name = node.name
             last = state.last_probe_mono_s_by_node.get(node_name, 0.0)
             if now_mono_s - last < CGROUP_PROBE_INTERVAL_S:
                 continue
@@ -1376,8 +1371,8 @@ class CgroupCollector:
                 continue
 
             stdout, access, reason = fetch_cgroup_probe(
-                self.config,
-                node_name,
+                endpoint,
+                node,
                 accepted,
                 run_stdin=self.run_stdin,
             )
@@ -1414,6 +1409,23 @@ class CgroupCollector:
 
         state.sequence = sequence
         return records, worst
+
+    def _admit_nodes(self, kind: KindInventory) -> tuple[Optional[DockerEndpoint], str]:
+        """Re-establish node ownership on a freshly verified endpoint before any exec."""
+        profile = self.config.profile()
+        if profile is None:
+            return None, "missing kind profile"
+        endpoint, _, gap = resolve_docker_endpoint(self.config.docker_context, self.run)
+        if endpoint is None:
+            return None, gap
+        if endpoint.daemon_id != kind.daemon_id:
+            return None, "docker daemon identity changed since kind verification"
+        current, gap = discover_kind_nodes(profile, endpoint, self.run)
+        if current is None:
+            return None, gap
+        if current != kind:
+            return None, "kind node identity changed since verification"
+        return endpoint, ""
 
 
 def _worst_cgroup_state(

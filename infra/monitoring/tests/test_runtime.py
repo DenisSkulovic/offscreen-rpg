@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,12 +14,24 @@ import time
 import unittest
 import unittest.mock
 from pathlib import Path
+from typing import Any
 
 MONITORING_ROOT = Path(__file__).resolve().parents[1]
 if str(MONITORING_ROOT) not in sys.path:
     sys.path.insert(0, str(MONITORING_ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from records import InjectableClock, encode_record, new_collector_session  # noqa: E402
+from docker_fixtures import (  # noqa: E402
+    CONTROL_PLANE,
+    RELEASE_API_BINDING,
+    RELEASE_CLUSTER,
+    WORKER,
+    FakeContainer,
+    FakeDocker,
+    kind_node,
+)
+from kube import default_cgroup_stdin_runner  # noqa: E402
+from records import InjectableClock, build_scope_id, encode_record, new_collector_session  # noqa: E402
 import runtime  # noqa: E402
 from runtime import (  # noqa: E402
     ALLOWED_KUBE_CONTEXTS,
@@ -30,8 +43,11 @@ from runtime import (  # noqa: E402
     RELEASE_API_PORT,
     RuntimeConfig,
     CommandOutcome,
-    count_kubectl_probes,
-    discover_kind_inventory,
+    DOCKER_CONTEXT_HOST_FORMAT,
+    DOCKER_INSPECT_FORMAT,
+    KindInventory,
+    KindNode,
+    default_command_runner,
     parse_byte_quantity,
     parse_docker_mem_usage_pair,
     parse_docker_stats_json,
@@ -41,6 +57,7 @@ from runtime import (  # noqa: E402
 )
 
 INSTALLATION_ID = "install-runtime-test"
+BOOT_ID = "boot-runtime"
 FULL_ID_A = "a" * 64
 FULL_ID_B = "b" * 64
 SHORT_A = FULL_ID_A[:12]
@@ -101,24 +118,14 @@ def _release_config(kube_path: Path, *, context: str = "kind-offscreen-release")
     )
 
 
-def _kind_bootstrap_runner(
+def _kubeconfig_runner(
     kube_path: Path,
     *,
     port: int = RELEASE_API_PORT,
     context: str = "kind-offscreen-release",
-    cluster_name: str = "offscreen-release",
-    docker_label: str = "offscreen-release",
 ) -> RecordingRunner:
-    kube_cluster = f"kind-{cluster_name}"
-    nodes = f"{cluster_name}-control-plane\n{cluster_name}-worker\n"
     return RecordingRunner(
         {
-            ("kind", ("get", "clusters")): CommandOutcome(
-                ok=True, status=0, stdout=f"{cluster_name}\n", stderr=""
-            ),
-            ("kind", ("get", "nodes", "--name", cluster_name)): CommandOutcome(
-                ok=True, status=0, stdout=nodes, stderr=""
-            ),
             (
                 "kubectl",
                 (
@@ -135,7 +142,7 @@ def _kind_bootstrap_runner(
             ): CommandOutcome(
                 ok=True,
                 status=0,
-                stdout=_kubeconfig_view(context, kube_cluster, port),
+                stdout=_kubeconfig_view(context, "kind-offscreen-release", port),
                 stderr="",
             ),
         }
@@ -176,7 +183,7 @@ class VerifyKubeconfigTest(unittest.TestCase):
             self.tmp.unlink()
 
     def test_exact_context_and_release_port(self) -> None:
-        runner = _kind_bootstrap_runner(self.tmp, port=RELEASE_API_PORT)
+        runner = _kubeconfig_runner(self.tmp, port=RELEASE_API_PORT)
         config = _release_config(self.tmp)
         ok, port, gap = verify_kubeconfig_identity(config, runner)
         self.assertTrue(ok)
@@ -187,131 +194,191 @@ class VerifyKubeconfigTest(unittest.TestCase):
         self.assertIn("kind-offscreen-release", joined)
 
     def test_context_mismatch_blocks_kube_verification(self) -> None:
-        runner = _kind_bootstrap_runner(self.tmp, port=RELEASE_API_PORT)
+        runner = _kubeconfig_runner(self.tmp, port=RELEASE_API_PORT)
         config = _release_config(self.tmp, context="kind-wrong")
         ok, _, gap = verify_kubeconfig_identity(config, runner)
         self.assertFalse(ok)
         self.assertIn("allowlist", gap)
 
     def test_release_port_enforced(self) -> None:
-        runner = _kind_bootstrap_runner(self.tmp, port=RELEASE_API_PORT + 1)
+        runner = _kubeconfig_runner(self.tmp, port=RELEASE_API_PORT + 1)
         config = _release_config(self.tmp)
         ok, _, gap = verify_kubeconfig_identity(config, runner)
         self.assertFalse(ok)
         self.assertIn("requires loopback port", gap)
 
 
-class DiscoverKindTest(unittest.TestCase):
+class _FakeDockerTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = Path(__file__).resolve().parent / "_fixture_kubeconfig_release.json"
-        self.tmp.write_text("{}", encoding="utf-8")
+        self.docker = FakeDocker()
+        self.addCleanup(self.docker.close)
+        self.clock = InjectableClock(monotonic_ns=lambda: 9_000_000)
 
-    def tearDown(self) -> None:
-        if self.tmp.exists():
-            self.tmp.unlink()
-
-    def test_kind_nodes_and_docker_label(self) -> None:
-        from runtime import KIND_PROFILE_BY_CONTEXT
-
-        profile = KIND_PROFILE_BY_CONTEXT["kind-offscreen-release"]
-        runner = _kind_bootstrap_runner(self.tmp)
-
-        def combined_runner(
-            command: str,
-            args: list[str],
-            *,
-            timeout_s: float = 2.5,
-        ) -> CommandOutcome:
-            if command == "docker" and "inspect" in args:
-                runner.calls.append((command, list(args), timeout_s))
-                return CommandOutcome(ok=True, status=0, stdout="offscreen-release\n", stderr="")
-            return runner(command, args, timeout_s=timeout_s)
-
-        nodes, gap = discover_kind_inventory(profile, combined_runner, docker_context="default")
-        self.assertEqual(gap, "")
-        self.assertEqual(
-            nodes,
-            ["offscreen-release-control-plane", "offscreen-release-worker"],
-        )
-
-
-class DockerSnapshotTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.clock = InjectableClock(boot_id="boot-runtime", monotonic_ns=lambda: 9_000_000)
-
-    def _inspect_line(self, full_id: str, name: str) -> str:
-        return f"{full_id}\t/{name}\t2026-01-01T00:00:00.000000000Z\trunning\timg:tag\n"
-
-    def _stats_line(self, used: str, cache: str = "") -> str:
-        payload = {"MemUsage": f"{used} / 2 GiB", "CPUPerc": "1.23%", "PIDs": "2"}
-        if cache:
-            payload["Cache"] = cache
-        return json.dumps(payload)
-
-    def test_happy_path_records_without_secrets(self) -> None:
-        responses: dict[tuple[str, tuple[str, ...]], CommandOutcome] = {}
-        responses[("docker", ("--context", "default", "ps", "--no-trunc", "--format"))] = (
-            CommandOutcome(
-                ok=True,
-                status=0,
-                stdout=f"{SHORT_A}\tfoo\trunning\n",
-                stderr="",
-            )
-        )
-
-        def runner(command: str, args: list[str], *, timeout_s: float = 2.5) -> CommandOutcome:
-            if command == "docker" and args[:3] == ["--context", "default", "ps"]:
-                return CommandOutcome(
-                    ok=True,
-                    status=0,
-                    stdout=f"{SHORT_A}\tfoo\trunning\n",
-                    stderr="",
-                )
-            if command == "docker" and "inspect" in args:
-                return CommandOutcome(
-                    ok=True,
-                    status=0,
-                    stdout=self._inspect_line(FULL_ID_A, "foo"),
-                    stderr="",
-                )
-            if command == "docker" and "stats" in args:
-                return CommandOutcome(
-                    ok=True,
-                    status=0,
-                    stdout=self._stats_line("100 MiB", "10 MiB") + "\n",
-                    stderr="",
-                )
-            return CommandOutcome(ok=False, status=1, stdout="", stderr="")
-
+    def _collector(self, context: str = "local") -> DockerSnapshotCollector:
         config = RuntimeConfig(
-            docker_context="default",
+            docker_context=context,
             kubeconfig_path="/tmp/unused-kubeconfig",
             kube_context="kind-offscreen-release",
             installation_id=INSTALLATION_ID,
+            boot_id=BOOT_ID,
         )
-        collector = DockerSnapshotCollector(config, run=runner)
-        records, _, state, kube_state = collector.collect_snapshots(
+        return DockerSnapshotCollector(config, run=self.docker)
+
+    def _cycle(self, collector: DockerSnapshotCollector):
+        return collector.collect_snapshots(
             clock=self.clock,
             collector_session=new_collector_session(),
             sequence_start=0,
             kube_verified=True,
         )
+
+
+class DockerEndpointTest(_FakeDockerTest):
+    """Proofs 1-4: a local Unix socket only, named explicitly, never re-resolved mid-cycle."""
+
+    def test_local_unix_socket_context_binds_every_daemon_command(self) -> None:
+        host = self.docker.add_daemon("local", "daemon-a", [FakeContainer(FULL_ID_A, "app")])
+        records, _, state, _ = self._cycle(self._collector())
+        self.assertEqual(state, DockerAccessState.OK)
+        self.assertEqual(
+            self.docker.calls[0], ["context", "inspect", "local", "--format", DOCKER_CONTEXT_HOST_FORMAT]
+        )
+        daemon_calls = self.docker.calls[1:]
+        self.assertEqual([args[2] for args in daemon_calls], ["info", "ps", "inspect", "stats"])
+        self.assertTrue(all(args[:2] == ["--host", host] for args in daemon_calls))
+        self.assertFalse([args for args in self.docker.calls if "--context" in args])
+        snapshot = next(r for r in records if r["kind"] == "docker_snapshot")
+        self.assertEqual(snapshot["docker"]["context"], "local")
+        self.assertNotIn(host, json.dumps(records))  # the endpoint is never persisted
+
+    def test_non_local_or_malformed_endpoints_refuse_without_daemon_commands(self) -> None:
+        regular_file = Path(self.docker.local_socket("probe").removeprefix("unix://")).parent / "f"
+        regular_file.write_text("", encoding="utf-8")
+        cases = {
+            '"tcp://127.0.0.1:2375"': "unreadable",
+            '"ssh://user@remote"': "unreadable",
+            '"npipe:////./pipe/docker_engine"': "unreadable",
+            '"unix://relative/docker.sock"': "unreadable",
+            '"unix:///tmp/../tmp/docker.sock"': "unreadable",
+            '"unix:///nonexistent/offscreen/docker.sock"': "daemon_absent",
+            json.dumps(f"unix://{regular_file}"): "daemon_absent",
+            "not json": "unreadable",
+            '{"Host": "unix:///var/run/docker.sock"}': "unreadable",
+            '""': "unreadable",
+        }
+        for stdout, expected in cases.items():
+            with self.subTest(stdout):
+                self.docker.calls.clear()
+                self.docker.overrides[("context", "inspect")] = CommandOutcome(
+                    ok=True, status=0, stdout=stdout + "\n", stderr=""
+                )
+                records, _, state, _ = self._cycle(self._collector())
+                self.assertEqual(state.value, expected)
+                self.assertEqual([r["kind"] for r in records], ["coverage"])
+                self.assertEqual(records[0]["coverage"]["dockerAccessState"], expected)
+                self.assertEqual(self.docker.daemon_calls(), [])
+
+    def test_invalid_context_name_runs_nothing(self) -> None:
+        for context in ("-H", "--host=tcp://x", ""):
+            with self.subTest(context):
+                records, _, state, _ = self._cycle(self._collector(context))
+                self.assertEqual(state, DockerAccessState.UNREADABLE)
+                self.assertEqual(self.docker.calls, [])
+
+    def test_missing_or_refused_daemon_identity_refuses_container_commands(self) -> None:
+        self.docker.add_daemon("local", "daemon-a", [FakeContainer(FULL_ID_A, "app")])
+        cases = {
+            '""': "unreadable",
+            '"bad id with spaces"': "unreadable",
+            "null": "unreadable",
+        }
+        for stdout, expected in cases.items():
+            with self.subTest(stdout):
+                self.docker.calls.clear()
+                self.docker.overrides = {
+                    ("--host",): CommandOutcome(ok=True, status=0, stdout=stdout, stderr="")
+                }
+                _, _, state, _ = self._cycle(self._collector())
+                self.assertEqual(state.value, expected)
+                self.assertEqual([args[2] for args in self.docker.daemon_calls()], ["info"])
+        self.docker.overrides = {
+            ("--host",): CommandOutcome(ok=False, status=1, stdout="", stderr="permission denied")
+        }
+        _, _, state, _ = self._cycle(self._collector())
+        self.assertEqual(state, DockerAccessState.DENIED)
+
+    def test_context_mutation_after_resolution_cannot_redirect_the_cycle(self) -> None:
+        first = self.docker.add_daemon("local", "daemon-a", [FakeContainer(FULL_ID_A, "app")])
+        other = self.docker.local_socket("other")
+        self.docker.daemon_ids[other] = "daemon-b"
+        self.docker.containers[other] = [FakeContainer(FULL_ID_B, "other")]
+
+        def repoint(args: list[str]) -> None:
+            if args[2:3] == ["info"]:
+                self.docker.contexts["local"] = other  # the context changes mid-cycle
+
+        self.docker.before = repoint
+        records, _, _, _ = self._cycle(self._collector())
+        self.assertTrue(all(args[1] == first for args in self.docker.daemon_calls()))
+        snapshots = [r for r in records if r["kind"] == "docker_snapshot"]
+        self.assertEqual([s["docker"]["containerId"] for s in snapshots], [FULL_ID_A])
+
+    def test_ambient_connection_overrides_never_reach_runtime_commands(self) -> None:
+        tmp = Path(tempfile.mkdtemp(prefix="offscreen-fake-docker-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        fake = tmp / "docker"
+        fake.write_text(
+            f"#!{sys.executable}\n"
+            "import json, os, sys\n"
+            "keys = [k for k in os.environ if k.startswith('DOCKER_')]\n"
+            "print(json.dumps({'argv': sys.argv[1:], 'env': {k: os.environ[k] for k in keys},"
+            " 'stdin': sys.stdin.read()}))\n",
+            encoding="utf-8",
+        )
+        fake.chmod(0o755)
+        ambient = {
+            "PATH": f"{tmp}{os.pathsep}{os.environ.get('PATH', '')}",
+            "DOCKER_HOST": "tcp://remote.example:2376",
+            "DOCKER_CONTEXT": "remote",
+            "DOCKER_TLS": "1",
+            "DOCKER_TLS_VERIFY": "1",
+            "DOCKER_CERT_PATH": "/remote/certs",
+            "DOCKER_CONFIG": str(tmp / "config"),
+        }
+        with unittest.mock.patch.dict(os.environ, ambient):
+            plain = default_command_runner("docker", ["--host", "unix:///run/x.sock", "info"])
+            piped = default_cgroup_stdin_runner(
+                "docker", ["--host", "unix:///run/x.sock", "exec"], timeout_s=5, stdin_text="ids\n"
+            )
+        for outcome in (plain, piped):
+            self.assertTrue(outcome.ok, outcome)
+            seen = json.loads(outcome.stdout)
+            self.assertEqual(seen["env"], {"DOCKER_CONFIG": str(tmp / "config")})
+            self.assertEqual(seen["argv"][:2], ["--host", "unix:///run/x.sock"])
+        self.assertEqual(json.loads(piped.stdout)["stdin"], "ids\n")
+
+
+class DockerSnapshotTest(_FakeDockerTest):
+    def test_happy_path_records_without_secrets(self) -> None:
+        self.docker.add_daemon(
+            "local", "daemon-a", [FakeContainer(FULL_ID_A, "foo", mem_usage="100 MiB / 2 GiB")]
+        )
+        records, _, state, kube_state = self._cycle(self._collector())
         self.assertEqual(state, DockerAccessState.OK)
         self.assertEqual(kube_state, KubeProbeState.VERIFIED)
         snapshot = next(r for r in records if r["kind"] == "docker_snapshot")
         self.assertEqual(snapshot["docker"]["containerId"], FULL_ID_A)
-        self.assertEqual(snapshot["stats"]["memWorkingSetBytes"], 90 * 1024 * 1024)
+        self.assertEqual(snapshot["stats"]["memUsageUsedBytes"], 100 * 1024 * 1024)
         encode_record(snapshot)
         for forbidden in FORBIDDEN_PERSISTENCE_KEYS:
             self.assertNotIn(forbidden, json.dumps(snapshot))
 
-    def test_docker_absent(self) -> None:
+    def test_docker_cli_absent(self) -> None:
         def runner(command: str, args: list[str], *, timeout_s: float = 2.5) -> CommandOutcome:
             return CommandOutcome(ok=False, status=None, stdout="", stderr="", missing=True)
 
         config = _release_config(Path("/tmp/kubeconfig-missing"))
-        collector = DockerSnapshotCollector(config, run=runner)
-        records, _, state, _ = collector.collect_snapshots(
+        records, _, state, _ = DockerSnapshotCollector(config, run=runner).collect_snapshots(
             clock=self.clock,
             collector_session=new_collector_session(),
             sequence_start=0,
@@ -319,160 +386,228 @@ class DockerSnapshotTest(unittest.TestCase):
         )
         self.assertEqual(state, DockerAccessState.DAEMON_ABSENT)
         self.assertEqual(records[0]["coverage"]["dockerAccessState"], "daemon_absent")
+        self.assertEqual(records[0]["scopeId"], build_scope_id(INSTALLATION_ID, BOOT_ID, "docker:default"))
 
-    def test_malformed_ps_row_partial_coverage(self) -> None:
-        def runner(command: str, args: list[str], *, timeout_s: float = 2.5) -> CommandOutcome:
-            if "ps" in args:
-                return CommandOutcome(
-                    ok=True,
-                    status=0,
-                    stdout=f"not-an-id\tfoo\trunning\n",
-                    stderr="",
-                )
-            return CommandOutcome(ok=False, status=1, stdout="", stderr="")
-
-        collector = DockerSnapshotCollector(_release_config(Path("/tmp/k")), run=runner)
-        records, _, state, _ = collector.collect_snapshots(
-            clock=self.clock,
-            collector_session=new_collector_session(),
-            sequence_start=0,
-            kube_verified=True,
+    def test_short_malformed_or_mismatched_ids_are_never_attributed(self) -> None:
+        """Proof 8: only a full ID that inspect confirms becomes a sample; stats use it."""
+        host = self.docker.add_daemon(
+            "local", "daemon-a", [FakeContainer(FULL_ID_A, "good"), FakeContainer(FULL_ID_B, "b")]
         )
+        listing = (
+            f"{FULL_ID_A}\tgood\trunning\n"
+            f"{SHORT_B}\tshort\trunning\n"
+            f"{FULL_ID_A.upper()}\tupper\trunning\n"
+            f"sha256:{FULL_ID_B}\tprefixed\trunning\n"
+            f"{FULL_ID_B}\tmismatched\trunning\n"
+            "garbage\n"
+        )
+        self.docker.overrides[("--host", host, "ps")] = CommandOutcome(
+            ok=True, status=0, stdout=listing, stderr=""
+        )
+        mismatched = CommandOutcome(
+            ok=True,
+            status=0,
+            stdout=f"{'e' * 64}\t/b\t2026-01-01T00:00:00Z\trunning\timg\n",
+            stderr="",
+        )
+        self.docker.overrides[("--host", host, "inspect", "--format", DOCKER_INSPECT_FORMAT, FULL_ID_B)] = mismatched
+        records, _, state, _ = self._cycle(self._collector())
+        self.assertEqual(state, DockerAccessState.OK)
+        snapshots = [r for r in records if r["kind"] == "docker_snapshot"]
+        self.assertEqual([s["docker"]["containerId"] for s in snapshots], [FULL_ID_A])
+        self.assertTrue(any(r.get("coverage", {}).get("partialDockerSnapshot") for r in records))
+        inspected = [args[-1] for args in self.docker.daemon_calls() if args[2] == "inspect"]
+        self.assertEqual(inspected, [FULL_ID_A, FULL_ID_B])  # never a short or malformed ref
+        stats = [args[-1] for args in self.docker.daemon_calls() if args[2] == "stats"]
+        self.assertEqual(stats, [FULL_ID_A])
+
+    def test_multiline_inspect_is_not_attributed(self) -> None:
+        host = self.docker.add_daemon("local", "daemon-a", [FakeContainer(FULL_ID_A, "app")])
+        line = f"{FULL_ID_A}\t/app\t2026-01-01T00:00:00Z\trunning\timg\n"
+        self.docker.overrides[("--host", host, "inspect")] = CommandOutcome(
+            ok=True, status=0, stdout=line * 2, stderr=""
+        )
+        records, _, _, _ = self._cycle(self._collector())
+        self.assertFalse([r for r in records if r["kind"] == "docker_snapshot"])
+
+    def test_listing_of_only_malformed_rows_is_partial_not_empty(self) -> None:
+        host = self.docker.add_daemon("local", "daemon-a", [])
+        self.docker.overrides[("--host", host, "ps")] = CommandOutcome(
+            ok=True, status=0, stdout="not-an-id\tfoo\trunning\n", stderr=""
+        )
+        records, _, state, _ = self._cycle(self._collector())
+        self.assertEqual(state, DockerAccessState.OK)
+        self.assertTrue(records[0]["coverage"]["partialDockerSnapshot"])
+
+    def test_no_containers(self) -> None:
+        self.docker.add_daemon("local", "daemon-a", [])
+        records, _, state, _ = self._cycle(self._collector())
         self.assertEqual(state, DockerAccessState.NO_CONTAINERS)
+        self.assertEqual(records[0]["coverage"]["reason"], "no containers listed")
 
     def test_missing_inspect_partial_response(self) -> None:
-        def runner(command: str, args: list[str], *, timeout_s: float = 2.5) -> CommandOutcome:
-            if "ps" in args:
-                return CommandOutcome(
-                    ok=True,
-                    status=0,
-                    stdout=f"{SHORT_A}\tfoo\trunning\n",
-                    stderr="",
-                )
-            if "inspect" in args:
-                return CommandOutcome(ok=False, status=1, stdout="", stderr="denied")
-            return CommandOutcome(ok=False, status=1, stdout="", stderr="")
-
-        collector = DockerSnapshotCollector(_release_config(Path("/tmp/k")), run=runner)
-        records, _, state, _ = collector.collect_snapshots(
-            clock=self.clock,
-            collector_session=new_collector_session(),
-            sequence_start=0,
-            kube_verified=True,
+        host = self.docker.add_daemon("local", "daemon-a", [FakeContainer(FULL_ID_A, "foo")])
+        self.docker.overrides[("--host", host, "inspect")] = CommandOutcome(
+            ok=False, status=1, stdout="", stderr="denied"
         )
+        records, _, state, _ = self._cycle(self._collector())
         self.assertEqual(state, DockerAccessState.OK)
         self.assertTrue(any(r.get("coverage", {}).get("partialDockerSnapshot") for r in records))
 
     def test_duplicate_names_flagged(self) -> None:
-        def runner(command: str, args: list[str], *, timeout_s: float = 2.5) -> CommandOutcome:
-            if "ps" in args:
-                return CommandOutcome(
-                    ok=True,
-                    status=0,
-                    stdout=f"{SHORT_A}\tsame\trunning\n{SHORT_B}\tsame\trunning\n",
-                    stderr="",
-                )
-            if "inspect" in args and SHORT_A in args[-1]:
-                return CommandOutcome(
-                    ok=True, status=0, stdout=self._inspect_line(FULL_ID_A, "same"), stderr=""
-                )
-            if "inspect" in args:
-                return CommandOutcome(
-                    ok=True, status=0, stdout=self._inspect_line(FULL_ID_B, "same"), stderr=""
-                )
-            if "stats" in args:
-                return CommandOutcome(
-                    ok=True,
-                    status=0,
-                    stdout=self._stats_line("10 MiB") + "\n",
-                    stderr="",
-                )
-            return CommandOutcome(ok=False, status=1, stdout="", stderr="")
-
-        collector = DockerSnapshotCollector(_release_config(Path("/tmp/k")), run=runner)
-        records, _, _, _ = collector.collect_snapshots(
-            clock=self.clock,
-            collector_session=new_collector_session(),
-            sequence_start=0,
-            kube_verified=True,
+        self.docker.add_daemon(
+            "local", "daemon-a", [FakeContainer(FULL_ID_A, "same"), FakeContainer(FULL_ID_B, "same")]
         )
+        records, _, _, _ = self._cycle(self._collector())
         snapshots = [r for r in records if r["kind"] == "docker_snapshot"]
         self.assertEqual(len(snapshots), 2)
         self.assertTrue(all(s["docker"]["duplicateName"] for s in snapshots))
 
-    def test_stale_identity_when_started_at_changes(self) -> None:
-        def runner(command: str, args: list[str], *, timeout_s: float = 2.5) -> CommandOutcome:
-            if "ps" in args:
-                return CommandOutcome(
-                    ok=True,
-                    status=0,
-                    stdout=f"{SHORT_A}\tfoo\trunning\n",
-                    stderr="",
-                )
-            if "inspect" in args:
-                return CommandOutcome(
-                    ok=True,
-                    status=0,
-                    stdout=self._inspect_line(FULL_ID_A, "foo"),
-                    stderr="",
-                )
-            if "stats" in args:
-                return CommandOutcome(
-                    ok=True,
-                    status=0,
-                    stdout=self._stats_line("10 MiB") + "\n",
-                    stderr="",
-                )
-            return CommandOutcome(ok=False, status=1, stdout="", stderr="")
+    def test_restart_detection_and_daemon_identities_never_share_state(self) -> None:
+        """Proof 5: each daemon has its own scope and its own prior start times."""
+        container_a = FakeContainer(FULL_ID_A, "app", started_at="2026-01-01T00:00:00Z")
+        host_a = self.docker.add_daemon("local", "daemon-a", [container_a])
+        host_b = self.docker.local_socket("daemon-b")
+        self.docker.daemon_ids[host_b] = "daemon-b"
+        self.docker.containers[host_b] = [
+            FakeContainer(FULL_ID_A, "app", started_at="2026-06-01T00:00:00Z")
+        ]
+        collector = self._collector()
 
-        collector = DockerSnapshotCollector(_release_config(Path("/tmp/k")), run=runner)
-        records, _, _, _ = collector.collect_snapshots(
-            clock=self.clock,
-            collector_session=new_collector_session(),
-            sequence_start=0,
-            kube_verified=True,
-            prior_container_started_at={FULL_ID_A: "2025-01-01T00:00:00Z"},
+        def snapshot() -> dict[str, Any]:
+            records, _, _, _ = self._cycle(collector)
+            return next(r for r in records if r["kind"] == "docker_snapshot")
+
+        on_a = snapshot()
+        self.docker.contexts["local"] = host_b
+        on_b = snapshot()
+        self.docker.contexts["local"] = host_a
+        back_on_a = snapshot()
+        container_a.started_at = "2026-02-01T00:00:00Z"
+        restarted_on_a = snapshot()
+
+        scope = lambda daemon: build_scope_id(INSTALLATION_ID, BOOT_ID, f"docker:local:{daemon}")  # noqa: E731
+        self.assertEqual(
+            [s["scopeId"] for s in (on_a, on_b, back_on_a, restarted_on_a)],
+            [scope("daemon-a"), scope("daemon-b"), scope("daemon-a"), scope("daemon-a")],
         )
-        snapshot = next(r for r in records if r["kind"] == "docker_snapshot")
-        self.assertTrue(snapshot["docker"]["staleIdentity"])
+        self.assertEqual(
+            [s["docker"]["staleIdentity"] for s in (on_a, on_b, back_on_a, restarted_on_a)],
+            [False, False, False, True],
+        )
+
+
+class KindInventoryTest(_FakeDockerTest):
+    """Proof 6: the exact release node set on the verified endpoint, nothing else."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.kubeconfig = Path(tempfile.mkdtemp(prefix="offscreen-kind-")) / "kubeconfig"
+        self.addCleanup(shutil.rmtree, self.kubeconfig.parent, True)
+        self.kubeconfig.write_text("{}", encoding="utf-8")
+        self.docker.other = _kubeconfig_runner(self.kubeconfig)
+        self.config = RuntimeConfig(
+            docker_context="local",
+            kubeconfig_path=str(self.kubeconfig),
+            kube_context="kind-offscreen-release",
+            installation_id=INSTALLATION_ID,
+            boot_id=BOOT_ID,
+        )
+
+    def _verify(self, *nodes: FakeContainer) -> dict[str, Any]:
+        self.docker.add_daemon("local", "daemon-a", list(nodes))
+        return verify_local_runtime(self.config, self.docker)
+
+    def test_exact_release_inventory_is_verified_with_ids(self) -> None:
+        report = self._verify(
+            kind_node(CONTROL_PLANE, "c" * 64), kind_node(WORKER, "d" * 64),
+            FakeContainer(FULL_ID_A, "unrelated"),
+        )
+        self.assertEqual(report["gaps"], [])
+        self.assertTrue(report["kubeProbesPermitted"])
+        self.assertEqual(
+            report["kind"],
+            KindInventory(
+                daemon_id="daemon-a",
+                nodes=(KindNode(CONTROL_PLANE, "c" * 64), KindNode(WORKER, "d" * 64)),
+            ),
+        )
+        self.assertFalse([args for args in self.docker.calls if args and args[0] == "kind"])
+
+    def test_inventory_violations_refuse_nested_probes(self) -> None:
+        cp, wk = "c" * 64, "d" * 64
+        cases = {
+            "foreign cluster label": [kind_node(CONTROL_PLANE, cp), kind_node(WORKER, wk, cluster="other")],
+            "wrong role": [kind_node(CONTROL_PLANE, cp), kind_node(WORKER, wk, role="control-plane")],
+            "extra node": [
+                kind_node(CONTROL_PLANE, cp), kind_node(WORKER, wk),
+                kind_node(f"{RELEASE_CLUSTER}-worker2", "e" * 64),
+            ],
+            "missing node": [kind_node(CONTROL_PLANE, cp)],
+            "foreign name": [kind_node(CONTROL_PLANE, cp), kind_node("intruder", wk, role="worker")],
+            "duplicate name": [kind_node(CONTROL_PLANE, cp), kind_node(CONTROL_PLANE, wk)],
+            "stopped node": [kind_node(CONTROL_PLANE, cp), kind_node(WORKER, wk, running=False)],
+            "api on all interfaces": [
+                kind_node(CONTROL_PLANE, cp, api_binding=[{"HostIp": "0.0.0.0", "HostPort": "6443"}]),
+                kind_node(WORKER, wk),
+            ],
+            "api on another port": [
+                kind_node(CONTROL_PLANE, cp, api_binding=[{"HostIp": "127.0.0.1", "HostPort": "6444"}]),
+                kind_node(WORKER, wk),
+            ],
+            "api unpublished": [kind_node(CONTROL_PLANE, cp, api_binding=None), kind_node(WORKER, wk)],
+            "api on the worker": [kind_node(CONTROL_PLANE, cp), kind_node(WORKER, wk, api_binding=RELEASE_API_BINDING)],
+        }
+        for label, nodes in cases.items():
+            with self.subTest(label):
+                report = self._verify(*nodes)
+                self.assertFalse(report["kubeProbesPermitted"])
+                self.assertIsNone(report["kind"])
+                self.assertEqual(len(report["gaps"]), 1)
+
+    def test_malformed_duplicate_or_mismatched_ids_refuse(self) -> None:
+        cp, wk = "c" * 64, "d" * 64
+        listings = {
+            "short id": f"{cp[:12]}\n{wk}\n",
+            "duplicate id": f"{cp}\n{cp}\n",
+        }
+        for label, listing in listings.items():
+            with self.subTest(label):
+                host = self.docker.add_daemon("local", "daemon-a", [kind_node(CONTROL_PLANE, cp), kind_node(WORKER, wk)])
+                self.docker.overrides = {
+                    ("--host", host, "ps"): CommandOutcome(ok=True, status=0, stdout=listing, stderr="")
+                }
+                report = verify_local_runtime(self.config, self.docker)
+                self.assertIsNone(report["kind"])
+        host = self.docker.add_daemon("local", "daemon-a", [kind_node(CONTROL_PLANE, cp), kind_node(WORKER, wk)])
+        line = lambda cid, name, role, binding: f"{cid}\t/{name}\t{RELEASE_CLUSTER}\t{role}\ttrue\t{binding}\n"  # noqa: E731
+        self.docker.overrides = {
+            ("--host", host, "inspect"): CommandOutcome(
+                ok=True,
+                status=0,
+                stdout=line("e" * 64, CONTROL_PLANE, "control-plane", json.dumps(RELEASE_API_BINDING))
+                + line(wk, WORKER, "worker", "null"),
+                stderr="",
+            )
+        }
+        self.assertIsNone(verify_local_runtime(self.config, self.docker)["kind"])
+
+    def test_unresolved_endpoint_refuses_without_listing_nodes(self) -> None:
+        self.docker.contexts["local"] = "tcp://127.0.0.1:2375"
+        report = verify_local_runtime(self.config, self.docker)
+        self.assertFalse(report["kubeProbesPermitted"])
+        self.assertEqual(report["gaps"], ["docker context endpoint is not a local unix socket"])
+        self.assertEqual(self.docker.daemon_calls(), [])
 
 
 class VerifyLocalRuntimeTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.tmp = Path(__file__).resolve().parent / "_fixture_kubeconfig_verify.json"
-        self.tmp.write_text("{}", encoding="utf-8")
-
-    def tearDown(self) -> None:
-        if self.tmp.exists():
-            self.tmp.unlink()
-
     def test_context_mismatch_zero_kube_probes(self) -> None:
         runner = RecordingRunner({})
-        config = _release_config(self.tmp, context="kind-foreign-context")
+        config = _release_config(Path("/tmp/unused-kubeconfig"), context="kind-foreign-context")
         report = verify_local_runtime(config, runner)
         self.assertFalse(report["kubeProbesPermitted"])
         self.assertIn("allowlist", report["gaps"][0])
-        self.assertEqual(count_kubectl_probes(runner.calls), 0)
-
-    def test_verified_runtime_permits_kube(self) -> None:
-        runner = _kind_bootstrap_runner(self.tmp, port=RELEASE_API_PORT)
-
-        def combined_runner(
-            command: str,
-            args: list[str],
-            *,
-            timeout_s: float = 2.5,
-        ) -> CommandOutcome:
-            if command == "docker" and "inspect" in args:
-                runner.calls.append((command, list(args), timeout_s))
-                return CommandOutcome(ok=True, status=0, stdout="offscreen-release\n", stderr="")
-            return runner(command, args, timeout_s=timeout_s)
-
-        config = _release_config(self.tmp)
-        report = verify_local_runtime(config, combined_runner)
-        self.assertTrue(report["kubeProbesPermitted"])
-        self.assertEqual(report["apiServerPort"], RELEASE_API_PORT)
-        self.assertEqual(count_kubectl_probes(runner.calls), 0)
+        self.assertEqual(runner.calls, [])
 
     def test_allowlist_exact_contexts(self) -> None:
         self.assertEqual(

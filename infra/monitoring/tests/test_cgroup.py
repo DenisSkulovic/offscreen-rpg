@@ -16,15 +16,25 @@ from pathlib import Path
 MONITORING_ROOT = Path(__file__).resolve().parents[1]
 if str(MONITORING_ROOT) not in sys.path:
     sys.path.insert(0, str(MONITORING_ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from docker_fixtures import FakeDocker, WORKER, kind_node  # noqa: E402
 from records import InjectableClock, new_collector_session  # noqa: E402
-from runtime import CommandOutcome, RuntimeConfig, run_bounded_command  # noqa: E402
+from runtime import (  # noqa: E402
+    CommandOutcome,
+    DockerEndpoint,
+    KindInventory,
+    KindNode,
+    RuntimeConfig,
+    run_bounded_command,
+)
 from kube import (  # noqa: E402
     CGROUP_PROBE_SCRIPT,
     CgroupCollectionState,
     CgroupCollector,
     CgroupCounterTrack,
     CgroupLifetimeState,
+    KIND_CGROUP_PROBE_PATH,
     cgroup_docker_exec_argv,
     cgroup_records_from_probe,
     fetch_cgroup_probe,
@@ -37,6 +47,40 @@ from kube import (  # noqa: E402
 CONTAINER_ID = "a" * 64
 CONTAINER_ID_B = "b" * 64
 NODE = "offscreen-release-control-plane"
+NODE_ID = "c" * 64
+WORKER_ID = "d" * 64
+ENDPOINT = DockerEndpoint(host="unix:///run/docker.sock", daemon_id="daemon-a")
+INVENTORY = KindInventory(
+    daemon_id="daemon-a", nodes=(KindNode(NODE, NODE_ID), KindNode(WORKER, WORKER_ID))
+)
+RELEASE_CONFIG = RuntimeConfig(
+    docker_context="default",
+    kubeconfig_path="/tmp/kube.json",
+    kube_context="kind-offscreen-release",
+    installation_id="install",
+)
+
+
+def _release_docker(test: unittest.TestCase) -> FakeDocker:
+    """The verified release daemon behind context `default`, matching INVENTORY."""
+    docker = FakeDocker()
+    test.addCleanup(docker.close)
+    docker.add_daemon(
+        "default", "daemon-a", [kind_node(NODE, NODE_ID), kind_node(WORKER, WORKER_ID)]
+    )
+    return docker
+
+
+def _cgroup_cycle(collector: CgroupCollector, ids: list[str] = [CONTAINER_ID]):
+    return collector.collect_cycle(
+        clock=InjectableClock(monotonic_ns=lambda: 1_000_000),
+        collector_session=new_collector_session(),
+        kind=INVENTORY,
+        container_ids_by_node={NODE: list(ids)},
+        state=CgroupCollectionState(),
+        now_mono_s=100.0,
+        kube_probes_permitted=True,
+    )
 
 
 def _run_probe(
@@ -238,18 +282,13 @@ class CgroupPythonTest(unittest.TestCase):
         self.assertEqual(accepted, [CONTAINER_ID])
         self.assertEqual(len(gaps), 2)
 
-    def test_docker_exec_argv_never_embeds_ids(self) -> None:
-        config = RuntimeConfig(
-            docker_context="default",
-            kubeconfig_path="/tmp/kube.json",
-            kube_context="kind-offscreen-release",
-            installation_id="install",
+    def test_docker_exec_argv_addresses_the_verified_node_id_only(self) -> None:
+        argv = cgroup_docker_exec_argv(ENDPOINT, KindNode(NODE, NODE_ID))
+        self.assertEqual(
+            argv, ["--host", ENDPOINT.host, "exec", "-i", NODE_ID, KIND_CGROUP_PROBE_PATH]
         )
-        argv = cgroup_docker_exec_argv(config, NODE)
-        joined = " ".join(argv)
-        self.assertNotIn(CONTAINER_ID, joined)
-        self.assertIn("exec", argv)
-        self.assertIn("-i", argv)
+        self.assertNotIn(NODE, argv)
+        self.assertNotIn(CONTAINER_ID, " ".join(argv))
 
     def test_fetch_cgroup_probe_stdin_only_ids(self) -> None:
         captured: dict[str, str] = {}
@@ -271,15 +310,9 @@ class CgroupPythonTest(unittest.TestCase):
                 stderr="",
             )
 
-        config = RuntimeConfig(
-            docker_context="default",
-            kubeconfig_path="/tmp/kube.json",
-            kube_context="kind-offscreen-release",
-            installation_id="install",
-        )
         stdout, access, _ = fetch_cgroup_probe(
-            config,
-            NODE,
+            ENDPOINT,
+            KindNode(NODE, NODE_ID),
             [CONTAINER_ID],
             run_stdin=fake_stdin,
         )
@@ -290,14 +323,6 @@ class CgroupPythonTest(unittest.TestCase):
 
     @unittest.mock.patch("kube.refuse_cross_target", return_value=(True, ""))
     def test_collector_emits_cgroup_snapshot(self, _mock_refuse: object) -> None:
-        clock = InjectableClock(boot_id="boot-cgroup", monotonic_ns=lambda: 1_000_000)
-        config = RuntimeConfig(
-            docker_context="default",
-            kubeconfig_path="/tmp/kube.json",
-            kube_context="kind-offscreen-release",
-            installation_id="install",
-        )
-
         probe_line = json.dumps(
             {
                 "containerId": CONTAINER_ID,
@@ -318,18 +343,9 @@ class CgroupPythonTest(unittest.TestCase):
         ) -> CommandOutcome:
             return CommandOutcome(ok=True, status=0, stdout=probe_line + "\n", stderr="")
 
-        collector = CgroupCollector(config, run_stdin=fake_stdin)
-        state = CgroupCollectionState()
-        records, access = collector.collect_cycle(
-            clock=clock,
-            collector_session=new_collector_session(),
-            kind_nodes=[NODE],
-            container_ids_by_node={NODE: [CONTAINER_ID]},
-            state=state,
-            now_mono_s=100.0,
-            kube_probes_permitted=True,
-        )
-        self.assertEqual(access.value, "ok")
+        collector = CgroupCollector(RELEASE_CONFIG, run=_release_docker(self), run_stdin=fake_stdin)
+        records, access = _cgroup_cycle(collector)
+        self.assertEqual(access.value, "gap")  # the worker has no pod containers in this fixture
         kinds = [row["kind"] for row in records]
         self.assertIn("cgroup_snapshot", kinds)
 
@@ -370,22 +386,8 @@ class CgroupIncompleteOutputTest(unittest.TestCase):
 
     @unittest.mock.patch("kube.refuse_cross_target", return_value=(True, ""))
     def _cycle(self, run_stdin, _mock_refuse: object):
-        config = RuntimeConfig(
-            docker_context="default",
-            kubeconfig_path="/tmp/kube.json",
-            kube_context="kind-offscreen-release",
-            installation_id="install",
-        )
-        records, access = CgroupCollector(config, run_stdin=run_stdin).collect_cycle(
-            clock=InjectableClock(boot_id="boot-cgroup", monotonic_ns=lambda: 1_000_000),
-            collector_session=new_collector_session(),
-            kind_nodes=[NODE],
-            container_ids_by_node={NODE: [CONTAINER_ID]},
-            state=CgroupCollectionState(),
-            now_mono_s=100.0,
-            kube_probes_permitted=True,
-        )
-        return records, access
+        collector = CgroupCollector(RELEASE_CONFIG, run=_release_docker(self), run_stdin=run_stdin)
+        return _cgroup_cycle(collector)
 
     def _assert_no_sample(self, run_stdin, access_state: str) -> None:
         records, access = self._cycle(run_stdin)
@@ -398,7 +400,7 @@ class CgroupIncompleteOutputTest(unittest.TestCase):
     def test_complete_probe_output_is_a_sample(self) -> None:
         code = f"import sys; sys.stdin.read(); print({_VALID_PROBE_LINE!r})"
         records, access = self._cycle(_local_probe(code))
-        self.assertEqual(access.value, "ok")
+        self.assertEqual(access.value, "gap")  # the worker has no pod containers in this fixture
         self.assertIn("cgroup_snapshot", [record["kind"] for record in records])
 
     def test_nonzero_exit_with_valid_ndjson_is_not_a_sample(self) -> None:
@@ -416,6 +418,78 @@ class CgroupIncompleteOutputTest(unittest.TestCase):
         )
         with unittest.mock.patch("kube.CGROUP_PROBE_TIMEOUT_S", 0.5):
             self._assert_no_sample(_local_probe(code), "timeout")
+
+
+@unittest.mock.patch("kube.refuse_cross_target", return_value=(True, ""))
+class CgroupNodeIdentityTest(unittest.TestCase):
+    """Proof 7: node ownership is re-established before exec, which names the verified ID."""
+
+    def setUp(self) -> None:
+        self.docker = _release_docker(self)
+        self.collector = CgroupCollector(
+            RELEASE_CONFIG, run=self.docker, run_stdin=self.docker.run_stdin
+        )
+
+    def _skipped_reason(self, records) -> str:
+        (record,) = records
+        self.assertEqual(record["coverage"]["cgroupAccessState"], "skipped")
+        return record["coverage"]["reason"]
+
+    def test_verified_node_is_probed_by_full_id(self, _refuse: object) -> None:
+        records, access = _cgroup_cycle(self.collector)
+        self.assertEqual(access.value, "gap")  # the worker has no pod containers in this fixture
+        self.assertIn("cgroup_snapshot", [record["kind"] for record in records])
+        ((args, stdin_text),) = self.docker.exec_calls
+        self.assertEqual(args[2:], ["exec", "-i", NODE_ID, KIND_CGROUP_PROBE_PATH])
+        self.assertEqual(args[:2], ["--host", self.docker.contexts["default"]])
+        self.assertEqual(stdin_text.split(), [CONTAINER_ID])
+
+    def test_node_replaced_before_the_cycle_is_never_executed(self, _refuse: object) -> None:
+        host = self.docker.contexts["default"]
+        self.docker.containers[host][0] = kind_node(NODE, "e" * 64)  # same name, new container
+        records, access = _cgroup_cycle(self.collector)
+        self.assertEqual(access.value, "skipped")
+        self.assertEqual(
+            self._skipped_reason(records), "kind node identity changed since verification"
+        )
+        self.assertEqual(self.docker.exec_calls, [])
+
+    def test_node_replaced_after_admission_is_not_reached_by_name(self, _refuse: object) -> None:
+        host = self.docker.contexts["default"]
+        replacement = kind_node(NODE, "e" * 64)
+
+        def replace_then_exec(command, args, *, timeout_s, stdin_text):
+            self.docker.containers[host][0] = replacement  # the race: after admission
+            return self.docker.run_stdin(command, args, timeout_s=timeout_s, stdin_text=stdin_text)
+
+        self.collector.run_stdin = replace_then_exec
+        records, access = _cgroup_cycle(self.collector)
+        ((args, _),) = self.docker.exec_calls
+        self.assertEqual(args[4], NODE_ID)  # the verified ID, never the name
+        self.assertNotIn(NODE, args)
+        self.assertNotIn(replacement.container_id, args)
+        self.assertEqual(access.value, "unreadable")  # the verified ID no longer exists
+        self.assertNotIn("cgroup_snapshot", [record["kind"] for record in records])
+
+    def test_changed_daemon_identity_refuses_exec(self, _refuse: object) -> None:
+        other = self.docker.local_socket("other")
+        self.docker.daemon_ids[other] = "daemon-b"
+        self.docker.containers[other] = [kind_node(NODE, NODE_ID), kind_node(WORKER, WORKER_ID)]
+        self.docker.contexts["default"] = other
+        records, access = _cgroup_cycle(self.collector)
+        self.assertEqual(
+            self._skipped_reason(records), "docker daemon identity changed since kind verification"
+        )
+        self.assertEqual(self.docker.exec_calls, [])
+
+    def test_unresolvable_endpoint_refuses_exec(self, _refuse: object) -> None:
+        self.docker.contexts["default"] = "ssh://user@remote"
+        records, _ = _cgroup_cycle(self.collector)
+        self.assertEqual(
+            self._skipped_reason(records), "docker context endpoint is not a local unix socket"
+        )
+        self.assertEqual(self.docker.exec_calls, [])
+        self.assertEqual(self.docker.daemon_calls(), [])
 
 
 class ParseProbeTest(unittest.TestCase):

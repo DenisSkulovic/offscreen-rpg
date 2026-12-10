@@ -1,4 +1,4 @@
-"""Explicit local Kind/Docker runtime discovery and bounded docker snapshots (INF45 T01)."""
+"""Verified local Docker endpoint, Kind node inventory and bounded Docker snapshots (INF45 T01)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import os
 import re
 import selectors
 import signal
+import stat
 import subprocess
 import time
 from dataclasses import dataclass, field
@@ -19,6 +20,7 @@ from records import SCHEMA_VERSION, InjectableClock, build_scope_id
 LOOPBACK_API_ADDRESS = "127.0.0.1"
 RELEASE_API_PORT = 6443
 KIND_CLUSTER_LABEL = "io.x-k8s.kind.cluster"
+KIND_ROLE_LABEL = "io.x-k8s.kind.role"
 
 RELEASE_KUBE_CONTEXT = "kind-offscreen-release"
 ALLOWED_KUBE_CONTEXTS = frozenset({RELEASE_KUBE_CONTEXT})
@@ -31,11 +33,22 @@ REAP_AFTER_KILL_TIMEOUT_S = 1.0
 EXIT_POLL_INTERVAL_S = 0.01  # wait for the command's exit after its pipes close
 DOCKER_SNAPSHOT_INTERVAL_S = 5.0
 
+# Ambient settings that could select another Docker target; removed from every runtime command.
+DOCKER_CONNECTION_ENV = frozenset(
+    {"DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_TLS", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH"}
+)
+DOCKER_CONTEXT_HOST_FORMAT = "{{json .Endpoints.docker.Host}}"
+DOCKER_DAEMON_ID_FORMAT = "{{json .ID}}"
 DOCKER_PS_FORMAT = "{{.ID}}\t{{.Names}}\t{{.State}}"
 DOCKER_INSPECT_FORMAT = (
     "{{.Id}}\t{{.Name}}\t{{.State.StartedAt}}\t{{.State.Status}}\t{{.Config.Image}}"
 )
 DOCKER_STATS_FORMAT = "{{json .}}"
+KIND_NODE_INSPECT_FORMAT = (
+    f'{{{{.Id}}}}\t{{{{.Name}}}}\t{{{{index .Config.Labels "{KIND_CLUSTER_LABEL}"}}}}'
+    f'\t{{{{index .Config.Labels "{KIND_ROLE_LABEL}"}}}}\t{{{{.State.Running}}}}'
+    f'\t{{{{json (index .HostConfig.PortBindings "{RELEASE_API_PORT}/tcp")}}}}'
+)
 
 FORBIDDEN_PERSISTENCE_KEYS = frozenset(
     {
@@ -57,7 +70,8 @@ _BYTE_UNIT_RE = re.compile(
     r"^(-?\d+(?:\.\d+)?)\s*([KMGTPEkmgtpe]?i?B?|B)?$"
 )
 _DOCKER_ID_RE = re.compile(r"^[a-f0-9]{64}$")
-_DOCKER_SHORT_ID_RE = re.compile(r"^[a-f0-9]{12,64}$")
+_DOCKER_CONTEXT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.+-]*$")
+_DOCKER_DAEMON_ID_RE = re.compile(r"^[A-Za-z0-9:_.-]{1,128}$")
 
 
 class DockerAccessState(str, Enum):
@@ -103,8 +117,35 @@ KIND_PROFILE_BY_CONTEXT: dict[str, KindProfile] = {
 
 
 @dataclass(frozen=True)
+class DockerEndpoint:
+    """A verified local daemon: the socket every command of a cycle names, and its identity."""
+
+    host: str
+    daemon_id: str
+
+    def args(self, *args: str) -> list[str]:
+        return ["--host", self.host, *args]
+
+
+@dataclass(frozen=True)
+class KindNode:
+    """A release node container: its Kubernetes node name, and the ID that identifies it."""
+
+    name: str
+    container_id: str
+
+
+@dataclass(frozen=True)
+class KindInventory:
+    """The release node containers as verified on one local Docker daemon."""
+
+    daemon_id: str
+    nodes: tuple[KindNode, ...]
+
+
+@dataclass(frozen=True)
 class RuntimeConfig:
-    """Pinned Docker context and kubeconfig path; never consult ambient CLI context."""
+    """Configured Docker context and kubeconfig path; never an ambient CLI target."""
 
     docker_context: str
     kubeconfig_path: str
@@ -159,6 +200,7 @@ def run_bounded_command(
     *,
     timeout_s: float,
     stdin_bytes: Optional[bytes] = None,
+    env: Optional[Mapping[str, str]] = None,
     max_output_bytes: int = MAX_COMMAND_OUTPUT_BYTES,
 ) -> CommandOutcome:
     """Run argv without a shell under one deadline and one combined output budget.
@@ -183,6 +225,7 @@ def run_bounded_command(
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             start_new_session=True,
+            env=env,
         )
     except FileNotFoundError:
         return CommandOutcome(ok=False, status=None, stdout="", stderr="", missing=True)
@@ -319,13 +362,20 @@ def _end_command(proc: subprocess.Popen[bytes]) -> None:
         raise CommandCleanupError("runtime command group could not be signalled") from signal_error
 
 
+def runtime_command_environment() -> dict[str, str]:
+    """The operator's environment without settings that could select another Docker target."""
+    return {key: value for key, value in os.environ.items() if key not in DOCKER_CONNECTION_ENV}
+
+
 def default_command_runner(
     command: str,
     args: list[str],
     *,
     timeout_s: float = COMMAND_TIMEOUT_S,
 ) -> CommandOutcome:
-    return run_bounded_command([command, *args], timeout_s=timeout_s)
+    return run_bounded_command(
+        [command, *args], timeout_s=timeout_s, env=runtime_command_environment()
+    )
 
 
 def parse_byte_quantity(text: str) -> Optional[int]:
@@ -403,17 +453,6 @@ def parse_docker_stats_json(
         "cpuPercent": str(payload.get("CPUPerc", "")).strip() or None,
         "pids": int(payload["PIDs"]) if str(payload.get("PIDs", "")).isdigit() else None,
     }
-
-
-def _normalize_container_id(value: str) -> Optional[str]:
-    text = value.strip().lower()
-    if text.startswith("sha256:"):
-        text = text.removeprefix("sha256:")
-    if _DOCKER_ID_RE.match(text):
-        return text
-    if _DOCKER_SHORT_ID_RE.match(text):
-        return text
-    return None
 
 
 def _assert_no_forbidden_keys(value: Any, *, path: str = "") -> None:
@@ -534,91 +573,149 @@ def verify_kubeconfig_identity(
     return True, port, ""
 
 
-def discover_kind_inventory(
-    profile: KindProfile,
+def _docker_failure(outcome: CommandOutcome, what: str) -> Optional[tuple[DockerAccessState, str]]:
+    """The coverage classification of a failed Docker command, or None when it succeeded."""
+    if outcome.missing:
+        return DockerAccessState.DAEMON_ABSENT, "docker CLI missing"
+    if outcome.timed_out:
+        return DockerAccessState.TIMEOUT, f"{what} timed out"
+    if outcome.output_truncated:
+        return DockerAccessState.UNREADABLE, f"{what} output truncated"
+    if outcome.ok:
+        return None
+    stderr = outcome.stderr.lower()
+    if "permission denied" in stderr:
+        return DockerAccessState.DENIED, f"{what} denied"
+    if "cannot connect to the docker daemon" in stderr:
+        return DockerAccessState.DAEMON_ABSENT, "docker daemon absent"
+    return DockerAccessState.UNREADABLE, f"{what} failed"
+
+
+def _json_string(stdout: str) -> Optional[str]:
+    try:
+        value = json.loads(stdout)
+    except json.JSONDecodeError:
+        return None
+    return value if isinstance(value, str) else None
+
+
+def resolve_docker_endpoint(
+    context: str,
     run: CommandRunner,
-    *,
-    docker_context: str,
-) -> tuple[Optional[list[str]], str]:
-    """Verify kind cluster exists, node inventory, and Docker node cluster labels."""
-    list_outcome = run("kind", ["get", "clusters"])
-    if list_outcome.missing:
-        return None, "kind CLI missing"
-    if list_outcome.timed_out:
-        return None, "kind get clusters timed out"
-    if not list_outcome.ok:
-        return None, "kind cluster list unreadable"
+) -> tuple[Optional[DockerEndpoint], DockerAccessState, str]:
+    """Resolve the context to a local Unix socket and read that daemon's identity, or refuse."""
+    if not _DOCKER_CONTEXT_NAME_RE.match(context):
+        return None, DockerAccessState.UNREADABLE, "docker context name invalid"
+    inspected = run("docker", ["context", "inspect", context, "--format", DOCKER_CONTEXT_HOST_FORMAT])
+    failure = _docker_failure(inspected, "docker context inspect")
+    if failure:
+        return None, *failure
+    host = _json_string(inspected.stdout)
+    if host is None:
+        return None, DockerAccessState.UNREADABLE, "docker context endpoint malformed"
+    path = host.removeprefix("unix://")
+    if path == host or not path.startswith("/") or os.path.normpath(path) != path:
+        return None, DockerAccessState.UNREADABLE, "docker context endpoint is not a local unix socket"
+    try:
+        is_socket = stat.S_ISSOCK(os.stat(path).st_mode)
+    except OSError:
+        is_socket = False
+    if not is_socket:
+        return None, DockerAccessState.DAEMON_ABSENT, "docker socket missing"
 
-    names = [line.strip() for line in list_outcome.stdout.splitlines() if line.strip()]
-    if profile.cluster_name not in names:
-        return None, f"kind cluster {profile.cluster_name} not found"
+    info = run("docker", ["--host", host, "info", "--format", DOCKER_DAEMON_ID_FORMAT])
+    failure = _docker_failure(info, "docker info")
+    if failure:
+        return None, *failure
+    daemon_id = _json_string(info.stdout)
+    if daemon_id is None or not _DOCKER_DAEMON_ID_RE.match(daemon_id):
+        return None, DockerAccessState.UNREADABLE, "docker daemon identity invalid"
+    return DockerEndpoint(host=host, daemon_id=daemon_id), DockerAccessState.OK, ""
 
-    nodes_outcome = run("kind", ["get", "nodes", "--name", profile.cluster_name])
-    if nodes_outcome.timed_out:
-        return None, "kind get nodes timed out"
-    if not nodes_outcome.ok:
-        return None, "kind node inventory unreadable"
 
-    node_names = [
-        line.strip().removeprefix("node/")
-        for line in nodes_outcome.stdout.splitlines()
-        if line.strip()
-    ]
-    if not node_names:
-        return None, "kind node inventory empty"
-    if len(node_names) != profile.node_count:
-        return None, "kind node count mismatch"
-    if len(set(node_names)) != len(node_names):
-        return None, "duplicate kind node names"
-
-    expected = set(profile.expected_node_names())
-    for name in profile.expected_node_names():
-        if name not in node_names:
-            return None, f"missing expected kind node {name}"
-    for name in node_names:
-        if name not in expected:
-            return None, f"foreign kind node {name}"
-
-    sorted_nodes = sorted(
-        node_names,
-        key=lambda item: (0 if item.endswith("control-plane") else 1, item),
+def discover_kind_nodes(
+    profile: KindProfile,
+    endpoint: DockerEndpoint,
+    run: CommandRunner,
+) -> tuple[Optional[KindInventory], str]:
+    """Read the profile's node containers on the verified endpoint; exactly the expected set."""
+    listed = run(
+        "docker",
+        endpoint.args(
+            "ps",
+            "--all",
+            "--no-trunc",
+            "--filter",
+            f"label={KIND_CLUSTER_LABEL}={profile.cluster_name}",
+            "--format",
+            "{{.ID}}",
+        ),
     )
+    failure = _docker_failure(listed, "kind node listing")
+    if failure:
+        return None, failure[1]
+    ids = listed.stdout.split()
+    if len(ids) != profile.node_count:
+        return None, "kind node count mismatch"
+    if not all(_DOCKER_ID_RE.match(container_id) for container_id in ids):
+        return None, "kind node id malformed"
+    if len(set(ids)) != len(ids):
+        return None, "duplicate kind node id"
 
-    for node in sorted_nodes:
-        label_outcome = run(
-            "docker",
-            [
-                "--context",
-                docker_context,
-                "inspect",
-                "--format",
-                f'{{{{index .Config.Labels "{KIND_CLUSTER_LABEL}"}}}}',
-                node,
-            ],
+    inspected = run("docker", endpoint.args("inspect", "--format", KIND_NODE_INSPECT_FORMAT, *ids))
+    failure = _docker_failure(inspected, "kind node inspect")
+    if failure:
+        return None, failure[1]
+    lines = inspected.stdout.splitlines()
+    if len(lines) != len(ids):
+        return None, "kind node inspect incomplete"
+
+    expected_names = profile.expected_node_names()
+    nodes: dict[str, KindNode] = {}
+    for container_id, line in zip(ids, lines):
+        parts = line.split("\t")
+        if len(parts) != 6:
+            return None, "kind node inspect malformed"
+        inspected_id, name, cluster, role, running, api_binding = parts
+        name = name.removeprefix("/")
+        if inspected_id != container_id:
+            return None, "kind node inspect identity mismatch"
+        if name not in expected_names or name in nodes:
+            return None, "foreign or duplicate kind node"
+        if cluster != profile.cluster_name:
+            return None, "kind node has foreign cluster label"
+        if name != f"{profile.cluster_name}-{role}":
+            return None, "kind node role mismatch"
+        if running != "true":
+            return None, "kind node not running"
+        try:
+            binding = json.loads(api_binding)
+        except json.JSONDecodeError:
+            return None, "kind node inspect malformed"
+        expected_binding = (
+            [{"HostIp": LOOPBACK_API_ADDRESS, "HostPort": str(RELEASE_API_PORT)}]
+            if role == "control-plane"
+            else None
         )
-        if label_outcome.timed_out:
-            return None, f"docker inspect timed out for node {node}"
-        if label_outcome.missing:
-            return None, "docker CLI missing"
-        if not label_outcome.ok:
-            return None, f"docker inspect failed for node {node}"
-        if label_outcome.stdout.strip() != profile.cluster_name:
-            return None, f"kind node {node} has foreign cluster label"
-
-    return sorted_nodes, ""
+        if binding != expected_binding:
+            return None, "kind node api binding mismatch"
+        nodes[name] = KindNode(name=name, container_id=container_id)
+    if set(nodes) != set(expected_names):
+        return None, "kind node set mismatch"
+    return KindInventory(
+        daemon_id=endpoint.daemon_id,
+        nodes=tuple(nodes[name] for name in expected_names),
+    ), ""
 
 
 @dataclass
 class DockerSnapshotCollector:
-    """5s Docker snapshot cadence with at most one stats command in flight."""
+    """5s Docker snapshots from the configured context's verified local daemon."""
 
     config: RuntimeConfig
     run: CommandRunner = default_command_runner
-    _stats_in_flight: bool = field(default=False, init=False)
-    _last_stats_mono_ns: Optional[int] = field(default=None, init=False)
-
-    def _run_docker(self, args: list[str], *, timeout_s: float = COMMAND_TIMEOUT_S) -> CommandOutcome:
-        return self.run("docker", ["--context", self.config.docker_context, *args], timeout_s=timeout_s)
+    # Last start time per (daemon identity, full container ID), for restart detection.
+    _started_at: dict[tuple[str, str], str] = field(default_factory=dict, init=False)
 
     def collect_snapshots(
         self,
@@ -627,77 +724,38 @@ class DockerSnapshotCollector:
         collector_session: str,
         sequence_start: int,
         kube_verified: bool,
-        prior_container_started_at: Optional[Mapping[str, str]] = None,
     ) -> tuple[list[dict[str, Any]], int, DockerAccessState, KubeProbeState]:
-        prior_started = dict(prior_container_started_at or {})
+        context = self.config.docker_context
+        kube_gap_state = KubeProbeState.GAP if kube_verified else KubeProbeState.SKIPPED
+
+        def refused(scope_id: str, state: DockerAccessState, reason: str):
+            coverage = _coverage_record(
+                clock=clock,
+                scope_id=scope_id,
+                collector_session=collector_session,
+                sequence=sequence_start + 1,
+                reason=reason,
+                docker_state=state,
+                kube_state=kube_gap_state,
+            )
+            return [coverage], sequence_start + 1, state, kube_gap_state
+
+        endpoint, state, reason = resolve_docker_endpoint(context, self.run)
+        if endpoint is None:
+            return refused(self._scope_id(None), state, reason)
+        scope_id = self._scope_id(endpoint)
+
+        ps_outcome = self.run(
+            "docker", endpoint.args("ps", "--no-trunc", "--format", DOCKER_PS_FORMAT)
+        )
+        failure = _docker_failure(ps_outcome, "docker ps")
+        if failure:
+            return refused(scope_id, *failure)
+
+        rows, malformed_rows = _parse_ps_rows(ps_outcome.stdout)
         records: list[dict[str, Any]] = []
         sequence = sequence_start
-        scope_id = build_scope_id(
-            self.config.installation_id,
-            self.config.boot_id,
-            f"docker:{self.config.docker_context}",
-        )
-
-        ps_outcome = self._run_docker(
-            ["ps", "--no-trunc", "--format", DOCKER_PS_FORMAT]
-        )
-        if ps_outcome.missing:
-            coverage = _coverage_record(
-                clock=clock,
-                scope_id=scope_id,
-                collector_session=collector_session,
-                sequence=sequence + 1,
-                reason="docker daemon absent",
-                docker_state=DockerAccessState.DAEMON_ABSENT,
-                kube_state=KubeProbeState.SKIPPED if not kube_verified else KubeProbeState.GAP,
-            )
-            return [coverage], sequence + 1, DockerAccessState.DAEMON_ABSENT, (
-                KubeProbeState.SKIPPED if not kube_verified else KubeProbeState.GAP
-            )
-        if ps_outcome.timed_out:
-            coverage = _coverage_record(
-                clock=clock,
-                scope_id=scope_id,
-                collector_session=collector_session,
-                sequence=sequence + 1,
-                reason="docker ps timed out",
-                docker_state=DockerAccessState.TIMEOUT,
-                kube_state=KubeProbeState.SKIPPED if not kube_verified else KubeProbeState.GAP,
-            )
-            return [coverage], sequence + 1, DockerAccessState.TIMEOUT, (
-                KubeProbeState.SKIPPED if not kube_verified else KubeProbeState.GAP
-            )
-        if ps_outcome.output_truncated:
-            coverage = _coverage_record(
-                clock=clock,
-                scope_id=scope_id,
-                collector_session=collector_session,
-                sequence=sequence + 1,
-                reason="docker ps output truncated",
-                docker_state=DockerAccessState.UNREADABLE,
-                kube_state=KubeProbeState.SKIPPED if not kube_verified else KubeProbeState.GAP,
-            )
-            return [coverage], sequence + 1, DockerAccessState.UNREADABLE, (
-                KubeProbeState.SKIPPED if not kube_verified else KubeProbeState.GAP
-            )
-        if not ps_outcome.ok:
-            denied = "permission denied" in (ps_outcome.stderr or "").lower()
-            state = DockerAccessState.DENIED if denied else DockerAccessState.UNREADABLE
-            coverage = _coverage_record(
-                clock=clock,
-                scope_id=scope_id,
-                collector_session=collector_session,
-                sequence=sequence + 1,
-                reason="docker ps denied" if denied else "docker ps failed",
-                docker_state=state,
-                kube_state=KubeProbeState.SKIPPED if not kube_verified else KubeProbeState.GAP,
-            )
-            return [coverage], sequence + 1, state, (
-                KubeProbeState.SKIPPED if not kube_verified else KubeProbeState.GAP
-            )
-
-        rows = _parse_ps_rows(ps_outcome.stdout)
-        if not rows:
+        if not rows and not malformed_rows:
             sequence += 1
             records.append(
                 _docker_coverage_empty(
@@ -710,39 +768,27 @@ class DockerSnapshotCollector:
                 )
             )
             return records, sequence, DockerAccessState.NO_CONTAINERS, (
-                KubeProbeState.SKIPPED if not kube_verified else KubeProbeState.VERIFIED
+                KubeProbeState.VERIFIED if kube_verified else KubeProbeState.SKIPPED
             )
 
         name_counts: dict[str, int] = {}
         for _, name, _ in rows:
             name_counts[name] = name_counts.get(name, 0) + 1
+        partial = malformed_rows > 0
 
-        stats_allowed = not self._stats_in_flight
-        if stats_allowed:
-            self._stats_in_flight = True
-        stats_partial = False
-
-        for short_id, name, state in rows:
-            inspect = _safe_inspect(self, short_id)
+        for container_id, name, state in rows:
+            inspect = _safe_inspect(self.run, endpoint, container_id)
             if inspect is None:
-                stats_partial = True
+                partial = True
                 continue
+            started_at = inspect["startedAt"]
+            key = (endpoint.daemon_id, container_id)
+            prior = self._started_at.get(key)
+            self._started_at[key] = started_at
+            stats_metrics = _fetch_stats(self.run, endpoint, container_id)
+            if stats_metrics is None:
+                partial = True
 
-            full_id = inspect.get("id") or short_id
-            id_resolved = bool(inspect.get("id") and _DOCKER_ID_RE.match(str(inspect.get("id"))))
-            started_at = inspect.get("startedAt")
-            stale = False
-            prior = prior_started.get(full_id) or prior_started.get(short_id)
-            if prior is not None and started_at is not None and prior != started_at:
-                stale = True
-
-            stats_metrics: Optional[dict[str, Any]] = None
-            if stats_allowed:
-                stats_metrics, stats_error = _fetch_stats(self, full_id)
-                if stats_error:
-                    stats_partial = True
-
-            duplicate_name = name_counts.get(name, 0) > 1
             sequence += 1
             record: dict[str, Any] = {
                 "schemaVersion": SCHEMA_VERSION,
@@ -758,35 +804,28 @@ class DockerSnapshotCollector:
                     "cpuPercent": "percent-string",
                 },
                 "docker": {
-                    "context": self.config.docker_context,
-                    "containerId": full_id,
-                    "idResolved": id_resolved,
+                    "context": context,
+                    "containerId": container_id,
                     "name": name,
-                    "duplicateName": duplicate_name,
+                    "duplicateName": name_counts[name] > 1,
                     "state": state,
                     "startedAt": started_at,
-                    "imageRef": inspect.get("imageRef"),
-                    "staleIdentity": stale,
+                    "imageRef": inspect["imageRef"],
+                    "staleIdentity": prior is not None and prior != started_at,
                 },
                 "target": {
                     "kubeContext": self.config.kube_context,
                     "kubeProbesSkipped": not kube_verified,
                 },
+                "stats": stats_metrics,
             }
-            if stats_metrics is not None:
-                record["stats"] = stats_metrics
-            elif stats_allowed:
-                record["stats"] = None
+            if stats_metrics is None:
                 record["coverage"] = {"statsUnreadable": True}
 
             _assert_no_forbidden_keys(record)
             records.append(record)
 
-        if stats_allowed:
-            self._stats_in_flight = False
-            self._last_stats_mono_ns = clock.mono_ns()
-
-        if stats_partial:
+        if partial:
             sequence += 1
             records.append(
                 {
@@ -806,8 +845,14 @@ class DockerSnapshotCollector:
                 }
             )
 
-        kube_state = KubeProbeState.SKIPPED if not kube_verified else KubeProbeState.VERIFIED
+        kube_state = KubeProbeState.VERIFIED if kube_verified else KubeProbeState.SKIPPED
         return records, sequence, DockerAccessState.OK, kube_state
+
+    def _scope_id(self, endpoint: Optional[DockerEndpoint]) -> str:
+        boundary = f"docker:{self.config.docker_context}"
+        if endpoint is not None:
+            boundary = f"{boundary}:{endpoint.daemon_id}"
+        return build_scope_id(self.config.installation_id, self.config.boot_id, boundary)
 
 
 def verify_local_runtime(
@@ -815,14 +860,13 @@ def verify_local_runtime(
     run: CommandRunner = default_command_runner,
 ) -> dict[str, Any]:
     """
-    Discover kind inventory and kubeconfig identity; record gaps without raising.
-    Context mismatch or allowlist violation implies zero future kube probes.
+    Verify kubeconfig identity and the Kind inventory on the local endpoint; record gaps without
+    raising. Any refusal implies zero future kube probes.
     """
     profile = config.profile()
     gaps: list[str] = []
-    kube_verified = False
     api_port: Optional[int] = None
-    kind_nodes: list[str] = []
+    kind: Optional[KindInventory] = None
 
     if profile is None or config.kube_context not in ALLOWED_KUBE_CONTEXTS:
         gaps.append("kube context not in allowlist")
@@ -830,91 +874,78 @@ def verify_local_runtime(
         kube_verified, api_port, kube_gap = verify_kubeconfig_identity(config, run)
         if not kube_verified:
             gaps.append(kube_gap or "kubeconfig identity verification failed")
-            kube_verified = False
         else:
-            nodes, kind_gap = discover_kind_inventory(
-                profile, run, docker_context=config.docker_context
-            )
-            if nodes is None:
-                gaps.append(kind_gap)
-                kube_verified = False
+            endpoint, _, endpoint_gap = resolve_docker_endpoint(config.docker_context, run)
+            if endpoint is None:
+                gaps.append(endpoint_gap)
             else:
-                kind_nodes = nodes
+                kind, kind_gap = discover_kind_nodes(profile, endpoint, run)
+                if kind is None:
+                    gaps.append(kind_gap)
 
     return {
         "dockerContext": config.docker_context,
         "kubeContext": config.kube_context,
         "kubeconfigPath": str(Path(config.kubeconfig_path)),
-        "kubeVerified": kube_verified,
-        "kubeProbesPermitted": kube_verified,
+        "kubeProbesPermitted": kind is not None,
         "apiServerPort": api_port,
-        "kindNodes": kind_nodes,
+        "kind": kind,
         "gaps": gaps,
     }
 
 
-def _parse_ps_rows(text: str) -> list[tuple[str, str, str]]:
+def _parse_ps_rows(text: str) -> tuple[list[tuple[str, str, str]], int]:
+    """(full ID, name, state) rows, and how many rows lacked a full 64-hex ID or fields."""
     rows: list[tuple[str, str, str]] = []
+    malformed = 0
     for line in text.splitlines():
         if not line.strip():
             continue
         parts = line.split("\t")
-        if len(parts) != 3:
+        if len(parts) != 3 or not _DOCKER_ID_RE.match(parts[0]):
+            malformed += 1
             continue
-        cid, name, state = parts
-        if not _DOCKER_SHORT_ID_RE.match(cid.strip().lower()):
-            continue
-        rows.append((cid.strip().lower(), name.strip(), state.strip()))
-    return rows
+        container_id, name, state = parts
+        rows.append((container_id, name.strip(), state.strip()))
+    return rows, malformed
 
 
-def _safe_inspect(collector: DockerSnapshotCollector, container_ref: str) -> Optional[dict[str, str]]:
-    outcome = collector._run_docker(
-        ["inspect", "--format", DOCKER_INSPECT_FORMAT, container_ref]
+def _safe_inspect(
+    run: CommandRunner, endpoint: DockerEndpoint, container_id: str
+) -> Optional[dict[str, str]]:
+    """Allowlisted fields of exactly this container, or None."""
+    outcome = run(
+        "docker", endpoint.args("inspect", "--format", DOCKER_INSPECT_FORMAT, container_id)
     )
-    if not outcome.ok or outcome.timed_out:
+    if not outcome.ok:
         return None
-    line = outcome.stdout.strip().splitlines()[0] if outcome.stdout.strip() else ""
-    parts = line.split("\t")
-    if len(parts) != 5:
+    lines = outcome.stdout.splitlines()
+    parts = lines[0].split("\t") if len(lines) == 1 else []
+    if len(parts) != 5 or parts[0] != container_id:
         return None
-    full_id = _normalize_container_id(parts[0])
-    name = parts[1].lstrip("/")
-    return {
-        "id": full_id or parts[0],
-        "name": name,
-        "startedAt": parts[2],
-        "state": parts[3],
-        "imageRef": parts[4],
-    }
+    return {"startedAt": parts[2], "state": parts[3], "imageRef": parts[4]}
 
 
 def _fetch_stats(
-    collector: DockerSnapshotCollector,
-    container_ref: str,
-) -> tuple[Optional[dict[str, Any]], bool]:
-    outcome = collector._run_docker(
-        [
-            "stats",
-            "--no-stream",
-            "--format",
-            DOCKER_STATS_FORMAT,
-            container_ref,
-        ],
+    run: CommandRunner, endpoint: DockerEndpoint, container_id: str
+) -> Optional[dict[str, Any]]:
+    outcome = run(
+        "docker",
+        endpoint.args("stats", "--no-stream", "--format", DOCKER_STATS_FORMAT, container_id),
         timeout_s=STATS_COMMAND_TIMEOUT_S,
     )
-    if not outcome.ok or outcome.timed_out:
-        return None, True
+    if not outcome.ok:
+        return None
     line = outcome.stdout.strip().splitlines()[0] if outcome.stdout.strip() else ""
     try:
         payload = json.loads(line)
     except json.JSONDecodeError:
-        return None, True
+        return None
     if not isinstance(payload, dict):
-        return None, True
+        return None
     metrics = parse_docker_stats_json(payload)
     metrics["sourceTimestamp"] = None
-    return metrics, False
+    return metrics
 
 
 def _coverage_record(
@@ -976,15 +1007,3 @@ def _docker_coverage_empty(
         },
     }
 
-
-def count_kubectl_probes(calls: list[tuple[str, ...]]) -> int:
-    """Test helper: count kubectl cluster probes (not config view verification)."""
-    count = 0
-    for entry in calls:
-        command = entry[0]
-        args = entry[1] if len(entry) > 1 else []
-        if command != "kubectl":
-            continue
-        if "get" in args or "--request-timeout" in args:
-            count += 1
-    return count

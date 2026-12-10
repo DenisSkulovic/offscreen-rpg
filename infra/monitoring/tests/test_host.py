@@ -34,11 +34,11 @@ from records import (  # noqa: E402
 )
 
 INSTALLATION_ID = "install-offscreen-test"
+BOOT_ID = "boot-host"
 
 
 def _clock_at_mono_ns(mono_ns: int, wall_s: float = 1_764_000_000.0) -> InjectableClock:
     return InjectableClock(
-        boot_id="boot-host-test",
         wall_seconds=lambda: wall_s,
         monotonic_ns=lambda: mono_ns,
     )
@@ -50,7 +50,7 @@ def _window(window_start: int, observations: list, **kwargs: object) -> dict:
         window_start_mono_ns=window_start,
         observations=observations,
         clock=clock,
-        scope_id=build_scope_id(INSTALLATION_ID, clock.boot_id, "host"),
+        scope_id=build_scope_id(INSTALLATION_ID, BOOT_ID, "host"),
         collector_session=new_collector_session(),
         sequence=1,
         **kwargs,
@@ -133,7 +133,7 @@ class FastWindowTest(unittest.TestCase):
 
     def test_wall_clock_jump_metadata_on_window(self) -> None:
         wall = 1_000.0
-        clock = InjectableClock(boot_id="boot-jump", wall_seconds=lambda: wall, monotonic_ns=lambda: 0)
+        clock = InjectableClock(wall_seconds=lambda: wall, monotonic_ns=lambda: 0)
         detector = ClockJumpDetector()
         detector.observe(wall, 0)
         wall = 1_020.0  # 20s jump with mono unchanged
@@ -160,7 +160,7 @@ class RollupTest(unittest.TestCase):
             [sparse, dense],
             bucket_start_mono_ns=0,
             clock=clock,
-            scope_id=build_scope_id(INSTALLATION_ID, clock.boot_id, "host"),
+            scope_id=build_scope_id(INSTALLATION_ID, BOOT_ID, "host"),
             collector_session=new_collector_session(),
             sequence=10,
         )
@@ -179,7 +179,7 @@ class RollupTest(unittest.TestCase):
     def test_hour_rollup_preserves_extrema_and_reports_observed_peaks(self) -> None:
         windows = self._make_windows(0, 120, [100, 500, 100, 50])
         clock = _clock_at_mono_ns(3600 * FAST_WINDOW_NS)
-        scope = build_scope_id(INSTALLATION_ID, clock.boot_id, "host")
+        scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         tracker = ObservedPeakTracker()
         for window in windows:
             tracker.observe_window(window)
@@ -200,7 +200,7 @@ class RollupTest(unittest.TestCase):
             [full, partial],
             bucket_start_mono_ns=0,
             clock=clock,
-            scope_id=build_scope_id(INSTALLATION_ID, clock.boot_id, "host"),
+            scope_id=build_scope_id(INSTALLATION_ID, BOOT_ID, "host"),
             collector_session=new_collector_session(),
             sequence=13,
         )
@@ -213,7 +213,7 @@ class SlowCountersTest(unittest.TestCase):
     def test_counter_reset_detected_on_reboot_smaller_value(self) -> None:
         previous = {"vmstat.oom_kill": 3, "cpu.jiffies": 1_000_000}
         clock = _clock_at_mono_ns(5_000_000_000)
-        scope = build_scope_id(INSTALLATION_ID, clock.boot_id, "host")
+        scope = build_scope_id(INSTALLATION_ID, BOOT_ID, "host")
         record = observe_slow_counters(
             clock=clock,
             scope_id=scope,
