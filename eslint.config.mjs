@@ -1,10 +1,53 @@
+import { readFileSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import js from '@eslint/js';
 import globals from 'globals';
 import ts from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
+import eslintReact from '@eslint-react/eslint-plugin';
+import jsxA11y from 'eslint-plugin-jsx-a11y-x';
+import nodePlugin from 'eslint-plugin-n';
 import nextPlugin from '@next/eslint-plugin-next';
 import queryPlugin from '@tanstack/eslint-plugin-query';
+
+const TYPESCRIPT = ['**/*.{ts,tsx,mts,cts}'];
+const JAVASCRIPT = ['**/*.{js,mjs,cjs}'];
+// Code that runs in Node inside the web paths: server loaders, end-to-end tests and tool configuration.
+const WEB_NODE = [
+  'apps/web/src/server/**/*.{ts,tsx}',
+  'packages/web/*/src/server/**/*.{ts,tsx}',
+  'apps/web/e2e/**/*.{ts,mts}',
+  'apps/web/*.ts',
+  'packages/web/*/*.ts',
+];
+const BROWSER = ['apps/web/**/*.{ts,tsx}', 'packages/web/*/**/*.{ts,tsx}'];
+const NODE_TYPESCRIPT = [
+  'apps/{api,worker}/**/*.{ts,mts,cts}',
+  'packages/{ai,commerce,domain,foundation,platform}/*/**/*.{ts,mts,cts}',
+  'tools/*/**/*.{ts,mts,cts}',
+  'infra/**/*.{ts,mts,cts}',
+  ...WEB_NODE,
+];
+
+/** The supported Node range has one owner: the root manifest's engines field. */
+const nodeVersion = JSON.parse(
+  readFileSync(new URL('package.json', import.meta.url), 'utf8'),
+).engines.node;
+
+/** Rules two plugins both enforce get one owner; the copy named here is off. */
+const DUPLICATE_RULES = {
+  // React's own hooks preset owns hooks and compiler checks.
+  '@eslint-react/rules-of-hooks': 'off',
+  '@eslint-react/exhaustive-deps': 'off',
+  '@eslint-react/static-components': 'off',
+  '@eslint-react/no-nested-component-definitions': 'off',
+  '@eslint-react/use-memo': 'off',
+  '@eslint-react/set-state-in-effect': 'off',
+  '@eslint-react/set-state-in-render': 'off',
+  '@eslint-react/error-boundaries': 'off',
+  '@eslint-react/purity': 'off',
+  '@eslint-react/unsupported-syntax': 'off',
+};
 
 function banGroups(entries) {
   return entries.map(([group, message]) => ({
@@ -168,7 +211,39 @@ export default ts.config(
       },
     },
   },
-  ...ts.configs.recommended,
+  // typescript-eslint's strictest published presets: with type information for TypeScript,
+  // syntax-only for JavaScript (engineering environment: strict checking).
+  ...ts.configs.strictTypeChecked,
+  ...ts.configs.stylisticTypeChecked,
+  { files: JAVASCRIPT, ...ts.configs.disableTypeChecked },
+  // Node: every script and all server TypeScript.
+  ...nodePlugin.configs['flat/mixed-esm-and-cjs'],
+  {
+    ...nodePlugin.configs['flat/recommended-module'],
+    files: NODE_TYPESCRIPT,
+  },
+  { settings: { node: { version: nodeVersion } } },
+  {
+    // The TypeScript compiler owns import resolution and deprecation for TypeScript (@typescript-eslint/no-deprecated).
+    files: TYPESCRIPT,
+    rules: {
+      'n/no-missing-import': 'off',
+      'n/no-deprecated-api': 'off',
+    },
+  },
+  // Browser code: React and accessibility at their strictest, React's own hooks rules.
+  {
+    ...eslintReact.configs['strict-type-checked'],
+    files: BROWSER,
+    ignores: WEB_NODE,
+  },
+  { ...jsxA11y.configs.strict, files: BROWSER, ignores: WEB_NODE },
+  {
+    ...reactHooks.configs.flat['recommended-latest'],
+    files: BROWSER,
+    ignores: WEB_NODE,
+  },
+  { files: BROWSER, rules: DUPLICATE_RULES },
   {
     files: ['**/*.ts', '**/*.tsx'],
     rules: {
@@ -187,15 +262,16 @@ export default ts.config(
     },
   },
   {
-    files: ['**/*.ts', '**/*.tsx'],
+    files: TYPESCRIPT,
     rules: {
       curly: ['error', 'all'],
+      'no-nested-ternary': 'error',
     },
   },
   {
     // Every TypeScript file is linted with type information (engineering environment: strict checking).
     name: 'offscreen/type-aware',
-    files: ['**/*.{ts,tsx,mts,cts}'],
+    files: TYPESCRIPT,
     languageOptions: {
       parserOptions: {
         projectService: true,
@@ -218,44 +294,8 @@ export default ts.config(
           ],
         },
       ],
-      '@typescript-eslint/no-misused-promises': 'error',
-      '@typescript-eslint/await-thenable': 'error',
+      // Project conventions the presets leave off: exhaustive unions (code quality: unions over enum).
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
-      '@typescript-eslint/only-throw-error': 'error',
-      // Native strictTypeChecked / stylisticTypeChecked rules, with the presets' own options.
-      '@typescript-eslint/return-await': [
-        'error',
-        'error-handling-correctness-only',
-      ],
-      '@typescript-eslint/unbound-method': 'error',
-      '@typescript-eslint/no-base-to-string': 'error',
-      '@typescript-eslint/prefer-promise-reject-errors': 'error',
-      '@typescript-eslint/no-array-delete': 'error',
-      '@typescript-eslint/no-for-in-array': 'error',
-      '@typescript-eslint/no-implied-eval': 'error',
-      '@typescript-eslint/no-mixed-enums': 'error',
-      '@typescript-eslint/no-unsafe-unary-minus': 'error',
-      '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error',
-      '@typescript-eslint/no-unnecessary-template-expression': 'error',
-      '@typescript-eslint/no-useless-constructor': 'error',
-      '@typescript-eslint/related-getter-setter-pairs': 'error',
-      '@typescript-eslint/prefer-find': 'error',
-      '@typescript-eslint/prefer-includes': 'error',
-      '@typescript-eslint/prefer-regexp-exec': 'error',
-      '@typescript-eslint/prefer-string-starts-ends-with': 'error',
-      '@typescript-eslint/prefer-for-of': 'error',
-      '@typescript-eslint/consistent-type-assertions': 'error',
-      '@typescript-eslint/consistent-generic-constructors': 'error',
-      '@typescript-eslint/no-inferrable-types': 'error',
-      '@typescript-eslint/prefer-function-type': 'error',
-      '@typescript-eslint/unified-signatures': 'error',
-      '@typescript-eslint/class-literal-property-style': 'error',
-      '@typescript-eslint/dot-notation': 'error',
-      '@typescript-eslint/no-unnecessary-type-assertion': 'error',
-      '@typescript-eslint/prefer-optional-chain': 'error',
-      '@typescript-eslint/array-type': 'error',
-      'no-nested-ternary': 'error',
-      '@typescript-eslint/no-confusing-void-expression': 'error',
     },
   },
   {
@@ -339,17 +379,9 @@ export default ts.config(
     },
   },
   {
-    files: ['apps/web/**/*.{ts,tsx}', 'packages/web/*/**/*.{ts,tsx}'],
-    plugins: {
-      'react-hooks': reactHooks,
-      '@tanstack/query': queryPlugin,
-    },
-    rules: {
-      'react-hooks/rules-of-hooks': 'error',
-      'react-hooks/exhaustive-deps': 'error',
-      ...queryPlugin.configs['flat/recommended'][0].rules,
-      '@tanstack/query/no-rest-destructuring': 'error',
-    },
+    ...queryPlugin.configs['flat/recommended-strict'][0],
+    files: BROWSER,
+    ignores: WEB_NODE,
   },
   {
     files: ['apps/web/**/*.{ts,tsx}'],
