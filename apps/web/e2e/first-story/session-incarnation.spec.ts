@@ -47,9 +47,8 @@ test('a switched account cannot spend from the old tab or see its draft', async 
   await sessions.signIn(page, { name: 'B' });
   const newTag = await ownerTag(page.request);
   const refused = page.waitForResponse((response) => response.status() === 409);
-  // Any new quote request still carries A's tag.
+  // The quote an edit asks for still carries A's tag.
   await premiseBox(page).fill('Only A wrote this, edited.');
-  await page.getByRole('button', { name: 'Show the cost' }).click();
   await refused;
   await expect(page.getByRole('main')).toContainText(
     'Your session needs refreshing. Reload to continue securely.',

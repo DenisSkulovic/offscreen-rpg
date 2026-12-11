@@ -11,6 +11,28 @@ const show = () => renderScoped(<MyStoriesScreen ownerTag={OWNER_TAG} />);
 const loadMore = () => screen.getByRole('button', { name: 'Load more' });
 
 describe('My Stories', () => {
+  it('STW-9 lists stories still being started apart from playable ones', async () => {
+    server.use(
+      http.get('*/api/stories', () =>
+        HttpResponse.json({
+          items: [
+            story(1, 'Tides'),
+            { ...story(2, 'Bells'), firstPublished: false, canPlay: false },
+          ],
+        }),
+      ),
+    );
+    show();
+    const starting = await screen.findByRole('region', {
+      name: 'Stories being started',
+    });
+    const playable = screen.getByRole('region', { name: 'Your stories' });
+    expect(starting).toHaveTextContent('Bells');
+    expect(starting).not.toHaveTextContent('Tides');
+    expect(playable).toHaveTextContent('Tides');
+    expect(playable).not.toHaveTextContent('Bells');
+  });
+
   it('STW-6 STW-7 pages with the server cursor and keeps earlier rows', async () => {
     const cursors: (string | null)[] = [];
     server.use(

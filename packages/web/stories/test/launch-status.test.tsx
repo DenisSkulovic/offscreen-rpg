@@ -1,6 +1,5 @@
-import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { LaunchStatus } from '../src/components/launch-status';
+import { statusLabel } from '../src/components/launch-status';
 import { id } from './msw';
 
 const base = {
@@ -12,36 +11,19 @@ const base = {
   actions: { checkStatus: true },
 } as const;
 
-describe('LaunchStatus', () => {
+describe('statusLabel', () => {
   it('STW-22 does not claim foundations ready while initialization is held', () => {
-    render(
-      <LaunchStatus
-        view={{
-          ...base,
-          phase: 'held',
-          foundationReady: false,
-        }}
-      />,
-    );
-    expect(screen.getByRole('status')).toHaveTextContent(
-      "Establishing the story's foundations is on hold.",
-    );
-    expect(screen.getByRole('status')).not.toHaveTextContent(
-      /Foundations ready/,
-    );
+    const label = statusLabel({
+      ...base,
+      phase: 'held',
+      foundationReady: false,
+    });
+    expect(label).toBe("Establishing the story's foundations is on hold.");
+    expect(label).not.toMatch(/Foundations ready/);
   });
 
   it('STW-22 describes held state after foundations are published', () => {
-    render(
-      <LaunchStatus
-        view={{
-          ...base,
-          phase: 'held',
-          foundationReady: true,
-        }}
-      />,
-    );
-    expect(screen.getByRole('status')).toHaveTextContent(
+    expect(statusLabel({ ...base, phase: 'held', foundationReady: true })).toBe(
       'Foundations ready. Opening has not started.',
     );
   });

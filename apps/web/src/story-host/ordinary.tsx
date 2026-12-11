@@ -8,7 +8,6 @@ import { NowScreen, type NowScreenProps } from '@offscreen/story-play-web';
 
 export type LaunchHostProps = {
   launchId: string;
-  userId: string;
   ownerTag: string;
 };
 

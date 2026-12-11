@@ -530,8 +530,7 @@ test('a launch that asks for inspection without permission creates no story', as
   });
   await page.goto('/stories/new');
   await page.getByRole('radio', { name: /The Bell Beneath the Tide/ }).check();
-  await page.getByRole('button', { name: 'Show the cost' }).click();
-  const cost = page.getByRole('region', { name: 'Cost' });
+  const cost = page.getByText(/^Up to \$/);
   await expect(
     cost.or(page.getByRole('main').getByRole('alert')),
   ).toBeVisible();

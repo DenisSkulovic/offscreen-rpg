@@ -1,4 +1,8 @@
-import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  skipToken,
+} from '@tanstack/react-query';
 import { collectionPageSchema } from '@offscreen/document-collections/schemas';
 import type { ListStoriesQuery } from '@offscreen/stories/schemas';
 import {
@@ -11,6 +15,7 @@ import {
   launchViewSchema,
   problemSchema,
   storyPageSchema,
+  type LaunchQuoteResponse,
   type LaunchRequest,
   type LaunchSelection,
   type HomeView,
@@ -19,14 +24,14 @@ import {
 import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
 import { homePath, launchPath, storyListPath } from './paths';
 
-type Call = {
+interface Call {
   ownerTag: string;
   signal?: AbortSignal;
   method?: 'GET' | 'POST' | 'PUT';
   body?: unknown;
   expect?: number;
   quoteToken?: string;
-};
+}
 
 function call<T>(
   path: string,
@@ -134,8 +139,8 @@ function catalogueOptions<T>(
   path: string,
   schema: JsonParser<T>,
 ) {
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- each path has one fixed schema
   return queryOptions({
-    // eslint-disable-next-line @tanstack/query/exhaustive-deps -- each path has one fixed schema
     queryKey: ['stories', ownerTag, 'catalogue', path],
     queryFn: ({ signal }) => call(path, schema, { ownerTag, signal }),
     staleTime: STALE_TIME_MS,
@@ -189,15 +194,54 @@ export function referenceCatalogueOptions(
   });
 }
 
-/** A quote admits nothing. */
-export function requestLaunchQuote(
+/** Asked again this long before the quote expires, so a start never carries an expiring consent. */
+const QUOTE_MARGIN_MS = 30_000;
+
+/** How long a quote may still be shown and consented to; 0 once it is about to expire. */
+export function quoteFreshFor(quote: LaunchQuoteResponse): number {
+  return Math.max(
+    0,
+    Date.parse(quote.expiresAt) - Date.now() - QUOTE_MARGIN_MS,
+  );
+}
+
+/** A 4xx answer is the server's refusal, named by its code; anything else is not. */
+export function refusalCode(error: unknown): string | null {
+  return error instanceof ApiError && error.status >= 400 && error.status < 500
+    ? error.code
+    : null;
+}
+
+/**
+ * The server's quote of one exact selection. A quote admits nothing, so it is read like a
+ * query. It is fresh until shortly before it expires and is read again then, so the
+ * maximum shown is always one that can still be consented to.
+ */
+export function launchQuoteOptions(
   ownerTag: string,
-  selection: LaunchSelection,
+  selection: LaunchSelection | null,
 ) {
-  return call('/api/stories/launch-quotes', launchQuoteResponseSchema, {
-    ownerTag,
-    method: 'POST',
-    body: selection,
+  return queryOptions({
+    queryKey: ['stories', ownerTag, 'launch-quote', selection],
+    queryFn: selection
+      ? ({ signal }) =>
+          call('/api/stories/launch-quotes', launchQuoteResponseSchema, {
+            ownerTag,
+            signal,
+            method: 'POST',
+            body: selection,
+          })
+      : skipToken,
+    staleTime: ({ state }) => (state.data ? quoteFreshFor(state.data) : 0),
+    // Re-read as the quote goes stale; after failed re-reads, wait longer each time (up to 30 s).
+    refetchInterval: ({ state }) =>
+      state.data
+        ? Math.max(
+            Math.min(30_000, 1_000 * 2 ** state.fetchFailureCount),
+            quoteFreshFor(state.data),
+          )
+        : false,
+    retry: retryTransientOnce,
   });
 }
 

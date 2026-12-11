@@ -9,10 +9,10 @@ export default async function LaunchStatusPage({
   params,
 }: PageProps<'/stories/launches/[launchId]'>) {
   const { launchId } = await params;
-  const { id, ownerTag } = await requireUser();
+  const { ownerTag } = await requireUser();
   return (
     <PageIdentity ownerTag={ownerTag}>
-      <LaunchHost launchId={launchId} userId={id} ownerTag={ownerTag} />
+      <LaunchHost launchId={launchId} ownerTag={ownerTag} />
     </PageIdentity>
   );
 }

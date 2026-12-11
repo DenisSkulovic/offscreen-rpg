@@ -2,18 +2,54 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import type { LaunchViewDto } from '@offscreen/story-play/schemas';
 import { Button } from '@offscreen/design-system';
-import { LaunchStatus } from '../components/launch-status';
+import { LaunchStatus, statusLabel } from '../components/launch-status';
 import { TEXT_LINK } from '../components/link-styles';
 import { StoriesPage } from '../components/stories-page';
 import { useLaunchStatus } from '../use-launch-status';
+
+/** The polite announcement: the server's status, or that a check is under way. */
+function announcementOf(
+  view: LaunchViewDto | undefined,
+  checking: boolean,
+): string {
+  if (view) {
+    return statusLabel(view);
+  }
+  return checking ? 'Checking whether your story started.' : '';
+}
+
+/** A start whose outcome is not known: never shown as started or failed. */
+function Uncertain({
+  stale,
+  certainAfter,
+}: Readonly<{ stale: boolean; certainAfter: string | undefined }>) {
+  return (
+    <div role="alert" className="space-y-2">
+      <p>
+        {stale
+          ? 'This status may be out of date.'
+          : 'We do not know yet whether this story started. Do not begin it again.'}
+      </p>
+      {certainAfter ? (
+        <p>
+          We can be certain after{' '}
+          <time dateTime={certainAfter}>
+            {new Date(certainAfter).toLocaleTimeString()}
+          </time>
+          .
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 export function LaunchStatusScreen({
   renderFrame,
   ...props
 }: Readonly<{
   launchId: string;
-  userId: string;
   ownerTag: string;
   /**
    * Lets the host put something around this screen. `storyId` is undefined until the
@@ -26,6 +62,10 @@ export function LaunchStatusScreen({
 
   const screen = (
     <StoriesPage title="Starting your story">
+      {/* One polite region whose text changes; an acknowledged start is not announced as started. */}
+      <p role="status" className="text-lg">
+        {announcementOf(view, checking && !notAdmitted)}
+      </p>
       {view ? <LaunchStatus view={view} /> : null}
       {notAdmitted ? (
         <div role="alert" className="space-y-2">
@@ -34,26 +74,10 @@ export function LaunchStatusScreen({
             Start again
           </Link>
         </div>
-      ) : error ? (
-        <div role="alert" className="space-y-2">
-          <p>
-            {view
-              ? 'This status may be out of date.'
-              : 'We do not know yet whether this story started. Do not begin it again.'}
-          </p>
-          {certainAfter ? (
-            <p>
-              We can be certain after{' '}
-              <time dateTime={certainAfter}>
-                {new Date(certainAfter).toLocaleTimeString()}
-              </time>
-              .
-            </p>
-          ) : null}
-        </div>
-      ) : view ? null : (
-        <p>Checking</p>
-      )}
+      ) : null}
+      {error && !notAdmitted ? (
+        <Uncertain stale={view !== undefined} certainAfter={certainAfter} />
+      ) : null}
       {!view && premise !== undefined ? (
         <section aria-label="Your premise">
           <h2 className="font-medium">Your premise</h2>

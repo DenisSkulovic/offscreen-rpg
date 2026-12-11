@@ -36,9 +36,9 @@ export function TemplateSelect({
       <Select
         items={items}
         value={value}
-        onValueChange={(next) =>
-          onSelect(templates.find(({ key }) => key === next))
-        }
+        onValueChange={(next) => {
+          onSelect(templates.find(({ key }) => key === next));
+        }}
       >
         <SelectTrigger id={id} className="w-full">
           <SelectValue />

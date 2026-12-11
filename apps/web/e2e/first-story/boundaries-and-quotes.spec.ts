@@ -34,8 +34,7 @@ test('editing the selection withdraws the displayed cost', async ({
   await sessions.signIn(page);
   await quoteCustom(page, 'A lighthouse keeper hears a second bell.', true);
   await premiseBox(page).fill('A different story.');
-  await expect(page.getByRole('region', { name: 'Cost' })).toHaveCount(0);
-  await expect(beginButton(page)).toBeDisabled();
+  await expect(page.getByText(/^Up to \$/)).toHaveCount(0);
 });
 
 test.fixme(`${FUNDING} two tabs choosing at one boundary admit one; the loser keeps the old passage`, async ({

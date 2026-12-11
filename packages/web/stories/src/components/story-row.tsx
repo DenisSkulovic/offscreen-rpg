@@ -2,16 +2,16 @@ import Link from 'next/link';
 import { Badge, Card, CardContent } from '@offscreen/design-system';
 import type { StorySummary } from '@offscreen/story-play/schemas';
 import { TEXT_LINK } from './link-styles';
-import { PHASE_LABELS } from './phase-label';
+import { phaseLabel } from './phase-label';
 
 export function StoryRow({ story }: Readonly<{ story: StorySummary }>) {
   return (
     <Card>
       <CardContent className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
-          <h2 className="font-semibold">{story.title}</h2>
+          <h3 className="font-semibold">{story.title}</h3>
           {story.profileName ? <p>{story.profileName}</p> : null}
-          <Badge variant="secondary">{PHASE_LABELS[story.phase]}</Badge>
+          <Badge variant="secondary">{phaseLabel(story.phase)}</Badge>
         </div>
         {story.canRead ? (
           <Link

@@ -906,30 +906,9 @@
       "count": 1
     }
   },
-  "packages/web/stories/src/components/customize-panel.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "packages/web/stories/src/components/reference-picker.tsx": {
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "packages/web/stories/src/screens/home-screen.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/web/stories/src/screens/launch-status-screen.tsx": {
     "complexity": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 2
     }
   },
   "packages/web/stories/src/screens/my-stories-screen.tsx": {
@@ -937,9 +916,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
       "count": 1
     }
   },
@@ -954,9 +930,6 @@
   "packages/web/stories/src/use-launch.ts": {
     "complexity": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "packages/web/story-play/src/live/use-story-events.ts": {

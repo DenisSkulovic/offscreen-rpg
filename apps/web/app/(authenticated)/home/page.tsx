@@ -8,11 +8,11 @@ import { requireUser } from '@/src/server/session';
 export const metadata: Metadata = { title: 'Home' };
 
 export default async function HomePage() {
-  const { id, ownerTag } = await requireUser();
+  const { ownerTag } = await requireUser();
   const initialHome = await loadHome({ ...(await apiRequest()), ownerTag });
   return (
     <PageIdentity ownerTag={ownerTag}>
-      <HomeScreen userId={id} ownerTag={ownerTag} initialHome={initialHome} />
+      <HomeScreen ownerTag={ownerTag} initialHome={initialHome} />
     </PageIdentity>
   );
 }

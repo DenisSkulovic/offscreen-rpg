@@ -39,7 +39,7 @@ vi.mock('@offscreen/story-workbench-web', () => ({
 const devHosts: typeof ordinary = dev;
 
 const now = { storyId: 'story-1', ownerTag: 'owner' };
-const launch = { launchId: 'launch-1', userId: 'user', ownerTag: 'owner' };
+const launch = { launchId: 'launch-1', ownerTag: 'owner' };
 
 describe('story hosts', () => {
   it('WEB-21 ordinary shows only the player screens', () => {

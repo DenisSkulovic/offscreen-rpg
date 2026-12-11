@@ -19,13 +19,16 @@ export function ProfileSelect({
   onChange: (profileId: string) => void;
 }>) {
   const id = useId();
+  const fallback = profiles.items.find(
+    (profile) => profile.profileId === profiles.default?.profileId,
+  );
   const items = profiles.items.map((profile) => ({
     value: profile.profileId,
     label: profile.name,
   }));
   return (
     <div className="space-y-1">
-      <Label htmlFor={id}>Storyteller</Label>
+      <Label htmlFor={id}>Storyteller (optional)</Label>
       <Select
         items={items}
         value={value === '' ? null : value}
@@ -36,7 +39,11 @@ export function ProfileSelect({
         }}
       >
         <SelectTrigger id={id} className="w-full">
-          <SelectValue placeholder="Choose a storyteller" />
+          <SelectValue
+            placeholder={
+              fallback ? `Default: ${fallback.name}` : 'Default storyteller'
+            }
+          />
         </SelectTrigger>
         <SelectContent>
           {items.map((item) => (
@@ -47,8 +54,8 @@ export function ProfileSelect({
         </SelectContent>
       </Select>
       {value === '' && profiles.default === null ? (
-        <p role="alert">
-          The default storyteller is unavailable; choose one to continue
+        <p className="text-sm">
+          The default storyteller is unavailable; choose one to continue.
         </p>
       ) : null}
     </div>

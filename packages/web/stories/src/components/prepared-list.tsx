@@ -27,7 +27,9 @@ export function PreparedList({
       <RadioGroup
         aria-labelledby={id}
         value={value}
-        onValueChange={(next: string) => onChange(next)}
+        onValueChange={(next: string) => {
+          onChange(next);
+        }}
       >
         {options.map(({ key, title, summary }) => (
           <div key={key} className="flex items-start gap-2">

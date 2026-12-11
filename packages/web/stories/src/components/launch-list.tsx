@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Badge } from '@offscreen/design-system';
 import type { HomeLaunch } from '@offscreen/story-play/schemas';
 import { TEXT_LINK } from './link-styles';
-import { PHASE_LABELS } from './phase-label';
+import { phaseLabel } from './phase-label';
 
 /** The launches the server projects as unfinished, in the server's order. */
 export function LaunchList({
@@ -29,7 +29,7 @@ export function LaunchList({
             >
               {launch.title}
             </Link>
-            <Badge variant="secondary">{PHASE_LABELS[launch.phase]}</Badge>
+            <Badge variant="secondary">{phaseLabel(launch.phase)}</Badge>
           </li>
         ))}
       </ul>

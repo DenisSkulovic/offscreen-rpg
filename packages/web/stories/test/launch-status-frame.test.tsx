@@ -27,7 +27,6 @@ describe('LaunchStatusScreen renderFrame', () => {
     renderScoped(
       <LaunchStatusScreen
         launchId={id(9)}
-        userId="user"
         ownerTag={OWNER_TAG}
         renderFrame={(storyId, status) => (
           <section aria-label={`story ${storyId ?? 'unknown'}`}>

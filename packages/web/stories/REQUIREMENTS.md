@@ -21,31 +21,31 @@ Get a signed-in participant back into the right story, or into a new one, with o
 - **STW-6** My stories lists each story by title, with the name of the Storyteller profile that writes it where it has one, and an explicit Open.
 - **STW-7** The list pages with the server's cursor; when a later page fails, the rows already shown stay and the failure offers a retry.
 - **STW-8** The list claims to be empty only after a complete, successful read.
-- **STW-9** Stories still being started are listed apart from playable ones. (not built: only Home shows them)
-- **STW-38** An ended story is listed as ended, apart from stories that can be continued, and opens for reading. (not built)
-- **STW-10** Each story shows its premise, its current situation, whether it waits on the participant and when they last took part. (not built, as on the product page)
+- **STW-9** Stories still being started are listed apart from playable ones.
+- **STW-38** An ended story is listed as ended, apart from stories that can be continued, and opens for reading. (not built: Story Play's story summary carries no ended state)
+- **STW-10** Each story shows its premise, its current situation, whether it waits on the participant and when they last took part. (not built: Story Play's story summary has no premise, situation, waiting state or last participation)
 
 **Beginning a story.** Constrained by [two paths](../../../docs/product/experience/story-creation.md#two-paths) and [configuration bounds](../../../docs/product/story/configuration.md#bounds).
 
-- **STW-11** The Story Prompt field accepts up to the Stories prompt bound, counted in UTF-16 code units, keeps the text exactly as typed, and says when the text is over the bound; the bound is read from Stories, not restated. (not built: a local copy of the bound)
-- **STW-12** Neither path asks for a title, character, profession, rules family, Storyteller profile, mode or review before starting; a participant may choose a profile, but never has to. (not built: a profile is required)
-- **STW-13** Before Play, a prepared experience shows what it fixes for the whole story and which adjustments it allows. (not built)
-- **STW-14** A refusal before admission names its reason, distinct from a failure: another reason the start cannot be admitted, an exhausted allowance or limit, live writing not held, and the day's steps used up with when the participant can continue. (not built: only some reasons are named)
-- **STW-34** Starting is one action: Play, or submitting the Story Prompt, obtains the server's quote and sends the start with the participant's consent in that same action, with the maximum it may draw shown beside the control; there is no separate cost step ([charges and spending](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much)). (not built: a separate Show the cost step)
-- **STW-15** Amounts are shown exactly, never rounded below the maximum the participant consents to ([exact amounts](../../../docs/system/financial-integrity.md#invariants)). (not built: floating-point formatting)
+- **STW-11** The Story Prompt field accepts up to the Stories prompt bound, counted in UTF-16 code units, keeps the text exactly as typed, and says when the text is over the bound; the bound is read from Stories, not restated.
+- **STW-12** Neither path asks for a title, character, profession, rules family, Storyteller profile, mode or review before starting; a participant may choose a profile, but never has to.
+- **STW-13** Before Play, a prepared experience shows what it fixes for the whole story and which adjustments it allows. (not built: the experience catalogue gives only a title and summary)
+- **STW-14** A refusal before admission names its reason, distinct from a failure: another reason the start cannot be admitted, an exhausted allowance or limit, live writing not held, and the day's steps used up with when the participant can continue. (not built: only some reasons are named; the API publishes no refusal code for the day's steps with the time the participant can continue)
+- **STW-34** Starting is one action: Play, or submitting the Story Prompt, obtains the server's quote and sends the start with the participant's consent in that same action, with the maximum it may draw shown beside the control; there is no separate cost step ([charges and spending](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much)).
+- **STW-15** Amounts are shown exactly, never rounded below the maximum the participant consents to ([exact amounts](../../../docs/system/financial-integrity.md#invariants)).
 
 **Drafts.** Constrained by [drafts](../../../docs/product/experience/story-creation.md#drafts), [home](../../../docs/product/experience/stories-home.md#home) and [signing in](../../../docs/product/experience/first-contact.md#signing-in); stored by [Stories](../../domain/stories/REQUIREMENTS.md).
 
-- **STW-35** A participant can leave an unfinished Story Prompt or customization and find it again as a draft of their account; saving it is a convenience, never a required step, and its outcome is shown as saved, not saved or not confirmed. (not built)
-- **STW-36** With no story and a draft, Home's dominant action is Resume the draft; My stories lists drafts apart from stories. (not built)
-- **STW-37** A Story Prompt typed before signing in is kept in that tab, and only there, until sign-in completes, then restored into the field exactly as typed and removed from the tab. (not built)
+- **STW-35** A participant can leave an unfinished Story Prompt or customization and find it again as a draft of their account; saving it is a convenience, never a required step, and its outcome is shown as saved, not saved or not confirmed. (not built: Stories has no draft store or route)
+- **STW-36** With no story and a draft, Home's dominant action is Resume the draft; My stories lists drafts apart from stories. (not built: Stories has no draft store or route)
+- **STW-37** A Story Prompt typed before signing in is kept in that tab, and only there, until sign-in completes, then restored into the field exactly as typed and removed from the tab. (not built: no Story Prompt field exists before sign-in; every stories page is behind sign-in)
 
 **Starting once.** Constrained by [starting](../../../docs/product/experience/story-creation.md#starting), its [invariants](../../../docs/product/experience/story-creation.md#invariants) and [durability and recovery](../../../docs/system/durability-and-recovery.md#required-behavior).
 
 - **STW-16** A start is sent at most once per launch identity: a double click, a reload or a lost response never sends it again, and the command is never paused for a reconnect, queued or retried.
 - **STW-17** Before a start is sent, a record of it is written to the tab's storage; if the record cannot be written, nothing is sent and the participant is told.
 - **STW-18** The record is parsed with a schema when read. If it cannot be read, it is kept, nothing can be started from this tab and the participant is told.
-- **STW-19** The record holds only the launch identity, the quote reference and the participant's own selection, belongs to the session incarnation that wrote it, and is removed when the start resolves. (not built: keyed by user id, with unread fields)
+- **STW-19** The record holds only the launch identity, the quote reference and the participant's own selection, belongs to the session incarnation that wrote it, and is removed when the start resolves.
 - **STW-20** After a lost response or an unacknowledged result, the screen reads the status of that same start and shows it as uncertain, never as started or failed.
 - **STW-21** A refusal that the API's published refusal codes mark as made before admission removes the record and shows its reason; any other failure keeps it.
 
@@ -64,9 +64,9 @@ Get a signed-in participant back into the right story, or into a new one, with o
 
 **Accessibility.** Constrained by [story creation, accessibility](../../../docs/product/experience/story-creation.md#accessibility) and [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
 
-- **STW-29** Beginning a story is a native form, operable by keyboard and screen reader, with every field labelled; a long Story Prompt stays readable and editable at 320 CSS pixels wide and with enlarged text. (not built: not a form)
-- **STW-30** Status changes are announced politely and refusals and failures as alerts; an acknowledged start is never announced as a started story. (not built: checking is not announced)
-- **STW-31** Controls are the design system's primitives (text area, select, radio group, checkbox) and a link styled as a button is the design system's button rendered as a link. (inspection) (not built: hand-styled controls)
+- **STW-29** Beginning a story is a native form, operable by keyboard and screen reader, with every field labelled; a long Story Prompt stays readable and editable at 320 CSS pixels wide and with enlarged text. (unverified: the 320 CSS pixel and enlarged-text layout is not checked in a browser)
+- **STW-30** Status changes are announced politely and refusals and failures as alerts; an acknowledged start is never announced as a started story. (unverified: not checked with a screen reader)
+- **STW-31** Controls are the design system's primitives (text area, select, radio group, checkbox) and a link styled as a button is the design system's button rendered as a link. (inspection) (not built: the design system offers no link form of its button; its Button rendered as a link takes the button role)
 
 ## Invariants
 

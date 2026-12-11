@@ -11,12 +11,12 @@ import {
 import type { HomeView } from '@offscreen/story-play/schemas';
 import { LaunchList } from '../components/launch-list';
 import { PRIMARY_LINK, TEXT_LINK } from '../components/link-styles';
-import { PHASE_LABELS } from '../components/phase-label';
-import { ReadFailure } from '../components/read-failure';
+import { phaseLabel } from '../components/phase-label';
+import { ReadFailure, readAgain } from '../components/read-failure';
 import { StoriesPage } from '../components/stories-page';
 import { StoriesSkeleton } from '../components/stories-skeleton';
 import { homeQueryOptions } from '../queries';
-import { useLaunchPointer } from '../use-launch';
+import { useLaunchRecord } from '../use-launch';
 
 function HomeEntry({
   home,
@@ -27,7 +27,7 @@ function HomeEntry({
       return (
         <section className="space-y-2 [overflow-wrap:anywhere]">
           <h2 className="text-lg font-semibold">{home.story.title}</h2>
-          <p>{PHASE_LABELS[home.story.phase]}</p>
+          <p>{phaseLabel(home.story.phase)}</p>
           <Link
             className={PRIMARY_LINK}
             href={`/stories/${home.story.storyId}`}
@@ -58,16 +58,37 @@ function HomeEntry({
   }
 }
 
+/** The home view once read, or its skeleton while it is read; nothing after a failure. */
+function HomeBody({
+  home,
+  unproven,
+  failed,
+  unresolved,
+}: Readonly<{
+  home: HomeView | undefined;
+  unproven: boolean;
+  failed: boolean;
+  unresolved: boolean;
+}>) {
+  if (!home) {
+    return failed ? null : <StoriesSkeleton />;
+  }
+  return (
+    <>
+      {unproven ? null : <HomeEntry home={home} unresolved={unresolved} />}
+      <LaunchList launches={home.launches} more={home.moreLaunches} />
+    </>
+  );
+}
+
 export function HomeScreen({
-  userId,
   ownerTag,
   initialHome,
 }: Readonly<{
-  userId: string;
   ownerTag: string;
   initialHome?: HomeView | undefined;
 }>) {
-  const pointer = useLaunchPointer(userId);
+  const pointer = useLaunchRecord(ownerTag);
   const {
     data: home,
     isError,
@@ -90,7 +111,7 @@ export function HomeScreen({
               ? 'This page may be out of date.'
               : 'We could not read your stories. This does not mean you have none.'
           }
-          onRetry={() => void refetch()}
+          onRetry={readAgain(() => refetch({ cancelRefetch: false }))}
           retrying={isFetching}
         />
       ) : null}
@@ -99,22 +120,18 @@ export function HomeScreen({
           A story you started in this tab is not confirmed yet.{' '}
           <Link
             className={TEXT_LINK}
-            href={`/stories/launches/${pointer.operationId}`}
+            href={`/stories/launches/${pointer.launchId}`}
           >
             Check status
           </Link>
         </p>
       ) : null}
-      {home ? (
-        <>
-          {unproven ? null : (
-            <HomeEntry home={home} unresolved={pointer !== null} />
-          )}
-          <LaunchList launches={home.launches} more={home.moreLaunches} />
-        </>
-      ) : isError ? null : (
-        <StoriesSkeleton />
-      )}
+      <HomeBody
+        home={home}
+        unproven={unproven}
+        failed={isError}
+        unresolved={pointer !== null}
+      />
     </StoriesPage>
   );
 }

@@ -9,13 +9,13 @@ import {
 import { requestJson } from '@offscreen/web-http/server';
 import { homePath, storyListPath } from '../paths';
 
-export type StoriesLoaderInput = {
+export interface StoriesLoaderInput {
   /** The internal API origin, resolved by the app. */
   apiOrigin: string;
   /** The incoming request's cookie header. */
   cookie: string;
   ownerTag: string;
-};
+}
 
 /**
  * `undefined` means this read failed, never that there is nothing: the screen then reads again

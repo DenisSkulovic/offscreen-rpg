@@ -10,13 +10,12 @@ export default async function NewStoryPage({
 }: Readonly<{
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }>) {
-  const { id, ownerTag } = await requireUser();
+  const { ownerTag } = await requireUser();
   const { scripted } = await searchParams;
   const requestedExecutionMode = scripted === 'true' ? 'scripted' : 'live';
   return (
     <PageIdentity ownerTag={ownerTag}>
       <NewStoryScreen
-        userId={id}
         ownerTag={ownerTag}
         requestedExecutionMode={requestedExecutionMode}
       />

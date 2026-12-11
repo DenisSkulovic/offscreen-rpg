@@ -8,11 +8,11 @@ import { renderScoped } from './render';
 
 const server = startMockServer();
 
-const answer = (body: object) =>
+const answer = (body: object) => {
   server.use(http.get('*/api/stories/home', () => HttpResponse.json(body)));
+};
 const none = { launches: [], moreLaunches: false };
-const show = () =>
-  renderScoped(<HomeScreen userId="user-1" ownerTag={OWNER_TAG} />);
+const show = () => renderScoped(<HomeScreen ownerTag={OWNER_TAG} />);
 const link = (name: string) => screen.queryByRole('link', { name });
 
 describe('Home', () => {
@@ -43,7 +43,7 @@ describe('Home', () => {
 
   it('STW-3 offers the status check, not Begin, over an unresolved start', async () => {
     window.sessionStorage.setItem(
-      'offscreen.launch.user-1',
+      `offscreen.launch.${OWNER_TAG}`,
       JSON.stringify(launchRecord(id(7))),
     );
     answer({ view: 'begin', ...none });
@@ -93,7 +93,6 @@ describe('Home', () => {
   it('STW-28 renders the server-loaded view without reading again', () => {
     renderScoped(
       <HomeScreen
-        userId="user-1"
         ownerTag={OWNER_TAG}
         initialHome={{ view: 'continue', story: story(1), ...none }}
       />,
@@ -129,7 +128,7 @@ describe('Home', () => {
     ['a malformed body', () => HttpResponse.json({ view: 'begin' }), 1],
   ])(
     'STW-5 shows %s as unavailable, never as empty, and retries on request',
-    async (_name, failure, attempts) => {
+    async (...[, failure, attempts]) => {
       let calls = 0;
       server.use(
         http.get('*/api/stories/home', () => {

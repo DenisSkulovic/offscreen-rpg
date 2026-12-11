@@ -6,8 +6,15 @@ import { settingsFor, type Preset } from './customize-panel';
 import { PREMISE_LIMIT } from './premise-field';
 import type { ChosenReference } from './reference-picker';
 
-type StarterPin = { key: string; version: number; digest: string };
-type StorytellerPin = { profileId: string; revisionId: string };
+interface StarterPin {
+  key: string;
+  version: number;
+  digest: string;
+}
+interface StorytellerPin {
+  profileId: string;
+  revisionId: string;
+}
 
 function exactPin(source: StarterPin): StarterPin {
   return { key: source.key, version: source.version, digest: source.digest };
@@ -43,13 +50,11 @@ export function selectionForLaunch(input: {
   if (input.premise.length > PREMISE_LIMIT) {
     return null;
   }
-  if (!input.profilePin) {
-    return null;
-  }
   return {
     kind: 'custom',
     premise: input.premise,
-    profilePin: input.profilePin,
+    // Without a choice the server applies the default Storyteller profile.
+    ...(input.profilePin ? { profilePin: input.profilePin } : {}),
     references: input.references.map(({ collectionId, edition }) => ({
       collectionId,
       edition,

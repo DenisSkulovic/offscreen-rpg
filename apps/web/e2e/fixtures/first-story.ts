@@ -23,9 +23,9 @@ export const premiseBox = (page: Page) =>
 export const beginButton = (page: Page) =>
   page.getByRole('button', { name: 'Begin', exact: true });
 
+/** The maximum a start may draw is shown beside its control once quoted. */
 export async function showCost(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Show the cost' }).click();
-  await expect(page.getByRole('region', { name: 'Cost' })).toBeVisible();
+  await expect(page.getByText(/^Up to \$/)).toBeVisible();
 }
 
 export async function quoteCustom(

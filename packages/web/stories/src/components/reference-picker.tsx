@@ -1,16 +1,17 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button, Checkbox, Label } from '@offscreen/design-system';
+import { STORY_LIMITS } from '@offscreen/stories/schemas';
 import { referenceCatalogueOptions, type ReferenceScope } from '../queries';
 
-/** The story owner's limit; the server refuses more. */
-const MAX_REFERENCES = 4;
+/** The Stories limit; the server refuses more. */
+const MAX_REFERENCES = STORY_LIMITS.maxReferences;
 
-export type ChosenReference = {
+export interface ChosenReference {
   collectionId: string;
   edition: number;
   title: string;
-};
+}
 
 type Props = Readonly<{
   ownerTag: string;
@@ -77,9 +78,9 @@ function Catalogue({
         <p role="alert">
           References are unavailable. You can begin without them.
         </p>
-      ) : pages.isPending ? (
-        <p>Loading collections</p>
-      ) : items.length === 0 ? (
+      ) : null}
+      {pages.isPending ? <p>Loading collections</p> : null}
+      {pages.isSuccess && items.length === 0 ? (
         <p className="text-sm">None.</p>
       ) : null}
       {items.map((item) => (
@@ -95,7 +96,9 @@ function Catalogue({
         <Button
           type="button"
           variant="outline"
-          onClick={() => void pages.fetchNextPage()}
+          onClick={() => {
+            pages.fetchNextPage().catch(() => undefined);
+          }}
         >
           More collections
         </Button>
@@ -112,7 +115,9 @@ export function ReferencePicker(props: Props) {
         type="button"
         variant="outline"
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          setOpen(!open);
+        }}
       >
         Add references
       </Button>

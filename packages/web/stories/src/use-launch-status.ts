@@ -1,11 +1,11 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import type { LaunchViewDto } from '@offscreen/story-play/schemas';
 import { ApiError } from '@offscreen/web-http';
 import { getLaunch } from './queries';
-import { clearLaunchPointer, useLaunchPointer } from './use-launch';
+import { clearLaunchRecord, useLaunchRecord } from './use-launch';
 
 /** Phases in which admitted work moves without the player. */
 const MOVING = new Set<LaunchViewDto['phase']>([
@@ -28,33 +28,33 @@ function interval(answers: number): number {
 
 export function useLaunchStatus({
   launchId,
-  userId,
   ownerTag,
-}: Readonly<{ launchId: string; userId: string; ownerTag: string }>) {
-  const stored = useLaunchPointer(userId);
-  const mine = stored?.operationId === launchId ? stored : null;
+}: Readonly<{ launchId: string; ownerTag: string }>) {
+  const stored = useLaunchRecord(ownerTag);
+  const mine = stored?.launchId === launchId ? stored : null;
   // Kept for review after the stored pointer is cleared.
   const [kept, setKept] = useState(mine);
   if (mine && !kept) {
     setKept(mine);
   }
 
-  const query = useQuery({
-    // The token only authorizes the read; keyed on it, clearing the pointer would drop the view.
-    // eslint-disable-next-line @tanstack/query/exhaustive-deps
-    queryKey: ['stories', ownerTag, 'launch', launchId],
-    queryFn: ({ signal }) =>
-      getLaunch(ownerTag, launchId, mine?.quoteToken, signal),
-    retry: false,
-    staleTime: 0,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    // Polls acknowledged work only; Query pauses it in a hidden tab.
-    refetchInterval: ({ state }) =>
-      !state.error && state.data && MOVING.has(state.data.phase)
-        ? interval(state.dataUpdateCount)
-        : false,
-  });
+  const query = useQuery(
+    // eslint-disable-next-line @tanstack/query/exhaustive-deps -- the token only authorizes the read; keyed on it, clearing the record would drop the view
+    queryOptions({
+      queryKey: ['stories', ownerTag, 'launch', launchId],
+      queryFn: ({ signal }) =>
+        getLaunch(ownerTag, launchId, mine?.quoteToken, signal),
+      retry: false,
+      staleTime: 0,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+      // Polls acknowledged work only; Query pauses it in a hidden tab.
+      refetchInterval: ({ state }) =>
+        !state.error && state.data && MOVING.has(state.data.phase)
+          ? interval(state.dataUpdateCount)
+          : false,
+    }),
+  );
 
   // Any failure, including an address the transport refuses, leaves the outcome unknown.
   const error = query.error ?? undefined;
@@ -63,9 +63,9 @@ export function useLaunchStatus({
   const received = query.data !== undefined;
   useEffect(() => {
     if (received || notAdmitted) {
-      clearLaunchPointer(userId, launchId);
+      clearLaunchRecord(ownerTag, launchId);
     }
-  }, [received, notAdmitted, userId, launchId]);
+  }, [received, notAdmitted, ownerTag, launchId]);
 
   return {
     view: query.data,
@@ -75,7 +75,10 @@ export function useLaunchStatus({
     premise:
       kept?.selection.kind === 'custom' ? kept.selection.premise : undefined,
     checking: query.isFetching,
-    check: () => void query.refetch(),
+    // A check while a read is in flight joins it.
+    check: () => {
+      query.refetch({ cancelRefetch: false }).catch(() => undefined);
+    },
   };
 }
 

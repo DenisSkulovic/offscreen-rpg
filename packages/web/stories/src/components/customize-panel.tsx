@@ -34,9 +34,13 @@ export type { Preset };
 
 /** The settings a custom world sends for a preset. */
 export function settingsFor(preset: Preset) {
+  const invention = expandPreset(preset, ceiling);
+  if (!invention) {
+    throw new Error(`No invention levels for the preset ${preset}`);
+  }
   return {
     overrides: {},
-    invention: expandPreset(preset, ceiling)!,
+    invention,
     inventionPreset: preset,
     inventionCeiling: ceiling,
   };
