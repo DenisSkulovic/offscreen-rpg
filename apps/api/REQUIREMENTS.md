@@ -13,6 +13,7 @@ The HTTP host the browser talks to: it authenticates each request, validates its
 - A missing, expired or revoked session answers 401, and an unavailable identity store 503, before the operation is called ([authentication](../../docs/system/identity-and-access.md#authentication)).
 - The guard only authenticates. The owning operation authorizes the resource, action and purpose in its own transaction ([authorization](../../docs/system/identity-and-access.md#authorization)).
 - `GET /api/me` returns only the session user's own browser-safe projection defined by [Authn](../../packages/platform/authn/REQUIREMENTS.md), including the session incarnation tag. It is not a directory.
+- The session user can change their own display settings and no one else's ([AN-55, AN-56](../../packages/platform/authn/REQUIREMENTS.md)); an unknown setting or value answers 400 and changes nothing. (not built)
 
 ### Session incarnation
 
@@ -62,7 +63,7 @@ After an unknown outcome the client reads the same operation ([unknown outcomes]
 
 - Each request records one duration observation when its response finishes or its connection closes, whether or not it is logged, distinguishing a completed from an aborted request.
 - The route attribute is the template the framework matched and only from the API's fixed route list, never anything built from the URL. It is absent for unmatched URLs, catch-alls, unlisted routes and refusals made before a route matched. A matched route does not mean its controller ran.
-- In development only, each request gets one server span, always a new root trace: a caller's trace context is never read. Selected operations inside a request get one child span each, whose outcome is `returned` or `threw`; `returned` is not success.
+- In development only, each request gets one server span. It joins the W3C trace context the request carries, so a page Web renders and the API requests it makes are one trace ([WEB-41](../web/REQUIREMENTS.md)). Only Web's server sets that context: the release route and Web's development forwarding remove it from browser requests ([workloads](../../infra/workloads/README.md#required-behavior), [WEB-55](../web/REQUIREMENTS.md)). (not built: a caller's trace context is never read) Selected operations inside a request get one child span each, whose outcome is `returned` or `threw`; `returned` is not success.
 - A log record written while a request is handled carries that request's trace and span identifiers.
 - Any other span is dropped before the export queue.
 

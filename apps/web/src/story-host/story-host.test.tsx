@@ -42,7 +42,7 @@ const now = { storyId: 'story-1', userId: 'user', ownerTag: 'owner' };
 const launch = { launchId: 'launch-1', userId: 'user', ownerTag: 'owner' };
 
 describe('story hosts', () => {
-  it('ordinary shows only the player screens', () => {
+  it('WEB-21 ordinary shows only the player screens', () => {
     render(
       <>
         <ordinary.StoryHost {...now} />
@@ -54,7 +54,7 @@ describe('story hosts', () => {
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
   });
 
-  it('dev puts the panels around the same screens', () => {
+  it('WEB-21 dev puts the panels around the same screens', () => {
     render(
       <>
         <devHosts.StoryHost {...now} />

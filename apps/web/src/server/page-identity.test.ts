@@ -10,7 +10,7 @@ const pages = ['(authenticated)', '(control)'].flatMap((group) =>
 );
 
 // The layout is not re-rendered on soft navigation; only the page's own check sees a new session.
-it.each(pages)('%s confirms its session identity', (file) => {
+it.each(pages)('WEB-14 %s confirms its session identity', (file) => {
   expect(readFileSync(path.join(app, file), 'utf8')).toContain(
     '<PageIdentity ownerTag={ownerTag}>',
   );

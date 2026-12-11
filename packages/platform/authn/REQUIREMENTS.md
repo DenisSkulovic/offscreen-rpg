@@ -1,6 +1,6 @@
 # Authentication requirements
 
-Component requirements of `@offscreen/authn`, ID prefix `AN`. **Owns:** sign-in with GitHub, the database-backed session and its verification, sign-out, the browser-safe projection of the signed-in user with its session incarnation tag, the identity reads Admin uses, and the identity tables. **Does not own:** which operations a host exposes, its HTTP refusals and draining ([API](../../../apps/api/REQUIREMENTS.md#actor)), the browser's session fencing and sign-in screens ([authn-web](../../web/authn/REQUIREMENTS.md)), any authorization, or the database pool ([db](../../foundation/db/REQUIREMENTS.md)). The source map, development notes and known gaps are in the [README](README.md).
+Component requirements of `@offscreen/authn`, ID prefix `AN`. **Owns:** sign-in with GitHub, the database-backed session and its verification, sign-out, the browser-safe projection of the signed-in user with its session incarnation tag, each user's display settings, the identity reads Admin uses, and the identity tables. **Does not own:** which operations a host exposes, its HTTP refusals and draining ([API](../../../apps/api/REQUIREMENTS.md#actor)), the browser's session fencing and sign-in screens ([authn-web](../../web/authn/REQUIREMENTS.md)), any authorization, or the database pool ([db](../../foundation/db/REQUIREMENTS.md)). The source map, development notes and known gaps are in the [README](README.md).
 
 ## Purpose
 
@@ -41,7 +41,13 @@ Establish who is making a request: a stable local user behind a verified, databa
 
 **Browser-safe projection.** The interface specification is `currentUserSchema` in [`src/schemas.ts`](src/schemas.ts).
 
-- **AN-22** The projection is exactly the user id, display name, email and session incarnation tag, and `currentUserSchema` refuses any other field. It never carries a session id, session token, cookie, provider token or secret.
+- **AN-22** The projection is exactly the user id, display name, email, session incarnation tag and display settings (AN-54), and `currentUserSchema` refuses any other field. It never carries a session id, session token, cookie, provider token or secret. (not built: the display settings)
+
+**Display settings.** Constrained by [personal settings](../../../docs/product/experience/settings.md#personal-settings), which follow the account and take effect from the first paint, and by the design system's [root settings](../../web/design-system/README.md#display-settings-interface), which Web renders from them.
+
+- **AN-54** Each local user has display settings: color scheme, text size, contrast, motion, sound and art. Each is either one of its allowed values or unset, and a new user has every setting unset. (not built)
+- **AN-55** Updating display settings for the verified actor stores exactly the given values for that user only and returns them; the next session read returns them. (not built)
+- **AN-56** If an update names a setting or a value outside the allowed set, it is refused and no setting changes. (not built)
 
 **Session incarnation tag.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication) (the marker that detects a changed session) and used by the API as its [session incarnation](../../../apps/api/REQUIREMENTS.md#session-incarnation). The interface specification is the tag format and header name in [`src/schemas.ts`](src/schemas.ts) and [`src/owner-tag.ts`](src/owner-tag.ts).
 
@@ -74,6 +80,7 @@ Constrained by the [information view](../../../docs/architecture/information.md)
 - **AN-38** A GitHub identity is associated with at most one local user. The store refuses a second association, also under concurrent first sign-ins.
 - **AN-39** Every association and session belongs to an existing user: the store refuses one without, and removing a user removes its associations and sessions.
 - **AN-50** The store holds no GitHub access, refresh or ID token: they are discarded once the profile is read.
+- **AN-57** Display settings belong to exactly one user and are removed with it. (not built)
 
 Retention: an expired session, expired OAuth state and an idle rate-limit counter are removed by the best-effort pruning below; a session's recorded client address and user agent go with it. Account erasure waits for the [data lifecycle policy](../../../docs/system/privacy-and-data-lifecycle.md#not-required).
 

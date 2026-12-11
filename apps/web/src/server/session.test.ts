@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SessionBackendError, fetchSessionUser } from './session';
+import { SessionBackendError, fetchSessionUser, requireUser } from './session';
 
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('next/navigation', () => ({
@@ -22,7 +22,7 @@ describe('fetchSessionUser', () => {
     vi.unstubAllGlobals();
   });
 
-  it('returns the validated user and sends only the cookie, uncached, without redirects', async () => {
+  it('WEB-10 WEB-48 returns the validated user and sends only the cookie, uncached, without redirects, under a deadline', async () => {
     const fetchMock = vi.fn(async () => json(user));
     vi.stubGlobal('fetch', fetchMock);
     expect(await fetchSessionUser('session=1')).toEqual(user);
@@ -37,7 +37,7 @@ describe('fetchSessionUser', () => {
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it('returns null only for an exact 401', async () => {
+  it('WEB-11 returns null only for an exact 401', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response(null, { status: 401 })),
@@ -57,17 +57,20 @@ describe('fetchSessionUser', () => {
       () => json({ id: 'u1', name: 'N', email: 'n@example.com' }),
     ],
     ['malformed owner tag', () => json({ ...user, ownerTag: 'u1' })],
-  ])('treats %s as a backend error, not a logout', async (_name, respond) => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => respond()),
-    );
-    await expect(fetchSessionUser('session=1')).rejects.toBeInstanceOf(
-      SessionBackendError,
-    );
-  });
+  ])(
+    'WEB-12 treats %s as a backend error, not a logout',
+    async (_name, respond) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => respond()),
+      );
+      await expect(fetchSessionUser('session=1')).rejects.toBeInstanceOf(
+        SessionBackendError,
+      );
+    },
+  );
 
-  it('treats a network failure or a redirect refusal as a backend error', async () => {
+  it('WEB-12 treats a network failure or a redirect refusal as a backend error', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => Promise.reject(new TypeError('fetch failed'))),
@@ -77,7 +80,7 @@ describe('fetchSessionUser', () => {
     );
   });
 
-  it('uses the explicit development HTTPS origin, cookie only, with no fallback', async () => {
+  it('WEB-6 WEB-10 uses the explicit development HTTPS origin, cookie only, with no fallback', async () => {
     vi.stubEnv('NODE_ENV', 'development');
     vi.stubEnv('API_INTERNAL_URL', 'https://127.0.0.1:3101');
     const fetchMock = vi.fn(async () => json(user));
@@ -91,7 +94,7 @@ describe('fetchSessionUser', () => {
     expect(init.headers).toEqual({ cookie: 'session=1' });
   });
 
-  it('treats a development API transport failure as backend error, not logout, without retry', async () => {
+  it('WEB-12 treats a development API transport failure as backend error, not logout, without retry', async () => {
     vi.stubEnv('NODE_ENV', 'development');
     vi.stubEnv('API_INTERNAL_URL', 'https://127.0.0.1:3101');
     const fetchMock = vi.fn(async () =>
@@ -110,7 +113,7 @@ describe('fetchSessionUser', () => {
     'http://example.com:3001',
     'http://127.0.0.1:3001',
     'https://127.0.0.1:3101',
-  ])('does not fetch with an invalid binding (%s)', async (binding) => {
+  ])('WEB-12 does not fetch with an invalid binding (%s)', async (binding) => {
     if (binding === undefined) {
       vi.stubEnv('API_INTERNAL_URL', undefined as unknown as string);
     } else {
@@ -124,7 +127,7 @@ describe('fetchSessionUser', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('distinct cookies never share a payload', async () => {
+  it('WEB-13 distinct cookies never share a payload', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (_url: string, init: RequestInit) => {
@@ -138,5 +141,13 @@ describe('fetchSessionUser', () => {
     );
     expect((await fetchSessionUser('session=first'))?.id).toBe('first');
     expect((await fetchSessionUser('session=second'))?.id).toBe('second');
+  });
+
+  it('WEB-11 a private page redirects to sign-in when the API answers 401', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 401 })),
+    );
+    await expect(requireUser()).rejects.toThrow('NEXT_REDIRECT /sign-in');
   });
 });

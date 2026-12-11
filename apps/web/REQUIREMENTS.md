@@ -1,0 +1,125 @@
+# Web application requirements
+
+Component requirements of `@offscreen/web` (`apps/web`), ID prefix `WEB`. **Owns:** what the Next.js host guarantees as the browser's entry point: which pages it serves and how each one is composed, how it resolves the session before anything private renders, its response headers and caching, its error pages, its configuration, health, shutdown and server-side diagnostics. **Does not own:** what any screen shows or does (the [web packages](../../docs/architecture/building-blocks.md#web-packages) and the [product pages](../../docs/product/README.md) they realize); the session itself and the sign-in flow ([Authn](../../packages/platform/authn/REQUIREMENTS.md), [authn-web](../../packages/web/authn/README.md)); the HTTP transport its packages use ([web-http](../../packages/web/http/REQUIREMENTS.md)); the API's routes ([API](../api/README.md)); TLS, `/api` routing and compression in release (the release gateway). That Web holds no database, authentication or storage credentials is a [system requirement](../../docs/system/security-boundaries.md#secrets-and-credentials). The source map, development notes and known gaps are in the [README](README.md).
+
+## Purpose
+
+Serve the participant and operator interfaces to the browser: a conventional Next.js App Router host that mounts screens from the web package family, resolves the session on the server for every private page, and reports its own health and diagnostics. It is not a second backend: the browser reads and changes product data only through the API. Consumers: participants' and operators' browsers, the release orchestrator (probes and termination signals), the development launcher, and [authn-web](../../packages/web/authn/README.md), which sends the browser back to the sign-in page after a failed sign-in.
+
+## Required behavior
+
+**Composition.** Constrained by the [`apps/web` architecture law](../../.agents/rules/architecture-boundaries.md#appsweb--a-conventional-nextjs-foundation) and [applications are composition roots](../../docs/architecture/solution-strategy.md#p1-applications-are-composition-roots).
+
+- **WEB-1** Every route renders a screen from the web package that owns it. A route file holds only its URL parameters, rendering policy, metadata, session check, the owning package's initial read and the composition of screens, and no product rule, data access or feature state. (inspection)
+- **WEB-2** Web serves only pages, its static assets, the health probes and the browser report endpoint (WEB-52): it has no Server Action and no route handler that reads or changes product data.
+- **WEB-3** A request for a path that matches no route answers `404` with the not-found page, which links to the home page.
+
+**Configuration.** Constrained by [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials) and [artifacts are identified by content](../../docs/system/compatibility-and-delivery.md#rollout).
+
+- **WEB-4** The production server reads its configuration from the process environment when it starts. The built artifact holds no environment-specific value or credential, so one artifact runs unchanged in every environment. (inspection)
+- **WEB-5** No configuration value reaches browser code: Web declares no `NEXT_PUBLIC_` variable and no build-time `env` value.
+- **WEB-6** The API origin is valid only as the release service origin, or, under the development server, as `https://127.0.0.1:<port>` with an explicit port from 1024 to 65535 and nothing else. Every other value is invalid.
+- **WEB-7** If a required setting is missing or invalid, the production server exits with a nonzero status before it accepts a connection, after one log record that names each invalid setting and never its value. (not built)
+- **WEB-8** If the API origin is invalid, the development server refuses to start.
+- **WEB-9** The development server reads configuration only from the checkout's Web role file: the launcher refuses to start Web while an application-local dotenv file that Next would load exists. (inspection)
+
+**Session.** Constrained by [authentication](../../docs/system/identity-and-access.md#authentication) and [access is checked where data is read](../../.agents/rules/stack-web.md#route-files-appswebapp).
+
+- **WEB-10** Before a private page reads or renders anything private, it resolves the session by sending the request's cookie header, and no other request header, to the API's current-user read, without caching and without following a redirect.
+- **WEB-11** When the API answers `401`, the private page redirects to the sign-in page and renders nothing private.
+- **WEB-12** If the session cannot be resolved (an invalid API origin, a network failure, the deadline, a redirect, any status other than `200` or `401`, or a body that fails the current-user schema), the page renders nothing private and shows the error page. It does not redirect to sign-in and does not retry.
+- **WEB-13** A resolved session is shared only within the request that resolved it.
+- **WEB-14** Every private page binds its screen to the session identity from its own session read, so that a screen reached by client-side navigation under a changed session stops showing private content ([the browser never acts under a different session](../../docs/system/identity-and-access.md#authentication)).
+- **WEB-15** The sign-in page shows its sign-in failure notice only when the `error` query value is exactly `signin`, the value authn-web's sign-in sends the browser back with after a failed sign-in.
+
+**Operator area.** Constrained by [operator and developer access](../../docs/system/identity-and-access.md#operator-and-developer-access) and [authority comes from grants](../../docs/product/admin/authority.md#authority-comes-from-grants).
+
+- **WEB-16** An operator page renders operator content only after the API has admitted the session to the operator area, and each operator page checks admission itself.
+- **WEB-17** When the API refuses admission (`403` or `404`), the operator page answers not found, so the area's existence is not disclosed.
+- **WEB-18** When admission cannot be checked, the operator page shows only the unavailable state, with no operator content.
+
+**Development-only capabilities.** Constrained by [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation).
+
+- **WEB-19** Developer inspection routes and panels exist only under the development server with the inspection opt-in set to exactly `1`. With any other value, and in every build, they are absent.
+- **WEB-20** A release build contains neither the inspection route nor the panel code. (inspection)
+- **WEB-21** With the panels on, the story and launch pages show the same player screens as without them, with the panels around them.
+- **WEB-22** Under the development server only, Web forwards `/api` and every path below it, and no other path, to the configured loopback API. In every other phase it forwards nothing.
+- **WEB-23** The development forwarding verifies the API's certificate against the checkout's own API certificate, trusting no other authority and disabling no check, before it sends a cookie or a body; a foreign listener on the API's address, including after the API is replaced, receives no cookie. (demonstration)
+- **WEB-55** The development forwarding removes the `traceparent`, `tracestate` and `baggage` headers from each browser request it forwards, so only Web's own server sets trace context on a request to the API. (not built)
+
+**Response headers.** Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust-boundaries), and by the OWASP Secure Headers and Content Security Policy guidance and the [Next.js Content Security Policy guide](https://nextjs.org/docs/app/guides/content-security-policy).
+
+- **WEB-24** Every response outside `/api` carries `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`, and forbids framing by any origin (`X-Frame-Options: DENY` and `frame-ancestors 'none'`).
+- **WEB-25** Every page carries a Content Security Policy that runs a script only when it bears the response's own nonce (with `strict-dynamic`), loads styles, images and fonts and opens connections only to Web's own origin, and forbids plugins and a foreign base URL. (not built)
+- **WEB-26** Every response outside `/api` carries a `Permissions-Policy` that disables the camera, microphone, geolocation and payment features. (not built)
+- **WEB-27** No response carries `X-Powered-By`.
+
+**Errors.** Constrained by [sanitized errors](../../docs/system/security-boundaries.md#trust-boundaries).
+
+- **WEB-28** When a page fails with an unexpected error, the person sees the error page with a retry action and the error's reference, and nothing from the error's message, stack or input. (not built: the reference is not shown)
+- **WEB-29** When the root layout itself fails, the person still sees an error page with a retry action. (not built)
+- **WEB-30** The retry action renders the failed segment again, once per activation.
+
+**Document.** Constrained by [personal settings](../../docs/product/experience/settings.md#required-behavior), [accessibility](../../docs/product/policies/accessibility.md#required-behavior) (WCAG 2.2 AA) and [what Storyhand is](../../docs/product/foundations/vision.md#what-storyhand-is).
+
+- **WEB-31** The root document declares its language as English.
+- **WEB-32** Every page has a title that names the page and the product, Storyhand, so that browser tabs and the announcement of a client-side navigation identify the page (WCAG 2.4.2). (not built)
+- **WEB-33** The viewport never disables zooming.
+
+- **WEB-50** The server HTML of every page carries the signed-in person's display settings ([AN-54](../../packages/platform/authn/REQUIREMENTS.md)) as the design system's [root settings](../../packages/web/design-system/README.md#display-settings-interface) (DS-8), so the first paint already uses them ([settings](../../docs/product/experience/settings.md#required-behavior)). A page without a signed-in person, and a setting the person has not chosen, carry none, and the browser's own preferences apply. (not built)
+
+**Health.** Constrained by [health](../../docs/system/observability-and-operability.md#health).
+
+- **WEB-34** `GET /healthz/live` answers `200` from the process alone, without consulting any setting or other service, and is never cached.
+- **WEB-35** `GET /healthz/ready` answers `200` while the server accepts requests and `503` from the moment shutdown begins. It calls no other service and is never cached. (not built: it answers from the API origin's validity and never turns `503` on shutdown)
+- **WEB-36** The release gateway does not route the health probes from outside the cluster. (inspection) (not built)
+
+**Shutdown.** Constrained by [old and new versions coexist](../../docs/system/compatibility-and-delivery.md#rollout) and Kubernetes pod termination (`SIGTERM`, endpoint removal, `terminationGracePeriodSeconds`, `SIGKILL`).
+
+- **WEB-37** When the server receives `SIGTERM` or `SIGINT`, it reports not ready and keeps serving for the propagation delay, then stops accepting connections, completes the requests already admitted and exits. (not built)
+- **WEB-38** If an unhandled rejection or an uncaught exception reaches the process, it writes one log record without the error's message or stack and exits with a nonzero status; the orchestrator restarts it. (not built)
+
+**Diagnostics.** Constrained by [telemetry](../../docs/system/observability-and-operability.md#telemetry); the provider is the [observability package](../../packages/foundation/observability/REQUIREMENTS.md), and the content rules are [no private content in ordinary telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants).
+
+- **WEB-39** The server enrolls in the common telemetry as `game-web`, with export off unless it is enabled.
+- **WEB-40** Each request for a page or a route handler records one duration observation with its method, route template, status, and whether it completed or was aborted. Static assets are not observed. (not built)
+- **WEB-41** Each server-side request is one trace: a server span named by its route template, with a child span for each API call made while serving it, and that call carries the trace context to the API. (not built)
+- **WEB-42** Each failed server-side request (an unexpected error, a status of `500` or above, or an abort) writes one log record with the route template, the status or abort, the error's class, its reference and the trace identifier. (not built)
+- **WEB-43** The reference the error page shows (WEB-28) is the reference recorded for that failure (WEB-42), so a reference a person quotes finds its record. (not built)
+
+**Browser diagnostics.** Constrained by [telemetry](../../docs/system/observability-and-operability.md#telemetry) and [no private content in ordinary telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants); the metrics are the [Core Web Vitals](https://web.dev/articles/vitals).
+
+- **WEB-51** Each page reports from the browser its largest contentful paint, interaction to next paint and cumulative layout shift, and each unhandled error, with the route template and only the metric's value or the error's class and reference. (not built)
+- **WEB-52** Web accepts a browser report only at its report endpoint, as a JSON body within the size limit that matches the report schema exactly. Anything else is refused with a `4xx` status and records nothing. (not built)
+- **WEB-54** Each accepted report becomes one observation of its metric, by route template, or, for an error, one log record with the route template, the error's class and its reference. (not built)
+
+## Invariants
+
+- **WEB-44** A module that reads the cookie, the API origin or the environment is server-only, and no browser module imports it ([server code never reaches the browser](../../docs/system/security-boundaries.md#secrets-and-credentials)). (inspection)
+- **WEB-45** Web keeps no state between requests except its build output and process telemetry, so any replica serves any request and a restart loses nothing. (inspection)
+- **WEB-46** Web stores no rendered page, data or API response that carries private content between requests, and every response that carries private content forbids storage by any cache ([private responses are never stored in a shared cache](../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)).
+- **WEB-47** Web's diagnostics, including what it records from browser reports, carry route templates, methods, statuses, durations, error classes, references and trace identifiers only: never a URL, a path or query value, a header, a cookie, a user or story identifier, or an error's message or stack.
+
+## Bounds
+
+- **WEB-48** **Limit:** no API call Web makes while serving a request waits without a deadline. The session read is abandoned at its deadline and treated as unresolved (WEB-12).
+- **WEB-49** **Limit:** shutdown completes within the shutdown deadline, which is shorter than the orchestrator's termination grace period. Requests still running at the deadline are abandoned and the process exits with a nonzero status. (not built)
+- **WEB-53** **Limit:** the report endpoint records at most the report rate limit per process; a report beyond it is refused with `429` and records nothing. (not built)
+- **WEB-56** **Objective:** at the 75th percentile of real-user reports per route template over seven days, largest contentful paint is at most 2.5 s, interaction to next paint at most 200 ms and cumulative layout shift at most 0.1, the Core Web Vitals "good" thresholds. (demonstration) (not built: nothing is measured)
+- **Policy:** the session read deadline: `REQUEST_TIMEOUT_MS` in [`src/server/session.ts`](src/server/session.ts). The report size limit (4 KiB), report rate limit (50 per second per process) and browser sampling rate are initial values for the conformance issue to place beside the endpoint. The propagation delay (5 s) and the shutdown deadline (25 s, under a 30 s grace period) are initial values for the conformance issue to place beside the shutdown code.
+
+## Best effort
+
+Delivery of Web's diagnostics, as for every application ([telemetry best effort](../../docs/system/observability-and-operability.md#best-effort)): a collector that is absent, failing or refusing never changes what a page returns or delays startup. A browser sends its reports without delaying or changing the page, and a lost or refused report is not resent.
+
+## Not required
+
+- What each screen shows, its states, copy and per-screen accessibility: the web package that owns it ([web packages](../../docs/architecture/building-blocks.md#web-packages)).
+- The public demonstration the [first contact](../../docs/product/experience/first-contact.md) describes: a screen no web package provides yet; Web mounts it at `/` when one exists.
+- Sign-in, sign-out, the provider redirect and which return paths a sign-in may name: [authn-web](../../packages/web/authn/README.md) and [Authn](../../packages/platform/authn/REQUIREMENTS.md).
+- Deadlines, cancellation and error decoding of the API calls a package's server loader makes: [web-http](../../packages/web/http/REQUIREMENTS.md).
+- A `proxy.ts` access gate: each page checks its own session where it reads ([stack conventions](../../.agents/rules/stack-web.md#route-files-appswebapp)).
+- Rate limiting of the API's routes: the API.
+- TLS, `Strict-Transport-Security`, `/api` routing and compression in release: the release gateway.
+- Offline use, a service worker and installation as an app.
+- Languages other than English.

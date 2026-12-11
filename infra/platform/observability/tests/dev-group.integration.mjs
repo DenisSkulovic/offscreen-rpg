@@ -545,3 +545,17 @@ test(
     assert.ok(title, 'the restarted group did not use the changed dashboard');
   },
 );
+
+// (not built) The Web's request, failure, span and browser report signals.
+test(
+  'OBG-30 the Web request metric, failure records, spans and Web Vitals are admitted',
+  {
+    todo: 'OBG-30 is not built',
+  },
+);
+test(
+  'OBG-31 the Overview dashboard shows the Web by route template, with Web Vitals at p75',
+  {
+    todo: 'OBG-31 is not built',
+  },
+);

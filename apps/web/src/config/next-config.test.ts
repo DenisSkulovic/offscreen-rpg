@@ -10,7 +10,7 @@ import nextConfig from '../../next.config';
 afterEach(() => vi.unstubAllEnvs());
 
 describe('developer panels in next.config', () => {
-  it('are on only for next dev with OFFSCREEN_DEV_WORKBENCH=1', () => {
+  it('WEB-19 are on only for next dev with OFFSCREEN_DEV_WORKBENCH=1', () => {
     vi.stubEnv('API_INTERNAL_URL', 'https://127.0.0.1:3443');
     vi.stubEnv('OFFSCREEN_DEV_WORKBENCH', '1');
     const config = nextConfig(PHASE_DEVELOPMENT_SERVER);
@@ -25,7 +25,7 @@ describe('developer panels in next.config', () => {
     [PHASE_DEVELOPMENT_SERVER, 'true'],
     [PHASE_PRODUCTION_BUILD, '1'],
     [PHASE_PRODUCTION_SERVER, '1'],
-  ])('are off in %s with the variable set to "%s"', (phase, value) => {
+  ])('WEB-19 are off in %s with the variable set to "%s"', (phase, value) => {
     vi.stubEnv('API_INTERNAL_URL', 'https://127.0.0.1:3443');
     vi.stubEnv('OFFSCREEN_DEV_WORKBENCH', value);
     const config = nextConfig(phase);
