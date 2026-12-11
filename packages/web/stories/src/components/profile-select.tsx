@@ -1,3 +1,12 @@
+import { useId } from 'react';
+import {
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@offscreen/design-system';
 import type { CatalogueProfiles } from '@offscreen/story-play/schemas';
 
 export function ProfileSelect({
@@ -9,23 +18,34 @@ export function ProfileSelect({
   value: string;
   onChange: (profileId: string) => void;
 }>) {
+  const id = useId();
+  const items = profiles.items.map((profile) => ({
+    value: profile.profileId,
+    label: profile.name,
+  }));
   return (
     <div className="space-y-1">
-      <label className="block space-y-1">
-        <span className="font-medium">Storyteller</span>
-        <select
-          className="w-full rounded-lg border bg-background p-2"
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-        >
-          {value === '' ? <option value="">Choose a storyteller</option> : null}
-          {profiles.items.map((profile) => (
-            <option key={profile.profileId} value={profile.profileId}>
-              {profile.name}
-            </option>
+      <Label htmlFor={id}>Storyteller</Label>
+      <Select
+        items={items}
+        value={value === '' ? null : value}
+        onValueChange={(next) => {
+          if (next !== null) {
+            onChange(next);
+          }
+        }}
+      >
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue placeholder="Choose a storyteller" />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
           ))}
-        </select>
-      </label>
+        </SelectContent>
+      </Select>
       {value === '' && profiles.default === null ? (
         <p role="alert">
           The default storyteller is unavailable; choose one to continue

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -92,8 +92,12 @@ describe('archive screen', () => {
   it('LW-3 LW-7 keeps a historical selection although a newer head exists', async () => {
     show({ publication: OLD });
     await screen.findByText('Exact edition 1');
-    await screen.findByRole('option', { name: /publication 2/ });
-    expect(screen.getByRole('combobox')).toHaveValue(OLD);
+    // Once the passage list has loaded, the old checkpoint shows as its passage.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('combobox', { name: 'Publication' }),
+      ).toHaveTextContent('Passage 1 (publication 1)'),
+    );
     expect(query().get('publication')).toBe(OLD);
     expect(owners).toEqual([OWNER_TAG]);
   });
@@ -108,8 +112,12 @@ describe('archive screen', () => {
     await screen.findByText('Exact edition 2');
     expect(query().get('publication')).toBe(HEAD);
     expect(screen.queryByRole('button', { name: 'deleted.txt' })).toBeNull();
-    await screen.findByRole('option', { name: /publication 1/ });
-    await user.selectOptions(screen.getByRole('combobox'), OLD);
+    await user.click(
+      await screen.findByRole('combobox', { name: 'Publication' }),
+    );
+    await user.click(
+      await screen.findByRole('option', { name: /publication 1/ }),
+    );
     await user.click(await open('deleted.txt'));
     expect(await screen.findByText('long gone')).toBeInTheDocument();
     expect(query().get('document')).toBe(GONE);

@@ -92,12 +92,19 @@ async function quoted(meta?: Record<string, unknown>) {
     />,
     meta,
   );
-  await screen.findByRole('option', { name: 'Novelist' });
+  await catalogueShown();
   await user.type(screen.getByLabelText(/story about/), 'Fish');
   await user.click(screen.getByRole('button', { name: 'Show the cost' }));
   await screen.findByRole('region', { name: 'Cost' });
   return user;
 }
+// The default storyteller is shown once the catalogue has loaded.
+const catalogueShown = () =>
+  waitFor(() =>
+    expect(
+      screen.getByRole('combobox', { name: 'Storyteller' }),
+    ).toHaveTextContent('Novelist'),
+  );
 const begin = () => screen.getByRole('button', { name: 'Begin' });
 const problem = (
   code: string,
@@ -147,7 +154,7 @@ describe('new story', () => {
       />,
     );
     await user.click(await screen.findByRole('checkbox', { name: /Inspect/ }));
-    await screen.findByRole('option', { name: 'Novelist' });
+    await catalogueShown();
     await user.type(screen.getByLabelText(/story about/), 'Fish');
     await user.click(screen.getByRole('button', { name: 'Show the cost' }));
     await screen.findByRole('region', { name: 'Cost' });

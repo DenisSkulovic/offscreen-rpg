@@ -1,3 +1,5 @@
+import { Label, Textarea } from '@offscreen/design-system';
+
 export const PREMISE_LIMIT = 24_000;
 
 /** The counter is in UTF-16 units; typing is never blocked. */
@@ -8,12 +10,10 @@ export function PremiseField({
   const over = value.length > PREMISE_LIMIT;
   return (
     <div className="space-y-1">
-      <label className="font-medium" htmlFor="premise">
-        What is your story about?
-      </label>
-      <textarea
+      <Label htmlFor="premise">What is your story about?</Label>
+      <Textarea
         id="premise"
-        className="min-h-40 w-full rounded-lg border bg-background p-3"
+        className="min-h-40"
         aria-describedby="premise-count"
         aria-invalid={over}
         value={value}

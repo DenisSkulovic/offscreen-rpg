@@ -1,3 +1,12 @@
+import { useId } from 'react';
+import {
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@offscreen/design-system';
 import type { CatalogueProfiles } from '@offscreen/story-play/schemas';
 import {
   expandPreset,
@@ -7,11 +16,11 @@ import {
 
 type Preset = Exclude<InventionPreset, 'custom'>;
 
-const PRESET_LABELS: Record<Preset, string> = {
-  'open-world': 'Open world',
-  'grounded-expansion': 'Grounded expansion',
-  'canon-bound': 'Canon bound',
-};
+const PRESETS: { value: Preset; label: string }[] = [
+  { value: 'open-world', label: 'Open world' },
+  { value: 'grounded-expansion', label: 'Grounded expansion' },
+  { value: 'canon-bound', label: 'Canon bound' },
+];
 
 const ceiling = {
   characters: 'broad',
@@ -42,24 +51,34 @@ export function CustomizePanel({
   onPreset: (preset: Preset) => void;
   defaults: CatalogueProfiles['items'][number]['creativeDefaults'] | undefined;
 }>) {
+  const id = useId();
   const { invention } = settingsFor(preset);
   return (
     <details className="space-y-3">
       <summary className="cursor-pointer font-medium">Customize</summary>
-      <label className="block space-y-1">
-        <span>How much may the storyteller invent?</span>
-        <select
-          className="w-full rounded-lg border bg-background p-2"
+      <div className="space-y-1">
+        <Label htmlFor={id}>How much may the storyteller invent?</Label>
+        <Select
+          items={PRESETS}
           value={preset}
-          onChange={(event) => onPreset(event.target.value as Preset)}
+          onValueChange={(next) => {
+            if (next !== null) {
+              onPreset(next);
+            }
+          }}
         >
-          {Object.entries(PRESET_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+          <SelectTrigger id={id} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PRESETS.map(({ value, label }) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
       <ul className="text-sm">
         {INVENTION_DOMAINS.map((domain) => (
           <li key={domain}>

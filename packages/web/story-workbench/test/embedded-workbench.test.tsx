@@ -17,6 +17,15 @@ const OLDER = id(4);
 
 const PUBLICATION = id(50);
 
+const attempt = () => screen.getByRole('combobox', { name: 'Attempt' });
+// OLDER is the story's first attempt.
+async function pickOlder() {
+  await userEvent.click(attempt());
+  await userEvent.click(
+    await screen.findByRole('option', { name: /attempt 1 ·/ }),
+  );
+}
+
 const entry = (attemptId: string, attemptOrdinal: number) => ({
   admissionId: id(100 + attemptOrdinal),
   purpose: 'opening',
@@ -388,7 +397,7 @@ describe('EmbeddedWorkbench', () => {
     await click('Documents');
     await click('Agent execution');
     expect(await screen.findByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
-    await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+    await pickOlder();
     expect(
       await screen.findByText(/no publication: not applicable/),
     ).toBeVisible();
@@ -454,7 +463,7 @@ describe('EmbeddedWorkbench', () => {
       OLDER,
       new Promise<void>((resolve) => (releaseManifest = resolve)),
     );
-    await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+    await pickOlder();
     // The next manifest is also late: the panel says so instead of showing the old list.
     expect(
       await screen.findByText('Loading the inspection manifest.'),
@@ -520,7 +529,7 @@ describe('EmbeddedWorkbench', () => {
     it('SWB-13 shows the selected historical attempt exactly and labels scripted amounts', async () => {
       api.transport = 'scripted';
       await openUsage();
-      await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+      await pickOlder();
       expect(
         await screen.findByText(/Booked subtotal: \$0\.123456789 /),
       ).toBeVisible();
@@ -533,7 +542,7 @@ describe('EmbeddedWorkbench', () => {
       holds.usage = new Promise<void>((resolve) => (release = resolve));
       await openUsage();
       expect(await screen.findByText('Loading the expense.')).toBeVisible();
-      await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+      await pickOlder();
       release();
       expect(
         await screen.findByText(/Booked subtotal: \$0\.123456789 /),
@@ -679,7 +688,7 @@ describe('EmbeddedWorkbench', () => {
     open(STORY);
     await click('Agent execution');
     expect(await row()).toBeVisible();
-    await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+    await pickOlder();
     expect(await row(/step-one-older/)).toBeVisible();
 
     const stream = FakeEventSource.open()[0]!;
@@ -687,14 +696,14 @@ describe('EmbeddedWorkbench', () => {
     api.stepId = 'changed';
     stream.send({ type: 'changed' });
     expect(await row(/changed-older/)).toBeVisible();
-    expect(screen.getByRole('combobox')).toHaveValue(OLDER);
+    expect(attempt()).toHaveTextContent('attempt 1 ·');
   });
 
   it('SWB-9 re-reads on a heartbeat when the hint for a changed row was lost', async () => {
     const { client } = open(STORY);
     await click('Agent execution');
     expect(await row()).toBeVisible();
-    await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+    await pickOlder();
     expect(await row(/step-one-older/)).toBeVisible();
     const stream = FakeEventSource.open()[0]!;
     stream.ready();
@@ -706,7 +715,7 @@ describe('EmbeddedWorkbench', () => {
     stream.send({ type: 'heartbeat' });
 
     expect(await row(/rewritten-older/)).toBeVisible();
-    expect(screen.getByRole('combobox')).toHaveValue(OLDER);
+    expect(attempt()).toHaveTextContent('attempt 1 ·');
     expect(FakeEventSource.opened).toHaveLength(1);
   });
 

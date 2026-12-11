@@ -1,3 +1,5 @@
+import { useId } from 'react';
+import { Label, RadioGroup, RadioGroupItem } from '@offscreen/design-system';
 import type { CatalogueExperiences } from '@offscreen/story-play/schemas';
 
 export function PreparedList({
@@ -9,6 +11,7 @@ export function PreparedList({
   value: string;
   onChange: (key: string) => void;
 }>) {
+  const id = useId();
   if (experiences.length === 0) {
     return null;
   }
@@ -17,22 +20,27 @@ export function PreparedList({
     ...experiences,
   ];
   return (
-    <fieldset className="space-y-2">
-      <legend className="font-medium">How to begin</legend>
-      {options.map(({ key, title, summary }) => (
-        <label key={key} className="flex gap-2">
-          <input
-            type="radio"
-            name="experience"
-            checked={value === key}
-            onChange={() => onChange(key)}
-          />
-          <span>
-            {title}
-            {summary ? <span className="block text-sm">{summary}</span> : null}
-          </span>
-        </label>
-      ))}
-    </fieldset>
+    <div className="space-y-2">
+      <p id={id} className="font-medium">
+        How to begin
+      </p>
+      <RadioGroup
+        aria-labelledby={id}
+        value={value}
+        onValueChange={(next: string) => onChange(next)}
+      >
+        {options.map(({ key, title, summary }) => (
+          <div key={key} className="flex items-start gap-2">
+            <RadioGroupItem id={`${id}-${key}`} value={key} />
+            <Label htmlFor={`${id}-${key}`} className="block font-normal">
+              {title}
+              {summary ? (
+                <span className="block text-sm">{summary}</span>
+              ) : null}
+            </Label>
+          </div>
+        ))}
+      </RadioGroup>
+    </div>
   );
 }

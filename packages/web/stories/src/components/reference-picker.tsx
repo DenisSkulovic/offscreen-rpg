@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button } from '@offscreen/design-system';
+import { Button, Checkbox, Label } from '@offscreen/design-system';
 import { referenceCatalogueOptions, type ReferenceScope } from '../queries';
 
 /** The story owner's limit; the server refuses more. */
@@ -17,6 +17,41 @@ type Props = Readonly<{
   value: readonly ChosenReference[];
   onChange: (value: ChosenReference[]) => void;
 }>;
+
+/** One collection, chosen or not; a fifth cannot be chosen. */
+function ReferenceOption({
+  id,
+  reference,
+  value,
+  onChange,
+}: Readonly<{
+  id: string;
+  reference: ChosenReference;
+  value: Props['value'];
+  onChange: Props['onChange'];
+}>) {
+  const { collectionId, edition, title } = reference;
+  const chosen = value.some((r) => r.collectionId === collectionId);
+  return (
+    <div className="flex items-center gap-2">
+      <Checkbox
+        id={id}
+        checked={chosen}
+        disabled={!chosen && value.length >= MAX_REFERENCES}
+        onCheckedChange={() => {
+          onChange(
+            chosen
+              ? value.filter((r) => r.collectionId !== collectionId)
+              : [...value, { collectionId, edition, title }],
+          );
+        }}
+      />
+      <Label htmlFor={id} className="font-normal break-words">
+        {title}
+      </Label>
+    </div>
+  );
+}
 
 function Catalogue({
   scope,
@@ -47,26 +82,15 @@ function Catalogue({
       ) : items.length === 0 ? (
         <p className="text-sm">None.</p>
       ) : null}
-      {items.map(({ collectionId, edition, title }) => {
-        const chosen = value.some((r) => r.collectionId === collectionId);
-        return (
-          <label key={collectionId} className="flex gap-2">
-            <input
-              type="checkbox"
-              checked={chosen}
-              disabled={!chosen && value.length >= MAX_REFERENCES}
-              onChange={() =>
-                onChange(
-                  chosen
-                    ? value.filter((r) => r.collectionId !== collectionId)
-                    : [...value, { collectionId, edition, title }],
-                )
-              }
-            />
-            <span className="break-words">{title}</span>
-          </label>
-        );
-      })}
+      {items.map((item) => (
+        <ReferenceOption
+          key={item.collectionId}
+          id={`reference-${scope}-${item.collectionId}`}
+          reference={item}
+          value={value}
+          onChange={onChange}
+        />
+      ))}
       {pages.hasNextPage && (
         <Button
           type="button"
