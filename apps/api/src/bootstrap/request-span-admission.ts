@@ -35,6 +35,14 @@ function isBare(span: ReadableSpan, scope: string, failed: boolean): boolean {
   );
 }
 
+/** A root span, or one joined to the trace context the request carried. */
+function isRootOrJoined({ parentSpanContext: parent }: ReadableSpan): boolean {
+  return (
+    parent === undefined ||
+    (isSpanContextValid(parent) && parent.isRemote === true)
+  );
+}
+
 export function isRequestSpan(span: ReadableSpan): boolean {
   const {
     'http.request.method': method,
@@ -74,7 +82,7 @@ export function isRequestSpan(span: ReadableSpan): boolean {
     isBare(span, 'offscreen.http', failed) &&
     span.kind === SpanKind.SERVER &&
     span.name === requestSpanName(method, route) &&
-    span.parentSpanContext === undefined &&
+    isRootOrJoined(span) &&
     Object.keys(span.attributes).every((key) => ATTRIBUTES.has(key))
   );
 }

@@ -24,7 +24,6 @@ import { uuidParam, VALIDATE } from '../../http/validation.js';
 import { AuthOperations } from '../auth/auth-operations.js';
 import {
   AUTH,
-  AuthGuard,
   recheckSession,
   type AuthenticatedRequest,
 } from '../auth/auth.guard.js';
@@ -41,7 +40,7 @@ function valueOrRefusal<T>(result: AdminResult<T>): T {
 
 /** Local staff routes. Grants, audit and every decision live in `@offscreen/admin`. */
 @Controller('admin')
-@UseGuards(AuthGuard, OwnerTagGuard)
+@UseGuards(OwnerTagGuard)
 export class AdminController {
   constructor(
     @Inject(ADMIN_OPERATIONS) private readonly admin: AdminOperations,

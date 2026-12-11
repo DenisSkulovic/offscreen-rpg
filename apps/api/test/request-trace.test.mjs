@@ -256,7 +256,6 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
 
 test(
   'API-51 a request span joins the W3C trace context the request carries',
-  { todo: 'API-51 trace join is not built: every request starts a new root trace' },
   async () => {
     const server = express();
     server.use(requestMetricsAndSpan());

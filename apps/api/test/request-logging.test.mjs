@@ -6,6 +6,7 @@ import express from 'express';
 import { createLogger } from '@offscreen/observability';
 import { createApp } from '../dist/src/app.js';
 import { requestLogging } from '../dist/src/bootstrap/request-logging.js';
+import { assignRequestId } from '../dist/src/bootstrap/request-id.js';
 import { createAuth } from '@offscreen/authn';
 
 const ORIGIN = 'http://localhost:3000';
@@ -99,6 +100,8 @@ async function recordsFor(handler, client) {
     { write: (l) => lines.push(JSON.parse(l)) },
   );
   const server = express();
+  // As `createApp` composes them: the request id first.
+  server.use(assignRequestId);
   server.use(requestLogging(logger));
   let handled;
   let closed;

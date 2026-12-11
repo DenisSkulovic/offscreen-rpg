@@ -26,7 +26,6 @@ import type { Auth } from '@offscreen/authn';
 import { AuthOperations } from '../auth/auth-operations.js';
 import {
   AUTH,
-  AuthGuard,
   sessionStillCurrent,
   type AuthenticatedRequest,
 } from '../auth/auth.guard.js';
@@ -93,7 +92,7 @@ export class EventsController implements BeforeApplicationShutdown {
 
   /** Authorization and the stream caps are decided before any header is written. */
   @Sse(':storyId/events')
-  @UseGuards(AuthGuard, OwnerQueryTagGuard)
+  @UseGuards(OwnerQueryTagGuard)
   async events(
     @Req() request: AuthenticatedRequest,
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,

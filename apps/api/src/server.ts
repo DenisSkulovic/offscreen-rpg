@@ -5,6 +5,10 @@ import type { LocalInspectionRegistration } from './app.module.js';
 import type { OpenLocalAdmin } from './bootstrap/local-admin.js';
 import type { LocalAdmin } from './modules/admin/admin.module.js';
 import { createApp } from './app.js';
+import {
+  exitOnFatalError,
+  stopOnSignal,
+} from './bootstrap/process-lifecycle.js';
 import { createStoryRuntime } from './bootstrap/story-runtime.js';
 import { readHostTlsOptions } from './config/host-tls.js';
 import { readConfig, readStoryArchiveEnabled } from './config/env.schema.js';
@@ -19,6 +23,7 @@ export async function run(
   localInspection?: LocalInspectionRegistration,
 ): Promise<void> {
   const logger = createLogger({ serviceName: 'game-api', level });
+  exitOnFatalError(logger);
   let app: Awaited<ReturnType<typeof createApp>> | undefined;
   let database: ReturnType<typeof createDatabase> | undefined;
   let story: Awaited<ReturnType<typeof createStoryRuntime>> | undefined;
@@ -53,11 +58,12 @@ export async function run(
         storyArchive,
         admin,
         localInspection,
+        trustedProxyHops: config.trustedProxyHops,
       },
     );
-    app.enableShutdownHooks();
     await app.listen(config.port, config.host);
     logger.info({ port: config.port }, 'api listening');
+    stopOnSignal(app, logger, shutdownTelemetry);
   } catch {
     // Nothing from the error is logged: even its name is arbitrary text.
     logger.error('api startup failed');

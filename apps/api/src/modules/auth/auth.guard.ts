@@ -3,8 +3,10 @@ import {
   Inject,
   Injectable,
   ServiceUnavailableException,
+  SetMetadata,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { resolveSession, type Auth } from '@offscreen/authn';
 import type { CurrentUser } from '@offscreen/authn/schemas';
@@ -12,6 +14,11 @@ import { traceOperation } from '../../bootstrap/operation-tracing.js';
 import { AuthOperations } from './auth-operations.js';
 
 export const AUTH = Symbol('AUTH');
+
+const IS_PUBLIC = 'offscreen:public';
+
+/** Opens a route or controller to callers without a session; every other route needs one. */
+export const Public = () => SetMetadata(IS_PUBLIC, true);
 
 export type AuthenticatedRequest = Request & { user: CurrentUser };
 
@@ -59,15 +66,27 @@ export function sessionStillCurrent(
   return async () => (await recheck()) === 'current';
 }
 
-/** Fail-closed session check: only a verified, database-backed session reaches a handler. */
+/**
+ * The global, fail-closed session check: only a verified, database-backed session reaches a
+ * handler, unless the route is marked {@link Public}.
+ */
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
     @Inject(AUTH) private readonly auth: Auth,
     private readonly operations: AuthOperations,
+    private readonly reflector: Reflector,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    if (
+      this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, [
+        context.getHandler(),
+        context.getClass(),
+      ])
+    ) {
+      return true;
+    }
     const request = context.switchToHttp().getRequest<Request>();
     const resolution = await traceOperation('auth.verify_session', () =>
       lookupSession(this.auth, this.operations, request),

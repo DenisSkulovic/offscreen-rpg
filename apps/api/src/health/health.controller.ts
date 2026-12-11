@@ -7,9 +7,11 @@ import {
 import type { Database } from '@offscreen/db';
 import { DATABASE } from '../database-token.js';
 import { AuthOperations } from '../modules/auth/auth-operations.js';
+import { Public } from '../modules/auth/auth.guard.js';
 
 /** Container probes. Served outside the `/api` prefix and never reached through the Gateway. */
 @Controller('healthz')
+@Public()
 export class HealthController {
   constructor(
     private readonly health: HealthCheckService,

@@ -1,5 +1,6 @@
 import express, {
   type Application,
+  type RequestHandler,
   type Request,
   type Response,
 } from 'express';
@@ -7,6 +8,7 @@ import { toNodeHandler } from '@offscreen/authn';
 import type { Auth } from '@offscreen/authn';
 import type { Logger } from '@offscreen/observability';
 import { sendProblem } from '../../http/problem-details.filter.js';
+import { RefusalError } from '../../http/refusal-codes.js';
 import type { AuthOperations } from './auth-operations.js';
 
 /**
@@ -16,9 +18,18 @@ import type { AuthOperations } from './auth-operations.js';
  */
 export function mountAuthRoutes(
   server: Application,
-  auth: Auth,
-  operations: AuthOperations,
-  logger?: Logger,
+  {
+    auth,
+    operations,
+    limit,
+    logger,
+  }: Readonly<{
+    auth: Auth;
+    operations: AuthOperations;
+    /** The per-address rate limit of these public routes. */
+    limit: RequestHandler;
+    logger?: Logger | undefined;
+  }>,
 ): void {
   const nativeHandler = toNodeHandler(auth);
   const handle = (request: Request, response: Response) => {
@@ -26,7 +37,7 @@ export function mountAuthRoutes(
     try {
       settled = operations.run(() => nativeHandler(request, response));
     } catch {
-      response.status(503).json({ code: 'shutting_down' });
+      sendProblem(new RefusalError('unavailable'), request, response, logger);
       return;
     }
     settled.catch((error: unknown) => {
@@ -34,7 +45,7 @@ export function mountAuthRoutes(
     });
   };
   const json = express.json({ limit: '64kb' });
-  server.post('/api/auth/sign-in/social', json, handle);
-  server.get('/api/auth/callback/github', handle);
-  server.post('/api/auth/sign-out', json, handle);
+  server.post('/api/auth/sign-in/social', limit, json, handle);
+  server.get('/api/auth/callback/github', limit, handle);
+  server.post('/api/auth/sign-out', limit, json, handle);
 }

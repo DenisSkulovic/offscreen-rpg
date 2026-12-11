@@ -230,7 +230,8 @@ test('API-21 API-26 denied, missing, unaudited and broken reads are one 404', as
       ]) {
         const response = await get(path);
         assert.equal(response.status, 404);
-        bodies.push(JSON.stringify(response.body));
+        // Identical apart from the request id, which every response has its own of.
+        bodies.push(JSON.stringify({ ...response.body, requestId: '' }));
       }
     });
   }

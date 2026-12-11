@@ -8,6 +8,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { StoryWork } from '../../http/rate-limit.js';
 import type { Database } from '@offscreen/db';
 import {
   commandQuoteSchema,
@@ -18,7 +19,7 @@ import { DATABASE } from '../../database-token.js';
 import { omit } from '../../http/omit.js';
 import { composerRefusal } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
-import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
 import { CommandDependencies } from './command-dependencies.js';
 import {
@@ -28,7 +29,7 @@ import {
 
 /** A quote reserves and writes nothing. */
 @Controller('stories')
-@UseGuards(AuthGuard, OwnerTagGuard)
+@UseGuards(OwnerTagGuard)
 export class QuotesController {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
@@ -37,6 +38,7 @@ export class QuotesController {
   ) {}
 
   @Post('launch-quotes')
+  @StoryWork()
   @HttpCode(200)
   async launch(
     @Req() request: AuthenticatedRequest,

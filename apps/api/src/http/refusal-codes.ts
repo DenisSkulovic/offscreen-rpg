@@ -53,6 +53,8 @@ export type RefusalCode = keyof typeof REFUSAL_STATUS;
 /** Seconds for `Retry-After`; only these codes carry the header. */
 export const RETRY_AFTER_SECONDS: Partial<Record<RefusalCode, number>> = {
   content_busy: 1,
+  // A stream refused at Story Play's stream limit; a limiter sets its own exact wait.
+  rate_limited: 5,
 };
 
 export function isRefusalCode(value: unknown): value is RefusalCode {

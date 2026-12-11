@@ -85,6 +85,7 @@ async function withApp({ admin, events = [] }, run) {
     return {
       status: response.status,
       cache: response.headers.get('cache-control'),
+      requestId: response.headers.get('x-request-id'),
       body: await response.json(),
     };
   };
@@ -263,6 +264,7 @@ test('API-41 each refusal code has its HTTP status', async () => {
             title: response.body.title,
             status,
             code: expected,
+            requestId: response.requestId,
           },
         ],
       );

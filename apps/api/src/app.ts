@@ -15,6 +15,18 @@ import { configureHttp } from './bootstrap/configure-http.js';
 import { NestLogger } from './bootstrap/nest-logger.js';
 import { requestLogging } from './bootstrap/request-logging.js';
 import { requestMetricsAndSpan } from './bootstrap/request-metrics.js';
+import { assignRequestId } from './bootstrap/request-id.js';
+
+/**
+ * Policy (API-64): a client gets 10 s to send its headers and 30 s for the whole request; an
+ * idle keep-alive connection stays open 65 s, longer than the Gateway's idle timeout, so the
+ * Gateway never reuses a connection the API is closing. A stream's response is not bounded.
+ */
+export const SERVER_TIMEOUTS = {
+  headersTimeout: 10_000,
+  requestTimeout: 30_000,
+  keepAliveTimeout: 65_000,
+} as const;
 
 export type CreateAppOptions = Readonly<{
   /** Process logger; absent in tests that need no logging. */
@@ -32,6 +44,8 @@ export type CreateAppOptions = Readonly<{
   admin?: BuildAppModuleInput['admin'];
   /** The local inspection routes; absent means they are not registered. */
   localInspection?: BuildAppModuleInput['localInspection'];
+  /** Proxies in front of the API whose `X-Forwarded-For` entry is trusted; 0 trusts none. */
+  trustedProxyHops?: number;
 }>;
 
 export async function createApp(
@@ -47,6 +61,8 @@ export async function createApp(
     // Set before the router exists (the router reads these once).
     server.enable('strict routing');
     server.enable('case sensitive routing');
+    server.set('trust proxy', options.trustedProxyHops ?? 0);
+    server.use(assignRequestId);
     server.use(requestMetricsAndSpan());
     if (options.logger) {
       server.use(requestLogging(options.logger));
@@ -73,6 +89,7 @@ export async function createApp(
         ...(options.httpsOptions && { httpsOptions: options.httpsOptions }),
       },
     );
+    Object.assign(app.getHttpServer(), SERVER_TIMEOUTS);
     configureHttp(app, {
       origin,
       auth,

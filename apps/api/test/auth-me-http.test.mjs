@@ -142,7 +142,8 @@ test('API-11 mutations from invalid origins are refused', async () => {
       body: '{}',
     });
     assert.equal(response.status, 403);
-    assert.deepEqual(await response.json(), { code: 'invalid_origin' });
+    const { code, status } = await response.json();
+    assert.deepEqual({ code, status }, { code: 'invalid_origin', status: 403 });
   });
 });
 

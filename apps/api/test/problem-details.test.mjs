@@ -56,7 +56,14 @@ function assertProblem(response, status, code) {
   assert.equal(response.status, status, code);
   assert.match(response.type, /^application\/problem\+json/);
   const body = JSON.parse(response.text);
-  assert.deepEqual(Object.keys(body), ['type', 'title', 'status', 'code']);
+  assert.deepEqual(Object.keys(body), [
+    'type',
+    'title',
+    'status',
+    'code',
+    'requestId',
+  ]);
+  assert.match(body.requestId, /^[0-9a-f-]{36}$/);
   assert.equal(body.status, status);
   assert.equal(body.code, code);
 }
@@ -66,7 +73,10 @@ test('API-41 every table code maps to its status', async () => {
     for (const [code, status] of Object.entries(REFUSAL_STATUS)) {
       const response = await get(new RefusalError(code));
       assertProblem(response, status, code);
-      assert.equal(response.retryAfter, code === 'content_busy' ? '1' : null);
+      assert.equal(
+        response.retryAfter,
+        { content_busy: '1', rate_limited: '5' }[code] ?? null,
+      );
       // A package refusal is the same value without the class.
       assertProblem(await get({ code }), status, code);
     }
@@ -93,7 +103,11 @@ test('API-42 API-46 unknown outcomes and content outcomes are sanitized 503s', a
   });
 });
 
-test('API-21 denied authority and a missing resource are byte-identical', async () => {
+/** The body without its request id, which differs on every response. */
+const concealedBody = ({ text }) =>
+  text.replace(/"requestId":"[0-9a-f-]{36}"/, '"requestId":""');
+
+test('API-21 denied authority and a missing resource are byte-identical apart from the request id', async () => {
   await withThrowing(async (get) => {
     const denied = new AuthorityDenied();
     const first = await get(denied);
@@ -102,9 +116,12 @@ test('API-21 denied authority and a missing resource are byte-identical', async 
       new RefusalError('not_available'),
       new NotFoundException('story secret-canary'),
     ]) {
-      assert.equal((await get(missing)).text, first.text);
+      assert.equal(concealedBody(await get(missing)), concealedBody(first));
     }
-    assert.equal((await get(undefined, '/api/nothing')).text, first.text);
+    assert.equal(
+      concealedBody(await get(undefined, '/api/nothing')),
+      concealedBody(first),
+    );
   });
 });
 

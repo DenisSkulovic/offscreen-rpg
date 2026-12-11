@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { Module, type DynamicModule } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import type { Database } from '@offscreen/db';
 import type { Auth } from '@offscreen/authn';
 import type { Logger } from '@offscreen/observability';
@@ -7,6 +8,8 @@ import { DATABASE, LOCAL_ADMIN, ON_SHUTDOWN } from './database-token.js';
 import { DatabaseLifecycle } from './bootstrap/database-lifecycle.js';
 import { AuthOperationsModule } from './modules/auth/auth-operations.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { AuthGuard } from './modules/auth/auth.guard.js';
+import { RateLimitGuard, RateLimitModule } from './http/rate-limit.js';
 import { HealthModule } from './health/health.module.js';
 import { AdminModule, type LocalAdmin } from './modules/admin/admin.module.js';
 import { CollectionsModule } from './modules/collections/collections.module.js';
@@ -64,6 +67,7 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
     module: AppModule,
     imports: [
       AuthOperationsModule,
+      RateLimitModule,
       HealthModule.register(input.database),
       auth,
       ...(input.admin
@@ -95,7 +99,10 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
       ...(inspectionModule ? [inspectionModule] : []),
     ],
     controllers: [],
+    // Global guards run in this order: the session first, so limits count by account.
     providers: [
+      { provide: APP_GUARD, useClass: AuthGuard },
+      { provide: APP_GUARD, useClass: RateLimitGuard },
       DatabaseLifecycle,
       { provide: DATABASE, useValue: input.database },
       { provide: ON_SHUTDOWN, useValue: input.onShutdown },

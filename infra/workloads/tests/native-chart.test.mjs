@@ -116,6 +116,7 @@ test(
     assert.deepEqual(Object.keys(api).sort(), [
       'API_HOST',
       'API_PORT',
+      'API_TRUSTED_PROXY_HOPS',
       'APP_ORIGIN',
       'BETTER_AUTH_COOKIE_PREFIX',
       'BETTER_AUTH_SECRET',
