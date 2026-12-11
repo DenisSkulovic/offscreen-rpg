@@ -163,8 +163,9 @@ const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 async function take(stream: DevStream, count: number): Promise<DevEvent[]> {
   const events = [];
   for (let i = 0; i < count; i += 1) {
-    const { value } = await stream.next();
-    events.push(devEventSchema.parse(value));
+    const chunk = await stream.next();
+    assert.equal(chunk.done, false);
+    events.push(devEventSchema.parse(chunk.value));
   }
   return events;
 }
@@ -258,7 +259,9 @@ test('preview is coalesced, audited, rate limited and never moves the cursor', a
     text: 'ab',
   });
   assert.equal('id' in batch, false);
-  assert.equal(h.state.audits.at(-1)!.action, 'preview-batch');
+  const lastAudit = h.state.audits.at(-1);
+  assert.ok(lastAudit);
+  assert.equal(lastAudit.action, 'preview-batch');
 
   h.preview(2, 'c');
   let delivered = false;
@@ -271,7 +274,9 @@ test('preview is coalesced, audited, rate limited and never moves the cursor', a
   await settle();
   assert.equal(delivered, false);
   t.mock.timers.tick(1);
-  assert.equal((await next).value?.type, 'preview');
+  const previewChunk = await next;
+  assert.equal(previewChunk.done, false);
+  assert.equal(devEventSchema.parse(previewChunk.value).type, 'preview');
 
   h.send(hintChannel(STORY), '1');
   await take(stream, 1);
@@ -331,7 +336,11 @@ test('lost authority between queue and delivery discloses nothing and closes', a
       const stream = await open(h);
       await take(stream, delivered);
       h.state[lost] = false;
-      assert.equal((await stream.next()).done, true, `${lost} ${delivered}`);
+      assert.equal(
+        (await stream.next()).done,
+        true,
+        `${lost} ${String(delivered)}`,
+      );
       assert.equal((await stream.next()).done, true);
       assert.equal(h.state.channels.size, 0);
     }

@@ -6,7 +6,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { insertCommand } from '../../src/commands/receipts.js';
-import { seedStory } from '../fixtures/rows.js';
+import { headRow, queryRows, seedStory } from '../fixtures/rows.js';
 
 let fx: StoryPlayFixture;
 let rt: Client; // raw connection as game_runtime
@@ -20,9 +20,9 @@ before(async () => {
   await admin.connect();
 });
 after(async () => {
-  await rt?.end().catch(() => undefined);
-  await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  await rt.end().catch(() => undefined);
+  await admin.end().catch(() => undefined);
+  await fx.cleanup();
 });
 
 const denied = (e: unknown) => (e as { code?: string }).code === '42501';
@@ -30,7 +30,7 @@ const digest = (s: string) => createHash('sha256').update(s).digest('hex');
 
 async function contentRow(): Promise<{ storyId: string; digest: string }> {
   const l = await seedStory(fx);
-  const d = digest(`body-${Math.random()}`);
+  const d = digest(`body-${String(Math.random())}`);
   // The runtime role may INSERT content (the admission path does).
   await rt.query(
     `insert into story_play_content (story_id, digest, media_type, byte_length, encoding, depth, chain_bytes, payload, class)
@@ -189,33 +189,36 @@ test('game_runtime cannot DELETE the other Story Play relations but still update
 });
 
 test('payload is STORAGE EXTERNAL and the three publication columns are STORED generated', async () => {
-  const [payload] = (
-    await admin.query(
+  const payload = headRow(
+    await queryRows<{ attstorage: string }>(
+      admin,
       `select attstorage from pg_attribute
        where attrelid = 'public.story_play_content'::regclass and attname = 'payload'`,
-    )
-  ).rows;
+    ),
+    'payload column',
+  );
   assert.equal(payload.attstorage, 'e');
-  const gen = (
-    await admin.query(
-      `select attname, attgenerated from pg_attribute
+  const gen = await queryRows<{ attname: string; attgenerated: string }>(
+    admin,
+    `select attname, attgenerated from pg_attribute
        where attrelid = 'public.story_play_admission'::regclass
          and attname in ('publication_sequence', 'publication_kind', 'publication_provenance')
        order by attname`,
-    )
-  ).rows;
+  );
   assert.deepEqual(gen, [
     { attname: 'publication_kind', attgenerated: 's' },
     { attname: 'publication_provenance', attgenerated: 's' },
     { attname: 'publication_sequence', attgenerated: 's' },
   ]);
   // Negative control: an ordinary column is neither generated nor external.
-  const [plain] = (
-    await admin.query(
+  const plain = headRow(
+    await queryRows<{ attgenerated: string; attstorage: string }>(
+      admin,
       `select attgenerated, attstorage from pg_attribute
        where attrelid = 'public.story_play_admission'::regclass and attname = 'intent'`,
-    )
-  ).rows;
+    ),
+    'intent column',
+  );
   assert.equal(plain.attgenerated, '');
   assert.notEqual(plain.attstorage, 'e');
 });

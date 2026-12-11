@@ -44,11 +44,7 @@ test('merge orders by score then path before the limit and strips scores', () =>
     r.kind === 'ok' &&
       r.items.every((i: { path: string }) => !('score' in i)),
   );
-  assert.equal(
-    r.kind === 'ok' && r.incomplete,
-    true,
-    'a base item cut by the merge is reported',
-  );
+  assert.equal(r.incomplete, true, 'a base item cut by the merge is reported');
 });
 
 test('merge keeps the base cursor and reports a cut working item as incomplete', () => {

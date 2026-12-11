@@ -18,6 +18,7 @@ import {
   bellText,
   delistedRelease,
 } from '../fixtures/starter.js';
+import { headRow } from '../fixtures/rows.js';
 
 const corrupt = (error: unknown) =>
   error instanceof PublicationRefusal && error.code === 'corrupt';
@@ -54,13 +55,18 @@ test('the Bell release verifies to the exact reviewed bytes and three intentions
     path: 'passages/0001.md',
     text: bellText('opening.md'),
   });
+  const documentRows: [string, string][] = [
+    ['documents/larkwater.md', 'Larkwater'],
+    ['documents/the-bell-custom.md', 'The bell custom'],
+    ['documents/caretaker.md', 'The pier caretaker'],
+  ];
   assert.deepEqual(
     verified.release.documents,
-    [
-      ['documents/larkwater.md', 'Larkwater'],
-      ['documents/the-bell-custom.md', 'The bell custom'],
-      ['documents/caretaker.md', 'The pier caretaker'],
-    ].map(([path, title]) => ({ path, title, text: bellText(path!) })),
+    documentRows.map(([path, title]) => ({
+      path,
+      title,
+      text: bellText(path),
+    })),
   );
   // The reviewed opening and START.md as the SCP discriminator records them.
   const sha256 = (text: string) =>
@@ -89,13 +95,13 @@ test('the Bell release verifies to the exact reviewed bytes and three intentions
     },
   ]);
   // The result shares nothing with the held release.
-  (
-    verified.release.offeredIntentions as unknown as { label: string }[]
-  )[0]!.label = 'changed';
+  const offered = verified.release
+    .offeredIntentions as unknown as { label: string }[];
+  headRow(offered, 'expected opening intention').label = 'changed';
   const again = verifyPreparedRelease(release, pin);
   assert.ok(again.status === 'verified');
   assert.equal(
-    again.release.offeredIntentions[0]!.label,
+    headRow(again.release.offeredIntentions, 'expected opening intention').label,
     'Attend to Iona at the pier',
   );
 });
@@ -136,10 +142,11 @@ test('held content that differs from the pinned release throws', async () => {
   for (const alter of [
     reHashed,
     (h: HeldCopy) => {
-      h.opening.offeredIntentions[0]!.text = 'Leave town.';
+      headRow(h.opening.offeredIntentions, 'expected intention').text =
+        'Leave town.';
     },
     (h: HeldCopy) => {
-      h.documents[0]!.title = 'Elsewhere';
+      headRow(h.documents, 'expected document').title = 'Elsewhere';
     },
     (h: HeldCopy) => {
       h.digest = 'f'.repeat(64);

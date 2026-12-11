@@ -44,6 +44,19 @@ import {
   writerAdmissionPolicy,
 } from '../../src/writing/route-policy.js';
 import { operationRow, usageSelects } from '../fixtures/usage-rows.js';
+import { headRow } from '../fixtures/rows.js';
+
+const stubDb = {} as unknown as Db;
+type SettledWrite = Record<string, unknown>;
+const settledWrite = (settled: SettledWrite[]) =>
+  headRow(settled, 'expected one settled step');
+const settledEvidence = (settled: SettledWrite[]) =>
+  settledWrite(settled).evidence as {
+    measurements?: unknown;
+    amountLexeme?: unknown;
+    outcome?: unknown;
+    providerEffectId?: unknown;
+  };
 
 const calls = [{ toolCallId: 'c1', toolName: 'write_file', input: { a: 1 } }];
 const native = (cost: object) => ({
@@ -161,7 +174,7 @@ function runStep(
   ) as unknown as StepCustody;
   const outcome = generateStep(
     {
-      db: {} as Db,
+      db: stubDb,
       policy: {} as never,
       custody: traced,
       preview,
@@ -230,7 +243,7 @@ test('a step captures, reserves, authorizes, sends once and settles in order', a
       'settleStep',
     ],
   );
-  assert.deepEqual(settled[0]!.evidence, {
+  assert.deepEqual(settledEvidence(settled), {
     providerEffectId: 'gen-1',
     amountLexeme: '0.01',
     measurements: [],
@@ -266,7 +279,7 @@ test('only a development deployment with a preview transport publishes anything'
   const redis = {
     publish:  (channel: string) => Promise.resolve(void published.push(channel)),
   };
-  const db = {} as Db;
+  const db = stubDb;
   for (const deploymentLabel of ['production', 'staging', undefined]) {
     const preview = installPreviewPublisher(
       db,
@@ -315,7 +328,7 @@ test(
   { timeout: 5000 },
   async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
-    let releasePublish!: (value: boolean) => void;
+    let releasePublish: ((value: boolean) => void) | undefined;
     const publishGate = new Promise<boolean>((resolve) => {
       releasePublish = resolve;
     });
@@ -330,13 +343,13 @@ test(
       const { outcome, settled } = runStep({}, KNOWN, undefined, preview);
       assert.equal((await outcome).kind, 'proposals');
       assert.equal(publisherInvoked, true);
-      assert.deepEqual(settled[0]!.evidence, {
+      assert.deepEqual(settledEvidence(settled), {
         providerEffectId: 'gen-1',
         amountLexeme: '0.01',
         measurements: [],
       });
     } finally {
-      releasePublish(true);
+      releasePublish?.(true);
       t.mock.timers.reset();
     }
   },
@@ -353,7 +366,7 @@ test('a rejecting preview publisher does not change generation or settlement', a
   const { outcome, settled } = runStep({}, KNOWN, undefined, preview);
   assert.equal((await outcome).kind, 'proposals');
   assert.equal(publisherInvoked, true);
-  assert.deepEqual(settled[0]!.evidence, {
+  assert.deepEqual(settledEvidence(settled), {
     providerEffectId: 'gen-1',
     amountLexeme: '0.01',
     measurements: [],
@@ -403,7 +416,7 @@ test('reported token counts reach settlement; an unreported one stays absent', a
   const measurements = async (tokens: object) => {
     const { outcome, settled } = runStep({}, KNOWN, tokens);
     await outcome;
-    return (settled[0]!.evidence as { measurements: unknown }).measurements;
+    return settledEvidence(settled).measurements;
   };
   const input = { state: 'known', name: 'input_tokens', value: '4' };
   assert.deepEqual(await measurements({ input: 4, output: 0 }), [
@@ -417,7 +430,7 @@ test('an unknown cost is settled as unknown and ends the turn', async () => {
   const { outcome, settled } = runStep({}, { state: 'absent' });
   assert.equal((await outcome).kind, 'unknown');
   assert.equal(
-    (settled[0]!.evidence as { amountLexeme: unknown }).amountLexeme,
+    settledEvidence(settled).amountLexeme,
     null,
   );
 });
@@ -434,10 +447,7 @@ test('different provider generation ids fail the step and retain unresolved cust
     kind: 'failed',
     code: 'provider-identity-conflict',
   });
-  assert.equal(
-    (settled[0]!.evidence as { amountLexeme: unknown }).amountLexeme,
-    null,
-  );
+  assert.equal(settledEvidence(settled).amountLexeme, null);
 });
 
 test('a lane refusal at T1 sends nothing and keeps the Usage reason', async () => {
@@ -535,9 +545,12 @@ for (const [name, patch, stop] of [
     );
     assert.deepEqual(await outcome, { kind: 'unknown', code: stop });
     assert.ok(!order.includes('storeResult'), 'nothing recoverable is stored');
-    assert.deepEqual(settled[0]!.outcome, { status: 'failed', reason: stop });
+    assert.deepEqual(settledWrite(settled).outcome, {
+      status: 'failed',
+      reason: stop,
+    });
     assert.equal(
-      (settled[0]!.evidence as { amountLexeme: string }).amountLexeme,
+      settledEvidence(settled).amountLexeme,
       '0.01',
       'the known charge is still settled',
     );
@@ -549,7 +562,9 @@ test('capture and storage are asked under the attempt identity', async () => {
   const { outcome } = runStep({
     captureBodies:  (_: unknown, identity: unknown, bodies: unknown[]) => {
       identities.push(identity);
-      return Promise.resolve(bodies.map((_, i) => ({ digest: `d${i}`, erased: false })))
+      return Promise.resolve(
+        bodies.map((_, i) => ({ digest: `d${String(i)}`, erased: false })),
+      );
     },
     storeResult:  (_: unknown, identity: unknown) => {
       identities.push(identity);
@@ -580,14 +595,11 @@ test('an answer that may not be stored is charged and never returned', async () 
   // Settlement still answers `proposals` here: the step drops the answer by itself.
   const { outcome, settled } = runStep({ storeResult:  () => Promise.resolve(null) });
   assert.deepEqual(await outcome, { kind: 'failed', code: 'content-erased' });
-  assert.deepEqual(settled[0]!.outcome, {
+  assert.deepEqual(settledWrite(settled).outcome, {
     status: 'failed',
     reason: 'content-erased',
   });
-  assert.equal(
-    (settled[0]!.evidence as { amountLexeme: unknown }).amountLexeme,
-    '0.01',
-  );
+  assert.equal(settledEvidence(settled).amountLexeme, '0.01');
 });
 
 const RUN = { namespace: 'n', workflowId: 'w', runId: 'r' };
@@ -618,9 +630,10 @@ interface World {
   ) => void | Promise<void>;
 }
 
+type Capture = Parameters<typeof admissionCompositionDigest>[2];
 const CAPTURE = {
   profile: { revisionId: 'profile-1', skillVersionIds: [] },
-};
+} as unknown as Capture;
 
 /** The Activities over one stored attempt and a composed writer with a real tracker. */
 function writerRig(world: World = {}) {
@@ -791,7 +804,7 @@ test('a seal is aborted at the earliest of its limits or on cancellation', async
   const abortedAtStart = async (world: World) => {
     const rig = writerRig(world);
     await rig.activities.seal(toolInput());
-    return rig.invoked[0]!.signal.aborted;
+    return headRow(rig.invoked, 'expected seal invocation').signal.aborted;
   };
   const past = new Date(Date.now() - 1_000).toISOString();
   assert.equal(await abortedAtStart({}), false);
@@ -836,7 +849,7 @@ test('a seal is aborted at the earliest of its limits or on cancellation', async
       }),
   });
   await slow.activities.seal(toolInput());
-  assert.equal(slow.invoked[0]!.signal.aborted, true);
+  assert.equal(headRow(slow.invoked, 'expected seal invocation').signal.aborted, true);
 });
 
 test('not-invoked rows need the same executor on a live attempt', async () => {
@@ -867,7 +880,10 @@ test('not-invoked rows need the same executor on a live attempt', async () => {
     return statements;
   };
   for (const status of ['running', 'sealed']) {
-    assert.match((await run(status, 'e'))[1]!, /do nothing/);
+    assert.match(
+      headRow((await run(status, 'e')).slice(1), 'expected not-invoked row'),
+      /do nothing/,
+    );
   }
   await assert.rejects(run('held', 'e'), AuthorityDenied);
   await assert.rejects(run('running', 'other'), AuthorityDenied);
@@ -1675,17 +1691,20 @@ test('step facts for a native throw without an effect identity say dispatch unkn
 
 test('step facts for a never-settling native call without an effect identity say dispatch unknown and no cost', async () => {
   const caller = new AbortController();
-  let entered!: () => void;
-  const inside = new Promise<void>((resolve) => (entered = resolve));
+  let entered: (() => void) | undefined;
+  const inside = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
   const { outcome, facts } = runStep(
     { settleStep: unresolvedSettlement },
     KNOWN,
     undefined,
     undefined,
     {
-      invokeNative:  () => {
+      invokeNative: () => {
+        assert.ok(entered, 'entered gate missing');
         entered();
-        return Promise.resolve(new Promise<never>(() => undefined))
+        return Promise.resolve(new Promise<never>(() => undefined));
       },
     },
     createStepFacts(),
@@ -1780,19 +1799,16 @@ test('wrapped Activities emit traces without input, result or error text', async
   } as unknown as StoryPlayActivityDeps);
   await activities.bind({ attemptId: 'a1' });
   assert.equal(traces.length, 1);
-  assert.equal(traces[0]!.name, 'story.bind');
-  assert.equal(traces[0]!.failed, false);
-  assert.deepEqual(present(traces[0]!.attributes), {
+  const bindTrace = headRow(traces, 'expected bind trace');
+  assert.equal(bindTrace.name, 'story.bind');
+  assert.equal(bindTrace.failed, false);
+  assert.deepEqual(present(bindTrace.attributes), {
     'offscreen.attempt_id': 'a1',
     'session.id': 'a1',
     'offscreen.outcome': 'refused',
   });
   assert.doesNotMatch(JSON.stringify(traces), /secret-refusal-reason/);
 });
-
-const denied = (error: unknown) =>
-  error instanceof ApplicationFailure &&
-  error.type === 'story_play_authority_denied';
 
 test('a writer runs only the tools its admission was granted, cached or rebuilt', async () => {
   // An admission of the actual tools runs.

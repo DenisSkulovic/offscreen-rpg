@@ -13,7 +13,7 @@ import {
   seedPassage,
   digestOf,
 } from '../fixtures/publication.js';
-import { seedNextAdmission, seedStory } from '../fixtures/rows.js';
+import { queryRows, seedNextAdmission, seedStory } from '../fixtures/rows.js';
 
 let fx: StoryPlayFixture;
 let c: Client;
@@ -24,12 +24,14 @@ before(async () => {
   await c.connect();
 });
 after(async () => {
-  await c?.end().catch(() => undefined);
-  await fx?.cleanup();
+  await c.end().catch(() => undefined);
+  await fx.cleanup();
 });
 
-const rows = async (text: string, params: unknown[] = []) =>
-  (await c.query(text, params)).rows;
+const rows = <T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+) => queryRows<T>(c, text, params);
 
 /** Asserts the statement fails on exactly the named constraint. */
 const violates = (

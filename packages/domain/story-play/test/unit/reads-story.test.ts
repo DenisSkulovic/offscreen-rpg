@@ -51,8 +51,8 @@ const state = (over: Partial<StoryState> = {}): StoryState => ({
 test('the status DTO keys match the status reads', () => {
   assert.equal(launchAligned, true);
   assert.equal(operationAligned, true);
-  launchTyped;
-  operationTyped;
+  assert.equal(typeof launchTyped, 'function');
+  assert.equal(typeof operationTyped, 'function');
 });
 
 test('the phase comes only from admission, attempt, publication and block', () => {

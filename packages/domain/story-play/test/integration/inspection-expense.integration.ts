@@ -32,7 +32,7 @@ import {
   type ReserveStepInput,
 } from '../../src/writing/steps/reserve.js';
 import { settleStep, storeResult } from '../../src/writing/steps/settle.js';
-import { recordExecutor } from '../fixtures/rows.js';
+import { headRow, recordExecutor } from '../fixtures/rows.js';
 import {
   closeAttemptOperation,
   createHarness,
@@ -64,7 +64,7 @@ before(async () => {
   }
 });
 after(async () => {
-  await h?.close();
+  await h.close();
 });
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -96,13 +96,16 @@ async function ready(who?: Player): Promise<Ready> {
     `${JSON.stringify(launched)} ${h.errors.join()}`,
   );
   const storyId = launched.storyId;
-  const [row] = await h.rows<{ attemptId: string; operationId: string }>(
-    `select a.id as "attemptId", a.usage_operation_id as "operationId"
+  const row = headRow(
+    await h.rows<{ attemptId: string; operationId: string }>(
+      `select a.id as "attemptId", a.usage_operation_id as "operationId"
        from story_play_command c join story_play_attempt a on a.id = c.attempt_id
       where c.actor_user_id = $1 and c.command_key = $2`,
-    [player.actor.userId, quoted.launchId],
+      [player.actor.userId, quoted.launchId],
+    ),
+    'launch attempt row',
   );
-  return bound(player, storyId, row!.attemptId, row!.operationId);
+  return bound(player, storyId, row.attemptId, row.operationId);
 }
 
 /** Binds a Run, an executor and one body to an admitted attempt of an inspecting player's story. */
@@ -127,10 +130,13 @@ async function bound(
     JSON.stringify(bound),
   );
   await recordExecutor(h.fx, attemptId, executorRef);
-  const [captured] = await captureBodies(
-    h.db,
-    { storyId, attemptId, userId: player.actor.userId, executorRef },
-    [{ text: `instructions ${attemptId}`, mediaType: 'text/plain' }],
+  const captured = headRow(
+    await captureBodies(
+      h.db,
+      { storyId, attemptId, userId: player.actor.userId, executorRef },
+      [{ text: `instructions ${attemptId}`, mediaType: 'text/plain' }],
+    ),
+    'instruction capture',
   );
   const bytes = Buffer.from(`wire ${attemptId}`.padEnd(10_000, '.'));
   return {
@@ -147,7 +153,7 @@ async function bound(
       stepId: `step-${attemptId}`,
       try: 1,
       turnId: 'turn-1',
-      inputDigests: [captured!.digest],
+      inputDigests: [captured.digest],
       wire: { sha256: sha(bytes.toString()), size: bytes.length },
       maxOutputTokens: 10_000,
       deadline: new Date(Date.now() + 600_000).toISOString(),
@@ -193,6 +199,7 @@ async function settle(r: Ready, tryNumber: number, amount = '0.000001') {
     text: `answer ${r.attemptId}`,
     mediaType: 'text/plain',
   });
+  assert.ok(stored, 'stored step result');
   const settled = await settleStep(h.db, {
     ...r.input,
     try: tryNumber,
@@ -206,7 +213,7 @@ async function settle(r: Ready, tryNumber: number, amount = '0.000001') {
         { state: 'known', name: 'output_tokens', value: '200' },
       ],
     },
-    outcome: { status: 'answer', resultDigest: stored!.digest },
+    outcome: { status: 'answer', resultDigest: stored.digest },
     usageSummary: { outputTokens: 200 },
   });
   assert.ok(
@@ -236,15 +243,19 @@ test('a settled step reads back the ledger amount, its step and an audit row', a
   await settle(r, 1);
   const result = await read(r);
   assert.ok(result.kind === 'ok' && result.page.state === 'available');
-  const [truth] = await h.rows<{ actual: string; n: number }>(
-    `select sum(cost_usd)::text as actual, count(*)::int as n
+  const truth = headRow(
+    await h.rows<{ actual: string; n: number }>(
+      `select sum(cost_usd)::text as actual, count(*)::int as n
        from usage_attempt where operation_id = $1`,
-    [r.operationId],
+      [r.operationId],
+    ),
+    'operation totals',
   );
-  assert.equal(result.page.bookedUsd, truth!.actual);
-  assert.equal(result.page.rows.length, truth!.n);
-  assert.ok(result.page.rows[0]?.step);
-  assert.equal(result.page.rows[0]?.final?.inputTokens, 100);
+  assert.equal(result.page.bookedUsd, truth.actual);
+  assert.equal(result.page.rows.length, truth.n);
+  const expenseRow = result.page.rows[0];
+  assert.ok(expenseRow?.step);
+  assert.equal(expenseRow.final?.inputTokens, 100);
   assert.equal(result.page.nextCursor, null);
   assert.doesNotMatch(JSON.stringify(result.page), new RegExp(r.operationId));
   // Usage records no allowance per operation; the page says so instead of guessing.
@@ -252,7 +263,7 @@ test('a settled step reads back the ledger amount, its step and an audit row', a
   // One read as the real game_runtime role, which holds Usage's runtime grants.
   const asRuntime = await read(r, { db: h.fx.runtime });
   assert.ok(asRuntime.kind === 'ok' && asRuntime.page.state === 'available');
-  assert.equal(asRuntime.page.bookedUsd, truth!.actual);
+  assert.equal(asRuntime.page.bookedUsd, truth.actual);
   const [audit] = await h.rows(
     `select object, action, outcome from story_diagnostic_access
       where story_id = $1 and action = 'attempt-expense'`,
@@ -271,12 +282,15 @@ test('a sub-micro settlement books ceiling micro 1 and the exact decimal text', 
   const result = await read(r);
   assert.ok(result.kind === 'ok' && result.page.state === 'available');
   assert.equal(result.page.settledMicrousd, '1');
-  const [truth] = await h.rows<{ actual: string }>(
-    'select sum(cost_usd)::text as actual from usage_attempt where operation_id = $1',
-    [r.operationId],
+  const microTruth = headRow(
+    await h.rows<{ actual: string }>(
+      'select sum(cost_usd)::text as actual from usage_attempt where operation_id = $1',
+      [r.operationId],
+    ),
+    'micro operation total',
   );
-  assert.equal(result.page.bookedUsd, truth!.actual);
-  assert.equal(result.page.rows[0]?.actualUsd, truth!.actual);
+  assert.equal(result.page.bookedUsd, microTruth.actual);
+  assert.equal(result.page.rows[0]?.actualUsd, microTruth.actual);
 });
 
 test('two physical tries of one operation list both dispatches and no other operation', async () => {
@@ -313,15 +327,18 @@ test('a retry attempt reads its own operation with distinct exact totals', async
     `${JSON.stringify(admitted)} ${h.errors.join()}`,
   );
   assert.notEqual(admitted.attemptId, first.attemptId);
-  const [row] = await h.rows<{ operationId: string }>(
-    'select usage_operation_id as "operationId" from story_play_attempt where id = $1',
-    [admitted.attemptId],
+  const row = headRow(
+    await h.rows<{ operationId: string }>(
+      'select usage_operation_id as "operationId" from story_play_attempt where id = $1',
+      [admitted.attemptId],
+    ),
+    'retry operation',
   );
   const second = await bound(
     first.player,
     first.storyId,
     admitted.attemptId,
-    row!.operationId,
+    row.operationId,
   );
   assert.notEqual(second.operationId, first.operationId);
   await settle(second, 1, '0.000005');
@@ -447,11 +464,14 @@ test('a read discloses nothing when its audit row cannot be inserted or committe
   } finally {
     await admin.end();
   }
-  const [count] = await h.rows<{ n: number }>(
-    `select count(*)::int as n from story_diagnostic_access
+  const count = headRow(
+    await h.rows<{ n: number }>(
+      `select count(*)::int as n from story_diagnostic_access
       where story_id = $1 and action = 'attempt-expense'`,
-    [r.storyId],
+      [r.storyId],
+    ),
+    'audit row count',
   );
-  assert.equal(count!.n, 0);
+  assert.equal(count.n, 0);
   assert.equal((await read(r)).kind, 'ok');
 });

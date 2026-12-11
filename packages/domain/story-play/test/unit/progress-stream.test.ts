@@ -203,7 +203,7 @@ test('two streams per user and story, twenty per process', async () => {
 
   const limits = createStreamLimits();
   for (let i = 0; i < PLAYER_STREAM_LIMITS.perProcess; i += 1) {
-    limits.acquire(`user-${i}`, STORY);
+    limits.acquire(`user-${String(i)}`, STORY);
   }
   assert.throws(
     () => limits.acquire('user-new', STORY),

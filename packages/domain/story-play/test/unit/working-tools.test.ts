@@ -31,6 +31,7 @@ import {
   bindWorkingTools,
   type WorkingToolHost,
 } from '../../src/writing/tools/workspace.js';
+import { headRow } from '../fixtures/rows.js';
 
 const context = () => ({
   effectKey: 'k1',
@@ -56,21 +57,27 @@ function host(moves: string[]): WorkingToolHost {
   };
 }
 
-const tool = (moves: string[], name: string) =>
-  bindWorkingTools(host(moves)).find((t) => t.name === name)!;
+const tool = (moves: string[], name: string) => {
+  const found = bindWorkingTools(host(moves)).find((t) => t.name === name);
+  assert.ok(found, `expected tool ${name}`);
+  return found;
+};
 
 test('move_file: a move across areas is refused before any provider call', async () => {
   const moves: string[] = [];
   const double = settlementDouble();
-  const result = await bindWorkingTools({
+  const moveTool = bindWorkingTools({
     ...host(moves),
     db: double.effect.db,
     fence: double.effect.fence,
-  })
-    .find((t) => t.name === 'move_file')!
-    .invoke({ from: '/story/a.md', to: '/scratch/a.md' }, context());
+  }).find((t) => t.name === 'move_file');
+  assert.ok(moveTool, 'expected move_file tool');
+  const result = await moveTool.invoke(
+    { from: '/story/a.md', to: '/scratch/a.md' },
+    context(),
+  );
   assert.equal(double.rows().length, 1);
-  assert.match(double.rows()[0]!, /recoverable/);
+  assert.match(headRow(double.rows(), 'expected effect row'), /recoverable/);
   assert.deepEqual(result.outcome, {
     kind: 'recoverable',
     code: 'cross-area-move',
@@ -229,7 +236,7 @@ test('mergeHits orders by path before the limit and reports truncation', () => {
   });
   const merged = mergeHits([hit('b.md', 2), hit('a.md', 2)], 3);
   assert.deepEqual(
-    merged.matches.map((m) => `${m.path}:${m.line}`),
+    merged.matches.map((m) => `${m.path}:${String(m.line)}`),
     ['a.md:1', 'a.md:2', 'b.md:1'],
   );
   assert.equal(merged.truncated, true);
@@ -361,8 +368,9 @@ test('settleRead stores the result and records its digest and observations in on
   assert.equal(double.contentRows(), 1);
   assert.equal(double.rows().length, 1);
   const digest = createHash('sha256').update('{"text":"x"}').digest('hex');
-  assert.ok(double.rows()[0]!.includes(digest));
-  assert.ok(double.rows()[0]!.includes('doc-1'));
+  const row = headRow(double.rows(), 'expected settle row');
+  assert.ok(row.includes(digest));
+  assert.ok(row.includes('doc-1'));
 });
 
 test('settleRead records no served evidence for an oversized or invalid result', async () => {
@@ -374,8 +382,9 @@ test('settleRead records no served evidence for an oversized or invalid result',
     );
     assert.equal(double.contentRows(), 0);
     assert.equal(double.rows().length, 1);
-    assert.ok(double.rows()[0]!.includes('failed'));
-    assert.equal(double.rows()[0]!.includes('doc-1'), false);
+    const failedRow = headRow(double.rows(), 'expected failed row');
+    assert.ok(failedRow.includes('failed'));
+    assert.equal(failedRow.includes('doc-1'), false);
   }
 });
 
@@ -392,8 +401,9 @@ test('an aborted read serves nothing', async () => {
   assert.deepEqual(output, { text: 'aborted' });
   assert.equal(double.contentRows(), 0);
   assert.equal(double.rows().length, 1);
-  assert.ok(double.rows()[0]!.includes('recoverable'));
-  assert.equal(double.rows()[0]!.includes('doc-1'), false);
+  const abortedRow = headRow(double.rows(), 'expected aborted row');
+  assert.ok(abortedRow.includes('recoverable'));
+  assert.equal(abortedRow.includes('doc-1'), false);
 });
 
 test('a late-aborted read records recoverable unserved evidence after content insertion', async () => {
@@ -416,10 +426,11 @@ test('a late-aborted read records recoverable unserved evidence after content in
   assert.equal(double.contentRows(), 1);
   assert.equal(double.transactions(), 2);
   assert.equal(double.rows().length, 1);
-  assert.ok(double.rows()[0]!.includes('recoverable'));
-  assert.equal(double.rows()[0]!.includes('doc-1'), false);
+  const lateRow = headRow(double.rows(), 'expected late-abort row');
+  assert.ok(lateRow.includes('recoverable'));
+  assert.equal(lateRow.includes('doc-1'), false);
   const digest = createHash('sha256').update('{"text":"x"}').digest('hex');
-  assert.equal(double.rows()[0]!.includes(digest), false);
+  assert.equal(lateRow.includes(digest), false);
 });
 
 test('late abort with lost authority at recovery records nothing', async () => {
@@ -507,7 +518,8 @@ test('search_documents classifies a busy codec as recoverable and a denial as de
       }),
       history:  () => Promise.resolve(({ kind: 'ok', versions: [] })),
     });
-    const result = await search!.invoke({ query: 'apple' }, context());
+    assert.ok(search, 'expected search tool');
+    const result = await search.invoke({ query: 'apple' }, context());
     assert.deepEqual(result.outcome, outcome);
     assert.equal(double.rows().length, 1);
   }
@@ -584,7 +596,8 @@ test('a saturated grep is recoverable busy, not an empty result; a retry succeed
       }
       return Promise.resolve({ matches: [], incomplete: null })
     },
-  }).find((t) => t.name === 'grep')!;
+  }).find((t) => t.name === 'grep');
+  assert.ok(grep, 'expected grep tool');
   const invoke = () => grep.invoke({ pattern: 'a' }, context());
   assert.deepEqual((await invoke()).outcome, {
     kind: 'recoverable',

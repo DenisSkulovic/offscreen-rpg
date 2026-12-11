@@ -443,7 +443,6 @@ test('an operation reads its own attempt and proves nothing without its quote', 
     attempts: [attempt({ status: 'failed_known' })],
   });
   assert.equal(failed.status, 'found');
-  if (failed.status !== 'found') {assert.fail();}
   assert.equal(failed.operation.state, 'failed_known');
   assert.deepEqual(failed.operation.actions, {
     checkStatus: false,

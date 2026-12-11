@@ -39,8 +39,8 @@ before(async () => {
   await admin.connect();
 });
 after(async () => {
-  await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  await admin.end().catch(() => undefined);
+  await fx.cleanup();
 });
 
 interface Faults {
@@ -131,12 +131,12 @@ async function writer() {
       });
     },
     readOnlyMounts: () => ({}),
-    grep: async () => ({ matches: [], incomplete: null }),
+    grep: () => Promise.resolve({ matches: [], incomplete: null }),
     research: {
-      search: async () => ({ items: [] }),
-      history: async () => ({ versions: [] }),
+      search: () => Promise.resolve({ items: [] }),
+      history: () => Promise.resolve({ versions: [] }),
     },
-    seal: async () => ({ sealed: 'unused' }),
+    seal: () => Promise.resolve({ sealed: 'unused' }),
     resolveDocument: async (path) => {
       const mount = splitMountPath(path);
       const rest = mount && toWorkingPath(mount.rest);
@@ -232,8 +232,9 @@ test('a recoverably refused read settles on a retry with the same identity', asy
   const retry = await w.run('read_file', storyFile, first.effectKey);
   assert.equal(retry.outcome.kind, 'ok', JSON.stringify(retry.outcome));
   const row = await rowOf(w.started, first.effectKey);
-  assert.equal(row?.status, 'ok');
-  assert.equal((row?.served_observations as unknown[]).length, 1);
+  assert.ok(row, 'effect row');
+  assert.equal(row.status, 'ok');
+  assert.equal((row.served_observations as unknown[]).length, 1);
 });
 
 test('an edit records a receipt only when applied; its preparation reads record no success', async () => {

@@ -14,6 +14,7 @@ import type {
 import { draftsFilesystem } from '../../src/workspace/drafts/filesystem.js';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import { settlementDouble } from '../fixtures/settlement.js';
+import { headRow } from '../fixtures/rows.js';
 import { AuthorityDenied } from '@offscreen/stories';
 import { settledFileRead } from '../../src/writing/tools/file-reads.js';
 import type { LocalToolBinding } from '@offscreen/agents/composition';
@@ -92,7 +93,7 @@ function memoryArea(
      writeFile(path: string, content: string) {
       world.onWrite?.(invocation.observe);
       world.revision += 1;
-      store.set(key(path), String(content));
+      store.set(key(path), content);
       invocation.observe({ kind: 'known-applied' });
       return Promise.resolve();
     },
@@ -127,9 +128,9 @@ function parts(
   double = settlementDouble(),
 ): WriterParts {
   const atHand = Array.from({ length: 20 }, (_, i) => ({
-    path: `/story/chapter-${i}.md`,
+    path: `/story/chapter-${String(i)}.md`,
     versionId: '00000000-0000-4000-8000-000000000000',
-    title: `Chapter ${i}`,
+    title: `Chapter ${String(i)}`,
   }));
   return {
     purpose,
@@ -321,14 +322,13 @@ test('the real tool definition has the writer tools and none of the retired or u
 });
 
 test('an initialization proposal has no passage; an opening has one', () => {
-  const init = JSON.stringify(
-    (
-      proposalSchemaFor('initialization') as unknown as {
-        toJSONSchema(): unknown;
-      }
-    ).toJSONSchema?.() ??
-      Object.keys(proposalSchemaFor('initialization').shape),
-  );
+  const initializationSchema = proposalSchemaFor('initialization');
+  const initShape =
+    'toJSONSchema' in initializationSchema &&
+    typeof initializationSchema.toJSONSchema === 'function'
+      ? initializationSchema.toJSONSchema()
+      : Object.keys(initializationSchema.shape);
+  const init = JSON.stringify(initShape);
   assert.equal(init.includes('passage'), false);
   assert.equal(init.includes('offeredIntentions'), false);
   assert.ok('passage' in proposalSchemaFor('opening').shape);
@@ -359,7 +359,7 @@ for (const purpose of WRITER_PURPOSES) {
     assert.equal(admit(definition.instructions).ok, true);
     const room =
       CONTEXT_CAPS.instructionsBytes - descriptorBytes - instructionsBytes;
-    assert.ok(room > 0, `no headroom: ${room}`);
+    assert.ok(room > 0, `no headroom: ${String(room)}`);
     assert.equal(
       admit(`${definition.instructions}${'x'.repeat(room)}`).ok,
       true,
@@ -398,7 +398,7 @@ const run = async (
 ) =>
   (
     await mission.bindings.invoke(name, input, {
-      effectKey: `${name}-${(calls += 1)}`,
+      effectKey: `${name}-${String((calls += 1))}`,
       signal,
     })
   ).outcome;
@@ -466,14 +466,16 @@ test('an oversized read result is refused and records nothing', async () => {
   const double = settlementDouble();
   const buffers = new Map<string, Disclosure[]>();
   const recorded: unknown[] = [];
-  const inner =  (_input: unknown, context: { effectKey: string }) => {
-    buffers.get(context.effectKey)!.push({
+  const inner = (_input: unknown, context: { effectKey: string }) => {
+    const bucket = buffers.get(context.effectKey) ?? [];
+    bucket.push({
       observation: {
         scope: 'working:candidate',
         document_id: 'd1',
         revision: 1,
       },
     });
+    buffers.set(context.effectKey, bucket);
     return Promise.resolve({
       outcome: { kind: 'ok' as const, output: 'a result over the bound' },
       disposition: { kind: 'known-no-effect' as const },
@@ -594,10 +596,11 @@ test('a file read settles exactly once, with the served identity and the returne
   assert.equal(double.rows().length, 1);
   assert.equal(double.contentRows(), 1);
   const digest = createHash('sha256')
-    .update(JSON.stringify(outcome.kind === 'ok' ? outcome.output : ''))
+    .update(JSON.stringify((outcome as { kind: 'ok'; output: unknown }).output))
     .digest('hex');
-  assert.ok(double.rows()[0]!.includes(digest));
-  assert.ok(double.rows()[0]!.includes('draft-1'));
+  const row = headRow(double.rows(), 'expected settle row');
+  assert.ok(row.includes(digest));
+  assert.ok(row.includes('draft-1'));
   assert.deepEqual(mission.tracker.observations(), []);
 });
 

@@ -108,8 +108,8 @@ test('designation is self-granted, or refused with no statement', async () => {
 
   const params: unknown[] = [];
   const db = drizzle((_statement, values) => {
-    if (values) {
-      params.push(...values);
+    for (const value of values) {
+      params.push(value);
     }
     return Promise.resolve({ rows: [] });
   });

@@ -21,10 +21,8 @@ import {
   pendingStartsQuery,
   unclosedAttemptsQuery,
 } from '../../src/execution/recovery/queries.js';
-import {
-  reconcile,
-  type ReconcileDeps,
-} from '../../src/execution/recovery/reconcile.js';
+import { reconcile } from '../../src/execution/recovery/reconcile.js';
+import { headRow } from '../fixtures/rows.js';
 import {
   ensureReconcileSchedule,
   isCurrentSchedule,
@@ -309,8 +307,14 @@ test('erasure deletes a closed execution, then clears that marker', async () => 
     assert.deepEqual(deleted, [
       { namespace: 'ns', workflowExecution: { workflowId: WORKFLOW } },
     ]);
-    assert.match(written()[0]!, /erasure_pending_at = \$2::timestamptz/);
-    assert.match(written()[0]!, /status <> 'running'/);
+    assert.match(
+      headRow(written(), 'expected erasure update'),
+      /erasure_pending_at = \$2::timestamptz/,
+    );
+    assert.match(
+      headRow(written(), 'expected erasure update'),
+      /status <> 'running'/,
+    );
   }
 });
 
@@ -351,8 +355,11 @@ test('erasure treats a missing execution as done and keeps the marker on failure
   assert.deepEqual(result, { deleted: 0, pending: 1 });
   // The marking only, under the exclusive scope lock and ordered row locks.
   assert.equal(failed.written().length, 1);
-  assert.match(failed.statements[0]!, /pg_advisory_xact_lock\(/);
-  assert.match(failed.statements[1]!, /order by a\.id for no key update of a/);
+  assert.match(headRow(failed.statements, 'scope lock'), /pg_advisory_xact_lock\(/);
+  assert.match(
+    headRow(failed.statements.slice(1), 'row lock'),
+    /order by a\.id for no key update of a/,
+  );
 });
 
 test('a pass ends a marked unbound attempt whose Workflow is over', async () => {
@@ -596,10 +603,10 @@ test('ensureReconcileSchedule creates, keeps or updates', async () => {
   assert.equal((await run(described(60_000, 'SKIP'))).outcome, 'unchanged');
   const changed = await run(described(30_000, 'SKIP'));
   assert.equal(changed.outcome, 'updated');
-  const [update] = changed.updates as {
+  const scheduleUpdate = headRow(changed.updates, 'expected schedule update') as {
     spec: unknown;
     state: unknown;
-  }[];
-  assert.deepEqual(update!.spec, { intervals: [{ every: 60_000 }] });
-  assert.deepEqual(update!.state, { paused: true });
+  };
+  assert.deepEqual(scheduleUpdate.spec, { intervals: [{ every: 60_000 }] });
+  assert.deepEqual(scheduleUpdate.state, { paused: true });
 });

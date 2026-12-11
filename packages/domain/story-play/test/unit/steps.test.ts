@@ -33,8 +33,15 @@ import {
   USAGE_ACCOUNT,
   USAGE_OPERATION,
 } from '../fixtures/usage-rows.js';
+import { headRow } from '../fixtures/rows.js';
 
 type Rows = Record<string, unknown>[];
+
+function takeRow<T>(rows: T[], label: string): T {
+  const row = rows.shift();
+  assert.ok(row, label);
+  return row;
+}
 
 /** Records every statement and insert; `answer` supplies the rows of each statement. */
 function fakeDb(answer: (text: string, params: unknown[]) => Rows) {
@@ -100,7 +107,9 @@ function fencedFake(
     [{ id: 'm', canRead: true, canPlay: true }],
     [{ id: 'a', status: 'running', executorRef: 'run-1', erasurePendingAt }],
   ];
-  Object.assign(fake.tx, { select: () => chain(reads.shift()!) });
+  Object.assign(fake.tx, {
+    select: () => chain(takeRow(reads, 'expected fence read')),
+  });
   return fake;
 }
 const writes = (statements: string[]) =>
@@ -115,7 +124,10 @@ test('captureBodies locks the scope first and inserts optional rows once, in dig
     body('a'),
     body('b'),
   ]);
-  assert.match(fake.statements[0]!, /pg_advisory_xact_lock_shared/);
+  assert.match(
+    headRow(fake.statements, 'expected scope lock'),
+    /pg_advisory_xact_lock_shared/,
+  );
   assert.deepEqual(
     captured.map((c) => c.digest),
     [digestOf('b'), digestOf('a'), digestOf('b')],
@@ -175,7 +187,10 @@ test('a pending erasure stores no new input and no result', async () => {
     text.includes('executor_ref') ? [lockedRow(true)] : [],
   );
   assert.equal(await storeResult(marked.db, owner, body('late')), null);
-  assert.match(marked.statements[0]!, /pg_advisory_xact_lock_shared/);
+  assert.match(
+    headRow(marked.statements, 'expected scope lock'),
+    /pg_advisory_xact_lock_shared/,
+  );
   assert.deepEqual(marked.inserted, []);
   assert.deepEqual(writes(marked.statements), []);
 
@@ -219,9 +234,9 @@ test('an unreserved step is inserted failed with an ordinal from the attempt and
     status: 'failed',
     reason: 'wire-unstable',
   });
-  const [insert] = writes(fake.statements);
-  assert.match(insert!, /next_event_ordinal \+ 1/);
-  assert.doesNotMatch(insert!, /usage_attempt_id|physical_dispatch_key/);
+  const insert = headRow(writes(fake.statements), 'expected step insert');
+  assert.match(insert, /next_event_ordinal \+ 1/);
+  assert.doesNotMatch(insert, /usage_attempt_id|physical_dispatch_key/);
 });
 
 test('an existing try is returned unchanged and consumes no ordinal', async () => {
@@ -295,13 +310,14 @@ test('recoverStep classifies absent, unsent, unknown and terminal rows without w
 test('recoverStep returns a live result body and reads an erased one as content-erased', async () => {
   const text = 'the answer';
   const { full } = await prepareContent({ text });
+  assert.ok(full);
   const digest = digestOf(text);
   const row = {
     target: digest,
     digest,
     base_digest: null,
-    encoding: full!.encoding,
-    payload: full!.payload,
+    encoding: full.encoding,
+    payload: full.payload,
     erased_at: null,
     lvl: 0,
   };
@@ -432,7 +448,8 @@ test('releaseUnsentStep releases in lock order and fails the try', async () => {
     /from story_play_step[^]*for update/,
     /reason = 'released_unsent'/,
   ].map((pattern) => fake.statements.findIndex((s) => pattern.test(s)));
-  assert.ok(order[0]! >= 0);
+  const firstLock = order[0];
+  assert.ok(firstLock !== undefined && firstLock >= 0);
   assert.deepEqual(
     order,
     [...order].sort((a, b) => a - b),
@@ -485,7 +502,8 @@ const wireStep = {
 };
 const request = {} as Parameters<typeof prepareStableWire>[2];
 const invoker = (...texts: string[]) => ({
-  prepareWire:  () => Promise.resolve(wire(texts.shift()!)),
+  prepareWire: () =>
+    Promise.resolve(wire(takeRow(texts, 'expected wire text'))),
 });
 
 test('identical wire bytes pass without touching the database', async () => {
@@ -509,7 +527,9 @@ test('differing wire bytes record the try wire-unstable and reserve nothing', as
     },
   ];
   const reads = [members, attempts];
-  Object.assign(fake.tx, { select: () => chain(reads.shift()!) });
+  Object.assign(fake.tx, {
+    select: () => chain(takeRow(reads, 'expected fence read')),
+  });
   assert.deepEqual(
     await prepareStableWire(fake.db, invoker('x', 'y'), request, wireStep),
     {
@@ -520,9 +540,11 @@ test('differing wire bytes record the try wire-unstable and reserve nothing', as
       },
     },
   );
-  const [insert, ...rest] = writes(fake.statements);
-  assert.match(insert!, /insert into story_play_step/);
-  assert.doesNotMatch(insert!, /usage_/);
+  const stepWrites = writes(fake.statements);
+  const insert = headRow(stepWrites, 'expected step insert');
+  const rest = stepWrites.slice(1);
+  assert.match(insert, /insert into story_play_step/);
+  assert.doesNotMatch(insert, /usage_/);
   assert.deepEqual(rest, []);
 });
 
@@ -711,8 +733,11 @@ test('T1 reserves the quote under the locks and stores the binding with the step
     /insert into story_play_step/,
   ].map((p) => fake.statements.findIndex((s) => p.test(s)));
   assert.ok(order.every((at, i) => at > (order[i - 1] ?? -1)));
-  const [insert] = fake.find(/insert into story_play_step/);
-  assert.match(insert!, /'reserved'/);
+  const insert = headRow(
+    fake.find(/insert into story_play_step/),
+    'expected reserved insert',
+  );
+  assert.match(insert, /'reserved'/);
 });
 
 test('T1 reserves nothing for an erased input, a refusal or a disallowed new try', async () => {

@@ -371,7 +371,10 @@ function sealDb(
       const text = JSON.stringify(query);
       statements.push(text);
       if (options.failOn && text.includes(options.failOn.statement)) {
-        return Promise.reject(options.failOn.error);
+        const { error } = options.failOn;
+        return Promise.reject(
+          error instanceof Error ? error : new Error(String(error)),
+        );
       }
       if (text.includes('for update of ws')) {
         return Promise.resolve({

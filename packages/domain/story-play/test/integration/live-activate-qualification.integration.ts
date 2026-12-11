@@ -31,7 +31,7 @@ before(async () => {
   h = await createHarness('live');
 });
 after(async () => {
-  await h?.close();
+  await h.close();
 });
 
 function refused(code: string) {
@@ -93,9 +93,8 @@ test('T0 admission opens an unbound Usage operation without usage_attempt rows',
     `select count(*)::int as n from usage_attempt`,
   );
   assert.equal(attempts[0]?.n, 0);
-  if (admitted.status === 'admitted' && admitted.attemptId) {
-    await closeAttemptOperation(h, admitted.attemptId);
-  }
+  assert.ok(admitted.attemptId);
+  await closeAttemptOperation(h, admitted.attemptId);
 });
 
 test('exact launch replay returns the same story without a second root operation', async () => {
@@ -105,18 +104,14 @@ test('exact launch replay returns the same story without a second root operation
   assert.equal(first.status, 'admitted');
   const second = await h.launch(who, q, {}, { openingPolicy: 'continue' });
   assert.equal(second.status, 'replayed');
-  if (first.status !== 'admitted') {
-    return;
-  }
   assert.equal(second.storyId, first.storyId);
   const ops = await h.rows<{ n: number }>(
     `select count(*)::int as n from usage_operation where story_id = $1`,
     [first.storyId],
   );
   assert.equal(ops[0]?.n, 1);
-  if (first.attemptId) {
-    await closeAttemptOperation(h, first.attemptId);
-  }
+  assert.ok(first.attemptId);
+  await closeAttemptOperation(h, first.attemptId);
 });
 
 test('T1/T2 provider-free dispatch reserves, authorizes once, and leaves custody unresolved without finality', async () => {
@@ -148,7 +143,7 @@ test('T1/T2 provider-free dispatch reserves, authorizes once, and leaves custody
     reserveAttempt(
       tx,
       fin,
-      call(`phys-oversize-${admitted.attemptId}`, 600_000n),
+      call(`phys-oversize-${String(admitted.attemptId)}`, 600_000n),
     ),
   );
   assert.deepEqual(tooLarge, { status: 'denied', reason: 'envelope_exceeded' });
@@ -157,9 +152,9 @@ test('T1/T2 provider-free dispatch reserves, authorizes once, and leaves custody
     const reserved = await reserveAttempt(
       tx,
       fin,
-      call(`phys-${admitted.attemptId}`, withinCap),
+      call(`phys-${String(admitted.attemptId)}`, withinCap),
     );
-    assert.ok(reserved.status === 'reserved', JSON.stringify(reserved));
+    assert.equal(reserved.status, 'reserved', JSON.stringify(reserved));
     const authorized = await authorizeAttempt(tx, fin, {
       attemptId: reserved.attemptId,
       execution,
