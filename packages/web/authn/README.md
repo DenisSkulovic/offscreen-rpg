@@ -23,4 +23,6 @@ Browser sign-in and account screens, and the session owner scope that fences pri
 ## Known gaps
 
 - No settings screen yet (AW-10 to AW-13); it needs the settings storage and route written into [Authn](../../platform/authn/REQUIREMENTS.md) and the API.
-- The sign-in and sign-out buttons duplicate their pending and focus handling, and restyle the design-system Button for the 44 px target, which the design system has no size for.
+- The sign-in and sign-out buttons restyle the design-system Button for the 44 px target, which the design system has no size for (AW-25 waits on it).
+- `callbackURL` and `errorCallbackURL` are better-auth's option names and fail the naming lint rule; they cannot be renamed.
+- The owner-scope test reaches into the scope's QueryClient through a module variable, which the React Hooks lint rule rejects.

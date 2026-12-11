@@ -15,10 +15,11 @@ import {
 import { Button } from '@offscreen/design-system';
 
 /**
- * Matches the Problem Details `status` and `code` on whatever a capability fetcher throws:
- * the session is gone (401) or it is no longer the one this scope was rendered for.
+ * Whether a failure ends the session scope: the session is gone (401) or it is no longer the one
+ * the page was rendered for (409 `web_owner_changed`). Matches the `status` and `code` of whatever a
+ * capability fetcher throws; feature packages use this rule rather than a copy.
  */
-function isOwnerRefusal(error: unknown): boolean {
+export function isOwnerRefusal(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) {
     return false;
   }
@@ -29,23 +30,35 @@ function isOwnerRefusal(error: unknown): boolean {
 /** `changed`: a page was rendered for another session. `refused`: the server said no. */
 type Fence = 'changed' | 'refused';
 
-type Scope = { ownerTag: string; fence(reason: Fence): void };
+/** Why the scope ended, and whether a command was still running, so its outcome is unknown. */
+interface Ended {
+  reason: Fence;
+  commandUnknown: boolean;
+}
+
+interface Scope {
+  ownerTag: string;
+  fence(reason: Fence): void;
+}
 
 const ScopeContext = createContext<Scope | null>(null);
 
-const reloadDocument = () => window.location.reload();
+const reloadDocument = () => {
+  window.location.reload();
+};
 
-function createOwnerScope(ownerTag: string, show: (reason: Fence) => void) {
+function createOwnerScope(ownerTag: string, show: (ended: Ended) => void) {
   const controller = new AbortController();
   const fence = (reason: Fence) => {
     if (controller.signal.aborted) {
       return;
     }
+    const commandUnknown = client.isMutating() > 0;
     controller.abort();
-    void client.cancelQueries();
+    client.cancelQueries().catch(() => undefined);
     client.clear();
     // Replacing the subtree hides private content and runs its effect cleanups.
-    show(reason);
+    show({ reason, commandUnknown });
     // A changed session reloads once; the new document carries one identity throughout.
     // A refusal waits for the player, so a server that keeps refusing cannot loop.
     if (reason === 'changed') {
@@ -70,11 +83,11 @@ function createOwnerScope(ownerTag: string, show: (reason: Fence) => void) {
   return { client, scope: { ownerTag, fence } satisfies Scope };
 }
 
-export type OwnerScopeProps = {
+export interface OwnerScopeProps {
   /** The session incarnation this cache belongs to. Fixed for the life of the scope. */
   ownerTag: string;
   children: ReactNode;
-};
+}
 
 /**
  * The one private query cache of a signed-in session incarnation. It is mounted in a layout,
@@ -82,25 +95,14 @@ export type OwnerScopeProps = {
  * with `PageIdentity`. A fenced scope never recovers: only a new document does.
  */
 export function OwnerScope({ ownerTag, children }: OwnerScopeProps) {
-  const [fenced, setFenced] = useState<Fence | null>(null);
+  const [ended, setEnded] = useState<Ended | null>(null);
   const [{ client, scope }] = useState(() =>
-    createOwnerScope(ownerTag, setFenced),
+    createOwnerScope(ownerTag, setEnded),
   );
   return (
     <QueryClientProvider client={client}>
       <ScopeContext value={scope}>
-        {fenced === null ? (
-          children
-        ) : fenced === 'changed' ? (
-          <p role="status">Reloading your session…</p>
-        ) : (
-          <main className="mx-auto max-w-prose space-y-4 p-4">
-            <p role="alert">
-              Your session needs refreshing. Reload to continue securely.
-            </p>
-            <Button onClick={reloadDocument}>Reload</Button>
-          </main>
-        )}
+        {ended === null ? children : <ScopeNotice ended={ended} />}
       </ScopeContext>
     </QueryClientProvider>
   );
@@ -122,4 +124,32 @@ export function PageIdentity({ ownerTag, children }: OwnerScopeProps) {
     }
   }, [matches, scope]);
   return matches ? children : null;
+}
+
+/** Takes focus when shown, so a keyboard or screen reader user lands on it. */
+function focusOnMount(element: HTMLElement | null) {
+  element?.focus();
+}
+
+function ScopeNotice({ ended }: Readonly<{ ended: Ended }>) {
+  const unknown = ended.commandUnknown ? (
+    <p>Your last change may or may not have taken effect.</p>
+  ) : null;
+  if (ended.reason === 'changed') {
+    return (
+      <div role="status" tabIndex={-1} ref={focusOnMount}>
+        <p>Reloading your session…</p>
+        {unknown}
+      </div>
+    );
+  }
+  return (
+    <main className="mx-auto max-w-prose space-y-4 p-4">
+      <div role="alert" tabIndex={-1} ref={focusOnMount}>
+        <p>Your session needs refreshing. Reload to continue securely.</p>
+        {unknown}
+      </div>
+      <Button onClick={reloadDocument}>Reload</Button>
+    </main>
+  );
 }

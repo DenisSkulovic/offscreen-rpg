@@ -14,6 +14,7 @@
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
+    "@offscreen/authn-web": "workspace:*",
     "@offscreen/design-system": "workspace:*",
     "@offscreen/document-collections": "workspace:*",
     "@offscreen/stories": "workspace:*",

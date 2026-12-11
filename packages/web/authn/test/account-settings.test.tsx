@@ -10,7 +10,7 @@ const user = {
 };
 
 describe('account screen', () => {
-  it.fails('AW-9 links back to the participant stories', () => {
+  it('AW-9 links back to the participant stories', () => {
     render(<AccountScreen user={user} />);
     expect(screen.getByRole('link', { name: /stories/i })).toHaveAttribute(
       'href',

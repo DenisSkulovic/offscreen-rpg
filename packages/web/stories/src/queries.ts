@@ -19,14 +19,6 @@ import {
 import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
 import { homePath, launchPath, storyListPath } from './paths';
 
-export function isOwnerRefusal(error: unknown): boolean {
-  return (
-    error instanceof ApiError &&
-    (error.status === 401 ||
-      (error.status === 409 && error.code === 'web_owner_changed'))
-  );
-}
-
 type Call = {
   ownerTag: string;
   signal?: AbortSignal;

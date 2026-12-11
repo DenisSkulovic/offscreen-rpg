@@ -5,6 +5,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnerScope, PageIdentity } from '../src/owner-scope';
 
+// The entry also exports the sign-in screens; their client is not under test here.
+vi.mock('../src/auth-client', () => ({ authClient: {} }));
+
 const reload = vi.fn();
 beforeEach(() => {
   reload.mockReset();
@@ -198,45 +201,36 @@ describe('OwnerScope', () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
-  it.fails('AW-18 moves focus to the notice', async () => {
+  it('AW-18 moves focus to the notice', async () => {
     const run = vi.fn(() => Promise.reject(ownerChanged));
     render(scope('a', <Query id="one" run={run} />));
     const notice = await screen.findByRole('alert');
     expect(notice.contains(document.activeElement)).toBe(true);
   });
 
-  it.fails(
-    'AW-22 exports the owner-refusal rule for feature packages',
-    async () => {
-      const entry = (await import('../src/index')) as Record<string, unknown>;
-      const isOwnerRefusal = entry.isOwnerRefusal as (e: unknown) => boolean;
-      expect(isOwnerRefusal(ownerChanged)).toBe(true);
-      expect(isOwnerRefusal({ status: 401, code: 'x' })).toBe(true);
-      expect(isOwnerRefusal({ status: 404, code: 'web_owner_changed' })).toBe(
-        false,
-      );
-    },
-  );
+  it('AW-22 exports the owner-refusal rule for feature packages', async () => {
+    const entry = (await import('../src/index')) as Record<string, unknown>;
+    const isOwnerRefusal = entry.isOwnerRefusal as (e: unknown) => boolean;
+    expect(isOwnerRefusal(ownerChanged)).toBe(true);
+    expect(isOwnerRefusal({ status: 401, code: 'x' })).toBe(true);
+    expect(isOwnerRefusal({ status: 404, code: 'web_owner_changed' })).toBe(
+      false,
+    );
+  });
 
-  it.fails(
-    'AW-26 a scope ending during a command says its outcome is unknown',
-    async () => {
-      let finish: (value: string) => void = () => {};
-      const run = vi.fn(
-        () => new Promise<string>((resolve) => (finish = resolve)),
-      );
-      const view = render(scope('a', <Mutation run={run} />));
-      await userEvent.setup().click(screen.getByRole('button'));
-      view.rerender(
-        scope(
-          'a',
-          <Query id="gone" run={() => Promise.reject(ownerChanged)} />,
-        ),
-      );
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        /may or may not have/i,
-      );
-      finish('late');
-    },
-  );
+  it('AW-26 a scope ending during a command says its outcome is unknown', async () => {
+    let finish: (value: string) => void = () => {};
+    const run = vi.fn(
+      () => new Promise<string>((resolve) => (finish = resolve)),
+    );
+    const view = render(scope('a', <Mutation run={run} />));
+    await userEvent.setup().click(screen.getByRole('button'));
+    view.rerender(
+      scope('a', <Query id="gone" run={() => Promise.reject(ownerChanged)} />),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /may or may not have/i,
+    );
+    finish('late');
+  });
 });

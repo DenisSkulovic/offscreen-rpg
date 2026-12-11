@@ -66,31 +66,39 @@ describe('SignInButton', () => {
     expect(await callbackFor(value)).toBe('/home');
   });
 
-  it.fails.each(['/account', `/stories/${id}/archive`, '/stories/not-a-uuid'])(
+  it('AW-5 keeps the query of an own-origin destination', async () => {
+    expect(await callbackFor('/stories?page=2')).toBe('/stories?page=2');
+  });
+
+  it.each(['/%252e%252e/evil', '/%2F%2Fevil'])(
+    'AW-5 drops %s, which escapes only after more decoding',
+    async (value) => {
+      expect(await callbackFor(value)).toBe('/home');
+    },
+  );
+
+  it.each(['/account', `/stories/${id}/archive`, '/stories/not-a-uuid'])(
     'AW-5 returns to any own-origin page such as %s',
     async (path) => {
       expect(await callbackFor(path)).toBe(path);
     },
   );
 
-  it.fails(
-    'AW-4 a failed provider sign-in keeps the return destination',
-    async () => {
-      window.history.replaceState(null, '', `/sign-in?returnTo=/stories/${id}`);
-      social.mockReset();
-      social.mockReturnValue(new Promise(() => {}));
-      render(<SignInButton />);
-      await userEvent.setup().click(screen.getByRole('button'));
-      window.history.replaceState(null, '', '/sign-in');
-      const { errorCallbackURL } = social.mock.calls[0]?.[0] as {
-        errorCallbackURL: string;
-      };
-      const url = new URL(errorCallbackURL, 'https://web.test');
-      expect(url.pathname).toBe('/sign-in');
-      expect(url.searchParams.get('error')).toBe('signin');
-      expect(url.searchParams.get('returnTo')).toBe(`/stories/${id}`);
-    },
-  );
+  it('AW-4 a failed provider sign-in keeps the return destination', async () => {
+    window.history.replaceState(null, '', `/sign-in?returnTo=/stories/${id}`);
+    social.mockReset();
+    social.mockReturnValue(new Promise(() => {}));
+    render(<SignInButton />);
+    await userEvent.setup().click(screen.getByRole('button'));
+    window.history.replaceState(null, '', '/sign-in');
+    const { errorCallbackURL } = social.mock.calls[0]?.[0] as {
+      errorCallbackURL: string;
+    };
+    const url = new URL(errorCallbackURL, 'https://web.test');
+    expect(url.pathname).toBe('/sign-in');
+    expect(url.searchParams.get('error')).toBe('signin');
+    expect(url.searchParams.get('returnTo')).toBe(`/stories/${id}`);
+  });
 
   it('AW-3 shows a retryable alert when sign-in cannot start', async () => {
     social.mockResolvedValue({ data: null, error: { message: 'x' } });

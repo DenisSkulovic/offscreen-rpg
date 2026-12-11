@@ -1,4 +1,5 @@
 'use client';
+import { isOwnerRefusal } from '@offscreen/authn-web';
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -6,7 +7,7 @@ import {
   type PlayerEvent,
   playerEventSchema,
 } from '@offscreen/story-play/schemas';
-import { isOwnerRefusal, storyKeys } from '../queries';
+import { storyKeys } from '../queries';
 import { useProgressFallback } from './use-progress-fallback';
 
 /** `unavailable` means progress shown may be stale. The last passage stays either way. */

@@ -1371,6 +1371,9 @@ importers:
 
   packages/web/stories:
     dependencies:
+      '@offscreen/authn-web':
+        specifier: workspace:*
+        version: link:../authn
       '@offscreen/design-system':
         specifier: workspace:*
         version: link:../design-system
@@ -1450,6 +1453,9 @@ importers:
 
   packages/web/story-play:
     dependencies:
+      '@offscreen/authn-web':
+        specifier: workspace:*
+        version: link:../authn
       '@offscreen/design-system':
         specifier: workspace:*
         version: link:../design-system

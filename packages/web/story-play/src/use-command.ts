@@ -1,4 +1,5 @@
 'use client';
+import { isOwnerRefusal } from '@offscreen/authn-web';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
@@ -11,7 +12,6 @@ import { ApiError } from '@offscreen/web-http';
 import { z } from 'zod';
 import {
   getOperation,
-  isOwnerRefusal,
   isStoryRefused,
   putCommand,
   type QuoteTuple,
