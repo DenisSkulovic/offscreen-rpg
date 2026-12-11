@@ -256,7 +256,7 @@ previews; the writer knows only the preview shape in `writing/preview.ts`.
 
 Everything else is internal and tests reach it by relative import. Cross-package foreign keys
 use only the public `./db` exports of the owning packages. Only `writing/steps/settle.ts` may
-import `settleAttempt` from Usage; the lint guard still names the retired `observeAttempt` and needs a tooling change. Story Play reads Usage facts only through
+import `settleAttempt` from Usage (an ESLint guard in `eslint.config.mjs`). Story Play reads Usage facts only through
 `@offscreen/usage/composition` (`readOperation`, `clearance` and the finance functions), never by
 querying Usage tables.
 

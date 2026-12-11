@@ -9,7 +9,7 @@ The provider-expense ledger: paying accounts, limits per mode, scope and window,
 | Subpath | Content | Consumers |
 | --- | --- | --- |
 | `@offscreen/usage` | `clearance`, `readOperation` and the shared types (`Mode`, `Outcome`, `DenyReason`, the result shapes) | Story Play (refusal-code types, reads) |
-| `@offscreen/usage/composition` | `financeTransaction`, `lockPayer`, `openOperation`, `checkHeadroom`, `bindExecution`, `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `settleAttempt`, `closeOperation`, `clearance`, `readOperation` | Story Play only; ESLint (`eslint.config.mjs`) and dependency-cruiser (`usage-composition-importers`) restrict importers |
+| `@offscreen/usage/composition` | `financeTransaction`, `lockPayer`, `openOperation`, `checkHeadroom`, `bindExecution`, `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `settleAttempt`, `closeOperation`, `clearance`, `readOperation` | Story Play only; dependency-cruiser (`usage-composition-importers`) restricts importers |
 | `@offscreen/usage/administration` | `financeTransaction`, `createAccount`, `setAccountEnabled`, `setLimit`, `resolveAttempt`, `acknowledgeFlag`, `readAccountUsage`, `readOperation` | `@offscreen/admin` (account reads and lifetime limits); the local scripts in `infra/development/` load the built file |
 | `@offscreen/usage/db` | The eight Drizzle tables | `tools/db-migrations` schema registry and its identity test |
 

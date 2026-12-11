@@ -131,7 +131,7 @@ Answer each in the plan, handoff or review; any "no" is a finding.
 - For UI: is the screen in a `*-web` package that reaches the backend over HTTP and imports only the browser-safe schemas of the server package?
 - Does the code follow the binding (B) and default (D) conventions of the matching stack file ([web](stack-web.md), [data](stack-data.md), [server](stack-server.md)), with any D deviation explained?
 
-Mechanical backstops: ESLint architectural restrictions, `pnpm lint:deps`, the package `exports` map. Passing them is necessary, never sufficient; this checklist is a source-review obligation.
+Mechanical backstops: `pnpm lint:deps` (the import graph), ESLint's import guards (declared dependencies, `'use client'` reach, restricted imported names), the package `exports` map. Passing them is necessary, never sufficient; this checklist is a source-review obligation.
 
 ## Changing these laws
 

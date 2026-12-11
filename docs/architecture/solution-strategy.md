@@ -14,25 +14,25 @@ An application runs, routes, hosts and assembles; packages hold what the product
 - **API** controllers authorize, parse, delegate to a package and map the result to HTTP.
 - **Worker** is a generic host that knows how to perform work and not what the work is: one role per process, selected by validated configuration from compiled compositions, with bounded intake and ordered shutdown. Workflows, activities and their business meaning live in packages.
 
-**Check:** `domain-no-nestjs` in `pnpm lint:deps` keeps framework code out of domain packages; placing logic in an app is review only.
+**Check:** `pnpm lint:deps` (`domain-no-nestjs` keeps framework code out of domain packages; `web-app-no-backend` keeps `apps/web` to server packages' `./schemas`); placing logic in an app is review only.
 
 ### P2. Dependencies point one way
 
 `apps → packages`, never the reverse; runtime code never imports a tool; there are no package cycles. Within packages, families are navigation, not permissions: a new edge needs a reason.
 
-**Check:** `pnpm lint:deps` (`no-import-app`, `no-import-tool`, `no-cycle`, `no-undeclared`, `no-cross-package-relative`), and Turborepo rejects workspace dependency cycles.
+**Check:** `pnpm lint:deps` (`no-import-app`, `no-import-tool`, `no-cycle`, `no-cross-package-relative`), `import-x/no-extraneous-dependencies` in `pnpm lint` for declared dependencies, and Turborepo rejects workspace dependency cycles.
 
 ### P3. The browser side is separate
 
 Browser code lives in the `web` family: `apps/web → <capability>-web → design-system`, plus the browser-safe `./schemas` entry of a server package. A `web` package never imports a server entry, a database driver, a secret, a workflow or an activity, and capability `web` packages do not import each other; composition across capabilities happens in the route. The browser reaches the backend only over HTTP, with request and response schemas defined once in the server package's `./schemas`.
 
-**Check:** `pnpm lint:deps` (`browser-no-server`, `schemas-pure`, `web-peer-isolation`, `web-http-leaf`, `sql-free`) and `pnpm lint`.
+**Check:** `pnpm lint:deps` (`browser-no-server`, `schemas-pure`, `web-peer-isolation`, `web-http-leaf`, `design-system-leaf`, `sql-free`) and, for `'use client'` modules, `offscreen-web/no-client-server-reach` in `pnpm lint`.
 
 ### P4. One owner for each kind of state
 
 Each kind of data has one owning package, which alone declares its tables, writes them and opens the transactions that change them ([information](information.md)). Others use the owner's public operations, including its transaction-scoped operations when they must commit together. Each responsibility has one home: two clients for one resource, two schemas for one payload or two implementations of one rule are defects.
 
-**Check:** `db-package-leaf` and `db-subpaths` in `pnpm lint:deps` keep the database package free of domain tables; ownership of tables and rules is review only.
+**Check:** `@offscreen/db` declares no workspace runtime dependency, so `import-x/no-extraneous-dependencies` in `pnpm lint` keeps it free of domain tables, and its `exports` expose only `.` and `./migrate`; ownership of tables and rules is review only.
 
 ### P5. Public surfaces are deliberate
 

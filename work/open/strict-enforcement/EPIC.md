@@ -32,5 +32,3 @@ Each tooling issue changes quality controls, so its join needs `--allow-control-
 - From MONO-02 review: `@offscreen/web#lint` runs an uncached `next build`, so CI builds Next twice; `next typegen` is the cheaper prerequisite if CI time matters (MONO-06).
 - Workspace `lint` scripts decide admission but are held by review, not the gate, until MONO-06's manifest check.
 - From MONO-03 review: the gate protects plugin umbrella packages (`@eslint-react/eslint-plugin`, `typescript-eslint`) but not the packages that hold their rules; review owns that closure today.
-- From MONO-03 review: `settings.next.rootDir: 'apps/web'` is root-relative, so `@next/next/no-html-link-for-pages` cannot find pages when lint runs inside `apps/web` (MONO-05).
-- From MONO-03 re-review: Node-run files still linted as browser code: `packages/web/design-system/.storybook/main.ts`, `apps/web/app/healthz/*/route.ts`, `apps/web/src/config/api-internal-url.ts`, `packages/web/*/test/server.ts`; widen the path convention in MONO-05.

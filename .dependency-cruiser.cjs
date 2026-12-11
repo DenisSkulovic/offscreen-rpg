@@ -4,9 +4,16 @@
  * - The graph follows runtime edges into each dependency's emitted `dist`, so
  *   a completed `pnpm build` is required first; a missing `dist` is reported as
  *   unresolvable rather than passing silently.
- * - The Next `@/` alias is deliberately unresolvable: no `tsConfig` is set, so
- *   TypeScript `paths` cannot bypass package `exports`. Adopting `@/` needs an
- *   explicit rule change here.
+ * - TypeScript `baseUrl` and `paths` resolve through `apps/web/tsconfig.json`:
+ *   its `@/` and `@story-host` aliases name files inside `apps/web`; from any
+ *   other workspace they resolve into `apps/web` and `no-import-app` refuses them.
+ * - Type-only imports are edges too, for every law but two: workflow determinism
+ *   (Temporal's own pattern imports activity types into workflows) and cycles
+ *   (a cycle closed only through `import type` does not exist at runtime).
+ * - Declared dependencies are ESLint's (`import-x/no-extraneous-dependencies`),
+ *   which checks every file.
+ * - Every rule is an error (engineering environment: architecture laws are
+ *   enforced, no hidden debt).
  */
 
 // Shared path fragments, defined once.
@@ -16,7 +23,7 @@ const PRODUCTION_SOURCE = `^(${PKG})/(src|app)/`;
 
 // Browser roots: web-family package source, excluding server-only folders and tests.
 // `'use client'` files under apps/web are NOT graph roots: dependency-cruiser cannot read
-// directives. They are covered by ESLint (offscreen-web/no-client-server-reach, webBackendPatterns).
+// directives. ESLint's offscreen-web/no-client-server-reach covers them, one import at a time.
 const BROWSER_ROOT = {
   path: '^packages/web/[^/]+/src/',
   pathNot: ['/server/', TEST_FILES],
@@ -51,46 +58,29 @@ module.exports = {
     {
       name: 'no-unresolvable',
       comment: 'Every other import must resolve.',
-      // Non-workspace unresolved imports remain warn until current remaining findings are reconciled by their owners. RH-03 retires the obsolete verification pg importer; do not install pg for it or infer zero findings.
-      severity: 'warn',
+      severity: 'error',
       from: {},
       to: { couldNotResolve: true, pathNot: '^@offscreen/' },
-    },
-    {
-      name: 'no-undeclared',
-      comment:
-        'Third-party imports must be declared in the importing package manifest (root-hoisted packages do not count).',
-      severity: 'error',
-      from: {},
-      to: { dependencyTypes: ['npm-no-pkg', 'npm-unknown'] },
-    },
-    {
-      name: 'no-dev-dep-in-production',
-      comment:
-        'Production source imports only `dependencies` and `peerDependencies`; a module also declared in either (for example a peer that is a devDependency for tests) is allowed.',
-      severity: 'error',
-      from: { path: PRODUCTION_SOURCE, pathNot: TEST_FILES },
-      to: {
-        dependencyTypes: ['npm-dev'],
-        dependencyTypesNot: ['npm', 'npm-peer'],
-      },
     },
     {
       name: 'no-cross-package-relative',
       comment:
         'A relative or absolute file import must stay inside its own workspace; import another workspace by package name.',
-      // Stays warn: relative imports into `infra/` (not a workspace, no public export); 64 findings observed before the RH-03 retirement, not a current total. Owners: INFRA and verification. Flips to error when those imports are retired or `infra/` exports a public surface.
-      severity: 'warn',
+      severity: 'error',
       from: { path: `^(${PKG})/` },
       to: { dependencyTypes: ['local'], pathNot: '^$1/' },
     },
     {
       name: 'no-cycle',
-      comment: 'No circular runtime imports.',
-      // Stays warn: findings in `infra/platform/observability` (INFRA). Flips to error when they are broken or retired.
-      severity: 'warn',
+      comment:
+        'No circular runtime imports (type-only edges are erased at runtime).',
+      severity: 'error',
       from: {},
-      to: { circular: true },
+      to: {
+        dependencyTypesNot: ['type-only'],
+        circular: true,
+        viaOnly: { dependencyTypesNot: ['type-only'] },
+      },
     },
     {
       name: 'no-import-app',
@@ -131,14 +121,18 @@ module.exports = {
         'Browser roots (web package source outside /server/) never import core modules, server libraries, non-web workspace files outside a schemas closure, or any /server/ path.',
       severity: 'error',
       from: BROWSER_ROOT,
-      to: { dependencyTypes: ['core'] },
+      to: {
+        dependencyTypes: ['core'],
+      },
     },
     {
       name: 'browser-no-server',
       comment: 'See first browser-no-server rule: server libraries.',
       severity: 'error',
       from: BROWSER_ROOT,
-      to: { path: [SERVER_EXTERNALS, BETTER_AUTH_SERVER_ROOT] },
+      to: {
+        path: [SERVER_EXTERNALS, BETTER_AUTH_SERVER_ROOT],
+      },
     },
     {
       name: 'browser-no-server',
@@ -155,17 +149,17 @@ module.exports = {
       name: 'schemas-pure',
       comment:
         'A `./schemas` closure stays browser-safe: no core modules, server libraries, @offscreen/db or /db/ paths.',
-      // Stays warn: 1 finding, `packages/commerce/usage/src/schemas.ts` imports `node:crypto`. Owner: Usage (a purity decision, not an import fix). Flips to error when resolved.
-      severity: 'warn',
+      severity: 'error',
       from: { path: SCHEMAS_SOURCE },
-      to: { dependencyTypes: ['core'] },
+      to: {
+        dependencyTypes: ['core'],
+      },
     },
     {
       name: 'schemas-pure',
       comment:
         'See first schemas-pure rule: server libraries, db package and /db/ paths.',
-      // Stays warn: 1 finding, `packages/commerce/usage/src/schemas.ts` imports `node:crypto`. Owner: Usage (a purity decision, not an import fix). Flips to error when resolved.
-      severity: 'warn',
+      severity: 'error',
       from: { path: SCHEMAS_SOURCE },
       to: {
         path: [
@@ -211,7 +205,10 @@ module.exports = {
         path: '(^|/)src/workflows/|\\.workflow\\.ts$',
         pathNot: TEST_FILES,
       },
-      to: { dependencyTypes: ['core'] },
+      to: {
+        dependencyTypesNot: ['type-only'],
+        dependencyTypes: ['core'],
+      },
     },
     {
       name: 'workflow-deterministic',
@@ -223,6 +220,7 @@ module.exports = {
         pathNot: TEST_FILES,
       },
       to: {
+        dependencyTypesNot: ['type-only'],
         path: [
           '/activities/',
           '^packages/foundation/db/',
@@ -234,13 +232,10 @@ module.exports = {
     },
     {
       name: 'testing-subpath-test-only',
-      comment:
-        'The object-storage and temporal-payloads `./testing` exports are imported only from test files.',
+      comment: 'A package `./testing` export is imported only from test files.',
       severity: 'error',
       from: { pathNot: TEST_FILES },
-      to: {
-        path: '^packages/foundation/(object-storage|temporal-payloads)/dist/testing\\.js$',
-      },
+      to: { path: '^packages/[^/]+/[^/]+/dist/(src/)?testing(\\.js$|/)' },
     },
     {
       name: 'sql-free',
@@ -248,38 +243,11 @@ module.exports = {
         'Browser roots and schemas closures reach no database access. Overlaps browser-no-server/schemas-pure targets on purpose (distinct legacy code). Edges from tools to @offscreen/db-migrations are unchecked.',
       severity: 'error',
       from: {
-        path: [
-          BROWSER_ROOT.path,
-          SCHEMAS_SOURCE,
-        ],
+        path: [BROWSER_ROOT.path, SCHEMAS_SOURCE],
         pathNot: ['/server/', TEST_FILES],
       },
-      to: { path: DB_ACCESS },
-    },
-    {
-      name: 'db-package-leaf',
-      comment:
-        '@offscreen/db production source imports no workspace package except @offscreen/config (test and stories files are excluded).',
-      severity: 'error',
-      from: {
-        path: '^packages/foundation/db/src/',
-        pathNot: '(^|/)tests?/|\\.(test|spec|stories)\\.[cm]?[jt]sx?$',
-      },
       to: {
-        path: '^(apps/|tools/|packages/)',
-        pathNot: ['^packages/foundation/db/', '^packages/foundation/config/'],
-      },
-    },
-    {
-      name: 'db-subpaths',
-      comment:
-        '@offscreen/db exposes only `.` and `./migrate`; any other resolved file is a forbidden subpath (no-unresolvable is the primary guard).',
-      severity: 'error',
-      from: { pathNot: '^packages/foundation/db/' },
-      to: {
-        path: '^packages/foundation/db/',
-        pathNot:
-          '^packages/foundation/db/dist/src/(index|migrations/migrate)\\.js$',
+        path: DB_ACCESS,
       },
     },
     {
@@ -289,6 +257,28 @@ module.exports = {
       severity: 'error',
       from: { path: '^packages/domain/' },
       to: { path: '(^|/)@nestjs/' },
+    },
+    {
+      name: 'design-system-leaf',
+      comment:
+        'The design system is a neutral leaf: no workspace, app, Next or auth imports (moved from ESLint).',
+      severity: 'error',
+      from: { path: '^packages/web/design-system/src/', pathNot: TEST_FILES },
+      to: {
+        path: ['^(apps|tools|packages)/', NODE_MODULE('next|better-auth')],
+        pathNot: '^packages/web/design-system/',
+      },
+    },
+    {
+      name: 'web-app-no-backend',
+      comment:
+        'apps/web mounts screens and calls the API: from server packages it imports only their browser-safe `./schemas`; its own telemetry (`instrumentation.ts`) uses @offscreen/observability.',
+      severity: 'error',
+      from: { path: '^apps/web/' },
+      to: {
+        path: '^packages/(?!web/)',
+        pathNot: [SCHEMAS_SOURCE, '^packages/foundation/observability/'],
+      },
     },
     // ---- Restricted subpaths: one entry per accepted restriction. ----
     {
@@ -318,7 +308,8 @@ module.exports = {
       exportsFields: ['exports'],
       conditionNames: ['import', 'require', 'node', 'default'],
     },
-    tsPreCompilationDeps: false,
+    tsPreCompilationDeps: true,
+    tsConfig: { fileName: 'apps/web/tsconfig.json' },
     combinedDependencies: false,
     doNotFollow: { path: 'node_modules' },
     exclude: { path: '(^|/)(\\.next|\\.turbo|coverage|build)/' },

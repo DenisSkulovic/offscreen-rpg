@@ -29,7 +29,7 @@
     "repo:footprint": "node scripts/repo-tools/footprint.mjs",
     "lint": "turbo run lint lint:root --continue=dependencies-successful --concurrency=4",
     "lint:root": "eslint . --max-warnings 0 --suppressions-location eslint.code-suppressions.json --ignore-pattern 'apps/**' --ignore-pattern 'packages/**' --ignore-pattern 'tools/**'",
-    "lint:deps": "depcruise \"apps/*/{app,src,test}\" \"packages/*/*/{src,test}\" \"tools/*/{src,test,scripts,runner,suites}\" --config .dependency-cruiser.cjs --output-type err-long",
+    "lint:deps": "depcruise \"apps/*/{app,src,test,e2e}\" \"apps/*/*.{ts,mts,mjs}\" \"packages/*/*/{src,test,stories,scripts,.storybook}\" \"packages/*/*/*.{ts,mts,mjs}\" \"tools/*/{src,test,scripts,runner,suites}\" \"tools/*/*.{ts,mts,mjs}\" --config .dependency-cruiser.cjs --output-type err-long",
     "knip": "knip",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

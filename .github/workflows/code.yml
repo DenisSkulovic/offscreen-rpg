@@ -56,9 +56,10 @@ jobs:
         run: pnpm lint:deps
       - name: Dependency rule error gate
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        # depcruise exits with the error count modulo 256, so exactly 256 errors exit 0.
+        # depcruise exits with the error count modulo 256, so exactly 256 errors exit 0. The same
+        # script (one owner of the roots) writes JSON; a crash leaves no valid JSON and jq fails.
         run: |
-          pnpm exec depcruise "apps/*/{app,src,test}" "packages/*/*/{src,test}" "tools/*/{src,test,scripts,runner,suites}" --config .dependency-cruiser.cjs --output-type json > depcruise.json
+          pnpm -s lint:deps --output-type json > depcruise.json || true
           jq -e '.summary.error == 0' depcruise.json
       - name: Build design-system workshop
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}

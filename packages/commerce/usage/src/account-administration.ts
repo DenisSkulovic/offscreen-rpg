@@ -1,5 +1,5 @@
 // `@offscreen/usage/administration`: accounts, limits and recovery for operators.
-// Importers are limited to Admin by dependency-cruiser (`pnpm lint:deps`) and ESLint;
+// Importers are limited to Admin by dependency-cruiser (`pnpm lint:deps`);
 // the local provisioning and recovery scripts load the built module directly.
 export {
   financeTransaction,
