@@ -948,9 +948,6 @@
   },
   "packages/web/http/src/request.ts": {
     "complexity": {
-      "count": 3
-    },
-    "max-lines": {
       "count": 1
     },
     "max-params": {

@@ -4,7 +4,9 @@ import { requestJsonFromOrigin } from '../src/request';
 
 vi.mock('server-only', () => ({}));
 
-type Row = { ok: true };
+interface Row {
+  ok: true;
+}
 
 const schema = {
   safeParse(value: unknown) {
@@ -93,6 +95,15 @@ function broken(status: number): Response {
   );
 }
 
+/** A fetch that never answers and rejects with its signal's reason, as Fetch does on abort. */
+function untilAborted(init: RequestInit): Promise<Response> {
+  const { promise, reject } = Promise.withResolvers<Response>();
+  init.signal?.addEventListener('abort', () => {
+    reject(init.signal?.reason as Error);
+  });
+  return promise;
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -146,14 +157,14 @@ describe('requestJson', () => {
     });
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => json(200, { ok: true })),
+      vi.fn(() => Promise.resolve(json(200, { ok: true }))),
     );
     await requestJson(base);
     await requestJson({ ...base, method: 'PUT', body: { n: 1 } });
     expect(timeout.mock.calls.map((call) => call[0])).toEqual([10_000, 15_000]);
   });
 
-  it('WH-13 reports a valid refusal with its status, code and certainty', async () => {
+  it('WH-13 reports a valid refusal with its status, code and validated fields', async () => {
     vi.stubGlobal(
       'fetch',
       vi
@@ -181,7 +192,7 @@ describe('requestJson', () => {
     await expect(requestJson(base)).rejects.toMatchObject({
       status: 404,
       code: 'launch_unknown',
-      certainAfter: '2030-01-01T00:00:00.000Z',
+      problem: { certainAfter: '2030-01-01T00:00:00.000Z' },
     });
   });
 
@@ -202,13 +213,7 @@ describe('requestJson', () => {
     const caller = new AbortController();
     vi.stubGlobal(
       'fetch',
-      vi.fn((_url: string, init: RequestInit) => {
-        return new Promise((_resolve, reject) => {
-          init.signal?.addEventListener('abort', () =>
-            reject(init.signal?.reason),
-          );
-        });
-      }),
+      vi.fn((url: string, init: RequestInit) => untilAborted(init)),
     );
     const pending = requestJson({ ...base, signal: caller.signal });
     caller.abort(reason);
@@ -230,13 +235,7 @@ describe('requestJson', () => {
     });
     vi.stubGlobal(
       'fetch',
-      vi.fn((_url: string, init: RequestInit) => {
-        return new Promise((_resolve, reject) => {
-          init.signal?.addEventListener('abort', () =>
-            reject(init.signal?.reason),
-          );
-        });
-      }),
+      vi.fn((url: string, init: RequestInit) => untilAborted(init)),
     );
     const pending = requestJson(base);
     controllers[0]?.abort(new DOMException('deadline', 'TimeoutError'));
@@ -245,10 +244,13 @@ describe('requestJson', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(hang(200)));
     const reading = requestJson(base);
     controllers[1]?.abort(new DOMException('deadline', 'TimeoutError'));
-    await expect(reading).rejects.toMatchObject({ status: 0, code: 'timeout' });
+    await expect(reading).rejects.toMatchObject({
+      status: 200,
+      code: 'timeout',
+    });
   });
 
-  it('WH-16 keeps 401 and 404 when the body cannot be consumed', async () => {
+  it('WH-16 keeps the status when the body read fails after the headers', async () => {
     const controllers: AbortController[] = [];
     vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
       const controller = new AbortController();
@@ -260,32 +262,32 @@ describe('requestJson', () => {
     controllers[0]?.abort(new DOMException('deadline', 'TimeoutError'));
     await expect(pending).rejects.toMatchObject({
       status: 401,
-      code: 'invalid_problem',
+      code: 'timeout',
     });
 
     vi.stubGlobal(
       'fetch',
       vi
         .fn()
-        .mockResolvedValueOnce(broken(401))
-        .mockResolvedValueOnce(broken(404)),
+        .mockResolvedValueOnce(broken(404))
+        .mockResolvedValueOnce(broken(503)),
     );
-    await expect(requestJson(base)).rejects.toMatchObject({
-      status: 401,
-      code: 'invalid_problem',
-    });
     const missing = await requestJson(base).then(
       () => null,
       (error: unknown) => error,
     );
-    expect(missing).toMatchObject({ status: 404, code: 'invalid_problem' });
-    expect(missing).not.toHaveProperty('certainAfter');
+    expect(missing).toMatchObject({ status: 404, code: 'transport' });
+    expect(missing).not.toHaveProperty('problem');
+    await expect(requestJson(base)).rejects.toMatchObject({
+      status: 503,
+      code: 'transport',
+    });
   });
 
   it('WH-1 WH-11 WH-12 WH-18 refuses redirects, paths outside /api/, malformed success and another 2xx', async () => {
-    const fetchMock = vi.fn(async () => {
-      throw new TypeError('unexpected redirect');
-    });
+    const fetchMock = vi.fn(() =>
+      Promise.reject(new TypeError('unexpected redirect')),
+    );
     vi.stubGlobal('fetch', fetchMock);
     await expect(requestJson(base)).rejects.toMatchObject({
       status: 0,
@@ -303,9 +305,9 @@ describe('requestJson', () => {
       '/api/stories/..\\etc',
       '/api/stories/\u0000',
     ]) {
-      await expect(requestJson({ ...base, path })).rejects.toMatchObject({
-        code: 'transport',
-      });
+      await expect(requestJson({ ...base, path })).rejects.toBeInstanceOf(
+        TypeError,
+      );
     }
     expect(fetch).not.toHaveBeenCalled();
 
@@ -366,7 +368,7 @@ describe('requestJson', () => {
     );
     expect(absence).toBeInstanceOf(ApiError);
     expect(absence).toMatchObject({ status: 404, code: 'launch_not_admitted' });
-    expect(absence).not.toHaveProperty('certainAfter');
+    expect(absence).not.toHaveProperty('problem.certainAfter');
   });
 
   it('WH-18 sends one request when a command acknowledgement fails', async () => {
@@ -406,13 +408,13 @@ describe('server request', () => {
         origin: 'https://user:secret@api.test',
         cookie: 'session=1',
       }),
-    ).rejects.toMatchObject({ code: 'transport' });
+    ).rejects.toBeInstanceOf(TypeError);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('not built', () => {
-  it.fails('WH-4 sends Accept: application/json', async () => {
+describe('request contract', () => {
+  it('WH-4 sends Accept: application/json', async () => {
     const fetchMock = vi.fn().mockResolvedValue(json(200, { ok: true }));
     vi.stubGlobal('fetch', fetchMock);
     await requestJson(base);
@@ -420,68 +422,58 @@ describe('not built', () => {
     expect(new Headers(init.headers).get('Accept')).toBe('application/json');
   });
 
-  it.fails(
-    'WH-5 invalid caller input is not reported as a transport failure',
-    async () => {
-      vi.stubGlobal('fetch', vi.fn());
-      const error = await requestJson({
-        ...base,
-        path: '//evil.test/api/x',
-      }).then(
-        () => null,
-        (e: unknown) => e,
-      );
-      expect(error).not.toMatchObject({ code: 'transport' });
-      expect(error).not.toMatchObject({ code: 'timeout' });
-      expect(fetch).not.toHaveBeenCalled();
-    },
-  );
+  it('WH-5 invalid caller input is not reported as a transport failure', async () => {
+    vi.stubGlobal('fetch', vi.fn());
+    const error = await requestJson({
+      ...base,
+      path: '//evil.test/api/x',
+    }).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error).not.toBeInstanceOf(ApiError);
+    expect(fetch).not.toHaveBeenCalled();
+  });
 
+  // Not built: met by the host's server instrumentation (WEB-41), which propagates context on fetch.
   it.todo(
     'WH-9 a server call made inside an active trace carries its traceparent; a browser call carries none',
   );
 
-  it.fails(
-    'WH-13 passes other validated problem fields through without interpreting codes',
-    async () => {
-      const wide = {
-        safeParse(value: unknown) {
-          return {
-            success: true as const,
-            data: value as { status: number; code: string; retryAt: string },
-          };
-        },
-      };
-      vi.stubGlobal(
-        'fetch',
-        vi
-          .fn()
-          .mockResolvedValue(
-            json(409, {
-              type: 'about:blank',
-              status: 409,
-              code: 'busy',
-              retryAt: 'soon',
-            }),
-          ),
-      );
-      await expect(
-        requestJson({ ...base, problemSchema: wide }),
-      ).rejects.toMatchObject({
-        status: 409,
-        code: 'busy',
-        problem: { retryAt: 'soon' },
-      });
-    },
-  );
+  it('WH-13 passes other validated problem fields through without interpreting codes', async () => {
+    const wide = {
+      safeParse(value: unknown) {
+        return {
+          success: true as const,
+          data: value as { status: number; code: string; retryAt: string },
+        };
+      },
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        json(409, {
+          type: 'about:blank',
+          status: 409,
+          code: 'busy',
+          retryAt: 'soon',
+        }),
+      ),
+    );
+    await expect(
+      requestJson({ ...base, problemSchema: wide }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'busy',
+      problem: { retryAt: 'soon' },
+    });
+  });
 
-  it.fails(
-    'WH-16 keeps any status when the body read fails after the headers',
-    async () => {
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(broken(503)));
-      await expect(requestJson(base)).rejects.toMatchObject({ status: 503 });
-    },
-  );
+  it('WH-16 keeps any status when the body read fails after the headers', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(broken(503)));
+    await expect(requestJson(base)).rejects.toMatchObject({ status: 503 });
+  });
 
   it('WH-17 a call with no response fails with transport and status 0', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
@@ -510,7 +502,7 @@ describe('not built', () => {
     }
   });
 
-  it.fails('WH-22 refuses a body above the response size limit', async () => {
+  it('WH-22 refuses a body above the response size limit', async () => {
     vi.stubGlobal(
       'fetch',
       vi

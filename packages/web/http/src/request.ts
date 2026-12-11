@@ -3,17 +3,24 @@
  * Features choose the path, schema and expected status. This module does not.
  */
 
-export type JsonParser<T> = {
-  safeParse(value: unknown): { success: true; data: T } | { success: false };
-};
+import {
+  headerValue,
+  invalidInput,
+  requireApiPath,
+  resolveOrigin,
+} from './input';
 
-type ProblemDocument = {
+export interface JsonParser<T> {
+  safeParse(value: unknown): { success: true; data: T } | { success: false };
+}
+
+/** The fields the transport needs from a problem document; the caller's schema may validate more. */
+interface ProblemDocument {
   status: number;
   code: string;
-  certainAfter?: string | undefined;
-};
+}
 
-export type RequestOptions<T> = {
+export interface RequestOptions<T> {
   /** Same-origin `/api/...` path. Absolute and network-path URLs are rejected. */
   path: string;
   ownerTag: string;
@@ -26,7 +33,7 @@ export type RequestOptions<T> = {
   problemSchema: JsonParser<ProblemDocument>;
   /** Sent as `X-Offscreen-Quote` only when supplied. */
   quoteToken?: string;
-};
+}
 
 export type ServerRequestOptions<T> = RequestOptions<T> & {
   /** Already validated internal API origin. This module does not read the environment. */
@@ -37,25 +44,33 @@ export type ServerRequestOptions<T> = RequestOptions<T> & {
 
 const GET_DEADLINE_MS = 10_000;
 const WRITE_DEADLINE_MS = 15_000;
+const RESPONSE_LIMIT_BYTES = 4 * 1024 * 1024;
 
-/** A failed HTTP call. The message never includes a body, token, cookie or URL. */
+/**
+ * A failed HTTP call: `status` is 0 when no response arrived. `problem` is the refusal's problem
+ * document as the caller's schema validated it. The message never includes a body, token, cookie or URL.
+ */
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
-  declare readonly certainAfter?: string;
+  declare readonly problem?: Readonly<Record<string, unknown>>;
 
-  constructor(status: number, code: string, certainAfter?: string) {
+  constructor(
+    status: number,
+    code: string,
+    problem?: Readonly<Record<string, unknown>>,
+  ) {
     super('HTTP request failed');
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
-    if (certainAfter !== undefined) {
-      this.certainAfter = certainAfter;
+    if (problem !== undefined) {
+      this.problem = problem;
     }
   }
 }
 
-type ExecuteInput<T> = {
+interface ExecuteInput<T> {
   url: string;
   ownerTag: string;
   method: 'GET' | 'POST' | 'PUT';
@@ -67,7 +82,7 @@ type ExecuteInput<T> = {
   quoteToken?: string;
   cookie?: string;
   credentials: RequestCredentials;
-};
+}
 
 export async function requestJson<T>(options: RequestOptions<T>): Promise<T> {
   return execute({
@@ -119,6 +134,7 @@ async function execute<T>(input: ExecuteInput<T>): Promise<T> {
     ? AbortSignal.any([input.signal, timeout])
     : timeout;
   const headers = new Headers();
+  headers.set('Accept', 'application/json');
   headers.set('X-Offscreen-Owner', input.ownerTag);
   if (input.quoteToken !== undefined) {
     headers.set('X-Offscreen-Quote', input.quoteToken);
@@ -132,7 +148,7 @@ async function execute<T>(input: ExecuteInput<T>): Promise<T> {
     try {
       body = JSON.stringify(input.body);
     } catch {
-      throw new ApiError(0, 'transport');
+      throw invalidInput();
     }
   }
 
@@ -148,10 +164,10 @@ async function execute<T>(input: ExecuteInput<T>): Promise<T> {
       ...(body !== undefined ? { body } : {}),
     });
   } catch (error) {
-    throw transportFailure(input.signal, timeout, error);
+    throw failure(0, input.signal, timeout, error);
   }
 
-  const text = await readText(response, input.signal, timeout);
+  const text = await readText(response, signal, input.signal, timeout);
   return interpret(
     response.status,
     text,
@@ -191,66 +207,59 @@ function interpret<T>(
   if (!problem.success || problem.data.status !== status) {
     throw new ApiError(status, 'invalid_problem');
   }
-  const certainAfter =
-    status === 404 &&
-    problem.data.code === 'launch_unknown' &&
-    problem.data.certainAfter !== undefined
-      ? problem.data.certainAfter
-      : undefined;
-  throw new ApiError(status, problem.data.code, certainAfter);
+  throw new ApiError(status, problem.data.code, { ...problem.data });
 }
 
+/** Reads the body as UTF-8 text within the deadline and the size limit, keeping the response status on failure. */
 async function readText(
   response: Response,
+  signal: AbortSignal,
   caller: AbortSignal | undefined,
   timeout: AbortSignal,
 ): Promise<string> {
-  const signal = caller ? AbortSignal.any([caller, timeout]) : timeout;
-  if (signal.aborted) {
-    throw stopped(response, caller, timeout, signal.reason);
+  const reader = response.body?.getReader();
+  if (reader === undefined) {
+    return '';
   }
-  let remove = () => {};
+  const stop = () => void reader.cancel().catch(() => undefined);
+  signal.addEventListener('abort', stop, { once: true });
+  const chunks: Uint8Array[] = [];
+  let size = 0;
   try {
-    return await new Promise<string>((resolve, reject) => {
-      const onAbort = () => reject(signal.reason);
-      signal.addEventListener('abort', onAbort, { once: true });
-      remove = () => signal.removeEventListener('abort', onAbort);
-      response.text().then(
-        (value) => {
-          remove();
-          resolve(value);
-        },
-        (error: unknown) => {
-          remove();
-          reject(error);
-        },
-      );
-    });
+    for (;;) {
+      signal.throwIfAborted();
+      const { done, value } = await reader.read();
+      signal.throwIfAborted();
+      if (done) {
+        break;
+      }
+      size += value.byteLength;
+      if (size > RESPONSE_LIMIT_BYTES) {
+        stop();
+        throw new ApiError(response.status, 'response_too_large');
+      }
+      chunks.push(value);
+    }
   } catch (error) {
-    await response.body?.cancel().catch(() => undefined);
-    throw stopped(response, caller, timeout, error);
+    stop();
+    throw error instanceof ApiError
+      ? error
+      : failure(response.status, caller, timeout, error);
+  } finally {
+    signal.removeEventListener('abort', stop);
   }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
 }
 
-function stopped(
-  response: Response,
-  caller: AbortSignal | undefined,
-  timeout: AbortSignal,
-  error: unknown,
-): unknown {
-  if (caller?.aborted) {
-    return caller.reason;
-  }
-  if (response.status === 401 || response.status === 404) {
-    return new ApiError(response.status, 'invalid_problem');
-  }
-  if (timeout.aborted || isTimeout(error)) {
-    return new ApiError(0, 'timeout');
-  }
-  return new ApiError(0, 'transport');
-}
-
-function transportFailure(
+/** A call that stopped: the caller's reason when it aborted, otherwise `timeout` or `transport` with the status so far. */
+function failure(
+  status: number,
   caller: AbortSignal | undefined,
   timeout: AbortSignal,
   error: unknown,
@@ -259,103 +268,11 @@ function transportFailure(
     return caller.reason;
   }
   if (timeout.aborted || isTimeout(error)) {
-    return new ApiError(0, 'timeout');
+    return new ApiError(status, 'timeout');
   }
-  return new ApiError(0, 'transport');
+  return new ApiError(status, 'transport');
 }
 
 function isTimeout(error: unknown): boolean {
   return error instanceof Error && error.name === 'TimeoutError';
-}
-
-function headerValue(value: string): string {
-  if (typeof value !== 'string' || value.length === 0 || hasControl(value)) {
-    throw new ApiError(0, 'transport');
-  }
-  return value;
-}
-
-function hasControl(value: string): boolean {
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    if (code <= 0x1f || code === 0x7f) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/** The path Fetch will request, unchanged, once it is inside `/api/`. */
-function requireApiPath(path: string): string {
-  if (
-    typeof path !== 'string' ||
-    !path.startsWith('/') ||
-    path.startsWith('//')
-  ) {
-    throw new ApiError(0, 'transport');
-  }
-  if (path.includes('\\') || path.includes('#') || hasControl(path)) {
-    throw new ApiError(0, 'transport');
-  }
-  const queryAt = path.indexOf('?');
-  const pathname = queryAt === -1 ? path : path.slice(0, queryAt);
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(pathname);
-  } catch {
-    throw new ApiError(0, 'transport');
-  }
-  // Both readings must stay inside: decoding first would turn `%2F` into a segment that
-  // Fetch does not see, letting a later `..` climb out.
-  if (
-    decoded.includes('\\') ||
-    hasControl(decoded) ||
-    !underApi(decoded) ||
-    !new URL(path, 'http://api.invalid').pathname.startsWith('/api/')
-  ) {
-    throw new ApiError(0, 'transport');
-  }
-  return path;
-}
-
-function underApi(pathname: string): boolean {
-  const stack: string[] = [];
-  for (const segment of pathname.split('/')) {
-    if (segment === '' || segment === '.') {
-      continue;
-    }
-    if (segment === '..') {
-      if (stack.length === 0) {
-        return false;
-      }
-      stack.pop();
-      continue;
-    }
-    stack.push(segment);
-  }
-  return stack[0] === 'api' && stack.length >= 2;
-}
-
-function resolveOrigin(origin: string, path: string): string {
-  let base: URL;
-  try {
-    base = new URL(origin);
-  } catch {
-    throw new ApiError(0, 'transport');
-  }
-  if (
-    base.username !== '' ||
-    base.password !== '' ||
-    (base.protocol !== 'http:' && base.protocol !== 'https:') ||
-    base.pathname !== '/' ||
-    base.search !== '' ||
-    base.hash !== ''
-  ) {
-    throw new ApiError(0, 'transport');
-  }
-  const url = new URL(path, base);
-  if (url.origin !== base.origin) {
-    throw new ApiError(0, 'transport');
-  }
-  return url.href;
 }

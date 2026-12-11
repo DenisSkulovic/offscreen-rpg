@@ -69,9 +69,16 @@ export function useLaunchStatus({
     view: query.data,
     error,
     notAdmitted,
+    certainAfter: certainAfterOf(error),
     premise:
       kept?.selection.kind === 'custom' ? kept.selection.premise : undefined,
     checking: query.isFetching,
     check: () => void query.refetch(),
   };
+}
+
+/** When absence of an unknown launch can be proven; Story Play's problem schema allows it only on `launch_unknown`. */
+function certainAfterOf(error: ApiError | undefined): string | undefined {
+  const value = error?.problem?.certainAfter;
+  return typeof value === 'string' ? value : undefined;
 }
