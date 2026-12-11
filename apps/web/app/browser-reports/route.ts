@@ -1,0 +1,55 @@
+import { metrics } from '@opentelemetry/api';
+import { createLogger } from '@offscreen/observability';
+import {
+  createReportHandler,
+  VITAL_BOUNDARIES,
+  type VitalName,
+} from '../../src/server/browser-reports';
+
+const meter = metrics.getMeter('offscreen.web.vitals');
+const histogram = (
+  name: VitalName,
+  metric: string,
+  unit: string,
+  what: string,
+) =>
+  meter.createHistogram(`offscreen.web.vitals.${metric}`, {
+    unit,
+    description: `${what} reported by browsers.`,
+    advice: { explicitBucketBoundaries: [...VITAL_BOUNDARIES[name]] },
+  });
+const VITALS = {
+  LCP: histogram(
+    'LCP',
+    'largest_contentful_paint',
+    's',
+    'Largest contentful paint',
+  ),
+  INP: histogram(
+    'INP',
+    'interaction_to_next_paint',
+    's',
+    'Interaction to next paint',
+  ),
+  CLS: histogram(
+    'CLS',
+    'cumulative_layout_shift',
+    '1',
+    'Cumulative layout shift',
+  ),
+};
+const logger = createLogger({ serviceName: 'game-web' });
+
+const handle = createReportHandler({
+  vital: (name, route, value) => {
+    VITALS[name].record(value, { 'http.route': route });
+  },
+  error: (route, errorClass, reference) => {
+    logger.error({ route, errorClass, reference }, 'browser error');
+  },
+});
+
+/** Browsers' Web Vitals and error reports (WEB-51 to WEB-54). */
+export function POST(request: Request): Promise<Response> {
+  return handle(request);
+}

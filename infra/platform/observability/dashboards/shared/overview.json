@@ -9,7 +9,9 @@
     "from": "now-1h",
     "to": "now"
   },
-  "tags": ["offscreen"],
+  "tags": [
+    "offscreen"
+  ],
   "links": [
     {
       "type": "link",
@@ -451,7 +453,7 @@
       "id": 19,
       "type": "timeseries",
       "title": "Web response duration p95 by route",
-      "description": "From the API's request duration histogram; export is best-effort. Responses that finished, whatever their status. No data is unknown, not zero.",
+      "description": "From Web's request duration histogram; export is best-effort. Requests that completed, whatever their status. No data is unknown, not zero.",
       "datasource": {
         "type": "prometheus",
         "uid": "offscreen-metrics"
@@ -534,7 +536,7 @@
       "id": 21,
       "type": "logs",
       "title": "Recent Web failure records",
-      "description": "From delivered logs; export is best-effort. Terminal request records with status 500 or higher, and `request exception` records. One failure can appear as both, with the same request ID, so these are records, not a count of failures. An empty list does not mean none happened.",
+      "description": "From delivered logs; export is best-effort. Web request records with status 500 or higher or aborted, and browser error records, each with its route template, error class and reference: the reference a person quotes finds its record. An empty list does not mean none happened.",
       "datasource": {
         "type": "loki",
         "uid": "offscreen-logs"
@@ -548,7 +550,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{service_name=\"game-web\"} |~ \"request (failed|aborted)\" | line_format \"{{__line__}}: {{.status}} {{.method}} {{.route}} {{.errorClass}} {{.reference}}\"",
+          "expr": "{service_name=\"game-web\"} |~ \"request (failed|aborted)|browser error\" | line_format \"{{__line__}}: {{.status}} {{.method}} {{.route}} {{.errorClass}} {{.reference}}\"",
           "datasource": {
             "type": "loki",
             "uid": "offscreen-logs"
@@ -566,13 +568,137 @@
       }
     },
     {
+      "id": 28,
+      "type": "row",
+      "title": "Web | browser Core Web Vitals, p75 of real-user reports",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 72,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "Largest contentful paint p75 by route",
+      "description": "From browsers' reports to Web; delivery is best-effort and a closed tab may send nothing. Good is at most 2.5 s (WEB-56). No data is unknown, not zero.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 73,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.75, sum by (le, http_route) (rate(offscreen_web_vitals_largest_contentful_paint_seconds_bucket{service_name=\"game-web\"}[$__rate_interval])))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{http_route}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "Interaction to next paint p75 by route",
+      "description": "From browsers' reports to Web; delivery is best-effort and a closed tab may send nothing. Good is at most 200 ms (WEB-56). No data is unknown, not zero.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 73,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.75, sum by (le, http_route) (rate(offscreen_web_vitals_interaction_to_next_paint_seconds_bucket{service_name=\"game-web\"}[$__rate_interval])))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{http_route}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "Cumulative layout shift p75 by route",
+      "description": "From browsers' reports to Web; delivery is best-effort and a closed tab may send nothing. Good is at most 0.1 (WEB-56). No data is unknown, not zero.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 73,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.75, sum by (le, http_route) (rate(offscreen_web_vitals_cumulative_layout_shift_bucket{service_name=\"game-web\"}[$__rate_interval])))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{http_route}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
       "id": 7,
       "type": "row",
       "title": "Gameplay | observed log events, not current story state",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 72,
+        "y": 81,
         "w": 24,
         "h": 1
       },
@@ -590,7 +716,7 @@
       "interval": "1m",
       "gridPos": {
         "x": 0,
-        "y": 73,
+        "y": 82,
         "w": 12,
         "h": 8
       },
@@ -630,7 +756,7 @@
       "interval": "1m",
       "gridPos": {
         "x": 12,
-        "y": 73,
+        "y": 82,
         "w": 12,
         "h": 8
       },
@@ -671,7 +797,7 @@
       "interval": "1m",
       "gridPos": {
         "x": 0,
-        "y": 81,
+        "y": 90,
         "w": 12,
         "h": 8
       },
@@ -712,7 +838,7 @@
       "interval": "1m",
       "gridPos": {
         "x": 12,
-        "y": 81,
+        "y": 90,
         "w": 12,
         "h": 8
       },
@@ -752,7 +878,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 89,
+        "y": 98,
         "w": 24,
         "h": 10
       },
@@ -813,7 +939,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 99,
+        "y": 108,
         "w": 24,
         "h": 1
       },
@@ -830,7 +956,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 100,
+        "y": 109,
         "w": 12,
         "h": 8
       },
@@ -876,7 +1002,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 100,
+        "y": 109,
         "w": 12,
         "h": 8
       },
@@ -922,7 +1048,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 108,
+        "y": 117,
         "w": 12,
         "h": 8
       },
@@ -959,7 +1085,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 108,
+        "y": 117,
         "w": 12,
         "h": 8
       },
@@ -996,7 +1122,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 116,
+        "y": 125,
         "w": 12,
         "h": 8
       },

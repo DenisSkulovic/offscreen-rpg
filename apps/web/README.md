@@ -22,7 +22,7 @@ Routes, the screen each one mounts and the product page it realizes:
 | `/stories/[storyId]`                                   | `NowScreen` (story-play-web)                                     | [reading and choosing](../../docs/product/experience/reading-and-choosing.md)                          |
 | `/stories/[storyId]/history`, `.../history/[sequence]` | `JournalScreen`, `PublicationScreen` (story-play-web)            | [journal and return](../../docs/product/experience/journal-and-return.md)                              |
 | `/stories/[storyId]/archive`                           | `ArchiveScreen` (library-web)                                    | [library and workbench](../../docs/product/storyteller/library-and-workbench.md#what-participants-see) |
-| `/control`, `/control/[userId]`                        | `AccountListScreen`, `AccountDetailScreen` (admin-web)           | [accounts and spending](../../docs/product/experience/operator-accounts-and-spending.md)                             |
+| `/control`, `/control/[userId]`                        | `AccountListScreen`, `AccountDetailScreen` (admin-web)           | [accounts and spending](../../docs/product/experience/operator-accounts-and-spending.md)               |
 | `/dev/stories/[storyId]`                               | `WorkbenchScreen` (story-workbench-web), development server only | [library and workbench](../../docs/product/storyteller/library-and-workbench.md)                       |
 | `/healthz/live`, `/healthz/ready`                      | the probes (`app/healthz/`)                                      |                                                                                                        |
 
@@ -34,6 +34,7 @@ Routes, the screen each one mounts and the product page it realizes:
 - `next.config.ts`: the security headers on every non-`/api` path, and under `next dev` only the `/api/:path*` rewrite to the loopback HTTPS API.
 - `instrumentation.ts`, `instrumentation-node.ts`: process startup (the Node-only part in its own module): refuses invalid configuration, exits on an unhandled failure, bounds shutdown, enrolls in telemetry as `game-web`, with Next's spans reduced to an attribute allowlist and the proxy's span left out.
 - `src/server/request-telemetry.ts`: each request's duration, its own trace (the parent of Next's and `fetch`'s spans) and its failure record, through Node's `http.server.request.start` channel; `onRequestError` adds the error's name and reference. `src/telemetry/routes.ts`: the route templates telemetry may name.
+- `src/telemetry/browser-reports.tsx`: each page's Core Web Vitals and unhandled errors, sent as beacons from the root layout, and the reference an error page shows for a failure in the browser. `app/browser-reports/route.ts` over `src/server/browser-reports.ts`: the report endpoint, with its size and rate limits, recording one observation or one `browser error` record per accepted report.
 - `proxy.ts`: the per-request nonce Content Security Policy on pages.
 - `test/server/`: the built-server specification suite (Playwright, stub API, the e2e host alias and egress guard).
 - `e2e/`: the Playwright journey suite of the whole local stack (product and system journeys, not this set's specification tests). The header comment of each spec file says whether its cases have been run.
@@ -58,6 +59,5 @@ Host development refuses app-local `.env*` files in `apps/web`, which Next would
 
 Against the [requirement set](REQUIREMENTS.md), the statements marked `(not built)` and, beyond them:
 
-- **Browser diagnostics.** The browser reports no Web Vitals or errors yet (WEB-51 to WEB-54), so a failure in the browser has no reference (WEB-28).
 - **Release routing.** The release chart still routes `/healthz` publicly and has no pre-stop delay ([workloads WL-14, WL-16](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)).
 - **Knip leads:** `zod` is declared but unused; `page.dev.tsx` and `@offscreen/story-workbench-web` are reported unused because Knip does not read the development page extension.

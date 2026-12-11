@@ -19,12 +19,18 @@ const ROUTES = [
   '/control/[userId]',
   '/healthz/live',
   '/healthz/ready',
+  '/browser-reports',
 ] as const;
 
 const TEMPLATES = ROUTES.map((route) => ({
   route,
   segments: route.split('/').filter(Boolean),
 }));
+
+const KNOWN: ReadonlySet<string> = new Set(ROUTES);
+
+/** Whether `template` is the template of one of Web's routes. */
+export const isRoute = (template: string) => KNOWN.has(template);
 
 const isDynamic = (segment: string) => segment.startsWith('[');
 

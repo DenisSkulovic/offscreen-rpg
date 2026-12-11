@@ -10,7 +10,9 @@ import { startWebServer, type WebServer } from './support/web-server';
 const STORY_ID = '0b9e3c4f-6a1d-4c7e-9f2a-3d5b8e1c7a90';
 const COOKIE_VALUE = 'cookie-value-never-recorded';
 const QUERY_VALUE = 'query-value-never-recorded';
+const BROWSER_SECRET = 'browser-message-never-recorded';
 const BROWSER_TRACE = '11111111111111111111111111111111';
+const LCP = 'offscreen.web.vitals.largest_contentful_paint';
 const SERVER = 2;
 const CLIENT = 3;
 
@@ -89,13 +91,27 @@ test.beforeAll(async ({ request, browser }) => {
   await new Promise((resolve) => setTimeout(resolve, 3_500));
   api.meDelayMs = 0;
 
+  // A page in a browser: an unhandled error, then an input that settles its largest paint.
+  const reporting = await browser.newPage();
+  await reporting.goto(`${web.origin}/sign-in?q=${QUERY_VALUE}`);
+  await reporting.evaluate((message) => {
+    setTimeout(() => {
+      throw new TypeError(message);
+    });
+  }, BROWSER_SECRET);
+  await reporting.mouse.click(1, 1);
+  // web-vitals reports the settled paint when the browser is next idle; a beacon has no response to await.
+  await reporting.waitForTimeout(1_000);
+  await reporting.close({ runBeforeUnload: true });
+
   // The metric interval is 15 s; spans and logs go out within 5 s.
   await expect
     .poll(
       () =>
         receiver
           .histogram('http.server.request.duration')
-          .some((point) => point.attributes['http.route'] === '/home'),
+          .some((point) => point.attributes['http.route'] === '/home') &&
+        receiver.histogram(LCP).length > 0,
       { timeout: 40_000, intervals: [1_000] },
     )
     .toBe(true);
@@ -248,8 +264,33 @@ test('WEB-47 no diagnostic carries a URL, path or query value, cookie, identity,
     'game-api',
     'ada@example.com',
     'Identity service unavailable',
+    BROWSER_SECRET,
     '    at ',
   ]) {
     expect(exported).not.toContain(value);
   }
+});
+
+test('WEB-51 WEB-54 a page in a browser reports its vitals and an unhandled error, each recorded once by route template', () => {
+  const lcp = receiver.histogram(LCP);
+  expect(lcp.map((point) => point.attributes)).toEqual([
+    { 'http.route': '/sign-in' },
+  ]);
+  expect(lcp[0]?.count).toBe(1);
+  const errors = receiver
+    .logs()
+    .filter((record) => record.body === 'browser error');
+  expect(errors).toHaveLength(1);
+  expect(errors[0]?.attributes).toEqual({
+    service: 'game-web',
+    route: '/sign-in',
+    errorClass: 'TypeError',
+    reference: expect.stringMatching(/^[0-9a-f]{16}$/),
+  });
+  expect(
+    receiver
+      .histogram('http.server.request.duration')
+      .filter((point) => point.attributes['http.route'] === '/browser-reports')
+      .map((point) => point.attributes['http.response.status_code']),
+  ).toEqual([204]);
 });

@@ -87,6 +87,21 @@ if (options.service === 'game-web') {
     .getMeter('offscreen.http')
     .createHistogram('http.server.request.duration', { unit: 's' })
     .record(0.01, { ...declared, 'http.route': route });
+  // What the browser report endpoint records (WEB-54).
+  log.error(
+    { route, errorClass: 'TypeError', reference: markers.declared },
+    'browser error',
+  );
+  const vitals = api.metrics.getMeter('offscreen.web.vitals');
+  for (const [name, unit, value] of [
+    ['largest_contentful_paint', 's', 1.2],
+    ['interaction_to_next_paint', 's', 0.08],
+    ['cumulative_layout_shift', '1', 0.02],
+  ]) {
+    vitals
+      .createHistogram(`offscreen.web.vitals.${name}`, { unit })
+      .record(value, { 'http.route': route });
+  }
 }
 
 // Declared: a request span with its request record inside it, and its duration point. The meter's

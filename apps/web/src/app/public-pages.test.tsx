@@ -67,12 +67,6 @@ describe('public pages', () => {
     expect(screen.getByText(/1234567890/)).toBeInTheDocument();
   });
 
-  it('WEB-28 a failure without a reference shows no reference and nothing from the error', () => {
-    render(<RootError error={new Error('secret detail')} reset={vi.fn()} />);
-    expect(screen.queryByText(/secret detail/)).toBeNull();
-    expect(screen.queryByText(/Reference/)).toBeNull();
-  });
-
   it('WEB-29 a failing root layout still gets an error page with retry', async () => {
     const file = path.resolve(__dirname, '../../app/global-error.tsx');
     expect(existsSync(file)).toBe(true);
@@ -82,7 +76,7 @@ describe('public pages', () => {
       default: (props: { error: Error; reset: () => void }) => React.ReactNode;
     };
     const reset = vi.fn();
-    render(<>{GlobalError({ error: new Error('x'), reset })}</>);
+    render(<GlobalError error={new Error('x')} reset={reset} />);
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(reset).toHaveBeenCalledTimes(1);
   });

@@ -20,7 +20,7 @@ Let a developer see what the API, Web and Worker running from this checkout are 
 - **OBG-5** Admission does not depend on the version of the instrumentation library that produced a signal.
 - **OBG-6** Before storage, resource attributes other than `service.name`, `service.instance.id` and `deployment.environment.name` are removed.
 - **OBG-7** Every dropped log record, metric point and span is counted per signal, and the Telemetry dashboard shows the counts.
-- **OBG-30** `game-web` declares its request duration metric, its browser Core Web Vitals metrics, its request failure and browser error log records, and the spans of its server requests and of its calls to the API, so that the Web's diagnostics ([WEB-40 to WEB-42, WEB-54](../../../../apps/web/REQUIREMENTS.md)) are admitted. (not built: Core Web Vitals and browser error records)
+- **OBG-30** `game-web` declares its request duration metric, its browser Core Web Vitals metrics, its request failure and browser error log records, and the spans of its server requests and of its calls to the API, so that the Web's diagnostics ([WEB-40 to WEB-42, WEB-54](../../../../apps/web/REQUIREMENTS.md)) are admitted.
 
 **Storage.** Constrained by [bounded vocabularies](../../../../docs/system/observability-and-operability.md#invariants).
 
@@ -34,7 +34,7 @@ Let a developer see what the API, Web and Worker running from this checkout are 
 - **OBG-12** Grafana starts with the group's three data sources and its dashboards provisioned and not editable in the interface, and downloads nothing at startup (inspection: plugin preinstall and update checks are off).
 - **OBG-13** From a log record that carries a trace id, Grafana opens that trace.
 - **OBG-14** The Overview dashboard shows whether runtime data is fresh, whether each backend is up, the API's request rate, server errors and latency by route, and the Worker's Activity durations, failures and business outcomes.
-- **OBG-31** The Overview dashboard shows the Web's request rate, server errors and latency by route template, and its Core Web Vitals at the 75th percentile by route template. (not built: Core Web Vitals)
+- **OBG-31** The Overview dashboard shows the Web's request rate, server errors and latency by route template, and its Core Web Vitals at the 75th percentile by route template.
 - **OBG-15** The Node runtime dashboard shows, per process, event loop utilization, heap use, database pool connections, limits and waiting callers, and query rate and latency.
 - **OBG-16** The Telemetry dashboard shows, per signal (logs, metrics and spans), how much the Collector received, dropped and exported.
 - **OBG-17** Every dashboard query runs without error against the group, and a series with no data shows as no data, never as zero.
@@ -56,10 +56,10 @@ Let a developer see what the API, Web and Worker running from this checkout are 
 
 **Release instance.** Constrained by [release observability](../../../kubernetes/platform/observability/REQUIREMENTS.md): telemetry of the Kind environment is kept outside its cluster.
 
-- **OBG-30** A second instance of the group, the release instance, runs from the same Compose file, configuration and dashboards under its own project name and volumes, and is the telemetry backend of the Kind environment (OBR-3). (inspection) (not built)
-- **OBG-31** The release instance admits the same producers and vocabularies as the development instance, with the deployment `release` in place of `development` (OBG-3). (demonstration) (not built)
-- **OBG-32** The release instance accepts OTLP only from the Kind cluster's Docker network and publishes only Grafana, on `127.0.0.1`; while the Kind cluster does not exist, it receives nothing. (demonstration) (not built)
-- **OBG-33** Deleting the Kind cluster leaves the release instance and its data unchanged. (demonstration) (not built)
+- **OBG-33** A second instance of the group, the release instance, runs from the same Compose file, configuration and dashboards under its own project name and volumes, and is the telemetry backend of the Kind environment (OBR-3). (inspection) (not built)
+- **OBG-34** The release instance admits the same producers and vocabularies as the development instance, with the deployment `release` in place of `development` (OBG-3). (demonstration) (not built)
+- **OBG-35** The release instance accepts OTLP only from the Kind cluster's Docker network and publishes only Grafana, on `127.0.0.1`; while the Kind cluster does not exist, it receives nothing. (demonstration) (not built)
+- **OBG-36** Deleting the Kind cluster leaves the release instance and its data unchanged. (demonstration) (not built)
 
 ## Invariants
 

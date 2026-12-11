@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@offscreen/design-system';
+import { useFailureReference } from '../src/telemetry/browser-reports';
 import './globals.css';
 
 /** Replaces the root layout when the layout itself fails, so it renders its own document. */
@@ -11,6 +12,7 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const reference = useFailureReference(error);
   return (
     <html lang="en">
       <head>
@@ -19,9 +21,7 @@ export default function GlobalError({
       <body>
         <main className="mx-auto w-full max-w-xl space-y-4 px-4 py-8 sm:px-6 sm:py-12">
           <h1 className="text-2xl font-semibold">Something went wrong</h1>
-          {error.digest ? (
-            <p className="text-muted-foreground">Reference: {error.digest}</p>
-          ) : null}
+          <p className="text-muted-foreground">Reference: {reference}</p>
           <Button
             type="button"
             onClick={() => {

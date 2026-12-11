@@ -613,7 +613,7 @@ test(
 test('OBG-30 the Web request metric, failure records and spans are admitted', async () => {
   const streams = await eventually(async () => {
     const found = await logs(
-      `{service_name="game-web"} | reference="${markers.web}"`,
+      `{service_name="game-web"} |= "request failed" | reference="${markers.web}"`,
     );
     return found.length > 0 ? found : undefined;
   });
@@ -672,13 +672,56 @@ test('OBG-31 the Overview dashboard shows the Web request rate, server errors an
   );
 });
 
-// (not built) The Web's browser report signals arrive with the browser reports (WEB-51 to WEB-54).
-test('OBG-30 Web Vitals and browser error records are admitted', {
-  todo: 'OBG-30 is not built for browser reports',
+test('OBG-30 Web Vitals and browser error records are admitted', async () => {
+  const streams = await eventually(async () => {
+    const found = await logs(
+      `{service_name="game-web"} |= "browser error" | reference="${markers.web}"`,
+    );
+    return found.length > 0 ? found : undefined;
+  });
+  assert.ok(streams, 'the browser error record never arrived');
+  assert.equal(streams[0].stream.route, '/stories/[storyId]');
+  assert.equal(streams[0].stream.errorClass, 'TypeError');
+  for (const metric of [
+    'offscreen_web_vitals_largest_contentful_paint_seconds_count',
+    'offscreen_web_vitals_interaction_to_next_paint_seconds_count',
+    'offscreen_web_vitals_cumulative_layout_shift_count',
+  ]) {
+    const series = await eventually(async () => {
+      const found = await prom(
+        `${metric}{service_name="game-web",http_route="/stories/[storyId]"}`,
+      );
+      return found.length > 0 ? found : undefined;
+    });
+    assert.ok(series, `${metric} was dropped`);
+  }
 });
-test(
-  'OBG-31 the Overview dashboard shows Web Vitals at p75 by route template',
-  {
-    todo: 'OBG-31 is not built for Web Vitals',
-  },
-);
+
+test('OBG-31 the Overview dashboard shows Web Vitals at p75 by route template', () => {
+  const overview = JSON.parse(
+    readFileSync(
+      join(
+        ROOT,
+        'infra/platform/observability/dashboards/shared/overview.json',
+      ),
+      'utf8',
+    ),
+  );
+  const exprs = overview.panels
+    .flatMap((panel) => panel.targets ?? [])
+    .map(({ expr }) => expr ?? '');
+  for (const metric of [
+    'offscreen_web_vitals_largest_contentful_paint_seconds_bucket',
+    'offscreen_web_vitals_interaction_to_next_paint_seconds_bucket',
+    'offscreen_web_vitals_cumulative_layout_shift_bucket',
+  ]) {
+    assert.ok(
+      exprs.some(
+        (expr) =>
+          expr.includes(metric) &&
+          /histogram_quantile\(0\.75, sum by \(le, http_route\)/.test(expr),
+      ),
+      `no p75 by route for ${metric}`,
+    );
+  }
+});
