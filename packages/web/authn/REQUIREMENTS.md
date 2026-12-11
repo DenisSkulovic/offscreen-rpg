@@ -37,7 +37,7 @@ Let a visitor sign in and out honestly, let a participant see their account and 
 - **AW-16** When a page is rendered for an owner tag other than its scope's, the page shows nothing private, the scope clears its cache, cancels its reads, aborts its running commands and reloads the document once.
 - **AW-17** When any read or command under the scope is refused with `401`, or `409` `web_owner_changed`, the scope removes every private view and its cached data, cancels its reads and aborts its running commands, never sends the refused command again, and shows a notice that asks the person to reload. It never reloads by itself, and concurrent refusals produce one notice.
 - **AW-18** The scope moves focus to its notice when it shows one.
-- **AW-26** When the scope ends while a command is running or its outcome is unconfirmed, its notice says that the command may or may not have taken effect, never that it failed ([unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior)).
+- **AW-26** When the scope ends while a command is running or its outcome is unconfirmed, its notice says that the command may or may not have taken effect, never that it failed ([unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior)). (not built: only a command still running is reported; an unconfirmed outcome a feature package has recorded is not)
 - **AW-19** Every command run under the scope receives an abort signal that is aborted when the scope ends.
 - **AW-20** No read and no command under the scope is retried unless the owning feature asks for it.
 - **AW-21** Any other failure is left to the owning feature: it does not end the scope or clear its cache.

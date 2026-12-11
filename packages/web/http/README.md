@@ -43,4 +43,4 @@ The server entry is `server-only`. It uses the same executor as the browser. The
 
 ## Development
 
-`pnpm --filter @offscreen/web-http test` runs the specification tests in `test/request.test.ts`, titled by the `WH` IDs they prove. WH-9 is a todo: the host's server instrumentation propagates trace context.
+`pnpm --filter @offscreen/web-http test` runs the specification tests in `test/request.test.ts`, titled by the `WH` IDs they prove. WH-9 is proven by Web's WEB-41 telemetry test: the host's `fetch` instrumentation carries trace context.

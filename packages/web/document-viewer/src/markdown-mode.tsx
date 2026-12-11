@@ -4,25 +4,38 @@ import {
   type ReactNode,
 } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
+import { slug } from 'github-slugger';
 import rehypeSlug from 'rehype-slug';
 import { Preformatted } from './preformatted';
 
 /** Heading identifiers derived from a document carry this prefix, so they never collide with the host page (GitHub's convention). */
 const ID_PREFIX = 'user-content-';
 
-export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
+/** The caller's own heading level; the document's headings start one below it, so at most 5. */
+export type HeadingLevel = 1 | 2 | 3 | 4 | 5;
 
 /** An absolute `https:` URL or an in-document fragment; anything else is not a link. */
 function safeHref(url: string | undefined): string | undefined {
   const trimmed = url?.trim() ?? '';
   if (trimmed.startsWith('#')) {
-    return trimmed.length > 1 ? `#${ID_PREFIX}${trimmed.slice(1)}` : undefined;
+    return trimmed.length > 1
+      ? `#${ID_PREFIX}${slug(decoded(trimmed.slice(1)))}`
+      : undefined;
   }
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === 'https:' ? parsed.href : undefined;
   } catch {
     return undefined;
+  }
+}
+
+/** A fragment as written, percent-decoding it when it is valid. */
+function decoded(fragment: string): string {
+  try {
+    return decodeURIComponent(fragment);
+  } catch {
+    return fragment;
   }
 }
 
@@ -108,6 +121,22 @@ function componentsFor(level: HeadingLevel): Components {
   };
 }
 
+/**
+ * Built once per level: react-markdown uses these as element types, so a new map on each render
+ * would remount every link and heading and lose a reader's focus.
+ */
+const COMPONENTS: Record<HeadingLevel, Components> = {
+  1: componentsFor(1),
+  2: componentsFor(2),
+  3: componentsFor(3),
+  4: componentsFor(4),
+  5: componentsFor(5),
+};
+
+const REHYPE_PLUGINS: NonNullable<
+  Parameters<typeof ReactMarkdown>[0]['rehypePlugins']
+> = [[rehypeSlug, { prefix: ID_PREFIX }]];
+
 /** Markdown without raw HTML, remote images or unsafe links. */
 export function MarkdownBody({
   body,
@@ -116,8 +145,8 @@ export function MarkdownBody({
   return (
     <ReactMarkdown
       skipHtml
-      rehypePlugins={[[rehypeSlug, { prefix: ID_PREFIX }]]}
-      components={componentsFor(headingLevel)}
+      rehypePlugins={REHYPE_PLUGINS}
+      components={COMPONENTS[headingLevel]}
     >
       {body}
     </ReactMarkdown>

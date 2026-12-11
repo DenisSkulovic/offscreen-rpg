@@ -35,7 +35,8 @@ function isPlainPath(path: string): boolean {
   const pathname = path.split(/[?#]/, 1)[0] ?? '';
   return (
     path.startsWith('/') &&
-    !/^\/[/\\]/.test(path) &&
+    !path.startsWith('//') &&
+    !path.includes('\\') &&
     !/\p{Cc}/u.test(path) &&
     !pathname.split('/').some((segment) => segment === '.' || segment === '..')
   );
