@@ -1,0 +1,44 @@
+# The database admits its consumers and the operator only (PG-7).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-consumers
+  labels: {{ include "postgres.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.consumers.appNamespace }}
+          podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [api, worker, migration]
+      ports:
+        - port: 5432
+    {{- if .Values.temporal }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.consumers.temporalNamespace }}
+      ports:
+        - port: 5432
+    {{- end }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.consumers.cnpgNamespace }}
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: postgres
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres-test
+      ports:
+        - port: 5432
+        - port: 8000

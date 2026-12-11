@@ -1,0 +1,27 @@
+# The local Kind cluster that runs the release definition (KND). Create and delete with
+#   infra/kind/registry.sh start
+#   kind create cluster --config infra/kind/cluster.yaml
+#   infra/kind/registry.sh connect
+#   kind delete cluster --name storyhand-local
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: storyhand-local
+networking:
+  # The API server and every published port bind to loopback (KND-5).
+  apiServerAddress: 127.0.0.1
+# Nodes resolve registries through /etc/containerd/certs.d, where `registry.sh connect`
+# names the local registry (KND-4).
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.cri.v1.images".registry]
+      config_path = "/etc/containerd/certs.d"
+nodes:
+  - role: control-plane
+    # Kubernetes 1.37.0, the node image of Kind v0.33.0 (KND-2).
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    extraPortMappings:
+      # The Gateway's HTTPS NodePort (KND-6): https://storyhand.localhost:8443
+      - containerPort: 30443
+        hostPort: 8443
+        listenAddress: 127.0.0.1
+        protocol: TCP

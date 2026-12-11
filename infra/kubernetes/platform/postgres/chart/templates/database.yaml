@@ -1,0 +1,16 @@
+# The application database, owned by the migration role (PG-5). initdb creates it; this keeps
+# its ownership declared and reconciled.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: {{ .Values.database }}
+  labels: {{ include "postgres.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  name: {{ .Values.database }}
+  owner: game_migrate
+  ensure: present
+  databaseReclaimPolicy: retain
+  cluster:
+    name: postgres

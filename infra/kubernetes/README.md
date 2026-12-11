@@ -9,14 +9,38 @@ The Kubernetes desired state of the release environment, for any conforming clus
 | Path | Holds |
 | --- | --- |
 | `REQUIREMENTS.md` | What the definition guarantees (`KUB`) |
-| `tests/definition.test.mjs` | Its specification tests; they render the definition offline with `helmfile` |
+| `helmfile.yaml.gotmpl` | The releases, their order and which run in an environment |
+| `environments/` | `defaults.yaml` and one values file per environment; only these differ between environments |
+| `base/chart/` | The namespaces, each enforcing Pod Security `restricted` and denying ingress by default |
+| `base/gateway-api-crds/` | The Gateway API standard-channel CRDs, for clusters that do not provide them |
+| `platform/<service>/` | One backing service: its requirements, the values of its upstream chart and any local chart |
+| `charts/storyhand/` | The application chart: Web, API, Worker and the migration Job |
+| `vendor/` | The upstream charts, pinned, so rendering works offline |
+| `tests/` | The specification tests of `KUB` and the offline renderer every unit's tests share |
+
+## Use
+
+An environment is a values file in `environments/`. Image digests are passed per release:
+
+```sh
+cd infra/kubernetes
+helmfile --environment <env> \
+  --state-values-set images.web=sha256:<digest>,images.api=sha256:<digest> diff
+helmfile --environment <env> --state-values-set ... apply
+helmfile --environment <env> --selector name=postgres test
+```
+
+`apply` applies only what changed; repeating it changes nothing. Before the first `apply`, apply `--selector name=base` (the namespaces) and create the environment's Secrets: database roles `postgres-game-migrate` and `postgres-game-runtime` (`username`, `password`, and `uri` in the application namespace), and `storyhand-authn` (`BETTER_AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`). The Kind environment does this with [`infra/kind/secrets.sh`](../kind/README.md).
 
 ## Known gaps
 
-- The definition is not built yet. Today's release source is under [`infra/workloads/`](../workloads/README.md), [`infra/platform/`](../platform/) and [`infra/clusters/`](../clusters/README.md); conformance moves it here and retires the custom installers ([INFRA-REQ-01](../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)). Every `KUB` specification test is an expected failure until then.
+- Temporal, Redis, RabbitMQ, object storage and the telemetry collector are not part of the definition yet (`TMP`, `RDS`, `MQ`, `OS`, `OBR` are expected failures), so the Worker runs only against external Temporal and object storage, and PostgreSQL backups have no destination in the Kind environment.
+- The superseded release source under [`infra/platform/`](../platform/), [`infra/clusters/`](../clusters/README.md), [`infra/environments/`](../environments/README.md) and [`infra/verification/`](../verification/README.md) is not retired yet ([INFRA-REQ-01](../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
 
 ## Development
 
 ```sh
-node --test infra/kubernetes/tests/*.test.mjs
+pnpm release:check
 ```
+
+Requires Helm and Helmfile; `diff` and `apply` also need the helm-diff plugin.

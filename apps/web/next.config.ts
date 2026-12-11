@@ -30,6 +30,9 @@ export default function nextConfig(phase: string): NextConfig {
     agentRules: false,
     allowedDevOrigins: ['127.0.0.1'],
     output: 'standalone',
+    // The production build checks the application only; the browser tests and their
+    // workstation helpers are checked by `typecheck` and are not in the image's context.
+    typescript: { tsconfigPath: 'tsconfig.build.json' },
     outputFileTracingRoot: repoRoot,
     poweredByHeader: false,
     transpilePackages: [

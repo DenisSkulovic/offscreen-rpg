@@ -1,0 +1,18 @@
+{{- if eq .Values.component "applications" }}
+{{- range $name := list "web" "api" "worker" }}
+{{- if gt (int (index $.Values.replicas $name)) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels: {{ include "storyhand.labels" (dict "name" $name "root" $) | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+{{- end }}
+{{- end }}
+{{- end }}

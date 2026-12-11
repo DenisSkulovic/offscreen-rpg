@@ -1,0 +1,41 @@
+# Traefik Proxy v3.7.19 (chart 42.4.1) as the Gateway API implementation (GW-1). The Gateway itself
+# is in ./chart. Only the Kubernetes Gateway provider is on; the dashboard and API are off (GW-5).
+image:
+  tag: v3.7.19
+  digest: sha256:a6c0194dda77bcb804824580f36fa7edc56e315b1acfe933366c8b52844a78a4
+deployment:
+  replicas: 1
+ingressClass:
+  enabled: false
+api:
+  dashboard: false
+  insecure: false
+ingressRoute:
+  dashboard:
+    enabled: false
+providers:
+  kubernetesCRD:
+    enabled: false
+  kubernetesIngress:
+    enabled: false
+  kubernetesIngressNGINX:
+    enabled: false
+  kubernetesGateway:
+    enabled: true
+    experimentalChannel: false
+gateway:
+  enabled: false
+gatewayClass:
+  enabled: true
+  name: traefik
+ports:
+  web:
+    port: 8000
+  websecure:
+    port: 8443
+    http:
+      tls:
+        enabled: false
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits: { memory: 256Mi }

@@ -33,7 +33,7 @@
     "knip": "knip",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "workload:check": "node --test infra/workloads/tests/*.test.mjs",
+    "release:check": "node --test infra/kubernetes/tests/*.test.mjs infra/kubernetes/*/*/tests/*.test.mjs infra/kind/tests/*.test.mjs",
     "stack:preflight": "node scripts/repo-tools/stack-preflight.mjs",
     "stack:status": "node scripts/repo-tools/stack.mjs status",
     "stack:down": "node scripts/repo-tools/stack.mjs down",

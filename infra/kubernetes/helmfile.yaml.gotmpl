@@ -1,0 +1,135 @@
+# The release definition (REQUIREMENTS.md, KUB). One environment per file under environments/;
+# charts and templates are identical across environments (KUB-2).
+#   helmfile --environment <env> diff | apply | template
+environments:
+  {{- range $file := readDirEntries "environments" }}
+  {{- if and (not $file.IsDir) (ne $file.Name "defaults.yaml") (hasSuffix ".yaml" $file.Name) }}
+  {{ trimSuffix ".yaml" $file.Name }}:
+    values:
+      - environments/defaults.yaml
+      - environments/{{ $file.Name }}
+  {{- end }}
+  {{- end }}
+---
+{{- $v := .Values }}
+{{- $s := $v.services }}
+{{- $inCluster := dict }}
+{{- range $name, $svc := $s }}{{ $_ := set $inCluster $name (eq $svc.mode "in-cluster") }}{{ end }}
+{{- /* KUB-5: an application refuses to render without the backing services it needs. */}}
+{{- if eq $s.postgres.mode "disabled" }}{{ fail "storyhand needs postgres: set services.postgres.mode to in-cluster or external" }}{{ end }}
+{{- if gt (int $v.replicas.worker) 0 }}
+{{- range $need := list "temporal" "objectStorage" }}
+{{- if eq (index $s $need).mode "disabled" }}{{ fail (printf "the worker needs %s: set services.%s.mode or replicas.worker=0" $need $need) }}{{ end }}
+{{- end }}
+{{- end }}
+
+helmDefaults:
+  kubeContext: {{ required "kubeContext is required" $v.kubeContext | quote }}
+  wait: true
+  waitForJobs: true
+  timeout: 600
+  createNamespace: false
+
+releases:
+  - name: base
+    namespace: kube-system
+    chart: ./base/chart
+    labels: {service: base}
+    values:
+      - namespaces: {{ toJson $v.namespaces }}
+        enabled: {{ toJson $inCluster }}
+        certManagerProvided: {{ $v.certManager.provided }}
+
+  - name: gateway-api-crds
+    namespace: kube-system
+    chart: ./base/gateway-api-crds
+    installed: {{ not $v.gatewayApi.provided }}
+    labels: {service: gateway}
+
+  - name: cert-manager
+    namespace: {{ $v.namespaces.certManager }}
+    chart: ./vendor/cert-manager-v1.21.3.tgz
+    installed: {{ not $v.certManager.provided }}
+    labels: {service: gateway}
+    needs: [kube-system/base]
+    values: [platform/gateway/cert-manager.values.yaml]
+
+  - name: traefik
+    namespace: {{ $v.namespaces.edge }}
+    chart: ./vendor/traefik-42.4.1.tgz
+    labels: {service: gateway}
+    needs: [kube-system/base, kube-system/gateway-api-crds]
+    values:
+      - platform/gateway/traefik.values.yaml
+      - service: {spec: {type: {{ $v.gateway.service.type }}}}
+        ports:
+          websecure:
+            {{- if $v.gateway.service.nodePort }}
+            nodePort: {{ $v.gateway.service.nodePort }}
+            {{- end }}
+
+  - name: gateway
+    namespace: {{ $v.namespaces.edge }}
+    chart: ./platform/gateway/chart
+    labels: {service: gateway}
+    needs: [{{ $v.namespaces.edge }}/traefik, {{ $v.namespaces.certManager }}/cert-manager]
+    values:
+      - name: {{ $v.gateway.name }}
+        hostname: {{ required "hostname is required" $v.hostname }}
+        issuer: {{ toJson $v.tls }}
+        routeNamespace: {{ $v.namespaces.apps }}
+        certManagerNamespace: {{ $v.namespaces.certManager }}
+
+  - name: cloudnative-pg
+    namespace: {{ $v.namespaces.cnpg }}
+    chart: ./vendor/cloudnative-pg-0.30.0.tgz
+    installed: {{ $inCluster.postgres }}
+    labels: {service: postgres}
+    needs: [kube-system/base]
+    values: [platform/postgres/operator.values.yaml]
+
+  - name: barman-cloud
+    namespace: {{ $v.namespaces.cnpg }}
+    chart: ./vendor/plugin-barman-cloud-0.9.0.tgz
+    installed: {{ and $inCluster.postgres $v.postgres.backup.enabled }}
+    labels: {service: postgres}
+    needs: [{{ $v.namespaces.cnpg }}/cloudnative-pg, {{ $v.namespaces.certManager }}/cert-manager]
+    values: [platform/postgres/barman-cloud.values.yaml]
+
+  - name: postgres
+    namespace: {{ $v.namespaces.postgres }}
+    chart: ./platform/postgres/chart
+    installed: {{ $inCluster.postgres }}
+    labels: {service: postgres}
+    needs: [{{ $v.namespaces.cnpg }}/cloudnative-pg]
+    values:
+      - {{ toYaml $v.postgres | nindent 8 }}
+      - storageClass: {{ $v.storageClass | quote }}
+        temporal: {{ $inCluster.temporal }}
+        consumers:
+          appNamespace: {{ $v.namespaces.apps }}
+          cnpgNamespace: {{ $v.namespaces.cnpg }}
+          temporalNamespace: temporal
+
+  - name: storyhand-migration
+    namespace: {{ $v.namespaces.apps }}
+    chart: ./charts/storyhand
+    labels: {service: storyhand}
+    needs:
+      {{- if $inCluster.postgres }}
+      - {{ $v.namespaces.postgres }}/postgres
+      {{- else }}
+      - kube-system/base
+      {{- end }}
+    values:
+      - charts/storyhand/environment.values.yaml.gotmpl
+      - component: migration
+
+  - name: storyhand
+    namespace: {{ $v.namespaces.apps }}
+    chart: ./charts/storyhand
+    labels: {service: storyhand}
+    needs: [{{ $v.namespaces.apps }}/storyhand-migration, {{ $v.namespaces.edge }}/gateway]
+    values:
+      - charts/storyhand/environment.values.yaml.gotmpl
+      - component: applications

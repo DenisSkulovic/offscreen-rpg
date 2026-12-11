@@ -1,0 +1,14 @@
+# The local Kind environment (infra/kind). The only file that names the Kind cluster (KND-7).
+environment:
+  name: kind
+kubeContext: kind-storyhand-local
+hostname: storyhand.localhost
+gateway:
+  service:
+    type: NodePort
+    nodePort: 30443
+tls:
+  issuer: storyhand-ca
+  localCa: true
+images:
+  registry: localhost:5001

@@ -1,0 +1,67 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres
+  labels: {{ include "postgres.labels" . | nindent 4 }}
+  annotations:
+    # Removing the release never deletes the database (PG-12, KUB-20).
+    helm.sh/resource-policy: keep
+spec:
+  instances: {{ .Values.instances }}
+  imageName: {{ required "image is required" .Values.image }}
+  enableSuperuserAccess: false
+  storage:
+    size: {{ .Values.storageSize }}
+    {{- with .Values.storageClass }}
+    storageClass: {{ . }}
+    {{- end }}
+  resources: {{ toYaml .Values.resources | nindent 4 }}
+  postgresql:
+    parameters:
+      max_connections: {{ .Values.maxConnections | quote }}
+      # The recovery-point objective (PG-13): a WAL segment is archived at least every 5 minutes.
+      archive_timeout: 5min
+    # Unencrypted connections are refused (PG-15); the operator's own rules come first.
+    pg_hba:
+      - hostnossl all all 0.0.0.0/0 reject
+      - hostnossl all all ::/0 reject
+  bootstrap:
+    initdb:
+      database: {{ .Values.database }}
+      owner: game_migrate
+      secret:
+        name: postgres-game-migrate
+      localeCType: C
+      localeCollate: C
+      # The runtime role may read and write the migrator's tables, never change the schema.
+      postInitApplicationSQL:
+        # Runs at bootstrap, before the operator reconciles the managed roles, which then give
+        # this role its login and password.
+        - CREATE ROLE game_runtime NOLOGIN
+        - GRANT CONNECT ON DATABASE {{ .Values.database }} TO game_runtime
+        - REVOKE CREATE ON SCHEMA public FROM PUBLIC
+        - ALTER SCHEMA public OWNER TO game_migrate
+        - GRANT USAGE ON SCHEMA public TO game_runtime
+        - ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO game_runtime
+        - ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO game_runtime
+  managed:
+    roles:
+      {{- range concat (list "game_migrate" "game_runtime") (ternary (list "temporal") (list) .Values.temporal) }}
+      - name: {{ . }}
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        replication: false
+        bypassrls: false
+        passwordSecret:
+          name: postgres-{{ . | replace "_" "-" }}
+      {{- end }}
+  {{- if .Values.backup.enabled }}
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: postgres-backups
+  {{- end }}

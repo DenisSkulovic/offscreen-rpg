@@ -1,0 +1,20 @@
+{{- if .Values.temporal }}
+{{- range $name := list "temporal" "temporal_visibility" }}
+---
+# Temporal's history and visibility stores, owned by its role only (PG-5).
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: {{ $name | replace "_" "-" }}
+  labels: {{ include "postgres.labels" $ | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  name: {{ $name }}
+  owner: temporal
+  ensure: present
+  databaseReclaimPolicy: retain
+  cluster:
+    name: postgres
+{{- end }}
+{{- end }}

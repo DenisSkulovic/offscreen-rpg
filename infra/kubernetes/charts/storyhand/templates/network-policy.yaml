@@ -1,0 +1,26 @@
+{{- if eq .Values.component "applications" }}
+# Web and the API admit only the Gateway; the Worker admits nothing (WL-13).
+{{- range $name, $port := dict "web" 3000 "api" 3001 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-from-gateway
+  labels: {{ include "storyhand.labels" (dict "name" $name "root" $) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $.Values.gateway.namespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: {{ $port }}
+{{- end }}
+{{- end }}

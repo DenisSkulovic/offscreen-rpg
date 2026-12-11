@@ -1,0 +1,18 @@
+{{- /* Maps the environment (environments/*.yaml) onto this chart's values. */}}
+environment: {{ .Values.environment.name }}
+hostname: {{ .Values.hostname }}
+gateway:
+  name: {{ .Values.gateway.name }}
+  namespace: {{ .Values.namespaces.edge }}
+images: {{ toJson .Values.images }}
+replicas: {{ toJson .Values.replicas }}
+database:
+  name: {{ .Values.postgres.database }}
+temporal:
+  {{- if eq .Values.services.temporal.mode "external" }}
+  address: {{ .Values.services.temporal.external.address }}
+  {{- else }}
+  address: temporal-frontend.temporal.svc:7233
+  {{- end }}
+telemetry:
+  endpoint: {{ .Values.telemetry.endpoint | quote }}

@@ -1,0 +1,67 @@
+{{- if and (eq .Values.component "applications") (gt (int .Values.replicas.worker) 0) }}
+{{- $labels := include "storyhand.labels" (dict "name" "worker" "root" .) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  labels: {{ $labels | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas.worker }}
+  strategy: {{ include "storyhand.rollout" . | nindent 4 }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: worker
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels: {{ $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Drain 360 s, cancellation 30 s and 30 s of cleanup fit inside it (WL-17).
+      terminationGracePeriodSeconds: 420
+      securityContext: {{ include "storyhand.podSecurity" (dict "uid" 1000) | nindent 8 }}
+      containers:
+        - name: worker
+          image: {{ include "storyhand.image" (dict "name" "worker" "root" .) }}
+          ports:
+            - {name: health, containerPort: 8081}
+          # Model routes, payload keys and provider credentials (KUB-28).
+          envFrom:
+            - secretRef: {name: {{ .Values.secrets.worker }}}
+          env:
+            - {name: NODE_ENV, value: production}
+            - {name: WORKER_ROLE, value: story-play}
+            - {name: OFFSCREEN_DEPLOYMENT, value: staging}
+            - {name: HEALTH_HOST, value: 0.0.0.0}
+            - {name: HEALTH_PORT, value: "8081"}
+            - {name: WORKER_SHUTDOWN_GRACE_MS, value: "360000"}
+            - {name: WORKER_SHUTDOWN_CANCEL_MS, value: "30000"}
+            - name: TEMPORAL_ADDRESS
+              value: {{ required "temporal.address is required" .Values.temporal.address | quote }}
+            - {name: TEMPORAL_NAMESPACE, value: {{ .Values.temporal.namespace | quote }}}
+            - {name: TEMPORAL_TASK_QUEUE, value: {{ .Values.temporal.taskQueue | quote }}}
+            - {name: WORKER_DEPLOYMENT_NAME, value: storyhand-worker}
+            - {name: WORKER_BUILD_ID, value: {{ .Values.images.worker | quote }}}
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: {{ .Values.database.runtimeSecret }}, key: uri}}
+            {{- range $env, $key := dict "OBJECT_STORAGE_BUCKET" "bucket" "OBJECT_STORAGE_REGION" "region" "OBJECT_STORAGE_ENDPOINT" "endpoint" "OBJECT_STORAGE_FORCE_PATH_STYLE" "forcePathStyle" "AWS_ACCESS_KEY_ID" "accessKeyId" "AWS_SECRET_ACCESS_KEY" "secretAccessKey" }}
+            - name: {{ $env }}
+              valueFrom: {secretKeyRef: {name: {{ $.Values.secrets.objectStorage }}, key: {{ $key }}}}
+            {{- end }}
+            {{- include "storyhand.telemetry" . | nindent 12 }}
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {memory: 1024Mi}
+          securityContext: {{ include "storyhand.containerSecurity" . | nindent 12 }}
+          startupProbe:
+            httpGet: {path: /startupz, port: health}
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet: {path: /livez, port: health}
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /readyz, port: health}
+            periodSeconds: 10
+{{- end }}

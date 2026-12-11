@@ -1,0 +1,37 @@
+# helm test: the runtime role connects and runs a query (PG-11).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: postgres-test
+  labels:
+    {{- include "postgres.labels" . | nindent 4 }}
+    app.kubernetes.io/name: postgres-test
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 26
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+    - name: query
+      image: {{ .Values.image }}
+      command: [psql, --no-psqlrc, --command, 'SELECT 1']
+      env:
+        - name: PGHOST
+          value: postgres-rw
+        - name: PGDATABASE
+          value: {{ .Values.database }}
+        - name: PGUSER
+          valueFrom: {secretKeyRef: {name: postgres-game-runtime, key: username}}
+        - name: PGPASSWORD
+          valueFrom: {secretKeyRef: {name: postgres-game-runtime, key: password}}
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {memory: 64Mi}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}

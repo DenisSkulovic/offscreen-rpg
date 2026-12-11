@@ -1,6 +1,0 @@
-apiVersion: v2
-name: offscreen-app
-description: Offscreen RPG Web and API workloads with an explicit, separate migration Job
-type: application
-version: 0.1.0
-appVersion: '0.1.0'

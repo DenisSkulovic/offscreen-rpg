@@ -1,0 +1,8 @@
+name: storyhand
+hostname: ''
+# issuer.issuer: the ClusterIssuer name; issuer.localCa: create a local CA issuer of that name.
+issuer:
+  issuer: ''
+  localCa: false
+# The namespace whose routes may attach (GW-4).
+routeNamespace: ''

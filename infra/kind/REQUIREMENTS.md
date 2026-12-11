@@ -10,7 +10,7 @@ Give one workstation a disposable Kubernetes cluster that meets every [cluster r
 
 **The cluster.**
 
-- **KND-1** One Kind configuration file defines the cluster; creating and deleting it are Kind's own `create cluster` and `delete cluster` commands with that file, preceded only by starting the local registry (KND-4). (demonstration)
+- **KND-1** One Kind configuration file defines the cluster; creating it is Kind's own `create cluster` with that file and deleting it is `delete cluster` with the name the file gives; creation is preceded only by starting the local registry and followed only by pointing the nodes at it (KND-4), as Kind documents for a local registry. (demonstration)
 - **KND-2** The node image is pinned by version and digest, and its Kubernetes version is within the range the release definition supports (KUB-6).
 - **KND-3** The cluster has a default StorageClass with dynamic provisioning and a network plugin that enforces NetworkPolicy (KUB-7, KUB-11). (demonstration)
 

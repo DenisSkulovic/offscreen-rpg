@@ -1,0 +1,71 @@
+# Defaults every environment starts from (KUB-2). An environment file overrides what differs.
+environment:
+  name: ''
+kubeContext: ''
+hostname: ''
+# Empty: the cluster's default StorageClass (KUB-7).
+storageClass: ''
+gatewayApi:
+  provided: false
+certManager:
+  provided: false
+gateway:
+  name: storyhand
+  service:
+    type: ClusterIP
+    nodePort: null
+tls:
+  # The ClusterIssuer that signs the Gateway certificate (GW-3). localCa: true creates a local CA
+  # issuer of that name; otherwise the cluster or environment provides it (an ACME issuer when hosted).
+  issuer: storyhand-ca
+  localCa: false
+namespaces:
+  apps: storyhand
+  postgres: postgres
+  edge: edge
+  certManager: cert-manager
+  cnpg: cnpg-system
+# Image digests are per release: pass them at apply time, e.g.
+#   --state-values-set images.api=sha256:<digest>
+images:
+  registry: ''
+  web: ''
+  api: ''
+  worker: ''
+replicas:
+  web: 1
+  api: 1
+  worker: 0
+# Each backing service: in-cluster, external or disabled (KUB-3, KUB-4).
+services:
+  postgres:
+    mode: in-cluster
+  redis:
+    mode: disabled
+  rabbitmq:
+    mode: disabled
+  objectStorage:
+    mode: disabled
+  temporal:
+    mode: disabled
+# Empty: the applications run with telemetry export off (WL-12).
+telemetry:
+  endpoint: ''
+postgres:
+  instances: 1
+  majorVersion: 18
+  image: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie@sha256:12865265f2a0f5bb63c3acd644bc8dc6c3bdf688e7c8a6cf77978d69bfbfca28
+  storageSize: 1Gi
+  database: storyhand
+  maxConnections: 100
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 768Mi }
+  backup:
+    enabled: false
+    schedule: '0 0 3 * * *'
+    retention: 30d
+    # S3 destination for base backups and WAL (PG-8): bucket URL, endpoint and the credential Secret.
+    destinationPath: ''
+    endpointURL: ''
+    secretName: postgres-backup-s3

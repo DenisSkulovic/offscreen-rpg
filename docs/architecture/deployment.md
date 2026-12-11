@@ -2,7 +2,7 @@
 
 **Type:** deployment view. **Concern:** what runs where? Commands are in the [local development guide](../guides/fresh-clone-bootstrap.md) and the [release runbooks](../runbooks/README.md); the infrastructure source is mapped in [infrastructure](../../infra/README.md).
 
-There are two environments. Development runs the applications on the host beside Docker Compose, meeting the local-environment obligations of the [engineering environment](../system/engineering-environment.md). Release runs the built images on Kubernetes. The chart and installers target any conforming cluster, hosted or local; today the release environment is a one-node Kind cluster on a workstation.
+There are two environments. Development runs the applications on the host beside Docker Compose, meeting the local-environment obligations of the [engineering environment](../system/engineering-environment.md). Release runs the built images on Kubernetes. The [release definition](../../infra/kubernetes/README.md) targets any conforming cluster, hosted or local; locally it runs on a one-node Kind cluster.
 
 ## Development
 
@@ -49,29 +49,34 @@ The browser reaches the API through the Web dev server, which forwards the `/api
 
 ```mermaid
 ---
-title: Release cluster (kind-offscreen-test)
+title: Release environment (any conforming Kubernetes cluster; locally Kind)
 ---
 flowchart LR
-    subgraph Kind[One-node Kind cluster]
-        Gateway[Traefik<br/>Gateway API]
-        Web[Web Deployment]
-        API[API Deployment]
-        Migrate[Migration Job]
-        PG[(CloudNativePG<br/>PostgreSQL)]
+    subgraph Cluster[Kubernetes cluster]
+        subgraph Edge[edge]
+            Gateway[Traefik<br/>Gateway API]
+        end
+        subgraph Apps[storyhand]
+            Web[Web Deployment]
+            API[API Deployment]
+            Worker[Worker Deployment]
+            Migrate[Migration Job]
+        end
+        subgraph Data[postgres]
+            PG[(CloudNativePG<br/>PostgreSQL)]
+        end
     end
     Gateway --> Web & API
-    API --> PG
-    Migrate --> PG
+    API & Worker & Migrate --> PG
 ```
 
 | Building block | Runs as | Infrastructure source |
 | --- | --- | --- |
-| Web, API | Deployments from immutable images, routed by one HTTPRoute | [`infra/images/`](../../infra/images), [`infra/workloads/chart/`](../../infra/workloads/chart) |
-| Database migrations | A Job run explicitly before the API, with its own database role | [`infra/workloads/chart/`](../../infra/workloads/chart) |
-| PostgreSQL | A single-instance CloudNativePG cluster with separate migration and runtime roles | [`infra/platform/postgres/`](../../infra/platform/postgres) |
-| Edge | Traefik implementing the Gateway API, cluster-internal | [`infra/platform/gateway/`](../../infra/platform/gateway) |
-| Cluster | One disposable Kind node | [`infra/clusters/`](../../infra/clusters/README.md) |
+| Release definition | One Helmfile: upstream charts and the application chart, one values file per environment | [`infra/kubernetes/`](../../infra/kubernetes/README.md) |
+| Web, API, Worker | Deployments from images referenced by digest, routed by one HTTPRoute; the Worker only where Temporal and object storage are attached | [`infra/images/`](../../infra/images), [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
+| Database migrations | A Job of the API image, its own release, applied before the applications, with its own database role | [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
+| PostgreSQL | A CloudNativePG cluster with separate migration and runtime roles, and backups to object storage where the environment names a destination | [`infra/kubernetes/platform/postgres/`](../../infra/kubernetes/platform/postgres/README.md) |
+| Edge | Traefik implementing the Gateway API, HTTPS with a cert-manager certificate | [`infra/kubernetes/platform/gateway/`](../../infra/kubernetes/platform/gateway/README.md) |
+| Local cluster | One Kind node and a local image registry on the workstation | [`infra/kind/`](../../infra/kind/README.md) |
 
-The release environment runs Web, API, migrations and PostgreSQL only. It has no Worker, Temporal, object storage, Redis or telemetry yet, so story writing cannot run in it ([risks and debt](risks-and-debt.md)).
-
-The infrastructure toolkit in `infra/platform/` (mapped in [infrastructure](../../infra/README.md)) also holds installers for Temporal (the upstream Helm chart on CloudNativePG), Redis, RabbitMQ, object storage and an observability stack. They target a separate local cluster today and are not part of the release composition above; bringing them into one release composition is listed in [risks and debt](risks-and-debt.md). No application uses RabbitMQ yet; it is kept in the toolkit for a later consumer.
+Temporal, Redis, RabbitMQ, object storage and the telemetry collector have requirements in the release definition but are not part of it yet, so story writing cannot run in the Kind environment ([risks and debt](risks-and-debt.md)). Telemetry leaves the cluster for a backend in a separate failure domain; locally that is the release instance of the development observability group.

@@ -78,7 +78,7 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
   {
     id: 'workloads',
     requiresHelm: true,
-    globDir: 'infra/workloads/tests',
+    globDir: 'infra/kubernetes/charts/storyhand/tests',
   },
   {
     id: 'release',

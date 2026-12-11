@@ -1,0 +1,38 @@
+{{- if .Values.backup.enabled }}
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: postgres-backups
+  labels: {{ include "postgres.labels" . | nindent 4 }}
+spec:
+  # Only the plugin deletes backups, and only those older than the retention (PG-9).
+  retentionPolicy: {{ required "backup.retention is required" .Values.backup.retention | quote }}
+  configuration:
+    destinationPath: {{ required "backup.destinationPath is required" .Values.backup.destinationPath | quote }}
+    {{- with .Values.backup.endpointURL }}
+    endpointURL: {{ . | quote }}
+    {{- end }}
+    s3Credentials:
+      accessKeyId:
+        name: {{ .Values.backup.secretName }}
+        key: accessKeyId
+      secretAccessKey:
+        name: {{ .Values.backup.secretName }}
+        key: secretAccessKey
+    wal:
+      compression: gzip
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: postgres-daily
+  labels: {{ include "postgres.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  backupOwnerReference: self
+  cluster:
+    name: postgres
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+{{- end }}

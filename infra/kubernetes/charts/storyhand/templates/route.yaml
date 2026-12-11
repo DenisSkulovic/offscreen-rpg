@@ -1,0 +1,30 @@
+{{- if eq .Values.component "applications" }}
+# One route: /api to the API, everything else to Web, no rewriting (WL-6). Probe paths are not
+# routed (WL-14), and browsers cannot set the trace context a request joins (WL-15).
+{{- $untraced := dict "type" "RequestHeaderModifier" "requestHeaderModifier" (dict "remove" (list "traceparent" "tracestate" "baggage")) }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: storyhand
+  labels: {{ include "storyhand.labels" (dict "name" "route" "root" .) | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ .Values.gateway.name }}
+      namespace: {{ .Values.gateway.namespace }}
+      sectionName: https
+  hostnames: [{{ .Values.hostname | quote }}]
+  rules:
+    # No backend: the Gateway answers these itself and never forwards them.
+    - matches:
+        - path: {type: PathPrefix, value: /healthz}
+    - matches:
+        - path: {type: PathPrefix, value: /api}
+      filters: [{{ toJson $untraced }}]
+      backendRefs:
+        - {name: game-api, port: 3001}
+    - matches:
+        - path: {type: PathPrefix, value: /}
+      filters: [{{ toJson $untraced }}]
+      backendRefs:
+        - {name: web, port: 3000}
+{{- end }}

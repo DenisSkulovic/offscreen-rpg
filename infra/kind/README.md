@@ -9,11 +9,25 @@ A local Kubernetes cluster on the workstation that meets the cluster requirement
 | Path | Holds |
 | --- | --- |
 | `REQUIREMENTS.md` | What the cluster guarantees (`KND`) |
+| `cluster.yaml` | The cluster: name, pinned node image, loopback binding, the Gateway port and the registry mirror |
+| `registry.sh` | Starts the local registry and points the nodes at it |
+| `secrets.sh` | Creates the Secrets the Kind environment of the release definition expects |
 | `tests/cluster.test.mjs` | Its specification tests; they inspect the configuration offline |
+
+## Use
+
+```sh
+infra/kind/registry.sh start
+kind create cluster --config infra/kind/cluster.yaml
+infra/kind/registry.sh connect
+```
+
+Images are pushed to `localhost:5001/storyhand-<name>` and deployed by digest. The release definition's Kind environment then deploys into the cluster; the application is at `https://storyhand.localhost:8443`, with a certificate from the cluster's local CA. `kind delete cluster --name storyhand-local` deletes the cluster and everything in it; the registry and its images stay.
 
 ## Known gaps
 
-- The cluster is not built yet. Today's Kind definitions are in [`infra/clusters/`](../clusters/README.md); conformance replaces them with one configuration and a local registry ([INFRA-REQ-01](../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)). Every `KND` specification test is an expected failure until then.
+- KND-4 remains an expected failure until the old Kind image loader under `infra/images/distribution/` and its callers are retired ([INFRA-REQ-01](../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
+- No telemetry export (KND-9) until the collector and the release instance of the observability group exist.
 
 ## Development
 

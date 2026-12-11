@@ -11,19 +11,20 @@ Run the Storyhand applications in the release environment from their immutable i
 **Workloads.**
 
 - **WL-1** Web and API each run as a Deployment whose replica count is a value.
-- **WL-2** The Worker runs as a Deployment whose replica count is a value, so story writing runs in the release environment. (not built)
+- **WL-2** The Worker runs as a Deployment whose replica count is a value, so story writing runs in the release environment.
 - **WL-3** Rolling updates never take a ready replica away before its replacement is ready, so the old and new versions serve together during a rollout ([rollout](../../../../docs/system/compatibility-and-delivery.md#rollout)).
 - **WL-4** Liveness and readiness are separate probes; liveness checks only the process ([health](../../../../docs/system/observability-and-operability.md#health)).
 - **WL-5** No application Pod mounts a Kubernetes service account token; the applications never call the Kubernetes API.
-- **WL-16** Each application Pod is taken out of routing before its process receives `SIGTERM`: a pre-stop delay longer than endpoint propagation runs inside the termination grace period, and the grace period minus the delay still holds the application's own drain deadline ([Web shutdown](../../../../apps/web/REQUIREMENTS.md)). Policy: a 5 s delay inside a 30 s grace period. (not built)
-- **WL-17** The Worker's termination grace period exceeds its drain deadline, its cancellation time and its cleanup together, and the chart sets the first two in the Worker's environment, so the kubelet never kills the Worker before it exits ([Worker WRK-21, WRK-58](../../../../apps/worker/REQUIREMENTS.md)). Policy: a 420 s grace period with `WORKER_SHUTDOWN_GRACE_MS` 360000 and `WORKER_SHUTDOWN_CANCEL_MS` 30000, leaving 30 s for cleanup. (not built)
-- **WL-18** The Worker's startup, liveness and readiness probes call its `/startupz`, `/livez` and `/readyz`, and the chart sets `HEALTH_HOST` so that its health listens on the Pod's address, where the kubelet reaches it ([Worker WRK-27 to WRK-29](../../../../apps/worker/REQUIREMENTS.md)). (not built)
+- **WL-16** Each application Pod is taken out of routing before its process receives `SIGTERM`: a pre-stop delay longer than endpoint propagation runs inside the termination grace period, and the grace period minus the delay still holds the application's own drain deadline ([Web shutdown](../../../../apps/web/REQUIREMENTS.md)). Policy: a 5 s delay inside a 30 s grace period.
+- **WL-17** The Worker's termination grace period exceeds its drain deadline, its cancellation time and its cleanup together, and the chart sets the first two in the Worker's environment, so the kubelet never kills the Worker before it exits ([Worker WRK-21, WRK-58](../../../../apps/worker/REQUIREMENTS.md)). Policy: a 420 s grace period with `WORKER_SHUTDOWN_GRACE_MS` 360000 and `WORKER_SHUTDOWN_CANCEL_MS` 30000, leaving 30 s for cleanup.
+- **WL-18** The Worker's startup, liveness and readiness probes call its `/startupz`, `/livez` and `/readyz`, and the chart sets `HEALTH_HOST` so that its health listens on the Pod's address, where the kubelet reaches it ([Worker WRK-27 to WRK-29](../../../../apps/worker/REQUIREMENTS.md)).
 
 **Routing.**
 
-- **WL-6** One HTTPRoute, attached to the Gateway named in values on the host named in values, sends paths under `/api` to the API and every other path to Web, without rewriting the path.
-- **WL-14** The route sends no `/healthz` path to either application; only the kubelet reaches the probes. (not built)
-- **WL-15** The route removes `traceparent`, `tracestate` and `baggage` from every request it forwards, so a browser cannot set the trace an application request joins ([Web WEB-41](../../../../apps/web/REQUIREMENTS.md), [API request telemetry](../../../../apps/api/REQUIREMENTS.md#required-behavior)). (not built)
+- **WL-6** One HTTPRoute, attached to the Gateway named in values on the host named in values, sends paths under `/api` to the API and every other path to Web, without rewriting the path. The API's Service is `game-api` on port 3001, the one in-cluster origin Web accepts as its `API_INTERNAL_URL` ([Web](../../../../apps/web/README.md)), and Web receives that origin.
+- **WL-14** The route sends no `/healthz` path to either application; only the kubelet reaches the probes.
+- **WL-15** The route removes `traceparent`, `tracestate` and `baggage` from every request it forwards, so a browser cannot set the trace an application request joins ([Web WEB-41](../../../../apps/web/REQUIREMENTS.md), [API request telemetry](../../../../apps/api/REQUIREMENTS.md#required-behavior)).
+- **WL-19** The API trusts exactly one proxy hop, the Gateway, so the client address it uses is the one the Gateway adds (`API_TRUSTED_PROXY_HOPS` 1, [API-30](../../../../apps/api/REQUIREMENTS.md)).
 
 **Migration step.** Constrained by [schema changes](../../../../docs/system/compatibility-and-delivery.md#schema-changes).
 

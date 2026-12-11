@@ -1,68 +1,54 @@
 # Roll back a version
 
-**Type:** runbook. **Environment:** [release](../../architecture/deployment.md#release). **Trigger:** the running Web and API version must be replaced by the previous one.
+**Type:** runbook. **Environment:** [release](../../architecture/deployment.md#release). **Trigger:** the deployed Web and API version must be replaced by the previous one.
 
 ## Trigger
 
-Use this runbook when the version that [deploy](deploy.md) rolled out fails its verification or misbehaves, and the previous Helm revision of `offscreen-app` is compatible with the current schema.
+Use this runbook when the version that [deploy](deploy.md) rolled out fails its verification or misbehaves, and the previous version is compatible with the current schema.
 
 Do not use it in these cases:
 
 - The previous version cannot run on the migrated schema. Repair forward with a new build through [deploy](deploy.md).
-- The database must be restored. No procedure exists for that; escalate.
+- The database must be restored. Escalate.
 
 ## Authority
 
-Rolling back is a live operation on the release environment. It needs the owner's explicit authorization for this target, under [resource authority](../../../.agents/rules/decision-rights.md#resource-authority-and-live-operations).
+Rolling back is a live operation on the environment. It needs the owner's authorization for this target, under [resource authority](../../../.agents/rules/decision-rights.md#resource-authority-and-live-operations).
 
 ## Impact
 
-The Web and API Pods in `lab-edge` are replaced by the previous revision's images and values. Requests may fail while the Pods are replaced. The schema and data are not changed; a rollback never rewinds the database ([invariants](../../system/compatibility-and-delivery.md#invariants)). Duration: not measured.
+The Web and API Pods are replaced by the previous version's images. The schema and data do not change: the previous API image's migration Job finds no pending migration ([invariants](../../system/compatibility-and-delivery.md#invariants)). Duration: not measured.
 
 ## Preconditions
 
-1. The release has a previous revision.
+1. The previous digests are known: `helm --kube-context kind-storyhand-local -n storyhand history storyhand`, then `helm ... get values storyhand --revision <revision>` for the last revision that ran correctly. Set `API` and `WEB` to its `images.api` and `images.web`.
+2. Both images are still in the registry: `docker pull localhost:5001/storyhand-api@$API` succeeds, and likewise for Web.
+3. The migrations applied since that version are expand-only, as their review record confirms ([rollout](../../system/compatibility-and-delivery.md#rollout)).
 
-   ```sh
-   helm --kube-context kind-offscreen-test -n lab-edge history offscreen-app
-   ```
-
-   Expected: at least two revisions. `<revision>` is the number of the last revision that ran correctly.
-
-2. The previous images are still on the node. `<previous-build-id>` is the build identity of `<revision>`, read from the first command.
-
-   ```sh
-   helm --kube-context kind-offscreen-test -n lab-edge get values offscreen-app --revision <revision>
-   docker exec offscreen-test-control-plane crictl images | grep "<previous-build-id>"
-   ```
-
-   Expected: both `offscreen-web` and `offscreen-api` with that identity.
-
-3. The previous version is compatible with the current schema. The migrations applied since `<revision>` must be expand-only, which you can confirm in their review record. Old and new versions must run against the same schema ([rollout](../../system/compatibility-and-delivery.md#rollout)).
-
-**Stop conditions.** Stop and escalate when there is no previous revision, when the images are missing, or when compatibility is unproven.
+**Stop conditions.** Stop and escalate when the previous digests are unknown, an image is missing, or compatibility is unproven.
 
 ## Steps
 
-1. **Roll back the release.**
+1. **Preview, then apply the previous version.**
 
    ```sh
-   helm --kube-context kind-offscreen-test -n lab-edge rollback offscreen-app <revision> --wait --timeout 5m
-   kubectl --context kind-offscreen-test -n lab-edge rollout status deploy/game-web deploy/game-api
+   cd infra/kubernetes
+   helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB diff
+   helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB apply
    ```
 
-   Expected: Helm reports the rollback succeeded, and both rollouts complete. Running the step again creates another revision with the same content.
+   Expected: `diff` changes only the image references and the migration Job; `apply` reports every release deployed. Repeating the step changes nothing.
 
 ## Verification
 
-Run the verification of [deploy](deploy.md#verification). The expected image IDs are those of `<previous-build-id>`.
+Run the verification of [deploy](deploy.md#verification), expecting the digests of step 1.
 
 ## Back out
 
-Deploy the version that was rolled back again through [deploy](deploy.md), from step 5, with its build identity and values. No migration runs, because the schema already contains its migrations.
+Deploy the rolled-back version again through [deploy](deploy.md) from step 2, with its digests.
 
 ## Escalation
 
-Escalate to the owner when the rollback fails, when a Pod runs an unexpected image, or when the previous version shows schema errors. Record the revisions, the image IDs and the observed state in the issue record that authorized the rollback.
+Escalate to the owner when the rollback fails, a Pod runs an unexpected digest, or the previous version shows schema errors. Record the digests and the observed state in the issue record that authorized the rollback.
 
 **Exercised:** Not exercised

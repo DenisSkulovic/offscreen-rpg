@@ -4,11 +4,10 @@ A runbook is a procedure for operating one named environment, triggered by one e
 
 ## Release
 
-Kubernetes on any conforming cluster, today one Kind node: [deployment view](../architecture/deployment.md#release). Source: [`infra/clusters/`](../../infra/clusters/README.md), [`infra/platform/`](../../infra/README.md), [`infra/workloads/`](../../infra/workloads/README.md).
+Kubernetes on any conforming cluster, locally one Kind node: [deployment view](../architecture/deployment.md#release). Source: the [release definition](../../infra/kubernetes/README.md) and the [Kind cluster](../../infra/kind/README.md).
 
 | Trigger | Runbook |
 | --- | --- |
 | The cluster does not exist | [Create the cluster](release/create-cluster.md) |
 | A reviewed version is due to run | [Deploy a version](release/deploy.md) |
-| A version being deployed has schema migrations | [Migrate the schema](release/migrate.md) |
 | The running version must be replaced by the previous one | [Roll back a version](release/roll-back.md) |
