@@ -14,7 +14,7 @@ import {
   prepareOf,
 } from '../fixtures/publish.js';
 import { quoteCommand } from '../../src/commands/quotes.js';
-import { addMember } from '../fixtures/rows.js';
+import { addMember, headRow } from '../fixtures/rows.js';
 import {
   closeAttemptOperation,
   createHarness,
@@ -34,7 +34,7 @@ before(async () => {
   h = await createHarness('live');
 });
 after(async () => {
-  await h?.close();
+  await h.close();
 });
 
 // Live mode runs one operation at a time (USG-50), so each test closes what it left open.
@@ -59,7 +59,8 @@ test('two enabled payers each admit an ordinary live launch on the same route', 
       openingPolicy: 'continue',
     });
     assert.equal(launch.status, 'admitted', JSON.stringify(launch));
-    await closeAttemptOperation(h, launch.attemptId!);
+    assert.ok(launch.attemptId);
+    await closeAttemptOperation(h, launch.attemptId);
   }
 });
 
@@ -88,13 +89,14 @@ test('a live story admits its launch, opening advance and continuation as live o
   const ref = {
     player: who,
     storyId: launch.storyId,
-    admissionId: (
+    admissionId: headRow(
       await h.rows<{ admissionId: string }>(
         `select admission_id as "admissionId" from story_play_command
           where actor_user_id = $1 and command_key = $2`,
         [who.actor.userId, q.launchId],
-      )
-    )[0]!.admissionId,
+      ),
+      'launch admission',
+    ).admissionId,
     attemptId: launch.attemptId,
     launchId: q.launchId,
   };
@@ -107,9 +109,8 @@ test('a live story admits its launch, opening advance and continuation as live o
       initializationAdmissionId: ref.admissionId,
     }),
   );
-  assert.equal(opening.status, 'committed');
   if (opening.status !== 'committed') {
-    throw new Error('expected commit');
+    assert.fail('expected committed opening advance');
   }
   assert.equal(opening.value.status, 'admitted');
   assert.ok(opening.value.attemptId);
@@ -325,11 +326,14 @@ test('a cleared live failure retries explicitly; held, unresolved, foreign, stal
   const retried = await sent.send();
   assert.ok(retried.status === 'admitted', JSON.stringify(retried));
   const after = await h.counts();
+  const commandBefore = before.story_play_command;
+  const commandAfter = after.story_play_command;
+  const operationBefore = before.usage_operation;
+  const operationAfter = after.usage_operation;
+  assert.ok(commandBefore !== undefined && commandAfter !== undefined);
+  assert.ok(operationBefore !== undefined && operationAfter !== undefined);
   assert.deepEqual(
-    [
-      after.story_play_command! - before.story_play_command!,
-      after.usage_operation! - before.usage_operation!,
-    ],
+    [commandAfter - commandBefore, operationAfter - operationBefore],
     [1, 1],
   );
   assert.deepEqual(await writesNothing(() => sent.send()), {

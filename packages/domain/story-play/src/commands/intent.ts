@@ -83,7 +83,7 @@ export const sha256Hex = (text: string): string =>
  * exceeds the codec cap (the caller turns it into `invalid-input`).
  */
 export async function prepareIntent(input: {
-  readonly envelope: { readonly [key: string]: JsonValue | undefined };
+  readonly envelope: Readonly<Record<string, JsonValue | undefined>>;
   readonly texts: Readonly<Record<string, string>>;
 }): Promise<PreparedIntent> {
   const digests: Record<string, string> = {};

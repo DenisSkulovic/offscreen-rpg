@@ -121,7 +121,7 @@ export type LiveWriterRouteConfiguration = z.infer<
   typeof liveWriterRouteSchema
 >;
 
-type WriterPurposePolicyCommon = {
+interface WriterPurposePolicyCommon {
   readonly writerPolicyVersion: string;
   readonly toolBindingVersion: string;
   readonly maxSteps: number;
@@ -129,7 +129,7 @@ type WriterPurposePolicyCommon = {
   readonly capMicrousd: string;
   /** Usage stores and compares this digest; it holds no price. */
   readonly priceDigest: string;
-};
+}
 
 export type ScriptedWriterPurposePolicy = Omit<
   ScriptedWriterRouteConfiguration,

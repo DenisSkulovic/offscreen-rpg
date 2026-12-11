@@ -3,7 +3,7 @@ import { AuthorityDenied } from '@offscreen/stories';
 import type { Db } from '@offscreen/db';
 import { lockContentScopeShared } from '../../content/locks.js';
 import { ContentErasedError } from '../../content/errors.js';
-import { readContentTexts } from '../../content/read.js';
+import { contentTextOf, readContentTexts } from '../../content/read.js';
 import type { STEP_STATUSES } from '../../db/tables/index.js';
 
 export interface RecoverStepInput {
@@ -93,15 +93,12 @@ export async function recoverStep(
     if (step.result_digest === null) {
       return terminal;
     }
-    // No stored body goes back to the writer once an erasure is pending.
     if (attempt.rows[0].erasure_pending) {
       return { kind: 'content-erased', try: tryNumber };
     }
     try {
-      const texts = await readContentTexts(tx, input.storyId, [
-        step.result_digest,
-      ]);
-      return { ...terminal, result: texts.get(step.result_digest)! };
+      const texts = await readContentTexts(tx, input.storyId, [step.result_digest]);
+      return { ...terminal, result: contentTextOf(texts, step.result_digest) };
     } catch (error) {
       if (!(error instanceof ContentErasedError)) {
         throw error;

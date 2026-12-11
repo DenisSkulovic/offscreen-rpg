@@ -21,10 +21,8 @@ import {
   pendingStartsQuery,
   unclosedAttemptsQuery,
 } from '../../src/execution/recovery/queries.js';
-import {
-  reconcile,
-  type ReconcileDeps,
-} from '../../src/execution/recovery/reconcile.js';
+import { reconcile } from '../../src/execution/recovery/reconcile.js';
+import { headRow } from '../fixtures/rows.js';
 import {
   ensureReconcileSchedule,
   isCurrentSchedule,
@@ -36,10 +34,10 @@ const text = (query: SQL) => new PgDialect().sqlToQuery(query).sql;
 function fakeDb(answer: (sql: string) => Rows = () => []) {
   const statements: string[] = [];
   const db = {
-    execute: async (query: SQL) => {
+    execute:  (query: SQL) => {
       const statement = text(query);
       statements.push(statement);
-      return { rows: answer(statement) };
+      return Promise.resolve({ rows: answer(statement) })
     },
     transaction: <T>(run: (tx: Db) => Promise<T>) => run(db),
   } as unknown as Db;
@@ -63,7 +61,7 @@ function fakeClient(
     options: { namespace: 'ns' },
     withDeadline: <T>(_: number, run: () => Promise<T>) => run(),
     workflow: {
-      start: async (type: string, options: Record<string, unknown>) => {
+      start:  (type: string, options: Record<string, unknown>) => {
         starts.push({ type, options });
         if (failures.start) {
           throw failures.start;
@@ -71,30 +69,33 @@ function fakeClient(
         if (executions[options.workflowId as string]) {
           throw new WorkflowExecutionAlreadyStartedError('started', 'w', type);
         }
+        return Promise.resolve();
       },
       getHandle: (workflowId: string) => ({
-        describe: async () => {
+        describe:  () => {
           const found = executions[workflowId];
           if (!found) {
             throw new WorkflowNotFoundError('absent', workflowId, undefined);
           }
-          return {
+          return Promise.resolve({
             type: found.type ?? 'attemptWorkflow',
             workflowId,
             status: { name: found.status },
-          };
+          })
         },
-        cancel: async () => {
+        cancel:  () => {
           cancelled.push(workflowId);
+          return Promise.resolve();
         },
       }),
     },
     workflowService: {
-      deleteWorkflowExecution: async (request: unknown) => {
+      deleteWorkflowExecution:  (request: unknown) => {
         if (failures.delete) {
           throw failures.delete;
         }
         deleted.push(request);
+        return Promise.resolve();
       },
     },
   } as unknown as Client;
@@ -266,9 +267,9 @@ test('erasure never clears the marker of a running attempt', async () => {
     const { client, cancelled, deleted } = fakeClient(executions);
     const { db, written } = fakeDb();
     const step = await advanceErasure(client, db, marked('running', unbound), {
-      closeUnboundAttempt: async (_, input) => {
+      closeUnboundAttempt:  (_, input) => {
         closes.push(input);
-        return result as never;
+        return Promise.resolve(result as never)
       },
     });
     assert.equal(cancelled.length + deleted.length + written().length, 0);
@@ -306,8 +307,14 @@ test('erasure deletes a closed execution, then clears that marker', async () => 
     assert.deepEqual(deleted, [
       { namespace: 'ns', workflowExecution: { workflowId: WORKFLOW } },
     ]);
-    assert.match(written()[0]!, /erasure_pending_at = \$2::timestamptz/);
-    assert.match(written()[0]!, /status <> 'running'/);
+    assert.match(
+      headRow(written(), 'expected erasure update'),
+      /erasure_pending_at = \$2::timestamptz/,
+    );
+    assert.match(
+      headRow(written(), 'expected erasure update'),
+      /status <> 'running'/,
+    );
   }
 });
 
@@ -348,8 +355,11 @@ test('erasure treats a missing execution as done and keeps the marker on failure
   assert.deepEqual(result, { deleted: 0, pending: 1 });
   // The marking only, under the exclusive scope lock and ordered row locks.
   assert.equal(failed.written().length, 1);
-  assert.match(failed.statements[0]!, /pg_advisory_xact_lock\(/);
-  assert.match(failed.statements[1]!, /order by a\.id for no key update of a/);
+  assert.match(headRow(failed.statements, 'scope lock'), /pg_advisory_xact_lock\(/);
+  assert.match(
+    headRow(failed.statements.slice(1), 'row lock'),
+    /order by a\.id for no key update of a/,
+  );
 });
 
 test('a pass ends a marked unbound attempt whose Workflow is over', async () => {
@@ -366,10 +376,10 @@ test('a pass ends a marked unbound attempt whose Workflow is over', async () => 
     ),
     authority: {},
     hints: { storyChanged: (storyId) => void hinted.push(storyId) },
-    closeUnboundAttempt: async () => ({
+    closeUnboundAttempt:  () => Promise.resolve(({
       status: 'committed',
       value: { kind: 'failed_known', failureCode: 'content-erased' },
-    }),
+    })),
   });
   assert.deepEqual(
     [report.attemptsClosed, report.executionsDeleted, report.failed],
@@ -416,21 +426,21 @@ test('a pass starts, admits, resolves and deletes, and one failure stops nothing
       status: 'committed',
       value: await body({}, {}),
     })) as never,
-    admitOpening: async () => ({
+    admitOpening:  () => Promise.resolve(({
       status: 'admitted',
       storyId: 'opened',
       admissionId: 'm',
       attemptId: openedAdmissionId,
-    }),
-    closeAttempt: async (_, input) => {
+    })),
+    closeAttempt:  (_, input) => {
       closes.push(input);
       if (input.attemptId === 'broken') {
         throw new Error('broken row');
       }
-      return {
+      return Promise.resolve({
         status: 'committed',
         value: { kind: 'failed_known', failureCode: 'held_resolved' },
-      };
+      })
     },
   });
   assert.deepEqual(report, {
@@ -472,20 +482,20 @@ test('only an ended Run is closed out; a seal is published unless blocked', asyn
     const report = await reconcile({
       ...startDeps(db, fakeClient(executions as never).client),
       authority: {},
-      closeAttempt: async () => {
+      closeAttempt:  () => {
         calls.push('close');
-        return { status: 'committed', value: { kind: 'sealed' } };
+        return Promise.resolve({ status: 'committed', value: { kind: 'sealed' } })
       },
-      publishAttempt: async () => {
+      publishAttempt:  () => {
         calls.push('publish');
-        return options.blocked
+        return Promise.resolve(options.blocked
           ? { kind: 'blocked', reasons: [] }
           : {
               kind: 'published',
               publicationId: 'p',
               sequence: 1,
               replayed: false,
-            };
+            })
       },
     });
     return [calls.join(), report.sealsPublished, report.failed];
@@ -554,8 +564,9 @@ test('a pass that does not finish within its 10-minute run timeout ends, so the 
   let created: { action?: { workflowRunTimeout?: unknown } } | undefined;
   const client = {
     schedule: {
-      create: async (options: typeof created) => {
+      create:  (options: typeof created) => {
         created = options;
+        return Promise.resolve();
       },
     },
   } as unknown as Client;
@@ -568,15 +579,17 @@ test('ensureReconcileSchedule creates, keeps or updates', async () => {
     const updates: unknown[] = [];
     const client = {
       schedule: {
-        create: async () => {
+        create:  () => {
           if (existing) {
             throw new ScheduleAlreadyRunning('exists', 'id');
           }
+          return Promise.resolve();
         },
         getHandle: () => ({
-          describe: async () => existing,
-          update: async (change: (previous: unknown) => unknown) => {
+          describe:  () => Promise.resolve(existing),
+          update:  (change: (previous: unknown) => unknown) => {
             updates.push(change({ ...existing, state: { paused: true } }));
+            return Promise.resolve();
           },
         }),
       },
@@ -590,10 +603,10 @@ test('ensureReconcileSchedule creates, keeps or updates', async () => {
   assert.equal((await run(described(60_000, 'SKIP'))).outcome, 'unchanged');
   const changed = await run(described(30_000, 'SKIP'));
   assert.equal(changed.outcome, 'updated');
-  const [update] = changed.updates as {
+  const scheduleUpdate = headRow(changed.updates, 'expected schedule update') as {
     spec: unknown;
     state: unknown;
-  }[];
-  assert.deepEqual(update!.spec, { intervals: [{ every: 60_000 }] });
-  assert.deepEqual(update!.state, { paused: true });
+  };
+  assert.deepEqual(scheduleUpdate.spec, { intervals: [{ every: 60_000 }] });
+  assert.deepEqual(scheduleUpdate.state, { paused: true });
 });

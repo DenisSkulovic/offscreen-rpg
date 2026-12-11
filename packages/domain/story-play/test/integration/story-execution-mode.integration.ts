@@ -32,7 +32,7 @@ before(async () => {
   scriptedHarness = await createHarness();
 });
 after(async () => {
-  await scriptedHarness?.close();
+  await scriptedHarness.close();
 });
 
 function customSelection(

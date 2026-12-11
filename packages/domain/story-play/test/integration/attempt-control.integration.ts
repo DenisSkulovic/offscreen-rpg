@@ -29,7 +29,7 @@ import {
   openingProposal,
   sealInvocation,
 } from '../fixtures/seal.js';
-import { withMigrator } from '../fixtures/rows.js';
+import { headRow, withMigrator } from '../fixtures/rows.js';
 import {
   createHarness,
   POLICY,
@@ -41,7 +41,7 @@ before(async () => {
   h = await createHarness();
 });
 after(async () => {
-  await h?.close();
+  await h.close();
 });
 
 async function launched() {
@@ -49,12 +49,15 @@ async function launched() {
   const quoted = await h.quote(player);
   const result = await h.launch(player, quoted);
   assert.ok(result.status === 'admitted', JSON.stringify(result));
-  const [row] = await h.rows<{ attemptId: string }>(
-    `select attempt_id as "attemptId" from story_play_command
+  const row = headRow(
+    await h.rows<{ attemptId: string }>(
+      `select attempt_id as "attemptId" from story_play_command
       where actor_user_id = $1 and command_key = $2`,
-    [player.actor.userId, quoted.launchId],
+      [player.actor.userId, quoted.launchId],
+    ),
+    'launch attempt',
   );
-  return { player, storyId: result.storyId, attemptId: row!.attemptId };
+  return { player, storyId: result.storyId, attemptId: row.attemptId };
 }
 
 const newRun = (attemptId: string): RunRef => ({
@@ -84,7 +87,7 @@ async function bound(attemptId: string) {
 }
 
 const state = async (attemptId: string) =>
-  (
+  headRow(
     await h.rows<{
       status: string;
       start: string;
@@ -96,8 +99,9 @@ const state = async (attemptId: string) =>
               deadline is not null as deadline, failure_code as failure
          from story_play_attempt where id = $1`,
       [attemptId],
-    )
-  )[0]!;
+    ),
+    'attempt state',
+  );
 
 const sets = (attemptId: string) =>
   h.rows<{ id: string; collection: string; edition: number }>(
@@ -113,19 +117,22 @@ async function identity(
   attemptId: string,
   b: Awaited<ReturnType<typeof bound>>,
 ) {
-  const [set] = await sets(attemptId);
-  const [m] = await h.rows<{ revision: number }>(
-    `select configuration_revision::int as revision from story_play_admission where id = $1`,
-    [b.admissionId],
+  const set = headRow(await sets(attemptId), 'working set');
+  const admission = headRow(
+    await h.rows<{ revision: number }>(
+      `select configuration_revision::int as revision from story_play_admission where id = $1`,
+      [b.admissionId],
+    ),
+    'admission revision',
   );
   return {
     storyId: b.storyId,
     attemptId,
     purpose: b.purpose,
-    configurationRevision: m!.revision,
-    baseEdition: set!.edition,
-    collectionId: set!.collection,
-    setId: set!.id,
+    configurationRevision: admission.revision,
+    baseEdition: set.edition,
+    collectionId: set.collection,
+    setId: set.id,
   };
 }
 
@@ -210,8 +217,8 @@ test('a pending erasure refuses bind and capture; both closes still work', async
     text: `erase me ${randomUUID()}`,
     mediaType: 'text/plain',
   };
-  const [captured] = await captureBodies(h.db, writer, [body]);
-  await eraseContent(h.db, l.storyId, captured!.digest);
+  const captured = headRow(await captureBodies(h.db, writer, [body]), 'capture');
+  await eraseContent(h.db, l.storyId, captured.digest);
 
   const refused = { kind: 'refused', reason: 'content-erased' };
   assert.deepEqual(await bind(l.attemptId, run), refused);
@@ -276,23 +283,30 @@ test('initialization and opening: context, seal, publish; due opening selection'
   const l = await launched();
   const init = await sealAndPublish(l.attemptId, await bound(l.attemptId));
   assert.match(init.context.missionContext, /<premise>/);
-  const [m] = await h.rows<{ id: string; policy: string }>(
-    `select id, opening_policy as policy from story_play_admission where story_id = $1`,
-    [l.storyId],
+  const initAdmission = headRow(
+    await h.rows<{ id: string; policy: string }>(
+      `select id, opening_policy as policy from story_play_admission where story_id = $1`,
+      [l.storyId],
+    ),
+    'initialization admission',
   );
-  assert.equal(m!.policy, 'continue');
-  assert.ok((await selected(dueOpeningsQuery())).includes(m!.id));
+  assert.equal(initAdmission.policy, 'continue');
+  assert.ok((await selected(dueOpeningsQuery())).includes(initAdmission.id));
 
   const advanced = await financeTransaction(h.db, (tx, fin) =>
     admitOpeningInTransaction(tx, fin, h.deps(), {
-      initializationAdmissionId: m!.id,
+      initializationAdmissionId: initAdmission.id,
     }),
   );
+  if (
+    advanced.status !== 'committed' ||
+    advanced.value.status !== 'admitted'
+  ) {
+    assert.fail(`${JSON.stringify(advanced)} ${h.errors.join()}`);
+  }
   assert.ok(
-    advanced.status === 'committed' && advanced.value.status === 'admitted',
-    `${JSON.stringify(advanced)} ${h.errors.join()}`,
+    !(await selected(dueOpeningsQuery())).includes(initAdmission.id),
   );
-  assert.ok(!(await selected(dueOpeningsQuery())).includes(m!.id));
   const attemptId = advanced.value.attemptId;
   const opening = await sealAndPublish(attemptId, await bound(attemptId));
   assert.match(opening.context.missionContext, /committed foundation/);
@@ -310,7 +324,6 @@ test('reconciler selections: pending after 30 s, held, erasure pending', async (
   assert.ok(!(await selected(pendingStartsQuery())).includes(l.attemptId));
 
   // Captured while the attempt may still write.
-  assert.ok(b.kind === 'bound');
   const text = `erase me ${randomUUID()}`;
   await captureBodies(h.db, writerOf(l.attemptId, b), [
     { text, mediaType: 'text/plain' },

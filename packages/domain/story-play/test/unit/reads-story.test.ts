@@ -49,8 +49,10 @@ const state = (over: Partial<StoryState> = {}): StoryState => ({
 });
 
 test('the status DTO keys match the status reads', () => {
-  assert.ok(launchAligned && operationAligned);
-  [launchTyped, operationTyped];
+  assert.equal(launchAligned, true);
+  assert.equal(operationAligned, true);
+  assert.equal(typeof launchTyped, 'function');
+  assert.equal(typeof operationTyped, 'function');
 });
 
 test('the phase comes only from admission, attempt, publication and block', () => {
@@ -148,7 +150,7 @@ function fakeDb(world: World): Db {
       select(selection),
   };
   return {
-    transaction: async (run: (handle: unknown) => unknown) => run(tx),
+    transaction: (run: (handle: unknown) => unknown) => Promise.resolve(run(tx)),
   } as unknown as Db;
 }
 
@@ -273,9 +275,9 @@ test('an own pending operation is shown; a launch receipt is not one', async () 
 });
 
 test('the stream revision changes with the attempt state', async () => {
-  const revisionOf = async (over: Partial<StoryState>) => {
+  const revisionOf =  (over: Partial<StoryState>) => {
     const db = fakeDb({ states: [state(over)] });
-    return db.transaction((tx) => readPlayerPhase(tx, id(1)));
+    return Promise.resolve(db.transaction((tx) => readPlayerPhase(tx, id(1))))
   };
   assert.notEqual(
     (await revisionOf({})).revision,

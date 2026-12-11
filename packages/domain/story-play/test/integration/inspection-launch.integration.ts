@@ -37,7 +37,7 @@ before(async () => {
   }
 });
 after(async () => {
-  await h?.close();
+  await h.close();
 });
 
 const inspectorOnly = (player: Player) =>
@@ -68,7 +68,7 @@ test('an inspect launch outside development-poc is refused and writes no rows', 
     assert.deepEqual(
       await h.launch(player, quoted, inspectionLaunchDeps(cfg)),
       { status: 'refused', code: 'inspection_not_permitted' },
-      `${deployment}`,
+      deployment ?? 'undefined',
     );
   }
   assert.deepEqual(await everything(), before);

@@ -91,7 +91,7 @@ export const invocationOf = (
   observe: (o) => {
     if (o.kind === 'known-applied') {
       observe({ kind: 'known-applied', receiptRef: effectKey });
-    } else if (o.kind === 'known-no-effect') {
+    } else {
       observe({ kind: 'known-no-effect' });
     }
   },
@@ -245,7 +245,7 @@ export function bindWorkingTools(host: WorkingToolHost): LocalToolBinding[] {
         if ((input.path === undefined) === (input.removed === undefined)) {
           return refuseUnapplied(invocation, 'invalid-selection');
         }
-        const shown = (input.path ?? input.removed) as string;
+        const shown = input.path ?? input.removed;
         const mount = splitMountPath(shown);
         if (mount === undefined) {
           return refuseUnapplied(invocation, 'unknown-mount');

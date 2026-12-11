@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { AuthorityDenied } from '@offscreen/stories';
@@ -8,7 +9,7 @@ import {
   readOperation,
   releaseAttempt,
 } from '@offscreen/usage/composition';
-import type { Db, Tx } from '@offscreen/db';
+import type { Db } from '@offscreen/db';
 import { lockContentScopeShared } from '../../content/locks.js';
 import type { FenceIdentity } from '../attempts/fence.js';
 import type { RunRef } from '../attempts/bind.js';
@@ -175,12 +176,10 @@ export async function authorizeStep(
       if (step.status !== 'reserved') {
         return { kind: 'not_reserved' };
       }
-      // A `reserved` row always has a Usage attempt (story_play_step_unreserved_check).
-      const usageAttemptId = step.usage_attempt_id!;
-
+      assert.ok(step.usage_attempt_id !== null);
       const release = async (reason: string): Promise<Decided> => {
         const released = await usage.releaseAttempt(tx, fin, {
-          attemptId: usageAttemptId,
+          attemptId: step.usage_attempt_id,
           execution: input.executorRef,
         });
         if (released.status !== 'released') {
@@ -201,7 +200,7 @@ export async function authorizeStep(
         return release(refusal);
       }
       const decision = await usage.authorizeAttempt(tx, fin, {
-        attemptId: usageAttemptId,
+        attemptId: step.usage_attempt_id,
         execution: input.executorRef,
       });
       if (decision.status !== 'authorized') {
@@ -215,7 +214,7 @@ export async function authorizeStep(
       if (moved.rows.length !== 1) {
         throw new StepLeftReserved();
       }
-      return { kind: 'committed', usageAttemptId };
+      return { kind: 'committed', usageAttemptId: step.usage_attempt_id };
     });
   } catch (error) {
     if (error instanceof StepLeftReserved) {
@@ -237,7 +236,7 @@ export async function authorizeStep(
   if (decided.kind !== 'committed') {
     return decided;
   }
-  if (input.signal.aborted) {
+  if (((): boolean => input.signal.aborted)()) {
     return { kind: 'no_permit', reason: 'aborted' };
   }
   if (Date.now() >= Date.parse(input.binding.deadline)) {

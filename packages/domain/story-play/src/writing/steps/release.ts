@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { sql } from 'drizzle-orm';
 import { AuthorityDenied } from '@offscreen/stories';
 import {
@@ -69,8 +70,10 @@ export function releaseUnsentStep(
     }
 
     // A `reserved` row always has a Usage attempt (story_play_step_unreserved_check).
+    assert.ok(step.usage_attempt_id !== null);
+    const usageAttemptId = step.usage_attempt_id;
     const release = await releaseAttempt(tx, fin, {
-      attemptId: step.usage_attempt_id!,
+      attemptId: usageAttemptId,
       execution: input.executorRef,
     });
     if (release.status !== 'released') {

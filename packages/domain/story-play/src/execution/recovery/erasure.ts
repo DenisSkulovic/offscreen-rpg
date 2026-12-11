@@ -13,7 +13,8 @@ import { attemptWorkflowId } from '../start.js';
  * is cancelled, never terminated.
  */
 
-const GRPC_NOT_FOUND = 5;
+const grpcStatusCode = (error: unknown): string | undefined =>
+  isGrpcServiceError(error) ? String(error.code) : undefined;
 
 export interface ErasurePending {
   readonly id: string;
@@ -90,7 +91,7 @@ async function deleteExecution(
       workflowExecution: { workflowId },
     });
   } catch (error) {
-    if (!isGrpcServiceError(error) || error.code !== GRPC_NOT_FOUND) {
+    if (grpcStatusCode(error) !== '5') {
       throw error;
     }
   }

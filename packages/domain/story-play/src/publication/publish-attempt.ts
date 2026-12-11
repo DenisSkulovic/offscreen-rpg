@@ -115,7 +115,7 @@ export async function publishAttempt(
         : {
             kind: 'published',
             publicationId: row.id,
-            sequence: Number(row.sequence),
+            sequence: row.sequence,
             replayed: true,
           };
     });

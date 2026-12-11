@@ -14,11 +14,14 @@ function inert(name: string): never {
       status: 'ready',
       // Mastra offers write tools only over a writable mount, as the candidate is.
       readOnly: false,
-    } as Record<PropertyKey, unknown>,
+    },
     {
       get(target, prop) {
-        if (prop in target || prop === 'then') {
-          return target[prop];
+        if (prop === 'then') {
+          return undefined;
+        }
+        if (typeof prop === 'string' && prop in target) {
+          return target[prop as keyof typeof target];
         }
         return () => {
           throw new Error(`inert admission dependency used: ${name}`);
@@ -38,7 +41,7 @@ export function writerToolDefinition(
   purpose: WriterPurpose,
   withSkills: boolean,
 ): Promise<ExecutionDefinition> {
-  const key = `${purpose}|${withSkills}`;
+  const key = `${purpose}|${String(withSkills)}`;
   let definition = admissionDefinitions.get(key);
   if (definition === undefined) {
     const fail = (): never => {
@@ -49,8 +52,8 @@ export function writerToolDefinition(
       db: inert('db'),
       storyId: 'admission',
       setId: 'admission',
-      fence: fail as never,
-      readFence: fail as never,
+      fence: fail,
+      readFence: fail,
       context: {
         profileBody: '',
         missionContext: '',

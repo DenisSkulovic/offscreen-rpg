@@ -27,14 +27,7 @@ import {
   type StepBody,
 } from './capture.js';
 import { lockStepAttempt, type StoredStep } from './reserve.js';
-
-/**
- * Result bytes first (DUR §7.1 step 4): the body is stored as `optional` content before
- * settlement and has no financial meaning on its own. The request was already authorized,
- * so this needs the caller's executor only, not a `running` attempt or play authority. An
- * erased digest writes nothing and must not stop settlement. Null: an erasure is pending
- * for the attempt, nothing was stored and the result must not be used.
- */
+/** Result bytes first (DUR §7.1 step 4): optional content before settlement; null when erasure is pending. */
 export async function storeResult(
   db: Db,
   identity: Pick<FenceIdentity, 'storyId' | 'attemptId' | 'executorRef'>,
@@ -47,8 +40,11 @@ export async function storeResult(
     if (attempt.erasurePending) {
       return null;
     }
-    const [stored] = await insertBodies(tx, identity.storyId, prepared);
-    return stored!;
+    const [body] = await insertBodies(tx, identity.storyId, prepared);
+    if (body === undefined) {
+      throw new Error('result body missing after insert');
+    }
+    return body;
   });
 }
 
@@ -298,7 +294,7 @@ export async function recordEffectId(
       input,
       'uncertain',
       evidence,
-      async (_tx, step) => step,
+      (_tx, step) => Promise.resolve(step),
     ),
   );
 }

@@ -38,7 +38,7 @@ function headSequence(head: Head, kind: 'foundation' | 'passage'): number {
     head.sequence <= 0
   ) {
     throw new Error(
-      `expected a ${kind} head, found ${head.kind} at ${head.sequence}`,
+      `expected a ${kind} head, found ${head.kind} at ${String(head.sequence)}`,
     );
   }
   return head.sequence;
@@ -56,7 +56,7 @@ export function continuationAfter(
   chosenOptionOrdinal: number,
 ): GeneratedAdmission {
   if (!Number.isSafeInteger(chosenOptionOrdinal) || chosenOptionOrdinal < 0) {
-    throw new Error(`invalid option ordinal: ${chosenOptionOrdinal}`);
+    throw new Error(`invalid option ordinal: ${String(chosenOptionOrdinal)}`);
   }
   return {
     purpose: 'continuation',

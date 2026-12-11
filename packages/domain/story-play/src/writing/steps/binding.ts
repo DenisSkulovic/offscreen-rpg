@@ -150,7 +150,7 @@ export const physicalDispatchKey = (
   attemptId: string,
   stepId: string,
   tryNumber: number,
-): string => `story-play/${attemptId}/${stepId}/${tryNumber}`;
+): string => `story-play/${attemptId}/${stepId}/${String(tryNumber)}`;
 
 export interface AttemptBindingInput {
   /** The attempt's Usage operation; its expiry is the attempt deadline. */

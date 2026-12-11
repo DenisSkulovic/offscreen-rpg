@@ -29,7 +29,7 @@ export function submitProposalOperation(ctx: SealContext): SealOperation {
       observe: (o) => {
         if (o.kind === 'known-applied') {
           observe({ kind: 'known-applied', receiptRef: effectKey });
-        } else if (o.kind === 'known-no-effect') {
+        } else {
           observe({ kind: 'known-no-effect' });
         }
       },

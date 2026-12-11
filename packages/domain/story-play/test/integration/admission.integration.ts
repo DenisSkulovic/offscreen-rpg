@@ -24,7 +24,9 @@ import {
   addMember,
   bob,
   bounded,
+  headRow,
   insertAttempt,
+  queryRows,
   recordExecutor,
   seedNextAdmission,
   seedStory,
@@ -57,16 +59,55 @@ before(async () => {
   await admin.connect();
 });
 after(async () => {
-  await admin?.end().catch(() => undefined);
-  await h?.close();
+  await admin.end().catch(() => undefined);
+  await h.close();
 });
 
-const rows = async (text: string, params: unknown[] = []) =>
-  (await admin.query(text, params)).rows;
+interface CountRow {
+  c: number;
+}
+
+interface InitializationAdmissionRow {
+  purpose: string;
+  base_sequence: number;
+  publication_sequence: number;
+  publication_kind: string;
+  publication_provenance: string;
+  opening_policy: string;
+}
+
+interface AttemptRow {
+  ordinal: number;
+  status: string;
+  executor_ref: string | null;
+}
+
+interface PreparedAdmissionRow {
+  id: string;
+  publication_provenance: string;
+}
+
+interface RetryAttemptRow {
+  ordinal: number;
+  status: string;
+}
+
+interface StoryMemberRow {
+  id: string;
+}
+
+const rows = <T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+) => queryRows<T>(admin, text, params);
 const count = async (table: string, where = 'true', params: unknown[] = []) =>
-  (
-    await rows(`select count(*)::int as c from ${table} where ${where}`, params)
-  )[0].c as number;
+  headRow(
+    await rows<CountRow>(
+      `select count(*)::int as c from ${table} where ${where}`,
+      params,
+    ),
+    `count ${table}`,
+  ).c;
 
 const refused = (code: string) => ({ status: 'refused', code });
 
@@ -92,9 +133,12 @@ const retryOf = (s: LaunchedRef, expectedAttemptId = s.attemptId) =>
 test('launch admits one story, admission, attempt and receipt; the attempt starts without an executor', async () => {
   const l = await launchedRef(h);
   assert.equal(await count('story', 'id = $1', [l.storyId]), 1);
-  const [adm] = await rows(
-    'select purpose, base_sequence, publication_sequence, publication_kind, publication_provenance, opening_policy from story_play_admission where id = $1',
-    [l.admissionId],
+  const adm = headRow(
+    await rows<InitializationAdmissionRow>(
+      'select purpose, base_sequence, publication_sequence, publication_kind, publication_provenance, opening_policy from story_play_admission where id = $1',
+      [l.admissionId],
+    ),
+    'initialization admission',
   );
   assert.deepEqual(adm, {
     purpose: 'initialization',
@@ -104,9 +148,12 @@ test('launch admits one story, admission, attempt and receipt; the attempt start
     publication_provenance: 'generated',
     opening_policy: 'continue',
   });
-  const [att] = await rows(
-    'select ordinal, status, executor_ref from story_play_attempt where id = $1',
-    [l.attemptId],
+  const att = headRow(
+    await rows<AttemptRow>(
+      'select ordinal, status, executor_ref from story_play_attempt where id = $1',
+      [l.attemptId],
+    ),
+    'initialization attempt',
   );
   assert.deepEqual(att, { ordinal: 1, status: 'running', executor_ref: null });
   assert.equal(
@@ -120,9 +167,12 @@ test('prepared-opening admission creates no attempt and no retry', async () => {
   const result = await h.launch(p, await h.quotePrepared(p));
   assert.ok(result.status === 'admitted', JSON.stringify([result, h.errors]));
   assert.equal(result.attemptId, null);
-  const [adm] = await rows(
-    'select id, publication_provenance from story_play_admission where story_id = $1',
-    [result.storyId],
+  const adm = headRow(
+    await rows<PreparedAdmissionRow>(
+      'select id, publication_provenance from story_play_admission where story_id = $1',
+      [result.storyId],
+    ),
+    'prepared admission',
   );
   assert.equal(adm.publication_provenance, 'authored');
   assert.equal(
@@ -164,9 +214,12 @@ test('retry branch: a cleared known failure admits attempt 2; a live, sealed or 
   assert.ok(r.status === 'admitted', JSON.stringify([r, h.errors]));
   assert.equal(r.admissionId, s.admissionId);
   assert.notEqual(r.attemptId, s.attemptId);
-  const [att] = await rows(
-    'select ordinal, status from story_play_attempt where id = $1',
-    [r.attemptId],
+  const att = headRow(
+    await rows<RetryAttemptRow>(
+      'select ordinal, status from story_play_attempt where id = $1',
+      [r.attemptId],
+    ),
+    'retry attempt',
   );
   assert.deepEqual(att, { ordinal: 2, status: 'running' });
   // The same retry key replays the same receipt without a third attempt.
@@ -175,8 +228,9 @@ test('retry branch: a cleared known failure admits attempt 2; a live, sealed or 
     status: 'replayed',
   });
   // Attempt 2 is live: neither it nor its predecessor can be retried, nor once it is sealed.
+  assert.ok(r.attemptId);
   const refusedRetries = async () => {
-    for (const attemptId of [s.attemptId, r.attemptId!]) {
+    for (const attemptId of [s.attemptId, r.attemptId]) {
       const next = await retryOf(s, attemptId);
       assert.deepEqual(
         await writesNothing(next.send),
@@ -186,7 +240,7 @@ test('retry branch: a cleared known failure admits attempt 2; a live, sealed or 
   };
   await refusedRetries();
   for (const status of ['sealed', 'held']) {
-    await setAttemptStatus(h.fx, r.attemptId!, status);
+    await setAttemptStatus(h.fx, r.attemptId, status);
     await refusedRetries();
   }
   assert.equal(
@@ -231,7 +285,8 @@ test('one live attempt per admission: a second running or sealed attempt violate
       e.code === '23505' && e.constraint === 'story_play_attempt_one_live_key',
   );
   // Control: once the first attempt is terminal a second row is accepted.
-  await setAttemptStatus(h.fx, l.attemptId!, 'failed_known');
+  assert.ok(l.attemptId);
+  await setAttemptStatus(h.fx, l.attemptId, 'failed_known');
   await insertAttempt(admin, l.admissionId, 2);
 });
 
@@ -321,8 +376,10 @@ test('a launch with settings above the ceiling is refused and writes nothing', a
       },
     },
   };
+  const encoded = q.quoteToken.split('.')[0];
+  assert.ok(encoded);
   const payload = JSON.parse(
-    Buffer.from(q.quoteToken.split('.')[0]!, 'base64url').toString('latin1'),
+    Buffer.from(encoded, 'base64url').toString('latin1'),
   ) as QuotePayload;
   const quoteToken = signQuote(KEYS, {
     ...payload,
@@ -392,10 +449,7 @@ test('a command outside READ COMMITTED is refused and writes nothing', async () 
 
   // Each composer checks first: the finance lock handle is never reached.
   const inRepeatableRead = ((db: Db, body: (tx: Tx, fin: never) => unknown) =>
-    db.transaction(
-      async (tx) => body(tx, undefined as never),
-      repeatable,
-    )) as never;
+    db.transaction((tx) => body(tx, undefined as never), repeatable)) as never;
   const p = await h.player();
   const q = await h.quote(p);
   await writesNothing(() =>
@@ -469,7 +523,7 @@ test('retry concurrent with Stories removeMember or setCapabilities completes or
     for (const r of results) {
       if (r.status === 'rejected') {
         assert.fail(
-          `unexpected rejection (code ${(r.reason as { code?: string }).code}): ${String(r.reason)}`,
+          `unexpected rejection (code ${String((r.reason as { code?: string }).code)}): ${String(r.reason)}`,
         );
       }
     }
@@ -488,10 +542,11 @@ test('retry concurrent with Stories removeMember or setCapabilities completes or
 
 test('the fence admits the exact executor of a running attempt and refuses sealed, foreign and unstarted attempts', async () => {
   const l = await seedStory(h.fx);
+  assert.ok(l.attemptId);
   const identity = {
     storyId: l.storyId,
     userId: 'alice',
-    attemptId: l.attemptId!,
+    attemptId: l.attemptId,
     executorRef: 'exec-1',
   };
   const run = (id: typeof identity) =>
@@ -503,7 +558,7 @@ test('the fence admits the exact executor of a running attempt and refuses seale
     );
   // Start pending: no executor recorded yet.
   await denied(identity);
-  await recordExecutor(h.fx, l.attemptId!, 'exec-1');
+  await recordExecutor(h.fx, l.attemptId, 'exec-1');
   const grant = await run(identity);
   assert.equal(grant.attemptId, l.attemptId);
   assert.equal(grant.admissionId, l.admissionId);
@@ -514,18 +569,21 @@ test('the fence admits the exact executor of a running attempt and refuses seale
   const other = await seedStory(h.fx);
   await denied({ ...identity, storyId: other.storyId });
   // A sealed attempt.
-  await setAttemptStatus(h.fx, l.attemptId!, 'sealed');
+  await setAttemptStatus(h.fx, l.attemptId, 'sealed');
   await denied(identity);
   // A non-member.
-  await setAttemptStatus(h.fx, l.attemptId!, 'running');
+  await setAttemptStatus(h.fx, l.attemptId, 'running');
   await denied({ ...identity, userId: 'carol' });
 });
 
 test('CHECK refusals by raw insert: each purpose takes only its own base, policy, block and choice', async () => {
   const l = await seedStory(h.fx, { openingPolicy: 'hold' });
-  const [member] = await rows(
-    'select id from story_member where story_id = $1 and user_id = $2',
-    [l.storyId, 'alice'],
+  const member = headRow(
+    await rows<StoryMemberRow>(
+      'select id from story_member where story_id = $1 and user_id = $2',
+      [l.storyId, 'alice'],
+    ),
+    'story member',
   );
   const insert = (v: {
     purpose: string;

@@ -15,6 +15,7 @@ import {
   bob,
   bounded,
   holdTableLock,
+  queryRows,
   waitForBlocked,
   withMigrator,
   withSuperuser,
@@ -25,7 +26,7 @@ before(async () => {
   fx = await provision();
 });
 after(async () => {
-  await fx?.cleanup();
+  await fx.cleanup();
 });
 
 const denialOf = async (storyId: string) => {
@@ -36,7 +37,11 @@ const denialOf = async (storyId: string) => {
     (e: unknown) => e,
   );
   assert.ok(error instanceof AuthorityDenied, String(error));
-  return { name: error.name, message: error.message, own: { ...error } };
+  return {
+    name: error.name,
+    message: error.message,
+    own: { name: error.name, message: error.message },
+  };
 };
 
 const revocations: [string, (storyId: string) => Promise<void>][] = [
@@ -81,16 +86,13 @@ for (const [name, revoke] of revocations) {
       });
       inFlight.catch(() => undefined);
       await waitForBlocked(fx, 1);
-      const waits = await withSuperuser(
-        fx,
-        async (c) =>
-          (
-            await c.query(
-              `select l.relation::regclass::text as relation
+      const waits = await withSuperuser(fx, (observer) =>
+        queryRows<{ relation: string }>(
+          observer,
+          `select l.relation::regclass::text as relation
              from pg_locks l join pg_stat_activity a on a.pid = l.pid
              where not l.granted and a.usename = 'game_runtime'`,
-            )
-          ).rows,
+        ),
       );
       assert.deepEqual(waits, [{ relation: 'story_publication' }]);
 

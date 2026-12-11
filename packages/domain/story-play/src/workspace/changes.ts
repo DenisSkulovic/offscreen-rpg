@@ -18,7 +18,7 @@ export interface Change {
   readonly revision: number;
 }
 
-type Row = {
+interface Row {
   document_id: string;
   area: string;
   state: string;
@@ -28,7 +28,7 @@ type Row = {
   base_path: string | null;
   base_sha: string | null;
   digest: string | null;
-};
+}
 
 /** Pure classification of one working row against its base version; undefined means no net change. */
 export function classifyChange(row: {

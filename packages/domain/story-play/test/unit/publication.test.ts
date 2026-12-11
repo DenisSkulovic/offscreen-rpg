@@ -95,8 +95,12 @@ test('at-hand: unresolvable entries are dropped before the cap of 20', () => {
     d === id(0) ? undefined : `v-${d}`,
   );
   assert.equal(rows.length, MAX_AT_HAND);
-  assert.equal(rows[0]!.documentId, id(1));
-  assert.equal(rows.at(-1)!.documentId, id(20));
+  const first = rows[0];
+  const last = rows.at(-1);
+  assert.ok(first);
+  assert.ok(last);
+  assert.equal(first.documentId, id(1));
+  assert.equal(last.documentId, id(20));
 });
 
 test('drafts: a draft belongs to publication p when created <= p < released', () => {
@@ -176,8 +180,8 @@ const release = (n: number): PreparedRelease => ({
   passage: { path: 'passages/0001.md', text: 'Once.' },
   documents: [],
   offeredIntentions: Array.from({ length: n }, (_, i) => ({
-    label: `L${i}`,
-    intent: `I${i}`,
+    label: `L${String(i)}`,
+    intent: `I${String(i)}`,
   })),
 });
 const target = {

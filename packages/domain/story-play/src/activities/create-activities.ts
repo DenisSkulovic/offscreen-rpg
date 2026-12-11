@@ -253,7 +253,7 @@ export function createActivities(
       missions.set(key, composed);
       composed.catch(() => missions.delete(key));
       if (missions.size > MAX_MISSIONS) {
-        missions.delete(missions.keys().next().value!);
+        for (const key of missions.keys()) { missions.delete(key); break; }
       }
     }
     return composed;

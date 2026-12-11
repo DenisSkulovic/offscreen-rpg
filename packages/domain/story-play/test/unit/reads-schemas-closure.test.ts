@@ -18,12 +18,15 @@ test('the built ./schemas closure reaches zod and its own pure modules only', ()
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
     exports: Record<string, { default: string }>;
   };
-  const entry = path.resolve(pkg.exports['./schemas']!.default);
+  const schemasExport = pkg.exports['./schemas'];
+  assert.ok(schemasExport);
+  const entry = path.resolve(schemasExport.default);
   assert.ok(existsSync(entry), 'build the package first');
   const seen = new Set<string>();
   const queue = [entry];
   while (queue.length > 0) {
-    const file = queue.pop()!;
+    const file = queue.pop();
+    assert.ok(file);
     if (seen.has(file)) {
       continue;
     }
@@ -35,12 +38,15 @@ test('the built ./schemas closure reaches zod and its own pure modules only', ()
       '',
     );
     for (const match of source.matchAll(SPECIFIER)) {
-      const specifier = (match[1] ?? match[2])!;
+      const specifier = match[1] ?? match[2];
+      assert.ok(specifier);
       // An allow list: drizzle, pg, node:* and every workspace server entry fail here.
       if (specifier.startsWith('.')) {
         queue.push(path.resolve(path.dirname(file), specifier));
       } else if (SHARED.has(specifier)) {
-        queue.push(SHARED.get(specifier)!);
+        const shared = SHARED.get(specifier);
+        assert.ok(shared);
+        queue.push(shared);
       } else {
         assert.equal(specifier, 'zod', `${file} imports ${specifier}`);
       }

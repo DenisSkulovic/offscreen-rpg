@@ -21,14 +21,13 @@ import {
 import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
 import { taskKeyOf } from '../../src/writing/usage.js';
 import { PublicationRefusal } from '../../src/publication/prepare.js';
-import { bounded } from '../fixtures/rows.js';
+import { bounded, headRow } from '../fixtures/rows.js';
 import { altered, bellText, delistedRelease } from '../fixtures/starter.js';
 import {
   createHarness,
   KEY_1,
   KEY_2,
   KEYS,
-  POLICY,
   ROUTE,
   SCRIPTED_DEV_AUTHORITY,
   SCRIPTED_DEV_RUNTIME,
@@ -45,7 +44,7 @@ beforeEach(() => {
   h.errors.length = 0;
 });
 after(async () => {
-  await h?.close();
+  await h.close();
 });
 
 const refused = (code: string) => ({ status: 'refused', code });
@@ -66,16 +65,23 @@ async function added<T>(
   const now = await h.counts();
   const delta = Object.fromEntries(
     Object.entries(now)
-      .map(([table, n]) => [table, n - before[table]!] as const)
+      .map(([table, n]) => {
+        const previous = before[table];
+        assert.ok(previous !== undefined, `missing count for ${table}`);
+        return [table, n - previous] as const;
+      })
       .filter(([, n]) => n !== 0),
   );
   return { result, delta };
 }
 
-const payloadOf = (token: string): QuotePayload =>
-  JSON.parse(
-    Buffer.from(token.split('.')[0]!, 'base64url').toString('latin1'),
+const payloadOf = (token: string): QuotePayload => {
+  const encoded = token.split('.')[0];
+  assert.ok(encoded);
+  return JSON.parse(
+    Buffer.from(encoded, 'base64url').toString('latin1'),
   ) as QuotePayload;
+};
 
 const status = (who: Player, q: Quoted, token?: string, over = {}) =>
   readLaunchStatus(h.db, h.deps(over), who.actor, q.launchId, token);
@@ -111,8 +117,11 @@ function intercepted(options: {
             return target.execute(query);
           };
         }
-        const value = Reflect.get(target, property, target) as unknown;
-        return typeof value === 'function' ? value.bind(target) : value;
+        const value: unknown = Reflect.get(target, property, target);
+        if (typeof value === 'function') {
+          return (value as (...args: unknown[]) => unknown).bind(target);
+        }
+        return value;
       },
     });
   return {
@@ -140,14 +149,18 @@ test('two identical concurrent launches create one of everything and agree', asy
       ['admitted', 'replayed'],
       JSON.stringify([result, h.errors]),
     );
-    const [a, b] = result as {
+    interface LaunchOutcome {
       launchId: string;
       storyId: string;
       attemptId: string;
-    }[];
+    }
+    const outcomes = result as LaunchOutcome[];
+    assert.equal(outcomes.length, 2);
+    const first = headRow(outcomes.slice(0, 1), 'first launch outcome');
+    const second = headRow(outcomes.slice(1, 2), 'second launch outcome');
     assert.deepEqual(
-      [a!.launchId, a!.storyId, a!.attemptId],
-      [b!.launchId, b!.storyId, b!.attemptId],
+      [first.launchId, first.storyId, first.attemptId],
+      [second.launchId, second.storyId, second.attemptId],
     );
     assert.equal(delta.story, 1);
     assert.equal(delta.story_play_admission, 1);
@@ -155,14 +168,23 @@ test('two identical concurrent launches create one of everything and agree', asy
     assert.equal(delta.story_play_command, 1);
     assert.equal(delta.usage_operation, 1);
     assert.equal(delta.usage_attempt, undefined);
-    const [attempt] = await h.rows(
-      `select t.start_state, t.status, o.task_key = $2 as task,
+    const attempt = headRow(
+      await h.rows<{
+        start_state: string;
+        status: string;
+        task: boolean;
+        linked: boolean;
+        digest: number;
+      }>(
+        `select t.start_state, t.status, o.task_key = $2 as task,
             o.id = t.usage_operation_id as linked, length(a.composition_digest) as digest
        from story_play_attempt t
        join story_play_admission a on a.id = t.admission_id
        join usage_operation o on o.id = t.usage_operation_id
       where a.story_id = $1`,
-      [a!.storyId, taskKeyOf(a!.attemptId)],
+        [first.storyId, taskKeyOf(first.attemptId)],
+      ),
+      'launch attempt row',
     );
     assert.deepEqual(attempt, {
       start_state: 'pending',
@@ -207,7 +229,7 @@ test('the same key with another intent, policy or consent is another command', a
   const q = await h.quote(p);
   assert.equal((await h.launch(p, q)).status, 'admitted');
   const conflict = refused('operation_conflict');
-  const permitted = { holdPermitted: async () => true };
+  const permitted = { holdPermitted: () => Promise.resolve(true) };
   const selection = { ...q.selection, premise: 'Another premise.' };
   const consent = signQuote(KEYS, {
     ...payloadOf(q.quoteToken),
@@ -252,11 +274,14 @@ test('erasing a command premise digest leaves the command receipt replay equal',
   for (const body of bodies) {
     await eraseContent(h.fx.runtime, first.storyId, body.digest);
   }
-  const [gone] = await h.rows<{ n: number }>(
-    'select count(*)::int as n from story_play_content where story_id = $1 and erased_at is not null',
-    [first.storyId],
+  const gone = headRow(
+    await h.rows<{ n: number }>(
+      'select count(*)::int as n from story_play_content where story_id = $1 and erased_at is not null',
+      [first.storyId],
+    ),
+    'erased body count',
   );
-  assert.equal(gone!.n, bodies.length);
+  assert.equal(gone.n, bodies.length);
 
   assert.deepEqual(await writesNothing(() => h.launch(p, q)), {
     ...first,
@@ -271,26 +296,32 @@ test('a premise with NUL and a non-BMP character round-trips through content', a
   const q = await h.quote(p, { premise });
   const result = await h.launch(p, q);
   assert.ok(result.status === 'admitted', JSON.stringify([result, h.errors]));
-  const [row] = await h.rows<{
-    direction: string;
-    intent: string;
-  }>(
-    `select c.direction, m.intent from story_configuration c
+  const row = headRow(
+    await h.rows<{
+      direction: string;
+      intent: string;
+    }>(
+      `select c.direction, m.intent from story_configuration c
        join story_play_command m on m.story_id = c.story_id
       where c.story_id = $1 and c.revision = 1`,
-    [result.storyId],
+      [result.storyId],
+    ),
+    'configuration and intent',
   );
-  assert.equal(JSON.parse(row!.direction), premise);
-  const intent = JSON.parse(row!.intent) as { texts: Record<string, string> };
+  assert.equal(JSON.parse(row.direction), premise);
+  const intent = JSON.parse(row.intent) as { texts: Record<string, string> };
   assert.equal(intent.texts.premise, digestOf(premise));
-  assert.ok(!row!.intent.includes('Under'));
-  const [content] = await h.rows<Frame & { byte_length: number }>(
-    `select encoding, payload, byte_length::int from story_play_content
+  assert.ok(!row.intent.includes('Under'));
+  const content = headRow(
+    await h.rows<Frame & { byte_length: number }>(
+      `select encoding, payload, byte_length::int from story_play_content
       where story_id = $1 and digest = $2`,
-    [result.storyId, digestOf(premise)],
+      [result.storyId, digestOf(premise)],
+    ),
+    'premise content frame',
   );
-  assert.equal(await decodeChain([content!], digestOf(premise)), premise);
-  assert.equal(content!.byte_length, Buffer.byteLength(premise, 'utf8'));
+  assert.equal(await decodeChain([content], digestOf(premise)), premise);
+  assert.equal(content.byte_length, Buffer.byteLength(premise, 'utf8'));
 });
 
 // Quote.
@@ -540,7 +571,7 @@ for (const commit of [true, false]) {
           h.launch(
             p,
             q,
-            { holdPermitted: async () => true },
+            { holdPermitted: () => Promise.resolve(true) },
             { openingPolicy: 'hold' },
           ),
         ),
@@ -612,15 +643,21 @@ test('a prepared launch publishes the authored opening with no attempt or Usage 
 
   const found = h.release.resolveExperience(h.experiencePin);
   assert.ok(found.status === 'ok');
-  const [config] = await h.rows<{
-    direction: string;
-    creative_settings: Record<string, unknown>;
-  }>(
-    `select direction, creative_settings, prepared_key, prepared_version, prepared_digest
+  const config = headRow(
+    await h.rows<{
+      direction: string;
+      creative_settings: Record<string, unknown>;
+      prepared_key: string;
+      prepared_version: string;
+      prepared_digest: string;
+    }>(
+      `select direction, creative_settings, prepared_key, prepared_version, prepared_digest
        from story_configuration where story_id = $1 and revision = 1`,
-    [result.storyId],
+      [result.storyId],
+    ),
+    'prepared configuration',
   );
-  const { direction, creative_settings: settings, ...pin } = config!;
+  const { direction, creative_settings: settings, ...pin } = config;
   assert.equal(JSON.parse(direction), bellText('START.md'));
   assert.deepEqual(pin, {
     prepared_key: h.experiencePin.key,
@@ -726,7 +763,9 @@ test('a publication refused after story creation leaves no row', async () => {
   );
   await writesNothing(() =>
     assert.rejects(
-      h.launch(p, q, { release: turning(bad.resolveExperience) }),
+      h.launch(p, q, {
+        release: turning((pin) => bad.resolveExperience(pin)),
+      }),
       (error) =>
         error instanceof PublicationRefusal && error.code === 'corrupt',
     ),

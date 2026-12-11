@@ -29,6 +29,7 @@ import {
   type GenerateStepContext,
 } from '../../src/writing/steps/generate-step.js';
 import { createStepFacts } from '../../src/writing/steps/step-facts.js';
+import { headRow } from '../fixtures/rows.js';
 import { z } from 'zod';
 
 test('live lane authority uses exchange-bound evidence, not scripted final settlement', async (t) => {
@@ -42,7 +43,7 @@ test('live lane authority uses exchange-bound evidence, not scripted final settl
       ...stepContext(
         h,
         lane,
-        async () => ({ kind: 'unresolved', reason: 'missing-total-cost' }),
+        () => Promise.resolve({ kind: 'unresolved' as const, reason: 'missing-total-cost' as const }),
         await createTestInvoker(id),
       ),
     },
@@ -85,7 +86,7 @@ test('live lane authority uses exchange-bound evidence, not scripted final settl
     [lane.operationId],
   );
   assert.equal(
-    finals[0]!.n,
+    headRow(finals, 'final charge count').n,
     0,
     'unqualified live evidence must not final-charge',
   );
@@ -100,7 +101,7 @@ test('qualified supplier metadata settles exactly once through generateStep', as
   assertLiveLaneAuthority(lane);
   const facts = createStepFacts();
   const observation = await qualifiedGenerateStep(h, lane, id, facts);
-  assert.equal((await observation).kind, 'proposals');
+  assert.equal(observation.kind, 'proposals');
   const attempts = await h.rows<{
     state: string;
     actual: string | null;
@@ -111,13 +112,14 @@ test('qualified supplier metadata settles exactly once through generateStep', as
     [lane.operationId],
   );
   assert.equal(attempts.length, 1);
-  assert.equal(attempts[0]!.state, 'settled');
-  assert.equal(attempts[0]!.effect, id);
-  assert.equal(attempts[0]!.actual, COST);
+  const attempt = headRow(attempts, 'usage attempt');
+  assert.equal(attempt.state, 'settled');
+  assert.equal(attempt.effect, id);
+  assert.equal(attempt.actual, COST);
   // The trace facts say what Usage booked, no more.
   assert.equal(facts.dispatch, 'sent');
   assert.equal(facts.settlement, 'compatible');
-  assert.equal(facts.costUsd, attempts[0]!.actual);
+  assert.equal(facts.costUsd, attempt.actual);
   assert.equal(facts.inputTokens, 3031);
   assert.equal(facts.outputTokens, 15);
   const finals = await h.rows<{ n: number }>(
@@ -126,7 +128,7 @@ test('qualified supplier metadata settles exactly once through generateStep', as
       where a.operation_id = $1 and s.kind = 'charged'`,
     [lane.operationId],
   );
-  assert.equal(finals[0]!.n, 1);
+  assert.equal(headRow(finals, 'charged settlements').n, 1);
   await closeAttemptOperation(h, lane.attemptId);
 });
 
@@ -161,7 +163,7 @@ test('contradictory stream measurements block qualified final settlement', async
       ...stepContext(
         h,
         lane,
-        async () => qualifiedMetadata(id),
+        () => Promise.resolve(qualifiedMetadata(id)),
         await createTestInvoker(id, { promptTokens: 1 }),
       ),
     },
@@ -198,17 +200,20 @@ test('contradictory stream measurements block qualified final settlement', async
     },
     facts,
   );
-  assert.deepEqual(await outcome, { kind: 'unknown', code: 'pending' });
+  assert.deepEqual(outcome, { kind: 'unknown', code: 'pending' });
   // Contradicted evidence yields no charge and no token counts that conflict with metadata.
   assert.equal(facts.costUsd, undefined);
   assert.equal(facts.inputTokens, undefined);
   assert.equal(facts.outputTokens, undefined);
-  const [row] = await h.rows<{ state: string }>(
-    `select state from usage_attempt where operation_id = $1`,
-    [lane.operationId],
+  const row = headRow(
+    await h.rows<{ state: string }>(
+      `select state from usage_attempt where operation_id = $1`,
+      [lane.operationId],
+    ),
+    'usage attempt state',
   );
   // Sent and not settled: the reservation stays held.
-  assert.equal(row!.state, 'authorized');
+  assert.equal(row.state, 'authorized');
   await closeAttemptOperation(h, lane.attemptId);
 });
 
@@ -226,7 +231,7 @@ test('explicit zero cost remains distinct from missing cost', async (t) => {
       ...stepContext(
         h,
         lane,
-        async () => zero,
+        () => Promise.resolve(zero),
         await createTestInvoker(id, { cost: 0 }),
       ),
     },
@@ -262,11 +267,14 @@ test('explicit zero cost remains distinct from missing cost', async (t) => {
       },
     },
   );
-  const [row] = await h.rows<{ actual: string | null }>(
-    `select cost_usd::text as actual from usage_attempt where operation_id = $1`,
-    [lane.operationId],
+  const zeroRow = headRow(
+    await h.rows<{ actual: string | null }>(
+      `select cost_usd::text as actual from usage_attempt where operation_id = $1`,
+      [lane.operationId],
+    ),
+    'zero-cost attempt',
   );
-  assert.equal(row!.actual, '0');
+  assert.equal(zeroRow.actual, '0');
   await closeAttemptOperation(h, lane.attemptId);
 });
 
@@ -297,7 +305,7 @@ test('generateStep settles after bounded lookup survives transient metadata gaps
   const lane = await launched(h);
   let lookupCalls = 0;
   let dispatchCalls = 0;
-  const invoker = await createStepInvoker({
+  const invoker = createStepInvoker({
     transport: await createTransport({
       kind: 'scripted',
       script: () => {
@@ -331,18 +339,22 @@ test('generateStep settles after bounded lookup survives transient metadata gaps
     lookupOpenRouterGeneration(
       {
         apiKey: 'fixture-key',
-        fetch: async () => {
+        fetch: () => {
           lookupCalls += 1;
           if (lookupCalls === 1) {
-            return new Response('', { status: 404 });
+            return Promise.resolve(new Response('', { status: 404 }));
           }
           if (lookupCalls === 2) {
-            return new Response(
-              qualifiedMetadataBody(id, { total_cost: undefined }),
-              { status: 200 },
+            return Promise.resolve(
+              new Response(
+                qualifiedMetadataBody(id, { total_cost: undefined }),
+                { status: 200 },
+              ),
             );
           }
-          return new Response(qualifiedMetadataBody(id), { status: 200 });
+          return Promise.resolve(
+            new Response(qualifiedMetadataBody(id), { status: 200 }),
+          );
         },
       },
       {
@@ -387,13 +399,16 @@ test('generateStep settles after bounded lookup survives transient metadata gaps
   );
   assert.equal(dispatchCalls, 1, 'exactly one physical supplier dispatch');
   assert.equal(lookupCalls, 3);
-  assert.equal((await observation).kind, 'proposals');
-  const [row] = await h.rows<{ actual: string | null; state: string }>(
-    `select cost_usd::text as actual, state from usage_attempt where operation_id = $1`,
-    [lane.operationId],
+  assert.equal(observation.kind, 'proposals');
+  const settledRow = headRow(
+    await h.rows<{ actual: string | null; state: string }>(
+      `select cost_usd::text as actual, state from usage_attempt where operation_id = $1`,
+      [lane.operationId],
+    ),
+    'delayed-metadata attempt',
   );
-  assert.equal(row!.state, 'settled');
-  assert.equal(row!.actual, COST);
+  assert.equal(settledRow.state, 'settled');
+  assert.equal(settledRow.actual, COST);
   await closeAttemptOperation(h, lane.attemptId);
 });
 
@@ -407,10 +422,11 @@ test('equivalent decimal stream and metadata amounts allow qualified settlement'
       ...stepContext(
         h,
         lane,
-        async () => ({
-          ...qualifiedMetadata(id),
-          totalCostLexeme: '4.6365e-4',
-        }),
+        () =>
+          Promise.resolve({
+            ...qualifiedMetadata(id),
+            totalCostLexeme: '4.6365e-4',
+          }),
         await createTestInvoker(id),
       ),
     },
@@ -446,11 +462,14 @@ test('equivalent decimal stream and metadata amounts allow qualified settlement'
       },
     },
   );
-  const [row] = await h.rows<{ actual: string | null; state: string }>(
-    `select cost_usd::text as actual, state from usage_attempt where operation_id = $1`,
-    [lane.operationId],
+  const equivRow = headRow(
+    await h.rows<{ actual: string | null; state: string }>(
+      `select cost_usd::text as actual, state from usage_attempt where operation_id = $1`,
+      [lane.operationId],
+    ),
+    'decimal-equivalent attempt',
   );
-  assert.equal(row!.state, 'settled');
-  assert.equal(row!.actual, COST);
+  assert.equal(equivRow.state, 'settled');
+  assert.equal(equivRow.actual, COST);
   await closeAttemptOperation(h, lane.attemptId);
 });

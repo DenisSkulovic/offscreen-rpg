@@ -22,7 +22,9 @@ test('canonical JSON is pure ASCII: NUL and non-BMP characters are escaped', () 
   assert.equal(/^[ -~]*$/.test(text), true);
   assert.equal(text.includes('\0'), false);
   assert.equal(text, '{"k":"a\\u0000b\\ud83d\\ude00\\u00e9\\u2028"}');
-  assert.equal(JSON.parse(text).k, 'a\0b\u{1F600}é ');
+  const parsed: unknown = JSON.parse(text);
+  assert.ok(typeof parsed === 'object' && parsed !== null);
+  assert.equal(Reflect.get(parsed, 'k'), 'a\0b\u{1F600}é ');
 });
 
 test('canonical JSON keeps a lone surrogate distinct from its neighbours', () => {
@@ -68,8 +70,10 @@ test('free text becomes a digest; the body is returned for content storage', asy
   );
   assert.equal(prepared.intent.includes(premise), false);
   assert.equal(prepared.contents.length, 1);
-  assert.equal(prepared.contents[0]?.digest, digest);
-  assert.equal(prepared.contents[0]?.byteLength, Buffer.byteLength(premise));
+  const content = prepared.contents[0];
+  assert.ok(content);
+  assert.equal(content.digest, digest);
+  assert.equal(content.byteLength, Buffer.byteLength(premise));
   assert.equal(prepared.intentDigest.length, 64);
 });
 

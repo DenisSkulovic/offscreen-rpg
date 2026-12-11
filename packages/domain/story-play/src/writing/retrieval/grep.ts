@@ -376,7 +376,7 @@ async function collectHits(
         break;
       } catch (error) {
         if (
-          !opened &&
+          !(((): boolean => opened)()) &&
           attempt === 0 &&
           errorCode(error) === SERIALIZATION_FAILURE
         ) {
@@ -576,7 +576,7 @@ export function workingGrepMount(options: {
           scan,
           {
             collectionId: set.collection_id,
-            edition: Number(set.base_edition),
+            edition: set.base_edition,
           },
           new Set(rows.map((row) => row.document_id)),
         )) {

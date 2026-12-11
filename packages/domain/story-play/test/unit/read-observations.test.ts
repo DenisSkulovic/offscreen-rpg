@@ -17,14 +17,14 @@ function fakeView() {
     ['chapter/one.md', { id: DOC_1, revision: 3 }],
     ['notes.md', { id: DOC_2, revision: 1 }],
   ]);
-  const resolve: ResolveDocument = async (path) => {
+  const resolve: ResolveDocument = (path) => {
     const d = docs.get(path);
-    return (
+    return Promise.resolve(
       d && {
         scope: 'working:candidate',
         documentId: d.id,
         revision: d.revision,
-      }
+      },
     );
   };
   return { docs, resolve };
@@ -42,7 +42,8 @@ async function edit(
   view: ReturnType<typeof fakeView>,
   path: string,
 ) {
-  const current = view.docs.get(path)!;
+  const current = view.docs.get(path);
+  assert.ok(current);
   const record = await tracker.getReadRecord(path);
   const check = await tracker.needsReRead(
     path,
@@ -61,20 +62,23 @@ test('read, external write, then edit is stale', async () => {
     false,
   );
 
-  view.docs.get('chapter/one.md')!.revision = 4; // external write
+  const chapter = view.docs.get('chapter/one.md');
+  assert.ok(chapter);
+  chapter.revision = 4; // external write
   const { record, check, current } = await edit(
     tracker,
     view,
     'chapter/one.md',
   );
   assert.equal(check.needsReRead, true);
+  assert.ok(record);
   // A write racing past the check is stopped by the provider's compare-and-swap.
-  assert.equal(tokenMatches(record!.modifiedAtRead, current.revision), false);
+  assert.equal(tokenMatches(record.modifiedAtRead, current.revision), false);
   assert.throws(() => {
-    if (!tokenMatches(record!.modifiedAtRead, current.revision)) {
+    if (!tokenMatches(record.modifiedAtRead, current.revision)) {
       throw new StaleFileError(
         'chapter/one.md',
-        record!.modifiedAtRead,
+        record.modifiedAtRead,
         new Date(current.revision),
       );
     }
@@ -125,7 +129,9 @@ test('a tracker restored from a snapshot behaves identically', async () => {
     await edit(t, view, 'notes.md').then((r) => r.check),
   ];
   assert.deepEqual(await run(second), await run(first));
-  view.docs.get('chapter/one.md')!.revision = 9;
+  const chapterOne = view.docs.get('chapter/one.md');
+  assert.ok(chapterOne);
+  chapterOne.revision = 9;
   assert.deepEqual(await run(second), await run(first));
   assert.equal(
     (await second.needsReRead('chapter/one.md', new Date(9))).needsReRead,
@@ -133,7 +139,7 @@ test('a tracker restored from a snapshot behaves identically', async () => {
   );
 });
 
-test('observations carry only scope, document id and revision', async () => {
+test('observations carry only scope, document id and revision', () => {
   const view = fakeView();
   const tracker = new ReadObservationTracker({ resolve: view.resolve });
   tracker.record(served(DOC_1, 3));

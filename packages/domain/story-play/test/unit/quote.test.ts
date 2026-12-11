@@ -145,11 +145,11 @@ function fakeDb(over: Partial<World> = {}) {
   });
   const tx = {
     select,
-    execute: async (statement: SQL) => {
+    execute:  (statement: SQL) => {
       const { sql, params } = new PgDialect().sqlToQuery(statement);
       assert.match(sql, /^select .*clock_timestamp\(\)/);
       const [ttl] = params as [number];
-      return { rows: [{ expiresAtMs: String(NOW_MS + ttl * 1000) }] };
+      return Promise.resolve({ rows: [{ expiresAtMs: String(NOW_MS + ttl * 1000) }] })
     },
   };
   return {
@@ -209,7 +209,6 @@ test('omitted values are pinned in the effective selection, which the token cove
   );
   const effective = quote.effectiveSelection;
   assert.equal(effective.kind, 'custom');
-  assert.ok(effective.kind === 'custom');
   assert.deepEqual(effective.profilePin, {
     profileId: PROFILE,
     revisionId: REVISION,
@@ -339,7 +338,7 @@ test('stale pins, a missing default and unsupported input are refused', async ()
     'premise_too_long',
   );
   const reference = (n: number) => ({
-    collectionId: `${n}4444444-4444-4444-8444-444444444444`,
+    collectionId: `${String(n)}4444444-4444-4444-8444-444444444444`,
     edition: 0,
   });
   assert.equal(

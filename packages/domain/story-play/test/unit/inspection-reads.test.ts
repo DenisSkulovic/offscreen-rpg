@@ -22,8 +22,10 @@ import {
   pageOf,
   readPublicationChanges,
 } from '../../src/inspection/publication-changes.js';
+import type { PublicationChangesPage } from '../../src/schemas/inspection.js';
 import { readWorkbench } from '../../src/inspection/workbench.js';
 import * as schemas from '../../src/schemas/index.js';
+import { headRow } from '../fixtures/rows.js';
 import { attemptView } from '../fixtures/usage-rows.js';
 
 const id = (n: number) =>
@@ -50,21 +52,79 @@ function fakeDb(results: unknown[][][], auditDown = false) {
   const queue = [...results];
   const selects: Statement[] = [];
   const audits: unknown[][] = [];
-  const tx = drizzle(async (sql, params) => {
+  const tx = drizzle( (sql, params) => {
     if (sql.startsWith('insert into "story_diagnostic_access"')) {
       if (auditDown) {
         throw new Error('down');
       }
       audits.push(params);
-      return { rows: [] };
+      return Promise.resolve({ rows: [] });
     }
     selects.push({ sql, params });
-    return { rows: queue.shift() ?? [] };
+    return Promise.resolve({ rows: queue.shift() ?? [] });
   });
   const db = {
     transaction: (run: (t: unknown) => unknown) => run(tx),
   } as unknown as Db;
   return { db, selects, audits };
+}
+
+type WorkbenchOk = Extract<
+  Awaited<ReturnType<typeof readWorkbench>>,
+  { kind: 'ok' }
+>;
+type EventsOk = Extract<
+  Awaited<ReturnType<typeof listAttemptEvents>>,
+  { kind: 'ok' }
+>;
+interface PublicationChangesOk {
+  kind: 'ok';
+  page: PublicationChangesPage;
+}
+
+function requireWorkbenchOk(
+  result: Awaited<ReturnType<typeof readWorkbench>>,
+): WorkbenchOk {
+  if (result.kind !== 'ok') {
+    assert.fail(`expected ok workbench, got ${result.kind}`);
+  }
+  return result;
+}
+
+function requireEventsOk(
+  page: Awaited<ReturnType<typeof listAttemptEvents>>,
+): EventsOk {
+  if (page.kind !== 'ok') {
+    assert.fail(`expected ok events, got ${page.kind}`);
+  }
+  return page;
+}
+
+function requirePublicationChangesOk(
+  read: Awaited<ReturnType<typeof readPublicationChanges>>,
+): PublicationChangesOk {
+  if (read.kind !== 'ok') {
+    assert.fail(`expected ok publication changes, got ${read.kind}`);
+  }
+  return read;
+}
+
+type AvailablePublicationPage = Extract<
+  PublicationChangesPage,
+  { state: 'available' }
+>;
+
+function requireAvailablePublicationPage(
+  page: PublicationChangesPage,
+): AvailablePublicationPage {
+  if (page.state !== 'available') {
+    assert.fail('expected available publication page');
+  }
+  return page;
+}
+
+function lastSelect(run: ReturnType<typeof fakeDb>) {
+  return headRow(run.selects.slice(-1), 'last select');
 }
 
 const member = [['member-1', USER, false, true, true]];
@@ -100,7 +160,7 @@ const attemptRow = (over: {
 };
 const step = (n: number, reason: string | null = null) => [
   String(n),
-  `step-${n}`,
+  `step-${String(n)}`,
   '1',
   'turn-1',
   null,
@@ -112,7 +172,7 @@ const step = (n: number, reason: string | null = null) => [
 ];
 const effect = (n: number) => [
   n,
-  `effect-${n}`,
+  `effect-${String(n)}`,
   'read_file',
   '1',
   'ok',
@@ -149,7 +209,7 @@ test('a foreign story and a foreign attempt give one not-found, each audited', a
     assert.deepEqual(await read(missing.db), { kind: 'not-found' });
     assert.deepEqual(outcome(missing.audits[0]), [action, 'not-found']);
     // The attempt lookup is bound to the authorized story.
-    assert.ok(missing.selects.at(-1)!.params.includes(STORY));
+    assert.ok(lastSelect(missing).params.includes(STORY));
     assert.ok(
       !missing.selects.some((s) => /story_play_(step|tool_effect)/.test(s.sql)),
     );
@@ -175,18 +235,17 @@ test('a manifest names the selected attempt and what is recorded', async () => {
     [['2', '5']],
     [['0', null]],
   ]);
-  const result = await readWorkbench(run.db, cfg, actor, base);
-  assert.equal(result.kind, 'ok');
-  if (result.kind !== 'ok') {
-    return;
-  }
-  const { workbench } = result;
+  const { workbench } = requireWorkbenchOk(
+    await readWorkbench(run.db, cfg, actor, base),
+  );
   assert.equal(workbench.phase, 'writing');
   assert.deepEqual(workbench.sections, {
     steps: { state: 'available', count: 2 },
     effects: { state: 'unavailable', coverage: 'not recorded' },
   });
-  assert.deepEqual(decodeEventCursor(STORY, ATTEMPT, workbench.cursor!), {
+  const cursor = workbench.cursor;
+  assert.ok(cursor);
+  assert.deepEqual(decodeEventCursor(STORY, ATTEMPT, cursor), {
     step: 5,
     effect: 0,
   });
@@ -201,16 +260,16 @@ test('an authored publication has no trace and counts nothing', async () => {
     publication: [id(7), null, 1],
   });
   const run = fakeDb([...authorized, [row]]);
-  const result = await readWorkbench(run.db, cfg, actor, base);
-  assert.equal(result.kind, 'ok');
-  if (result.kind !== 'ok') {
-    return;
-  }
+  const authoredWorkbench = requireWorkbenchOk(
+    await readWorkbench(run.db, cfg, actor, base),
+  ).workbench;
   const na = { state: 'unavailable', coverage: 'not applicable' };
-  assert.deepEqual(result.workbench.sections, { steps: na, effects: na });
-  assert.equal(result.workbench.cursor, null);
-  assert.equal(result.workbench.selected?.publicationSequence, 1);
-  assert.equal(result.workbench.selected?.publicationId, id(7));
+  assert.deepEqual(authoredWorkbench.sections, { steps: na, effects: na });
+  assert.equal(authoredWorkbench.cursor, null);
+  const selected = authoredWorkbench.selected;
+  assert.ok(selected);
+  assert.equal(selected.publicationSequence, 1);
+  assert.equal(selected.publicationId, id(7));
   assert.equal(run.selects.length, 3);
 });
 
@@ -220,14 +279,14 @@ test('a retried admission gives its publication to the publishing attempt only',
     publication: [id(7), id(8), 2],
   });
   const run = fakeDb([...authorized, [failed], [['0', null]], [['0', null]]]);
-  const result = await readWorkbench(run.db, cfg, actor, base);
-  assert.equal(result.kind, 'ok');
-  if (result.kind !== 'ok') {
-    return;
-  }
-  assert.equal(result.workbench.phase, 'failed');
-  assert.equal(result.workbench.selected?.publicationSequence, null);
-  assert.equal(result.workbench.selected?.publicationId, null);
+  const failedWorkbench = requireWorkbenchOk(
+    await readWorkbench(run.db, cfg, actor, base),
+  ).workbench;
+  assert.equal(failedWorkbench.phase, 'failed');
+  const selected = failedWorkbench.selected;
+  assert.ok(selected);
+  assert.equal(selected.publicationSequence, null);
+  assert.equal(selected.publicationId, null);
 });
 
 const PROFILE = id(20);
@@ -239,18 +298,15 @@ const profileRow = (name = 'Plain teller') => [
   4,
   name,
 ];
-const skillRow = (n: number) => [id(100 + n), `skill-${n}`, n];
-const referenceRow = (n: number) => [`ref-${n}`, COLLECTION, n];
+const skillRow = (n: number) => [id(100 + n), `skill-${String(n)}`, n];
+const referenceRow = (n: number) => [`ref-${String(n)}`, COLLECTION, n];
 const withContext = (
   context: unknown[][][],
   attempt = attemptRow({ configurationRevision: 3, chosenOptionOrdinal: 0 }),
 ) =>
   fakeDb([...authorized, [attempt], [['0', null]], [['0', null]], ...context]);
-const readContext = async (run: ReturnType<typeof fakeDb>) => {
-  const result = await readWorkbench(run.db, cfg, actor, base);
-  assert.equal(result.kind, 'ok');
-  return result.kind === 'ok' ? result.workbench : assert.fail('not ok');
-};
+const readContext = async (run: ReturnType<typeof fakeDb>) =>
+  requireWorkbenchOk(await readWorkbench(run.db, cfg, actor, base)).workbench;
 const CORRUPT = { state: 'unavailable', coverage: 'corrupt' };
 
 test('the context is the admission-pinned configuration, as metadata only', async () => {
@@ -283,16 +339,19 @@ test('the context is the admission-pinned configuration, as metadata only', asyn
   });
   // The admission's own revision is bound, never the story's current one, and no body,
   // description, direction, digest or skill tree is selected.
-  const [profile, skills, references] = run.selects.slice(-3);
-  assert.ok(profile!.params.includes(3));
-  assert.ok(references!.params.includes(3));
-  assert.ok(skills!.params.includes(101));
-  assert.match(skills!.sql, /order by "skill_version"."id"/);
+  const profile = run.selects.at(-3);
+  const skills = run.selects.at(-2);
+  const references = run.selects.at(-1);
+  assert.ok(profile && skills && references);
+  assert.ok(profile.params.includes(3));
+  assert.ok(references.params.includes(3));
+  assert.ok(skills.params.includes(101));
+  assert.match(skills.sql, /order by "skill_version"."id"/);
   assert.match(
-    references!.sql,
+    references.sql,
     /order by "story_configuration_reference"."alias"/,
   );
-  for (const { sql } of [profile!, skills!, references!]) {
+  for (const { sql } of [profile, skills, references]) {
     assert.doesNotMatch(
       sql,
       /"body"|description|direction|digest|"tree"|presentation|created_by|creative|settings/,
@@ -304,12 +363,14 @@ test('the context is the admission-pinned configuration, as metadata only', asyn
 test('more than 100 configured skills show the first 100 and say so', async () => {
   const run = withContext([[profileRow()], range(101, skillRow), []]);
   const { context } = await readContext(run);
-  assert.equal(context.state === 'available' && context.skills.length, 100);
-  assert.equal(context.state === 'available' && context.skillsTruncated, true);
-  assert.equal(
-    context.state === 'available' && context.skills.at(-1)?.name,
-    'skill-100',
-  );
+  if (context.state !== 'available') {
+    assert.fail(`expected available context, got ${context.state}`);
+  }
+  assert.equal(context.skills.length, 100);
+  assert.equal(context.skillsTruncated, true);
+  const lastSkill = context.skills.at(-1);
+  assert.ok(lastSkill);
+  assert.equal(lastSkill.name, 'skill-100');
 });
 
 test('missing, oversized or malformed context is corrupt, not partial', async () => {
@@ -371,11 +432,7 @@ test('events page by each ordinal, at most 100 rows, with one audit row', async 
     range(60, (i) => step(i)),
     range(41, effect),
   ]);
-  const page = await events(run.db);
-  assert.equal(page.kind, 'ok');
-  if (page.kind !== 'ok') {
-    return;
-  }
+  const page = requireEventsOk(await events(run.db));
   assert.equal(page.steps.length, 60);
   assert.equal(page.effects.length, 40);
   assert.equal(page.more, true);
@@ -391,11 +448,14 @@ test('events page by each ordinal, at most 100 rows, with one audit row', async 
   }
 
   const next = fakeDb([...authorized, owned, [], []]);
-  const rest = await events(next.db, page.cursor);
-  assert.ok(next.selects[3]!.params.map(String).includes('60'));
-  assert.ok(next.selects[4]!.params.includes(40));
-  assert.equal(rest.kind === 'ok' && rest.cursor, page.cursor);
-  assert.equal(rest.kind === 'ok' && rest.more, false);
+  const rest = requireEventsOk(await events(next.db, page.cursor));
+  const stepSelect = next.selects[3];
+  const effectSelect = next.selects[4];
+  assert.ok(stepSelect && effectSelect);
+  assert.ok(stepSelect.params.map(String).includes('60'));
+  assert.ok(effectSelect.params.includes(40));
+  assert.equal(rest.cursor, page.cursor);
+  assert.equal(rest.more, false);
 });
 
 test('events stop at the byte bound and still progress past one large row', async () => {
@@ -406,11 +466,7 @@ test('events stop at the byte bound and still progress past one large row', asyn
     range(3, (i) => step(i, big)),
     [effect(1)],
   ]);
-  const page = await events(run.db);
-  assert.equal(page.kind, 'ok');
-  if (page.kind !== 'ok') {
-    return;
-  }
+  const page = requireEventsOk(await events(run.db));
   assert.deepEqual([page.steps.length, page.effects.length], [2, 0]);
   assert.equal(page.more, true);
 
@@ -420,8 +476,8 @@ test('events stop at the byte bound and still progress past one large row', asyn
     [step(1, 'r'.repeat(300 * 1024))],
     [],
   ]);
-  const one = await events(huge.db);
-  assert.equal(one.kind === 'ok' && one.steps.length, 1);
+  const one = requireEventsOk(await events(huge.db));
+  assert.equal(one.steps.length, 1);
 });
 
 test('a cursor is bound to its story and attempt', async () => {
@@ -497,18 +553,24 @@ test('a delta labels added, removed, moved and changed from the interval ends', 
       delta(2, [id(2), 'b.md'], null, null),
       delta(3, [id(3), 'c.md'], [id(4), 'd.md'], 'supporting'),
       delta(4, [id(5), 'e.md'], [id(6), 'e.md'], 'supporting'),
-    ].map(([documentId, bv, bp, av, ap, role]) => ({
-      documentId: documentId!,
-      beforeVersionId: bv as string | null,
-      beforePath: bp as string | null,
-      afterVersionId: av as string | null,
-      afterPath: ap as string | null,
-      role: role as string | null,
-    })),
+    ].map((row) => {
+      const [documentId, bv, bp, av, ap, role] = row;
+      assert.ok(documentId);
+      return {
+        documentId,
+        beforeVersionId: bv as string | null,
+        beforePath: bp as string | null,
+        afterVersionId: av as string | null,
+        afterPath: ap as string | null,
+        role: role as string | null,
+      };
+    }),
   );
-  assert.equal(page.state, 'available');
+  if (page.state !== 'available') {
+    assert.fail(`expected available page, got ${page.state}`);
+  }
   assert.deepEqual(
-    page.state === 'available' && page.changes.map((c) => [c.kind, c.role]),
+    page.changes.map((c) => [c.kind, c.role]),
     [
       ['added', 'passage'],
       ['removed', null],
@@ -516,7 +578,7 @@ test('a delta labels added, removed, moved and changed from the interval ends', 
       ['changed', 'supporting'],
     ],
   );
-  assert.equal(page.state === 'available' && page.nextCursor, null);
+  assert.equal(page.nextCursor, null);
 });
 
 const row = (n: number, role: string | null = 'passage') => ({
@@ -524,7 +586,7 @@ const row = (n: number, role: string | null = 'passage') => ({
   beforeVersionId: null,
   beforePath: null,
   afterVersionId: id(1000 + n),
-  afterPath: `p/${n}.md`,
+  afterPath: `p/${String(n)}.md`,
   role,
 });
 
@@ -533,7 +595,9 @@ test('a page is 50 rows and the 51st makes the cursor', () => {
     scope,
     Array.from({ length: 51 }, (_, n) => row(n)),
   );
-  assert.ok(page.state === 'available');
+  if (page.state !== 'available') {
+    assert.fail(`expected available page, got ${page.state}`);
+  }
   assert.equal(page.changes.length, 50);
   assert.equal(
     page.nextCursor,
@@ -545,7 +609,10 @@ test('a page is 50 rows and the 51st makes the cursor', () => {
   );
   // An empty delta is a real empty page, not a missing record.
   const empty = pageOf(scope, []);
-  assert.ok(empty.state === 'available' && empty.changes.length === 0);
+  if (empty.state !== 'available') {
+    assert.fail(`expected available page, got ${empty.state}`);
+  }
+  assert.equal(empty.changes.length, 0);
 });
 
 test('a missing role, a bad path or an oversize page is corrupt, never shortened', () => {
@@ -591,25 +658,23 @@ test('publication changes read the two editions and audit the publication id', a
     [delta(1, null, [id(1), 'a.md'], null).slice(0, 5)],
     [[docId(1), id(1), 'passage']],
   ]);
-  const read = await result;
-  assert.equal(read.kind, 'ok');
-  assert.ok(read.kind === 'ok' && read.page.state === 'available');
-  assert.equal(
-    read.kind === 'ok' && read.page.state === 'available'
-      ? read.page.changes[0]?.role
-      : undefined,
-    'passage',
-  );
-  assert.deepEqual(run.audits[0]?.includes('publication-changes'), true);
-  assert.ok(run.audits[0]?.includes(PUBLICATION));
-  const [versions, roles] = run.selects.slice(-2);
-  assert.ok(!/body|title|labels|sha256/.test(versions!.sql));
-  assert.ok(versions!.params.includes(id(22)) && versions!.params.includes(2));
+  const read = requirePublicationChangesOk(await result);
+  const publicationPage = requireAvailablePublicationPage(read.page);
+  const firstChange = publicationPage.changes[0];
+  assert.ok(firstChange);
+  assert.equal(firstChange.role, 'passage');
+  const audit = run.audits[0];
+  assert.ok(audit);
+  assert.deepEqual(audit.includes('publication-changes'), true);
+  assert.ok(audit.includes(PUBLICATION));
+  const versions = run.selects.at(-2);
+  const roles = run.selects.at(-1);
+  assert.ok(versions && roles);
+  assert.ok(!/body|title|labels|sha256/.test(versions.sql));
+  assert.ok(versions.params.includes(id(22)) && versions.params.includes(2));
   // One batched role lookup for the page, matched by publication and version.
-  assert.match(roles!.sql, /story_publication_document/);
-  assert.ok(
-    roles!.params.includes(PUBLICATION) && roles!.params.includes(id(1)),
-  );
+  assert.match(roles.sql, /story_publication_document/);
+  assert.ok(roles.params.includes(PUBLICATION) && roles.params.includes(id(1)));
 });
 
 test('a foreign publication is not found and a bad cursor is refused after association', async () => {
@@ -671,7 +736,7 @@ test('expense cursor accepts only its own canonical encoding for this attempt', 
 const usageAttempt = (n: number): AttemptView => ({
   ...attemptView(n === 1 ? 'settled' : 'reserved'),
   attemptId: id(100 + n),
-  attemptKey: `dispatch-${n}`,
+  attemptKey: `dispatch-${String(n)}`,
   amountMicrousd: 500n,
   costUsd: n === 1 ? '0.000123' : null,
   costMicrousd: n === 1 ? 124n : null,
@@ -704,9 +769,9 @@ const usageOperation = (
   attempts,
   ...over,
 });
-const stepFor = (n: number, key = `dispatch-${n}`) => ({
+const stepFor = (n: number, key = `dispatch-${String(n)}`) => ({
   stepId: id(200 + n),
-  logicalAttemptId: `logical-${n}`,
+  logicalAttemptId: `logical-${String(n)}`,
   ordinal: BigInt(n),
   physicalDispatchKey: key,
 });
@@ -723,7 +788,9 @@ test('expense page maps Usage facts and shows no step as null', () => {
     0,
     new Map([[id(101), stepFor(1)]]),
   );
-  assert.ok(page.state === 'available');
+  if (page.state !== 'available') {
+    assert.fail(`expected available expense page, got ${page.state}`);
+  }
   assert.equal(page.disposition, 'pending');
   assert.equal(page.closedToNew, false);
   assert.equal(page.bookedUsd, '0.000123');
@@ -748,19 +815,22 @@ test('expense page maps Usage facts and shows no step as null', () => {
     notFinal: 1,
   });
   assert.deepEqual(page.allowance, { status: 'not-recorded' });
-  assert.deepEqual(page.rows[0]?.step, {
+  const firstUsageRow = page.rows[0];
+  const secondUsageRow = page.rows[1];
+  assert.ok(firstUsageRow && secondUsageRow);
+  assert.deepEqual(firstUsageRow.step, {
     stepId: id(201),
     logicalAttemptId: 'logical-1',
     ordinal: 1,
   });
-  assert.deepEqual(page.rows[0]?.final, {
+  assert.deepEqual(firstUsageRow.final, {
     source: 'runtime',
     inputTokens: 5,
     outputTokens: 6,
   });
-  assert.equal(page.rows[1]?.step, null);
-  assert.equal(page.rows[1]?.final, null);
-  assert.equal(page.rows[0]?.usageOrdinal, 1);
+  assert.equal(secondUsageRow.step, null);
+  assert.equal(secondUsageRow.final, null);
+  assert.equal(firstUsageRow.usageOrdinal, 1);
   assert.equal(page.nextCursor, null);
   assert.ok(!JSON.stringify(page).includes(id(101)));
   assert.ok(!JSON.stringify(page).includes('dispatch-1'));
@@ -777,7 +847,9 @@ test('expense page shows an authorized call as possibly sent and an unknown outc
     0,
     new Map(),
   );
-  assert.ok(page.state === 'available');
+  if (page.state !== 'available') {
+    assert.fail(`expected available expense page, got ${page.state}`);
+  }
   assert.deepEqual(
     page.rows.map((row) => [row.state, row.disposition, row.held]),
     [
@@ -793,7 +865,9 @@ test('expense page shows an authorized call as possibly sent and an unknown outc
 test('expense page pages by Usage ordinal and is corrupt for a mismatched step or an unknown state', () => {
   const many = Array.from({ length: 51 }, (_, i) => usageAttempt(i + 1));
   const first = expensePageOf(expenseScope, usageOperation(many), 0, new Map());
-  assert.ok(first.state === 'available');
+  if (first.state !== 'available') {
+    assert.fail(`expected available expense page, got ${first.state}`);
+  }
   assert.equal(first.rows.length, 50);
   assert.equal(decodeExpenseCursor(STORY, ATTEMPT, first.nextCursor ?? ''), 50);
   const second = expensePageOf(
@@ -802,7 +876,9 @@ test('expense page pages by Usage ordinal and is corrupt for a mismatched step o
     50,
     new Map(),
   );
-  assert.ok(second.state === 'available');
+  if (second.state !== 'available') {
+    assert.fail(`expected available expense page, got ${second.state}`);
+  }
   assert.deepEqual(
     second.rows.map((row) => row.usageOrdinal),
     [51],
@@ -844,7 +920,9 @@ test('expense page keeps a wide exact decimal and refuses invalid decimal syntax
     0,
     new Map(),
   );
-  assert.ok(page.state === 'available');
+  if (page.state !== 'available') {
+    assert.fail(`expected available expense page, got ${page.state}`);
+  }
   assert.equal(page.bookedUsd, wide);
   assert.equal(page.capMicrousd, '7'.repeat(60));
   for (const settledUsd of [

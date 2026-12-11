@@ -207,15 +207,15 @@ function fakeDb(world: World = {}) {
         return chain;
       },
     }),
-    execute: async (statement: SQL) => {
+    execute: (statement: SQL) => {
       const { sql } = new PgDialect().sqlToQuery(statement);
       if (sql.includes('lock_timeout')) {
         log.push('lock timeout');
         // The finance transaction restores the lock timeout it read.
-        return { rows: [{ previous: '0' }] };
+        return Promise.resolve({ rows: [{ previous: '0' }] });
       } else if (sql.includes('clock_timestamp')) {
         log.push('clock');
-        return { rows: [{ past: past.shift() }] };
+        return Promise.resolve({ rows: [{ past: past.shift() }] });
       } else if (sql.includes('pg_advisory_xact_lock(')) {
         log.push('command lock');
         if (world.lockError) {
@@ -227,7 +227,7 @@ function fakeDb(world: World = {}) {
           receipt = 'launch';
         }
       }
-      return { rows: [] };
+      return Promise.resolve({ rows: [] });
     },
   };
   Object.assign(tx, {
@@ -236,7 +236,7 @@ function fakeDb(world: World = {}) {
   });
   const db = {
     ...tx,
-    transaction: async (run: (handle: unknown) => Promise<unknown>) => run(tx),
+    transaction:  (run: (handle: unknown) => Promise<unknown>) => Promise.resolve(run(tx)),
   } as unknown as Parameters<typeof readLaunchStatus>[0];
   return { db, log };
 }
@@ -443,7 +443,6 @@ test('an operation reads its own attempt and proves nothing without its quote', 
     attempts: [attempt({ status: 'failed_known' })],
   });
   assert.equal(failed.status, 'found');
-  assert.ok(failed.status === 'found');
   assert.equal(failed.operation.state, 'failed_known');
   assert.deepEqual(failed.operation.actions, {
     checkStatus: false,

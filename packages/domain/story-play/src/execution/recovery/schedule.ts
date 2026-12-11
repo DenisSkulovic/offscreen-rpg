@@ -39,11 +39,16 @@ export function isCurrentSchedule(
 /** One 60 s interval with no offset, and no calendar. */
 function isEveryMinute(spec: ScheduleDescription['spec']): boolean {
   const intervals = spec.intervals ?? [];
+  const first = intervals[0];
+  if (first === undefined) {
+    return false;
+  }
+  const offset = first.offset;
   return (
     intervals.length === 1 &&
-    intervals[0]!.every === EVERY_MS &&
+    first.every === EVERY_MS &&
     // The server may leave a zero phase unset.
-    (intervals[0]!.offset ?? 0) === 0 &&
+    offset === 0 &&
     (spec.calendars ?? []).length === 0
   );
 }

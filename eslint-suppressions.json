@@ -202,9 +202,6 @@
     }
   },
   "packages/domain/story-play/src/activities/create-activities.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "max-lines": {
       "count": 1
     },
@@ -287,9 +284,6 @@
     }
   },
   "packages/domain/story-play/src/content/erase.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -303,9 +297,6 @@
     }
   },
   "packages/domain/story-play/src/content/write.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "max-params": {
       "count": 1
     }
@@ -329,11 +320,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "packages/domain/story-play/src/execution/recovery/schedule.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
     }
   },
   "packages/domain/story-play/src/inspection/attempt-expense.ts": {
@@ -360,11 +346,8 @@
     }
   },
   "packages/domain/story-play/src/inspection/live/stream.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "complexity": {
-      "count": 4
+      "count": 3
     },
     "max-depth": {
       "count": 1
@@ -404,9 +387,6 @@
     }
   },
   "packages/domain/story-play/src/progress/player-stream.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -464,9 +444,6 @@
     }
   },
   "packages/domain/story-play/src/publication/writer-references.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -479,20 +456,7 @@
       "count": 2
     }
   },
-  "packages/domain/story-play/src/reads/home.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "packages/domain/story-play/src/reads/publications.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    }
-  },
   "packages/domain/story-play/src/reads/story-view.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -527,9 +491,6 @@
     }
   },
   "packages/domain/story-play/src/workspace/edit-files.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "complexity": {
       "count": 3
     },
@@ -612,9 +573,6 @@
     }
   },
   "packages/domain/story-play/src/writing/steps/authorize.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -627,15 +585,7 @@
       "count": 1
     }
   },
-  "packages/domain/story-play/src/writing/steps/capture.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "packages/domain/story-play/src/writing/steps/generate-step.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    },
     "complexity": {
       "count": 3
     },
@@ -653,19 +603,11 @@
     }
   },
   "packages/domain/story-play/src/writing/steps/recover.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
     "max-lines-per-function": {
       "count": 2
-    }
-  },
-  "packages/domain/story-play/src/writing/steps/release.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
     }
   },
   "packages/domain/story-play/src/writing/steps/reserve.ts": {
@@ -680,16 +622,10 @@
     }
   },
   "packages/domain/story-play/src/writing/steps/settle.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
     "max-depth": {
-      "count": 1
-    },
-    "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {

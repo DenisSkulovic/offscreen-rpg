@@ -21,9 +21,9 @@ import {
   identityOf,
   key,
   openWorking,
+  queryOne,
   sha256,
   withMigrator,
-  type WorkingHarness,
 } from '../fixtures/rows.js';
 
 let fx: StoryPlayFixture;
@@ -31,7 +31,7 @@ before(async () => {
   fx = await provision();
 });
 after(async () => {
-  await fx?.cleanup();
+  await fx.cleanup();
 });
 
 test('effect ordinals are contiguous, unique and in commit order under concurrent research-style writers', async () => {
@@ -42,7 +42,7 @@ test('effect ordinals are contiguous, unique and in commit order under concurren
   const commits: { effectKey: string; at: bigint }[] = [];
   const writer = async (w: number) => {
     for (let i = 0; i < effectsPerWriter; i++) {
-      const effectKey = `research-${w}-${i}-${key()}`;
+      const effectKey = `research-${String(w)}-${String(i)}-${key()}`;
       await fx.runtime.transaction(async (tx) => {
         const grant = await fence(tx);
         await recordEffect(tx, {
@@ -63,7 +63,7 @@ test('effect ordinals are contiguous, unique and in commit order under concurren
   // Mixed with provider writes and reads on the same attempt (own pool connections).
   const providerOps = (async () => {
     for (let i = 0; i < 4; i++) {
-      await h.mount().fs.writeFile(`notes/n${i}.md`, `note ${i}`);
+      await h.mount().fs.writeFile(`notes/n${String(i)}.md`, `note ${String(i)}`);
       await h.mount().fs.readFile('lore/a.md');
     }
   })();
@@ -85,13 +85,23 @@ test('effect ordinals are contiguous, unique and in commit order under concurren
   // Commit order: the ordinal is allocated under the attempt row lock, held to commit, so the
   // order in which commits returned equals the ordinal order for every research writer.
   const ordinalOf = new Map(rows.map((r) => [r.effect_key, r.ordinal]));
-  const byCommit = commits.map((c) => ordinalOf.get(c.effectKey)!);
+  const ordinalFor = (effectKey: string) => {
+    const ordinal = ordinalOf.get(effectKey);
+    if (ordinal === undefined) {
+      assert.fail(`missing ordinal for ${effectKey}`);
+    }
+    return ordinal;
+  };
+  const byCommit = commits.map((c) => ordinalFor(c.effectKey));
   const perWriter = new Map<string, number[]>();
   for (const c of commits) {
-    const w = c.effectKey.split('-')[1]!;
-    perWriter.set(w, [
-      ...(perWriter.get(w) ?? []),
-      ordinalOf.get(c.effectKey)!,
+    const writerKey = c.effectKey.split('-')[1];
+    if (writerKey === undefined) {
+      assert.fail(`bad effect key ${c.effectKey}`);
+    }
+    perWriter.set(writerKey, [
+      ...(perWriter.get(writerKey) ?? []),
+      ordinalFor(c.effectKey),
     ]);
   }
   for (const list of perWriter.values()) {
@@ -103,13 +113,20 @@ test('effect ordinals are contiguous, unique and in commit order under concurren
   }
   const sortedByCommit = [...commits]
     .sort((a, b) => (a.at < b.at ? -1 : 1))
-    .map((c) => ordinalOf.get(c.effectKey)!);
+    .map((c) => ordinalFor(c.effectKey));
   // A commit's return is observed after its ordinal was allocated, so the next ordinal is never
   // returned strictly before an earlier one by more than the writer interleaving: check monotonic runs.
-  assert.equal(byCommit.length, writerCount * PER);
+  assert.equal(byCommit.length, writerCount * effectsPerWriter);
+  const prevOrdinal = (index: number, ordinals: number[]) => {
+    const value = ordinals[index - 1];
+    if (value === undefined) {
+      assert.fail('missing previous ordinal');
+    }
+    return value;
+  };
   assert.equal(
-    sortedByCommit.filter((o, i, a) => i > 0 && o < a[i - 1]!).length <=
-      writerCount - 1,
+    sortedByCommit.filter((o, i, a) => i > 0 && o < prevOrdinal(i, a))
+      .length <= writerCount - 1,
     true,
     'commit-return order follows ordinal order (JS resume order may swap only concurrent returns)',
   );
@@ -230,18 +247,20 @@ test('FND-Q5 (in-process): two runtimes with separate pools and trackers refuse 
       ]),
     );
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
-    const lost = results.find((r) => r.status === 'rejected')!;
+    const lost = results.find(
+      (r): r is PromiseRejectedResult => r.status === 'rejected',
+    );
+    if (lost === undefined) {
+      assert.fail('expected a rejected race');
+    }
     assert.ok(lost.reason instanceof StaleFileError);
 
-    const [{ n }] = await withMigrator(
-      fx,
-      async (c) =>
-        (
-          await c.query(
-            `select count(*)::int as n from story_play_working_revision where working_set_id = $1`,
-            [h.setId],
-          )
-        ).rows,
+    const { n } = await withMigrator(fx, (c) =>
+      queryOne<{ n: number }>(
+        c,
+        `select count(*)::int as n from story_play_working_revision where working_set_id = $1`,
+        [h.setId],
+      ),
     );
     assert.equal(
       n,
@@ -257,5 +276,4 @@ test('FND-Q5 (in-process): two runtimes with separate pools and trackers refuse 
   } finally {
     await second.close();
   }
-  null as unknown as WorkingHarness;
 });

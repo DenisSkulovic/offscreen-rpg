@@ -9,7 +9,6 @@ import {
   createDatabase,
   readDatabaseConfig,
   type Database,
-  type Db,
   type Tx,
 } from '@offscreen/db';
 import type { Actor } from '@offscreen/document-collections';
@@ -22,6 +21,7 @@ import {
   settleAttempt,
   type FinanceLock,
 } from '@offscreen/usage/composition';
+import { headRow } from '../fixtures/rows.js';
 import { executorRefOf } from '../../src/writing/attempts/bind.js';
 import { USAGE_SOURCE } from '../../src/writing/usage.js';
 import {
@@ -310,7 +310,8 @@ export async function createHarness(
   const { authority, storyRuntime } = DEPLOYMENTS[mode];
   const fx = await provision();
   const database = new URL(fx.migratorUrl).pathname.slice(1);
-  const raw = process.env.DB_TEST_ADMIN_URL!;
+  const raw = process.env.DB_TEST_ADMIN_URL;
+  assert.ok(raw, 'DB_TEST_ADMIN_URL is required (disposable instance only)');
   const adminUrl = new URL(raw);
   const superUrl = urlFor(
     raw,
@@ -467,10 +468,12 @@ export async function createHarness(
           'usage_operation',
           'usage_attempt',
         ];
-        const [row] = await rows<Record<string, number>>(
-          `select ${tables.map((t) => `(select count(*)::int from ${t}) as ${t}`).join(', ')}`,
+        return headRow(
+          await rows<Record<string, number>>(
+            `select ${tables.map((t) => `(select count(*)::int from ${t}) as ${t}`).join(', ')}`,
+          ),
+          'table counts',
         );
-        return row!;
       },
       deps,
       player,
@@ -518,11 +521,14 @@ export async function createHarness(
       },
       async expired(expiresAt) {
         for (let i = 0; i < 400; i += 1) {
-          const [row] = await rows<{ past: boolean }>(
-            'select clock_timestamp() > $1::timestamptz as past',
-            [expiresAt],
+          const row = headRow(
+            await rows<{ past: boolean }>(
+              'select clock_timestamp() > $1::timestamptz as past',
+              [expiresAt],
+            ),
+            'clock past quote expiry',
           );
-          if (row!.past) {
+          if (row.past) {
             return;
           }
           await new Promise((r) => setTimeout(r, 25));
@@ -558,23 +564,26 @@ export async function launchedRef(
   const result = await h.launch(
     who,
     q,
-    { holdPermitted: async () => true },
+    { holdPermitted: () => Promise.resolve(true) },
     { openingPolicy },
   );
   assert.ok(
     result.status === 'admitted',
     `${JSON.stringify(result)} ${h.errors.join()}`,
   );
-  const [row] = await h.rows<{ admissionId: string; attemptId: string }>(
-    `select admission_id as "admissionId", attempt_id as "attemptId"
+  const row = headRow(
+    await h.rows<{ admissionId: string; attemptId: string }>(
+      `select admission_id as "admissionId", attempt_id as "attemptId"
        from story_play_command where actor_user_id = $1 and command_key = $2`,
-    [who.actor.userId, q.launchId],
+      [who.actor.userId, q.launchId],
+    ),
+    'launch command receipt',
   );
   return {
     player: who,
     launchId: q.launchId,
     storyId: result.storyId,
-    ...row!,
+    ...row,
   };
 }
 
@@ -737,20 +746,25 @@ export async function dispatched(
 
 /* ---------- Lock overlap ---------- */
 
-const signal = () => {
-  let fire!: () => void;
-  const fired = new Promise<void>((resolve) => (fire = resolve));
+const signal = (): { fire: () => void; fired: Promise<void> } => {
+  let fire: () => void = () => assert.fail('signal not initialized');
+  const fired = new Promise<void>((resolve) => {
+    fire = resolve;
+  });
   return { fire, fired };
 };
 
 /** Resolves once a backend of this database waits for a lock. */
 async function someoneWaits(h: Harness): Promise<void> {
   for (let i = 0; i < 200; i += 1) {
-    const [row] = await h.rows<{ n: number }>(
-      `select count(*)::int as n from pg_locks l join pg_stat_activity a on a.pid = l.pid
+    const row = headRow(
+      await h.rows<{ n: number }>(
+        `select count(*)::int as n from pg_locks l join pg_stat_activity a on a.pid = l.pid
         where not l.granted and a.datname = current_database()`,
+      ),
+      'blocked lock waiters',
     );
-    if (row!.n > 0) {
+    if (row.n > 0) {
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, 5));

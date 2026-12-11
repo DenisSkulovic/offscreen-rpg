@@ -14,6 +14,7 @@ import type {
 import { draftsFilesystem } from '../../src/workspace/drafts/filesystem.js';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import { settlementDouble } from '../fixtures/settlement.js';
+import { headRow } from '../fixtures/rows.js';
 import { AuthorityDenied } from '@offscreen/stories';
 import { settledFileRead } from '../../src/writing/tools/file-reads.js';
 import type { LocalToolBinding } from '@offscreen/agents/composition';
@@ -60,13 +61,17 @@ function memoryArea(
     provider: 'memory',
     status: 'ready',
     readOnly: false,
-    async init() {},
-    async destroy() {},
-    async isReady() {
-      return true;
+    init() {
+      return Promise.resolve();
     },
-    async getInfo() {
-      return { id: 'mem', name: 'mem', provider: 'memory', status: 'ready' };
+    destroy() {
+      return Promise.resolve();
+    },
+     isReady() {
+      return Promise.resolve(true)
+    },
+     getInfo() {
+      return Promise.resolve({ id: 'mem', name: 'mem', provider: 'memory', status: 'ready' })
     },
     async readFile(path: string) {
       const text = store.get(key(path));
@@ -85,31 +90,32 @@ function memoryArea(
       await world.afterRead?.();
       return world.text ?? text;
     },
-    async writeFile(path: string, content: string) {
+     writeFile(path: string, content: string) {
       world.onWrite?.(invocation.observe);
       world.revision += 1;
-      store.set(key(path), String(content));
+      store.set(key(path), content);
       invocation.observe({ kind: 'known-applied' });
+      return Promise.resolve();
     },
-    async stat(path: string) {
+     stat(path: string) {
       const text = store.get(key(path));
       if (text === undefined) {
         throw new FileNotFoundError(path);
       }
-      return {
+      return Promise.resolve({
         name: key(path),
         path,
         type: 'file',
         size: text.length,
         createdAt: new Date(world.revision),
         modifiedAt: new Date(world.revision),
-      };
+      })
     },
-    async exists(path: string) {
-      return store.has(key(path));
+     exists(path: string) {
+      return Promise.resolve(store.has(key(path)))
     },
-    async readdir() {
-      return [];
+     readdir() {
+      return Promise.resolve([])
     },
   };
   return fs as unknown as WorkspaceFilesystem;
@@ -122,9 +128,9 @@ function parts(
   double = settlementDouble(),
 ): WriterParts {
   const atHand = Array.from({ length: 20 }, (_, i) => ({
-    path: `/story/chapter-${i}.md`,
+    path: `/story/chapter-${String(i)}.md`,
     versionId: '00000000-0000-4000-8000-000000000000',
-    title: `Chapter ${i}`,
+    title: `Chapter ${String(i)}`,
   }));
   return {
     purpose,
@@ -148,28 +154,28 @@ function parts(
         disclose,
       ),
     readOnlyMounts: () => ({}),
-    grep: async () => ({
+    grep:  () => Promise.resolve(({
       matches: [
         { path: '/story/a.md', line: 1, column: 7, text: 'alpha beta' },
       ],
       incomplete: null,
-    }),
+    })),
     research: {
-      search: async () => ({ items: [] }),
-      history: async () => ({ versions: [] }),
+      search:  () => Promise.resolve(({ items: [] })),
+      history:  () => Promise.resolve(({ versions: [] })),
     },
-    seal: async (_proposal, _signal, observe, effectKey) => {
+    seal:  (_proposal, _signal, observe, effectKey) => {
       observe({ kind: 'known-applied', receiptRef: effectKey });
-      return { sealed: 'sealed-ref' };
+      return Promise.resolve({ sealed: 'sealed-ref' })
     },
-    resolveDocument: async (path) =>
-      path === '/story/a.md'
+    resolveDocument:  (path) =>
+      Promise.resolve(path === '/story/a.md'
         ? {
             scope: 'working:candidate',
             documentId: world.documentId,
             revision: world.revision,
           }
-        : undefined,
+        : undefined),
   };
 }
 
@@ -206,12 +212,12 @@ function scripted(
   const log: { name: string; kind: string }[] = [];
   let step = 0;
   const ports: TurnPorts = {
-    async generateStep() {
+     generateStep() {
       const entry = generate[step++];
       if (entry === undefined) {
         throw new Error('unscripted generateStep');
       }
-      return entry as never;
+      return Promise.resolve(entry as never)
     },
     async invokeTool(invocation) {
       const result = await mission.bindings.invoke(
@@ -316,14 +322,13 @@ test('the real tool definition has the writer tools and none of the retired or u
 });
 
 test('an initialization proposal has no passage; an opening has one', () => {
-  const init = JSON.stringify(
-    (
-      proposalSchemaFor('initialization') as unknown as {
-        toJSONSchema(): unknown;
-      }
-    ).toJSONSchema?.() ??
-      Object.keys(proposalSchemaFor('initialization').shape),
-  );
+  const initializationSchema = proposalSchemaFor('initialization');
+  const initShape =
+    'toJSONSchema' in initializationSchema &&
+    typeof initializationSchema.toJSONSchema === 'function'
+      ? initializationSchema.toJSONSchema()
+      : Object.keys(initializationSchema.shape);
+  const init = JSON.stringify(initShape);
   assert.equal(init.includes('passage'), false);
   assert.equal(init.includes('offeredIntentions'), false);
   assert.ok('passage' in proposalSchemaFor('opening').shape);
@@ -354,7 +359,7 @@ for (const purpose of WRITER_PURPOSES) {
     assert.equal(admit(definition.instructions).ok, true);
     const room =
       CONTEXT_CAPS.instructionsBytes - descriptorBytes - instructionsBytes;
-    assert.ok(room > 0, `no headroom: ${room}`);
+    assert.ok(room > 0, `no headroom: ${String(room)}`);
     assert.equal(
       admit(`${definition.instructions}${'x'.repeat(room)}`).ok,
       true,
@@ -393,7 +398,7 @@ const run = async (
 ) =>
   (
     await mission.bindings.invoke(name, input, {
-      effectKey: `${name}-${(calls += 1)}`,
+      effectKey: `${name}-${String((calls += 1))}`,
       signal,
     })
   ).outcome;
@@ -461,15 +466,17 @@ test('an oversized read result is refused and records nothing', async () => {
   const double = settlementDouble();
   const buffers = new Map<string, Disclosure[]>();
   const recorded: unknown[] = [];
-  const inner = async (_input: unknown, context: { effectKey: string }) => {
-    buffers.get(context.effectKey)!.push({
+  const inner = (_input: unknown, context: { effectKey: string }) => {
+    const bucket = buffers.get(context.effectKey) ?? [];
+    bucket.push({
       observation: {
         scope: 'working:candidate',
         document_id: 'd1',
         revision: 1,
       },
     });
-    return {
+    buffers.set(context.effectKey, bucket);
+    return Promise.resolve({
       outcome: { kind: 'ok' as const, output: 'a result over the bound' },
       disposition: { kind: 'known-no-effect' as const },
       custody: {
@@ -478,7 +485,7 @@ test('an oversized read result is refused and records nothing', async () => {
         toolVersion: 'v',
         intentSha256: 'i',
       },
-    };
+    })
   };
   const read = settledFileRead(
     { name: 'read_file', invoke: inner } as unknown as LocalToolBinding,
@@ -536,8 +543,8 @@ test('a denial a listing swallows is denied, from the real authority error', asy
   const double = settlementDouble();
   const denied: WriterParts['readOnlyMounts'] = () => ({
     '/drafts': draftsFilesystem({
-      load: async () => {
-        throw new AuthorityDenied();
+      load:  () => {
+        return Promise.reject(new AuthorityDenied())
       },
     }),
   });
@@ -552,7 +559,7 @@ test('a denial a listing swallows is denied, from the real authority error', asy
 
 const draftMounts: WriterParts['readOnlyMounts'] = (disclose) => ({
   '/drafts': draftsFilesystem({
-    load: async () => [
+    load:  () => Promise.resolve([
       {
         id: 'draft-1',
         digest: 'a'.repeat(64),
@@ -561,7 +568,7 @@ const draftMounts: WriterParts['readOnlyMounts'] = (disclose) => ({
         text: 'a draft',
         createdAt: new Date(0),
       },
-    ],
+    ]),
     ...(disclose && {
       onRead: (draft) => {
         disclose({
@@ -589,10 +596,11 @@ test('a file read settles exactly once, with the served identity and the returne
   assert.equal(double.rows().length, 1);
   assert.equal(double.contentRows(), 1);
   const digest = createHash('sha256')
-    .update(JSON.stringify(outcome.kind === 'ok' ? outcome.output : ''))
+    .update(JSON.stringify((outcome as { kind: 'ok'; output: unknown }).output))
     .digest('hex');
-  assert.ok(double.rows()[0]!.includes(digest));
-  assert.ok(double.rows()[0]!.includes('draft-1'));
+  const row = headRow(double.rows(), 'expected settle row');
+  assert.ok(row.includes(digest));
+  assert.ok(row.includes('draft-1'));
   assert.deepEqual(mission.tracker.observations(), []);
 });
 
@@ -700,25 +708,25 @@ test('saturated reads, listing and ranked search are recoverable busy, never an 
     provider: 'memory',
     status: 'ready',
     readOnly: true,
-    readFile: async () => guard('kept draft'),
-    readdir: async () => guard([{ name: 'd.md', type: 'file' }]),
-    stat: async () =>
-      guard({
+    readFile:  () => Promise.resolve(guard('kept draft')),
+    readdir:  () => Promise.resolve(guard([{ name: 'd.md', type: 'file' }])),
+    stat:  () =>
+      Promise.resolve(guard({
         name: 'd.md',
         path: '/d.md',
         type: 'file',
         size: 10,
         createdAt: new Date(0),
         modifiedAt: new Date(0),
-      }),
-    exists: async () => true,
+      })),
+    exists:  () => Promise.resolve(true),
   } as unknown as WorkspaceFilesystem;
   const mission = await composeWriter({
     ...base,
     readOnlyMounts: () => ({ '/drafts': drafts }),
     research: {
       ...base.research,
-      search: async () => guard({ items: [] }),
+      search:  () => Promise.resolve(guard({ items: [] })),
     },
   });
   const calls = [

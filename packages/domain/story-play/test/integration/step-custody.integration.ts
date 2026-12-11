@@ -30,7 +30,7 @@ import {
   storeResult,
   type SettleStepInput,
 } from '../../src/writing/steps/settle.js';
-import { recordExecutor } from '../fixtures/rows.js';
+import { headRow, queryRows, recordExecutor } from '../fixtures/rows.js';
 import {
   createHarness,
   scriptedWriterAuthority,
@@ -44,15 +44,16 @@ before(async () => {
   // story_play_step: exactly what game_runtime holds.
   const admin = await h.superuser();
   try {
-    const grants = await admin.query<{ grant: string }>(
+    const grants = await queryRows<{ grant: string }>(
+      admin,
       `select format('grant %s on table public.%I to usage_composition_runtime',
                      privilege_type, table_name) as "grant"
          from information_schema.role_table_grants
         where grantee = 'game_runtime' and table_schema = 'public'
           and table_name = 'story_play_step'`,
     );
-    assert.ok(grants.rows.length > 0);
-    for (const row of grants.rows) {
+    assert.ok(grants.length > 0);
+    for (const row of grants) {
       await admin.query(row.grant);
     }
   } finally {
@@ -63,7 +64,7 @@ beforeEach(() => {
   h.errors.length = 0;
 });
 after(async () => {
-  await h?.close();
+  await h.close();
 });
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -96,13 +97,16 @@ const wireBytes = (attemptId: string) =>
 async function ready(deadlineMs = 10 * 60_000): Promise<Ready> {
   const player = await h.player();
   const { quoted, storyId } = await launch(player);
-  const [row] = await h.rows<{ attemptId: string; operationId: string }>(
-    `select a.id as "attemptId", a.usage_operation_id as "operationId"
+  const row = headRow(
+    await h.rows<{ attemptId: string; operationId: string }>(
+      `select a.id as "attemptId", a.usage_operation_id as "operationId"
        from story_play_command c join story_play_attempt a on a.id = c.attempt_id
       where c.actor_user_id = $1 and c.command_key = $2`,
-    [player.actor.userId, quoted.launchId],
+      [player.actor.userId, quoted.launchId],
+    ),
+    'launch attempt row',
   );
-  const { attemptId, operationId } = row!;
+  const { attemptId, operationId } = row;
   const run: RunRef = {
     namespace: 'ns',
     workflowId: `wf-${attemptId}`,
@@ -115,10 +119,13 @@ async function ready(deadlineMs = 10 * 60_000): Promise<Ready> {
   );
   assert.deepEqual(bound, { status: 'committed', value: { status: 'bound' } });
   await recordExecutor(h.fx, attemptId, executorRef);
-  const [captured] = await captureBodies(
-    h.db,
-    { storyId, attemptId, userId: player.actor.userId, executorRef },
-    [{ text: `instructions ${attemptId}`, mediaType: 'text/plain' }],
+  const captured = headRow(
+    await captureBodies(
+      h.db,
+      { storyId, attemptId, userId: player.actor.userId, executorRef },
+      [{ text: `instructions ${attemptId}`, mediaType: 'text/plain' }],
+    ),
+    'instruction body',
   );
   const bytes = wireBytes(attemptId);
   return {
@@ -136,7 +143,7 @@ async function ready(deadlineMs = 10 * 60_000): Promise<Ready> {
       stepId: 'step-1',
       try: 1,
       turnId: 'turn-1',
-      inputDigests: [captured!.digest],
+      inputDigests: [captured.digest],
       // 10 000 input tokens at 100 and 10 000 output at 400 per million: 5 micro-USD.
       wire: { sha256: sha(bytes.toString()), size: bytes.length },
       maxOutputTokens: 10_000,
@@ -205,6 +212,11 @@ const flags = (r: Ready) =>
     [r.operationId],
   );
 
+const usageOf = async (r: Ready) =>
+  headRow(await money(r), 'usage attempt');
+
+const stepOf = async (r: Ready) => headRow(await steps(r), 'story play step');
+
 const steps = (r: Ready) =>
   h.rows<{
     try: string;
@@ -261,16 +273,22 @@ async function result(r: Ready, text?: string) {
  */
 async function markByErasure(r: Ready): Promise<void> {
   const text = `elsewhere ${randomUUID()}`;
-  const [other] = await captureBodies(h.db, r.input, [
-    { text, mediaType: 'text/plain' },
-  ]);
-  await eraseContent(h.fx.runtime, r.storyId, other!.digest);
-  const [row] = await h.rows<{ marked: boolean }>(
-    `select erasure_pending_at is not null as marked
-       from story_play_attempt where id = $1`,
-    [r.attemptId],
+  const other = headRow(
+    await captureBodies(h.db, r.input, [
+      { text, mediaType: 'text/plain' },
+    ]),
+    'erasure body',
   );
-  assert.equal(row!.marked, true);
+  await eraseContent(h.fx.runtime, r.storyId, other.digest);
+  const marked = headRow(
+    await h.rows<{ marked: boolean }>(
+      `select erasure_pending_at is not null as marked
+       from story_play_attempt where id = $1`,
+      [r.attemptId],
+    ),
+    'erasure marker',
+  );
+  assert.equal(marked.marked, true);
 }
 
 const contentClass = async (r: Ready, digest: string) =>
@@ -328,7 +346,7 @@ test('reserve, authorize and settle a known cost; each replay is idempotent', as
     'denied',
   );
   assert.deepEqual(await authorize(r, reserved), { kind: 'not_reserved' });
-  assert.equal((await money(r))[0]!.state, 'authorized');
+  assert.equal((await usageOf(r)).state, 'authorized');
   assert.deepEqual(await recover(r), { kind: 'unknown', try: 1 });
   // A reserve rerun after dispatch reads the stored try.
   const late = await reserveStep(
@@ -360,9 +378,10 @@ test('reserve, authorize and settle a known cost; each replay is idempotent', as
   const booked = await money(r);
   const seen = await settlements(r);
   assert.equal(booked.length, 1);
-  assert.equal(booked[0]!.state, 'settled');
-  assert.equal(Number(booked[0]!.actual), 0.000003);
-  assert.equal(booked[0]!.effect, `effect-${r.attemptId}`);
+  const bookedUsage = headRow(booked, 'booked usage');
+  assert.equal(bookedUsage.state, 'settled');
+  assert.equal(Number(bookedUsage.actual), 0.000003);
+  assert.equal(bookedUsage.effect, `effect-${r.attemptId}`);
   assert.deepEqual(
     seen.map((o) => o.kind),
     ['charged'],
@@ -378,9 +397,9 @@ test('reserve, authorize and settle a known cost; each replay is idempotent', as
   assert.deepEqual(await money(r), booked);
   assert.deepEqual(await settlements(r), seen);
 
-  const [row] = await steps(r);
-  assert.equal(row!.result, stored.digest);
-  assert.ok(row!.terminal && row!.dispatched);
+  const row = await stepOf(r);
+  assert.equal(row.result, stored.digest);
+  assert.ok(row.terminal && row.dispatched);
   assert.deepEqual(await recover(r), {
     kind: 'terminal',
     try: 1,
@@ -408,7 +427,7 @@ test('release of an unsent try returns the money and allows try + 1', async () =
   const released = { status: 'committed', value: { kind: 'released' } };
   assert.deepEqual(await release(r), released, h.errors.join());
   assert.deepEqual(await release(r), released);
-  assert.equal((await money(r))[0]!.state, 'released');
+  assert.equal((await usageOf(r)).state, 'released');
   // A release is not a settlement: nothing was sent, so nothing is reported.
   assert.deepEqual(await settlements(r), []);
   assert.deepEqual(await authorize(r, first), { kind: 'not_reserved' });
@@ -460,20 +479,20 @@ test('release against authorize has exactly one winner', async () => {
       b,
     ]);
     assert.ok(released.status === 'committed', JSON.stringify(released));
-    const [row] = await steps(r);
-    const [usage] = await money(r);
+    const row = await stepOf(r);
+    const usage = await usageOf(r);
     if (released.value.kind === 'released') {
       winners.add('release');
       assert.deepEqual(authorized, { kind: 'not_reserved' });
       assert.deepEqual(
-        [row!.status, row!.reason, usage!.state],
+        [row.status, row.reason, usage.state],
         ['failed', 'released_unsent', 'released'],
       );
     } else {
       winners.add('authorize');
       assert.equal(authorized.kind, 'authorized', JSON.stringify(authorized));
       assert.deepEqual(
-        [row!.status, usage!.state],
+        [row.status, usage.state],
         ['dispatched', 'authorized'],
       );
       await finish(r, reserved);
@@ -504,7 +523,7 @@ test('concurrent identical reserves and settles never double-reserve or double-b
     (await settlements(r)).map((o) => o.kind),
     ['charged'],
   );
-  assert.equal(Number((await money(r))[0]!.actual), 0.000004);
+  assert.equal(Number((await usageOf(r)).actual), 0.000004);
 });
 
 test('an unknown cost keeps the reservation held; the late charge books once', async () => {
@@ -562,8 +581,9 @@ test('an unknown cost keeps the reservation held; the late charge books once', a
   const charged = settleInput(r, reserved, stored.digest, '0.000002');
   await settleStep(h.db, charged);
   await settleStep(h.db, charged);
-  assert.equal((await money(r))[0]!.state, 'settled');
-  assert.equal(Number((await money(r))[0]!.actual), 0.000002);
+  const usage = await usageOf(r);
+  assert.equal(usage.state, 'settled');
+  assert.equal(Number(usage.actual), 0.000002);
   assert.deepEqual(await flags(r), []);
   assert.equal((await recover(r)).kind, 'unknown');
 });
@@ -582,7 +602,7 @@ test('settle before dispatch writes nothing; a foreign executor writes nothing',
     releaseUnsentStep(h.db, { ...r.input, executorRef: foreign }),
     AuthorityDenied,
   );
-  assert.equal((await money(r))[0]!.state, 'reserved');
+  assert.equal((await usageOf(r)).state, 'reserved');
   assert.equal((await authorize(r, reserved)).kind, 'authorized');
   await assert.rejects(
     settleStep(h.db, { ...input, executorRef: foreign }),
@@ -602,22 +622,24 @@ test('an authorize refused after the deadline releases the reservation in the sa
     'refused',
     `${JSON.stringify(refused)} ${h.errors.join()}`,
   );
-  assert.equal((await money(r))[0]!.state, 'released');
-  const [row] = await steps(r);
-  assert.equal(row!.status, 'failed');
-  assert.equal(
-    row!.reason,
-    refused.kind === 'refused' ? refused.reason : undefined,
-  );
+  assert.equal((await usageOf(r)).state, 'released');
+  const row = await stepOf(r);
+  assert.equal(row.status, 'failed');
+  assert.equal(refused.kind, 'refused');
+  assert.equal(row.reason, refused.reason);
 });
 
 test('a wire-unstable try satisfies the table constraints and replays', async () => {
   const r = await ready();
   let n = 0;
   const invoker = {
-    prepareWire: async () => {
-      const bytes = Buffer.from(`body ${(n += 1)}`);
-      return { bytes, sha256: sha(bytes.toString()), size: bytes.length };
+    prepareWire: () => {
+      const bytes = Buffer.from(`body ${String((n += 1))}`);
+      return Promise.resolve({
+        bytes,
+        sha256: sha(bytes.toString()),
+        size: bytes.length,
+      });
     },
   };
   const step = {
@@ -634,10 +656,11 @@ test('a wire-unstable try satisfies the table constraints and replays', async ()
   const check = () => prepareStableWire(h.db, invoker, {} as never, step);
   assert.deepEqual(await check(), expected, h.errors.join());
   assert.deepEqual(await check(), expected);
-  const rows = await steps(r);
-  assert.equal(rows.length, 1);
+  const stepRows = await steps(r);
+  assert.equal(stepRows.length, 1);
+  const unstable = headRow(stepRows, 'unstable step');
   assert.deepEqual(
-    [rows[0]!.usage, rows[0]!.key, rows[0]!.result, rows[0]!.terminal],
+    [unstable.usage, unstable.key, unstable.result, unstable.terminal],
     [null, null, null, true],
   );
   assert.deepEqual(await money(r), []);
@@ -661,7 +684,10 @@ test('a wire-unstable try satisfies the table constraints and replays', async ()
     stepId: 'step-2',
   });
   const after = await steps(r);
-  assert.equal(BigInt(after[1]!.ordinal), BigInt(after[0]!.ordinal) + 1n);
+  const first = headRow(after, 'first step');
+  const second = after[1];
+  assert.ok(second, 'second step');
+  assert.equal(BigInt(second.ordinal), BigInt(first.ordinal) + 1n);
 });
 
 test('T1, T2 and settle against concurrent launches of the same payer do not deadlock', async () => {
@@ -683,7 +709,7 @@ test('T1, T2 and settle against concurrent launches of the same payer do not dea
       h.launch(r.player, quoted),
       recover(r),
       captureBodies(h.db, r.input, [
-        { text: `more ${i}`, mediaType: 'text/plain' },
+        { text: `more ${String(i)}`, mediaType: 'text/plain' },
       ]),
     ]);
     outcomes.push(`T1:${first.status}`);
@@ -708,7 +734,11 @@ test('T1, T2 and settle against concurrent launches of the same payer do not dea
 
 test('erased inputs: nothing is reserved, or the reservation is released at T2', async () => {
   const early = await ready();
-  await eraseContent(h.fx.runtime, early.storyId, early.input.inputDigests[0]!);
+  await eraseContent(
+    h.fx.runtime,
+    early.storyId,
+    headRow(early.input.inputDigests, 'input digest'),
+  );
   // The erasure marked the attempt: T1 is denied and writes nothing.
   await assert.rejects(
     reserveStep(h.db, scriptedWriterAuthority(h.deps()), early.input),
@@ -739,12 +769,16 @@ test('erased inputs: nothing is reserved, or the reservation is released at T2',
 
   const r = await ready();
   const reserved = await reserve(r);
-  await eraseContent(h.fx.runtime, r.storyId, r.input.inputDigests[0]!);
+  await eraseContent(
+    h.fx.runtime,
+    r.storyId,
+    headRow(r.input.inputDigests, 'input digest'),
+  );
   assert.deepEqual(await authorize(r, reserved), {
     kind: 'refused',
     reason: 'content-erased',
   });
-  assert.equal((await money(r))[0]!.state, 'released');
+  assert.equal((await usageOf(r)).state, 'released');
 });
 
 test('an erased result still books the charge and reads as content-erased', async () => {
@@ -766,8 +800,8 @@ test('an erased result still books the charge and reads as content-erased', asyn
     },
     h.errors.join(),
   );
-  assert.equal((await money(r))[0]!.state, 'settled');
-  assert.equal((await steps(r))[0]!.result, null);
+  assert.equal((await usageOf(r)).state, 'settled');
+  assert.equal((await stepOf(r)).result, null);
   assert.deepEqual(await recover(r), { kind: 'content-erased', try: 1 });
 });
 
@@ -829,17 +863,17 @@ test('marked after dispatch: the answer is not stored, the charge or the unknown
     (await money(r)).map((m) => [m.state, m.actual]),
     [['authorized', null]],
   );
-  assert.equal((await steps(r))[0]!.result, null);
+  assert.equal((await stepOf(r)).result, null);
   // The late authenticated charge books the expense once.
   await settleStep(h.db, input('0.000003'));
   await settleStep(h.db, input('0.000003'));
-  const booked = (await money(r))[0]!;
+  const booked = await usageOf(r);
   assert.deepEqual(
     [booked.state, Number(booked.actual)],
     ['settled', 0.000003],
   );
   assert.equal((await money(r)).length, 1, 'no second send');
-  assert.equal((await steps(r))[0]!.result, null);
+  assert.equal((await stepOf(r)).result, null);
 });
 
 test('marked between storage and settlement: nothing is promoted', async () => {
@@ -861,8 +895,8 @@ test('marked between storage and settlement: nothing is promoted', async () => {
     },
     h.errors.join(),
   );
-  assert.equal((await money(r))[0]!.state, 'settled');
-  assert.equal((await steps(r))[0]!.result, null);
+  assert.equal((await usageOf(r)).state, 'settled');
+  assert.equal((await stepOf(r)).result, null);
   assert.deepEqual(await contentClass(r, stored.digest), ['optional']);
   assert.deepEqual(await recover(r), { kind: 'content-erased', try: 1 });
 });
@@ -895,7 +929,7 @@ test('a revoked participant cannot dispatch; the money comes back', async () => 
     { kind: 'refused', reason: 'participant_revoked' },
     h.errors.join(),
   );
-  assert.equal((await money(r))[0]!.state, 'released');
+  assert.equal((await usageOf(r)).state, 'released');
 });
 
 // Last in the file: a contradiction leaves the attempt flagged.
@@ -915,7 +949,7 @@ test('a contradicting late charge is held and never rewrites the booked one', as
       conflicting.value.financialDisposition,
     'held',
   );
-  assert.equal(Number((await money(r))[0]!.actual), 0.000002);
+  assert.equal(Number((await usageOf(r)).actual), 0.000002);
   assert.deepEqual(await flags(r), [{ kind: 'amount_conflict' }]);
   assert.equal((await money(r)).length, 1, 'no second send');
 });

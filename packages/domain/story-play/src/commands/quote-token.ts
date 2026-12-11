@@ -46,7 +46,7 @@ export const quotePayloadSchema = z
             caps.every((cap) => cap === '0')
         : caps.every((cap) => cap !== '0');
     },
-    { message: 'a free quote is a zero-cost launch without price or route' },
+    { error: 'a free quote is a zero-cost launch without price or route' },
   )
   .refine(
     ({ purpose, phaseCaps }) => {
@@ -62,7 +62,7 @@ export const quotePayloadSchema = z
           return /^(initialization|opening|continuation)$/.test(phases);
       }
     },
-    { message: 'phaseCaps do not match the purpose', path: ['phaseCaps'] },
+    { error: 'phaseCaps do not match the purpose', path: ['phaseCaps'] },
   );
 export type QuotePayload = z.infer<typeof quotePayloadSchema>;
 

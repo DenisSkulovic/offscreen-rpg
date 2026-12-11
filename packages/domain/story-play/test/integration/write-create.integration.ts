@@ -35,7 +35,7 @@ before(async () => {
   fx = await provision();
 });
 after(async () => {
-  await fx?.cleanup();
+  await fx.cleanup();
 });
 
 const FILE_POLICY = {

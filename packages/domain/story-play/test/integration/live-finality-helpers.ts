@@ -16,7 +16,7 @@ import {
   type GenerateStepContext,
 } from '../../src/writing/steps/generate-step.js';
 import type { StepFacts } from '../../src/writing/steps/step-facts.js';
-import { recordExecutor } from '../fixtures/rows.js';
+import { headRow, recordExecutor } from '../fixtures/rows.js';
 import {
   liveWriterAuthority,
   LIVE_POLICY,
@@ -156,26 +156,29 @@ export async function launched(h: Harness) {
     'admitted',
     JSON.stringify({ admitted, errors: h.errors }),
   );
-  const [row] = await h.rows<{
-    storyId: string;
-    attemptId: string;
-    operationId: string;
-  }>(
-    `select c.story_id as "storyId", a.id as "attemptId", a.usage_operation_id as "operationId"
+  const row = headRow(
+    await h.rows<{
+      storyId: string;
+      attemptId: string;
+      operationId: string;
+    }>(
+      `select c.story_id as "storyId", a.id as "attemptId", a.usage_operation_id as "operationId"
        from story_play_command c join story_play_attempt a on a.id = c.attempt_id
       where c.command_key = $1`,
-    [q.launchId],
+      [q.launchId],
+    ),
+    'launch command row',
   );
   const run: RunRef = {
     namespace: 'live-finality',
-    workflowId: `wf-${row!.attemptId}`,
+    workflowId: `wf-${row.attemptId}`,
     runId: randomUUID(),
   };
   // Story Play and Usage hold the same executor (`bindAttempt` binds both).
   const executorRef = executorRefOf(run);
   const bound = await financeTransaction(h.db, (tx, fin) =>
     bindExecution(tx, fin, {
-      operationId: row!.operationId,
+      operationId: row.operationId,
       execution: executorRef,
     }),
   );
@@ -183,13 +186,13 @@ export async function launched(h: Harness) {
     bound.status === 'committed' && bound.value.status === 'bound',
     JSON.stringify(bound),
   );
-  await recordExecutor(h.fx, row!.attemptId, executorRef);
-  return { who, deps, ...row!, run, executorRef, stepIndex: 0 };
+  await recordExecutor(h.fx, row.attemptId, executorRef);
+  return { who, deps, ...row, run, executorRef, stepIndex: 0 };
 }
 
 export function stepRequest(
   lane: Awaited<ReturnType<typeof launched>>,
-  stepSuffix: string,
+  _stepSuffix: string,
 ) {
   lane.stepIndex += 1;
   return {
@@ -210,7 +213,7 @@ export function stepRequest(
       }),
     },
     request: {
-      stepId: `${lane.attemptId}:s${lane.stepIndex}`,
+      stepId: `${lane.attemptId}:s${String(lane.stepIndex)}`,
       instructions: 'write',
       messages: [{ role: 'user' as const, content: 'go' }],
       exposure: ['write_file'],
@@ -236,7 +239,7 @@ export async function qualifiedGenerateStep(
       ...stepContext(
         h,
         lane,
-        async () => qualifiedMetadata(generationId),
+        () => Promise.resolve(qualifiedMetadata(generationId)),
         await createTestInvoker(generationId),
       ),
     },
@@ -256,14 +259,14 @@ export async function heldGenerateStep(
       ...stepContext(
         h,
         lane,
-        async () => ({ kind: 'unresolved', reason: 'missing-total-cost' }),
+        () => Promise.resolve({ kind: 'unresolved' as const, reason: 'missing-total-cost' as const }),
         await createTestInvoker(generationId),
       ),
     },
     stepRequest(lane, 'held'),
     facts,
   );
-  assert.deepEqual(await outcome, { kind: 'unknown', code: 'pending' });
+  assert.deepEqual(outcome, { kind: 'unknown', code: 'pending' });
   return { ...lane, generationId };
 }
 

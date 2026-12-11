@@ -30,7 +30,7 @@ import {
   sealFoundation,
   sealPassage,
 } from '../fixtures/publish.js';
-import { addMember } from '../fixtures/rows.js';
+import { addMember, headRow } from '../fixtures/rows.js';
 import {
   closeAttemptOperation,
   commandDeps as depsFor,
@@ -59,7 +59,7 @@ beforeEach(() => {
   h.errors.length = 0;
 });
 after(async () => {
-  await h?.close();
+  await h.close();
 });
 
 const refused = (code: string) => ({ status: 'refused', code });
@@ -100,7 +100,11 @@ async function added<T>(
   const now = await h.counts();
   const delta = Object.fromEntries(
     Object.entries(now)
-      .map(([table, n]) => [table, n - before[table]!] as const)
+      .map(([table, n]) => {
+        const previous = before[table];
+        assert.ok(previous !== undefined, `missing count for ${table}`);
+        return [table, n - previous] as const;
+      })
       .filter(([, n]) => n !== 0),
   );
   return { result, delta };
@@ -171,13 +175,14 @@ const revoke = (storyId: string, userId: string) =>
   );
 
 const blockOf = async (storyId: string) =>
-  (
+  headRow(
     await h.rows<{ block: string | null }>(
       `select opening_block as block from story_play_admission
         where story_id = $1 and purpose = 'initialization'`,
       [storyId],
-    )
-  )[0]!.block;
+    ),
+    'initialization admission',
+  ).block;
 
 const advance = (admissionId: string, policy = POLICY) =>
   committed((tx, fin) =>
@@ -196,14 +201,23 @@ const advance = (admissionId: string, policy = POLICY) =>
 /* ---------- Commands ---------- */
 
 const admissionRow = async (admissionId: string) =>
-  (
-    await h.rows(
+  headRow(
+    await h.rows<{
+      purpose: string;
+      base_sequence: number;
+      base_kind: string;
+      chosen_option_ordinal: number | null;
+      publication_sequence: number;
+      publication_kind: string;
+      publication_provenance: string;
+    }>(
       `select purpose, base_sequence, base_kind, chosen_option_ordinal, publication_sequence,
               publication_kind, publication_provenance
          from story_play_admission where id = $1`,
       [admissionId],
-    )
-  )[0];
+    ),
+    'admission row',
+  );
 
 test('an opening start under hold is admitted over the foundation with its first attempt', async () => {
   const s = await startedOpening(await foundation('hold'));
@@ -233,10 +247,16 @@ test('two concurrent identical decisions admit once and the loser replays', asyn
     ['admitted', 'replayed'],
     h.errors.join(),
   );
-  const [a, b] = result as { admissionId: string; attemptId: string }[];
+  const withIds = result.filter(
+    (r): r is { status: string; admissionId: string; attemptId: string } =>
+      'admissionId' in r &&
+      typeof r.admissionId === 'string' &&
+      typeof r.attemptId === 'string',
+  );
+  assert.equal(withIds.length, 2);
   assert.deepEqual(
-    [a!.admissionId, a!.attemptId],
-    [b!.admissionId, b!.attemptId],
+    [withIds[0].admissionId, withIds[0].attemptId],
+    [withIds[1].admissionId, withIds[1].attemptId],
   );
   assert.deepEqual(delta, ONE_ADMISSION);
 });
@@ -285,10 +305,13 @@ test('one decision key with two valid quotes for different options admits one an
   );
   assert.deepEqual(delta, ONE_ADMISSION);
   const winner = result.findIndex((r) => r.status === 'admitted');
-  const admitted = result[winner]!;
-  assert.ok(admitted.status === 'admitted');
+  assert.ok(winner >= 0, 'expected an admitted result');
+  const admitted = result[winner];
+  if (admitted?.status !== 'admitted') {
+    assert.fail('expected admitted command result');
+  }
   assert.equal(
-    (await admissionRow(admitted.admissionId))!.chosen_option_ordinal,
+    (await admissionRow(admitted.admissionId)).chosen_option_ordinal,
     winner,
   );
 });
@@ -337,7 +360,6 @@ test('a decision on a stale head or an unoffered option is refused', async () =>
   const first = await added(chosen.send);
   assert.equal(first.result.status, 'admitted', h.errors.join());
   assert.deepEqual(first.delta, ONE_ADMISSION);
-  assert.ok(first.result.status === 'admitted');
   assert.deepEqual(await admissionRow(first.result.admissionId), {
     purpose: 'continuation',
     base_sequence: 2,
@@ -511,19 +533,23 @@ const INVALIDATIONS: Record<
   string,
   (s: Awaited<ReturnType<typeof foundation>>) => Promise<typeof POLICY>
 > = {
-  'a changed price digest': async () =>
-    writerAdmissionPolicy({
-      ...ROUTE,
-      unitPrices: {
-        ...ROUTE.unitPrices,
-        inputMicrousdPerMillionTokens: '101',
-      },
-    }),
-  'a raised opening cap': async () =>
-    writerAdmissionPolicy({
-      ...ROUTE,
-      capMicrousd: { ...ROUTE.capMicrousd, opening: '21' },
-    }),
+  'a changed price digest': () =>
+    Promise.resolve(
+      writerAdmissionPolicy({
+        ...ROUTE,
+        unitPrices: {
+          ...ROUTE.unitPrices,
+          inputMicrousdPerMillionTokens: '101',
+        },
+      }),
+    ),
+  'a raised opening cap': () =>
+    Promise.resolve(
+      writerAdmissionPolicy({
+        ...ROUTE,
+        capMicrousd: { ...ROUTE.capMicrousd, opening: '21' },
+      }),
+    ),
   'a revoked participant': async (s) => {
     await revoke(s.storyId, s.player.actor.userId);
     return POLICY;
@@ -671,9 +697,9 @@ test('a cleared predecessor is offered and admitted, for its actor only', async 
     usage_operation: 1,
   });
   const first = await operationOf(s.attemptId);
-  const second = await operationOf(result.attemptId!);
+  const second = await operationOf(result.attemptId);
   assert.notEqual(second.id, first.id);
-  assert.equal(second.task_key, taskKeyOf(result.attemptId!));
+  assert.equal(second.task_key, taskKeyOf(result.attemptId));
 
   // The offer is gone once the predecessor has a successor, as is the admission of it.
   await notRetryable(s);

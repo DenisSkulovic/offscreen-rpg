@@ -30,6 +30,25 @@ import type { StoryView } from '../schemas/stories.js';
 import { offeredIntentionsSchema } from '../publication/proposal.js';
 import { openStory } from './publications.js';
 
+const defined = <T>(value: T | undefined, message: string): T => {
+  if (value === undefined) {
+    throw new Error(message);
+  }
+  return value;
+};
+
+const acceptedOptionLabel = (
+  state: StoryState,
+  head: Head | undefined,
+): string | undefined => {
+  if (state.chosenOptionOrdinal === null) {
+    return undefined;
+  }
+  return offeredIntentionsSchema.parse(head?.offeredIntentions)[
+    state.chosenOptionOrdinal
+  ]?.label;
+};
+
 /** The actor's own command that admitted the unpublished latest attempt, if any. */
 async function activeOperation(
   tx: Tx,
@@ -57,20 +76,18 @@ async function activeOperation(
   if (!receipt) {
     return null;
   }
-  // An unpublished admission is based on the head.
-  const label =
-    state.chosenOptionOrdinal === null
-      ? undefined
-      : offeredIntentionsSchema.parse(head?.offeredIntentions)[
-          state.chosenOptionOrdinal
-        ]?.label;
+  const startState = state.startState;
+  if (startState === null) {
+    return null;
+  }
+  const label = acceptedOptionLabel(state, head);
   return {
     operationId: receipt.operationId,
     admissionId: state.admissionId,
     attemptId: state.attemptId,
     state: operationState({
       status: state.status,
-      startState: state.startState!,
+      startState,
     }),
     ...(label !== undefined && { acceptedOptionLabel: label }),
   };
@@ -137,10 +154,10 @@ export async function readStoryView(
           .select()
           .from(storyPublication)
           .where(eq(storyPublication.id, head.id));
-        publication = await read(row!);
+        publication = await read(defined(row, 'story publication missing'));
       }
       const state = (await readStoryStates(tx, [storyId])).get(storyId);
-      const title = root!.title;
+      const title = defined(root, 'story missing').title;
       return {
         view: {
           storyId,
@@ -151,12 +168,12 @@ export async function readStoryView(
           actions: await headActions(tx, storyId, participant, head),
         },
         retry:
-          state?.attemptId && state.publicationId === null
+          state?.attemptId && state.publicationId === null && state.status !== null
             ? retryCandidate(
                 { id: state.admissionId, purpose: state.purpose },
                 {
                   id: state.attemptId,
-                  status: state.status!,
+                  status: state.status,
                   usageOperationId: state.usageOperationId,
                 },
                 participant.canPlay,

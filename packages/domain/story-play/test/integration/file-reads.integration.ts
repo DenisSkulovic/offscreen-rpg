@@ -6,7 +6,9 @@ import { Client } from 'pg';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
   alice,
+  headRow,
   key,
+  queryRows,
   seedStory,
   newBaseCollection,
   replaceExecutor,
@@ -28,8 +30,8 @@ before(async () => {
   await admin.connect();
 });
 after(async () => {
-  await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  await admin.end().catch(() => undefined);
+  await fx.cleanup();
 });
 
 async function writer() {
@@ -44,7 +46,7 @@ async function writer() {
       {
         alias: 'lore',
         edition: { collectionId: lore.collectionId, edition: lore.edition },
-        authorizeAlias: async () => undefined,
+        authorizeAlias: () => Promise.resolve(undefined),
       },
     ],
   });
@@ -59,14 +61,20 @@ async function writer() {
   return { started, mission, lore, run };
 }
 
-const effects = async (started: StartedAttempt, effectKey: string) =>
-  (
-    await admin.query(
-      `select tool_name, status, served_observations, result_digest
+interface EffectQueryRow {
+  tool_name: string;
+  status: string;
+  served_observations: { scope: string }[] | null;
+  result_digest: string | null;
+}
+
+const effects = (started: StartedAttempt, effectKey: string) =>
+  queryRows<EffectQueryRow>(
+    admin,
+    `select tool_name, status, served_observations, result_digest
        from story_play_tool_effect where attempt_id = $1 and effect_key = $2`,
-      [started.attemptId, effectKey],
-    )
-  ).rows;
+    [started.attemptId, effectKey],
+  );
 
 const digestOf = (output: unknown): string =>
   createHash('sha256').update(JSON.stringify(output)).digest('hex');
@@ -79,14 +87,15 @@ test('a reference read settles once with the adopted identity and the returned r
   assert.equal(outcome.kind, 'ok', JSON.stringify(outcome));
   const rows = await effects(w.started, effectKey);
   assert.equal(rows.length, 1);
-  assert.equal(
-    rows[0]!.result_digest,
-    digestOf(outcome.kind === 'ok' ? outcome.output : null),
+  const row = headRow(rows, 'effect row');
+  assert.equal(row.result_digest, digestOf(outcome.output));
+  const served = headRow(
+    row.served_observations ?? [],
+    'served observations',
   );
-  const [served] = rows[0]!.served_observations as { scope: string }[];
   assert.equal(
-    served!.scope,
-    `adoption:${w.lore.collectionId}@${w.lore.edition}`,
+    served.scope,
+    `adoption:${w.lore.collectionId}@${String(w.lore.edition)}`,
   );
   assert.deepEqual(w.mission.tracker.observations(), []);
 });
@@ -96,8 +105,11 @@ test('a working read permits one edit; a listing permits none and serves nothing
   await w.run('write_file', { path: '/story/a.md', content: 'alpha\n' });
   const listing = await w.run('list_files', { path: '/' });
   assert.equal(listing.outcome.kind, 'ok', JSON.stringify(listing.outcome));
-  const [listed] = await effects(w.started, listing.effectKey);
-  assert.deepEqual(listed!.served_observations, []);
+  const listed = headRow(
+    await effects(w.started, listing.effectKey),
+    'listing effect',
+  );
+  assert.deepEqual(listed.served_observations, []);
   const edit = {
     path: '/story/a.md',
     old_string: 'alpha',

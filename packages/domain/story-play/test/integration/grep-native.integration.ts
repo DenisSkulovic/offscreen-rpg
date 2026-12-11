@@ -33,13 +33,16 @@ import {
   effectsFor,
   grepHost,
   grepInvocation,
+  headRow,
   holdTableLock,
   identityOf,
   openWorking,
+  queryOne,
+  queryRows,
   replaceExecutor,
   runGrep,
-  sha256,
   runtimeBackends,
+  sha256,
   waitForBlocked,
   waitForMatching,
   withMigrator,
@@ -52,19 +55,20 @@ before(async () => {
   fx = await provision();
 });
 after(async () => {
-  await fx?.cleanup();
+  await fx.cleanup();
 });
 
+interface CountRow {
+  n: number;
+}
+
 const lockWaiters = (): Promise<number> =>
-  withSuperuser(
-    fx,
-    async (c) =>
-      (
-        await c.query(
-          `select count(*)::int as n from pg_stat_activity
+  withSuperuser(fx, (c) =>
+    queryOne<CountRow>(
+      c,
+      `select count(*)::int as n from pg_stat_activity
            where datname = current_database() and wait_event_type = 'Lock'`,
-        )
-      ).rows[0].n,
+    ).then((row) => row.n),
   );
 
 const settle = <T>(p: Promise<T>) =>
@@ -112,7 +116,10 @@ async function slowPage(how: 'deadline' | 'abort'): Promise<{
 
 test('slow page cancel mechanics: the remaining-deadline statement_timeout ends the waiting statement (1.5 s, not the 5 s default)', async () => {
   const r = await slowPage('deadline');
-  assert.ok(r.elapsed >= 1000 && r.elapsed < 4000, `elapsed ${r.elapsed}`);
+  assert.ok(
+    r.elapsed >= 1000 && r.elapsed < 4000,
+    `elapsed ${String(r.elapsed)}`,
+  );
   assert.equal(r.waitersAfter, 0, 'the page query is no longer waiting');
   // Negative control: the same grep with the table free finds the document.
   assert.equal(r.again.incomplete, null);
@@ -135,7 +142,7 @@ test('slow page contract: the cancelled page returns incomplete "deadline" and a
 
 test('abort cancel mechanics: abort ends the in-flight page query long before the deadline, and no cancel reaches a later statement', async () => {
   const r = await slowPage('abort');
-  assert.ok(r.elapsed < 3500, `elapsed ${r.elapsed}`);
+  assert.ok(r.elapsed < 3500, `elapsed ${String(r.elapsed)}`);
   assert.equal(r.waitersAfter, 0);
   assert.equal(
     r.again.incomplete,
@@ -165,17 +172,23 @@ test('no row lock is held while the worker matches: a write fence acquires the a
     true,
     'one snapshot is held across statements (REPEATABLE READ)',
   );
+  interface SessionLockRow {
+    locktype: string;
+    mode: string;
+    granted: boolean;
+  }
   await withSuperuser(fx, async (c) => {
-    const { rows } = await c.query(
+    const locks = await queryRows<SessionLockRow>(
+      c,
       `select locktype, mode, granted from pg_locks where pid = $1`,
       [probe.pid],
     );
-    assert.ok(rows.length > 0);
-    for (const r of rows) {
+    assert.ok(locks.length > 0);
+    for (const row of locks) {
       assert.ok(
-        ['relation', 'virtualxid'].includes(r.locktype) &&
-          (r.locktype === 'virtualxid' || r.mode === 'AccessShareLock'),
-        `no row, tuple or xid lock while matching: ${r.locktype}/${r.mode}`,
+        ['relation', 'virtualxid'].includes(row.locktype) &&
+          (row.locktype === 'virtualxid' || row.mode === 'AccessShareLock'),
+        `no row, tuple or xid lock while matching: ${row.locktype}/${row.mode}`,
       );
     }
   });
@@ -244,7 +257,7 @@ const story = (h: WorkingHarness): GrepMount =>
 
 const reference = (
   h: WorkingHarness,
-  authorize: () => Promise<void> = async () => {},
+  authorize: () => Promise<void> = () => Promise.resolve(),
 ): GrepMount =>
   editionGrepMount({
     prefix: '/reference/lore',
@@ -275,20 +288,17 @@ async function grepped(
   );
   const rows = await effectsFor(fx, h.attemptId, invocation.effectKey);
   assert.equal(rows.length, 1, 'one effect row for this invocation');
-  return { output, row: rows[0]! };
+  return { output, row: headRow(rows, 'one effect row for this invocation') };
 }
 
 const storedResults = (h: WorkingHarness): Promise<number> =>
-  withMigrator(
-    fx,
-    async (c) =>
-      (
-        await c.query(
-          `select count(*)::int as n from story_play_content
+  withMigrator(fx, (c) =>
+    queryOne<CountRow>(
+      c,
+      `select count(*)::int as n from story_play_content
            where story_id = $1 and media_type = 'application/json'`,
-          [h.storyId],
-        )
-      ).rows[0].n,
+      [h.storyId],
+    ).then((row) => row.n),
   );
 
 async function retainDraft(h: WorkingHarness, text: string): Promise<string> {
@@ -376,14 +386,21 @@ test('a successful aggregate records one row whose digest is the returned result
     ['/drafts/old.md', '/reference/lore/b.md', '/story/a.md', '/story/b.md'],
   );
   assert.equal(row.status, 'ok');
+  const resultDigest = row.result_digest;
+  assert.ok(resultDigest);
   const stored = await fx.runtime.transaction((tx) =>
-    readContentTexts(tx, h.storyId, [row.result_digest!]),
+    readContentTexts(tx, h.storyId, [resultDigest]),
   );
-  assert.deepEqual(JSON.parse(stored.get(row.result_digest!)!), output);
+  const storedText = stored.get(resultDigest);
+  assert.ok(storedText);
+  assert.deepEqual(JSON.parse(storedText), output);
 
-  const baseId = h.base.documents.get('b.md')!.documentId;
+  const baseMeta = h.base.documents.get('b.md');
+  assert.ok(baseMeta);
+  const baseId = baseMeta.documentId;
   const { collectionId, edition } = h.base;
-  const served = row.served_observations!;
+  const served = row.served_observations;
+  assert.ok(served);
   assert.equal(served.length, 4);
   assert.deepEqual(served[0], {
     scope: 'draft',
@@ -391,12 +408,14 @@ test('a successful aggregate records one row whose digest is the returned result
     revision: 0,
   });
   assert.deepEqual(served[1], {
-    scope: `adoption:${collectionId}@${edition}`,
+    scope: `adoption:${collectionId}@${String(edition)}`,
     document_id: baseId,
     revision: edition,
   });
-  assert.equal(served[2]!.scope, 'working:candidate');
-  assert.ok(served[2]!.revision > 0);
+  const workingObservation = served[2];
+  assert.ok(workingObservation);
+  assert.equal(workingObservation.scope, 'working:candidate');
+  assert.ok(workingObservation.revision > 0);
   assert.deepEqual(served[3], {
     scope: 'working:candidate',
     document_id: baseId,
@@ -413,11 +432,13 @@ test('maxResults 1 keeps the earliest path whichever source holds it, and only i
     ['/story/a.md'],
   );
   assert.equal(first.output.incomplete, 'result-limit');
-  assert.equal(first.row.served_observations!.length, 1);
-  assert.notEqual(
-    first.row.served_observations![0]!.document_id,
-    h.base.documents.get('b.md')!.documentId,
-  );
+  const firstServed = first.row.served_observations;
+  assert.ok(firstServed);
+  assert.equal(firstServed.length, 1);
+  const firstObservation = headRow(firstServed, 'first served observation');
+  const baseDoc = h.base.documents.get('b.md');
+  assert.ok(baseDoc);
+  assert.notEqual(firstObservation.document_id, baseDoc.documentId);
 
   await h.mount().fs.writeFile('c.md', 'needle later');
   const second = await grepped(h, [story(h)], 'needle base|needle later', 1);
@@ -425,7 +446,9 @@ test('maxResults 1 keeps the earliest path whichever source holds it, and only i
     second.output.matches.map((m) => m.path),
     ['/story/b.md'],
   );
-  assert.equal(second.row.served_observations!.length, 1);
+  const secondServed = second.row.served_observations;
+  assert.ok(secondServed);
+  assert.equal(secondServed.length, 1);
 });
 
 test('a discarded base document is served at its effective revision', async () => {
@@ -433,12 +456,18 @@ test('a discarded base document is served at its effective revision', async () =
   await h.mount().fs.readFile('a.md');
   await h.mount().fs.writeFile('a.md', 'changed');
   await h.mount().discard({ path: 'a.md' });
-  const [effective] = await fx.runtime.transaction((tx) =>
-    effectiveDocuments(tx, h.setId, 'candidate', { path: 'a.md' }),
+  const effective = headRow(
+    await fx.runtime.transaction((tx) =>
+      effectiveDocuments(tx, h.setId, 'candidate', { path: 'a.md' }),
+    ),
+    'effective document for a.md',
   );
-  assert.ok(effective!.revision > 0);
+  assert.ok(effective.revision > 0);
   const { row } = await grepped(h, [story(h)], 'needle');
-  assert.equal(row.served_observations![0]!.revision, effective!.revision);
+  const served = row.served_observations;
+  assert.ok(served);
+  const observation = headRow(served, 'served observation');
+  assert.equal(observation.revision, effective.revision);
 });
 
 test('a later mount that denies or is busy discards the earlier mount: nothing served or stored', async () => {
@@ -453,9 +482,7 @@ test('a later mount that denies or is busy discards the earlier mount: nothing s
         grepHost(h, invocation),
         [
           story(h),
-          reference(h, async () => {
-            throw error;
-          }),
+          reference(h, () => Promise.reject(error)),
         ],
         request('needle'),
       ),

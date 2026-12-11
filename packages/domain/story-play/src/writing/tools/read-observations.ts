@@ -105,11 +105,11 @@ export class ReadObservationTracker implements FileReadTracker {
 
   /** Mastra's post-read hook has only a path and a later time, which identify nothing served. */
   async recordRead(
-    path: string,
-    modifiedAt: Date,
-    scope?: string,
+    _path: string,
+    _modifiedAt: Date,
+    _scope?: string,
   ): Promise<void> {
-    void [path, modifiedAt, scope];
+    await Promise.resolve();
   }
 
   async getReadRecord(path: string): Promise<FileReadRecord | undefined> {

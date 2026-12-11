@@ -43,7 +43,11 @@ export function createStreamLimits() {
         }
         released = true;
         total -= 1;
-        const left = perKey.get(key)! - 1;
+        const held = perKey.get(key);
+        if (held === undefined) {
+          throw new Error('player stream lease released without hold');
+        }
+        const left = held - 1;
         if (left === 0) {
           perKey.delete(key);
         } else {
@@ -196,9 +200,9 @@ export async function openPlayerStream(
       const value = queue.shift();
       return value === undefined ? done : { done: false, value };
     },
-    async return() {
+    return() {
       close();
-      return done;
+      return Promise.resolve(done);
     },
     close,
     [Symbol.asyncIterator]() {

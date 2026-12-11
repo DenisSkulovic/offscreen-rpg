@@ -6,40 +6,6 @@ import {
 } from '../../src/execution/story-authority.js';
 import { selectionDigest } from '../../src/commands/quotes.js';
 import type { EffectiveSelection } from '../../src/schemas/selection.js';
-import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
-
-const SCRIPTED_ROUTE = {
-  transport: 'scripted' as const,
-  routeId: 'scripted-route',
-  routeVersion: '1',
-  providerId: 'provider-a',
-  modelId: 'model-a',
-  issuer: 'synthetic-issuer',
-  billingNamespace: 'synthetic-billing',
-  endpoint: 'https://synthetic.invalid/v1/chat/completions',
-  priceVersion: 'p1',
-  unitPrices: {
-    inputMicrousdPerMillionTokens: '100',
-    outputMicrousdPerMillionTokens: '400',
-  },
-  maxPhysicalDispatches: 4,
-  maxOutputTokensPerStep: 65536,
-  capMicrousd: { initialization: '10', opening: '20', continuation: '30' },
-};
-
-const LIVE_ROUTE = {
-  ...SCRIPTED_ROUTE,
-  transport: 'live' as const,
-  routeId: 'live-route',
-  issuer: 'live-issuer',
-  billingNamespace: 'live-billing',
-  endpoint: 'https://openrouter.ai/api/v1/chat/completions',
-  maxInputTokensPerStep: 128_000,
-};
-
-const SCRIPTED_POLICY = writerAdmissionPolicy(SCRIPTED_ROUTE);
-const LIVE_POLICY = writerAdmissionPolicy(LIVE_ROUTE);
-
 const dualRuntime = storyPlayRuntime({
   deployment: 'development-poc',
   scriptedRuntimeConfigured: true,

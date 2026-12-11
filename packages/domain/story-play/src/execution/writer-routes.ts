@@ -12,7 +12,7 @@ export const writerRoutesConfigurationSchema = z
   })
   .refine(
     (routes) => routes.live !== undefined || routes.scripted !== undefined,
-    { message: 'at least one writer route is required' },
+    { error: 'at least one writer route is required' },
   );
 export type WriterRoutesConfiguration = z.infer<
   typeof writerRoutesConfigurationSchema

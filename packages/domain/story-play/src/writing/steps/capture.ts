@@ -41,7 +41,11 @@ export async function insertBodies(
   const erased = new Set<string>();
   const unique = new Map(prepared.map((p) => [p.content.digest, p]));
   for (const digest of [...unique.keys()].sort()) {
-    const { content, mediaType } = unique.get(digest)!;
+    const entry = unique.get(digest);
+    if (entry === undefined) {
+      throw new Error('prepared digest missing from unique map');
+    }
+    const { content, mediaType } = entry;
     try {
       await putContent(tx, storyId, content, mediaType, 'optional');
     } catch (error) {

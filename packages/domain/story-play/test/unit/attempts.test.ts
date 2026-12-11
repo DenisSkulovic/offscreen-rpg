@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getTableName, type SQL, type Table } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { AuthorityDenied, type ConfigurationCapture } from '@offscreen/stories';
+import { AuthorityDenied } from '@offscreen/stories';
 import type { Db, Tx } from '@offscreen/db';
 import { admissionCompositionDigest } from '../../src/writing/composition-digest.js';
 import { bindAttempt, executorRefOf } from '../../src/writing/attempts/bind.js';
@@ -32,15 +32,15 @@ function fakeDb(
   const statements: string[] = [];
   const params: unknown[][] = [];
   const tx = {
-    execute: async (query: SQL) => {
+    execute:  (query: SQL) => {
       const built = new PgDialect().sqlToQuery(query);
       statements.push(built.sql);
       params.push(built.params);
       // The finance transaction restores the lock timeout it read.
       if (built.sql.includes("current_setting('lock_timeout')")) {
-        return { rows: [{ previous: '0' }] };
+        return Promise.resolve({ rows: [{ previous: '0' }] });
       }
-      return { rows: answer(built.sql) };
+      return Promise.resolve({ rows: answer(built.sql) });
     },
   } as unknown as Tx;
   const select = (projection?: object) => ({
@@ -96,9 +96,10 @@ const policy = writerAdmissionPolicy({
   maxOutputTokensPerStep: 65536,
   capMicrousd: { initialization: '100', opening: '100', continuation: '100' },
 });
-const capture = {
+type Capture = Parameters<typeof admissionCompositionDigest>[2];
+const capture: Capture = {
   profile: { revisionId: 'rev', skillVersionIds: ['skill'] },
-} as unknown as ConfigurationCapture;
+};
 const run = { namespace: 'n', workflowId: 'w', runId: 'r' };
 
 const openingDigest = admissionCompositionDigest(policy, 'opening', capture);
@@ -145,10 +146,10 @@ async function bindWith(
       authority: {
         scripted: policy,
       },
-      readCapture: async () => capture,
-      bindExecution: async () => {
+      readCapture:  () => Promise.resolve(capture),
+      bindExecution:  () => {
         binds += 1;
-        return bound;
+        return Promise.resolve(bound);
       },
     },
     { attemptId: 'a', run },
@@ -173,8 +174,9 @@ test('bindAttempt records the exact Run in Usage and executor_ref', async () => 
   });
   assert.equal(binds, 1);
   assert.equal(fake.written().length, 2);
-  assert.match(fake.written()[0]!, /start_state = 'started'/);
-  assert.match(fake.written()[1]!, /insert into working_set .*on conflict/s);
+  const writes = fake.written();
+  assert.match(writes[0], /start_state = 'started'/);
+  assert.match(writes[1], /insert into working_set .*on conflict/s);
 });
 
 test('bindAttempt refuses when the operation mode disagrees with story execution mode', async () => {
@@ -212,8 +214,8 @@ test('bindAttempt refuses when the operation mode disagrees with story execution
       authority: {
         scripted: policy,
       },
-      readCapture: async () => capture,
-      bindExecution: async () => ({ status: 'bound' }),
+      readCapture:  () => Promise.resolve(capture),
+      bindExecution: () => Promise.resolve({ status: 'bound' }),
     },
     { attemptId: 'a', run },
   );
@@ -325,9 +327,9 @@ async function closeWith(
     fake.db,
     { attemptId: 'a', executorRef, outcome: { failureCode: 'limit' } },
     {
-      closeOperation: async () => {
+      closeOperation:  () => {
         closes += 1;
-        return closed;
+        return Promise.resolve(closed)
       },
     },
   );
@@ -348,8 +350,10 @@ test('closeAttempt fails released step rows in the closing transaction, lock ord
   assert.ok(at(/lock_shared/) < at(/for no key update/));
   assert.ok(at(/for no key update/) < at(/update story_play_step/));
   const step = at(/update story_play_step/);
-  assert.match(fake.statements[step]!, /status = 'reserved'/);
-  assert.match(fake.statements[step]!, /reason = 'released_unsent'/);
+  const stepStatement = fake.statements[step];
+  assert.ok(stepStatement);
+  assert.match(stepStatement, /status = 'reserved'/);
+  assert.match(stepStatement, /reason = 'released_unsent'/);
   assert.deepEqual(fake.params[step], ['a', ['usage-1']]);
 });
 
@@ -360,7 +364,9 @@ test('closeAttempt keeps a sealed attempt sealed and holds an unresolved one', a
     value: { kind: 'sealed' },
   });
   assert.equal(sealed.fake.written().length, 1);
-  assert.match(sealed.fake.written()[0]!, /story_play_step/);
+  const sealedWrite = sealed.fake.written()[0];
+  assert.ok(sealedWrite);
+  assert.match(sealedWrite, /story_play_step/);
 
   const unresolved = await closeWith('running', [
     attemptRow('x', 'authorized'),
@@ -370,7 +376,9 @@ test('closeAttempt keeps a sealed attempt sealed and holds an unresolved one', a
     value: { kind: 'held', reason: 'unsettled_attempt' },
   });
   assert.equal(unresolved.fake.written().length, 1);
-  assert.match(unresolved.fake.written()[0]!, /status = 'held'/);
+  const heldWrite = unresolved.fake.written()[0];
+  assert.ok(heldWrite);
+  assert.match(heldWrite, /status = 'held'/);
 });
 
 test('closeAttempt writes nothing on a replay, a refused close or a foreign executor', async () => {
@@ -386,9 +394,8 @@ test('closeAttempt writes nothing on a replay, a refused close or a foreign exec
     value: { kind: 'close_refused', reason: 'conflict' },
   });
   assert.deepEqual(refused.fake.written(), []);
-  await assert.rejects(
-    closeWith('running', [], { status: 'closed' }, 'other'),
-    AuthorityDenied,
+  await assert.rejects(closeWith('running', [], { status: 'closed' }, 'other'), (error) =>
+    error instanceof AuthorityDenied,
   );
 });
 
@@ -455,13 +462,13 @@ async function publishWith(
     db,
     { attemptId: 'a', executorRef: 'exec' },
     {
-      prepare: async () => ({}) as never,
-      publish: async () => {
+      prepare:  () => Promise.resolve(({}) as never),
+      publish:  () => {
         bodies += 1;
         if (facts.refusal) {
           throw new PublicationRefusal(facts.refusal);
         }
-        return { publicationId: 'pub', sequence: 2, replayed: false };
+        return Promise.resolve({ publicationId: 'pub', sequence: 2, replayed: false })
       },
     },
   );

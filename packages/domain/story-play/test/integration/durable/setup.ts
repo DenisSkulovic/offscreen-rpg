@@ -1,26 +1,13 @@
 // Shared setup of the durable cases (see attempt.integration.ts).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
+import { TestWorkflowEnvironment } from '@temporalio/testing';
+import { Worker } from '@temporalio/worker';
 import { writerAdmissionPolicy } from '../../../src/writing/route-policy.js';
-import { REPO_ROOT } from '../../fixtures/starter.js';
 import { ROUTE } from '../launch-admission.harness.js';
 
-// The Worker, test server and payload converter are not dependencies of this package: they
-// are loaded from the packages that own them.
-/* eslint-disable @typescript-eslint/no-explicit-any -- load worker and payload packages via createRequire */
-const fromWorkerHost = createRequire(
-  join(REPO_ROOT, 'apps/worker/package.json'),
-);
-const fromPayloads = createRequire(
-  join(REPO_ROOT, 'packages/foundation/temporal-payloads/package.json'),
-);
-export const { Worker } = fromWorkerHost('@temporalio/worker');
-export const { createDataConverter, KeyRing } = fromWorkerHost(
-  '@offscreen/temporal-payloads',
-);
-export const { TestWorkflowEnvironment } = fromPayloads('@temporalio/testing');
+export { Worker, TestWorkflowEnvironment, createDataConverter, KeyRing };
 
 // The harness's caps are below one real step quote; this route funds a whole turn.
 export const POLICY = writerAdmissionPolicy({
@@ -34,14 +21,70 @@ export const POLICY = writerAdmissionPolicy({
 export const TASK_QUEUE = 'w607-durable';
 export const PASSAGE = 'The bell rings once beneath the tide.';
 
+/** Absolute-path Temporal CLI for durable integration tests. */
+export function requireTemporalCli(): string {
+  const cli = process.env.TEMPORAL_CLI;
+  if (!cli?.startsWith('/')) {
+    assert.fail('TEMPORAL_CLI is required');
+  }
+  return cli;
+}
+
 export const logged: string[] = [];
 export const sent: string[] = [];
 
+interface WireToolFunction {
+  readonly name: string;
+  readonly parameters: {
+    readonly properties: Record<string, unknown>;
+  };
+}
+
+interface WireTool {
+  readonly function: WireToolFunction;
+}
+
+interface WireChatRequest {
+  readonly tools?: readonly WireTool[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isWireToolFunction(value: unknown): value is WireToolFunction {
+  return (
+    isRecord(value) &&
+    typeof value.name === 'string' &&
+    isRecord(value.parameters) &&
+    isRecord(value.parameters.properties)
+  );
+}
+
+function isWireTool(value: unknown): value is WireTool {
+  return isRecord(value) && isWireToolFunction(value.function);
+}
+
+function parseWireRequest(wire: Uint8Array): WireChatRequest {
+  const parsed: unknown = JSON.parse(new TextDecoder().decode(wire));
+  if (!isRecord(parsed)) {
+    throw new TypeError('request body is not an object');
+  }
+  const tools = parsed.tools;
+  if (tools === undefined) {
+    return {};
+  }
+  if (!Array.isArray(tools) || !tools.every(isWireTool)) {
+    throw new TypeError('request tools are not well formed');
+  }
+  return { tools };
+}
+
 /** One `submit_proposal` call, framed as the provider's completion stream. */
 export function script(wire: Uint8Array): Response {
-  const request = JSON.parse(new TextDecoder().decode(wire));
+  const request = parseWireRequest(wire);
   const submit = request.tools?.find(
-    (t: any) => t.function.name === 'submit_proposal',
+    (tool) => tool.function.name === 'submit_proposal',
   );
   assert.ok(submit, 'submit_proposal is not offered');
   const opening = 'passage' in submit.function.parameters.properties;
@@ -84,7 +127,7 @@ export function completion(
       {
         tool_calls: calls.map((call, index) => ({
           index,
-          id: `call-${sent.length}-${index}`,
+          id: `call-${String(sent.length)}-${String(index)}`,
           type: 'function',
           function: {
             name: call.name,
@@ -114,5 +157,3 @@ export function completion(
     },
   );
 }
-
-/* eslint-enable @typescript-eslint/no-explicit-any -- end createRequire cross-package imports */

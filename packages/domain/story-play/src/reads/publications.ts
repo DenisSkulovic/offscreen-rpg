@@ -67,7 +67,7 @@ export function paragraphsOf(
     .map((block) => block.replace(/^(?:[ \t]*\r?\n)+|(?:\r?\n[ \t]*)+$/g, ''))
     .filter((block) => block.trim() !== '')
     .map((block, index) => ({
-      id: `${publicationId}:${index + 1}`,
+      id: `${publicationId}:${String(index + 1)}`,
       text: block,
     }));
 }
@@ -78,11 +78,13 @@ export function publicationOf(
   row: Pick<Row, 'id' | 'sequence' | 'passageOrdinal' | 'offeredIntentions'>,
   text: string,
 ): Publication {
+  if (row.passageOrdinal === null) {
+    throw new Error('passage publication without ordinal');
+  }
   return {
     id: row.id,
     sequence: row.sequence,
-    // Non-null for every passage row (table check).
-    passageOrdinal: row.passageOrdinal!,
+    passageOrdinal: row.passageOrdinal,
     paragraphs: paragraphsOf(row.id, text),
     offeredIntentions: offeredIntentionsSchema
       .parse(row.offeredIntentions)
@@ -141,20 +143,26 @@ export async function openStory(
     .select({ collectionId: story.managedCollectionId })
     .from(story)
     .where(eq(story.id, storyId));
-  // A member row references its story, so the root exists.
-  const { collectionId } = root!;
-  return async (row: Row): Promise<Publication> =>
-    publicationOf(
+  if (root === undefined) {
+    throw new Error('story root missing for authorized member');
+  }
+  const { collectionId } = root;
+  return async (row: Row): Promise<Publication> => {
+    if (row.passageDocumentId === null || row.passageVersionId === null) {
+      throw new StoryReadRefusal('content_unavailable');
+    }
+    return publicationOf(
       row,
       await passageText(() =>
         readDocumentAt(tx, {
           ref: { collectionId, edition: row.collectionEdition },
-          documentId: row.passageDocumentId!,
-          versionId: row.passageVersionId!,
+          documentId: row.passageDocumentId,
+          versionId: row.passageVersionId,
           authorize,
         }),
       ),
     );
+  };
 }
 
 const passagesOf = (storyId: string) =>

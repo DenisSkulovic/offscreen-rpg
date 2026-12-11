@@ -8,7 +8,7 @@ import { sql } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
 import { scopeKey } from './locks.js';
 import { erasureKeepsBound, erasureMayReencode } from './policy.js';
-import { readContentTexts, textArray } from './read.js';
+import { contentTextOf, readContentTexts, textArray } from './read.js';
 import { byDigest, lockRows, storedBase } from './write.js';
 
 export type EraseResult =
@@ -115,7 +115,7 @@ export async function eraseContent(
       if (dep.erased) {
         continue;
       }
-      const text = dependentTexts.get(dep.digest)!;
+      const text = contentTextOf(dependentTexts, dep.digest);
       const textBytes = Buffer.byteLength(text, 'utf8');
       let frame: Frame | undefined;
       let newBase: string | null = null;

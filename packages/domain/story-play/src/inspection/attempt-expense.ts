@@ -15,6 +15,7 @@ import type { InspectionConfig } from './config.js';
 import {
   decodeExpenseCursor,
   expensePageOf,
+  isExpectedOperation,
   unavailable,
   type StepRef,
 } from './expense-page.js';
@@ -102,11 +103,7 @@ export async function readAttemptExpense(
       });
       // Only this story's attempt, admitted by this inspector, is found.
       if (
-        operation === undefined ||
-        operation.taskKey !== taskKeyOf(attemptId) ||
-        operation.storyId !== storyId ||
-        operation.purpose !== target.purpose ||
-        operation.actorId !== actor.userId
+        !isExpectedOperation(operation, { taskKey: taskKeyOf(attemptId), storyId, purpose: target.purpose, actorId: actor.userId })
       ) {
         return NOT_FOUND;
       }

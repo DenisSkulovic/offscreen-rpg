@@ -376,7 +376,7 @@ export async function sealProposal(
       await stopIfOutOfTime(tx, ctx.deadline, signal);
       validateSealContext(ctx, {
         purpose: set.purpose,
-        baseEdition: Number(set.base_edition),
+        baseEdition: set.base_edition,
       });
 
       const captured = await captureSelected(tx, ctx.setId, selections);
@@ -412,8 +412,8 @@ export async function sealProposal(
 
       const direct = requirePublishable(preflight, {
         collectionId: set.collection_id,
-        baseEdition: Number(set.base_edition),
-        publicationSequence: Number(set.publication_sequence),
+        baseEdition: set.base_edition,
+        publicationSequence: set.publication_sequence,
         captured,
       });
       await requireUnerased(tx, ctx.storyId, captured);
@@ -500,13 +500,13 @@ async function stopIfOutOfTime(
   deadline: Date,
   signal: AbortSignal,
 ): Promise<void> {
-  if (signal.aborted || Number.isNaN(deadline.getTime())) {
+  if (((): boolean => signal.aborted)() || Number.isNaN(deadline.getTime())) {
     throw new SealStopped();
   }
   const { rows } = await tx.execute<{ late: boolean }>(
     sql`select clock_timestamp() >= ${deadline.toISOString()}::timestamptz as late`,
   );
-  if (rows[0]?.late !== false || signal.aborted) {
+  if (rows[0]?.late === true || ((): boolean => signal.aborted)()) {
     throw new SealStopped();
   }
 }

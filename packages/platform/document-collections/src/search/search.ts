@@ -419,7 +419,7 @@ export function buildMetadataStatement(
 // Execution
 // ---------------------------------------------------------------------------
 
-interface ContentRow {
+interface ContentRow extends Record<string, unknown> {
   document_id: string;
   version_id: string;
   path: string;
@@ -427,7 +427,7 @@ interface ContentRow {
   chunk_text: string | null;
   lines_before: string | number | null;
 }
-interface MetadataRow {
+interface MetadataRow extends Record<string, unknown> {
   document_id: string;
   version_id: string;
   path: string;

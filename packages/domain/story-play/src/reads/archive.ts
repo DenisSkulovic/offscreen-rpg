@@ -29,7 +29,7 @@ import { storyPublication } from '../db/tables/index.js';
 
 export const ARCHIVE_PAGE = 20;
 
-export type NotAvailable = { readonly kind: 'not-available' };
+export interface NotAvailable { readonly kind: 'not-available' }
 const NOT_AVAILABLE: NotAvailable = { kind: 'not-available' };
 
 type ArchiveDocumentRead =
