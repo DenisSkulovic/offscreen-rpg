@@ -96,28 +96,29 @@ function refusal(env) {
 
 const invalid = (name) => `Invalid Worker configuration: ${name}\n`;
 
-test('an empty environment is refused', () => {
+test('WRK-1 WRK-2: an empty environment is refused by setting names', () => {
   assert.match(refusal({}), /^Invalid Worker configuration: WORKER_ROLE, /);
 });
 
-test('scripted routes are refused outside the development deployment', () => {
+test('WRK-50: scripted routes are refused outside the development deployment', () => {
   for (const OFFSCREEN_DEPLOYMENT of ['production', 'staging'])
     assert.match(
       refusal({ ...valid, OFFSCREEN_DEPLOYMENT, WORKFLOW_BUNDLE_PATH: 'b.js' }),
       /WRITER_ROUTES/,
     );
-  const { OFFSCREEN_DEPLOYMENT: _, ...unset } = valid;
+  const unset = { ...valid };
+  delete unset.OFFSCREEN_DEPLOYMENT;
   assert.match(refusal(unset), /OFFSCREEN_DEPLOYMENT|WRITER_ROUTES/);
 });
 
-test('a grace time not above the provider deadline is refused', () => {
+test('WRK-20 WRK-43: a drain deadline not above the step deadline is refused', () => {
   assert.equal(
     refusal({ ...valid, WORKER_SHUTDOWN_GRACE_MS: '300000' }),
     invalid('WORKER_SHUTDOWN_GRACE_MS'),
   );
 });
 
-test('preview and inspection are refused outside their bounds', () => {
+test('WRK-52 WRK-53: preview and inspection are refused outside their bounds', () => {
   const url = (user) => `redis://${user}:secret-canary@127.0.0.1:1`;
   const deployed = {
     ...valid,
@@ -152,8 +153,9 @@ test('preview and inspection are refused outside their bounds', () => {
   );
 });
 
-test('writer routes and provider credentials have no default', () => {
-  const { WRITER_ROUTES: _, ...env } = valid;
+test('WRK-51: writer routes and provider credentials have no default', () => {
+  const env = { ...valid };
+  delete env.WRITER_ROUTES;
   assert.match(refusal(env), /WRITER_ROUTES/);
   const liveOnly = {
     ...valid,
@@ -165,7 +167,7 @@ test('writer routes and provider credentials have no default', () => {
     readWorkerConfig({ ...liveOnly, ...database }).writerRoutes.live?.transport,
     'live',
   );
-  const { MODELS_API_KEY: ___, ...missingKey } = {
+  const missingKey = {
     ...valid,
     ...database,
     WRITER_ROUTES: WRITER_ROUTES_LIVE,
@@ -174,7 +176,7 @@ test('writer routes and provider credentials have no default', () => {
   assert.throws(() => readWorkerConfig(missingKey), /MODELS_API_KEY/);
 });
 
-test('dual routes parse when live and scripted are both configured', () => {
+test('WRK-50 WRK-51: live and scripted routes are accepted together', () => {
   const script = join(mkdtempSync(join(tmpdir(), 'worker-')), 'script.mjs');
   writeFileSync(script, 'export const script = () => new Response();\n');
   const config = readWorkerConfig({
@@ -191,7 +193,7 @@ test('dual routes parse when live and scripted are both configured', () => {
   assert.equal(config.writerRoutes.scripted?.transport, 'scripted');
 });
 
-test('the role names a missing database or script setting', () => {
+test('WRK-2 WRK-50: the role names a missing database or script setting', () => {
   assert.equal(
     refusal(valid),
     'Invalid database configuration: DATABASE_URL\n',
@@ -202,7 +204,7 @@ test('the role names a missing database or script setting', () => {
   );
 });
 
-test('a complete configuration composes the role and fails without Temporal', () => {
+test('WRK-25: a complete configuration composes the role and fails when Temporal is unreachable', () => {
   const script = join(mkdtempSync(join(tmpdir(), 'worker-')), 'script.mjs');
   writeFileSync(script, 'export const script = () => new Response();\n');
   assert.equal(
@@ -211,7 +213,7 @@ test('a complete configuration composes the role and fails without Temporal', ()
   );
 });
 
-test('a telemetry setting is refused before the host loads', () => {
+test('WRK-33: a telemetry setting is refused before the host loads', () => {
   for (const [env, message] of [
     [
       { OTEL_SDK_DISABLED: 'secret-canary' },
@@ -226,7 +228,7 @@ test('a telemetry setting is refused before the host loads', () => {
   }
 });
 
-test('health writeHead failure terminates without unhandled rejection', async () => {
+test('WRK-32: a failed health response ends without an unhandled rejection', async () => {
   const rejections = [];
   const onRejection = (reason) => {
     rejections.push(reason);
@@ -278,7 +280,7 @@ test('health writeHead failure terminates without unhandled rejection', async ()
   }
 });
 
-test('health request-task failure does not surface as an unhandled rejection', async () => {
+test('WRK-29 WRK-32: a failing readiness check answers 503 without an unhandled rejection', async () => {
   const rejections = [];
   const onRejection = (reason) => {
     rejections.push(reason);
@@ -309,7 +311,7 @@ test('health request-task failure does not surface as an unhandled rejection', a
   }
 });
 
-test('health endpoints follow the probes', async () => {
+test('WRK-27 WRK-29: the health paths follow their probes and other paths are 404', async () => {
   const server = await listenHealth(
     {
       live: () => true,
@@ -331,7 +333,7 @@ test('health endpoints follow the probes', async () => {
   }
 });
 
-test('live routes parse into the configured live policy', () => {
+test('WRK-51: a live route with its key composes the live policy', () => {
   const live = {
     ...valid,
     ...database,
@@ -341,4 +343,42 @@ test('live routes parse into the configured live policy', () => {
   delete live.MODELS_SCRIPT_MODULE;
   const config = readWorkerConfig(live);
   assert.equal(config.authority.live?.initialization.transport, 'live');
+});
+
+test('WRK-1: a role that is not compiled in is refused', () => {
+  assert.equal(
+    refusal({ ...valid, WORKER_ROLE: 'secret-canary' }),
+    invalid('WORKER_ROLE'),
+  );
+});
+
+test('WRK-43: caps outside their range are refused', () => {
+  for (const [name, value] of [
+    ['WORKER_ACTIVITY_SLOTS', '0'],
+    ['WORKER_ACTIVITY_SLOTS', '501'],
+    ['WORKER_WORKFLOW_SLOTS', '1'],
+    ['WORKER_WORKFLOW_SLOTS', 'many'],
+  ])
+    assert.equal(refusal({ ...valid, [name]: value }), invalid(name));
+});
+
+test('WRK-45: a process without a declared build is refused', () => {
+  for (const name of ['WORKER_BUILD_ID', 'WORKER_DEPLOYMENT_NAME']) {
+    const env = { ...valid };
+    delete env[name];
+    assert.equal(refusal(env), invalid(name));
+  }
+});
+
+test('WRK-48: staging and production without a prebuilt bundle are refused', () => {
+  for (const OFFSCREEN_DEPLOYMENT of ['production', 'staging']) {
+    const env = {
+      ...valid,
+      OFFSCREEN_DEPLOYMENT,
+      WRITER_ROUTES: WRITER_ROUTES_LIVE,
+      MODELS_API_KEY: 'k',
+    };
+    delete env.MODELS_SCRIPT_MODULE;
+    assert.equal(refusal(env), invalid('WORKFLOW_BUNDLE_PATH'));
+  }
 });

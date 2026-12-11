@@ -74,6 +74,11 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 - **API-39** A stream whose source fails ends without sending anything from the failure. A stream that cannot be opened is refused before any stream byte is sent.
 - **API-40** On the developer stream, only a timeline record moves the event id, and a heartbeat repeats the last timeline id, so a reconnect resumes after the last record seen.
 
+**Provider events.** Constrained by [effect identity](../../docs/system/data-integrity.md#required-behavior) and [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior). The Worker claims recorded events ([WRK-9](../worker/REQUIREMENTS.md#required-behavior)).
+
+- **API-70** When a provider delivers an event by webhook, the API checks the delivery's signature with that provider's secret before anything else; a delivery with a missing or invalid signature is refused and nothing is recorded. (not built)
+- **API-71** A verified event is recorded durably, once per provider event identity, for a Worker source to claim. The API answers success only after the record commits, and a repeated delivery of a recorded event answers success without a second record. (not built)
+
 **Errors.** Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust-boundaries).
 
 - **API-41** Every error response under `/api` is RFC 9457 Problem Details (`application/problem+json`) with `type`, `title`, `status` and a stable `code` from the one closed refusal table in the source. This includes refusals made before routing and by the authentication mount `(not built)`.
@@ -101,6 +106,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 - **API-50** The route attribute is the template the framework matched, and only from the API's fixed route list, never anything built from the URL. It is absent for unmatched URLs, unlisted routes and refusals made before a route matched. A matched route does not mean its controller ran.
 - **API-51** In development only, each request gets one server span. It joins the W3C trace context the request carries, so a page Web renders and the API requests it makes are one trace ([WEB-41](../web/REQUIREMENTS.md)); only Web's server sets that context, because the release route and Web's development forwarding remove it from browser requests ([workloads](../../infra/workloads/README.md#required-behavior), [WEB-55](../web/REQUIREMENTS.md)). `(not built)`: a caller's trace context is never read. Selected operations inside a request get one child span each, whose outcome is `returned` or `threw`; `returned` is not success. Any other span is dropped before the export queue.
 - **API-52** A log record written while a request is handled carries that request's trace and span identifiers.
+- **API-69** In development, when a request starts a durable execution, the execution carries the request's trace context, so the Worker's unit of that execution continues the same trace ([WRK-42](../worker/REQUIREMENTS.md#required-behavior)). (not built)
 - **API-53** The database pools report their state from the moment they open until they close: the runtime pool from startup, the staff pool once its login is accepted.
 
 **Health.** Constrained by [health](../../docs/system/observability-and-operability.md#health).

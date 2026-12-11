@@ -104,7 +104,9 @@ test('API-37 no response carries CORS headers, including a preflight', async () 
 
 test(
   'API-11 API-41 an untrusted Origin on a mutation is a Problem Details 403',
-  { todo: 'API-11 and API-41 are not built: the refusal body is not Problem Details' },
+  {
+    todo: 'API-11 and API-41 are not built: the refusal body is not Problem Details',
+  },
   async () => {
     await withApi(async ({ call, signedIn }) => {
       const response = await call('/api/collections', {
@@ -235,7 +237,9 @@ test(
   'API-29 limits hold across processes and fall back to per-process limits without the shared store',
   { todo: 'API-29 is not built: no rate limit exists' },
   () => {
-    assert.fail('API-29: the conformance issue writes this test with the limiter and its store');
+    assert.fail(
+      'API-29: the conformance issue writes this test with the limiter and its store',
+    );
   },
 );
 
@@ -243,7 +247,9 @@ test(
   'API-30 a forwarded client address counts only through the trusted hops',
   { todo: 'API-30 is not built: no trusted-proxy setting exists' },
   () => {
-    assert.fail('API-30: the conformance issue writes this test with the trusted-proxy setting');
+    assert.fail(
+      'API-30: the conformance issue writes this test with the trusted-proxy setting',
+    );
   },
 );
 
@@ -272,7 +278,9 @@ test(
   'API-57 readiness turns not ready at once when shutdown begins, before the listener stops',
   { todo: 'API-57 is not built' },
   () => {
-    assert.fail('API-57: the conformance issue writes this test with the shutdown sequence');
+    assert.fail(
+      'API-57: the conformance issue writes this test with the shutdown sequence',
+    );
   },
 );
 
@@ -280,7 +288,9 @@ test(
   'API-65 shutdown ends open streams and exits nonzero when work outlasts the drain deadline',
   { todo: 'API-65 is not built' },
   () => {
-    assert.fail('API-65: the conformance issue writes this test with the drain deadline');
+    assert.fail(
+      'API-65: the conformance issue writes this test with the drain deadline',
+    );
   },
 );
 
@@ -288,7 +298,9 @@ test(
   'API-66 a stream beyond the per-process stream limit answers 429',
   { todo: 'API-66 is not built' },
   () => {
-    assert.fail('API-66: the conformance issue writes this test with the stream limit');
+    assert.fail(
+      'API-66: the conformance issue writes this test with the stream limit',
+    );
   },
 );
 
@@ -296,7 +308,9 @@ test(
   'API-60 an unhandled rejection writes one fixed record and exits nonzero',
   { todo: 'API-60 is not built: Node prints the error itself' },
   () => {
-    assert.fail('API-60: the conformance issue writes this test with the process handler');
+    assert.fail(
+      'API-60: the conformance issue writes this test with the process handler',
+    );
   },
 );
 
@@ -304,6 +318,18 @@ test(
   'API-68 the session user changes their own display settings; an unknown one is 400',
   { todo: 'API-68 is not built: no display settings route exists' },
   () => {
-    assert.fail('API-68: written with the Authn display settings (AN-54 to AN-56), whose route is not designed yet');
+    assert.fail(
+      'API-68: written with the Authn display settings (AN-54 to AN-56), whose route is not designed yet',
+    );
   },
+);
+
+test.todo(
+  'API-69: in development, a durable execution started by a request carries its trace context',
+);
+test.todo(
+  'API-70: a webhook delivery with a missing or invalid signature is refused and nothing is recorded',
+);
+test.todo(
+  'API-71: a verified provider event is recorded once per event identity before success is answered',
 );

@@ -466,6 +466,10 @@ test('OBG-14 OBG-15 OBG-17 every dashboard query runs without error, and none tu
   ]);
 });
 
+test.todo(
+  'OBG-32 the Overview dashboard shows each Worker source: in flight against cap, outcomes, duration, wait and drain',
+);
+
 test('OBG-26 with Loki stopped, the Collector keeps accepting and metrics keep arriving', async () => {
   // Each producer run is a new instance, so a new series: count instances before and after.
   const instances =

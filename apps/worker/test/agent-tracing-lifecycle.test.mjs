@@ -122,7 +122,7 @@ describe(
       (shutdown, record = () => {}) =>
       () => ({ record, shutdown });
 
-    test('starts tracing with the configured route and shuts it down on close', async () => {
+    test('WRK-54 WRK-55: tracing starts with the configured route and shuts down on close', async () => {
       let options;
       let shutDowns = 0;
       const logged = await run((given) => {
@@ -145,7 +145,7 @@ describe(
       assert.deepEqual(logged, []);
     });
 
-    test('an Activity of the role reaches the tracer', async () => {
+    test('WRK-55: an Activity of the role reaches the tracer', async () => {
       const records = [];
       await run(
         tracer(
@@ -166,14 +166,14 @@ describe(
       );
     });
 
-    test('a tracer that cannot start leaves the role running and closable', async () => {
+    test('WRK-31 WRK-54: a tracer that cannot start leaves the role running and closable', async () => {
       const logged = await run(() => {
         throw new Error('secret');
       });
       assert.deepEqual(logged, ['agent_tracing_start_failed']);
     });
 
-    test('outside development-poc tracing never starts', async () => {
+    test('WRK-54: outside development-poc tracing never starts', async () => {
       let started = false;
       const logged = await run(
         () => {
@@ -202,13 +202,13 @@ describe(
         ['agent_tracing_config_invalid'],
       ],
     ]) {
-      test(`the role starts with ${name} tracing settings`, async () => {
+      test(`WRK-54: the role starts with ${name} tracing settings`, async () => {
         const logged = await run(undefined, undefined, overrides);
         assert.deepEqual(logged, expected);
       });
     }
 
-    test("an Activity trace is accepted by the real tracer with Story Play's vocabulary", async () => {
+    test("WRK-55: an Activity trace is accepted by the real tracer with Story Play's vocabulary", async () => {
       const bodies = [];
       const receiver = http.createServer((request, response) => {
         const chunks = [];
@@ -238,7 +238,7 @@ describe(
       assert.match(bodies.join(''), /550e8400-e29b-41d4-a716-446655440000/);
     });
 
-    test('the real tracer starts and closes with nothing listening', async () => {
+    test('WRK-31 WRK-55: the real tracer starts and closes with nothing listening', async () => {
       assert.deepEqual(await run(undefined), []);
     });
   },

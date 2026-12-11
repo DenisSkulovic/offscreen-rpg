@@ -38,6 +38,7 @@ Let a developer see what the API, Web and Worker running from this checkout are 
 - **OBG-15** The Node runtime dashboard shows, per process, event loop utilization, heap use, database pool connections, limits and waiting callers, and query rate and latency.
 - **OBG-16** The Telemetry dashboard shows, per signal (logs, metrics and spans), how much the Collector received, dropped and exported.
 - **OBG-17** Every dashboard query runs without error against the group, and a series with no data shows as no data, never as zero.
+- **OBG-32** The Overview dashboard shows, for each Worker role and source, the units in flight against the cap, the units ended by outcome including dead-lettered ones, their duration and wait before starting, and the drain duration and units stopped at the end of a drain ([WRK-13, WRK-39, WRK-40](../../../../apps/worker/REQUIREMENTS.md#required-behavior)). (not built)
 
 **Operation.** Constrained by [operator control](../../../../docs/system/observability-and-operability.md#operator-control) and the [infrastructure lifecycle](../../../../docs/system/observability-and-operability.md#infrastructure-lifecycle).
 

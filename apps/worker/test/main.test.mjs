@@ -13,7 +13,7 @@ for (const [host, status, stderr] of [
   ['throws', 1, 'Worker host could not start\ntelemetry shut down\n'],
   ['unloadable', 1, 'Worker host could not start\ntelemetry shut down\n'],
 ])
-  test(`telemetry shuts down before exit: host ${host}`, () => {
+  test(`WRK-22 WRK-23: telemetry is flushed before the exit status: host ${host}`, () => {
     const result = spawnSync(execPath, ['--import', fixture, main], {
       encoding: 'utf8',
       timeout: 30_000,
