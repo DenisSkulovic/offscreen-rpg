@@ -4,10 +4,10 @@ on:
     paths-ignore:
       &documentation_only # Documentation only. Other Markdown (test fixtures, content/) is read by tests.
       - 'docs/**'
-      - 'work/**'
       - '.agents/**'
       - '.claude/**'
-      - '.cursor/**'
+      - 'work/**/*.md'
+      - '.cursor/**/*.mdc'
       - '*.md'
       - '**/README.md'
   pull_request:
@@ -38,16 +38,9 @@ jobs:
       - name: Check formatting
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: pnpm format:check
-      - name: Build typed lint prerequisites
-        id: typed_lint_build
+      - name: Lint (every workspace and the repository root, with type information)
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        run: pnpm turbo run build --filter='./packages/{ai,commerce,domain,foundation,platform}/*' --filter='./apps/{api,worker}'
-      - name: Lint web (React/Next/TanStack + import boundaries)
-        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        run: pnpm lint:web
-      - name: Lint typed production
-        if: ${{ !cancelled() && steps.typed_lint_build.outcome == 'success' }}
-        run: pnpm lint:typed
+        run: pnpm lint
       - name: Typecheck
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: pnpm typecheck

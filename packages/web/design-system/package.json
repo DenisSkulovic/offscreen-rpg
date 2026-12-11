@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "storybook": "storybook dev --disable-telemetry --host 127.0.0.1 --port 6006 --exact-port --no-open",
-    "storybook:build": "storybook build --disable-telemetry --output-dir storybook-static"
+    "storybook:build": "storybook build --disable-telemetry --output-dir storybook-static",
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

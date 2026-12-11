@@ -13,8 +13,10 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**", "!.next/dev/**"]
     },
-    "typecheck": { "dependsOn": ["^build"], "outputs": [] },
+    "typecheck": { "dependsOn": ["^build", "build"], "outputs": [] },
     "test": { "dependsOn": ["build"], "outputs": [] },
+    "lint": { "dependsOn": ["^build", "build"], "cache": false },
+    "//#lint:root": { "cache": false },
     "@offscreen/web#build": {
       "dependsOn": ["^build"],
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],

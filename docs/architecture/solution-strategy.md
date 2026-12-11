@@ -26,7 +26,7 @@ An application runs, routes, hosts and assembles; packages hold what the product
 
 Browser code lives in the `web` family: `apps/web → <capability>-web → design-system`, plus the browser-safe `./schemas` entry of a server package. A `web` package never imports a server entry, a database driver, a secret, a workflow or an activity, and capability `web` packages do not import each other; composition across capabilities happens in the route. The browser reaches the backend only over HTTP, with request and response schemas defined once in the server package's `./schemas`.
 
-**Check:** `pnpm lint:deps` (`browser-no-server`, `schemas-pure`, `web-peer-isolation`, `web-http-leaf`, `sql-free`) and `pnpm lint:web`.
+**Check:** `pnpm lint:deps` (`browser-no-server`, `schemas-pure`, `web-peer-isolation`, `web-http-leaf`, `sql-free`) and `pnpm lint`.
 
 ### P4. One owner for each kind of state
 

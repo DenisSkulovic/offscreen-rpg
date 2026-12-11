@@ -1,9 +1,13 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "rootDir": ".",
     "outDir": "build/cache-tests",
     "declaration": false
   },
-  "include": ["src/**/*.ts", "test/fixtures/**/*.ts", "test/unit/**/*.ts", "test/integration/**/*.ts"]
+  "include": [
+    "src/**/*.ts",
+    "test/fixtures/**/*.ts",
+    "test/unit/**/*.ts",
+    "test/integration/**/*.ts"
+  ]
 }

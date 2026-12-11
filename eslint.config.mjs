@@ -147,6 +147,8 @@ export default ts.config(
       '**/.next/**',
       '**/storybook-static/**',
       '**/next-env.d.ts',
+      // Throwaway design prototypes.
+      'work/**/prototypes/**',
     ],
   },
   js.configs.recommended,
@@ -195,17 +197,14 @@ export default ts.config(
   },
   {
     files: ['**/*.ts', '**/*.tsx'],
-    ignores: ['work/**/prototypes/**'],
     rules: {
       curly: ['error', 'all'],
     },
   },
   {
-    name: 'offscreen/backend-type-aware',
-    files: [
-      'packages/{ai,commerce,domain,foundation,platform}/*/src/**/*.ts',
-      'apps/{api,worker}/src/**/*.ts',
-    ],
+    // Every TypeScript file is linted with type information (engineering environment: strict checking).
+    name: 'offscreen/type-aware',
+    files: ['**/*.{ts,tsx,mts,cts}'],
     languageOptions: {
       parserOptions: {
         projectService: true,
@@ -215,7 +214,18 @@ export default ts.config(
     rules: {
       '@typescript-eslint/no-floating-promises': [
         'error',
-        { ignoreVoid: false, checkThenables: true },
+        {
+          ignoreVoid: false,
+          checkThenables: true,
+          // node:test awaits the promises its own test(), it() and describe() return.
+          allowForKnownSafeCalls: [
+            {
+              from: 'package',
+              package: 'node:test',
+              name: ['test', 'it', 'describe', 'suite'],
+            },
+          ],
+        },
       ],
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/await-thenable': 'error',

@@ -106,8 +106,7 @@ if (authorized !== undefined)
 const PROTECTED_SCRIPTS = [
   'check:structure',
   'lint',
-  'lint:typed',
-  'lint:web',
+  'lint:root',
   'lint:deps',
   'format:check',
   'typecheck',

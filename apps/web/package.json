@@ -9,7 +9,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "node --test e2e/support/harness.unit.mjs && playwright test"
+    "test:e2e": "node --test e2e/support/harness.unit.mjs && playwright test",
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "@offscreen/admin-web": "workspace:*",

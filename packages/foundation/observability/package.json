@@ -32,7 +32,8 @@
     "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/unit/*.test.mjs",
-    "test:integration": "node --test test/integration/*.integration.mjs"
+    "test:integration": "node --test test/integration/*.integration.mjs",
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "@opentelemetry/api": "1.9.1",

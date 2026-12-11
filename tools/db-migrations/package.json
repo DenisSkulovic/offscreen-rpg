@@ -3,13 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "build": "tsc -p tsconfig.build.json --incremental --tsBuildInfoFile dist/.tsbuildinfo",
+    "typecheck": "tsc --noEmit",
     "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/*.test.js && node --test scripts/rolling-guards.test.mjs",
     "check:schema": "pnpm -w exec turbo run build --filter=@offscreen/db-migrations... && node scripts/check-schema.mjs",
     "check:history": "node scripts/check-history.mjs",
     "review:change": "node scripts/review-change.mjs",
-    "generate": "node scripts/check-history.mjs && drizzle-kit generate"
+    "generate": "node scripts/check-history.mjs && drizzle-kit generate",
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "@offscreen/admin": "workspace:*",

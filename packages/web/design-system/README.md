@@ -76,7 +76,7 @@ Storyhand is one stable reading and choosing surface whose atmosphere may change
 
 ## Import boundary enforcement
 
-`pnpm lint:web` applies a strict `no-restricted-imports` block to `src/**`: no `@offscreen/*`, `@/`, `next`, `better-auth`, server-only or Node built-in specifiers. Known limitation: a direct relative import that escapes the package, such as `../../authn/src/sign-in-screen`, is not matched by that block, and static lint does not cover dynamic or transitive imports. Explicit package dependencies and public exports remain the boundary; a focused relative-import check is not built.
+`pnpm lint` applies a strict `no-restricted-imports` block to `src/**`: no `@offscreen/*`, `@/`, `next`, `better-auth`, server-only or Node built-in specifiers. Known limitation: a direct relative import that escapes the package, such as `../../authn/src/sign-in-screen`, is not matched by that block, and static lint does not cover dynamic or transitive imports. Explicit package dependencies and public exports remain the boundary; a focused relative-import check is not built.
 
 ## Known gaps
 

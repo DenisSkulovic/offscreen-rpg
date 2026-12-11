@@ -10,7 +10,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:fast": "vitest run"
+    "test:fast": "vitest run",
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "server-only": "0.0.1"

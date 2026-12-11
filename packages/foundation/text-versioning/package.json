@@ -15,7 +15,8 @@
   "scripts": {
     "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/unit/*.test.mjs"
+    "test": "node --test test/unit/*.test.mjs",
+    "lint": "eslint . --max-warnings 0"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
