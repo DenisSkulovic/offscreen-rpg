@@ -32,7 +32,7 @@ Statements under this heading hold for every role and every source. How each sou
 - **WRK-10** Every unit runs under a bounded execution time, set by its role or its transport. When it is exceeded, the handler is cancelled and the unit fails. (inspection)
 - **WRK-11** A handler is told of cancellation, whether it comes from shutdown, from its transport or from its time bound, and the Worker waits for the handler to settle within the shutdown bounds (WRK-21). (demonstration)
 - **WRK-12** A failure the handler reports fails only that unit. The host passes the handler's classification to the transport unchanged: a failure marked non-retryable is never retried, and the host never retries a unit by itself. (inspection)
-- **WRK-13** A unit that exhausts its retries, or that cannot be decoded, ends in its transport's dead-letter or terminal failed state, and is counted by source and role. It is never dropped silently and never offered again without bound. (not built)
+- **WRK-13** A unit that exhausts its retries, or that cannot be decoded, ends in its transport's dead-letter or terminal failed state, and is counted by source and role. It is never dropped silently and never offered again without bound.
 
 **Dependencies.** Constrained by backpressure in the [`apps/worker` law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod) and by [health](../../docs/system/observability-and-operability.md#health).
 

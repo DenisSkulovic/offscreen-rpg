@@ -9,7 +9,7 @@ import type { WorkerConfig } from '../config/env.schema.js';
 import { listenHealth } from '../health.js';
 import {
   frontendServing,
-  sdkLogger,
+  sdkTelemetry,
   sourceMetrics,
 } from './temporal-telemetry.js';
 import { activityUnits } from './temporal-units.js';
@@ -157,7 +157,7 @@ export async function runTemporalWorker(
   role: TemporalWorkload,
   sdk: typeof temporalSdk = temporalSdk,
 ): Promise<void> {
-  sdk.runtime.install({ shutdownSignals: [], logger: sdkLogger(config) });
+  sdk.runtime.install({ shutdownSignals: [], ...sdkTelemetry(config) });
   const connection = await sdk.nativeConnection.connect({
     address: config.TEMPORAL_ADDRESS,
   });
