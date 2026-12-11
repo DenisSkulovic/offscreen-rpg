@@ -46,4 +46,4 @@ OBJECT_STORAGE_TEST_ENDPOINT=http://127.0.0.1:<port> pnpm --filter @offscreen/ob
 ## Known gaps
 
 - The integration suite is run by hand and only against SeaweedFS; neither CI nor any test runs the storage against Amazon S3 or another provider.
-- The platform's binding (OS-4) delivers the credential as the `accessKeyId` and `secretAccessKey` keys of a Secret, while the hosts take credentials from the SDK's default provider chain. No release yet runs the Worker or the API's story routes, and no host deployment maps those keys onto the chain's variables. Owner: the [object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior) and the host deployments.
+- The [application chart](../../../infra/kubernetes/charts/storyhand/README.md) gives the Worker the platform's binding (OS-4) as the `OBJECT_STORAGE_*` variables and the SDK's credential variables. The release API gets no object storage binding, because it runs without the story routes, which also need Temporal and Redis there.
