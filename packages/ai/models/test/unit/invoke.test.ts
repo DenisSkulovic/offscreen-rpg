@@ -85,11 +85,10 @@ const invoke = (
 const kind = (outcome: StepOutcome) => outcome.result.kind;
 const code = (outcome: StepOutcome) =>
   'code' in outcome.result ? outcome.result.code : undefined;
-const notAccepted = (outcome: StepOutcome) =>
-  assert.ok(
+const notAccepted = (outcome: StepOutcome) => { assert.ok(
     kind(outcome) !== 'answer' && kind(outcome) !== 'proposals',
     JSON.stringify(outcome.result),
-  );
+  ); };
 
 /** A body that sends one text frame, then waits; `cancel` resolves unless told otherwise. */
 function stalledStream(options: { cancel?: 'never' } = {}): Response {
@@ -339,7 +338,7 @@ test('MOD-16 MOD-17: an aborted signal cancels and a passed deadline refuses, be
 test('MOD-16: an abort or a deadline during the stream is never accepted', async () => {
   answer(() => stalledStream());
   const controller = new AbortController();
-  setTimeout(() => controller.abort(), 100);
+  setTimeout(() => { controller.abort(); }, 100);
   const aborted = await invoke({ abortSignal: controller.signal });
   notAccepted(aborted);
   assert.equal(aborted.possiblySent, true);
@@ -576,7 +575,7 @@ test('MOD-29: each stream cap stops the stream, once, and the result is not acce
 test('MOD-30: a stopped step returns within the cleanup bound though its body never acknowledges cancellation', async () => {
   answer(() => stalledStream({ cancel: 'never' }));
   const controller = new AbortController();
-  setTimeout(() => controller.abort(), 50);
+  setTimeout(() => { controller.abort(); }, 50);
   const started = Date.now();
   notAccepted(await invoke({ abortSignal: controller.signal }));
   assert.ok(Date.now() - started < 50 + CLEANUP_MS + 200);

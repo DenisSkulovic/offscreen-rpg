@@ -44,7 +44,7 @@ export type StepRequest = LaneNativeRequest<
 };
 type StepResultMapped = LaneNativeResult<ModelMessage, unknown>;
 
-export type StepInvokerConfig = {
+export interface StepInvokerConfig {
   readonly transport: Transport;
   /** The provider model id, for example `openai/gpt-4o-mini`. */
   readonly model: string;
@@ -55,13 +55,13 @@ export type StepInvokerConfig = {
   readonly cleanupMs?: number;
   /** Native SDK stream stall bounds in ms (`timeout.firstChunkMs` / `timeout.chunkMs`); unset means no stall bound. */
   readonly timeout?: StepTimeout;
-};
+}
 /** The SDK's own streaming timeouts; the overall deadline stays with the lane's abort signal. */
-export type StepTimeout = {
+export interface StepTimeout {
   readonly firstChunkMs?: number;
   readonly chunkMs?: number;
-};
-export type StepContext = {
+}
+export interface StepContext {
   /** Synchronous permit port: the exact request bytes; `false` sends nothing. */
   readonly consume: (bytes: Uint8Array) => boolean;
   /** Fire-and-forget effect id sink for the header or `response-metadata` id. */
@@ -69,12 +69,12 @@ export type StepContext = {
   readonly onEffectId: (id: string) => void | Promise<void>;
   /** Optional best-effort preview handoff; never affects the step. */
   readonly preview?: PreviewHandoff<string>;
-};
-export type PreparedWire = {
+}
+export interface PreparedWire {
   readonly bytes: Uint8Array;
   readonly sha256: string;
   readonly size: number;
-};
+}
 export interface StepInvoker {
   /** Serializes the request exactly as it would be sent, without any send, permit or network call. */
   prepareWire(request: StepRequest): Promise<PreparedWire>;

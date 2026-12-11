@@ -9,7 +9,7 @@ import type {
   LanguageModelV4StreamResult,
 } from '@ai-sdk/provider';
 
-export type StreamGuardCaps = {
+export interface StreamGuardCaps {
   /** N: native events of every kind. */
   readonly events: number;
   /** T: cumulative text UTF-16 code units. */
@@ -18,7 +18,7 @@ export type StreamGuardCaps = {
   readonly metadataBytes: number;
   /** B: raw transport body bytes, reported by the transport through `recordRawBytes`. */
   readonly rawBytes: number;
-};
+}
 
 export type StreamGuardReason =
   | 'invalid-caps'
@@ -41,7 +41,7 @@ export class StreamGuardError extends Error {
   }
 }
 
-export type StreamGuardState = {
+export interface StreamGuardState {
   readonly stopReason: StreamGuardReason | undefined;
   readonly doStreamCalls: number;
   readonly sourceCancels: number;
@@ -49,9 +49,9 @@ export type StreamGuardState = {
   readonly textUnits: number;
   readonly metadataBytes: number;
   readonly rawBytes: number;
-};
+}
 
-export type StreamGuard = {
+export interface StreamGuard {
   readonly middleware: LanguageModelV4Middleware;
   /** Cumulative raw body bytes seen by the transport before SDK decoding; over B stops the stream. */
   recordRawBytes(bytes: number): void;
@@ -60,7 +60,7 @@ export type StreamGuard = {
   /** The one tracked source cancellation, if any; resolves when the source acknowledged it. */
   sourceCancellation(): Promise<void> | undefined;
   state(): StreamGuardState;
-};
+}
 
 const ALLOWED_PARTS: ReadonlySet<string> = new Set([
   'stream-start',

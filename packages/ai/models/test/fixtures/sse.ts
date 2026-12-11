@@ -6,11 +6,11 @@ const encoder = new TextEncoder();
 
 const frame = (completion: Json, delta: Json, finish: string | null): string =>
   `data: ${JSON.stringify({
-    id: completion['id'],
+    id: completion.id,
     object: 'chat.completion.chunk',
-    created: completion['created'],
-    model: completion['model'],
-    provider: completion['provider'],
+    created: completion.created,
+    model: completion.model,
+    provider: completion.provider,
     choices: [{ index: 0, delta, finish_reason: finish }],
   })}\n\n`;
 
@@ -22,30 +22,30 @@ export async function streamedCompletion(
     return response;
   }
   const completion = (await response.json()) as Json;
-  if (completion['object'] !== 'chat.completion') {
+  if (completion.object !== 'chat.completion') {
     return new Response(JSON.stringify(completion), response);
   }
-  const choice = (completion['choices'] as Json[])[0] ?? {};
-  const message = (choice['message'] ?? {}) as Json;
+  const choice = (completion.choices as Json[])[0] ?? {};
+  const message = (choice.message ?? {}) as Json;
   const frames: string[] = [
     frame(completion, { role: 'assistant', content: '' }, null),
   ];
   if (
-    Array.isArray(message['reasoning_details']) &&
-    message['reasoning_details'].length > 0
+    Array.isArray(message.reasoning_details) &&
+    message.reasoning_details.length > 0
   ) {
     frames.push(
       frame(
         completion,
-        { reasoning_details: message['reasoning_details'] },
+        { reasoning_details: message.reasoning_details },
         null,
       ),
     );
   }
-  if (typeof message['content'] === 'string' && message['content'] !== '') {
-    frames.push(frame(completion, { content: message['content'] }, null));
+  if (typeof message.content === 'string' && message.content !== '') {
+    frames.push(frame(completion, { content: message.content }, null));
   }
-  const calls = (message['tool_calls'] ?? []) as Json[];
+  const calls = (message.tool_calls ?? []) as Json[];
   calls.forEach((call, index) =>
     frames.push(
       frame(
@@ -54,9 +54,9 @@ export async function streamedCompletion(
           tool_calls: [
             {
               index,
-              id: call['id'],
+              id: call.id,
               type: 'function',
-              function: call['function'],
+              function: call.function,
             },
           ],
         },
@@ -65,18 +65,18 @@ export async function streamedCompletion(
     ),
   );
   frames.push(
-    frame(completion, {}, (choice['finish_reason'] as string | null) ?? 'stop'),
+    frame(completion, {}, (choice.finish_reason as string | null) ?? 'stop'),
   );
-  if (completion['usage'] !== undefined) {
+  if (completion.usage !== undefined) {
     frames.push(
       `data: ${JSON.stringify({
-        id: completion['id'],
+        id: completion.id,
         object: 'chat.completion.chunk',
-        created: completion['created'],
-        model: completion['model'],
-        provider: completion['provider'],
+        created: completion.created,
+        model: completion.model,
+        provider: completion.provider,
         choices: [],
-        usage: completion['usage'],
+        usage: completion.usage,
       })}\n\n`,
     );
   }

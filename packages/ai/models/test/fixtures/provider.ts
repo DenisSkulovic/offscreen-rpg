@@ -81,7 +81,7 @@ globalThis.fetch = (async (
     return generation(exchange);
   }
   throw new Error(`UNEXPECTED_NETWORK ${request.method} ${request.url}`);
-}) as typeof fetch;
+});
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = Record<string, any>;

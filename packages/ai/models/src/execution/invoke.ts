@@ -16,7 +16,7 @@ import type { StepContext, StepRequest } from './step-invoker.js';
 import type { Transport } from './transport.js';
 import { supplierCharge, type SupplierCharge } from './supplier-charge.js';
 
-export type InvokeContext = {
+export interface InvokeContext {
   /** The step's absolute deadline, epoch milliseconds. */
   readonly deadlineAt: number;
   /** Synchronous permit port: the exact request bytes; anything but `true` sends nothing. */
@@ -25,11 +25,11 @@ export type InvokeContext = {
   readonly onEffectId?: (id: string) => void | Promise<void>;
   /** Best-effort preview of the text. Never awaited; `false` or a rejection turns preview off. */
   readonly preview?: (text: string) => Promise<void | boolean>;
-};
+}
 
-export type StepTokens = { readonly input?: number; readonly output?: number };
+export interface StepTokens { readonly input?: number; readonly output?: number }
 
-export type StepOutcome = {
+export interface StepOutcome {
   readonly result: LaneStepObservation<ModelMessage, unknown>;
   /** False only when the request was proven unsent: the permit was never asked, or refused. */
   readonly possiblySent: boolean;
@@ -38,7 +38,7 @@ export type StepOutcome = {
   /** Present exactly when the step was possibly sent. */
   readonly charge?: SupplierCharge;
   readonly cleanup: 'confirmed' | 'unconfirmed';
-};
+}
 
 export interface InvokeDependencies {
   readonly transport: Transport;
@@ -128,10 +128,10 @@ function refusedBeforeSend(request: StepRequest, ctx: InvokeContext) {
 /** One stop signal for a caller abort or the deadline, and why the step must stop now; a caller abort wins. */
 function stepClock(caller: AbortSignal, deadlineAt: number) {
   const expiry = new AbortController();
-  const timer = setTimeout(() => expiry.abort(), deadlineAt - Date.now());
+  const timer = setTimeout(() => { expiry.abort(); }, deadlineAt - Date.now());
   return {
     stop: AbortSignal.any([caller, expiry.signal]),
-    clear: () => clearTimeout(timer),
+    clear: () => { clearTimeout(timer); },
     causeNow: (): Cause | undefined => {
       if (caller.aborted) {
         return 'caller-abort';
@@ -156,7 +156,7 @@ function portsFor(ctx: InvokeContext, exchange: Exchange) {
   return {
     consume: (bytes: Uint8Array) => {
       exchange.asked = true;
-      exchange.refused = ctx.consume(bytes) !== true;
+      exchange.refused = !ctx.consume(bytes);
       return !exchange.refused;
     },
     onEffectId: (id: string) => {
@@ -218,7 +218,7 @@ async function bounded<R>(
   );
   let onStop = (): void => undefined;
   const stopped = new Promise<'stopped'>((resolve) => {
-    onStop = () => resolve('stopped');
+    onStop = () => { resolve('stopped'); };
     if (stop.aborted) {
       onStop();
     } else {
@@ -234,7 +234,7 @@ async function bounded<R>(
     return await Promise.race([
       call,
       new Promise<'hung'>((resolve) => {
-        cleanup = setTimeout(() => resolve('hung'), cleanupMs);
+        cleanup = setTimeout(() => { resolve('hung'); }, cleanupMs);
       }),
     ]);
   } finally {

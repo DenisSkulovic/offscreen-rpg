@@ -2,9 +2,6 @@ workspace	file	line	column	rule	group	severity	message
 apps/api	apps/api/src/app.module.ts	29	14	@typescript-eslint/no-extraneous-class	typescript	error	Unexpected empty class.
 apps/api	apps/api/src/app.ts	86	7	@typescript-eslint/no-unsafe-class-instance-assignment	typescript	error	This object literal is used where an instance of class `NestApplicationContextOptions` is expected.
 apps/api	apps/api/src/app.ts	92	37	@typescript-eslint/no-unsafe-class-instance-assignment	typescript	error	This object literal is used where an instance of class `NestApplicationContextOptions` is expected.
-apps/api	apps/api/src/bootstrap/nest-logger.ts	10	15	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'log'.
-apps/api	apps/api/src/bootstrap/nest-logger.ts	11	17	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'debug'.
-apps/api	apps/api/src/bootstrap/nest-logger.ts	12	19	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'verbose'.
 apps/api	apps/api/src/bootstrap/request-logging.ts	58	74	@typescript-eslint/no-unsafe-argument	typescript	error	Unsafe argument of type `any` assigned to a parameter of type `{ responseTime?: unknown; }`.
 apps/api	apps/api/src/bootstrap/request-logging.ts	60	34	@typescript-eslint/no-unsafe-argument	typescript	error	Unsafe argument of type `any` assigned to a parameter of type `{ responseTime?: unknown; }`.
 apps/api	apps/api/src/bootstrap/request-metrics.ts	79	9	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, value is always falsy.
@@ -23,97 +20,12 @@ apps/api	apps/api/src/modules/dev-stories/dev-events.controller.ts	142	50	@types
 apps/api	apps/api/src/modules/dev-stories/dev-stories.module.ts	17	14	@typescript-eslint/no-extraneous-class	typescript	error	Unexpected class with only static properties.
 apps/api	apps/api/src/modules/stories/stories.module.ts	17	14	@typescript-eslint/no-extraneous-class	typescript	error	Unexpected class with only static properties.
 apps/api	apps/api/src/modules/story-archive/story-archive.module.ts	13	14	@typescript-eslint/no-extraneous-class	typescript	error	Unexpected class with only static properties.
-apps/api	apps/api/src/modules/story-play/events.controller.ts	2	48	import-x/no-duplicates	imports	error	'/home/dskul/projects/offscreen-rpg/apps/api/node_modules/@nestjs/common/index.js' imported multiple times.
-apps/api	apps/api/src/modules/story-play/events.controller.ts	12	8	import-x/no-duplicates	imports	error	'/home/dskul/projects/offscreen-rpg/apps/api/node_modules/@nestjs/common/index.js' imported multiple times.
 apps/api	apps/api/src/modules/story-play/story-play.module.ts	39	14	@typescript-eslint/no-extraneous-class	typescript	error	Unexpected class with only static properties.
-apps/api	apps/api/test/admin-routes.test.mjs	101	26	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'stopAdmission'.
-apps/api	apps/api/test/admin-routes.test.mjs	102	26	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'settled'.
-apps/api	apps/api/test/admin-routes.test.mjs	105	22	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/admin-startup.test.mjs	210	44	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'stopAdmission'.
-apps/api	apps/api/test/admin-startup.test.mjs	210	69	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'settled'.
-apps/api	apps/api/test/auth-guard.test.mjs	28	44	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty function 'handler'.
 apps/api	apps/api/test/auth-guard.test.mjs	29	23	@typescript-eslint/no-extraneous-class	typescript	error	Unexpected empty class.
-apps/api	apps/api/test/auth-me-http.test.mjs	9	39	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/auth-shutdown.test.mjs	19	34	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'checkConnection'.
-apps/api	apps/api/test/dev-stories.test.mjs	28	52	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/api	apps/api/test/dev-stories.test.mjs	259	15	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'close'.
-apps/api	apps/api/test/dev-stories.test.mjs	286	15	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'close'.
-apps/api	apps/api/test/dev-stories.test.mjs	311	15	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'close'.
-apps/api	apps/api/test/dev-stories.test.mjs	374	24	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'close'.
-apps/api	apps/api/test/dev-stories.test.mjs	374	60	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async generator method.
-apps/api	apps/api/test/events-missing-response.test.mjs	26	30	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/api	apps/api/test/fixtures/d1-native-shutdown.mjs	22	11	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/api	apps/api/test/fixtures/library-app.mjs	10	41	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/health-http.test.mjs	9	41	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/health-http.test.mjs	60	17	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/api	apps/api/test/host-tls.test.mjs	104	24	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/http-contract.test.mjs	23	41	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
+apps/api	apps/api/test/dev-stories.test.mjs	378	9	unknown	other	error	Unused eslint-disable directive (no problems were reported from 'require-yield').
 apps/api	apps/api/test/http-contract.test.mjs	156	9	@typescript-eslint/no-extraneous-class	typescript	error	Unexpected empty class.
-apps/api	apps/api/test/integration/first-story-http.test.mjs	203	18	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'log'.
-apps/api	apps/api/test/integration/first-story-http.test.mjs	212	63	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/api	apps/api/test/integration/first-story-http.test.mjs	214	46	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/api	apps/api/test/integration/first-story-http.test.mjs	220	24	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/integration/first-story-http.test.mjs	221	34	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'checkConnection'.
 apps/api	apps/api/test/integration/first-story-http.test.mjs	288	52	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
-apps/api	apps/api/test/launch-body.test.mjs	22	41	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/live-admission-refusal.test.mjs	27	24	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/live-admission-refusal.test.mjs	42	56	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/api	apps/api/test/live-admission-refusal.test.mjs	48	42	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'start'.
-apps/api	apps/api/test/operation-trace.test.mjs	95	24	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/operation-trace.test.mjs	114	56	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/api	apps/api/test/operation-trace.test.mjs	213	9	@typescript-eslint/naming-convention	naming-other	error	Variable name `ROUTES` must match one of the following formats: strictCamelCase
-apps/api	apps/api/test/operation-trace.test.mjs	433	36	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/api	apps/api/test/operation-trace.test.mjs	496	28	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'setAttribute'.
-apps/api	apps/api/test/operation-trace.test.mjs	496	44	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'setStatus'.
-apps/api	apps/api/test/operation-trace.test.mjs	496	54	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'end'.
-apps/api	apps/api/test/operation-trace.test.mjs	499	32	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'startNeverCallsBack'.
 apps/api	apps/api/test/owner-tag.test.mjs	37	9	@typescript-eslint/no-extraneous-class	typescript	error	Unexpected empty class.
-apps/api	apps/api/test/pool-metrics.test.mjs	39	24	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'onForceFlush'.
-apps/api	apps/api/test/pool-metrics.test.mjs	40	22	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'onShutdown'.
-apps/api	apps/api/test/pool-metrics.test.mjs	102	30	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'error'.
-apps/api	apps/api/test/pool-metrics.test.mjs	102	46	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'warn'.
-apps/api	apps/api/test/pool-metrics.test.mjs	150	19	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/api	apps/api/test/pool-metrics.test.mjs	154	46	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'stopAdmission'.
-apps/api	apps/api/test/pool-metrics.test.mjs	154	71	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'settled'.
-apps/api	apps/api/test/pool-metrics.test.mjs	155	30	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/problem-details.test.mjs	21	41	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/problem-details.test.mjs	279	14	@typescript-eslint/naming-convention	naming-snake-key	error	Variable name `STORY_QUOTE_KEYS` must match one of the following formats: strictCamelCase
-apps/api	apps/api/test/request-logging.test.mjs	21	24	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/request-logging.test.mjs	23	34	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'checkConnection'.
-apps/api	apps/api/test/request-logging.test.mjs	125	30	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/api	apps/api/test/request-logging.test.mjs	146	30	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/api	apps/api/test/request-logging.test.mjs	187	20	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'handler'.
-apps/api	apps/api/test/request-metrics.test.mjs	14	24	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'onForceFlush'.
-apps/api	apps/api/test/request-metrics.test.mjs	15	22	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'onShutdown'.
-apps/api	apps/api/test/request-metrics.test.mjs	56	30	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/api	apps/api/test/request-metrics.test.mjs	78	30	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/api	apps/api/test/request-metrics.test.mjs	116	20	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'handler'.
-apps/api	apps/api/test/request-metrics.test.mjs	224	18	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'write'.
-apps/api	apps/api/test/request-metrics.test.mjs	234	26	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/request-metrics.test.mjs	236	36	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'checkConnection'.
-apps/api	apps/api/test/request-route.test.mjs	4	0	@eslint-community/eslint-comments/require-description	local-style	error	Unexpected undescribed directive comment. Include descriptions to explain why the comment is necessary.
-apps/api	apps/api/test/request-route.test.mjs	4	11	no-redeclare	other	error	'fetch' is already defined as a built-in global variable.
-apps/api	apps/api/test/request-route.test.mjs	4	18	no-redeclare	other	error	'AbortController' is already defined as a built-in global variable.
-apps/api	apps/api/test/request-route.test.mjs	4	35	no-redeclare	other	error	'setTimeout' is already defined as a built-in global variable.
-apps/api	apps/api/test/request-route.test.mjs	68	24	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'onForceFlush'.
-apps/api	apps/api/test/request-route.test.mjs	69	22	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'onShutdown'.
-apps/api	apps/api/test/request-route.test.mjs	86	24	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/request-route.test.mjs	88	34	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'checkConnection'.
-apps/api	apps/api/test/request-route.test.mjs	102	49	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/request-route.test.mjs	109	56	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/api	apps/api/test/request-route.test.mjs	237	32	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/api	apps/api/test/request-trace.test.mjs	58	24	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'onForceFlush'.
-apps/api	apps/api/test/request-trace.test.mjs	59	22	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'onShutdown'.
-apps/api	apps/api/test/request-trace.test.mjs	80	24	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/request-trace.test.mjs	82	34	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'checkConnection'.
-apps/api	apps/api/test/request-trace.test.mjs	102	32	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/api	apps/api/test/request-trace.test.mjs	127	56	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/api	apps/api/test/request-trace.test.mjs	399	9	@typescript-eslint/naming-convention	naming-other	error	Variable name `GOOD` must match one of the following formats: strictCamelCase
-apps/api	apps/api/test/request-trace.test.mjs	405	36	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/api	apps/api/test/story-routes.test.mjs	20	24	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/story-routes.test.mjs	36	56	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/api	apps/api/test/story-runtime.test.mjs	97	24	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
-apps/api	apps/api/test/story-runtime.test.mjs	140	24	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'close'.
 apps/web	apps/web/e2e/a11y/layout-and-access.spec.ts	42	29	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
 apps/web	apps/web/e2e/a11y/layout-and-access.spec.ts	42	68	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary optional chain on a non-nullish value.
 apps/web	apps/web/e2e/a11y/layout-and-access.spec.ts	68	23	@typescript-eslint/dot-notation	typescript	error	["e2eTab"] is better written in dot notation.
@@ -312,104 +224,45 @@ packages/ai/agents	packages/ai/agents/test/fixtures/mastra/memory-filesystem.mjs
 packages/ai/agents	packages/ai/agents/test/fixtures/mastra/memory-filesystem.mjs	124	19	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'rmdir'.
 packages/ai/agents	packages/ai/agents/test/unit/turn.test.mjs	10	3	@typescript-eslint/no-unused-vars	typescript	error	'READ_TOOLS' is defined but never used. Allowed unused vars must match /^_/u.
 packages/ai/models	packages/ai/models/src/execution/execute-generation.ts	189	30	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
-packages/ai/models	packages/ai/models/src/execution/invoke.ts	19	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
 packages/ai/models	packages/ai/models/src/execution/invoke.ts	27	48	@typescript-eslint/no-invalid-void-type	typescript	error	void is not valid as a constituent in a union type
-packages/ai/models	packages/ai/models/src/execution/invoke.ts	30	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/invoke.ts	32	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
 packages/ai/models	packages/ai/models/src/execution/invoke.ts	105	5	@typescript-eslint/no-floating-promises	typescript	error	Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.
-packages/ai/models	packages/ai/models/src/execution/invoke.ts	131	34	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-packages/ai/models	packages/ai/models/src/execution/invoke.ts	134	18	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-packages/ai/models	packages/ai/models/src/execution/invoke.ts	159	26	@typescript-eslint/no-unnecessary-boolean-literal-compare	typescript	error	This expression unnecessarily compares a boolean value to a boolean instead of negating it.
 packages/ai/models	packages/ai/models/src/execution/invoke.ts	192	73	@typescript-eslint/prefer-nullish-coalescing	typescript	error	Prefer using nullish coalescing operator (`??`) instead of a logical or (`||`), as it is a safer operator.
-packages/ai/models	packages/ai/models/src/execution/invoke.ts	221	20	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-packages/ai/models	packages/ai/models/src/execution/invoke.ts	237	36	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-packages/ai/models	packages/ai/models/src/execution/live-receipt.ts	7	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/live-receipt.ts	84	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/live-receipt.ts	90	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/live-receipt.ts	106	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/live-receipt.ts	129	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/live-receipt.ts	136	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/live-receipt.ts	146	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/live-receipt.ts	154	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
 packages/ai/models	packages/ai/models/src/execution/live-receipt.ts	197	19	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/ai/models	packages/ai/models/src/execution/live-receipt.ts	199	7	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, comparison is always true, since `"known" === "known"` is true.
 packages/ai/models	packages/ai/models/src/execution/live-receipt.ts	303	11	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, comparison is always true, since `"qualified" === "qualified"` is true.
 packages/ai/models	packages/ai/models/src/execution/native-mapping.ts	106	5	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-packages/ai/models	packages/ai/models/src/execution/openrouter-generation.ts	47	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/openrouter-generation.ts	72	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
 packages/ai/models	packages/ai/models/src/execution/openrouter-generation.ts	203	31	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/ai/models	packages/ai/models/src/execution/openrouter-generation.ts	211	17	@typescript-eslint/restrict-plus-operands	typescript	error	Invalid operand for a '+' operation. Operands must each be a number or string. Got `any`.
 packages/ai/models	packages/ai/models/src/execution/openrouter-generation.ts	211	23	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .byteLength on an `any` value.
 packages/ai/models	packages/ai/models/src/execution/openrouter-generation.ts	215	16	@typescript-eslint/no-unsafe-argument	typescript	error	Unsafe argument of type `any` assigned to a parameter of type `Uint8Array<ArrayBufferLike>`.
 packages/ai/models	packages/ai/models/src/execution/preview-handoff.ts	12	43	@typescript-eslint/no-invalid-void-type	typescript	error	void is not valid as a constituent in a union type
 packages/ai/models	packages/ai/models/src/execution/result.ts	109	5	@typescript-eslint/prefer-optional-chain	typescript	error	Prefer using an optional chain expression instead, as it's more concise and easier to read.
-packages/ai/models	packages/ai/models/src/execution/step-invoker.ts	47	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/step-invoker.ts	60	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/step-invoker.ts	64	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/step-invoker.ts	73	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
 packages/ai/models	packages/ai/models/src/execution/step-invoker.ts	180	25	@typescript-eslint/no-deprecated	typescript	error	`fullStream` is deprecated. Use `stream` instead.
 packages/ai/models	packages/ai/models/src/execution/step-invoker.ts	241	11	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
 packages/ai/models	packages/ai/models/src/execution/step-invoker.ts	358	31	@typescript-eslint/no-deprecated	typescript	error	`fullStream` is deprecated. Use `stream` instead.
-packages/ai/models	packages/ai/models/src/execution/stream-guard.ts	12	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/stream-guard.ts	44	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/stream-guard.ts	54	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
 packages/ai/models	packages/ai/models/src/execution/stream-guard.ts	120	27	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, expected left-hand side of `??` operator to be possibly null or undefined.
 packages/ai/models	packages/ai/models/src/execution/stream-guard.ts	234	11	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, comparison is always false, since `undefined !== undefined` is false.
-packages/ai/models	packages/ai/models/src/execution/supplier-charge.ts	23	6	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/transport.ts	9	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/transport.ts	43	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/src/execution/transport.ts	44	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
 packages/ai/models	packages/ai/models/src/execution/transport.ts	71	5	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, comparison is always false, since `"/chat/completions" !== "/chat/completions"` is false.
 packages/ai/models	packages/ai/models/src/execution/transport.ts	82	8	@typescript-eslint/require-await	typescript	error	Async function 'createTransport' has no 'await' expression.
-packages/ai/models	packages/ai/models/src/execution/transport.ts	160	13	@typescript-eslint/no-unnecessary-boolean-literal-compare	typescript	error	This expression unnecessarily compares a boolean value to a boolean instead of negating it.
-packages/ai/models	packages/ai/models/src/execution/usd-decimal.ts	43	6	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/ai/models	packages/ai/models/test/fixtures/provider.ts	59	20	@typescript-eslint/no-unnecessary-type-assertion	typescript	error	This assertion is unnecessary since the receiver accepts the original type of the expression.
-packages/ai/models	packages/ai/models/test/fixtures/provider.ts	86	0	@eslint-community/eslint-comments/require-description	local-style	error	Unexpected undescribed directive comment. Include descriptions to explain why the comment is necessary.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	3	0	@eslint-community/eslint-comments/require-description	local-style	error	Unexpected undescribed directive comment. Include descriptions to explain why the comment is necessary.
+packages/ai/models	packages/ai/models/test/fixtures/provider.ts	86	0	@eslint-community/eslint-comments/require-description	other	error	Unexpected undescribed directive comment. Include descriptions to explain why the comment is necessary.
+packages/ai/models	packages/ai/models/test/fixtures/sse.ts	3	0	@eslint-community/eslint-comments/require-description	other	error	Unexpected undescribed directive comment. Include descriptions to explain why the comment is necessary.
 packages/ai/models	packages/ai/models/test/fixtures/sse.ts	9	5	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	9	20	@typescript-eslint/dot-notation	typescript	error	["id"] is better written in dot notation.
 packages/ai/models	packages/ai/models/test/fixtures/sse.ts	11	5	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	11	25	@typescript-eslint/dot-notation	typescript	error	["created"] is better written in dot notation.
 packages/ai/models	packages/ai/models/test/fixtures/sse.ts	12	5	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	12	23	@typescript-eslint/dot-notation	typescript	error	["model"] is better written in dot notation.
 packages/ai/models	packages/ai/models/test/fixtures/sse.ts	13	5	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	13	26	@typescript-eslint/dot-notation	typescript	error	["provider"] is better written in dot notation.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	25	18	@typescript-eslint/dot-notation	typescript	error	["object"] is better written in dot notation.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	28	30	@typescript-eslint/dot-notation	typescript	error	["choices"] is better written in dot notation.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	29	27	@typescript-eslint/dot-notation	typescript	error	["message"] is better written in dot notation.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	34	27	@typescript-eslint/dot-notation	typescript	error	["reasoning_details"] is better written in dot notation.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	35	13	@typescript-eslint/dot-notation	typescript	error	["reasoning_details"] is better written in dot notation.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	40	38	@typescript-eslint/dot-notation	typescript	error	["reasoning_details"] is better written in dot notation.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	45	22	@typescript-eslint/dot-notation	typescript	error	["content"] is better written in dot notation.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	45	57	@typescript-eslint/dot-notation	typescript	error	["content"] is better written in dot notation.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	46	54	@typescript-eslint/dot-notation	typescript	error	["content"] is better written in dot notation.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	48	26	@typescript-eslint/dot-notation	typescript	error	["tool_calls"] is better written in dot notation.
 packages/ai/models	packages/ai/models/test/fixtures/sse.ts	57	15	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	57	24	@typescript-eslint/dot-notation	typescript	error	["id"] is better written in dot notation.
 packages/ai/models	packages/ai/models/test/fixtures/sse.ts	59	15	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	59	30	@typescript-eslint/dot-notation	typescript	error	["function"] is better written in dot notation.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	68	35	@typescript-eslint/dot-notation	typescript	error	["finish_reason"] is better written in dot notation.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	70	18	@typescript-eslint/dot-notation	typescript	error	["usage"] is better written in dot notation.
 packages/ai/models	packages/ai/models/test/fixtures/sse.ts	73	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	73	24	@typescript-eslint/dot-notation	typescript	error	["id"] is better written in dot notation.
 packages/ai/models	packages/ai/models/test/fixtures/sse.ts	75	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	75	29	@typescript-eslint/dot-notation	typescript	error	["created"] is better written in dot notation.
 packages/ai/models	packages/ai/models/test/fixtures/sse.ts	76	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	76	27	@typescript-eslint/dot-notation	typescript	error	["model"] is better written in dot notation.
 packages/ai/models	packages/ai/models/test/fixtures/sse.ts	77	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	77	30	@typescript-eslint/dot-notation	typescript	error	["provider"] is better written in dot notation.
 packages/ai/models	packages/ai/models/test/fixtures/sse.ts	79	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	79	27	@typescript-eslint/dot-notation	typescript	error	["usage"] is better written in dot notation.
-packages/ai/models	packages/ai/models/test/unit/invoke.test.ts	89	3	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-packages/ai/models	packages/ai/models/test/unit/invoke.test.ts	342	20	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-packages/ai/models	packages/ai/models/test/unit/invoke.test.ts	403	7	@typescript-eslint/require-await	typescript	error	Async method 'preview' has no 'await' expression.
-packages/ai/models	packages/ai/models/test/unit/invoke.test.ts	438	24	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/ai/models	packages/ai/models/test/unit/invoke.test.ts	579	20	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-packages/ai/models	packages/ai/models/test/unit/invoke.test.ts	623	7	@typescript-eslint/require-await	typescript	error	Async method 'preview' has no 'await' expression.
-packages/ai/models	packages/ai/models/test/unit/invoke.test.ts	630	14	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
-packages/ai/models	packages/ai/models/test/unit/invoke.test.ts	633	14	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
-packages/ai/models	packages/ai/models/test/unit/live-receipt.test.ts	59	7	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-packages/ai/models	packages/ai/models/test/unit/live-receipt.test.ts	76	7	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, comparison is always true, since `"metadata" === "metadata"` is true.
+packages/ai/models	packages/ai/models/test/unit/invoke.test.ts	402	7	@typescript-eslint/require-await	typescript	error	Async method 'preview' has no 'await' expression.
+packages/ai/models	packages/ai/models/test/unit/invoke.test.ts	437	24	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+packages/ai/models	packages/ai/models/test/unit/invoke.test.ts	622	7	@typescript-eslint/require-await	typescript	error	Async method 'preview' has no 'await' expression.
+packages/ai/models	packages/ai/models/test/unit/invoke.test.ts	629	14	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+packages/ai/models	packages/ai/models/test/unit/invoke.test.ts	632	14	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+packages/ai/models	packages/ai/models/test/unit/live-receipt.test.ts	75	7	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, comparison is always true, since `"metadata" === "metadata"` is true.
 packages/ai/models	packages/ai/models/test/unit/transport.test.mjs	20	7	@typescript-eslint/no-unused-vars	typescript	error	'bytesOf' is assigned a value but never used. Allowed unused vars must match /^_/u.
 packages/ai/models	packages/ai/models/test/unit/wire.test.ts	74	3	@typescript-eslint/no-unsafe-return	typescript	error	Unsafe return of a value of type `any`.
 packages/ai/models	packages/ai/models/test/unit/wire.test.ts	101	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.

@@ -55,14 +55,13 @@ test('runtime observation commitment rejects unmatched final-charge fields', () 
     .withIdentity('gen-qualified')
     .withMetadata(QUALIFIED);
   assert.throws(
-    () =>
-      builder.commitRuntimeObservation({
+    () => { builder.commitRuntimeObservation({
         kind: 'final_charge',
         correlation: CORRELATION,
         providerEffectId: 'gen-qualified',
         amountLexeme: '9.99',
         measurements: MATCHING_MEASUREMENTS,
-      }),
+      }); },
     /must match qualified supplier receipt/,
   );
 });

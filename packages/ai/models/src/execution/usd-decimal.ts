@@ -40,10 +40,10 @@ export function validateUsdDecimalLexeme(lexeme: string): string {
   return lexeme;
 }
 
-type NormalizedUsdDecimal = {
+interface NormalizedUsdDecimal {
   readonly coefficient: bigint;
   readonly exponent: number;
-};
+}
 
 function normalizeUsdDecimalLexeme(lexeme: string): NormalizedUsdDecimal {
   const exponentAt = lexeme.search(/[eE]/);

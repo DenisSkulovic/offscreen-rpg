@@ -20,7 +20,7 @@ export interface ChargeDependencies {
 }
 
 /** Provider-reported token counts of the stream; a count not reported is absent. */
-type StreamTokens = { readonly input?: number; readonly output?: number };
+interface StreamTokens { readonly input?: number; readonly output?: number }
 
 /** The supplier's charge for a possibly sent step, from its record of the effect. */
 export async function supplierCharge(

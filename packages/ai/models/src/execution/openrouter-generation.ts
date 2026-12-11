@@ -44,11 +44,11 @@ const RETRYABLE = new Set([
 const retryable = (reason: string): boolean =>
   RETRYABLE.has(reason) || /^http-5\d\d$/.test(reason);
 
-export type OpenRouterGenerationLookupConfig = {
+export interface OpenRouterGenerationLookupConfig {
   readonly apiKey: string;
   /** Injectable for provider-free tests; production uses global `fetch`. */
   readonly fetch?: typeof fetch;
-};
+}
 
 export type OpenRouterGenerationReceipt =
   | {
@@ -69,14 +69,14 @@ export type OpenRouterGenerationReceipt =
       readonly diagnostic?: Readonly<Record<string, string>>;
     };
 
-export type OpenRouterGenerationLookupInput = {
+export interface OpenRouterGenerationLookupInput {
   readonly generationId: string;
   readonly modelId: string;
   readonly providerId: string;
   /** Absolute wall-clock deadline in milliseconds. */
   readonly deadlineAtMs: number;
   readonly signal?: AbortSignal;
-};
+}
 
 /** Reads the record of one generation; undefined when there is no provider to ask. */
 export type GenerationRead = (

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import type { OpenRouterGenerationReceipt } from './openrouter-generation.js';
 
 /** Correlation facts embedded in Usage runtime evidence (schemas evidenceSchema). */
-export type LiveRuntimeEvidenceCorrelation = {
+export interface LiveRuntimeEvidenceCorrelation {
   readonly operationId: string;
   readonly physicalDispatchKey: string;
   readonly logicalAttemptId: string;
@@ -12,7 +12,7 @@ export type LiveRuntimeEvidenceCorrelation = {
   readonly routeId: string;
   readonly issuer: string;
   readonly billingNamespace: string;
-};
+}
 
 /** Mirrors Usage `canonicalDigest` / `canonicalJson` for evidence bodies (schemas.ts). */
 function canonicalJson(value: unknown): string {
@@ -81,13 +81,13 @@ export function runtimeEvidenceDigest(body: {
     .digest('hex');
 }
 
-export type LiveReceiptMeasurement = {
+export interface LiveReceiptMeasurement {
   readonly state: 'known';
   readonly name: string;
   readonly value: string;
-};
+}
 
-export type LiveExchangeBinding = {
+export interface LiveExchangeBinding {
   readonly operationId: string;
   readonly physicalDispatchKey: string;
   readonly logicalAttemptId: string;
@@ -99,14 +99,14 @@ export type LiveExchangeBinding = {
   readonly priceDigest: string;
   readonly wireSha256: string;
   readonly wireSize: number;
-};
+}
 
 export type LiveSupplierFinality = 'qualified' | 'unqualified';
 
-export type LiveIdentityConflict = {
+export interface LiveIdentityConflict {
   readonly first: string;
   readonly second: string;
-};
+}
 
 export type LiveReceiptClassification =
   | { readonly stage: 'identity-only'; readonly providerEffectId: string }
@@ -126,14 +126,14 @@ export type LiveReceiptClassification =
       readonly identityConflict?: LiveIdentityConflict;
     };
 
-export type RuntimeObservationCommitment = {
+export interface RuntimeObservationCommitment {
   readonly kind: 'final_charge' | 'uncertain';
   readonly providerEffectId: string | null;
   readonly amountLexeme: string | null;
   readonly measurements: readonly LiveReceiptMeasurement[];
-};
+}
 
-export type LiveExchangeReceipt = {
+export interface LiveExchangeReceipt {
   readonly binding: LiveExchangeBinding;
   readonly classification: LiveReceiptClassification;
   /** Digests committed through qualified runtime observation registration only. */
@@ -141,17 +141,17 @@ export type LiveExchangeReceipt = {
     string,
     RuntimeObservationCommitment
   >;
-};
+}
 
-export type LiveRuntimeObservationRegistration = {
+export interface LiveRuntimeObservationRegistration {
   readonly kind: 'final_charge' | 'uncertain';
   readonly correlation: LiveRuntimeEvidenceCorrelation;
   readonly providerEffectId: string | null;
   readonly amountLexeme: string | null;
   readonly measurements: readonly LiveReceiptMeasurement[];
-};
+}
 
-export type LiveExchangeReceiptBuilder = {
+export interface LiveExchangeReceiptBuilder {
   readonly binding: LiveExchangeBinding;
   withIdentity(providerEffectId: string): LiveExchangeReceiptBuilder;
   withMetadata(
@@ -170,7 +170,7 @@ export type LiveExchangeReceiptBuilder = {
    */
   commitRuntimeObservation(input: LiveRuntimeObservationRegistration): void;
   build(): LiveExchangeReceipt;
-};
+}
 
 function isQualifiedMetadata(
   classification: LiveReceiptClassification,

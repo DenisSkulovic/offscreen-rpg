@@ -6,14 +6,14 @@
 /** A scripted provider: answers the exact permitted request bytes, never reaching a network. */
 export type WireScript = (wire: Uint8Array) => Response | Promise<Response>;
 
-export type TransportBounds = {
+export interface TransportBounds {
   readonly baseURL: string;
   readonly endpointPath: '/chat/completions';
   readonly maxRequestBytes: number;
   readonly maxResponseBytes: number;
   /** Response header names, in order of preference, that may carry the provider generation id. */
   readonly effectIdHeaders: readonly string[];
-};
+}
 export type LiveTransportConfig = TransportBounds & {
   readonly kind: 'live';
   readonly apiKey: string;
@@ -40,8 +40,8 @@ export class WireCaptured extends Error {
   }
 }
 
-export type WireCapture = { bytes?: Uint8Array };
-export type SendContext = {
+export interface WireCapture { bytes?: Uint8Array }
+export interface SendContext {
   /** Synchronous permit port: called with the exact request bytes; `false` means send nothing. */
   readonly consume: (bytes: Uint8Array) => boolean;
   /** Fire-and-forget; never awaited by the consumer path. */
@@ -49,7 +49,7 @@ export type SendContext = {
   readonly signal: AbortSignal;
   readonly guard?: { recordRawBytes(bytes: number): void };
   readonly capture?: WireCapture;
-};
+}
 export interface Transport {
   fetchFor(ctx: SendContext): typeof fetch;
   /** The provider settings the SDK needs; the key is for the provider's own `Authorization` header only. */
@@ -157,7 +157,7 @@ export async function createTransport(
           ctx.capture.bytes = wire;
           throw new WireCaptured();
         }
-        if (ctx.consume(wire) !== true) {
+        if (!ctx.consume(wire)) {
           throw new TransportRefused('permit');
         }
         const signal = AbortSignal.any([ctx.signal, request.signal]);
