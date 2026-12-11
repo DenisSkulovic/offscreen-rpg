@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { type ReactNode, useEffect, useState } from 'react';
-import type { AgentTab } from '../components/agent-panel';
+import { notFound, useSearchParams } from 'next/navigation';
+import { type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
+import { type AgentTab, agentTab } from '../components/agent-panel';
 import { InspectionSession } from '../components/inspection-session';
 import {
   type OpenPanels,
@@ -12,48 +12,38 @@ import {
   WorkbenchLayout,
 } from '../components/workbench-layout';
 
-/** The URL state. Without `attempt` the screen follows the latest one. */
-export type WorkbenchSelection = {
-  attempt?: string | undefined;
-  tab?: string | undefined;
-};
-
-export type WorkbenchScreenProps = {
+export interface WorkbenchScreenProps {
   storyId: string;
   ownerTag: string;
-  initial?: WorkbenchSelection;
-};
+}
 
-export type EmbeddedWorkbenchProps = {
+export interface EmbeddedWorkbenchProps {
   /** Absent until the story is known: only the children are shown. */
   storyId: string | undefined;
   ownerTag: string;
   /** The player screen. Never remounted by anything the panels do. */
   children: ReactNode;
-};
+}
 
 /** The developer panels around a player screen. They start closed. */
 export function EmbeddedWorkbench(props: EmbeddedWorkbenchProps) {
   return <WorkbenchShell {...props} standalone={false} />;
 }
 
-/** The deep link. A new identity or story starts from nothing. */
+/** The deep link: both panels open around a link back to the story. */
 export function WorkbenchScreen(props: WorkbenchScreenProps) {
   return (
     <main className="w-full p-4">
-      <WorkbenchShell
-        key={JSON.stringify([props.ownerTag, props.storyId])}
-        {...props}
-        standalone
-      >
-        <div className="space-y-4 p-2">
-          <h1 className="text-xl font-semibold">Story workbench</h1>
-          <nav aria-label="Story">
-            <Link href={`/stories/${props.storyId}`} className="underline">
-              Go to Now
-            </Link>
-          </nav>
-        </div>
+      <h1 className="p-2 text-xl font-semibold">Story workbench</h1>
+      <WorkbenchShell {...props} standalone>
+        <nav aria-label="Story" className="p-2">
+          <Link
+            href={`/stories/${props.storyId}`}
+            className="text-link underline underline-offset-4"
+          >
+            Go to Now
+          </Link>
+        </nav>
       </WorkbenchShell>
     </main>
   );
@@ -64,15 +54,27 @@ const ALL_OPEN: OpenPanels = { documents: true, agent: true };
 
 /** Only which panels are open is remembered. Nothing read from a story is stored. */
 const SAVED_PANELS_KEY = 'offscreen.workbench.panels';
+function subscribeToSavedPanels(listener: () => void) {
+  window.addEventListener('storage', listener);
+  return () => {
+    window.removeEventListener('storage', listener);
+  };
+}
 
-function loadSavedPanels(): OpenPanels {
+function readSavedPanels(): string | null {
   try {
-    const saved = JSON.parse(
-      window.localStorage.getItem(SAVED_PANELS_KEY) ?? 'null',
-    ) as Partial<OpenPanels> | null;
+    return window.localStorage.getItem(SAVED_PANELS_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function parsePanels(saved: string | null): OpenPanels {
+  try {
+    const parsed = JSON.parse(saved ?? 'null') as Partial<OpenPanels> | null;
     return {
-      documents: saved?.documents === true,
-      agent: saved?.agent === true,
+      documents: parsed?.documents === true,
+      agent: parsed?.agent === true,
     };
   } catch {
     return ALL_CLOSED;
@@ -83,64 +85,85 @@ function savePanels(open: OpenPanels) {
   try {
     window.localStorage.setItem(SAVED_PANELS_KEY, JSON.stringify(open));
   } catch {
-    // Storage is full or blocked: the choice lasts until the page is left.
+    // Storage is full or blocked: the choice lasts while this screen is shown.
   }
 }
 
-/** What belongs to one signed-in user looking at one story. */
-type Inspection = {
-  identity: string;
-  attempt: string | undefined;
-  tab: AgentTab;
-  /** The API answered 404: no grant, or no such story. */
-  concealed: boolean;
-};
+/**
+ * Which panels are open. The deep link starts with both; embedded panels follow the saved
+ * choice (none on the server render, which has no storage) until one is made here.
+ */
+function usePanelChoice(
+  standalone: boolean,
+): [OpenPanels, (next: OpenPanels) => void] {
+  const [chosen, setChosen] = useState<OpenPanels>();
+  const saved = parsePanels(
+    useSyncExternalStore(subscribeToSavedPanels, readSavedPanels, () => null),
+  );
+  const choose = (next: OpenPanels) => {
+    setChosen(next);
+    if (!standalone) {
+      savePanels(next);
+    }
+  };
+  return [chosen ?? (standalone ? ALL_OPEN : saved), choose];
+}
 
-const startInspection = (
-  identity: string,
-  initial: WorkbenchSelection = {},
-): Inspection => ({
-  identity,
-  attempt: initial.attempt,
-  tab:
-    initial.tab === 'preview' || initial.tab === 'usage'
-      ? initial.tab
-      : 'execution',
-  concealed: false,
-});
+/**
+ * The selection lives in the address. Each change is a history entry; Next keeps
+ * `useSearchParams` in step with native `pushState` without a server round trip.
+ */
+function pushSelection(changes: {
+  attempt?: string | undefined;
+  tab?: AgentTab;
+}) {
+  const url = new URL(window.location.href);
+  for (const [name, value] of Object.entries(changes)) {
+    if (value === undefined) {
+      url.searchParams.delete(name);
+    } else {
+      url.searchParams.set(name, value);
+    }
+  }
+  window.history.pushState(null, '', url);
+}
+
+/**
+ * Before the panels go: focus in them, or already lost because the evidence it was on is gone,
+ * moves to the content they surround.
+ */
+function keepFocusInCenter(
+  root: HTMLElement | null,
+  center: HTMLElement | null,
+) {
+  const focused = document.activeElement;
+  const inPanels = !!root?.contains(focused) && !center?.contains(focused);
+  if (inPanels || focused === null || focused === document.body) {
+    center?.focus({ preventScroll: true });
+  }
+}
 
 function WorkbenchShell({
   storyId,
   ownerTag,
-  initial,
   standalone,
   children,
 }: Readonly<
   EmbeddedWorkbenchProps & {
-    initial?: WorkbenchSelection;
-    /** Panels start open, the URL follows the selection, a refusal is "not found". */
+    /** Panels start open and a refusal is "not found". */
     standalone: boolean;
   }
 >) {
-  const identity = JSON.stringify([ownerTag, storyId ?? null]);
-  const [inspection, setInspection] = useState(() =>
-    startInspection(identity, initial),
-  );
-  // Reset while rendering, so nothing is ever drawn with another story's selection.
-  if (inspection.identity !== identity) {
-    setInspection(startInspection(identity));
-  }
-  const { attempt, tab, concealed } = inspection;
-  const change = (changes: Partial<Inspection>) =>
-    setInspection((current) => ({ ...current, ...changes }));
+  const identity = JSON.stringify([ownerTag, storyId]);
+  const search = useSearchParams();
+  const attempt = search.get('attempt') ?? undefined;
+  const tab = agentTab(search.get('tab'));
 
-  const [open, setOpen] = useState(standalone ? ALL_OPEN : ALL_CLOSED);
-  // After mount, because the server render has no storage.
-  useEffect(() => {
-    if (!standalone) {
-      setOpen(loadSavedPanels());
-    }
-  }, [standalone]);
+  /** The identity whose reads answered 404: no grant, or no such story. */
+  const [concealedIdentity, setConcealedIdentity] = useState<string>();
+  const concealed = concealedIdentity === identity;
+
+  const [open, setOpen] = usePanelChoice(standalone);
 
   const narrow = useIsNarrow();
   const shown =
@@ -153,29 +176,20 @@ function WorkbenchShell({
       [name]: !shown[name],
     };
     setOpen(next);
-    if (!standalone) {
-      savePanels(next);
-    }
   };
 
   const [documentsElement, setDocumentsElement] = useState<HTMLElement | null>(
     null,
   );
   const [agentElement, setAgentElement] = useState<HTMLElement | null>(null);
+  const [statusElement, setStatusElement] = useState<HTMLElement | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const centerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!standalone) {
-      return;
-    }
-    const url = new URL(window.location.href);
-    if (attempt) {
-      url.searchParams.set('attempt', attempt);
-    } else {
-      url.searchParams.delete('attempt');
-    }
-    url.searchParams.set('tab', tab);
-    window.history.replaceState(window.history.state, '', url);
-  }, [standalone, attempt, tab]);
+  const conceal = () => {
+    keepFocusInCenter(rootRef.current, centerRef.current);
+    setConcealedIdentity(identity);
+  };
 
   if (concealed && standalone) {
     notFound();
@@ -185,6 +199,8 @@ function WorkbenchShell({
   return (
     <>
       <WorkbenchLayout
+        rootRef={rootRef}
+        centerRef={centerRef}
         center={children}
         panels={
           canInspect
@@ -196,6 +212,7 @@ function WorkbenchShell({
                   documents: setDocumentsElement,
                   agent: setAgentElement,
                 },
+                statusRef: setStatusElement,
               }
             : undefined
         }
@@ -208,11 +225,16 @@ function WorkbenchShell({
           ownerTag={ownerTag}
           documentsElement={shown.documents ? documentsElement : null}
           agentElement={shown.agent ? agentElement : null}
+          statusElement={statusElement}
           attempt={attempt}
-          onPickAttempt={(picked) => change({ attempt: picked })}
+          onPickAttempt={(picked) => {
+            pushSelection({ attempt: picked });
+          }}
           tab={tab}
-          onTabChange={(next) => change({ tab: next })}
-          onConcealed={() => change({ concealed: true })}
+          onTabChange={(next) => {
+            pushSelection({ tab: next });
+          }}
+          onConcealed={conceal}
         />
       )}
     </>

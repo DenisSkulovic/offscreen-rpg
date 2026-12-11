@@ -14,11 +14,11 @@ const describe = (entry: WorkbenchAttempt) =>
     entry.purpose,
     entry.attemptOrdinal === null
       ? 'no writer attempt (not applicable)'
-      : `attempt ${entry.attemptOrdinal}`,
+      : `attempt ${String(entry.attemptOrdinal)}`,
     entry.status,
     entry.publicationSequence === null
       ? null
-      : `publication ${entry.publicationSequence}`,
+      : `publication ${String(entry.publicationSequence)}`,
   ]
     .filter(Boolean)
     .join(' · ');

@@ -1,8 +1,9 @@
 import { Button } from '@offscreen/design-system';
 import type { AttemptExpensePage } from '@offscreen/story-play/schemas';
+import { ReadFailed } from './read-state';
 
 /** Exact USD text of a micro-USD integer string, with no float arithmetic. */
-export function usdOfMicro(micro: string): string {
+function usdOfMicro(micro: string): string {
   const value = BigInt(micro);
   const whole = value / 1_000_000n;
   const fraction = (value % 1_000_000n)
@@ -10,25 +11,30 @@ export function usdOfMicro(micro: string): string {
     .padStart(6, '0')
     .replace(/0+$/, '')
     .padEnd(2, '0');
-  return `$${whole}.${fraction}`;
+  return `$${whole.toString()}.${fraction}`;
 }
 
 type Available = Extract<AttemptExpensePage, { state: 'available' }>;
+
+function tokenTotal(total: Available['inputTokens']): string {
+  const measured = String(total.measured);
+  if (total.known === 0) {
+    return 'unknown (nothing measured)';
+  }
+  if (total.unknown === 0 && total.notFinal === 0) {
+    return measured;
+  }
+  return `${measured} measured in ${String(total.known)} dispatches (partial, not a total)`;
+}
 
 /** A token total is shown only when every dispatch was measured; otherwise a partial subtotal. */
 function Tokens({
   label,
   total,
 }: Readonly<{ label: string; total: Available['inputTokens'] }>) {
-  const complete = total.unknown === 0 && total.notFinal === 0;
   return (
     <li>
-      {label}:{' '}
-      {total.known === 0
-        ? 'unknown (nothing measured)'
-        : complete
-          ? `${total.measured}`
-          : `${total.measured} measured in ${total.known} dispatches (partial, not a total)`}
+      {label}: {tokenTotal(total)}
       {' · '}
       {total.known} known · {total.unknown} unknown · {total.notFinal} not final
     </li>
@@ -68,12 +74,9 @@ export function UsageView({
       {!hasAttempt ? (
         <p>No attempt is selected: expense not applicable.</p>
       ) : readFailed ? (
-        <>
-          <p>The expense could not be read.</p>
-          <Button type="button" onClick={onRetry}>
-            Retry
-          </Button>
-        </>
+        <ReadFailed onRetry={onRetry}>
+          The expense could not be read.
+        </ReadFailed>
       ) : loading || !first ? (
         <p>Loading the expense.</p>
       ) : first.state === 'unavailable' ||
@@ -91,7 +94,7 @@ export function UsageView({
               : 'Live run: provider expense as booked.'}
           </p>
           <p>
-            Booked subtotal: ${first.bookedUsd} (exact USD) ·{' '}
+            Booked subtotal: {`$${first.bookedUsd}`} (exact USD) ·{' '}
             {first.closedToNew
               ? 'closed to new dispatches (charges may be unresolved)'
               : 'open (not final)'}{' '}
@@ -132,7 +135,7 @@ export function UsageView({
                 <li key={row.usageOrdinal}>
                   Dispatch {row.usageOrdinal} ·{' '}
                   {row.step
-                    ? `step ${row.step.ordinal} (${row.step.logicalAttemptId})`
+                    ? `step ${String(row.step.ordinal)} (${row.step.logicalAttemptId})`
                     : 'no step recorded'}{' '}
                   · {row.state} · {row.disposition}
                   {row.held ? ' · held' : ''} · reserved{' '}

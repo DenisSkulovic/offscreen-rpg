@@ -5,7 +5,6 @@ import { http, HttpResponse } from 'msw';
 import { Component, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { WorkbenchScreen } from '../src';
-import { nextPreview } from '../src/live/use-dev-events';
 import { server } from './server';
 
 const OWNER_TAG = `v1.player.${'a'.repeat(64)}`;
@@ -184,7 +183,7 @@ describe('WorkbenchScreen', () => {
   });
 
   it('SWB-2 clears the panes when a re-read answers 404', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     let revoked = false;
     server.use(
       http.get(`${base}/workbench`, () =>
@@ -197,24 +196,71 @@ describe('WorkbenchScreen', () => {
     const client = open();
     expect(await screen.findByText(/step-one/)).toBeInTheDocument();
     revoked = true;
-    void client.invalidateQueries();
+    await client.invalidateQueries();
     expect(await screen.findByText('not found')).toBeInTheDocument();
     expect(screen.queryByText(/step-one/)).not.toBeInTheDocument();
   });
 
-  it('preview assembly interrupts on a gap and does not resume that step', () => {
-    const chunk = (seq: number, text: string) => ({
-      type: 'preview' as const,
-      attemptId: ATTEMPT,
-      stepId: 's',
-      firstSeq: seq,
-      lastSeq: seq,
-      text,
+  it('SWB-11 shows a held attempt with its reason and a failed attempt with its code', async () => {
+    let selected: Record<string, unknown> = {
+      status: 'held',
+      heldReason: 'inspection-hold',
+    };
+    server.use(
+      http.get(`${base}/workbench`, () =>
+        HttpResponse.json({
+          ...manifest,
+          selected: { ...manifest.selected, ...selected },
+        }),
+      ),
+      events,
+    );
+    const client = open();
+    expect(
+      await screen.findByText(/Status: held · .*Held: inspection-hold/),
+    ).toBeVisible();
+    selected = { status: 'failed_known', failureCode: 'model_refused' };
+    await client.invalidateQueries();
+    expect(
+      await screen.findByText(
+        /Status: failed_known · .*Failure: model_refused/,
+      ),
+    ).toBeVisible();
+  });
+
+  it('SWB-19 keeps one heading outline', async () => {
+    server.use(
+      http.get(`${base}/workbench`, () => HttpResponse.json(manifest)),
+      events,
+    );
+    open();
+    expect(await screen.findByText(/step-one/)).toBeInTheDocument();
+    const levels = screen
+      .getAllByRole('heading')
+      .map((heading) => Number(heading.tagName.slice(1)));
+    expect(levels[0]).toBe(1);
+    expect(levels.filter((level) => level === 1)).toHaveLength(1);
+    levels.forEach((level, index) => {
+      expect(level).toBeLessThanOrEqual((levels[index - 1] ?? 0) + 1);
     });
-    const started = nextPreview(undefined, chunk(0, 'a'));
-    expect(nextPreview(started, chunk(1, 'b')).text).toBe('ab');
-    const gapped = nextPreview(started, chunk(2, 'c'));
-    expect(gapped).toMatchObject({ text: '', interrupted: true });
-    expect(nextPreview(gapped, chunk(3, 'd')).text).toBe('');
+    expect(
+      screen.getByRole('heading', { name: /^Steps/, level: 3 }),
+    ).toBeInTheDocument();
+  });
+
+  it('SWB-20 uses the design system badge and the link token', async () => {
+    server.use(
+      http.get(`${base}/workbench`, () => HttpResponse.json(manifest)),
+      events,
+    );
+    open();
+    expect(await screen.findByText(/step-one/)).toBeInTheDocument();
+    expect(screen.getByText('not recorded')).toHaveAttribute(
+      'data-slot',
+      'badge',
+    );
+    expect(screen.getByRole('link', { name: 'Go to Now' })).toHaveClass(
+      'text-link',
+    );
   });
 });

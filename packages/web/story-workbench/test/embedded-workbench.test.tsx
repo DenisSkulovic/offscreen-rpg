@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { useState } from 'react';
@@ -126,6 +126,15 @@ class FakeEventSource extends EventTarget {
   }
 }
 
+/** The one stream the panels hold open. */
+function openStream(): FakeEventSource {
+  const [stream] = FakeEventSource.open();
+  if (!stream) {
+    throw new Error('No stream is open');
+  }
+  return stream;
+}
+
 /** What the fake API answers; a test changes it between reads. */
 let api: {
   status: number;
@@ -135,6 +144,8 @@ let api: {
   usageUnavailable: 'corrupt' | 'not-recorded' | null;
   noAttempt: boolean;
   transport: 'scripted' | 'live';
+  emptySteps: boolean;
+  eventsStatus: number;
 };
 const usagePage = (attemptId: string, after: string | null) => ({
   state: 'available',
@@ -153,6 +164,7 @@ const usagePage = (attemptId: string, after: string | null) => ({
   attemptCount: 2,
   states: {
     reserved: 0,
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- the API's field name
     dispatch_committed: 0,
     uncertain: 0,
     settled: 1,
@@ -230,6 +242,8 @@ beforeEach(() => {
     usageUnavailable: null,
     noAttempt: false,
     transport: 'live',
+    emptySteps: false,
+    eventsStatus: 200,
   };
   holds = { manifest: new Map(), changes: null, usage: null };
   requests = [];
@@ -299,9 +313,18 @@ beforeEach(() => {
         if (api.status !== 200) {
           return refuse();
         }
+        if (api.eventsStatus !== 200) {
+          return HttpResponse.json(
+            { status: api.eventsStatus, code: 'nope' },
+            { status: api.eventsStatus },
+          );
+        }
         const suffix = params.attempt === OLDER ? '-older' : '';
         const story = params.story === OTHER_STORY ? 'other-' : '';
-        return HttpResponse.json(page(`${story}${api.stepId}${suffix}`));
+        const body = page(`${story}${api.stepId}${suffix}`);
+        return HttpResponse.json(
+          api.emptySteps ? { ...body, steps: [] } : body,
+        );
       },
     ),
   );
@@ -317,6 +340,7 @@ afterEach(() => {
 
 declare global {
   interface Window {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- happy-dom's global
     happyDOM: { setViewport(viewport: { width: number }): void };
   }
 }
@@ -324,7 +348,19 @@ declare global {
 /** Stands in for the player: its count is lost if it is ever remounted. */
 function Player() {
   const [count, setCount] = useState(0);
-  return <button onClick={() => setCount(count + 1)}>turns {count}</button>;
+  return (
+    <>
+      <h1>The story</h1>
+      <button
+        type="button"
+        onClick={() => {
+          setCount(count + 1);
+        }}
+      >
+        turns {count}
+      </button>
+    </>
+  );
 }
 
 function open(storyId: string | undefined) {
@@ -339,7 +375,9 @@ function open(storyId: string | undefined) {
   const { rerender } = render(view(storyId));
   return {
     client,
-    show: (story: string | undefined) => rerender(view(story)),
+    show: (story: string | undefined) => {
+      rerender(view(story));
+    },
   };
 }
 
@@ -376,13 +414,13 @@ describe('EmbeddedWorkbench', () => {
 
   it('SWB-14 lists the selected publication changes as plain text and pages on request', async () => {
     open(STORY);
-    expect(requests.filter((one) => /changes/.test(one))).toEqual([]);
+    expect(requests.filter((one) => one.includes('changes'))).toEqual([]);
     await click('Documents');
     // Literal text: the path is not markup.
     expect(await screen.findByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
     expect(screen.getByText(/Added \(passage\)/)).toBeVisible();
     expect(screen.getByText(new RegExp(id(701)))).toBeVisible();
-    expect(screen.getByText('Diff: unavailable.')).toBeVisible();
+    expect(screen.getByText(/^Diffs: unavailable/)).toBeVisible();
     await click('Load more changes');
     expect(await screen.findByText(/notes\/two\.md/)).toBeVisible();
     expect(screen.getByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
@@ -410,9 +448,11 @@ describe('EmbeddedWorkbench', () => {
     api.changesStatus = 500;
     open(STORY);
     await click('Documents');
-    expect(await screen.findByText(/could not be read/)).toBeVisible();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /could not be read/,
+    );
     api.changesStatus = 200;
-    await click('Retry');
+    await click('Try again');
     expect(await screen.findByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
   });
 
@@ -439,12 +479,12 @@ describe('EmbeddedWorkbench', () => {
     api.status = 500;
     open(STORY);
     await click('Documents');
-    expect(
-      await screen.findByText('The inspection manifest could not be read.'),
-    ).toBeVisible();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The inspection manifest could not be read.',
+    );
     expect(screen.queryByText(/not applicable/)).not.toBeInTheDocument();
     api.status = 200;
-    await click('Retry');
+    await click('Try again');
     expect(await screen.findByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
     expect(requests.every((one) => one.startsWith('GET '))).toBe(true);
   });
@@ -483,11 +523,11 @@ describe('EmbeddedWorkbench', () => {
     api.changesStatus = 404;
     open(STORY);
     await click('Documents');
-    await waitFor(() =>
+    await waitFor(() => {
       expect(
         screen.queryByRole('button', { name: 'Documents' }),
-      ).not.toBeInTheDocument(),
-    );
+      ).not.toBeInTheDocument();
+    });
     expect(screen.getByRole('button', { name: 'turns 0' })).toBeVisible();
   });
 
@@ -503,7 +543,7 @@ describe('EmbeddedWorkbench', () => {
       open(STORY);
       await click('Agent execution');
       await row();
-      expect(requests.filter((one) => /usage/.test(one))).toEqual([]);
+      expect(requests.filter((one) => one.includes('usage'))).toEqual([]);
       await userEvent.click(screen.getByRole('tab', { name: 'Usage' }));
       expect(await screen.findByText(/Booked subtotal: \$0\.5 /)).toBeVisible();
       expect(screen.getByText(/Live run: provider expense/)).toBeVisible();
@@ -562,12 +602,12 @@ describe('EmbeddedWorkbench', () => {
     it('SWB-16 offers a retry after a failure and hides old rows', async () => {
       api.usageStatus = 500;
       await openUsage();
-      expect(
-        await screen.findByText('The expense could not be read.'),
-      ).toBeVisible();
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The expense could not be read.',
+      );
       expect(screen.queryByText(/Booked subtotal/)).toBeNull();
       api.usageStatus = 200;
-      await click('Retry');
+      await click('Try again');
       expect(await screen.findByText(/Booked subtotal/)).toBeVisible();
     });
 
@@ -581,7 +621,7 @@ describe('EmbeddedWorkbench', () => {
           /No attempt is selected: expense not applicable/,
         ),
       ).toBeVisible();
-      expect(requests.filter((one) => /usage/.test(one))).toEqual([]);
+      expect(requests.filter((one) => one.includes('usage'))).toEqual([]);
     });
 
     it.each([
@@ -609,11 +649,11 @@ describe('EmbeddedWorkbench', () => {
     it('SWB-2 removes the panels when the expense read is concealed', async () => {
       api.usageStatus = 404;
       await openUsage();
-      await waitFor(() =>
+      await waitFor(() => {
         expect(
           screen.queryByRole('button', { name: 'Agent execution' }),
-        ).not.toBeInTheDocument(),
-      );
+        ).not.toBeInTheDocument();
+      });
     });
   });
 
@@ -624,7 +664,9 @@ describe('EmbeddedWorkbench', () => {
     await click('Agent execution');
     noRow();
     expect(FakeEventSource.open()).toHaveLength(0);
-    await waitFor(() => expect(cached(client)).toBe(0));
+    await waitFor(() => {
+      expect(cached(client)).toBe(0);
+    });
   });
 
   it('SWB-2 removes panels and data on a refusal and leaves the center alone', async () => {
@@ -635,17 +677,19 @@ describe('EmbeddedWorkbench', () => {
     expect(await row()).toBeVisible();
 
     api.status = 404;
-    FakeEventSource.open()[0]!.fail();
-    await waitFor(() =>
+    openStream().fail();
+    await waitFor(() => {
       expect(
         screen.queryByRole('button', { name: 'Agent execution' }),
-      ).not.toBeInTheDocument(),
-    );
+      ).not.toBeInTheDocument();
+    });
     noRow();
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'turns 1' })).toBeVisible();
     expect(FakeEventSource.open()).toHaveLength(0);
-    await waitFor(() => expect(cached(client)).toBe(0));
+    await waitFor(() => {
+      expect(cached(client)).toBe(0);
+    });
   });
 
   it('SWB-5 drops the previous story when the story changes', async () => {
@@ -656,25 +700,25 @@ describe('EmbeddedWorkbench', () => {
     expect(screen.queryByText(/\. step-one/)).not.toBeInTheDocument();
     expect(await row(/other-step-one/)).toBeVisible();
     expect(FakeEventSource.open()).toHaveLength(1);
-    expect(FakeEventSource.open()[0]!.url).toContain(OTHER_STORY);
-    await waitFor(() =>
+    expect(openStream().url).toContain(OTHER_STORY);
+    await waitFor(() => {
       expect(
         client
           .getQueryCache()
           .getAll()
           .filter((query) => query.queryKey[2] === STORY),
-      ).toHaveLength(0),
-    );
+      ).toHaveLength(0);
+    });
   });
 
   it('SWB-8 hides everything after a lost stream until a re-read succeeds', async () => {
     open(STORY);
     await click('Agent execution');
     expect(await row()).toBeVisible();
-    FakeEventSource.open()[0]!.ready();
+    openStream().ready();
 
     api.status = 500;
-    FakeEventSource.open()[0]!.fail();
+    openStream().fail();
     noRow();
     expect(await screen.findByRole('alert')).toBeVisible();
     noRow();
@@ -691,7 +735,7 @@ describe('EmbeddedWorkbench', () => {
     await pickOlder();
     expect(await row(/step-one-older/)).toBeVisible();
 
-    const stream = FakeEventSource.open()[0]!;
+    const stream = openStream();
     stream.ready();
     api.stepId = 'changed';
     stream.send({ type: 'changed' });
@@ -705,10 +749,12 @@ describe('EmbeddedWorkbench', () => {
     expect(await row()).toBeVisible();
     await pickOlder();
     expect(await row(/step-one-older/)).toBeVisible();
-    const stream = FakeEventSource.open()[0]!;
+    const stream = openStream();
     stream.ready();
     expect(await screen.findByText(/Live: live/)).toBeVisible();
-    await waitFor(() => expect(client.isFetching()).toBe(0));
+    await waitFor(() => {
+      expect(client.isFetching()).toBe(0);
+    });
 
     // Same step ordinal, and no `changed` or `timeline` frame announces it.
     api.stepId = 'rewritten';
@@ -738,7 +784,7 @@ describe('EmbeddedWorkbench', () => {
     act(() => {
       screen.getByRole('button', { name: 'Agent execution' }).click();
     });
-    const stream = FakeEventSource.open()[0]!;
+    const stream = openStream();
     stream.ready();
     expect(await row()).toBeVisible();
 
@@ -767,7 +813,9 @@ describe('EmbeddedWorkbench', () => {
       name: 'Resize documents panel',
     });
     expect(documents).toHaveAttribute('aria-valuenow', '25');
-    act(() => documents.focus());
+    act(() => {
+      documents.focus();
+    });
     await userEvent.keyboard('{ArrowRight}');
     expect(documents).toHaveAttribute('aria-valuenow', '30');
 
@@ -776,16 +824,19 @@ describe('EmbeddedWorkbench', () => {
       name: 'Resize agent execution panel',
     });
     expect(agent).toHaveAttribute('aria-valuenow', '45');
-    act(() => agent.focus());
+    act(() => {
+      agent.focus();
+    });
     await userEvent.keyboard('{ArrowLeft}');
     expect(agent).toHaveAttribute('aria-valuenow', '40');
 
     // Narrowing the window and widening it again keeps the center and the stream.
-    const resizeWindow = (width: number) =>
+    const resizeWindow = (width: number) => {
       act(() => {
         window.happyDOM.setViewport({ width });
         window.dispatchEvent(new Event('resize'));
       });
+    };
     resizeWindow(500);
     expect(screen.queryByRole('separator')).not.toBeInTheDocument();
     expect(screen.getAllByRole('complementary')).toHaveLength(1);
@@ -815,5 +866,181 @@ describe('EmbeddedWorkbench', () => {
     expect(screen.queryByRole('separator')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'turns 1' })).toBeVisible();
     expect(FakeEventSource.open()).toHaveLength(1);
+  });
+
+  it('SWB-10 shows the live preview as provisional, and a gap interrupts that step', async () => {
+    open(STORY);
+    await click('Agent execution');
+    await row();
+    const stream = openStream();
+    stream.ready();
+    await userEvent.click(screen.getByRole('tab', { name: 'Live preview' }));
+    const chunk = (seq: number, text: string) => {
+      stream.send({
+        type: 'preview',
+        attemptId: LATEST,
+        stepId: 'step',
+        firstSeq: seq,
+        lastSeq: seq,
+        text,
+      });
+    };
+    chunk(0, 'a');
+    chunk(1, 'b');
+    expect(await screen.findByText('ab')).toBeVisible();
+    expect(screen.getByRole('heading', { name: /provisional/ })).toBeVisible();
+    chunk(3, 'd');
+    expect(
+      await screen.findByText('The preview was interrupted.'),
+    ).toBeVisible();
+    chunk(4, 'e');
+    expect(screen.getByText('The preview was interrupted.')).toBeVisible();
+    expect(screen.queryByText(/^e$/)).not.toBeInTheDocument();
+  });
+
+  it('SWB-15 withheld bodies, diffs and working tree read as unavailable with a reason', async () => {
+    open(STORY);
+    await click('Documents');
+    for (const name of ['Working tree', 'Document bodies', 'Diffs']) {
+      expect(
+        await screen.findByText(new RegExp(`^${name}: unavailable \\(.+\\)`)),
+      ).toBeVisible();
+    }
+  });
+
+  it('SWB-16 an available section with no rows says so', async () => {
+    api.emptySteps = true;
+    open(STORY);
+    await click('Agent execution');
+    expect(await screen.findByText('No steps recorded.')).toBeVisible();
+    expect(screen.getByText('not recorded')).toBeVisible();
+  });
+
+  it('SWB-16 announces loading politely in a status region that was already there', async () => {
+    let release!: () => void;
+    holds.manifest.set(
+      LATEST,
+      new Promise<void>((resolve) => (release = resolve)),
+    );
+    open(STORY);
+    const status = within(
+      screen.getByRole('group', { name: 'Developer panels' }),
+    ).getByRole('status');
+    expect(status).toHaveTextContent('');
+    await click('Documents');
+    await click('Agent execution');
+    expect(status).toHaveTextContent(
+      /Documents: loading the inspection manifest\..*Agent execution: loading the workbench\./,
+    );
+    release();
+    expect(await row()).toBeVisible();
+    await waitFor(() => {
+      expect(status).toHaveTextContent('');
+    });
+  });
+
+  it('SWB-12 SWB-16 a failed rows read shows the alert and never an empty or counted section', async () => {
+    api.eventsStatus = 500;
+    open(STORY);
+    await click('Agent execution');
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.queryByText(/No steps recorded/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/No tool calls recorded/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Steps/)).not.toBeInTheDocument();
+    api.eventsStatus = 200;
+    await click('Try again');
+    expect(await row()).toBeVisible();
+  });
+
+  it.fails(
+    "SWB-19 embedded: the panels' headings follow the player screen's h1",
+    async () => {
+      open(STORY);
+      await click('Documents');
+      expect(
+        await screen.findByText('Committed publication changes'),
+      ).toBeVisible();
+      const [first] = screen.getAllByRole('heading');
+      expect(first).toHaveTextContent('The story');
+    },
+  );
+
+  it('SWB-19 moves focus from a panel control to the main content on concealment', async () => {
+    const { client } = open(STORY);
+    await click('Agent execution');
+    await row();
+    act(() => {
+      screen.getByRole('button', { name: 'Agent execution' }).focus();
+    });
+    api.status = 404;
+    await client.invalidateQueries();
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', { name: 'Agent execution' }),
+      ).not.toBeInTheDocument();
+    });
+    expect(document.activeElement).toContainElement(
+      screen.getByRole('button', { name: 'turns 0' }),
+    );
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('SWB-19 moves focus to the main content when concealment removes a focused panel', async () => {
+    const { client } = open(STORY);
+    await click('Agent execution');
+    await row();
+    act(() => {
+      screen.getByRole('tab', { name: 'Usage' }).focus();
+    });
+    api.status = 404;
+    await client.invalidateQueries();
+    await waitFor(() => {
+      expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    });
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toContainElement(
+      screen.getByRole('button', { name: 'turns 0' }),
+    );
+  });
+
+  it('SWB-21 keeps the selected attempt and tab in the address as history entries', async () => {
+    open(STORY);
+    await click('Agent execution');
+    await row();
+    const entries = window.history.length;
+    await pickOlder();
+    expect(await row(/step-one-older/)).toBeVisible();
+    const picked = window.location.href;
+    await userEvent.click(screen.getByRole('tab', { name: 'Usage' }));
+    const address = new URLSearchParams(window.location.search);
+    expect(address.get('attempt')).toBe(OLDER);
+    expect(address.get('tab')).toBe('usage');
+    expect(window.history.length).toBe(entries + 2);
+    // Back, as a browser does it: happy-dom does not restore same-document entries.
+    act(() => {
+      window.history.replaceState(null, '', picked);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: 'Execution' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+    });
+  });
+
+  it('SWB-21 restores the selected attempt and tab from the address', async () => {
+    window.history.replaceState(null, '', `/?attempt=${OLDER}&tab=usage`);
+    open(STORY);
+    await click('Agent execution');
+    expect(
+      await screen.findByText(/Booked subtotal: \$0\.123456789 /),
+    ).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Usage' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 });

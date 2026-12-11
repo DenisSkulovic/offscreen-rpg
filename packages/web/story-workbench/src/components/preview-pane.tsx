@@ -10,8 +10,8 @@ export function PreviewPane({
   unavailable: boolean;
 }>) {
   return (
-    <section aria-label="Live preview" className="space-y-2">
-      <h2 className="font-semibold">Live preview (provisional)</h2>
+    <section className="space-y-2">
+      <h3 className="font-medium">Live preview (provisional)</h3>
       {connection !== 'live' || unavailable ? (
         <p role="status">The preview is unavailable.</p>
       ) : preview?.interrupted ? (

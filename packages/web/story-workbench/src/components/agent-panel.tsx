@@ -1,6 +1,5 @@
 import {
   Button,
-  Skeleton,
   Tabs,
   TabsContent,
   TabsList,
@@ -16,6 +15,7 @@ import type { DevConnection, Preview } from '../live/use-dev-events';
 import { AttemptSelector } from './attempt-selector';
 import { ContextView } from './context-view';
 import { PreviewPane } from './preview-pane';
+import { ReadFailed } from './read-state';
 import { Timeline } from './timeline';
 import { UsageView } from './usage-view';
 
@@ -26,7 +26,14 @@ const TABS = {
 } as const;
 export type AgentTab = keyof typeof TABS;
 
-export type AgentPanelProps = {
+const isAgentTab = (value: unknown): value is AgentTab =>
+  typeof value === 'string' && Object.hasOwn(TABS, value);
+
+/** The tab named in the address; the execution tab when it names none. */
+export const agentTab = (value: unknown): AgentTab =>
+  isAgentTab(value) ? value : 'execution';
+
+export interface AgentPanelProps {
   /** Absent while it is being read, or after a read failed. */
   workbench: Workbench | undefined;
   readFailed: boolean;
@@ -36,6 +43,8 @@ export type AgentPanelProps = {
   previewUnavailable: boolean;
   steps: readonly InspectionStep[];
   effects: readonly InspectionEffect[];
+  /** The selected attempt's rows are being read. */
+  rowsLoading: boolean;
   hasMoreRows: boolean;
   onMoreRows: () => void;
   /** The attempt the developer picked; absent while following the latest. */
@@ -51,7 +60,7 @@ export type AgentPanelProps = {
     hasMore: boolean;
     onMore: () => void;
   };
-};
+}
 
 export function AgentPanel({
   workbench,
@@ -62,6 +71,7 @@ export function AgentPanel({
   previewUnavailable,
   steps,
   effects,
+  rowsLoading,
   hasMoreRows,
   onMoreRows,
   pickedAttempt,
@@ -76,29 +86,23 @@ export function AgentPanel({
     <div className="space-y-4">
       <h2 className="font-semibold">Agent execution</h2>
       {readFailed && (
-        <div role="alert" className="space-y-2">
-          <p>The workbench could not be read right now.</p>
-          <Button type="button" onClick={onRetry}>
-            Try again
-          </Button>
-        </div>
+        <ReadFailed onRetry={onRetry}>
+          The workbench could not be read right now.
+        </ReadFailed>
       )}
       {pickedAttempt && (
         <Button
           type="button"
           variant="outline"
-          onClick={() => onPickAttempt(undefined)}
+          onClick={() => {
+            onPickAttempt(undefined);
+          }}
         >
           Follow latest
         </Button>
       )}
       {!workbench ? (
-        !readFailed && (
-          <div role="status" aria-label="Loading the workbench">
-            <span className="sr-only">Loading the workbench</span>
-            <Skeleton className="h-40 w-full" />
-          </div>
-        )
+        !readFailed && <p>Loading the workbench.</p>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3">
@@ -121,7 +125,9 @@ export function AgentPanel({
           </p>
           <Tabs
             value={tab}
-            onValueChange={(value) => onTabChange(value as AgentTab)}
+            onValueChange={(value) => {
+              onTabChange(agentTab(value));
+            }}
           >
             <TabsList aria-label="Workbench views">
               {(Object.keys(TABS) as AgentTab[]).map((name) => (
@@ -144,6 +150,8 @@ export function AgentPanel({
               <ContextView context={workbench.context} />
               <Timeline
                 sections={workbench.sections}
+                failed={readFailed}
+                loading={rowsLoading}
                 steps={steps}
                 effects={effects}
               />

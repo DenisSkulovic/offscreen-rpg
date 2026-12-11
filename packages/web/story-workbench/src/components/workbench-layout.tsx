@@ -37,7 +37,9 @@ const NARROW_QUERY = '(max-width: 1023px)';
 function watchWidth(onChange: () => void) {
   const query = window.matchMedia(NARROW_QUERY);
   query.addEventListener('change', onChange);
-  return () => query.removeEventListener('change', onChange);
+  return () => {
+    query.removeEventListener('change', onChange);
+  };
 }
 
 /** Too narrow for columns: one side panel at a time, above the center. */
@@ -49,7 +51,42 @@ export function useIsNarrow(): boolean {
   );
 }
 
-export type WorkbenchLayoutProps = {
+/** The buttons that open and close the side panels. */
+function PanelToggles({
+  open,
+  onToggle,
+  statusRef,
+}: Readonly<{
+  open: OpenPanels;
+  onToggle: (name: PanelName) => void;
+  statusRef: Ref<HTMLParagraphElement>;
+}>) {
+  return (
+    <div role="group" aria-label="Developer panels" className="flex gap-2 p-2">
+      {/* Here before any read starts, so screen readers announce its changes. */}
+      <p role="status" ref={statusRef} className="sr-only" />
+      {(Object.keys(LABELS) as PanelName[]).map((name) => (
+        <Button
+          key={name}
+          type="button"
+          variant={open[name] ? 'default' : 'outline'}
+          aria-pressed={open[name]}
+          aria-controls={open[name] ? ELEMENT_IDS[name] : undefined}
+          onClick={() => {
+            onToggle(name);
+          }}
+        >
+          {LABELS[name]}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+export interface WorkbenchLayoutProps {
+  rootRef: Ref<HTMLDivElement>;
+  /** The main content: focus moves here when a focused panel is removed. */
+  centerRef: Ref<HTMLDivElement>;
   center: ReactNode;
   /** Absent: there is nothing to inspect, so only the center is shown. */
   panels?:
@@ -59,16 +96,23 @@ export type WorkbenchLayoutProps = {
         onToggle: (name: PanelName) => void;
         /** Receive the empty panel elements; the content is put into them. */
         refs: Record<PanelName, Ref<HTMLElement>>;
+        /** Receives the polite status region; the session puts what is loading into it. */
+        statusRef: Ref<HTMLParagraphElement>;
       }
     | undefined;
-};
+}
 
 /**
  * Narrow and wide screens use the same elements, and the center keeps the same place among
  * them whatever the side panels do, so React never remounts it. The group is as tall as
  * its content and the center does not clip, so the page scrolls as it does without panels.
  */
-export function WorkbenchLayout({ center, panels }: WorkbenchLayoutProps) {
+export function WorkbenchLayout({
+  rootRef,
+  centerRef,
+  center,
+  panels,
+}: WorkbenchLayoutProps) {
   const narrow = panels?.narrow ?? false;
   const resizable =
     !!panels && !narrow && (panels.open.documents || panels.open.agent);
@@ -101,26 +145,13 @@ export function WorkbenchLayout({ center, panels }: WorkbenchLayoutProps) {
     );
 
   return (
-    <div className="w-full">
+    <div ref={rootRef} className="w-full">
       {panels && (
-        <div
-          role="group"
-          aria-label="Developer panels"
-          className="flex gap-2 p-2"
-        >
-          {(Object.keys(LABELS) as PanelName[]).map((name) => (
-            <Button
-              key={name}
-              type="button"
-              variant={panels.open[name] ? 'default' : 'outline'}
-              aria-pressed={panels.open[name]}
-              aria-controls={panels.open[name] ? ELEMENT_IDS[name] : undefined}
-              onClick={() => panels.onToggle(name)}
-            >
-              {LABELS[name]}
-            </Button>
-          ))}
-        </div>
+        <PanelToggles
+          open={panels.open}
+          onToggle={panels.onToggle}
+          statusRef={panels.statusRef}
+        />
       )}
       <ResizablePanelGroup
         id="workbench-panels"
@@ -138,7 +169,9 @@ export function WorkbenchLayout({ center, panels }: WorkbenchLayoutProps) {
           className={touch}
           style={{ overflow: 'visible' }}
         >
-          <div id="workbench-center">{center}</div>
+          <div id="workbench-center" ref={centerRef} tabIndex={-1}>
+            {center}
+          </div>
         </ResizablePanel>
         {handle('agent')}
         {side('agent')}

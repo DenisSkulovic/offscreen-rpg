@@ -1,5 +1,6 @@
 import { Button } from '@offscreen/design-system';
 import type { PublicationChangesPage } from '@offscreen/story-play/schemas';
+import { ReadFailed } from './read-state';
 
 const KIND_LABEL = {
   added: 'Added',
@@ -10,7 +11,8 @@ const KIND_LABEL = {
 
 /** Committed paths and version ids of the selected publication. Plain text only. */
 export function DocumentPanel({
-  manifest,
+  manifestLoading,
+  manifestFailed,
   onRetryManifest,
   sequence,
   hasPublication,
@@ -21,8 +23,9 @@ export function DocumentPanel({
   hasMore,
   onMore,
 }: Readonly<{
-  /** Whether the inspection manifest, which names the selected publication, has been read. */
-  manifest: 'loading' | 'failed' | 'ready';
+  /** The inspection manifest, which names the selected publication, is being read. */
+  manifestLoading: boolean;
+  manifestFailed: boolean;
   onRetryManifest: () => void;
   sequence: number | null;
   hasPublication: boolean;
@@ -45,24 +48,18 @@ export function DocumentPanel({
         <h3 id="committed-changes" className="font-medium">
           Committed publication changes
         </h3>
-        {manifest === 'loading' ? (
+        {manifestLoading ? (
           <p>Loading the inspection manifest.</p>
-        ) : manifest === 'failed' ? (
-          <>
-            <p>The inspection manifest could not be read.</p>
-            <Button type="button" onClick={onRetryManifest}>
-              Retry
-            </Button>
-          </>
+        ) : manifestFailed ? (
+          <ReadFailed onRetry={onRetryManifest}>
+            The inspection manifest could not be read.
+          </ReadFailed>
         ) : !hasPublication ? (
           <p>This attempt has no publication: not applicable.</p>
         ) : readFailed ? (
-          <>
-            <p>The committed changes could not be read.</p>
-            <Button type="button" onClick={onRetry}>
-              Retry
-            </Button>
-          </>
+          <ReadFailed onRetry={onRetry}>
+            The committed changes could not be read.
+          </ReadFailed>
         ) : loading ? (
           <p>Loading committed changes.</p>
         ) : corrupt ? (
@@ -100,9 +97,9 @@ export function DocumentPanel({
           </>
         )}
       </section>
-      <p>Working tree: unavailable.</p>
-      <p>Exact document body: unavailable.</p>
-      <p>Diff: unavailable.</p>
+      <p>Working tree: unavailable (not disclosed by the inspection API).</p>
+      <p>Document bodies: unavailable (not disclosed by the inspection API).</p>
+      <p>Diffs: unavailable (not disclosed by the inspection API).</p>
     </div>
   );
 }

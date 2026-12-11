@@ -8,6 +8,14 @@ import {
 } from '@offscreen/story-play/schemas';
 import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
 
+/**
+ * A callback that starts a read. TanStack Query records the outcome in the query state and does
+ * not reject these promises, so there is nothing left to handle here.
+ */
+export const startRead = (read: () => Promise<unknown>) => (): void => {
+  read().catch(() => undefined);
+};
+
 /** The grant is gone or never existed: nothing read under it may stay on screen. */
 export const isConcealed = (error: unknown): boolean =>
   error instanceof ApiError && error.status === 404;

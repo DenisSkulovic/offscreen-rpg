@@ -3,18 +3,18 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { type DevEvent, devEventSchema } from '@offscreen/story-play/schemas';
-import { devKeys } from '../queries';
+import { devKeys, startRead } from '../queries';
 
 export type DevConnection = 'connecting' | 'live' | 'unavailable';
 
 /** Provisional model text of one step. It is never replayed and never a result. */
-export type Preview = {
+export interface Preview {
   attemptId: string;
   stepId: string;
   lastSeq: number;
   text: string;
   interrupted: boolean;
-};
+}
 
 /** A stream that sends no valid frame for this long counts as lost. */
 const SILENCE_LIMIT_MS = 30_000;
@@ -31,6 +31,31 @@ const FRAMES = [
   'preview-unavailable',
   'heartbeat',
 ] as const;
+
+const streamSupported = () => typeof EventSource !== 'undefined';
+
+const openStream = (storyId: string, ownerTag: string) =>
+  new EventSource(
+    `/api/dev/stories/${encodeURIComponent(storyId)}/events?owner=${encodeURIComponent(ownerTag)}`,
+  );
+
+/** Every frame goes to `receive`; a transport error to `disconnect`. Returns the removal. */
+function listen(
+  source: EventSource,
+  receive: (message: Event) => void,
+  disconnect: () => void,
+): () => void {
+  for (const name of FRAMES) {
+    source.addEventListener(name, receive);
+  }
+  source.addEventListener('error', disconnect);
+  return () => {
+    for (const name of FRAMES) {
+      source.removeEventListener(name, receive);
+    }
+    source.removeEventListener('error', disconnect);
+  };
+}
 
 function parseEvent(data: unknown): DevEvent | undefined {
   if (typeof data !== 'string') {
@@ -50,7 +75,7 @@ const interrupt = (preview: Preview): Preview => ({
 });
 
 /** A gap or duplicate clears the step's text; only a new step starts it again. */
-export function nextPreview(
+function nextPreview(
   current: Preview | undefined,
   event: Extract<DevEvent, { type: 'preview' }>,
 ): Preview {
@@ -80,26 +105,26 @@ export function useDevEvents({
   previewUnavailable: boolean;
 } {
   const client = useQueryClient();
-  const [connection, setConnection] = useState<DevConnection>('connecting');
+  const [connection, setConnection] = useState<DevConnection>(() =>
+    streamSupported() ? 'connecting' : 'unavailable',
+  );
   const [preview, setPreview] = useState<Preview>();
   const [previewUnavailable, setPreviewUnavailable] = useState(false);
 
   useEffect(() => {
-    if (typeof EventSource === 'undefined') {
-      setConnection('unavailable');
+    if (!streamSupported()) {
       return;
     }
-    const source = new EventSource(
-      `/api/dev/stories/${encodeURIComponent(storyId)}/events?owner=${encodeURIComponent(ownerTag)}`,
-    );
+    const source = openStream(storyId, ownerTag);
     const queryKey = devKeys.story(ownerTag, storyId);
     /** This connection has said `ready` for this user and story. */
     let accepted = false;
     let lost = false;
     let silence: ReturnType<typeof setTimeout> | undefined;
 
-    const reread = () =>
-      void client.invalidateQueries({ queryKey }, { cancelRefetch: false });
+    const reread = startRead(() =>
+      client.invalidateQueries({ queryKey }, { cancelRefetch: false }),
+    );
     /**
      * What is on screen may be stale: drop it and read it again, once per loss. That read is
      * also what discovers a revoked designation.
@@ -111,7 +136,7 @@ export function useDevEvents({
       }
       lost = true;
       setConnection('unavailable');
-      void client.resetQueries({ queryKey });
+      startRead(() => client.resetQueries({ queryKey }))();
     };
     const disconnect = () => {
       accepted = false;
@@ -165,12 +190,10 @@ export function useDevEvents({
       }
     };
 
-    for (const name of FRAMES) {
-      source.addEventListener(name, receive);
-    }
-    source.addEventListener('error', disconnect);
+    const stopListening = listen(source, receive, disconnect);
     awaitNextFrame();
     return () => {
+      stopListening();
       clearTimeout(silence);
       source.close();
       setPreview(undefined);

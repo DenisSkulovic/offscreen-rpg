@@ -10,7 +10,9 @@ const input = {
   cookie: 'session=1',
   ownerTag: 'tag-1',
 };
-const answer = (response: () => Response) => { server.use(http.get('http://api.test/api/dev/capabilities', response)); };
+const answer = (response: () => Response) => {
+  server.use(http.get('http://api.test/api/dev/capabilities', response));
+};
 
 describe('capability check', () => {
   it('SWB-1 exists only for a 200 that grants inspection', async () => {
@@ -28,25 +30,18 @@ describe('capability check', () => {
     await expect(loadCanInspect(input)).rejects.toBeDefined();
   });
 
-  it.fails(
-    'SWB-1 a body the capability schema rejects is an error',
-    async () => {
-      answer(() => HttpResponse.json({ inspect: 'yes' }));
-      await expect(loadCanInspect(input)).rejects.toBeDefined();
-    },
-  );
-});
+  it('SWB-1 a body the capability schema rejects is an error', async () => {
+    answer(() => HttpResponse.json({ inspect: 'yes' }));
+    await expect(loadCanInspect(input)).rejects.toBeDefined();
+  });
 
-describe('not built', () => {
-  it.todo(
-    'SWB-11 shows a held attempt with its reason and a failed attempt with its code',
-  );
-  it.todo(
-    'SWB-15 withheld bodies, diffs and working tree read as unavailable with a reason',
-  );
-  it.todo('SWB-16 an available section with no rows says so');
-  it.todo(
-    'SWB-19 one heading outline; focus moves to main content when a focused panel is removed',
-  );
-  it.todo('SWB-21 the selected attempt and tab are browser history entries');
+  it('SWB-1 a body that is not JSON is an error', async () => {
+    answer(() => new HttpResponse('inspect', { status: 200 }));
+    await expect(loadCanInspect(input)).rejects.toBeDefined();
+  });
+
+  it('SWB-1 a 200 that does not grant inspection is absent', async () => {
+    answer(() => HttpResponse.json({ inspect: false, hold: false }));
+    await expect(loadCanInspect(input)).resolves.toBe(false);
+  });
 });

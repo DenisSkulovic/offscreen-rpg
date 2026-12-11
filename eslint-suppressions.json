@@ -1069,9 +1069,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "packages/web/story-workbench/src/components/preview-pane.tsx": {
@@ -1087,7 +1084,7 @@
       "count": 1
     },
     "no-nested-ternary": {
-      "count": 6
+      "count": 5
     }
   },
   "packages/web/story-workbench/src/components/workbench-layout.tsx": {

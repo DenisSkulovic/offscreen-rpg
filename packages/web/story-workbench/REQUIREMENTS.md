@@ -10,7 +10,7 @@ Let a designated developer see what the Storyteller did for each attempt of a st
 
 **Access.** Constrained by [development and release separation](../../../docs/system/security-boundaries.md#development-and-release-separation) and [operator and developer access](../../../docs/system/identity-and-access.md#operator-and-developer-access).
 
-- **SWB-1** The server capability check answers that the workbench exists only when the API answers `200` with a body the capability schema accepts and that grants inspection; it answers absent for `404`; any other status, a deadline or a malformed body is an error, never a grant. (not built: the body is read without a schema, outside the shared transport)
+- **SWB-1** The server capability check answers that the workbench exists only when the API answers `200` with a body the capability schema accepts and that grants inspection; it answers absent for `404`; any other status, a deadline or a malformed body is an error, never a grant.
 - **SWB-2** When any inspection read answers not found, every panel and everything read under that access disappear at once; the full screen answers not found, and the embedded panels leave the player screen unchanged.
 - **SWB-3** The workbench sends only reads and the event-stream connection: it never starts, retries, publishes, spends or cancels anything.
 
@@ -37,12 +37,12 @@ Let a designated developer see what the Storyteller did for each attempt of a st
 
 **States and layout.** Constrained by the [stack's four states](../../../.agents/rules/stack-web.md#components) and [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
 
-- **SWB-16** Each panel shows loading (announced politely), failure (an alert with a retry that hides the earlier rows), empty (a message) and populated distinctly. (not built: empty sections render nothing; the documents panel does not announce)
+- **SWB-16** Each panel shows loading (announced politely), failure (an alert with a retry that hides the earlier rows), empty (a message) and populated distinctly.
 - **SWB-17** The side panels can be opened, closed and resized by keyboard as window splitters, around a centre that keeps its position.
 - **SWB-18** At narrow widths one side panel shows at a time and the page scrolls normally.
-- **SWB-19** The workbench keeps one heading outline, and when concealment removes a panel that held focus, focus moves to the main content. (not built)
-- **SWB-20** Its controls are the design system's primitives and its links use the link token. (inspection) (not built: a hand-styled native select and badge)
-- **SWB-21** The selected attempt and tab live in the address, survive a reload and are browser history entries. (not built: mirrored with `history.replaceState`)
+- **SWB-19** The workbench keeps one heading outline, and when concealment removes a panel that held focus, focus moves to the main content. (not built: in the embedded layout the documents panel, and its heading, precede the player screen's `h1` in DOM order; the resizable group lays panels out in DOM order and cannot show a later panel first)
+- **SWB-20** Its controls are the design system's primitives and its links use the link token. (inspection)
+- **SWB-21** The selected attempt and tab live in the address, survive a reload and are browser history entries. (unverified: proven only in component tests against a stand-in for Next's `useSearchParams` and `pushState` integration; no real-browser journey)
 
 ## Invariants
 

@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  type Query,
-  useInfiniteQuery,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { type Query, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { Workbench } from '@offscreen/story-play/schemas';
@@ -13,7 +8,7 @@ import { useDevEvents } from '../live/use-dev-events';
 import {
   attemptEventsOptions,
   attemptUsageOptions,
-  devKeys,
+  startRead,
   isConcealed,
   publicationChangesOptions,
   workbenchOptions,
@@ -21,22 +16,57 @@ import {
 import { AgentPanel, type AgentTab } from './agent-panel';
 import { DocumentPanel } from './document-panel';
 
+interface Loadable {
+  isLoading: boolean;
+}
+
+/** What is being read in the open panels, for the polite status region. */
+function loadingNotice(
+  documents: boolean,
+  agent: boolean,
+  reads: Record<'manifest' | 'changes' | 'events' | 'usage', Loadable>,
+): string {
+  const notices: [boolean, string][] = [
+    [
+      documents && reads.manifest.isLoading,
+      'Documents: loading the inspection manifest.',
+    ],
+    [
+      documents && reads.changes.isLoading,
+      'Documents: loading committed changes.',
+    ],
+    [
+      agent && reads.manifest.isLoading,
+      'Agent execution: loading the workbench.',
+    ],
+    [
+      agent && reads.events.isLoading,
+      'Agent execution: loading steps and tool calls.',
+    ],
+    [agent && reads.usage.isLoading, 'Agent execution: loading the expense.'],
+  ];
+  return notices
+    .filter(([on]) => on)
+    .map(([, text]) => text)
+    .join(' ');
+}
+
 const POLL_RUNNING_MS = 2_000;
 const POLL_OTHER_MS = 15_000;
 const POLL_MAX_MS = 30_000;
 
 /** The wait before the next poll. It doubles with each failure in a row. */
 function usePollDelay() {
-  const errorsAtLastSuccess = useRef(0);
+  const errorsAtLastSuccessRef = useRef(0);
   return (query: Query<Workbench, Error, Workbench, string[]>) => {
     const { status, data, errorUpdateCount, dataUpdatedAt, errorUpdatedAt } =
       query.state;
     // The count starts over when the query is reset.
-    errorsAtLastSuccess.current =
+    errorsAtLastSuccessRef.current =
       status === 'success'
         ? errorUpdateCount
-        : Math.min(errorsAtLastSuccess.current, errorUpdateCount);
-    const failures = errorUpdateCount - errorsAtLastSuccess.current;
+        : Math.min(errorsAtLastSuccessRef.current, errorUpdateCount);
+    const failures = errorUpdateCount - errorsAtLastSuccessRef.current;
     const base =
       data?.selected?.status === 'running' ? POLL_RUNNING_MS : POLL_OTHER_MS;
     // Jitter taken from the read times: it must not change between two renders, or the
@@ -46,32 +76,17 @@ function usePollDelay() {
   };
 }
 
-/** Drops everything read for this story once nothing on screen uses it. */
-function useForgetOnUnmount(ownerTag: string, storyId: string) {
-  const client = useQueryClient();
-  useEffect(
-    () => () => {
-      // Later, so the queries of the closing session have let go first.
-      queueMicrotask(() =>
-        client.removeQueries({
-          queryKey: devKeys.story(ownerTag, storyId),
-          predicate: (query) => query.getObserversCount() === 0,
-        }),
-      );
-    },
-    [client, ownerTag, storyId],
-  );
-}
-
 /**
  * One stream and one set of reads for both panels. It is mounted only while a panel is open,
- * and draws into the panel elements of the layout.
+ * and draws into the panel elements of the layout. Every read has `gcTime: 0`, so nothing
+ * read stays cached once this unmounts.
  */
 export function InspectionSession({
   storyId,
   ownerTag,
   documentsElement,
   agentElement,
+  statusElement,
   attempt,
   onPickAttempt,
   tab,
@@ -82,13 +97,13 @@ export function InspectionSession({
   ownerTag: string;
   documentsElement: HTMLElement | null;
   agentElement: HTMLElement | null;
+  statusElement: HTMLElement | null;
   attempt: string | undefined;
   onPickAttempt: (attemptId: string | undefined) => void;
   tab: AgentTab;
   onTabChange: (tab: AgentTab) => void;
   onConcealed: () => void;
 }>) {
-  useForgetOnUnmount(ownerTag, storyId);
   const { connection, preview, previewUnavailable } = useDevEvents({
     storyId,
     ownerTag,
@@ -119,7 +134,7 @@ export function InspectionSession({
   const { dataUpdatedAt } = manifest;
   useEffect(() => {
     if (polling && attemptId) {
-      void refetch({ cancelRefetch: false });
+      startRead(() => refetch({ cancelRefetch: false }))();
     }
   }, [polling, attemptId, dataUpdatedAt, refetch]);
 
@@ -143,7 +158,7 @@ export function InspectionSession({
   const { refetch: refetchUsage } = usage;
   useEffect(() => {
     if (polling && usageAttemptId) {
-      void refetchUsage({ cancelRefetch: false });
+      startRead(() => refetchUsage({ cancelRefetch: false }))();
     }
   }, [polling, usageAttemptId, dataUpdatedAt, refetchUsage]);
 
@@ -161,27 +176,25 @@ export function InspectionSession({
     return null;
   }
 
+  const reads = { manifest, changes, events, usage };
+  const notice = loadingNotice(!!documentsElement, !!agentElement, reads);
   return (
     <>
+      {statusElement && createPortal(notice, statusElement)}
       {documentsElement &&
         createPortal(
           <DocumentPanel
-            manifest={
-              manifest.isError
-                ? 'failed'
-                : manifest.isPending
-                  ? 'loading'
-                  : 'ready'
-            }
-            onRetryManifest={() => void manifest.refetch()}
+            manifestLoading={manifest.isPending}
+            manifestFailed={manifest.isError}
+            onRetryManifest={startRead(manifest.refetch)}
             sequence={workbench?.selected?.publicationSequence ?? null}
             hasPublication={!!publicationId}
             pages={changePages}
-            loading={!!publicationId && changes.isPending}
+            loading={changes.isLoading}
             readFailed={changes.isError}
-            onRetry={() => void changes.refetch()}
+            onRetry={startRead(changes.refetch)}
             hasMore={!changes.isError && changes.hasNextPage}
-            onMore={() => void changes.fetchNextPage()}
+            onMore={startRead(changes.fetchNextPage)}
           />,
           documentsElement,
         )}
@@ -190,27 +203,28 @@ export function InspectionSession({
           <AgentPanel
             workbench={workbench}
             readFailed={manifest.isError || events.isError}
-            onRetry={() =>
-              void (manifest.isError ? manifest.refetch() : events.refetch())
-            }
+            onRetry={startRead(
+              manifest.isError ? manifest.refetch : events.refetch,
+            )}
             connection={connection}
             preview={preview}
             previewUnavailable={previewUnavailable}
+            rowsLoading={events.isLoading}
             steps={pages.flatMap((page) => page.steps)}
             effects={pages.flatMap((page) => page.effects)}
             hasMoreRows={!events.isError && events.hasNextPage}
-            onMoreRows={() => void events.fetchNextPage()}
+            onMoreRows={startRead(events.fetchNextPage)}
             pickedAttempt={attempt}
             onPickAttempt={onPickAttempt}
             tab={tab}
             onTabChange={onTabChange}
             usage={{
-              loading: !!usageAttemptId && usage.isPending,
+              loading: usage.isLoading,
               readFailed: usage.isError,
-              onRetry: () => void usage.refetch(),
+              onRetry: startRead(usage.refetch),
               pages: usage.isError ? [] : (usage.data?.pages ?? []),
               hasMore: !usage.isError && usage.hasNextPage,
-              onMore: () => void usage.fetchNextPage(),
+              onMore: startRead(usage.fetchNextPage),
             }}
           />,
           agentElement,

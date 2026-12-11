@@ -22,7 +22,7 @@ export function ContextView({
             sequence {context.baseSequence} · Chosen option{' '}
             {context.chosenOptionOrdinal === null
               ? 'none'
-              : `${context.chosenOptionOrdinal} (zero-based)`}
+              : `${String(context.chosenOptionOrdinal)} (zero-based)`}
           </p>
           <p>
             Profile: {context.profile.name} · profile id{' '}
