@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "node --test e2e/support/harness.unit.mjs && playwright test",
+    "test:server": "turbo run build --filter=@offscreen/web --output-logs=errors-only && playwright test -c test/server/playwright.config.ts",
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {

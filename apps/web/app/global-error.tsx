@@ -1,0 +1,37 @@
+'use client';
+
+import { Button } from '@offscreen/design-system';
+import './globals.css';
+
+/** Replaces the root layout when the layout itself fails, so it renders its own document. */
+export default function GlobalError({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
+  return (
+    <html lang="en">
+      <head>
+        <title>Something went wrong · Storyhand</title>
+      </head>
+      <body>
+        <main className="mx-auto w-full max-w-xl space-y-4 px-4 py-8 sm:px-6 sm:py-12">
+          <h1 className="text-2xl font-semibold">Something went wrong</h1>
+          {error.digest ? (
+            <p className="text-muted-foreground">Reference: {error.digest}</p>
+          ) : null}
+          <Button
+            type="button"
+            onClick={() => {
+              reset();
+            }}
+          >
+            Try again
+          </Button>
+        </main>
+      </body>
+    </html>
+  );
+}

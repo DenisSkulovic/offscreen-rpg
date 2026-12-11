@@ -1,0 +1,234 @@
+import { connect } from 'node:net';
+import { expect, test } from '@playwright/test';
+import { startStubApi, type StubApi } from './support/stub-api';
+import { startWebServer, type WebServer } from './support/web-server';
+
+let api: StubApi;
+
+test.beforeAll(async () => {
+  api = await startStubApi();
+});
+test.afterAll(async () => {
+  await api.close();
+});
+
+/** The policy's directives by name. */
+function directives(policy: string): Map<string, string[]> {
+  return new Map(
+    policy
+      .split(';')
+      .map((part) => part.trim().split(/\s+/))
+      .filter((words) => words[0])
+      .map(([name, ...values]) => [name!, values]),
+  );
+}
+
+test.describe('a running server', () => {
+  let web: WebServer;
+
+  test.beforeAll(async () => {
+    web = await startWebServer(api.port);
+  });
+  test.afterAll(async () => {
+    await web.stop();
+  });
+  test.beforeEach(() => {
+    api.meDelayMs = 0;
+  });
+
+  test('WEB-3 an unknown path answers 404 with the not-found page', async ({
+    request,
+  }) => {
+    const response = await request.get(`${web.origin}/no-such-page`);
+    expect(response.status()).toBe(404);
+    expect(await response.text()).toContain('Page not found');
+  });
+
+  test('WEB-24 WEB-26 WEB-27 a page carries the security headers and no X-Powered-By', async ({
+    request,
+  }) => {
+    const response = await request.get(`${web.origin}/sign-in`);
+    const headers = response.headers();
+    expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+    expect(headers['x-frame-options']).toBe('DENY');
+    for (const feature of ['camera', 'microphone', 'geolocation', 'payment']) {
+      expect(headers['permissions-policy']).toContain(`${feature}=()`);
+    }
+    expect(headers['x-powered-by']).toBeUndefined();
+  });
+
+  test('WEB-25 each page response has its own nonce, and every script carries it', async ({
+    request,
+  }) => {
+    const nonces = [];
+    for (const path of ['/sign-in', '/sign-in', '/']) {
+      const response = await request.get(`${web.origin}${path}`);
+      const policies = response
+        .headersArray()
+        .filter((h) => h.name.toLowerCase() === 'content-security-policy')
+        .map((h) => directives(h.value));
+      const page = policies.find((p) => p.has('script-src'));
+      expect(page, 'a policy with script-src').toBeDefined();
+      const script = page!.get('script-src')!;
+      const nonce = script.find((v) => v.startsWith("'nonce-"));
+      expect(nonce).toBeDefined();
+      expect(script).toContain("'strict-dynamic'");
+      expect(script).not.toContain("'unsafe-inline'");
+      expect(script).not.toContain("'unsafe-eval'");
+      for (const name of [
+        'default-src',
+        'connect-src',
+        'img-src',
+        'font-src',
+      ]) {
+        expect(page!.get(name)?.[0], name).toBe("'self'");
+      }
+      expect(page!.get('style-src')).toEqual(["'self'", "'unsafe-inline'"]);
+      expect(page!.get('object-src')).toEqual(["'none'"]);
+      expect(page!.get('base-uri')).toEqual(["'self'"]);
+      expect(page!.get('frame-ancestors')).toEqual(["'none'"]);
+      const value = nonce!.slice("'nonce-".length, -1);
+      const scripts = (await response.text()).match(/<script\b[^>]*>/g) ?? [];
+      expect(scripts.length).toBeGreaterThan(0);
+      for (const tag of scripts) {
+        expect(tag).toContain(`nonce="${value}"`);
+      }
+      nonces.push(value);
+    }
+    expect(new Set(nonces).size).toBe(nonces.length);
+  });
+
+  test('WEB-25 the sign-in page runs under its policy without a violation', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      (window as unknown as { violations: string[] }).violations = [];
+      document.addEventListener('securitypolicyviolation', (event) => {
+        (window as unknown as { violations: string[] }).violations.push(
+          `${event.violatedDirective} ${event.blockedURI}`,
+        );
+      });
+    });
+    await page.goto(`${web.origin}/sign-in`);
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { violations: string[] }).violations,
+      ),
+    ).toEqual([]);
+  });
+
+  test('WEB-35 readiness answers 200 and is never cached', async ({
+    request,
+  }) => {
+    const response = await request.get(`${web.origin}/healthz/ready`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['cache-control']).toBe('no-store');
+  });
+
+  test('WEB-46 a private page forbids storage by any cache', async ({
+    request,
+  }) => {
+    const response = await request.get(`${web.origin}/account`, {
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(200);
+    const cacheControl = response.headers()['cache-control'] ?? '';
+    expect(cacheControl).toContain('private');
+    expect(cacheControl).toContain('no-store');
+  });
+});
+
+test.describe('the process lifecycle', () => {
+  test('WEB-7 an invalid API origin stops the server before it serves, naming only the setting', async () => {
+    const web = await startWebServer(
+      api.port,
+      { API_INTERNAL_URL: 'http://evil.example:3001' },
+      { waitReady: false },
+    );
+    try {
+      const code = await Promise.race([
+        web.exited,
+        new Promise((resolve) =>
+          setTimeout(() => {
+            resolve('running');
+          }, 20_000),
+        ),
+      ]);
+      expect(code).not.toBe('running');
+      expect(code).not.toBe(0);
+      expect(web.output()).toContain('API_INTERNAL_URL');
+      expect(web.output()).not.toContain('evil.example');
+    } finally {
+      await web.stop();
+    }
+  });
+
+  test('WEB-37 on SIGTERM an admitted request completes, then the server exits and accepts nothing', async ({
+    request,
+  }) => {
+    const web = await startWebServer(api.port);
+    try {
+      api.meDelayMs = 2000;
+      const admitted = request.get(`${web.origin}/account`);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      web.process.kill('SIGTERM');
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await expect(fetch(`${web.origin}/healthz/live`)).rejects.toThrow();
+      expect((await admitted).status()).toBe(200);
+      await web.exited;
+      await expect(fetch(`${web.origin}/healthz/live`)).rejects.toThrow();
+    } finally {
+      api.meDelayMs = 0;
+      await web.stop();
+    }
+  });
+
+  test('WEB-49 shutdown ends within its deadline, abandoning a request that is still open', async () => {
+    test.setTimeout(60_000);
+    const web = await startWebServer(api.port);
+    const port = Number(new URL(web.origin).port);
+    // A request whose headers never finish keeps the server from closing by itself.
+    const socket = connect(port, '127.0.0.1');
+    await new Promise((resolve) => socket.once('connect', resolve));
+    socket.write('GET /account HTTP/1.1\r\nHost: 127.0.0.1\r\n');
+    try {
+      const started = Date.now();
+      web.process.kill('SIGTERM');
+      const code = await web.exited;
+      expect(code).toBe(1);
+      expect(Date.now() - started).toBeLessThan(30_000);
+    } finally {
+      socket.destroy();
+      await web.stop();
+    }
+  });
+
+  for (const crash of ['reject', 'throw'] as const) {
+    test(`WEB-38 an unhandled failure (${crash}) writes one record with its class only and exits nonzero`, async () => {
+      const web = await startWebServer(api.port, {
+        OFFSCREEN_TEST_CRASH: crash,
+      });
+      try {
+        const code = await Promise.race([
+          web.exited,
+          new Promise((resolve) =>
+            setTimeout(() => {
+              resolve('running');
+            }, 15_000),
+          ),
+        ]);
+        expect(code).not.toBe('running');
+        expect(code).not.toBe(0);
+        const output = web.output();
+        expect(output.match(/SecretFailure/g)).toHaveLength(1);
+        expect(output).not.toContain('secret detail');
+        expect(output).not.toMatch(/\n\s+at /);
+      } finally {
+        await web.stop();
+      }
+    });
+  }
+});

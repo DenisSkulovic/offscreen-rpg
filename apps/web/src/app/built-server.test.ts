@@ -1,22 +1,8 @@
 import { describe, it } from 'vitest';
 
-// These statements are observable only on the built standalone server, answering real HTTP
-// requests against a stub API. The conformance issue adds that suite and moves each case there.
+// Diagnostics and display settings, observable only on a running server. Each moves to the
+// built-server suite (test/server) when it is built: telemetry in WEB-CONF-02, WEB-50 after AN-54.
 describe('built server', () => {
-  it.todo('WEB-3 an unknown path answers 404 with the not-found page');
-  it.todo(
-    'WEB-7 an invalid or missing setting stops the server before it listens, naming the setting only',
-  );
-  it.todo(
-    'WEB-25 every page carries a nonce-based Content Security Policy that its own scripts satisfy',
-  );
-  it.todo('WEB-35 readiness turns 503 when shutdown begins');
-  it.todo(
-    'WEB-37 SIGTERM: not ready, serves through the propagation delay, then drains admitted requests and exits',
-  );
-  it.todo(
-    'WEB-38 an unhandled rejection writes one record without message or stack and exits nonzero',
-  );
   it.todo(
     'WEB-40 each page and route-handler request records one duration with method, route template, status and outcome',
   );
@@ -28,13 +14,7 @@ describe('built server', () => {
   );
   it.todo('WEB-43 the reference on the error page finds its failure record');
   it.todo(
-    'WEB-46 every response carrying private content forbids storage by any cache',
-  );
-  it.todo(
     'WEB-47 no diagnostic carries a URL, path or query value, header, cookie, identifier, message or stack',
-  );
-  it.todo(
-    'WEB-49 shutdown ends within its deadline, abandoning late requests with a nonzero exit',
   );
   it.todo(
     'WEB-50 the first HTML of every page carries the signed-in person display settings as root settings',

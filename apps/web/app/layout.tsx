@@ -2,9 +2,12 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import './globals.css';
 
+// Every page renders per request, so each carries its own Content Security Policy nonce (proxy.ts).
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
-  title: 'Offscreen RPG',
-  description: 'Interactive stories and role-playing adventures.',
+  title: { template: '%s · Storyhand', default: 'Storyhand' },
+  description: 'Co-create any story you want with a writer.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

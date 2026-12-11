@@ -115,7 +115,7 @@ describe('fetchSessionUser', () => {
     'https://127.0.0.1:3101',
   ])('WEB-12 does not fetch with an invalid binding (%s)', async (binding) => {
     if (binding === undefined) {
-      vi.stubEnv('API_INTERNAL_URL', undefined as unknown as string);
+      vi.stubEnv('API_INTERNAL_URL', undefined);
     } else {
       vi.stubEnv('API_INTERNAL_URL', binding);
     }

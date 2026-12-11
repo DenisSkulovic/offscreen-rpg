@@ -19,7 +19,7 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 - **WEB-4** The production server reads its configuration from the process environment when it starts. The built artifact holds no environment-specific value or credential, so one artifact runs unchanged in every environment. (inspection)
 - **WEB-5** No configuration value reaches browser code: Web declares no `NEXT_PUBLIC_` variable and no build-time `env` value.
 - **WEB-6** The API origin is valid only as the release service origin, or, under the development server, as `https://127.0.0.1:<port>` with an explicit port from 1024 to 65535 and nothing else. Every other value is invalid.
-- **WEB-7** If a required setting is missing or invalid, the production server exits with a nonzero status before it accepts a connection, after one log record that names each invalid setting and never its value. (not built)
+- **WEB-7** If a required setting is missing or invalid, the production server exits with a nonzero status before it serves a request, after one log record that names each invalid setting and never its value.
 - **WEB-8** If the API origin is invalid, the development server refuses to start.
 - **WEB-9** The development server reads configuration only from the checkout's Web role file: the launcher refuses to start Web while an application-local dotenv file that Next would load exists. (inspection)
 
@@ -50,20 +50,20 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 **Response headers.** Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust-boundaries), and by the OWASP Secure Headers and Content Security Policy guidance and the [Next.js Content Security Policy guide](https://nextjs.org/docs/app/guides/content-security-policy).
 
 - **WEB-24** Every response outside `/api` carries `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`, and forbids framing by any origin (`X-Frame-Options: DENY` and `frame-ancestors 'none'`).
-- **WEB-25** Every page carries a Content Security Policy that runs a script only when it bears the response's own nonce (with `strict-dynamic`), loads styles, images and fonts and opens connections only to Web's own origin, and forbids plugins and a foreign base URL. (not built)
-- **WEB-26** Every response outside `/api` carries a `Permissions-Policy` that disables the camera, microphone, geolocation and payment features. (not built)
+- **WEB-25** Every page carries a Content Security Policy that runs a script only when it bears the response's own nonce (with `strict-dynamic`), loads style sheets, images and fonts and opens connections only to Web's own origin, and forbids plugins and a foreign base URL. Inline styles are allowed, because the style attributes positioned components set cannot carry a nonce.
+- **WEB-26** Every response outside `/api` carries a `Permissions-Policy` that disables the camera, microphone, geolocation and payment features.
 - **WEB-27** No response carries `X-Powered-By`.
 
 **Errors.** Constrained by [sanitized errors](../../docs/system/security-boundaries.md#trust-boundaries).
 
-- **WEB-28** When a page fails with an unexpected error, the person sees the error page with a retry action and the error's reference, and nothing from the error's message, stack or input. (not built: the reference is not shown)
-- **WEB-29** When the root layout itself fails, the person still sees an error page with a retry action. (not built)
+- **WEB-28** When a page fails with an unexpected error, the person sees the error page with a retry action and nothing from the error's message, stack or input. For a failure while rendering on the server, the page shows the error's reference; for a failure in the browser, the reference its browser report records (WEB-54). (not built for failures in the browser)
+- **WEB-29** When the root layout itself fails, the person still sees an error page with a retry action.
 - **WEB-30** The retry action renders the failed segment again, once per activation.
 
 **Document.** Constrained by [personal settings](../../docs/product/experience/settings.md#required-behavior), [accessibility](../../docs/product/policies/accessibility.md#required-behavior) (WCAG 2.2 AA) and [what Storyhand is](../../docs/product/foundations/vision.md#what-storyhand-is).
 
 - **WEB-31** The root document declares its language as English.
-- **WEB-32** Every page has a title that names the page and the product, Storyhand, so that browser tabs and the announcement of a client-side navigation identify the page (WCAG 2.4.2). (not built)
+- **WEB-32** Every page has a title that names the page and the product, Storyhand, so that browser tabs and the announcement of a client-side navigation identify the page (WCAG 2.4.2).
 - **WEB-33** The viewport never disables zooming.
 
 - **WEB-50** The server HTML of every page carries the signed-in person's display settings ([AN-54](../../packages/platform/authn/REQUIREMENTS.md)) as the design system's [root settings](../../packages/web/design-system/README.md#display-settings-interface) (DS-8), so the first paint already uses them ([settings](../../docs/product/experience/settings.md#required-behavior)). A page without a signed-in person, and a setting the person has not chosen, carry none, and the browser's own preferences apply. (not built)
@@ -71,13 +71,13 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 **Health.** Constrained by [health](../../docs/system/observability-and-operability.md#health).
 
 - **WEB-34** `GET /healthz/live` answers `200` from the process alone, without consulting any setting or other service, and is never cached.
-- **WEB-35** `GET /healthz/ready` answers `200` while the server accepts requests and `503` from the moment shutdown begins. It calls no other service and is never cached. (not built: it answers from the API origin's validity and never turns `503` on shutdown)
+- **WEB-35** `GET /healthz/ready` answers `200` while the server accepts requests. It calls no other service, consults no setting and is never cached. Once shutdown begins the server accepts no connection, so the probe fails.
 - **WEB-36** The release gateway does not route the health probes from outside the cluster. (inspection) (not built)
 
-**Shutdown.** Constrained by [old and new versions coexist](../../docs/system/compatibility-and-delivery.md#rollout) and Kubernetes pod termination (`SIGTERM`, endpoint removal, `terminationGracePeriodSeconds`, `SIGKILL`).
+**Shutdown.** Constrained by [old and new versions coexist](../../docs/system/compatibility-and-delivery.md#rollout) and Kubernetes pod termination (`SIGTERM`, endpoint removal, `terminationGracePeriodSeconds`, `SIGKILL`). Taking a pod out of routing before it receives `SIGTERM` is the [release chart's](../../infra/workloads/README.md#required-behavior).
 
-- **WEB-37** When the server receives `SIGTERM` or `SIGINT`, it reports not ready and keeps serving for the propagation delay, then stops accepting connections, completes the requests already admitted and exits. (not built)
-- **WEB-38** If an unhandled rejection or an uncaught exception reaches the process, it writes one log record without the error's message or stack and exits with a nonzero status; the orchestrator restarts it. (not built)
+- **WEB-37** When the server receives `SIGTERM` or `SIGINT`, it stops accepting connections, completes the requests already admitted and exits.
+- **WEB-38** If an unhandled rejection or an uncaught exception reaches the production server process, it writes one log record with the error's class and without its message or stack, and exits with a nonzero status; the orchestrator restarts it.
 
 **Diagnostics.** Constrained by [telemetry](../../docs/system/observability-and-operability.md#telemetry); the provider is the [observability package](../../packages/foundation/observability/REQUIREMENTS.md), and the content rules are [no private content in ordinary telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants).
 
@@ -103,10 +103,10 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 ## Bounds
 
 - **WEB-48** **Limit:** no API call Web makes while serving a request waits without a deadline. The session read is abandoned at its deadline and treated as unresolved (WEB-12).
-- **WEB-49** **Limit:** shutdown completes within the shutdown deadline, which is shorter than the orchestrator's termination grace period. Requests still running at the deadline are abandoned and the process exits with a nonzero status. (not built)
+- **WEB-49** **Limit:** shutdown completes within the shutdown deadline, which is shorter than the orchestrator's termination grace period. Requests still running at the deadline are abandoned and the process exits with a nonzero status.
 - **WEB-53** **Limit:** the report endpoint records at most the report rate limit per process; a report beyond it is refused with `429` and records nothing. (not built)
 - **WEB-56** **Objective:** at the 75th percentile of real-user reports per route template over seven days, largest contentful paint is at most 2.5 s, interaction to next paint at most 200 ms and cumulative layout shift at most 0.1, the Core Web Vitals "good" thresholds. (demonstration) (not built: nothing is measured)
-- **Policy:** the session read deadline: `REQUEST_TIMEOUT_MS` in [`src/server/session.ts`](src/server/session.ts). The report size limit (4 KiB), report rate limit (50 per second per process) and browser sampling rate are initial values for the conformance issue to place beside the endpoint. The propagation delay (5 s) and the shutdown deadline (25 s, under a 30 s grace period) are initial values for the conformance issue to place beside the shutdown code.
+- **Policy:** the session read deadline: `REQUEST_TIMEOUT_MS` in [`src/server/session.ts`](src/server/session.ts). The report size limit (4 KiB), report rate limit (50 per second per process) and browser sampling rate are initial values for the conformance issue to place beside the endpoint. The shutdown deadline: `SHUTDOWN_DEADLINE_MS` (20 s; with the release chart's 5 s pre-stop delay it stays under the 30 s grace period, which counts both) in [`instrumentation-node.ts`](instrumentation-node.ts).
 
 ## Best effort
 

@@ -8,6 +8,7 @@ const EXPECTED = {
   'X-Frame-Options': 'DENY',
   'Content-Security-Policy':
     "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
 };
 
 async function headerRules(phase: string) {
@@ -19,7 +20,7 @@ describe('host security headers', () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it.each(['phase-development-server', 'phase-production-build'])(
-    'WEB-24 sets exactly the four headers (%s)',
+    'WEB-24 WEB-26 sets exactly these headers (%s)',
     async (phase) => {
       const rules = await headerRules(phase);
       expect(rules).toHaveLength(1);
@@ -44,22 +45,13 @@ describe('host security headers', () => {
     expect(nextConfig('phase-production-server').poweredByHeader).toBe(false);
   });
 
-  // (not built)
-  it.fails(
-    'WEB-26 disables camera, microphone, geolocation and payment',
-    async () => {
-      const rules = await headerRules('phase-production-build');
-      const policy = rules[0]!.headers.find(
-        (h) => h.key === 'Permissions-Policy',
-      )?.value;
-      for (const feature of [
-        'camera',
-        'microphone',
-        'geolocation',
-        'payment',
-      ]) {
-        expect(policy).toContain(`${feature}=()`);
-      }
-    },
-  );
+  it('WEB-26 disables camera, microphone, geolocation and payment', async () => {
+    const rules = await headerRules('phase-production-build');
+    const policy = rules[0]!.headers.find(
+      (h) => h.key === 'Permissions-Policy',
+    )?.value;
+    for (const feature of ['camera', 'microphone', 'geolocation', 'payment']) {
+      expect(policy).toContain(`${feature}=()`);
+    }
+  });
 });

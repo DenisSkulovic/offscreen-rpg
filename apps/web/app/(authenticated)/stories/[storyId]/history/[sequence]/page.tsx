@@ -1,6 +1,9 @@
+import type { Metadata } from 'next';
 import { PageIdentity } from '@offscreen/authn-web';
 import { PublicationScreen } from '@offscreen/story-play-web';
 import { requireUser } from '@/src/server/session';
+
+export const metadata: Metadata = { title: 'Passage' };
 
 export default async function PublicationPage({
   params,

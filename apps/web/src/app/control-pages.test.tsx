@@ -33,8 +33,9 @@ function adminAnswers(status: number, body: unknown) {
   );
 }
 
-const refused = (status: number, code: string) =>
+const refused = (status: number, code: string) => {
   adminAnswers(status, { type: 'about:blank', title: 'x', status, code });
+};
 
 const routes = [
   ['layout', () => ControlLayout({ children: 'private' })],

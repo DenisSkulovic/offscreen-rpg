@@ -74,12 +74,11 @@ describe('host surface', () => {
   it('WEB-33 the viewport does not restrict zooming', () => {
     const viewport = (rootLayout as { viewport?: Record<string, unknown> })
       .viewport;
-    expect(viewport?.['maximumScale']).toBeUndefined();
-    expect(viewport?.['userScalable']).not.toBe(false);
+    expect(viewport?.maximumScale).toBeUndefined();
+    expect(viewport?.userScalable).not.toBe(false);
   });
 
-  // (not built) One title, "Offscreen RPG", serves every page.
-  it.fails('WEB-32 every page has its own title naming Storyhand', () => {
+  it('WEB-32 every page has its own title naming Storyhand', () => {
     const template = rootLayout.metadata.title;
     expect(JSON.stringify(template)).toContain('Storyhand');
     const untitled = pages.filter(

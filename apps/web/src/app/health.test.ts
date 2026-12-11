@@ -19,12 +19,8 @@ describe('health probes', () => {
     expect(ready().headers.get('cache-control')).toBe('no-store');
   });
 
-  // (not built) Readiness reflects the API origin today; a running server already has a valid one (WEB-7).
-  it.fails(
-    'WEB-35 readiness answers 200 while serving, whatever the API origin',
-    () => {
-      vi.stubEnv('API_INTERNAL_URL', '');
-      expect(ready().status).toBe(200);
-    },
-  );
+  it('WEB-35 readiness answers 200 while serving, whatever the API origin', () => {
+    vi.stubEnv('API_INTERNAL_URL', '');
+    expect(ready().status).toBe(200);
+  });
 });
