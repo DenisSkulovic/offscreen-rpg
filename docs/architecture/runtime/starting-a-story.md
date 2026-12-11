@@ -1,6 +1,6 @@
 # Starting a story
 
-**View:** runtime flow. **Concern:** how does a new story reach its first passage, from a prepared experience or from a Story Prompt, and what happens when the opening cannot run? Each generated mission runs like a continuation ([continuing a story](continuing-a-story.md)).
+**Type:** runtime flow view. **Concern:** how does a new story reach its first passage, from a prepared experience or from a Story Prompt, and what happens when the opening cannot run? Each generated mission runs like a continuation ([continuing a story](continuing-a-story.md)).
 
 **Requirements this flow keeps:** [starting a story](../../../packages/domain/story-play/REQUIREMENTS.md#starting-a-story) and [commands, quotes and consent](../../../packages/domain/story-play/REQUIREMENTS.md#commands-quotes-and-consent) (Story Play); [financial integrity](../../system/financial-integrity.md#required-behavior) (spending).
 

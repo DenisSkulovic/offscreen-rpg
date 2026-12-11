@@ -1,6 +1,6 @@
 # Continuing a story
 
-**View:** runtime flow. **Concern:** how does a participant's choice become the next published passage, and what happens when part of it fails? Starting a story reuses the same execution ([starting a story](starting-a-story.md)).
+**Type:** runtime flow view. **Concern:** how does a participant's choice become the next published passage, and what happens when part of it fails? Starting a story reuses the same execution ([starting a story](starting-a-story.md)).
 
 **Requirements this flow keeps:**
 - [Continuing a story](../../../packages/domain/story-play/REQUIREMENTS.md#continuing-a-story), [commands, quotes and consent](../../../packages/domain/story-play/REQUIREMENTS.md#commands-quotes-and-consent), [writing execution](../../../packages/domain/story-play/REQUIREMENTS.md#writing-execution) and [publication](../../../packages/domain/story-play/REQUIREMENTS.md#publication) (Story Play).

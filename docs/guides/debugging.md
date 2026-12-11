@@ -1,6 +1,6 @@
 # Debug the API or Worker
 
-**Guide.** Attach a debugger to the running API or Worker and stop at breakpoints in the TypeScript source. **Reader:** a contributor whose checkout [runs locally](fresh-clone-bootstrap.md).
+**Type:** guide. **Task:** Attach a debugger to the running API or Worker and stop at breakpoints in the TypeScript source. **Reader:** a contributor whose checkout [runs locally](fresh-clone-bootstrap.md).
 
 ## Prerequisites
 

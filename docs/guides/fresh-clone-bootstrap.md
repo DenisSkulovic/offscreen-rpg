@@ -1,6 +1,6 @@
 # Run Storyhand locally
 
-**Guide.** Take a fresh clone to a running local system, then run it day to day. **Reader:** a new contributor, or anyone working in a checkout.
+**Type:** guide. **Task:** Take a fresh clone to a running local system, then run it day to day. **Reader:** a new contributor, or anyone working in a checkout.
 
 The local system is the development environment of the [deployment view](../architecture/deployment.md#development): Web, API and Worker run on your host with hot reload, and PostgreSQL and any optional service run in this checkout's own Docker Compose project. What the environment guarantees is in [local environments](../system/engineering-environment.md#local-environments); the launcher and its files are described in [`infra/development/`](../../infra/development/README.md).
 

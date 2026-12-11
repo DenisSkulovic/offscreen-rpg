@@ -1,6 +1,6 @@
 # Use local Admin
 
-**Guide.** Give your own account access to Control (`/control`, titled Offscreen Control) in your checkout, to see its Usage and set its allowance. **Reader:** a contributor whose checkout [runs locally](fresh-clone-bootstrap.md).
+**Type:** guide. **Task:** Give your own account access to Control (`/control`, titled Offscreen Control) in your checkout, to see its Usage and set its allowance. **Reader:** a contributor whose checkout [runs locally](fresh-clone-bootstrap.md).
 
 Nobody has Admin access until you grant it. How the grant works is described in [`infra/development/`](../../infra/development/README.md#local-admin-access); what Admin may do is owned by [`@offscreen/admin`](../../packages/domain/admin/README.md).
 

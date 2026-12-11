@@ -1,6 +1,6 @@
 # Infrastructure | permanent capability acceptance catalog
 
-Canonical repeatable scenario catalog for repository infrastructure. Requirements: [infrastructure verification](README.md#requirements). [Current operator entry](../../docs/runbooks/README.md). This catalog is durable; dated run receipts belong in evidence, not this document. No live permission is granted by a checklist.
+Canonical repeatable scenario catalog for repository infrastructure. Requirements: [infrastructure verification](README.md). [Current operator entry](../../docs/runbooks/README.md). This catalog is durable; dated run receipts belong in evidence, not this document. No live permission is granted by a checklist.
 
 ## Automated diagnostic entry
 
@@ -22,7 +22,7 @@ Agent reads this catalog and current operator entry, verifies HEAD, checkout, ho
 | PL-03 | Temporal alone | Temporal installer/readiness source tests (`platform-plan` suite) | both dedicated stores prepared, server SERVING; no application SQL schema dependency | release and cold cluster NOT-RUN |
 | PL-04 | Redis alone | redis chart (release profile) | PING/SET/GET/TTL on disposable key; no app or other service | diagnostic observation supported; authenticated acceptance NOT-RUN |
 | PL-05 | RabbitMQ alone | `infra/platform/rabbitmq/install.mjs` plan/ensure/status | structural census; no app consumer; no protocol fixture in the repository | individual source (`rabbitmq`, `rabbitmq-render` suites); live install, migration, fault proof **NOT-RUN** |
-| PL-06 | Observability alone (optional) | native five-release installer (`infra/platform/observability/install.mjs`); diagnostic `--observability` selects native source tests | structural readiness only; no synthetic query proof harness; no app wiring | release qualification NOT RUN; see [requirements](../platform/observability/REQUIREMENTS.md) |
+| PL-06 | Observability alone (optional) | native five-release installer (`infra/platform/observability/install.mjs`); diagnostic `--observability` selects native source tests | structural readiness only; no synthetic query proof harness; no app wiring | release qualification NOT RUN; see [requirements](../kubernetes/platform/observability/REQUIREMENTS.md) |
 | PL-07 | Gateway selection | gateway release installer | loopback route fixture passes; no app inferred | release live NOT-RUN |
 | PL-08 | arbitrary supported combination; none/core/all | selection parsing only; no generic ensure planner | exact selected dependency plan; omission never removes existing service | target-only |
 | PL-10 | PostgreSQL primary Pod replacement | `infra/verification/smoke/postgres/smoke.sh` on `offscreen-release` | a committed row survives deletion of the primary Pod; claim UID unchanged, Pod UID changed; one instance | live NOT-RUN on current source |

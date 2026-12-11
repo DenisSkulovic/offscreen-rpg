@@ -1,6 +1,6 @@
 # Telemetry
 
-**View:** cross-cutting concept. **Concern:** how does every process report what it did, without leaking story text?
+**Type:** cross-cutting concept view. **Concern:** how does every process report what it did, without leaking story text?
 
 **Requirements it satisfies:** [telemetry](../../system/observability-and-operability.md#telemetry) and [observability invariants](../../system/observability-and-operability.md#invariants); [no protected content in telemetry](../../system/privacy-and-data-lifecycle.md#invariants).
 

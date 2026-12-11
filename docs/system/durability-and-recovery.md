@@ -1,6 +1,6 @@
 # Durability and recovery
 
-System requirements. **Owns:** what survives the loss of a process, connection or message, how retries are limited, how an unknown outcome is resolved, and what restore and environment operations must preserve. **Does not own:** command identity and atomic commits ([data integrity](data-integrity.md)), holding uncertain expense ([financial integrity](financial-integrity.md)), or how operations report progress ([observability and operability](observability-and-operability.md)).
+**Type:** system requirements. **Owns:** what survives the loss of a process, connection or message, how retries are limited, how an unknown outcome is resolved, and what restore and environment operations must preserve. **Does not own:** command identity and atomic commits ([data integrity](data-integrity.md)), holding uncertain expense ([financial integrity](financial-integrity.md)), or how operations report progress ([observability and operability](observability-and-operability.md)).
 
 ## Purpose
 
@@ -29,7 +29,8 @@ A participant who comes back days later must find their story exactly as they le
 **Environment operations.**
 
 - Routine operations on an environment (ensure, start, stop, upgrade, rollout) never delete retained data. Teardown, reset and destructive rollback are separate operations that need explicit authority.
-- An infrastructure change whose outcome is uncertain keeps the state it reached. It is not retried, rolled back or cleaned up automatically.
+- An infrastructure change whose outcome is uncertain keeps the state it reached and is inspected before the next apply ([infrastructure lifecycle](observability-and-operability.md#infrastructure-lifecycle)). It is not rolled back or cleaned up automatically.
+- The release environment's authoritative store is backed up continuously to storage outside its own volumes, and restoring it into a new cluster is a documented, demonstrated procedure. Its recovery-point and recovery-time objectives and the backup retention are in the [PostgreSQL platform](../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#bounds).
 
 ## Invariants
 
@@ -46,5 +47,3 @@ A participant who comes back days later must find their story exactly as they le
 
 - Recovering from an unknown outcome by repeating the action.
 - Deciding who bears an uncertain expense while it is unresolved: [financial integrity](financial-integrity.md#invariants).
-
-> **Needs clarification:** backup and restore of the authoritative store, with recovery-point and recovery-time objectives, for the release environment. No requirement exists for them yet; the owner decides whether and when they are required.

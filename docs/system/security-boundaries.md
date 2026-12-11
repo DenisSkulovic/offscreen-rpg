@@ -41,7 +41,7 @@ Every boundary where data, code or authority crosses from a less trusted side to
 
 - Developer story inspection exists only in development deployments. Release builds and artifacts exclude it, and services refuse to start with inspection configured in any other deployment. A release has no raw diagnostic access to stories ([identity and access](identity-and-access.md#operator-and-developer-access)).
 - In development, the Web server never forwards credentials or request bodies to an API listener whose identity it has not verified. Distinct local ports do not isolate confidentiality, so concurrent checkouts use distinct cookie names and browser profiles.
-- Development observability requires a login for every interface, with no anonymous access or sign-up, per-checkout credentials in private files, loopback-only ingress and no external egress from the trace store. It protects against nothing beyond the local operator: hostile users on the same host are out of scope.
+- Development observability requires a login for every interface, with no anonymous access or sign-up, per-checkout credentials in private files, loopback-only ingress and no external egress from the trace store. Its release instance, the backend of the local Kind environment, also accepts telemetry from that cluster's Docker network and nothing else. It protects against nothing beyond the local operator: hostile users on the same host are out of scope.
 - Production data is reached only read-only for diagnosis. Application writes and schema changes never use production credentials, local tooling never targets an arbitrary remote database, and production-like data is used locally only as a sanitized snapshot.
 
 ### Third-party code
@@ -56,6 +56,6 @@ Every boundary where data, code or authority crosses from a less trusted side to
 
 ## Not required
 
-- Production hosting safeguards (TLS termination, DNS, network policy, managed secret storage): the release environment is not yet designed.
+- Managed secret storage (a cloud secret store or External Secrets) and DNS: the release definition consumes Kubernetes Secrets created per environment ([release definition](../../infra/kubernetes/REQUIREMENTS.md)). TLS termination and network policy are release requirements there.
 
 > **Needs clarification:** standing release gates before production exposure are an open question in [compatibility and delivery](compatibility-and-delivery.md#not-required).

@@ -1,6 +1,6 @@
-# Investigation
+# Operator investigation
 
-**Type:** experience specification. **Owns:** how an operator investigates why a story turned out as it did, including inside the Storyteller's workspace. **Does not own:** what an operator may see (`authority.md`), the participant's journal (`../experience/journal-and-return.md`), or the Library and workspace themselves (`../storyteller/library-and-workbench.md`).
+**Type:** experience specification. **Owns:** how an operator investigates why a story turned out as it did, including inside the Storyteller's workspace. **Does not own:** what an operator may see ([operator authority](../policies/operator-authority.md)), the participant's journal ([journal and return](../experience/journal-and-return.md)), or the Library and workspace themselves ([library and workbench](../storyteller/library-and-workbench.md)).
 
 ## Purpose
 
@@ -15,7 +15,7 @@ When a passage is wrong, slow or costly, the people building Storyhand must be a
 ## Invariants
 
 - **Looking never touches the story.** No investigation changes a story, its history or its participants' allowances.
-- **Private text needs its own reason.** Reading a participant's private story or the Storyteller's workspace for it is recorded with the reason, under `authority.md`.
+- **Private text needs its own reason.** Reading a participant's private story or the Storyteller's workspace for it is recorded with the reason, under [operator authority](../policies/operator-authority.md).
 
 ## Not required
 

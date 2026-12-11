@@ -1,6 +1,6 @@
 # Trace agent work with Phoenix
 
-**Guide.** Run this checkout's Phoenix trace viewer and send the Worker's agent metadata traces to it. **Reader:** a contributor whose checkout already [writes stories locally](story-play.md).
+**Type:** guide. **Task:** Run this checkout's Phoenix trace viewer and send the Worker's agent metadata traces to it. **Reader:** a contributor whose checkout already [writes stories locally](story-play.md).
 
 Phoenix is separate from the [observability group](development-observability.md): its own Compose project, credentials and commands, and `pnpm dev` never starts it. What the service guarantees is in its [requirements](../../infra/platform/observability/phoenix/REQUIREMENTS.md) (`OBP`). Only metadata is sent: no story text, prompts, tool input or output, or error bodies.
 

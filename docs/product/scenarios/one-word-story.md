@@ -1,6 +1,6 @@
 # A one-word story
 
-**Type:** acceptance scenario. **Checks:** that any Story Prompt, however short, begins a story.
+**Type:** acceptance scenario. **Owns:** the journey that checks that any Story Prompt, however short, begins a story. **Does not own:** the requirements it checks; each expected outcome links its owner.
 
 ## Setup
 

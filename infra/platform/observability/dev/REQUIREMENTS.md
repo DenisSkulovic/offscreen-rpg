@@ -1,6 +1,6 @@
 # Development Grafana group requirements
 
-Component requirements of the development observability group (the Collector, Prometheus, Loki, Tempo and Grafana in [`compose.observability.yaml`](../../../../compose.observability.yaml), their configuration in this directory, the dashboards in [`../dashboards/shared/`](../dashboards/shared/), `pnpm dev:service observability` and export activation in `pnpm dev`), ID prefix `OBG`. **Owns:** receiving, admitting, storing and showing the telemetry of the applications running from this checkout, and the commands that operate the group. **Does not own:** what each application sends and the bounds on its values (each application's requirements and the [observability package](../../../../packages/foundation/observability/REQUIREMENTS.md)), the Storyteller's agent traces ([Phoenix](../../../development/README.md)), the release observability stack ([release requirements](../REQUIREMENTS.md)), or the platform-wide guarantees ([observability and operability](../../../../docs/system/observability-and-operability.md)). Operating steps are in the [development observability guide](../../../../docs/guides/development-observability.md).
+Component requirements of the development observability group (the Collector, Prometheus, Loki, Tempo and Grafana in [`compose.observability.yaml`](../../../../compose.observability.yaml), their configuration in this directory, the dashboards in [`../dashboards/shared/`](../dashboards/shared/), `pnpm dev:service observability` and export activation in `pnpm dev`), ID prefix `OBG`. **Owns:** receiving, admitting, storing and showing the telemetry of the applications running from this checkout, and the commands that operate the group. **Does not own:** what each application sends and the bounds on its values (each application's requirements and the [observability package](../../../../packages/foundation/observability/REQUIREMENTS.md)), the Storyteller's agent traces ([Phoenix](../../../development/README.md)), the release observability stack ([release requirements](../../../kubernetes/platform/observability/REQUIREMENTS.md)), or the platform-wide guarantees ([observability and operability](../../../../docs/system/observability-and-operability.md)). Operating steps are in the [development observability guide](../../../../docs/guides/development-observability.md).
 
 ## Purpose
 
@@ -53,6 +53,13 @@ Let a developer see what the API, Web and Worker running from this checkout are 
 
 - **OBG-24** When this checkout's group is running, `pnpm dev` starts the API, Web and Worker with export enabled to its OTLP port and the deployment `development`. Otherwise it starts them with export off and prints one line saying so; neither case stops an application from starting.
 - **OBG-25** The applications receive only the telemetry configuration: never a Grafana credential.
+
+**Release instance.** Constrained by [release observability](../../../kubernetes/platform/observability/REQUIREMENTS.md): telemetry of the Kind environment is kept outside its cluster.
+
+- **OBG-30** A second instance of the group, the release instance, runs from the same Compose file, configuration and dashboards under its own project name and volumes, and is the telemetry backend of the Kind environment (OBR-3). (inspection) (not built)
+- **OBG-31** The release instance admits the same producers and vocabularies as the development instance, with the deployment `release` in place of `development` (OBG-3). (demonstration) (not built)
+- **OBG-32** The release instance accepts OTLP only from the Kind cluster's Docker network and publishes only Grafana, on `127.0.0.1`; while the Kind cluster does not exist, it receives nothing. (demonstration) (not built)
+- **OBG-33** Deleting the Kind cluster leaves the release instance and its data unchanged. (demonstration) (not built)
 
 ## Invariants
 

@@ -1,6 +1,6 @@
 # Solution strategy
 
-**View:** solution strategy. **Concern:** which principles and fundamental choices shape every part of Storyhand? This page owns the architecture principles; every other document links them. How agents enforce them in plans, code and reviews is in [architecture boundaries](../../.agents/rules/architecture-boundaries.md).
+**Type:** solution strategy view. **Concern:** which principles and fundamental choices shape every part of Storyhand? This page owns the architecture principles; every other document links them. How agents enforce them in plans, code and reviews is in [architecture boundaries](../../.agents/rules/architecture-boundaries.md).
 
 ## Principles
 

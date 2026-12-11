@@ -6,7 +6,8 @@ on:
       - '**/*.mdc'
       - '.remarkrc.json'
       - '.remarkignore'
-      - 'scripts/repo-tools/orphan-docs.mjs'
+      - 'docs/test/**'
+      - 'package.json'
       - '.github/workflows/docs.yml'
   pull_request:
     paths: *documentation

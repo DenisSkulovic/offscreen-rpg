@@ -1,6 +1,6 @@
 # Transactions and idempotency
 
-**View:** cross-cutting concept. **Concern:** how does each change commit coherently, and why does repeating a request never repeat its effect?
+**Type:** cross-cutting concept view. **Concern:** how does each change commit coherently, and why does repeating a request never repeat its effect?
 
 **Requirements it satisfies:** [data integrity: required behavior](../../system/data-integrity.md#required-behavior) and [invariants](../../system/data-integrity.md#invariants), [durability and recovery](../../system/durability-and-recovery.md#required-behavior), [commands, quotes and consent](../../../packages/domain/story-play/REQUIREMENTS.md#commands-quotes-and-consent) and [publication](../../../packages/domain/story-play/REQUIREMENTS.md#publication) (Story Play), [financial integrity](../../system/financial-integrity.md#required-behavior) (spending).
 

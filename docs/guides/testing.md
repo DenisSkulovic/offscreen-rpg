@@ -1,6 +1,6 @@
 # Check and test a change
 
-**Guide.** Run the repository checks and the tests that cover your change, from the cheapest to the ones that need a database. **Reader:** a contributor or coding agent working in a checkout.
+**Type:** guide. **Task:** Run the repository checks and the tests that cover your change, from the cheapest to the ones that need a database. **Reader:** a contributor or coding agent working in a checkout.
 
 Which proof a change needs is decided by the [verification rule](../../.agents/rules/verification.md); what the checks guarantee is in [engineering system](../system/engineering-environment.md#engineering-system).
 

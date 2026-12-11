@@ -1,0 +1,46 @@
+# Application workloads requirements
+
+Component requirements of `infra/kubernetes/charts/storyhand/`, ID prefix `WL`. **Owns:** how Web, API, Worker and the migration Job run on Kubernetes and how traffic reaches them. **Does not own:** what every workload meets ([release definition](../../REQUIREMENTS.md): images by digest, probes, resources, Pod Security, default-deny, PodDisruptionBudgets, secrets by name); migration order and coexistence of versions ([compatibility and delivery](../../../../docs/system/compatibility-and-delivery.md)); the edge ([gateway](../../platform/gateway/REQUIREMENTS.md)); what the applications do ([apps](../../../../apps/)). The source map is in the [README](README.md).
+
+## Purpose
+
+Run the Storyhand applications in the release environment from their immutable images ([infra/images](../../../images/REQUIREMENTS.md)), with the explicit migration step a release uses ([environment parity](../../../../docs/system/compatibility-and-delivery.md#environment-parity)).
+
+## Required behavior
+
+**Workloads.**
+
+- **WL-1** Web and API each run as a Deployment whose replica count is a value.
+- **WL-2** The Worker runs as a Deployment whose replica count is a value, so story writing runs in the release environment. (not built)
+- **WL-3** Rolling updates never take a ready replica away before its replacement is ready, so the old and new versions serve together during a rollout ([rollout](../../../../docs/system/compatibility-and-delivery.md#rollout)).
+- **WL-4** Liveness and readiness are separate probes; liveness checks only the process ([health](../../../../docs/system/observability-and-operability.md#health)).
+- **WL-5** No application Pod mounts a Kubernetes service account token; the applications never call the Kubernetes API.
+- **WL-16** Each application Pod is taken out of routing before its process receives `SIGTERM`: a pre-stop delay longer than endpoint propagation runs inside the termination grace period, and the grace period minus the delay still holds the application's own drain deadline ([Web shutdown](../../../../apps/web/REQUIREMENTS.md)). Policy: a 5 s delay inside a 30 s grace period. (not built)
+
+**Routing.**
+
+- **WL-6** One HTTPRoute, attached to the Gateway named in values on the host named in values, sends paths under `/api` to the API and every other path to Web, without rewriting the path.
+- **WL-14** The route sends no `/healthz` path to either application; only the kubelet reaches the probes. (not built)
+- **WL-15** The route removes `traceparent`, `tracestate` and `baggage` from every request it forwards, so a browser cannot set the trace an application request joins ([Web WEB-41](../../../../apps/web/REQUIREMENTS.md), [API request telemetry](../../../../apps/api/REQUIREMENTS.md#required-behavior)). (not built)
+
+**Migration step.** Constrained by [schema changes](../../../../docs/system/compatibility-and-delivery.md#schema-changes).
+
+- **WL-7** The migration Job is a separate release from the applications, runs the migration command of the API image named for the release, and the applications' release contains no migration resources.
+- **WL-8** The migration Job is never retried automatically: a failed or interrupted run stays failed until it is inspected.
+
+**Bindings.** Constrained by [least secret per process](../../../../docs/system/security-boundaries.md#invariants).
+
+- **WL-9** The API and the Worker receive each backing service they use through Secrets named in values, with the same keys whether the service is in the cluster or external (KUB-4).
+- **WL-10** Only the migration Job receives the migration database credential; the API and the Worker receive the runtime credential only.
+- **WL-11** Web receives no backing-service credential.
+- **WL-12** Where the environment sets a telemetry endpoint, every application exports to it; where it sets none, the applications run with export off ([optional activation](../../../../docs/system/observability-and-operability.md#telemetry)).
+
+**Network.**
+
+- **WL-13** Web and the API accept ingress only from the Gateway; the Worker accepts no ingress.
+
+## Not required
+
+- Horizontal autoscaling: replica counts are values.
+- An Ingress resource: routing uses the Gateway API.
+- A development mode: development runs the applications on the host ([deployment](../../../../docs/architecture/deployment.md#development)).

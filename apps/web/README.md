@@ -22,7 +22,7 @@ Routes, the screen each one mounts and the product page it realizes:
 | `/stories/[storyId]`                                   | `NowScreen` (story-play-web)                                     | [reading and choosing](../../docs/product/experience/reading-and-choosing.md)                          |
 | `/stories/[storyId]/history`, `.../history/[sequence]` | `JournalScreen`, `PublicationScreen` (story-play-web)            | [journal and return](../../docs/product/experience/journal-and-return.md)                              |
 | `/stories/[storyId]/archive`                           | `ArchiveScreen` (library-web)                                    | [library and workbench](../../docs/product/storyteller/library-and-workbench.md#what-participants-see) |
-| `/control`, `/control/[userId]`                        | `AccountListScreen`, `AccountDetailScreen` (admin-web)           | [accounts and spending](../../docs/product/admin/accounts-and-spending.md)                             |
+| `/control`, `/control/[userId]`                        | `AccountListScreen`, `AccountDetailScreen` (admin-web)           | [accounts and spending](../../docs/product/experience/operator-accounts-and-spending.md)                             |
 | `/dev/stories/[storyId]`                               | `WorkbenchScreen` (story-workbench-web), development server only | [library and workbench](../../docs/product/storyteller/library-and-workbench.md)                       |
 | `/healthz/live`, `/healthz/ready`                      | the probes (`app/healthz/`)                                      |                                                                                                        |
 
@@ -58,5 +58,5 @@ Host development refuses app-local `.env*` files in `apps/web`, which Next would
 Against the [requirement set](REQUIREMENTS.md), the statements marked `(not built)` and, beyond them:
 
 - **Diagnostics reach nobody.** Web sends only runtime metrics, and the development Collector drops every `game-web` log record ([OBG-30](../../infra/platform/observability/dev/REQUIREMENTS.md)). Next's own spans carry full URLs, so request diagnostics (WEB-40 to WEB-43) need a sanitizing export in the observability package first.
-- **Release routing.** The release chart still routes `/healthz` publicly and has no pre-stop delay ([workloads](../../infra/workloads/README.md#required-behavior)).
+- **Release routing.** The release chart still routes `/healthz` publicly and has no pre-stop delay ([workloads WL-14, WL-16](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)).
 - **Knip leads:** `zod` is declared but unused; `page.dev.tsx` and `@offscreen/story-workbench-web` are reported unused because Knip does not read the development page extension.

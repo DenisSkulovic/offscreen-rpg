@@ -1,0 +1,48 @@
+# Development environment requirements
+
+Component requirements of the development environment (the root [`compose.yaml`](../../compose.yaml), the setup and launch commands behind `pnpm dev:*` and their support in this directory), ID prefix `DEV`. **Owns:** each checkout's backing services on Docker Compose and how the host applications are started against them. **Does not own:** independent checkouts, no mandatory services, the safe edit loop and the preserving lifecycle ([local environments](../../docs/system/engineering-environment.md#local-environments)); the lifecycle rule for all infrastructure ([infrastructure lifecycle](../../docs/system/observability-and-operability.md#infrastructure-lifecycle)); separate migration and runtime identities ([secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials)); the observability group ([OBG](../platform/observability/dev/REQUIREMENTS.md)) and Phoenix ([OBP](../platform/observability/phoenix/REQUIREMENTS.md)); local account administration ([`@offscreen/admin`](../../packages/domain/admin/README.md)); model access lanes for story writing ([story writing guide](../../docs/guides/story-play.md)); the release environment ([release definition](../kubernetes/REQUIREMENTS.md)). The source map and operating steps are in the [README](README.md).
+
+## Purpose
+
+Let a developer run the whole system from one checkout: the API, Web and Worker on the host with hot reload, beside that checkout's own backing services in Docker Compose ([deployment](../../docs/architecture/deployment.md#development)), with nothing shared with another checkout.
+
+## Required behavior
+
+**Services.**
+
+- **DEV-1** One Compose definition describes every backing service. PostgreSQL starts by default; Redis, the Temporal dev server, object storage, the observability group and Phoenix each start only when their Compose profile is named.
+- **DEV-2** Every service image is pinned by version and digest, and the major versions of PostgreSQL, Redis and Temporal equal those of the release definition ([environment parity](../../docs/system/compatibility-and-delivery.md#environment-parity)).
+- **DEV-3** Every service has a health check, and the start command returns only when every requested service is healthy; if one is not healthy within its bound, the command fails and names it. (demonstration)
+- **DEV-4** Every service runs under a memory limit.
+
+**One checkout, one project.** Constrained by [independent checkouts](../../docs/system/engineering-environment.md#local-environments).
+
+- **DEV-5** Each checkout is its own Compose project: its project name, host ports and secrets come from that checkout's environment files, so two checkouts run side by side with separate containers, networks and volumes.
+- **DEV-6** Every published port binds to `127.0.0.1`.
+- **DEV-7** Setup writes the checkout's environment files once, with distinct generated secrets mode `0600`; if a file exists, setup leaves it unchanged.
+- **DEV-8** Every command names this checkout's project explicitly and acts on nothing else: it never stops, removes or prunes another project's containers, networks or volumes. (inspection)
+
+**Database.**
+
+- **DEV-9** When the database volume is empty, first start creates the application database with a migration role and a runtime role; the bootstrap credential reaches no application.
+- **DEV-10** The schema is applied only by the migrate command ([schema changes](../../docs/system/compatibility-and-delivery.md#schema-changes)). (inspection)
+
+**Object storage.**
+
+- **DEV-11** Object storage uses one generated credential for this checkout, and the setup for story writing creates its bucket when it is absent and never deletes or empties one.
+
+**Applications.**
+
+- **DEV-12** One command starts the API, Web and Worker on the host in watch mode against the services that are running. Each process receives only the settings and credentials its role needs (WL-9 to WL-11 apply alike): the API and Worker get the runtime database credential, never the migration or bootstrap one, and Web gets no backing-service credential.
+- **DEV-13** The Web dev server reaches the API over TLS with a certificate generated once per checkout, which Web alone trusts ([development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation)).
+
+**Lifecycle.**
+
+- **DEV-14** Stopping keeps every volume; deleting a checkout's data is a separate reset command that names the project and asks for confirmation. (demonstration)
+
+## Not required
+
+- Application containers or Kubernetes for daily development.
+- Verifying the Docker engine's or bind mounts' identity beyond Compose's own project labels: the developer's workstation is trusted ([development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation)).
+- Production durability, authentication or topology for the Temporal dev server and the local object store.
+- A workstation other than Linux, natively or under WSL ([engineering environment](../../docs/system/engineering-environment.md#not-required)).

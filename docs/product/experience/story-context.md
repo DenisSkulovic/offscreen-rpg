@@ -1,6 +1,6 @@
 # Story context
 
-**Type:** experience specification. **Owns:** where a participant can look up the people, places, possessions and threads of their story while reading it. **Does not own:** which entities a story keeps track of ([worlds and entities](../story/worlds-and-entities.md)), what the participant's side knows ([knowledge and perspective](../story/knowledge-and-perspective.md)), or the Storyteller's supporting documents (`../storyteller/library-and-workbench.md`).
+**Type:** experience specification. **Owns:** where a participant can look up the people, places, possessions and threads of their story while reading it. **Does not own:** which entities a story keeps track of ([worlds and entities](../story/worlds-and-entities.md)), what the participant's side knows ([knowledge and perspective](../story/knowledge-and-perspective.md)), or the Storyteller's supporting documents ([library and workbench](../storyteller/library-and-workbench.md)).
 
 ## Purpose
 
@@ -14,7 +14,7 @@ A long story accumulates people, places and promises. A participant can look the
 - A map may appear when the story's places and routes make one useful; it never pretends to show more than the story has told.
 - Each detail links to the passages it comes from.
 - The participant can return to the current passage in one step, at the place they were reading.
-- The story archive is reached from here (`../storyteller/library-and-workbench.md#what-participants-see`). `(not built)`
+- The story archive is reached from here ([library and workbench](../storyteller/library-and-workbench.md#what-participants-see)). `(not built)`
 
 ### States
 

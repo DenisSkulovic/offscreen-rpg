@@ -16,7 +16,7 @@ Let developers and operators see what the applications, their dependencies and t
 - **Navigable operator view.** Logs, metrics and traces can be queried and navigated, including from a log record to its trace, through views that distinguish fresh, stale, absent and zero.
 - **Storyteller attempts are observable in development.** An authorized developer can follow a content-free trajectory of each actual Storyteller attempt, grouped by attempt: its identities, step outcomes, timings, step and try, tool names, stop or hold reason, model, dispatch, settlement, tokens, known cost and coverage. Failed and held attempts are as visible as successful ones. Full content is inspectable only for synthetic, provider-free executions in an isolated fixture.
 - **Imported history is labelled.** A trace imported or reconstructed after the fact keeps original times only where evidenced, is visibly labelled as imported or reconstructed, and leaves missing content unknown. Recovering traces never reruns or synthesizes a generation.
-- **Sensitive reads are audited first.** Every disclosure of private story content to a developer or operator is recorded before it is disclosed, and if the record cannot be written nothing is disclosed ([operator authority](../product/admin/authority.md#invariants)).
+- **Sensitive reads are audited first.** Every disclosure of private story content to a developer or operator is recorded before it is disclosed, and if the record cannot be written nothing is disclosed ([operator authority](../product/policies/operator-authority.md#invariants)).
 
 ### Health
 
@@ -37,12 +37,12 @@ Let developers and operators see what the applications, their dependencies and t
 
 Every operation that creates, changes or stops infrastructure, in any environment, follows this rule:
 
-- **Create or reuse, otherwise refuse.** An operation creates resources that are verifiably absent or reuses compatible resources it owns. It refuses partial, foreign, unreadable, incompatible or unknown state.
-- **Never adopt or overwrite.** It never adopts, overwrites, relabels, rotates credentials for, replays setup steps on or deletes storage of a resource to repair a failed start.
-- **Absent is observed, not assumed.** Absence is concluded only from a successful observation; a failed or unreadable observation is not absence.
-- **Bound to its target.** Every mutation is bound to the verified identity of its target and rechecked before each write. Operations on one target are serialized.
-- **No blind retry.** An unknown write outcome is retained as a fence until it is inspected. It is never retried, rolled back or cleared automatically.
-- **Additive by default.** Omitting a service from an operation never deletes it, and stopping an environment preserves its data. Reset, teardown and deletion are separate operations with their own authority.
+- **Declarative and idempotent.** Infrastructure is described as desired state in the repository and applied by its native tool (Helm, Docker Compose). Applying an unchanged definition changes nothing; applying a changed one, including a version upgrade, converges the target to it.
+- **A preview before change.** What an apply would change can be shown without changing the target.
+- **Bound to an explicit target.** Every operation names its target (a Kubernetes context, a Compose project) and never acts on an ambient default.
+- **Only what it owns.** An operation never adopts, overwrites or deletes a resource the definition did not create, and refuses when such a resource is in its way.
+- **Data survives everything but teardown.** Applying, upgrading, removing a service from the selection or stopping an environment never deletes persistent data. Deleting data is a separate teardown operation with explicit confirmation of its target.
+- **Unknown outcomes are inspected.** After a failed or interrupted apply, the target's state is inspected before the next apply; an uncertain schema migration is handled by [compatibility and delivery](compatibility-and-delivery.md#schema-changes).
 
 ## Invariants
 
@@ -59,4 +59,4 @@ Delivery of every signal: bounded queues and timeouts, with loss possible on out
 
 - A durable telemetry queue, lossless traces or exact totals.
 - Isolation between hostile users of one workstation.
-- Staff investigation of a story: a [product capability](../product/admin/investigation.md) owned by Admin, not by telemetry.
+- Staff investigation of a story: a [product capability](../product/experience/operator-investigation.md) owned by Admin, not by telemetry.

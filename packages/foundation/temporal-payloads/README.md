@@ -37,5 +37,5 @@ A decode error is non-retryable because the key ring is fixed for the life of a 
 
 ## Known gaps
 
-- No lifecycle rule expires the stored objects, so encrypted copies outlive the namespace's three-day history retention indefinitely. The rule belongs to the [object storage platform](../../../infra/platform/object-storage/README.md#requirements) ([erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure)).
+- No lifecycle rule expires the stored objects, so encrypted copies outlive the namespace's three-day history retention indefinitely. The rule belongs to the [object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md) ([erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure)).
 - No prebuilt workflow bundle is built yet; staging and production Workers require one ([Worker](../../../apps/worker/README.md)).

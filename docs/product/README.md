@@ -5,7 +5,7 @@ What Storyhand must do, for whom and why. Each document answers one question; re
 | Document | Type | Answers |
 | --- | --- | --- |
 | [Vision](foundations/vision.md) | Vision | Why does Storyhand exist, and what is it not? |
-| [Stakeholders and context of use](foundations/stakeholders.md) | Stakeholders and context of use | Who uses Storyhand, and in what context? |
+| [Stakeholders and context of use](foundations/stakeholders.md) | Stakeholders and context of use | Who uses Storyhand, participants and operators, and in what context? |
 | [Glossary](foundations/glossary.md) | Glossary | What does each product term mean? |
 | [Participation](story/participation.md) | Story specification | Who takes part in a story, and from where do they steer? |
 | [Options and choices](story/options-and-choices.md) | Story specification | How does a story continue from one passage to the next? |
@@ -26,16 +26,15 @@ What Storyhand must do, for whom and why. Each document answers one question; re
 | [Story context](experience/story-context.md) | Experience specification | Where can a participant look up a story's people, places and threads? |
 | [Journal and return](experience/journal-and-return.md) | Experience specification | How does a participant return after a break and read history? |
 | [Settings](experience/settings.md) | Experience specification | What can a participant set for themselves? |
+| [Operator accounts and spending](experience/operator-accounts-and-spending.md) | Experience specification | How does an operator read and limit an account's spending? |
+| [Operator investigation](experience/operator-investigation.md) | Experience specification | How does an operator find out why a story turned out as it did? |
 | [Privacy and data](policies/privacy-and-data.md) | Product policy | Who may see a story, and what is promised about personal data? |
 | [Charges and spending](policies/charges-and-spending.md) | Product policy | What costs money, and what is promised about charges? |
 | [Access and entitlements](policies/access-and-entitlements.md) | Product policy | Which features does an account hold, and who decides? |
 | [Content safety](policies/content-safety.md) | Product policy | What content limits apply? |
 | [Accessibility](policies/accessibility.md) | Product policy | What accessibility does the product owe? |
 | [Responsiveness](policies/responsiveness.md) | Product policy | What is promised about waiting? |
-| [Operator stakeholders and context](admin/stakeholders.md) | Stakeholders and context of use | Why does the operator product exist, and who uses it? |
-| [Operator authority](admin/authority.md) | Product policy | What holds for every operator action? |
-| [Accounts and spending](admin/accounts-and-spending.md) | Experience specification | How does an operator read and limit an account's spending? |
-| [Investigation](admin/investigation.md) | Experience specification | How does an operator find out why a story turned out as it did? |
+| [Operator authority](policies/operator-authority.md) | Product policy | What holds for every operator action? |
 | [Prepared Play without ceremony](scenarios/prepared-play.md) | Acceptance scenario | Does a prepared experience open without ceremony? |
 | [A one-word story](scenarios/one-word-story.md) | Acceptance scenario | Does any Story Prompt, however short, begin a story? |
 | [A conscious galaxy](scenarios/conscious-galaxy.md) | Acceptance scenario | Does a story with no human or body work in full? |

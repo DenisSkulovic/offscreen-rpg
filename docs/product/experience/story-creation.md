@@ -1,6 +1,6 @@
 # Story creation
 
-**Type:** experience specification. **Owns:** the screens and states for beginning a story, from choosing a prepared experience or writing a Story Prompt to opening the first passage. **Does not own:** what a story's configuration is and what holds when it begins ([configuration](../story/configuration.md)), what a prepared experience lets a participant adjust later (`../storyteller/profiles-and-settings.md`), or what beginning a story may cost (`../policies/charges-and-spending.md`).
+**Type:** experience specification. **Owns:** the screens and states for beginning a story, from choosing a prepared experience or writing a Story Prompt to opening the first passage. **Does not own:** what a story's configuration is and what holds when it begins ([configuration](../story/configuration.md)), what a prepared experience lets a participant adjust later ([profiles and settings](../storyteller/profiles-and-settings.md)), or what beginning a story may cost ([charges and spending](../policies/charges-and-spending.md)).
 
 ## Purpose
 

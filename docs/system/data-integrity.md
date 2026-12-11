@@ -1,6 +1,6 @@
 # Data integrity
 
-System requirements. **Owns:** which record is authoritative for each kind of state, how changes commit together, and why repeating a request never repeats its effect. **Does not own:** interrupted work and unknown outcomes ([durability and recovery](durability-and-recovery.md)), money ([financial integrity](financial-integrity.md)), or who may read or change what ([identity and access](identity-and-access.md)).
+**Type:** system requirements. **Owns:** which record is authoritative for each kind of state, how changes commit together, and why repeating a request never repeats its effect. **Does not own:** interrupted work and unknown outcomes ([durability and recovery](durability-and-recovery.md)), money ([financial integrity](financial-integrity.md)), or who may read or change what ([identity and access](identity-and-access.md)).
 
 ## Purpose
 

@@ -11,6 +11,16 @@ Map of the infrastructure source: the two environments and the unit that owns ea
 
 The installers in [`platform/`](#infrastructure-toolkit) form an infrastructure toolkit that is used in subsets. Today they target a separate local Kind cluster, `kind-offscreen-release`, not the release cluster. Bringing them into one release composition is the [release environment](../work/backlog/release-environment/PROPOSAL.md) backlog item.
 
+## Target
+
+The release is being rebuilt as a cluster-agnostic definition ([INFRA-REQ-01](../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)). Its requirement sets are written; the source below moves into them unit by unit, and the custom installers, `environments/`, `platform/common/` and `verification/` are retired as each is replaced.
+
+| Path | Requirements |
+| --- | --- |
+| [`kubernetes/`](kubernetes/README.md) | The release definition for any conforming cluster ([KUB](kubernetes/REQUIREMENTS.md)), its application chart ([WL](kubernetes/charts/storyhand/REQUIREMENTS.md)) and platform services ([PG](kubernetes/platform/postgres/REQUIREMENTS.md), [GW](kubernetes/platform/gateway/REQUIREMENTS.md), [TMP](kubernetes/platform/temporal/REQUIREMENTS.md), [RDS](kubernetes/platform/redis/REQUIREMENTS.md), [MQ](kubernetes/platform/rabbitmq/REQUIREMENTS.md), [OS](kubernetes/platform/object-storage/REQUIREMENTS.md), [OBR](kubernetes/platform/observability/REQUIREMENTS.md)) |
+| [`kind/`](kind/README.md) | The local Kind cluster that runs it ([KND](kind/REQUIREMENTS.md)) |
+| [`images/`](images/README.md) | The release images ([IMG](images/REQUIREMENTS.md)) |
+
 ## Development
 
 | Path                                                                                                                     | Holds                                                                                                                                       |

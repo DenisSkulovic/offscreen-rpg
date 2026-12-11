@@ -1,6 +1,6 @@
 # Threat model
 
-**View:** threat model. **Concern:** what does Storyhand protect, from what, and how?[Threats without a mitigation are in risks and debt](risks-and-debt.md).
+**Type:** threat model view. **Concern:** what does Storyhand protect, from what, and how?[Threats without a mitigation are in risks and debt](risks-and-debt.md).
 
 ## Assets
 

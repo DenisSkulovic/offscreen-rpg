@@ -1,6 +1,6 @@
 # Profiles and settings
 
-**Type:** Storyteller specification. **Owns:** Storyteller profiles and their lifecycle, how a profile combines with a story's direction, how freely the Storyteller may invent, and what a participant may adjust during a story. **Does not own:** how a story's configuration is composed and what stays fixed ([configuration](../story/configuration.md)), what the Storyteller may decide (`role-and-authority.md`), the participant's personal preferences (`../experience/settings.md`), or spending limits (`../policies/charges-and-spending.md`).
+**Type:** Storyteller specification. **Owns:** Storyteller profiles and their lifecycle, how a profile combines with a story's direction, how freely the Storyteller may invent, and what a participant may adjust during a story. **Does not own:** how a story's configuration is composed and what stays fixed ([configuration](../story/configuration.md)), what the Storyteller may decide ([role and authority](role-and-authority.md)), the participant's personal preferences ([settings](../experience/settings.md)), or spending limits ([charges and spending](../policies/charges-and-spending.md)).
 
 ## Purpose
 
@@ -10,7 +10,7 @@ A profile is the Storyteller's creative identity: its voice, taste and habits as
 
 ### Profiles
 
-- A profile has a name, a description, creative instructions in words, selected writing skills (`library-and-workbench.md`) and an optional portrait `(not built)`. It exists independently of any story.
+- A profile has a name, a description, creative instructions in words, selected writing skills ([library and workbench](library-and-workbench.md)) and an optional portrait `(not built)`. It exists independently of any story.
 - **Built-in** profiles are published by the team and are read-only to everyone else. **Custom** profiles belong to the accounts that own them.
 
 | Journey             | Expected result                                                                                                                                                                                                                                                                                                              |
@@ -36,7 +36,7 @@ A profile is the Storyteller's creative identity: its voice, taste and habits as
 
 - The profile supplies the Storyteller's voice, taste, rhythm and default initiative. The story's direction ([configuration](../story/configuration.md)) says what this story should be. Where they differ, the direction wins: a story that asks for no grand narrative gets none, whatever the profile's habit.
 - What the story has established, and what an enabled rules family settles, outrank both.
-- Tone, themes, rhythm, initiative and how surprising developments are, are expressed in words, in the profile's instructions and the story's direction. They are not separate settings. The Storyteller keeps them distinct as qualities: how often something unusual happens is not how severe it is, and initiative is neither (`creative-behavior.md`).
+- Tone, themes, rhythm, initiative and how surprising developments are, are expressed in words, in the profile's instructions and the story's direction. They are not separate settings. The Storyteller keeps them distinct as qualities: how often something unusual happens is not how severe it is, and initiative is neither ([creative behavior](creative-behavior.md)).
 
 ### Invention
 
@@ -47,7 +47,7 @@ A profile is the Storyteller's creative identity: its voice, taste and habits as
   - **Broad invention:** substantial new material compatible with what the story has established.
 - A prepared experience declares the most it permits in each domain. A story may be stricter, never broader. A story begun from a Story Prompt takes its invention permission from its direction; where the direction says nothing, the Storyteller may invent broadly.
 - Something that falls into several domains must satisfy the permission of each.
-- No permission lets the Storyteller contradict what is established or present what it remembers of an existing work as the story's own material (`role-and-authority.md`).
+- No permission lets the Storyteller contradict what is established or present what it remembers of an existing work as the story's own material ([role and authority](role-and-authority.md)).
 
 ### Adjusting a story
 
@@ -68,4 +68,4 @@ A profile is the Storyteller's creative identity: its voice, taste and habits as
 - A panel of sliders, or a single "creativity" or "eagerness" control.
 - Tags with their own meanings, or settings for activity emphasis, pace or unattended risk: settings of that kind belonged to real-time life, a backlog idea (`work/backlog/real-time-life/`).
 - Ratings, a marketplace, notifications about profiles, real-time co-editing or remotely linked images.
-- Limits on models and spending: `../policies/charges-and-spending.md`.
+- Limits on models and spending: [charges and spending](../policies/charges-and-spending.md).

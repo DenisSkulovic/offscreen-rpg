@@ -132,6 +132,51 @@ test('TV-21 a frame that needs a window above 128 MiB fails as corrupt', async (
   );
 });
 
+test('TV-23 decoded bytes that are not well-formed UTF-8 fail as corrupt even with a matching digest', async () => {
+  for (const bytes of [
+    Buffer.from([0x61, 0xff]),
+    Buffer.from([0xed, 0xa0, 0x80]),
+  ]) {
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    await assert.rejects(
+      decodeChain([{ encoding: 'raw', payload: bytes }], digest),
+      corrupt,
+    );
+  }
+});
+
+test('TV-19 TV-24 frames stored by an earlier build still decode', async () => {
+  // Written once and never regenerated: a failure means stored content became unreadable.
+  const t0 = 'The lighthouse keeper wrote the same line every night. '.repeat(
+    4,
+  );
+  const t1 = t0.replace('every night', 'every stormy night');
+  const frame = (encoding, base64) => ({
+    encoding,
+    payload: Buffer.from(base64, 'base64'),
+  });
+  const root = frame(
+    'zstd',
+    'KLUv/QBYBQIAdANUaGUgbGlnaHRob3VzZSBrZWVwZXIgd3JvdGUgdGhlIHNhbWUgbGluZSBldmVyeSBuaWdodC4gAQAn0pSCAg==',
+  );
+  const delta = frame('zstd-delta', 'KLUv/QA4jQAAKHN0b3JtAwADCTQ8pJqOVBA=');
+  assert.equal(
+    await decodeChain(
+      [root],
+      '013bd1133cd9b879f86933e9656b5bbfe663e78689fa630a221a18062c234787',
+    ),
+    t0,
+  );
+  assert.equal(
+    await decodeChain(
+      [root, delta],
+      '095761d8bcad5e960da05873842aa383d0b3b0d72edeed0629602bf9b8f55b68',
+    ),
+    t1,
+  );
+  assert.equal(await decodeChain([frame('raw', 'b2s=')], digestOf('ok')), 'ok');
+});
+
 test('TV-11 deltaAllowed boundary table', () => {
   const b = (o) => ({ depth: 0, chainBytes: 0, liveDependents: 0, ...o });
   assert.equal(deltaAllowed(b({ depth: 31 }), 100), true);

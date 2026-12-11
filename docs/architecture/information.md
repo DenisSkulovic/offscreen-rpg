@@ -1,8 +1,8 @@
 # Information
 
-**View:** information. **Concern:** where does each kind of data live, and which unit is its authority? Schemas are in each package's source; what each package must guarantee about its data is in its requirement set.
+**Type:** information view. **Concern:** where does each kind of data live, and which unit is its authority? Schemas are in each package's source; what each package must guarantee about its data is in its requirement set.
 
-PostgreSQL is the one authoritative store, and each kind of data has one owning package (the state-ownership principle is in solution strategy, `solution-strategy.md`). Every other store holds either a derived copy or transient data, and losing it loses no truth.
+PostgreSQL is the one authoritative store, and each kind of data has one owning package (the state-ownership principle is in the [solution strategy](solution-strategy.md)). Every other store holds either a derived copy or transient data, and losing it loses no truth.
 
 ## Authoritative data
 

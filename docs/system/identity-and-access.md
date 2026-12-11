@@ -4,7 +4,7 @@
 
 ## Purpose
 
-A participant's story is theirs alone, and an operator acts only within a grant ([privacy and data](../product/policies/privacy-and-data.md#who-sees-a-story), [operator authority](../product/admin/authority.md)). Every application and package that reads or changes private state relies on these guarantees. They are realized as described in [identity and authorization](../architecture/concepts/identity-and-authorization.md) and the [threat model](../architecture/threat-model.md).
+A participant's story is theirs alone, and an operator acts only within a grant ([privacy and data](../product/policies/privacy-and-data.md#who-sees-a-story), [operator authority](../product/policies/operator-authority.md)). Every application and package that reads or changes private state relies on these guarantees. They are realized as described in [identity and authorization](../architecture/concepts/identity-and-authorization.md) and the [threat model](../architecture/threat-model.md).
 
 ## Required behavior
 
@@ -44,7 +44,7 @@ A participant's story is theirs alone, and an operator acts only within a grant 
 
 ### Operator and developer access
 
-- An operator acts only under exact grants held in trusted configuration, each naming actor, action, subject, environment, purpose and expiry. Holding several grants never yields a power none of them grants. Story ownership, sign-up order, email, provider identity and anything the browser sends confer nothing ([authority comes from grants](../product/admin/authority.md#authority-comes-from-grants)).
+- An operator acts only under exact grants held in trusted configuration, each naming actor, action, subject, environment, purpose and expiry. Holding several grants never yields a power none of them grants. Story ownership, sign-up order, email, provider identity and anything the browser sends confer nothing ([authority comes from grants](../product/policies/operator-authority.md#authority-comes-from-grants)).
 - Before each disclosure or change, the operator's session and every grant used are rechecked. An expired grant refuses at once.
 - Every disclosure is audited before it happens, as [observability and operability](observability-and-operability.md) requires; an operator's change attempt is audited the same way.
 - A subject the operator is not granted looks the same as one that does not exist.
@@ -56,7 +56,7 @@ A participant's story is theirs alone, and an operator acts only within a grant 
 - **Nothing but the owner's decision grants access.** A browser value, a prompt, model output, an opaque handle or content hash, a workflow or task identifier, a mount, reference or historical identifier, a cache hit, available money and eligibility never confer access.
 - **Stories stay apart.** The input the Storyteller works from for a story contains only that story's own material and the sources it legitimately adopted, never another story's.
 - **The Storyteller grants nothing.** Nothing the model writes, proposes or calls grants access to anyone ([role and authority](../product/storyteller/role-and-authority.md#what-the-storyteller-never-decides)).
-- **No standing superuser.** No grant, role or combination of them opens everything ([operator authority](../product/admin/authority.md#invariants)).
+- **No standing superuser.** No grant, role or combination of them opens everything ([operator authority](../product/policies/operator-authority.md#invariants)).
 
 ## Not required
 

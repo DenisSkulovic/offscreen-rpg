@@ -32,7 +32,7 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 - **WEB-14** Every private page binds its screen to the session identity from its own session read, so that a screen reached by client-side navigation under a changed session stops showing private content ([the browser never acts under a different session](../../docs/system/identity-and-access.md#authentication)).
 - **WEB-15** The sign-in page shows its sign-in failure notice only when the `error` query value is exactly `signin`, the value authn-web's sign-in sends the browser back with after a failed sign-in.
 
-**Operator area.** Constrained by [operator and developer access](../../docs/system/identity-and-access.md#operator-and-developer-access) and [authority comes from grants](../../docs/product/admin/authority.md#authority-comes-from-grants).
+**Operator area.** Constrained by [operator and developer access](../../docs/system/identity-and-access.md#operator-and-developer-access) and [authority comes from grants](../../docs/product/policies/operator-authority.md#authority-comes-from-grants).
 
 - **WEB-16** An operator page renders operator content only after the API has admitted the session to the operator area, and each operator page checks admission itself.
 - **WEB-17** When the API refuses admission (`403` or `404`), the operator page answers not found, so the area's existence is not disclosed.
@@ -74,7 +74,7 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 - **WEB-35** `GET /healthz/ready` answers `200` while the server accepts requests. It calls no other service, consults no setting and is never cached. Once shutdown begins the server accepts no connection, so the probe fails.
 - **WEB-36** The release gateway does not route the health probes from outside the cluster. (inspection) (not built)
 
-**Shutdown.** Constrained by [old and new versions coexist](../../docs/system/compatibility-and-delivery.md#rollout) and Kubernetes pod termination (`SIGTERM`, endpoint removal, `terminationGracePeriodSeconds`, `SIGKILL`). Taking a pod out of routing before it receives `SIGTERM` is the [release chart's](../../infra/workloads/README.md#required-behavior).
+**Shutdown.** Constrained by [old and new versions coexist](../../docs/system/compatibility-and-delivery.md#rollout) and Kubernetes pod termination (`SIGTERM`, endpoint removal, `terminationGracePeriodSeconds`, `SIGKILL`). Taking a pod out of routing before it receives `SIGTERM` is the [release chart's (WL-16)](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior).
 
 - **WEB-37** When the server receives `SIGTERM` or `SIGINT`, it stops accepting connections, completes the requests already admitted and exits.
 - **WEB-38** If an unhandled rejection or an uncaught exception reaches the production server process, it writes one log record with the error's class and without its message or stack, and exits with a nonzero status; the orchestrator restarts it.

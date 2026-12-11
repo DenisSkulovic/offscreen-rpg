@@ -1,6 +1,6 @@
 # First contact
 
-**Type:** experience specification. **Owns:** what a visitor sees and does before they have a story: the landing page, the public demonstration and signing in. **Does not own:** beginning a story (`story-creation.md`), the list of a participant's stories (`stories-home.md`), how long the first result may take (`../policies/responsiveness.md`), or what is kept about a visitor (`../policies/privacy-and-data.md`).
+**Type:** experience specification. **Owns:** what a visitor sees and does before they have a story: the landing page, the public demonstration and signing in. **Does not own:** beginning a story ([story creation](story-creation.md)), the list of a participant's stories ([stories home](stories-home.md)), how long the first result may take ([responsiveness](../policies/responsiveness.md)), or what is kept about a visitor ([privacy and data](../policies/privacy-and-data.md)).
 
 ## Purpose
 
@@ -11,8 +11,8 @@ A visitor, often someone arriving from the makers' portfolio, should understand 
 ### Landing
 
 - The landing page shows the promise through a representative living scene: a passage and its options, not a catalogue of features or a character-sheet form.
-- It offers two clear entrances side by side: **play a prepared experience** and **write your own story** (`story-creation.md`), and a way to try the demonstration.
-- A participant who is already signed in can go straight to their stories (`stories-home.md`).
+- It offers two clear entrances side by side: **play a prepared experience** and **write your own story** ([story creation](story-creation.md)), and a way to try the demonstration.
+- A participant who is already signed in can go straight to their stories ([stories home](stories-home.md)).
 
 ### The demonstration
 

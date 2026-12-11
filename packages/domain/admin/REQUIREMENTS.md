@@ -2,7 +2,7 @@
 
 The requirement set of `@offscreen/admin`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). It states what must hold, not how the current code does it. The source map, verification and known gaps live in the [package README](README.md).
 
-Scope: local development. Product intent is in [operator accounts and spending](../../../docs/product/admin/accounts-and-spending.md); browser obligations are in [Admin Web](../../web/admin/REQUIREMENTS.md).
+Scope: local development. Product intent is in [operator accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md); browser obligations are in [Admin Web](../../web/admin/REQUIREMENTS.md).
 
 ## Purpose
 
@@ -66,7 +66,7 @@ Financial bounds of the limits themselves (amount domain, version overflow) are 
 ## Not required
 
 - Creating or enabling accounts, and setting platform or day limits: the local provisioning scripts in `infra/development/` do that.
-- Production staff access, staff identity, step-up authentication, live grant revocation, grant issuance UI, audit retention, audit viewing or export. These remain future intent ([staff step-up](../../../docs/system/identity-and-access.md#not-required), [operator authority](../../../docs/product/admin/authority.md)); the local grants are not a production model.
+- Production staff access, staff identity, step-up authentication, live grant revocation, grant issuance UI, audit retention, audit viewing or export. These remain future intent ([staff step-up](../../../docs/system/identity-and-access.md#not-required), [operator authority](../../../docs/product/policies/operator-authority.md)); the local grants are not a production model.
 - Grant changes without restart: grants are fixed when the process starts.
 - Arbitrary SQL, general IAM, impersonation, refunds, payments, limit changes beyond an account's lifetime limit, story or membership reads or changes, raw prompts, provider activation, payer enablement, flag resolution and automatic story writing. Story membership reads and attempt and publication investigation remain planned intent in the [Administration design](../../../work/backlog/administration/PROPOSAL.md) and are not built.
 - Limits, accounting and every financial rule and liability: [Usage](../../commerce/usage/REQUIREMENTS.md#invariants).

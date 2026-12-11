@@ -1,6 +1,6 @@
 # Building blocks
 
-**View:** building blocks (C4 levels 2 and 3). **Concern:** what are the parts of Storyhand, and what does each own? Inside a unit, its README source map and the code take over.
+**Type:** building blocks view (C4 levels 2 and 3). **Concern:** what are the parts of Storyhand, and what does each own? Inside a unit, its README source map and the code take over.
 
 ## Applications and services
 

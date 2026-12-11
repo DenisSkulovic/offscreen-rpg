@@ -1,6 +1,6 @@
 # A conscious galaxy
 
-**Type:** acceptance scenario. **Checks:** that a story without a human, a body or a conventional character works in full.
+**Type:** acceptance scenario. **Owns:** the journey that checks that a story without a human, a body or a conventional character works in full. **Does not own:** the requirements it checks; each expected outcome links its owner.
 
 ## Setup
 

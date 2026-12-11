@@ -1,6 +1,6 @@
 # Accessibility
 
-**Type:** product policy. **Owns:** the accessibility the whole participant product owes. **Does not own:** the accessibility needs of a single surface (stated in that surface's experience specification), or personal settings (`../experience/settings.md`).
+**Type:** product policy. **Owns:** the accessibility the whole participant product owes. **Does not own:** the accessibility needs of a single surface (stated in that surface's experience specification), or personal [settings](../experience/settings.md).
 
 ## Purpose
 

@@ -384,7 +384,7 @@ const AMBIENT = [
   'WSLENV',
 ];
 
-test('db and stop use explicit selection, preserve data and verify the selected resource first', async () => {
+test('DEV-8 DEV-14 db and stop use explicit selection, preserve data and verify the selected resource first', async () => {
   const stopped = await run(['stop']);
   assert.equal(stopped.status, 0, stopped.stderr);
   assert.match(
@@ -546,7 +546,7 @@ test('migrate and every API start need the one running healthy owned database on
   }
 });
 
-test('migrate hands the migrator only the migrator role plus the minimal host variables', async () => {
+test('DEV-10 DEV-12 migrate hands the migrator only the migrator role plus the minimal host variables', async () => {
   const { status, log, stderr } = await run(['migrate']);
   assert.equal(status, 0, log + stderr);
   assert.match(log, /pnpm --filter @offscreen\/db build \[/);
@@ -569,7 +569,7 @@ test('migrate hands the migrator only the migrator role plus the minimal host va
     assert.ok(!keys.has(name), name);
 });
 
-test('api-start admits the API role and identity in a clean child and runs node directly', async () => {
+test('DEV-12 api-start admits the API role and identity in a clean child and runs node directly', async () => {
   const { status, log, stderr } = await run(['api-start']);
   assert.equal(status, 0, log + stderr);
   assert.match(log, /API-MAIN cwd=api args=2 /);
@@ -773,7 +773,7 @@ test('play worker refuses before starting anything when the database is not heal
   assert.doesNotMatch(log, / exec /);
 });
 
-test('web admits only its role after authenticated API readiness and starts Next directly', async () => {
+test('DEV-12 DEV-13 web admits only its role after authenticated API readiness and starts Next directly', async () => {
   apiStatus = 200;
   const { status, log, stderr } = await run(['web']);
   assert.equal(status, 0, log + stderr);
@@ -839,7 +839,7 @@ test('web refuses app-local dotenv files by path existence, including symlinks',
   }
 });
 
-test('dev checks the database, then hands the watch loop to turbo without credentials', async () => {
+test('DEV-12 dev checks the database, then hands the watch loop to turbo without credentials', async () => {
   const { status, log, stderr } = await run(['dev']);
   assert.equal(status, 0, log + stderr);
   assert.match(
@@ -978,7 +978,7 @@ test('an unconfigured redis refuses every action with the setup instruction and 
   }
 });
 
-test('service redis setup forwards one port, creates only local files and never overwrites', async () => {
+test('DEV-7 service redis setup forwards one port, creates only local files and never overwrites', async () => {
   redisPort = await freePort();
   const created = await run(['service', 'redis', 'setup', redisPort]);
   assert.equal(created.status, 0, created.stderr);

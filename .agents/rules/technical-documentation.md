@@ -1,6 +1,6 @@
 # Technical documentation
 
-**Owns:** which document types make up the technical documentation, the boundary of each type, the content that belongs elsewhere, and the compliance audit. [Documentation](documentation.md) owns the requirement-set shape, current-state editing, page structure and source maps; it applies here unchanged. [Product documentation](product-documentation.md) owns `docs/product/`. [Repository structure](../../REPOSITORY-STRUCTURE.md) owns placement in general, and [architecture boundaries](architecture-boundaries.md) owns the binding laws for code.
+**Owns:** which document types make up the technical documentation, the boundary of each type, the content that belongs elsewhere, and the compliance audit of the technical documentation outside `docs/`. What `docs/system/`, `docs/architecture/` and `docs/decisions/` must be is stated by the [documentation requirements](../../docs/REQUIREMENTS.md#required-behavior). [Documentation](documentation.md) owns the requirement-set shape, current-state editing, page structure and source maps; it applies here unchanged. [Product documentation](product-documentation.md) owns `docs/product/`. [Repository structure](../../REPOSITORY-STRUCTURE.md) owns placement in general, and [architecture boundaries](architecture-boundaries.md) owns the binding laws for code.
 
 Read this before writing, restructuring or reviewing any system requirement, component requirement set, interface specification, architecture description or decision record, and before auditing technical documentation for compliance. An audit applies the rules below; it does not substitute the auditor's own idea of a good document set.
 
@@ -37,22 +37,7 @@ Runbooks and contributor guides are governed by [operations documentation](opera
 
 ### System requirement concerns
 
-`docs/system/` has one document per concern, and only these:
-
-| Concern                            | Covers                                                                                       |
-| ---------------------------------- | -------------------------------------------------------------------------------------------- |
-| `identity-and-access.md`           | Authentication, authorization, sessions, tenant and user isolation, staff access             |
-| `security-boundaries.md`           | Trust boundaries, untrusted input, secrets, dependency and supply-chain integrity            |
-| `privacy-and-data-lifecycle.md`    | Personal data, retention, export, erasure, redaction in telemetry                            |
-| `data-integrity.md`                | State authority, transactions, concurrency, idempotency, ordering, consistency across stores |
-| `durability-and-recovery.md`       | Loss tolerance, retries, ambiguous outcomes, backup and restore, recovery objectives         |
-| `financial-integrity.md`           | Provider spending, charges, entitlements, limits, accounting of uncertain costs              |
-| `performance-and-capacity.md`      | Latency and throughput bounds, resource limits, workload assumptions                         |
-| `observability-and-operability.md` | Correlation, health, diagnosability, operator control, alerting obligations                  |
-| `compatibility-and-delivery.md`    | Contract versioning, migrations, rollout and rollback safety, environment parity             |
-| `engineering-environment.md`       | Reproducible builds, local environments, verification and quality-gate obligations           |
-
-A guarantee that only one unit needs lives in that unit's requirements, not here. A cross-cutting guarantee lives in exactly one concern; another concern that relies on it links it. Adding, merging or renaming a concern is a change to this rule.
+`docs/system/` has one page per guarantee concern, and the ten concerns are [DOC-21](../../docs/REQUIREMENTS.md#required-behavior). A guarantee that only one unit needs lives in that unit's requirements, and a cross-cutting guarantee lives in exactly one concern ([DOC-24](../../docs/REQUIREMENTS.md#required-behavior)). Adding, merging or renaming a concern is a change to the documentation requirements.
 
 ## Content that belongs elsewhere
 
@@ -71,22 +56,18 @@ A guarantee that only one unit needs lives in that unit's requirements, not here
 
 ## Compliance audit
 
-An audit of technical documentation, or of one technical document, checks every item below and reports each failure as a finding: file, heading, the item number, the offending text and its target home from this rule. Material content may never be deleted to pass the audit; it moves to its home.
+An audit of `docs/system/` checks statements DOC-21 to DOC-24, of `docs/architecture/` DOC-25 to DOC-35 (practice: [architecture documentation](architecture-documentation.md)), of `docs/decisions/` DOC-36 to DOC-46 (practice: [decision records](decision-records.md)), and of all three the every-page statements DOC-7 to DOC-10 and the invariants DOC-63 to DOC-67, in the [documentation requirements](../../docs/REQUIREMENTS.md). `pnpm docs:check` proves the tested statements; the auditor checks those marked `(inspection)`. An audit of the technical documentation outside `docs/` checks every item below. Report each failure as a finding: file, heading, statement ID or item number, the offending text and its target home from this rule. Material content may never be deleted to pass the audit; it moves to its home.
 
-1. **Typed.** Every technical document is exactly one type, named in its opening line, in that type's location. The routers `docs/system/README.md` and `docs/decisions/README.md` are the exception and only route.
-2. **Concerns only.** `docs/system/` holds only the listed concern documents and its router. A document organized by technology, service or package is a finding.
-3. **Technology-neutral.** No system requirement fails the [technology test](#three-layers-one-fact-each).
-4. **Type fit.** Every paragraph, table row and list item is content its type contains. Content its type must not contain, or content listed under [belongs elsewhere](#content-that-belongs-elsewhere), is a finding.
-5. **Shape.** Types 1 and 2 use the requirement-set headings in order.
-6. **One owner.** No guarantee is stated in two places. A component requirement that restates a system requirement instead of linking it is a finding, and so is a concern that restates another concern.
-7. **Direction.** System requirements are constrained by product requirements and never by a component; component requirements are constrained by system requirements. Architecture and decision records cite requirements and add none; the architecture binds design, not behavior.
-8. **Coverage.** Every package with consumers, every app and every infrastructure unit has a requirement set, or a recorded Needs clarification note naming the missing owner decision.
-9. **Interfaces.** Every public HTTP, event or message contract and every persisted format has one owning unit. Where a machine-readable specification exists, prose does not restate it.
-10. **Decision records.** `docs/decisions/` passes the [decision records audit](decision-records.md#compliance-audit).
-11. **Architecture.** `docs/architecture/` passes the [architecture documentation audit](architecture-documentation.md#compliance-audit).
-12. **No hand copies.** No configuration value, resource name, schema or route list is restated where the [generation rule](#three-layers-one-fact-each) applies.
+1. **Typed.** Every component requirement set, interface specification and component README is exactly one type, in that type's location; a requirement set names its type in its opening line.
+2. **Type fit.** Every paragraph, table row and list item is content its type contains. Content its type must not contain, or content listed under [belongs elsewhere](#content-that-belongs-elsewhere), is a finding.
+3. **Shape.** Component requirement sets use the requirement-set headings in order.
+4. **One owner.** A component requirement that restates a system requirement instead of linking it is a finding.
+5. **Direction.** Component requirements are constrained by system requirements, never the reverse.
+6. **Coverage.** Every package with consumers, every app and every infrastructure unit has a requirement set, or a recorded Needs clarification note naming the missing owner decision.
+7. **Interfaces.** Every public HTTP, event or message contract and every persisted format has one owning unit. Where a machine-readable specification exists, prose does not restate it.
+8. **No hand copies.** No configuration value, resource name, schema or route list is restated where the [generation rule](#three-layers-one-fact-each) applies.
 
-**Search leads** for items 2, 3, 4 and 12. Each hit is dispositioned (finding, or a reason it is legitimate). A hit is not itself a verdict, and absence of hits does not prove compliance:
+**Search leads** for DOC-10, DOC-21, DOC-23, DOC-65 and DOC-67. Each hit is dispositioned (finding, or a reason it is legitimate). A hit is not itself a verdict, and absence of hits does not prove compliance:
 
 ```bash
 rg -n -i '\b(ratified|accepted|defended|pass [0-9]+|owner closure|pending reconciliation|historical|supersed|overrides?|amendment)\b' docs/system docs/architecture
@@ -95,4 +76,4 @@ rg -n '(work/|evidence/|research/|/blob/[0-9a-f]{40}/)' docs/system docs/archite
 rg -n -i '\b(Temporal|Postgres(QL)?|Redis|RabbitMQ|Helm|Kubernetes|namespace|NestJS|Next\.js|Drizzle|S3)\b' docs/system
 ```
 
-**Result.** A document is compliant when it has no open finding. The technical documentation is compliant when every document is, `docs/system/` holds exactly the listed concerns, and every unit in item 8 is covered.
+**Result.** The technical documentation is compliant when it has no open finding and every unit in item 6 is covered.

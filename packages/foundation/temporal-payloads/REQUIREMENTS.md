@@ -64,5 +64,5 @@ Constrained by [durable execution compatibility](../../../docs/system/compatibil
 - Protecting what Temporal never passes through codecs: workflow and activity ids, types, task queue names and search attributes. Consumers keep content out of them.
 - Refusing unencrypted payloads: who may write to Temporal is the boundary of its access credentials ([security boundaries](../../../docs/system/security-boundaries.md#secrets-and-credentials)).
 - Generating, storing and rotating keys: the composition roots and the environment that supplies `PAYLOAD_CODEC_KEYS`.
-- Expiring stored objects: a lifecycle rule on the `temporal/` prefix, owned by the [object storage platform](../../../infra/platform/object-storage/README.md#requirements), longer than the namespace's history retention plus the longest open execution ([erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure)).
+- Expiring stored objects: a lifecycle rule on the `temporal/` prefix, owned by the [object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md), longer than the namespace's history retention plus the longest open execution ([erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure)).
 - Compression, per-story keys and payload conversion other than the SDK's default.

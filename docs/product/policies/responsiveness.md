@@ -1,6 +1,6 @@
 # Responsiveness
 
-**Type:** product policy. **Owns:** what participants and visitors are promised about waiting. **Does not own:** what is shown while the Storyteller works (`../experience/reading-and-choosing.md#while-the-storyteller-works`), or system performance targets (the system requirements).
+**Type:** product policy. **Owns:** what participants and visitors are promised about waiting. **Does not own:** what is shown while the Storyteller works ([reading and choosing](../experience/reading-and-choosing.md#while-the-storyteller-works)), or system performance targets (the system requirements).
 
 ## Purpose
 

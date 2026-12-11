@@ -1,0 +1,270 @@
+// Specification tests of the application workloads: charts/storyhand/REQUIREMENTS.md (WL).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  NOT_BUILT,
+  byName,
+  envNames,
+  ingressSources,
+  ofRelease,
+  render,
+} from '../../../tests/render.mjs';
+
+// Every environment renders the same charts (KUB-2); the Kind environment is the one always present.
+const environment = 'kind';
+const apps = () => ofRelease(render(environment), 'storyhand');
+const migration = () => ofRelease(render(environment), 'storyhand-migration');
+const pod = (docs, name) => byName(docs, 'Deployment', name).spec.template.spec;
+
+test(
+  'WL-1 Web and API run as Deployments with replica counts from values',
+  NOT_BUILT('WL-1'),
+  () => {
+    const docs = ofRelease(
+      render(environment, { 'replicas.web': 3, 'replicas.api': 2 }),
+      'storyhand',
+    );
+    assert.equal(byName(docs, 'Deployment', 'web').spec.replicas, 3);
+    assert.equal(byName(docs, 'Deployment', 'api').spec.replicas, 2);
+  },
+);
+
+test('WL-2 the Worker runs as a Deployment', NOT_BUILT('WL-2'), () => {
+  const docs = ofRelease(
+    render(environment, { 'replicas.worker': 2 }),
+    'storyhand',
+  );
+  assert.equal(byName(docs, 'Deployment', 'worker').spec.replicas, 2);
+});
+
+test(
+  'WL-3 rollouts never remove a ready replica first',
+  NOT_BUILT('WL-3'),
+  () => {
+    for (const d of apps().filter((x) => x.kind === 'Deployment')) {
+      assert.equal(d.spec.strategy.type, 'RollingUpdate');
+      assert.equal(
+        d.spec.strategy.rollingUpdate.maxUnavailable,
+        0,
+        d.metadata.name,
+      );
+    }
+  },
+);
+
+test(
+  'WL-4 liveness and readiness are separate probes',
+  NOT_BUILT('WL-4'),
+  () => {
+    for (const d of apps().filter((x) => x.kind === 'Deployment')) {
+      const [c] = d.spec.template.spec.containers;
+      assert.ok(c.livenessProbe && c.readinessProbe, d.metadata.name);
+      assert.notDeepEqual(c.livenessProbe, c.readinessProbe, d.metadata.name);
+    }
+  },
+);
+
+test(
+  'WL-5 no application Pod mounts a service account token',
+  NOT_BUILT('WL-5'),
+  () => {
+    for (const d of [...apps(), ...migration()].filter(
+      (x) => x.spec?.template,
+    )) {
+      assert.equal(
+        d.spec.template.spec.automountServiceAccountToken,
+        false,
+        d.metadata.name,
+      );
+    }
+  },
+);
+
+test(
+  'WL-6 one route sends /api to the API and everything else to Web',
+  NOT_BUILT('WL-6'),
+  () => {
+    const docs = render(environment, {
+      'gateway.name': 'spec-gateway',
+      hostname: 'spec.example',
+    });
+    const routes = ofRelease(docs, 'storyhand').filter(
+      (d) => d.kind === 'HTTPRoute',
+    );
+    assert.equal(routes.length, 1);
+    const [route] = routes;
+    assert.equal(route.spec.parentRefs[0].name, 'spec-gateway');
+    assert.deepEqual(route.spec.hostnames, ['spec.example']);
+    const target = (path) =>
+      route.spec.rules.find((r) =>
+        r.matches?.some((m) => m.path.value === path),
+      )?.backendRefs[0].name;
+    assert.equal(target('/api'), 'api');
+    assert.equal(target('/'), 'web');
+    assert.ok(
+      route.spec.rules.every(
+        (r) => !r.filters?.some((f) => f.type === 'URLRewrite'),
+      ),
+    );
+  },
+);
+
+test(
+  'WL-7 the migration Job is its own release, from the API image',
+  NOT_BUILT('WL-7'),
+  () => {
+    const jobs = migration().filter((d) => d.kind === 'Job');
+    assert.equal(jobs.length, 1);
+    assert.ok(apps().every((d) => d.kind !== 'Job'));
+    const api = pod(apps(), 'api').containers[0].image;
+    assert.equal(jobs[0].spec.template.spec.containers[0].image, api);
+  },
+);
+
+test(
+  'WL-8 the migration Job is never retried automatically',
+  NOT_BUILT('WL-8'),
+  () => {
+    const [job] = migration().filter((d) => d.kind === 'Job');
+    assert.equal(job.spec.backoffLimit, 0);
+    assert.equal(job.spec.template.spec.restartPolicy, 'Never');
+  },
+);
+
+test(
+  'WL-9 WL-10 WL-11 credentials reach only the workloads that need them',
+  NOT_BUILT('WL-10'),
+  () => {
+    const secretsOf = (spec) =>
+      spec.containers.flatMap((c) =>
+        (c.env ?? [])
+          .map((e) => e.valueFrom?.secretKeyRef?.name)
+          .filter(Boolean),
+      );
+    const runtime = 'postgres-app-runtime';
+    const migrate = 'postgres-app-migration';
+    const docs = apps();
+    for (const name of ['api', 'worker']) {
+      const secrets = secretsOf(pod(docs, name));
+      assert.ok(secrets.includes(runtime), name);
+      assert.ok(!secrets.includes(migrate), name);
+    }
+    assert.deepEqual(
+      secretsOf(pod(docs, 'web')).filter((s) =>
+        /postgres|redis|temporal|object|rabbit/.test(s),
+      ),
+      [],
+    );
+    const [job] = migration().filter((d) => d.kind === 'Job');
+    assert.ok(secretsOf(job.spec.template.spec).includes(migrate));
+  },
+);
+
+test(
+  'WL-12 telemetry export follows the environment endpoint',
+  NOT_BUILT('WL-12'),
+  () => {
+    const off = ofRelease(
+      render(environment, { 'telemetry.endpoint': '' }),
+      'storyhand',
+    );
+    const on = ofRelease(
+      render(environment, { 'telemetry.endpoint': 'http://collector:4318' }),
+      'storyhand',
+    );
+    for (const name of ['web', 'api', 'worker']) {
+      assert.ok(
+        !envNames(pod(off, name).containers[0]).includes(
+          'OTEL_EXPORTER_OTLP_ENDPOINT',
+        ),
+        name,
+      );
+      assert.ok(
+        envNames(pod(on, name).containers[0]).includes(
+          'OTEL_EXPORTER_OTLP_ENDPOINT',
+        ),
+        name,
+      );
+    }
+  },
+);
+
+test(
+  'WL-13 Web and the API admit only the Gateway; the Worker admits nothing',
+  NOT_BUILT('WL-13'),
+  () => {
+    const docs = render(environment);
+    const policies = ofRelease(docs, 'storyhand').filter(
+      (d) => d.kind === 'NetworkPolicy',
+    );
+    const forApp = (name) =>
+      policies.filter(
+        (p) =>
+          p.spec.podSelector.matchLabels?.['app.kubernetes.io/name'] === name,
+      );
+    for (const name of ['web', 'api']) {
+      const from = forApp(name)
+        .flatMap((p) => p.spec.ingress ?? [])
+        .flatMap((r) => r.from ?? []);
+      assert.ok(from.length > 0, name);
+      assert.ok(
+        from.every((f) => f.namespaceSelector && f.podSelector),
+        name,
+      );
+    }
+    assert.deepEqual(
+      forApp('worker').flatMap((p) => p.spec.ingress ?? []),
+      [],
+    );
+    assert.ok(ingressSources(docs, 'storyhand'));
+  },
+);
+
+test(
+  'WL-14 the route sends no /healthz path to an application',
+  NOT_BUILT('WL-14'),
+  () => {
+    const [route] = apps().filter((d) => d.kind === 'HTTPRoute');
+    const prefixes = route.spec.rules.flatMap((rule) =>
+      (rule.matches ?? []).map((m) => ({ value: m.path.value, rule })),
+    );
+    const covers = (prefix, path) =>
+      prefix === '/' ||
+      path === prefix ||
+      path.startsWith(prefix.endsWith('/') ? prefix : `${prefix}/`);
+    const winner = prefixes
+      .filter((p) => covers(p.value, '/healthz'))
+      .sort((a, b) => b.value.length - a.value.length)[0];
+    assert.ok(!winner || !(winner.rule.backendRefs ?? []).length);
+  },
+);
+
+test(
+  'WL-15 the route removes inbound trace context headers',
+  NOT_BUILT('WL-15'),
+  () => {
+    const [route] = apps().filter((d) => d.kind === 'HTTPRoute');
+    for (const rule of route.spec.rules.filter((r) => r.backendRefs?.length)) {
+      const removed = (rule.filters ?? [])
+        .filter((f) => f.type === 'RequestHeaderModifier')
+        .flatMap((f) => f.requestHeaderModifier.remove ?? [])
+        .map((h) => h.toLowerCase());
+      for (const header of ['traceparent', 'tracestate', 'baggage'])
+        assert.ok(removed.includes(header), header);
+    }
+  },
+);
+
+test(
+  'WL-16 each application leaves routing before SIGTERM, inside its grace period',
+  NOT_BUILT('WL-16'),
+  () => {
+    for (const name of ['web', 'api']) {
+      const spec = pod(apps(), name);
+      assert.equal(spec.terminationGracePeriodSeconds, 30, name);
+      const preStop = spec.containers[0].lifecycle?.preStop;
+      assert.equal(preStop?.sleep?.seconds, 5, name);
+    }
+  },
+);

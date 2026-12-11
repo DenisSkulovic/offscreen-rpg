@@ -10,7 +10,7 @@ Storyhand needs one place that answers *"is this account entitled to use this, r
 - The permission facts that do exist live in the money ledger, Usage:
   - `usage_account.enabled` is an on/off switch for the whole account; a disabled account refuses with `payer_disabled` ([USG-1, USG-13, USG-20](../../../packages/commerce/usage/REQUIREMENTS.md)).
   - Whether an account may write with real models is expressed as *whether it has a `live` lifetime limit*: without one, opening refuses with `limit_missing` (USG-10). Permission is encoded as money configuration, which the system rules forbid: an allowance never establishes capability permission ([identity and access](../../../docs/system/identity-and-access.md#authorization), [financial integrity](../../../docs/system/financial-integrity.md)).
-- There is no operator restriction (the [admin stakeholders](../../../docs/product/admin/stakeholders.md) need to "tell apart an account restriction" from an exhausted allowance), and no non-money usage limit.
+- There is no operator restriction (the [admin stakeholders](../../../docs/product/foundations/stakeholders.md#operator) need to "tell apart an account restriction" from an exhausted allowance), and no non-money usage limit.
 
 ## Industry practice
 
@@ -30,7 +30,7 @@ Storyhand needs one place that answers *"is this account entitled to use this, r
 | May this user act on this story, collection or profile?                 | The owning domain | [Resource authorization](../../../docs/system/identity-and-access.md#authorization) stays with the resource owner |
 | Can this account afford it, and what did it cost?                       | Usage            | [Usage requirements](../../../packages/commerce/usage/REQUIREMENTS.md)                                             |
 | Who is this, and may they sign in at all?                               | AuthN            | [AuthN](../../../packages/platform/authn/README.md)                                                                |
-| What may this operator see or change?                                   | Admin            | [Operator authority](../../../docs/product/admin/authority.md)                                                     |
+| What may this operator see or change?                                   | Admin            | [Operator authority](../../../docs/product/policies/operator-authority.md)                                                     |
 
 A paid step is admitted only when the domain authorizes the resource, Entitlements finds the feature held and within its limit, and Usage has headroom. None substitutes for another.
 
@@ -79,7 +79,7 @@ A paid step is admitted only when the domain authorizes the resource, Entitlemen
 
 | Area                                          | Change                                                                                                                                                                                       |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docs/product/policies/`                      | New *Access and entitlements* policy page; edits to [accounts and spending](../../../docs/product/admin/accounts-and-spending.md) and the [reading and choosing states](../../../docs/product/experience/reading-and-choosing.md#states) |
+| `docs/product/policies/`                      | New *Access and entitlements* policy page; edits to [accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md) and the [reading and choosing states](../../../docs/product/experience/reading-and-choosing.md#states) |
 | `docs/system/identity-and-access.md`          | Names Entitlements as the owner of feature permission                                                                                                                                        |
 | `packages/commerce/entitlements`              | Rewritten: owns the catalog, grants, revocations, limits and their change record (tables via migrations); one check called inside the consumer's transaction; operator writes. The pure evaluator and its tests are replaced: no consumer can supply its grants, and its model (grants carried in each request) is not this one |
 | `packages/commerce/usage`                     | Requirements change: `enabled` and `payer_disabled` removed from USG-1, USG-2, USG-13 and USG-20; a read of an account's operation count per window for D3                                   |

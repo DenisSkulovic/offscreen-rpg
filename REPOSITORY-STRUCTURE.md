@@ -45,16 +45,16 @@ Choose the existing owner using the permanent, temporary and evidence tables bel
 
 Requirements live close to the boundary that owns them, in the [requirement-set shape](.agents/rules/documentation.md#requirement-sets). Each requirement has one home; dependents link it.
 
-| Scope                                                             | Home                                                                                                                                                      |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Product and user expectations                                     | `docs/product/`                                                                                                                                           |
-| System-wide requirements and cross-package interactions           | The existing `docs/system/` owner of that concern                                                                                                         |
-| One unit's own requirements (package, app or infrastructure unit) | The unit root: a `## Requirements` section in `README.md`, or for a substantial unit `REQUIREMENTS.md`, linked from the README's first lines              |
-| A local invariant of one algorithm                                | A comment beside the governing code                                                                                                                       |
-| Design rationale and rejected alternatives                        | `docs/decisions/` or the design proposal                                                                                                                  |
-| The route from the current implementation to the target           | The issue record or epic plan                                                                                                                             |
-| The executable form of one unit's requirements                    | Its specification tests, under the unit's `test/` or beside the source ([tests are specification](.agents/rules/verification.md#tests-are-specification)) |
-| Proof of a run                                                    | `evidence/` and verification records                                                                                                                      |
+| Scope                                                                      | Home                                                                                                                                                      |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Product and user expectations                                              | `docs/product/`                                                                                                                                           |
+| System-wide requirements and cross-package interactions                    | The existing `docs/system/` owner of that concern                                                                                                         |
+| One unit's own requirements (package, app, infrastructure unit or `docs/`) | The unit root: a `## Requirements` section in `README.md`, or for a substantial unit `REQUIREMENTS.md`, linked from the README's first lines              |
+| A local invariant of one algorithm                                         | A comment beside the governing code                                                                                                                       |
+| Design rationale and rejected alternatives                                 | `docs/decisions/` or the design proposal                                                                                                                  |
+| The route from the current implementation to the target                    | The issue record or epic plan                                                                                                                             |
+| The executable form of one unit's requirements                             | Its specification tests, under the unit's `test/` or beside the source ([tests are specification](.agents/rules/verification.md#tests-are-specification)) |
+| Proof of a run                                                             | `evidence/` and verification records                                                                                                                      |
 
 - A package states its requirements in one document. `REQUIREMENTS.md` is the preferred name for a dedicated one; an existing `CONTRACT.md` that already serves that purpose clearly keeps its name.
 - The rest of the README is the source map, build and test notes, and known gaps. Folders, classes and helpers inside a package get no requirement files of their own.
@@ -122,7 +122,7 @@ pnpm docs:check
 pnpm lint:deps
 ```
 
-Use the commands relevant to the zone and real available runtime. `pnpm docs:check` verifies links and `docs/` reachability, **not semantic correctness**. `pnpm lint:deps` needs a prior `pnpm build`. It runs the dependency-cruiser rules; the native exit status is the error count modulo 256, so CI also gates on the native JSON error count. No huge full-test suite for a narrow documentation move.
+Use the commands relevant to the zone and real available runtime. `pnpm docs:check` verifies links and the mechanically checkable [documentation requirements](docs/REQUIREMENTS.md), **not semantic correctness**. `pnpm lint:deps` needs a prior `pnpm build`. It runs the dependency-cruiser rules; the native exit status is the error count modulo 256, so CI also gates on the native JSON error count. No huge full-test suite for a narrow documentation move.
 
 For each candidate record briefly: **path, current owner/lane, exact observed problem, inbound references, unique evidence, current successor, proposed keep/update/promote/retire disposition and authorization gate**. Inspect and resolve link dependencies first; don't replace broken citations with silence.
 

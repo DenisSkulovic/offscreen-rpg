@@ -1,6 +1,6 @@
 # Journal and return
 
-**Type:** experience specification. **Owns:** coming back to a story after a break, reading a story's history in the journal, and starting a fork from it. **Does not own:** what history is and what a fork inherits ([continuity and history](../story/continuity-and-history.md)), the current passage (`reading-and-choosing.md`), or operators' investigation of a story (`../admin/investigation.md`).
+**Type:** experience specification. **Owns:** coming back to a story after a break, reading a story's history in the journal, and starting a fork from it. **Does not own:** what history is and what a fork inherits ([continuity and history](../story/continuity-and-history.md)), the current passage ([reading and choosing](reading-and-choosing.md)), or operators' investigation of a story ([operator investigation](operator-investigation.md)).
 
 ## Purpose
 

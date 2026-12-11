@@ -12,7 +12,7 @@ A storage-free codec for versioned UTF-8 text: it encodes a text as a self-descr
 
 - **TV-1** A frame names its encoding: `raw`, `zstd` or `zstd-delta`.
 - **TV-2** A `raw` payload is the text's UTF-8 bytes and may be empty (the empty text). A `zstd` payload is a zstd frame of those bytes. A `zstd-delta` payload is a zstd frame of those bytes with the base text's UTF-8 bytes as dictionary. A compressed payload is never empty.
-- **TV-3** Every compressed payload is a plain zstd frame with no wrapper, so stored content stays readable without this package: the reference `zstd` tool decodes it (`zstd --long=27`, with `--patch-from` the base for a delta).
+- **TV-3** Every compressed payload is a single standard zstd frame ([RFC 8878](https://www.rfc-editor.org/rfc/rfc8878)) with no wrapper, so stored content stays readable without this package: any conforming decoder reads a `zstd` payload alone and a `zstd-delta` payload with the base text's UTF-8 bytes as a raw-content dictionary.
 
 **Text validity and digest.**
 
@@ -29,11 +29,12 @@ A storage-free codec for versioned UTF-8 text: it encodes a text as a self-descr
 - **TV-8** `decodeChain(framesRootFirst, expectedDigest)` decodes the frames in order, each delta against the text decoded before it, and returns the text only when its digest equals `expectedDigest`.
 - **TV-9** `decodeFrom(baseText, framesAfterBase, expectedDigest)` does the same starting from an already decoded ancestor.
 - **TV-10** If the chain is empty or starts with a delta, or a frame has an unknown encoding, a payload that is not a `Buffer`, an empty compressed payload or content that does not decode, or the result exceeds the text limit or fails the digest, the call fails with `CorruptContentError` and returns no text.
+- **TV-23** If the decoded bytes are not well-formed UTF-8, the call fails with `CorruptContentError` and returns no text, even when they match `expectedDigest`; a decoded text is never repaired with replacement characters.
 
 **Delta-chain admissibility.** The consumer supplies the facts about the base (`depth`, `chainBytes`, `liveDependents`); this package only applies the policy to them.
 
 - **TV-11** `deltaAllowed(base, textBytes, policy?)` is true only when the base has fewer live dependents than the policy allows, the new delta stays within the maximum depth, and rebuilding the new text, counted as `(depth + 2) × textBytes`, stays within the reconstruction cap.
-- **TV-12** `acceptDelta(base, textBytes, deltaBytes, fullBytes?, policy?)` is true only when the chain's delta bytes stay within the chain factor times the text size, and the delta is either under a quarter of the text or smaller than the full frame. The caller encodes the full frame only when the first condition fails.
+- **TV-12** `acceptDelta(base, textBytes, deltaBytes, fullBytes?, policy?)` is true only when the chain's delta bytes stay within the chain factor times the text size, and the delta is either under a quarter of the text or smaller than the full frame. Without `fullBytes` only the first two conditions are applied, so a caller encodes the full frame only after a `false`, and that frame is both the comparison and the fallback.
 
 **Admission.** Constrained by [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants).
 
@@ -43,17 +44,18 @@ A storage-free codec for versioned UTF-8 text: it encodes a text as a self-descr
 
 **Module format.**
 
-- **TV-16** The package is ESM without top-level `await`, so CommonJS consumers can `require()` it on Node 24.
+- **TV-16** The package is ESM without top-level `await`, so CommonJS consumers ([Document Collections](../../platform/document-collections/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md)) can `require()` it on Node 24.
 
 ## Invariants
 
 - **TV-17** A returned text is exactly the text that was encoded: decoding never returns a text that failed digest verification, and never a partial text.
 - **TV-18** The package performs no I/O and holds no state other than the admission limiter (inspection).
-- **TV-19** Changing the chain policy or the admission policy never changes the frame format and never makes a stored frame undecodable (inspection).
+- **TV-19** Changing the chain policy, the admission policy or the encoder's compression settings never changes the frame format and never makes a stored frame undecodable.
+- **TV-24** An encoding name, once written, keeps its meaning: a different payload format takes a new name, and decoding keeps accepting every name ever written.
 
 ## Bounds
 
-- **TV-20** **Limit:** a text is at most `MAX_TEXT_BYTES`, 8 MiB of UTF-8, on encoding and on decoding. Consumers rely on the exported value.
+- **TV-20** **Limit:** a text is at most `MAX_TEXT_BYTES`, 8 MiB of UTF-8, on encoding and on decoding. It is at least the largest text a consumer stores: a document body ([DC-84](../../platform/document-collections/REQUIREMENTS.md#bounds)) and a working file in [Story Play](../../domain/story-play/REQUIREMENTS.md#bounds), both 8 MiB.
 - **TV-21** **Limit:** decoding never uses a window larger than 128 MiB (2^27). A frame that requires more fails as corrupt instead of allocating.
 - **Policy:** maximum chain depth, reconstruction cap, chain factor and dependents per base: `CHAIN_POLICY` in [`src/index.ts`](src/index.ts). A consumer may pass its own policy.
 - **Policy:** admission threshold, permits and queue length: `DEFAULT_ADMISSION` in [`src/admission.ts`](src/admission.ts).
@@ -67,4 +69,5 @@ A storage-free codec for versioned UTF-8 text: it encodes a text as a self-descr
 - Storing frames, digests, chain metadata and content tables, and deciding which version is a delta's base: the consumers ([Document Collections](../../platform/document-collections/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md)).
 - Authorization, SQL and any other I/O.
 - Deletion, retention or erasure of stored text: the consumer that stores it ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure)).
+- Byte-identical frames for the same input across versions or settings: a frame's identity is its text's digest, never its payload bytes.
 - Bounding memory the caller holds (texts, frames, results), the inputs of waiting callers, unmetered calls, or a caller's operation that makes several codec calls. Such an operation takes a permit per call and can be refused partway through; the consumer bounds it.

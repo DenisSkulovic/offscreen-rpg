@@ -1,6 +1,6 @@
 # Mechanics
 
-**Type:** story specification. **Owns:** what holds when a story enables a rules family: the authority of its rules over prose, checks and chance, abilities and possessions, and what participants see of the dice. **Does not own:** whether a story enables a rules family (`configuration.md`), how a choice continues the story ([options and choices](options-and-choices.md)), or what the story records about its entities ([worlds and entities](worlds-and-entities.md)).
+**Type:** story specification. **Owns:** what holds when a story enables a rules family: the authority of its rules over prose, checks and chance, abilities and possessions, and what participants see of the dice. **Does not own:** whether a story enables a rules family ([configuration](configuration.md)), how a choice continues the story ([options and choices](options-and-choices.md)), or what the story records about its entities ([worlds and entities](worlds-and-entities.md)).
 
 ## Purpose
 

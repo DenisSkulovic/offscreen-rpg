@@ -15,7 +15,7 @@ const DOCKERFILES = {
   web: read('infra/images/Dockerfile.web'),
 };
 
-test('both images start from the pinned toolchain and the pinned pnpm', () => {
+test('IMG-1 images build from the pinned base, package manager and lockfile, pruned to one app', () => {
   const pin = read('infra/images/common/toolchain.pin');
   assert.match(
     pin,
@@ -37,7 +37,7 @@ test('both images start from the pinned toolchain and the pinned pnpm', () => {
   assert.match(read('package.json'), /"packageManager": "pnpm@11\.19\.0"/);
 });
 
-test('images carry no secrets, build-time origins or legacy roles', () => {
+test('IMG-2 only the build identity is a build argument; no secret or origin is baked in', () => {
   for (const [name, full] of Object.entries(DOCKERFILES)) {
     const text = full.replace(/^\s*#.*$/gm, '');
     const args = [...text.matchAll(/^ARG (\w+)/gm)].map((m) => m[1]);
@@ -59,7 +59,7 @@ test('images carry no secrets, build-time origins or legacy roles', () => {
   }
 });
 
-test('runtime stages are nonroot with direct commands and no shim', () => {
+test('IMG-3 runtime images run as a nonroot numeric user with a direct node command', () => {
   assert.match(DOCKERFILES.api, /^USER 1000:1000$/m);
   assert.match(
     DOCKERFILES.api,
@@ -81,7 +81,7 @@ test('the Node preset emits external source maps without inline or declaration m
   assert.equal(parsed.compilerOptions.declarationMap, undefined);
 });
 
-test('the API image strips first-party dist source maps before the runtime stage', () => {
+test('IMG-4 the API image strips first-party source maps before the runtime stage', () => {
   assert.match(
     DOCKERFILES.api,
     /find \.\/apps \.\/packages[\s\S]*-type d -name node_modules -prune[\s\S]*-path '\*\/dist\/\*' -name '\*\.js\.map' -type f -exec rm -- \{\} \+/,
@@ -89,14 +89,12 @@ test('the API image strips first-party dist source maps before the runtime stage
   const turboBuild = DOCKERFILES.api.indexOf(
     'pnpm exec turbo run build --filter=@offscreen/api',
   );
-  const mapStrip = DOCKERFILES.api.indexOf(
-    'find ./apps ./packages',
-  );
+  const mapStrip = DOCKERFILES.api.indexOf('find ./apps ./packages');
   const runtimeCopy = DOCKERFILES.api.indexOf('COPY --from=build');
   assert.ok(turboBuild >= 0 && mapStrip > turboBuild && runtimeCopy > mapStrip);
 });
 
-test('the API image installs production dependencies only and keeps the migration CLI path', () => {
+test('IMG-4 IMG-5 the API image has production dependencies only and the migration command', () => {
   assert.match(DOCKERFILES.api, /pnpm install --frozen-lockfile --prod/);
   // The migration Job runs this exact path from /app (see the chart).
   const chartJob = read('infra/workloads/chart/templates/migration-job.yaml');
@@ -107,7 +105,7 @@ test('the API image installs production dependencies only and keeps the migratio
   assert.match(chartJob, /workingDir: \/app/);
 });
 
-test('the Web image is the Next standalone output with no baked API origin', () => {
+test('IMG-6 the Web image is the standalone output with no baked API origin', () => {
   assert.match(DOCKERFILES.web, /\.next\/standalone/);
   assert.match(DOCKERFILES.web, /\.next\/static/);
   const nextConfig = read('apps/web/next.config.ts');
@@ -115,7 +113,7 @@ test('the Web image is the Next standalone output with no baked API origin', () 
   assert.match(nextConfig, /PHASE_DEVELOPMENT_SERVER/);
 });
 
-test('the build context excludes secrets, VCS, build output and non-image trees', () => {
+test('IMG-2 the build context excludes secrets, VCS, build output and non-image trees', () => {
   const ignore = read('.dockerignore')
     .split('\n')
     .map((line) => line.trim())
@@ -145,5 +143,25 @@ test('the build context excludes secrets, VCS, build output and non-image trees'
     'packages',
   ]) {
     assert.ok(!ignore.includes(needed), needed);
+  }
+});
+
+test(
+  'IMG-7 the Worker image is built like the others',
+  { todo: 'IMG-7 (not built)' },
+  () => {
+    const worker = read('infra/images/Dockerfile.worker');
+    assert.match(worker, /turbo prune @offscreen\/worker --docker/);
+    assert.match(worker, /^USER \d+:\d+$/m);
+  },
+);
+
+test('IMG-8 every image carries its source revision', () => {
+  for (const [name, text] of Object.entries(DOCKERFILES)) {
+    assert.match(
+      text,
+      /^LABEL org\.opencontainers\.image\.revision=\$BUILD_ID$/m,
+      name,
+    );
   }
 });
