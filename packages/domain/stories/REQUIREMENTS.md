@@ -62,6 +62,15 @@ Inconsistent stored data is an integrity failure, never a client outcome.
 - A replay comes only after current authority: a creation replay needs current membership, a save replay current administration. A removed member learns nothing, not even a conflict.
 - Concurrent identical creations produce one story. Concurrent saves on one story produce at most one new revision per base revision.
 
+**Drafts.** (not built) Constrained by [drafts](../../../docs/product/experience/story-creation.md#drafts) and [stories home](../../../docs/product/experience/stories-home.md#my-stories).
+
+- A participant can save an unfinished Story Prompt or customization as a draft of their own account, and later read, replace or delete it. A draft is never a story: it has no passage, no member other than its owner and no spending.
+- A draft keeps its text exactly, within the Story Prompt bound, and is refused, unchanged, above it.
+- A participant lists only their own drafts; another account's draft, or a missing one, gets the same not-found answer.
+- Saving a draft twice with the same client key replays the first save; a save based on an older version of the draft is refused, never merged.
+- Starting a story from a draft removes the draft in the same transaction as the story's creation, so one start never leaves both or neither.
+- Drafts are personal data within [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md).
+
 ## Invariants
 
 - **No partial story.** No part of a creation is committed without all the others, in either a Stories-owned or a caller-owned transaction.
@@ -98,17 +107,17 @@ Stored receipts must keep replaying, or keep conflicting, exactly as they did un
 
 All are **limits**: a request beyond one is refused, never truncated.
 
-| Bound                           | Value                                                                                               | Standing                                                                                                          |
-| ------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Bound                           | Value                                                                                               | Standing                                                                                   |
+| ------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | Direction                       | 24,000 UTF-16 code units, NUL allowed                                                               | Product requirement ([configuration](../../../docs/product/story/configuration.md#bounds)) |
-| Title                           | 1–200 code points, no NUL                                                                           | Policy                                                                                                            |
-| Client key                      | 1–128 characters, no NUL                                                                            | Policy                                                                                                            |
-| References per revision         | 4                                                                                                   | Policy                                                                                                            |
-| Alias                           | 1–48 of `[a-z0-9-]`                                                                                 | Policy, persisted                                                                                                 |
-| Locks                           | 16                                                                                                  | Policy                                                                                                            |
-| Actor user id                   | 1–256 characters                                                                                    | Policy                                                                                                            |
-| Story list page                 | default 20, maximum 50; cursor at most 512 characters                                               | Policy                                                                                                            |
-| Writer-facing guidance and tags | owned by Storyteller's writer-facing schema; Stories publishes the same numbers for option listings | Storyteller policy                                                                                                |
+| Title                           | 1–200 code points, no NUL                                                                           | Policy                                                                                     |
+| Client key                      | 1–128 characters, no NUL                                                                            | Policy                                                                                     |
+| References per revision         | 4                                                                                                   | Policy                                                                                     |
+| Alias                           | 1–48 of `[a-z0-9-]`                                                                                 | Policy, persisted                                                                          |
+| Locks                           | 16                                                                                                  | Policy                                                                                     |
+| Actor user id                   | 1–256 characters                                                                                    | Policy                                                                                     |
+| Story list page                 | default 20, maximum 50; cursor at most 512 characters                                               | Policy                                                                                     |
+| Writer-facing guidance and tags | owned by Storyteller's writer-facing schema; Stories publishes the same numbers for option listings | Storyteller policy                                                                         |
 
 No objective is selected, and none is invented for discovery capacity.
 
@@ -122,7 +131,7 @@ No objective is selected, and none is invented for discovery capacity.
   - **Sharing and co-op.** Public reading or private sharing that never implies play; invitations and adding members, with revocation generations; seeing whose decision is required; catching up after an absence with no actions taken without consent. Who pays for generated content in a shared story is an open business rule in [operator accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md).
   - **Forks** of an earlier checkpoint.
   - **Rulesets.** Stories governed by a supported ruleset, with the governing rules visible and consequences narrated, depend on a future Mechanics owner.
-- **Archive, finish and deletion.** These are intended capabilities, not yet designed. `archived` and `finished` are reserved values that nothing reaches. Discovery does not distinguish them.
+- **Archive, finish and deletion.** These are intended capabilities, not yet designed. `archived` is a reserved value that nothing reaches. A story becomes `finished` when Story Play publishes a passage that ends it ([options and choices](../../../docs/product/story/options-and-choices.md#continuing-a-story)), and discovery shows it as ended (not built: nothing reaches `finished`).
 
   > **Needs clarification.** Their semantics, including what discovery and play do for such a story, belong to that later design. Ordinary story retirement requires an affirmative settled disposition of the story's operations ([financial integrity](../../../docs/system/financial-integrity.md#invariants)).
 

@@ -1,1 +1,1 @@
-export { LocalObjectStorage } from './local-object-storage.js';
+export { MemoryObjectStorage } from './memory-object-storage.js';

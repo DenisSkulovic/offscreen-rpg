@@ -10,11 +10,12 @@
     }
   },
   "scripts": {
-    "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
+    "build": "tsc -p tsconfig.build.json --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "typecheck": "tsc --noEmit",
     "test": "pnpm run build && node --test test/unit/*.test.ts",
     "test:native": "timeout --kill-after=10s 300s unshare --user --map-root-user --net -- sh -c 'ip link set lo up && exec env -i TEMPORAL_CLI=\"$1\" \"$2\" --test test/integration/*.integration.ts' sh \"${TEMPORAL_CLI:?}\" \"$(command -v node)\"",
-    "typecheck:native": "tsc -p tsconfig.native-test.json"
+    "typecheck:native": "tsc -p tsconfig.native-test.json",
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "@offscreen/object-storage": "workspace:*",

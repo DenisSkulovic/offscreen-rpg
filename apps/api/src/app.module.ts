@@ -1,12 +1,20 @@
 import 'reflect-metadata';
 import { Module, type DynamicModule } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import type { RedisClient } from '@offscreen/cache';
 import type { Database } from '@offscreen/db';
 import type { Auth } from '@offscreen/authn';
 import type { Logger } from '@offscreen/observability';
 import { DATABASE, LOCAL_ADMIN, ON_SHUTDOWN } from './database-token.js';
 import { DatabaseLifecycle } from './bootstrap/database-lifecycle.js';
+import {
+  PROCESS_REDIS,
+  ProcessRedisLifecycle,
+} from './bootstrap/process-redis.js';
 import { AuthOperationsModule } from './modules/auth/auth-operations.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { AuthGuard } from './modules/auth/auth.guard.js';
+import { RateLimitGuard, rateLimitModule } from './http/rate-limit.js';
 import { HealthModule } from './health/health.module.js';
 import { AdminModule, type LocalAdmin } from './modules/admin/admin.module.js';
 import { CollectionsModule } from './modules/collections/collections.module.js';
@@ -44,6 +52,8 @@ export type BuildAppModuleInput = Readonly<{
   admin?: LocalAdmin | undefined;
   /** Present only in the local development entries; absent means no inspection routes. */
   localInspection?: LocalInspectionRegistration | undefined;
+  /** The process's Redis client; the app closes it when it shuts down. Absent runs without Redis. */
+  redis?: RedisClient | undefined;
   /** Replaced only by tests. */
   collectionOperations?: Partial<CollectionOperations> | undefined;
 }>;
@@ -64,6 +74,7 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
     module: AppModule,
     imports: [
       AuthOperationsModule,
+      rateLimitModule(input.redis),
       HealthModule.register(input.database),
       auth,
       ...(input.admin
@@ -95,11 +106,16 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
       ...(inspectionModule ? [inspectionModule] : []),
     ],
     controllers: [],
+    // Global guards run in this order: the session first, so limits count by account.
     providers: [
+      { provide: APP_GUARD, useClass: AuthGuard },
+      { provide: APP_GUARD, useClass: RateLimitGuard },
       DatabaseLifecycle,
       { provide: DATABASE, useValue: input.database },
       { provide: ON_SHUTDOWN, useValue: input.onShutdown },
       { provide: LOCAL_ADMIN, useValue: input.admin },
+      ProcessRedisLifecycle,
+      { provide: PROCESS_REDIS, useValue: input.redis },
     ],
   };
 }

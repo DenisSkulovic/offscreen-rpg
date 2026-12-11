@@ -14,7 +14,7 @@ const input = {
 };
 
 describe('server loaders', () => {
-  it('forward the cookie and the owner tag without caching', async () => {
+  it('STW-28 forward the cookie and the owner tag', async () => {
     const seen: (string | null)[] = [];
     server.use(
       http.get('http://api.test/api/stories', ({ request }) => {
@@ -32,7 +32,7 @@ describe('server loaders', () => {
     expect(seen).toEqual(['session=1', OWNER_TAG, 'no-store']);
   });
 
-  it('answer undefined, never an empty view, when the read fails', async () => {
+  it('STW-28 answer not read, never an empty view, when the read fails', async () => {
     server.use(
       http.get('http://api.test/api/stories/home', () =>
         HttpResponse.json({ status: 503 }, { status: 503 }),
@@ -41,7 +41,7 @@ describe('server loaders', () => {
     await expect(loadHome(input)).resolves.toBeUndefined();
   });
 
-  it('the fetcher throws the numeric status and Problem Details code', async () => {
+  it('fetchHome throws the numeric status and problem code', async () => {
     server.use(
       http.get('http://api.test/api/stories/home', () =>
         HttpResponse.json(
@@ -61,7 +61,7 @@ describe('server loaders', () => {
     });
   });
 
-  it('does not accept an incomplete owner-mismatch body', async () => {
+  it('fetchHome does not accept an incomplete owner-mismatch body', async () => {
     server.use(
       http.get('http://api.test/api/stories/home', () =>
         HttpResponse.json(

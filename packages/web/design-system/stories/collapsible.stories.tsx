@@ -21,11 +21,10 @@ export const FieldNotes: Story = {
       <CollapsibleTrigger
         render={<Button variant="ghost" className="w-full justify-between" />}
       >
-        Ascadian survey notes
+        Shoreline survey notes
       </CollapsibleTrigger>
       <CollapsibleContent className="px-1 pt-2 text-sm text-muted-foreground">
-        Dreugh nets inspected near Lake Amaya. No sign of aboleth activity this
-        season.
+        Fishing nets inspected near the north cove. No storm damage this season.
       </CollapsibleContent>
     </Collapsible>
   ),

@@ -3,6 +3,7 @@
 import { Button } from '@offscreen/design-system';
 
 export default function RootError({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
@@ -14,7 +15,15 @@ export default function RootError({
       <p className="text-muted-foreground">
         The application hit an unexpected error.
       </p>
-      <Button type="button" onClick={() => reset()}>
+      {error.digest ? (
+        <p className="text-muted-foreground">Reference: {error.digest}</p>
+      ) : null}
+      <Button
+        type="button"
+        onClick={() => {
+          reset();
+        }}
+      >
         Try again
       </Button>
     </main>

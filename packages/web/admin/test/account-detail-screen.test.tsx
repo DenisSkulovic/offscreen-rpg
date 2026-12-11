@@ -151,7 +151,7 @@ const modeSection = (mode: Mode) =>
   });
 
 describe('reading an account', () => {
-  it('shows each mode separately with its limits and settled cost, without claiming an invoice or readiness', async () => {
+  it('ADW-6 shows each mode separately with its limits and settled cost', async () => {
     show();
     const scripted = await modeSection('scripted');
     const live = await modeSection('live');
@@ -187,7 +187,7 @@ describe('reading an account', () => {
     ).toBeInTheDocument();
   });
 
-  it('keeps negative headroom negative', async () => {
+  it('ADW-7 keeps negative headroom negative', async () => {
     nextUsage = () => {
       const read = usage();
       read.modes.live.limits[0]!.remainingMicrousd = '-1500000';
@@ -200,7 +200,7 @@ describe('reading an account', () => {
     ).toHaveTextContent('-$1.50');
   });
 
-  it('shows an account lifetime limit that is not set as not set, never as zero', async () => {
+  it('ADW-8 shows a limit that is not set as not set, never as zero', async () => {
     nextUsage = () => usage({ live: null });
     show();
     const live = await modeSection('live');
@@ -209,7 +209,7 @@ describe('reading an account', () => {
     expect(row).not.toHaveTextContent('$');
   });
 
-  it('shows a mode without limits as such', async () => {
+  it('ADW-8 shows a mode without limits as such', async () => {
     nextUsage = () => {
       const read = usage();
       read.modes.live = { limits: [], settledBySource: {} };
@@ -226,7 +226,7 @@ describe('reading an account', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows a disabled account as disabled', async () => {
+  it('ADW-8 shows a disabled account as disabled', async () => {
     nextUsage = () => usage({ enabled: false });
     show();
     expect(
@@ -236,7 +236,7 @@ describe('reading an account', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows a missing account with no figure and no form', async () => {
+  it('ADW-8 shows a missing account with no figure and no form', async () => {
     nextUsage = missingAccount;
     show();
     expect(
@@ -246,7 +246,7 @@ describe('reading an account', () => {
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
   });
 
-  it('keeps "not available" and "unavailable" apart, and offers no form for either', async () => {
+  it('ADW-5 ADW-9 keeps "not available" and "unavailable" apart, and offers no form for either', async () => {
     server.use(
       http.get('*/api/admin/accounts/:userId/usage', () =>
         problem(404, 'not_available'),
@@ -270,7 +270,7 @@ describe('reading an account', () => {
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
   });
 
-  it('offers no form without an allowance grant and reads once', async () => {
+  it('ADW-11 ADW-29 offers no form without an allowance grant and reads once', async () => {
     show(false);
     await screen.findByText(/The account is enabled/);
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
@@ -288,7 +288,7 @@ describe('setting a lifetime limit', () => {
       ),
     );
 
-  it('marks old figures and starts no change after a failed refresh', async () => {
+  it('ADW-10 ADW-17 marks old figures and starts no change after a failed refresh', async () => {
     onWrite(saved);
     show();
     await userEvent.type(await amountField(), '12');
@@ -300,7 +300,7 @@ describe('setting a lifetime limit', () => {
     expect(writes).toHaveLength(0);
   });
 
-  it('sends the mode, account, version just read, exact amount and reason, then reads again', async () => {
+  it('ADW-12 ADW-18 ADW-19 sends the mode, account, version just read, exact amount and reason, then reads again', async () => {
     onWrite(saved);
     show();
     expect(
@@ -322,7 +322,7 @@ describe('setting a lifetime limit', () => {
     expect(usageReads).toBe(2);
   });
 
-  it('changes the chosen mode only, sending no version when its account limit is not set', async () => {
+  it('ADW-12 changes the chosen mode only, sending no version when its account limit is not set', async () => {
     onWrite(saved);
     nextUsage = () => usage({ live: null });
     show();
@@ -344,7 +344,7 @@ describe('setting a lifetime limit', () => {
     ).toBeInTheDocument();
   });
 
-  it('gives every new change a new ID and the version just read', async () => {
+  it('ADW-18 gives every new change a new ID and the version just read', async () => {
     onWrite(saved);
     show();
     await submit('10');
@@ -356,7 +356,7 @@ describe('setting a lifetime limit', () => {
     expect(writes[1]!.body).toMatchObject({ expectedVersion: '4' });
   });
 
-  it('asks for confirmation below what the limit already counts', async () => {
+  it('ADW-15 asks for confirmation below what the limit already counts', async () => {
     onWrite(saved);
     show();
     await submit('1');
@@ -370,11 +370,9 @@ describe('setting a lifetime limit', () => {
   it.each([
     ['a lost response', () => HttpResponse.error()],
     ['an unknown outcome', () => problem(503, 'outcome_unknown')],
-    ['an unavailable server', () => problem(503, 'unavailable')],
-    ['refused access', () => problem(404, 'not_available')],
     ['an unreadable success', () => HttpResponse.json({ status: 'applied' })],
   ])(
-    'after %s retries only on request, with the identical frozen command',
+    'ADW-21 ADW-28 after %s retries only on request, with the identical frozen command',
     async (_name, failure) => {
       onWrite(failure, saved);
       show();
@@ -398,7 +396,50 @@ describe('setting a lifetime limit', () => {
     },
   );
 
-  it('warns before leaving while an unconfirmed change waits for its retry', async () => {
+  it.fails.each([
+    [503, 'unavailable'],
+    [404, 'not_available'],
+  ])(
+    'ADW-20 %s %s is "not saved", followed by a fresh read',
+    async (status, code) => {
+      onWrite(() => problem(status, code));
+      show();
+      await submit('10');
+      expect(
+        await screen.findByText(/^Not saved to the scripted mode: /),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Retry the same change' }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it.fails('ADW-14 the reason starts empty', async () => {
+    show();
+    expect(await screen.findByRole('textbox', { name: /reason/i })).toHaveValue(
+      '',
+    );
+  });
+
+  it.fails(
+    'ADW-24 moves focus to the outcome of a submitted change',
+    async () => {
+      onWrite(saved);
+      show();
+      await submit('10');
+      const outcome = await screen.findByText(/^Saved to the scripted mode/);
+      expect(outcome.closest('[tabindex]') ?? outcome).toHaveFocus();
+    },
+  );
+
+  it.todo(
+    "ADW-25 shows each feature with its holding, limit, today's use and last change",
+  );
+  it.todo(
+    'ADW-26 grants, revokes or limits a feature with a reason and an honest outcome',
+  );
+
+  it('ADW-23 warns before leaving while an unconfirmed change waits for its retry', async () => {
     onWrite(() => problem(503, 'outcome_unknown'));
     show();
     await submit('10');
@@ -418,7 +459,7 @@ describe('setting a lifetime limit', () => {
     ],
     [409, 'allowance_unavailable', /cannot be changed as submitted/],
   ])(
-    '%s %s is "not saved" for the mode it was sent to, followed by a fresh read',
+    'ADW-20 %s %s is "not saved" for the mode it was sent to, followed by a fresh read',
     async (status, code, text) => {
       onWrite(() => problem(status, code));
       show();
@@ -434,7 +475,7 @@ describe('setting a lifetime limit', () => {
     },
   );
 
-  it('after a stale version refreshes and waits for a new submit with a new ID and the new version', async () => {
+  it('ADW-18 ADW-20 after a stale version refreshes and waits for a new submit with a new ID and the new version', async () => {
     onWrite(() => problem(409, 'allowance_revision_mismatch'), saved);
     show();
     await submit('10');
@@ -448,7 +489,7 @@ describe('setting a lifetime limit', () => {
     expect(writes[1]!.body).toMatchObject({ expectedVersion: '4' });
   });
 
-  it("a refresh that shows another version of the chosen mode's limit empties the draft and its confirmation", async () => {
+  it("ADW-22 a refresh that shows another version of the chosen mode's limit empties the draft and its confirmation", async () => {
     show();
     await userEvent.type(await amountField(), '1');
     await userEvent.click(screen.getByRole('checkbox'));
@@ -458,7 +499,7 @@ describe('setting a lifetime limit', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
-  it("a refresh that changes only the other mode's limit keeps the draft", async () => {
+  it("ADW-22 a refresh that changes only the other mode's limit keeps the draft", async () => {
     nextUsage = () => usage({ live: String(7 + usageReads) });
     show();
     await userEvent.type(await amountField(), '12');
@@ -467,7 +508,7 @@ describe('setting a lifetime limit', () => {
     expect(await amountField()).toHaveValue('12');
   });
 
-  it('an unconfirmed change survives a refresh with a new version and retries its own mode', async () => {
+  it('ADW-22 an unconfirmed change survives a refresh with a new version and retries its own mode', async () => {
     onWrite(() => problem(503, 'outcome_unknown'), saved);
     show();
     await chooseMode('live');
@@ -493,7 +534,7 @@ describe('setting a lifetime limit', () => {
     ).toBeInTheDocument();
   });
 
-  it('keeps the unconfirmed change retryable when the figures cannot be read', async () => {
+  it('ADW-21 keeps the unconfirmed change retryable when the figures cannot be read', async () => {
     onWrite(() => problem(503, 'outcome_unknown'), saved);
     show();
     await submit('12');
@@ -508,7 +549,7 @@ describe('setting a lifetime limit', () => {
     expect(writes[1]).toEqual(writes[0]);
   });
 
-  it('a refresh that shows another account starts an empty draft and writes nothing', async () => {
+  it('ADW-22 a refresh that shows another account starts an empty draft and writes nothing', async () => {
     onWrite(saved);
     show();
     await userEvent.type(await amountField(), '12');
@@ -526,7 +567,7 @@ describe('setting a lifetime limit', () => {
     ],
     ['no account', missingAccount],
   ])(
-    'an unconfirmed change and its retry disappear when a refresh shows %s',
+    'ADW-22 an unconfirmed change and its retry disappear when a refresh shows %s',
     async (_name, next) => {
       onWrite(() => problem(503, 'outcome_unknown'));
       show();
@@ -548,7 +589,7 @@ describe('setting a lifetime limit', () => {
     },
   );
 
-  it('removes the page, receipt and retry when the session changed', async () => {
+  it('AW-17 removes the page, receipt and retry when the session changed', async () => {
     onWrite(() => problem(409, 'web_owner_changed'));
     show();
     await submit('10');

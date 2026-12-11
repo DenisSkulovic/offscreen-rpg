@@ -4,6 +4,7 @@ import type { ActivityReport } from '@offscreen/story-play/activities';
 import { ConfigurationError, readWorkerConfig } from './config/env.schema.js';
 import { createStoryPlayRole } from './roles/story-play.js';
 import { runTemporalWorker } from './transports/temporal.js';
+import { currentUnit } from './units.js';
 
 type RoleLog = (message: string, error?: unknown) => void;
 type ReportActivity = (report: ActivityReport) => void;
@@ -54,8 +55,19 @@ export async function hostWorker(
         );
       },
       ({ event, ...fields }) => {
+        // The role's `activity` field is the unit kind; the source adds the rest of its identity.
+        const unit = currentUnit();
         logger[event === 'failed' ? 'error' : 'info'](
-          fields,
+          unit === undefined
+            ? fields
+            : {
+                ...fields,
+                role: unit.role,
+                system: unit.system,
+                source: unit.source,
+                unitId: unit.unitId,
+                attempt: unit.attempt,
+              },
           `activity ${event}`,
         );
       },

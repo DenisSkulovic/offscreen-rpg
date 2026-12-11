@@ -1,4 +1,5 @@
 import { readRedisConfig } from '@offscreen/cache';
+import { readObjectStorageConfig } from '@offscreen/object-storage';
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
 import { writerRoutesConfigurationSchema } from '@offscreen/story-play/execution';
 import { inspectionConfigSchema } from '@offscreen/story-play/inspection';
@@ -28,6 +29,13 @@ const schema = z.object({
     .transform(Number)
     .pipe(z.number().int().min(1).max(65535))
     .prefault('3001'),
+  // Proxies in front of the API: the Gateway in release (1), none in local development.
+  API_TRUSTED_PROXY_HOPS: z
+    .string()
+    .regex(/^\d+$/)
+    .transform(Number)
+    .pipe(z.number().int().min(0).max(4))
+    .prefault('0'),
 });
 
 // Matches the quote signer's ring: kid is a segment of the token, keys are raw bytes
@@ -60,8 +68,8 @@ const json = z.string().transform((text, context): unknown => {
   }
 });
 
-// WRITER_ROUTES and OBJECT_STORAGE_* are parsed exactly as the Worker host parses them, and
-// PAYLOAD_CODEC_KEYS by its owner: both processes must agree on the payload converter and the routes.
+// WRITER_ROUTES is parsed exactly as the Worker host parses it, and PAYLOAD_CODEC_KEYS and
+// OBJECT_STORAGE_* by their owners: both processes must agree on the payload converter and the routes.
 const payloadKeyRing = z.string().transform((value, context) => {
   try {
     return readKeyRing({ PAYLOAD_CODEC_KEYS: value });
@@ -80,7 +88,6 @@ const storySchema = z
       .pipe(z.number().int().min(1).max(600))
       .prefault('600'),
     STORY_QUOTE_KEYS: json.pipe(quoteKeyRingSchema),
-    REDIS_URL: z.url({ protocol: /^rediss?$/ }),
     STARTER_CONTENT_DIR: z.string().min(1),
     TEMPORAL_ADDRESS: z.string().min(1),
     TEMPORAL_NAMESPACE: z.string().min(1),
@@ -95,11 +102,12 @@ const storySchema = z
         }
       }),
     ),
-    OBJECT_STORAGE_BUCKET: z.string().min(1),
-    OBJECT_STORAGE_REGION: z.string().min(1),
-    OBJECT_STORAGE_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
-    OBJECT_STORAGE_PREFIX: z.string().min(1).optional(),
-    OBJECT_STORAGE_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
+    // Listed so that they count towards a partial set; readObjectStorageConfig parses them.
+    OBJECT_STORAGE_BUCKET: z.string().optional(),
+    OBJECT_STORAGE_REGION: z.string().optional(),
+    OBJECT_STORAGE_ENDPOINT: z.string().optional(),
+    OBJECT_STORAGE_PREFIX: z.string().optional(),
+    OBJECT_STORAGE_FORCE_PATH_STYLE: z.string().optional(),
     OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema.optional(),
   })
   .superRefine((env, context) => {
@@ -151,10 +159,21 @@ export function readStoryConfig(env: Record<string, string | undefined>) {
     return undefined;
   }
   const data = parseEnv(storySchema, env);
+  // The story routes publish and subscribe to hints on the process's Redis (`readConfig`).
+  if (readRedisConfig(env) === undefined) {
+    throw new Error('Invalid API configuration: REDIS_URL');
+  }
+  let objectStorage;
+  try {
+    objectStorage = readObjectStorageConfig(env);
+  } catch (error) {
+    throw new Error(`Invalid API configuration: ${(error as Error).message}`, {
+      cause: error,
+    });
+  }
   return {
     quoteTtlSeconds: data.STORY_QUOTE_TTL,
     quoteKeys: data.STORY_QUOTE_KEYS,
-    redisUrl: data.REDIS_URL,
     starterContentDir: data.STARTER_CONTENT_DIR,
     temporal: {
       address: data.TEMPORAL_ADDRESS,
@@ -163,13 +182,7 @@ export function readStoryConfig(env: Record<string, string | undefined>) {
       payloadKeys: data.PAYLOAD_CODEC_KEYS,
     },
     writerRoutes: data.WRITER_ROUTES,
-    objectStorage: {
-      bucket: data.OBJECT_STORAGE_BUCKET,
-      region: data.OBJECT_STORAGE_REGION,
-      endpoint: data.OBJECT_STORAGE_ENDPOINT,
-      prefix: data.OBJECT_STORAGE_PREFIX,
-      forcePathStyle: data.OBJECT_STORAGE_FORCE_PATH_STYLE === 'true',
-    },
+    objectStorage,
   };
 }
 
@@ -226,5 +239,11 @@ export function readPreviewSubscriberUrl(
 export function readConfig(env: Record<string, string | undefined>) {
   refuseRetiredEnvVars(env);
   const data = parseEnv(schema, env);
-  return { host: data.API_HOST, port: data.API_PORT };
+  return {
+    host: data.API_HOST,
+    port: data.API_PORT,
+    trustedProxyHops: data.API_TRUSTED_PROXY_HOPS,
+    /** The process's one Redis: shared rate-limit counts and the story hints. Unset runs without. */
+    redisUrl: readRedisConfig(env)?.url,
+  };
 }

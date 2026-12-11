@@ -28,7 +28,7 @@ async function withListeningApp(run) {
   }
 }
 
-test('anonymous GET /api/me returns 401', async () => {
+test('API-18 anonymous GET /api/me returns 401', async () => {
   await withListeningApp(async (app) => {
     const origin = await app.getUrl();
     const response = await fetch(`${origin}/api/me`);
@@ -36,7 +36,7 @@ test('anonymous GET /api/me returns 401', async () => {
   });
 });
 
-test('valid session returns safe user DTO', async () => {
+test('API-22 valid session returns safe user DTO', async () => {
   const auth = testAuth();
   const getSession = mock.method(auth.api, 'getSession', async () => ({
     user: {
@@ -70,7 +70,7 @@ test('valid session returns safe user DTO', async () => {
   }
 });
 
-test('known storage failure produces sanitized 503 and an unexpected one sanitized 500', async () => {
+test('API-18 API-43 known storage failure produces sanitized 503 and an unexpected one sanitized 500', async () => {
   const auth = testAuth();
   const getSession = mock.method(auth.api, 'getSession', async () => {
     throw APIError.from('INTERNAL_SERVER_ERROR', {
@@ -95,7 +95,7 @@ test('known storage failure produces sanitized 503 and an unexpected one sanitiz
   }
 });
 
-test('an unexpected session failure is a sanitized 500', async () => {
+test('API-18 API-43 an unexpected session failure is a sanitized 500', async () => {
   const auth = testAuth();
   const getSession = mock.method(auth.api, 'getSession', async () => {
     throw new Error('postgres://leaked credential');
@@ -114,7 +114,7 @@ test('an unexpected session failure is a sanitized 500', async () => {
   }
 });
 
-test('retired protocol routes cannot execute', async () => {
+test('API-10 retired protocol routes cannot execute', async () => {
   await withListeningApp(async (app) => {
     const origin = await app.getUrl();
     for (const path of [
@@ -130,7 +130,7 @@ test('retired protocol routes cannot execute', async () => {
   });
 });
 
-test('mutations from invalid origins are refused', async () => {
+test('API-11 mutations from invalid origins are refused', async () => {
   await withListeningApp(async (app) => {
     const origin = await app.getUrl();
     const response = await fetch(`${origin}/api/me`, {
@@ -142,11 +142,12 @@ test('mutations from invalid origins are refused', async () => {
       body: '{}',
     });
     assert.equal(response.status, 403);
-    assert.deepEqual(await response.json(), { code: 'invalid_origin' });
+    const { code, status } = await response.json();
+    assert.deepEqual({ code, status }, { code: 'invalid_origin', status: 403 });
   });
 });
 
-test('only the three admitted native operations reach Better Auth', async () => {
+test('API-10 API-17 only the three admitted native operations reach Better Auth', async () => {
   await withListeningApp(async (app) => {
     const origin = await app.getUrl();
     const sameOrigin = { origin: ORIGIN, 'content-type': 'application/json' };
@@ -182,7 +183,7 @@ test('only the three admitted native operations reach Better Auth', async () => 
   });
 });
 
-test('oversized sign-in body is refused before the SDK', async () => {
+test('API-12 oversized sign-in body is refused before the SDK', async () => {
   await withListeningApp(async (app) => {
     const origin = await app.getUrl();
     const response = await fetch(`${origin}/api/auth/sign-in/social`, {

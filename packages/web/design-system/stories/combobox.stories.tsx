@@ -51,7 +51,9 @@ function ColorPicker() {
         items={COLORS}
         itemToStringLabel={colorLabel}
         value={color}
-        onValueChange={(value) => setColor(value)}
+        onValueChange={(value) => {
+          setColor(value);
+        }}
       >
         <ComboboxInput
           aria-label="Color"

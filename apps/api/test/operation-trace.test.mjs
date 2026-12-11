@@ -208,7 +208,7 @@ const launchBody = {
   quoteToken: 't',
 };
 
-test('every instrumented route has its session check and its operation as children', async () => {
+test('API-51 every instrumented route has its session check and its operation as children', async () => {
   const start = 'story.request_attempt_start';
   const ROUTES = [
     ['GET', 'me', undefined, []],
@@ -285,7 +285,7 @@ test('every instrumented route has its session check and its operation as childr
   assert.deepEqual([...seen].sort(), [...OPERATION_NAMES].sort());
 });
 
-test('a returned refusal is returned; a thrown failure is an error without detail', async () => {
+test('API-51 a returned refusal is returned; a thrown failure is an error without detail', async () => {
   let result = async () => ({ status: 'refused', code: 'stale_head' });
   await withApp(
     { admitDecision: () => result() },
@@ -325,7 +325,7 @@ test('a returned refusal is returned; a thrown failure is an error without detai
   );
 });
 
-test('overlapping requests keep their own children', async () => {
+test('API-51 overlapping requests keep their own children', async () => {
   const gates = {};
   const gated = (name, value) => () =>
     new Promise((resolve) => (gates[name] = () => resolve(value)));
@@ -362,7 +362,7 @@ test('overlapping requests keep their own children', async () => {
   );
 });
 
-test('a client leaving does not end the operation span early', async () => {
+test('API-51 a client leaving does not end the operation span early', async () => {
   let finish;
   await withApp(
     {
@@ -403,7 +403,7 @@ test('a client leaving does not end the operation span early', async () => {
   );
 });
 
-test('without a recording request span the operation just runs', async () => {
+test('API-63 without a recording request span the operation just runs', async () => {
   const from = ended.length;
   let calls = 0;
   const run = () =>
@@ -425,7 +425,7 @@ test('without a recording request span the operation just runs', async () => {
   );
 });
 
-test('only the exact operation span is admitted', () => {
+test('API-51 only the exact operation span is admitted', () => {
   const parent = trace
     .getTracer('offscreen.http')
     .startSpan('GET', { kind: SpanKind.SERVER }, ROOT_CONTEXT);
@@ -486,7 +486,7 @@ test('only the exact operation span is admitted', () => {
 });
 
 // Last: it replaces the global tracer provider.
-test('a tracing fault neither repeats the operation nor changes what it does', async () => {
+test('API-63 a tracing fault neither repeats the operation nor changes what it does', async () => {
   const boom = () => {
     throw new Error('telemetry broke');
   };

@@ -116,7 +116,7 @@ const RIGHTS = expectedAllowanceRights(
   readFileSync(join(checkout, GRANT_FILE), 'utf8'),
 );
 
-test('the Admin pool is reported once its login is accepted, until it closes', async () => {
+test('API-53 the Admin pool is reported once its login is accepted, until it closes', async () => {
   const collect = recording();
   assert.deepEqual(await collect(), [], 'no Admin, no series');
   await assert.rejects(openAdmin([]));
@@ -127,7 +127,7 @@ test('the Admin pool is reported once its login is accepted, until it closes', a
   assert.deepEqual(await collect(), []);
 });
 
-test('the runtime pool is reported from startup and no longer after a failed start', async () => {
+test('API-53 the runtime pool is reported from startup and no longer after a failed start', async () => {
   const collect = recording();
   const taken = createServer();
   await new Promise((resolve) => taken.listen(0, '127.0.0.1', resolve));

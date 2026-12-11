@@ -1,7 +1,6 @@
 // Composition only: builds the clients Story Play needs and hands them to its Activities.
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { S3Client } from '@aws-sdk/client-s3';
 import { createRedisClient } from '@offscreen/cache';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import {
@@ -16,7 +15,7 @@ import {
   type OpenRouterGenerationLookupInput,
   type ScriptedTransportConfig,
 } from '@offscreen/models/execution';
-import { S3ObjectStorage } from '@offscreen/object-storage';
+import { createObjectStorage } from '@offscreen/object-storage';
 import {
   ensureReconcileSchedule,
   openRouterProviderRouting,
@@ -155,23 +154,11 @@ export async function createStoryPlayRole(
         )
     : undefined;
 
-  const s3 = new S3Client({
-    region: config.OBJECT_STORAGE_REGION,
-    forcePathStyle: config.OBJECT_STORAGE_FORCE_PATH_STYLE === 'true',
-    ...(config.OBJECT_STORAGE_ENDPOINT === undefined
-      ? {}
-      : { endpoint: config.OBJECT_STORAGE_ENDPOINT }),
-  });
+  const objects = createObjectStorage(config.objectStorage);
   const dataConverter = createDataConverter({
     keyRing: config.PAYLOAD_CODEC_KEYS,
     claimCheck: {
-      storage: new S3ObjectStorage({
-        client: s3,
-        bucket: config.OBJECT_STORAGE_BUCKET,
-        ...(config.OBJECT_STORAGE_PREFIX === undefined
-          ? {}
-          : { prefix: config.OBJECT_STORAGE_PREFIX }),
-      }),
+      storage: objects,
       namespace: config.TEMPORAL_NAMESPACE,
     },
   });
@@ -259,7 +246,7 @@ export async function createStoryPlayRole(
         previewCache?.destroy();
         await connection.close();
         await database.close();
-        s3.destroy();
+        objects.destroy();
       } finally {
         // Bounded by the tracer; a slow or failed export is reported, never thrown.
         await tracing?.shutdown();

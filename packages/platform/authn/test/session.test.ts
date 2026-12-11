@@ -68,3 +68,29 @@ test('AN-31 an empty id list returns nothing without reading the store', async (
   });
   assert.deepEqual(await readAdminAccounts(store, []), []);
 });
+
+// (not built) Display settings: the projection carries them, and Authn stores and updates them.
+test(
+  'AN-22 AN-54 the projection carries the user display settings',
+  { todo: 'AN-54 is not built' },
+  async () => {
+    const result = await resolveSession(
+      authReturning(async () => ({
+        user: { id: 'u1', name: 'Ada', email: 'ada@example.com' },
+        session: { id: 's1', token: 'secret-token' },
+      })),
+      headers,
+    );
+    assert.ok(result.status === 'authenticated');
+    assert.ok('settings' in result.user);
+  },
+);
+test('AN-55 an update stores exactly the given settings for the actor only', {
+  todo: 'AN-55 is not built',
+});
+test('AN-56 an update outside the allowed settings changes nothing', {
+  todo: 'AN-56 is not built',
+});
+test('AN-57 display settings are removed with their user', {
+  todo: 'AN-57 is not built',
+});

@@ -1,0 +1,5 @@
+{
+  "extends": "../../packages/foundation/config/typescript/node.json",
+  "compilerOptions": { "noEmit": true },
+  "include": ["*.d.mts"]
+}

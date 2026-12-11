@@ -157,7 +157,7 @@ const total = (points) => points.reduce((sum, point) => sum + point.count, 0);
 
 const pathOf = (template, id) => template.replace(/:[A-Za-z]+/g, id);
 
-test('every listed route is reported by its template, whatever its parameters', async () => {
+test('API-50 every listed route is reported by its template, whatever its parameters', async () => {
   const { points, records, lines } = await observed(async ({ call }) => {
     for (const id of IDS) {
       for (const entry of TEMPLATES) {
@@ -179,7 +179,7 @@ test('every listed route is reported by its template, whatever its parameters', 
   for (const id of IDS) assert.ok(!text.includes(id), id);
 });
 
-test('a request without a trustworthy listed route is reported without one', async () => {
+test('API-50 a request without a trustworthy listed route is reported without one', async () => {
   const { points, records, lines } = await observed(async ({ call }) => {
     const json = { 'content-type': 'application/json' };
     const evil = { origin: 'http://evil.example' };
@@ -210,7 +210,7 @@ test('a request without a trustworthy listed route is reported without one', asy
   assert.ok(!JSON.stringify([points, lines]).includes('SECRET'));
 });
 
-test("a refusal by a route's own parser is reported under that route", async () => {
+test("API-50 a refusal by a route's own parser is reported under that route", async () => {
   const { records } = await observed(async ({ call }) => {
     const headers = { 'content-type': 'application/json' };
     await call('POST', '/api/auth/sign-out', { headers, body: '{' });
@@ -256,7 +256,7 @@ for (const [name, status, openDevStream] of [
     },
   ],
 ]) {
-  test(`a disconnect ${name} keeps the route and is recorded once`, async () => {
+  test(`API-49 API-50 a disconnect ${name} keeps the route and is recorded once`, async () => {
     let opened;
     const reached = new Promise((resolve) => (opened = resolve));
     const { points, records } = await observed(

@@ -8,7 +8,7 @@ function capture() {
   return { records, logger: { warn: sink('warn'), error: sink('error') } };
 }
 
-test('error and warn log only a fixed record, never messages, contexts or stacks', () => {
+test('API-62 error and warn log only a fixed record, never messages, contexts or stacks', () => {
   const { records, logger } = capture();
   const nest = new NestLogger(logger);
   nest.error(

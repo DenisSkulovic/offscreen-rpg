@@ -23,7 +23,7 @@ async function host(t, work) {
 const levelsAndMessages = (records) =>
   records.map(({ level, msg }) => [level, msg]);
 
-test('a settled role records fixed text and succeeds', async (t) => {
+test('WRK-34 WRK-35 WRK-36: a settled role records fixed text and succeeds', async (t) => {
   const { succeeded, records, stderr } = await host(t, async (log) => {
     log('secret-message', new Error('secret-error'));
   });
@@ -43,7 +43,7 @@ test('a settled role records fixed text and succeeds', async (t) => {
   assert.deepEqual(stderr, []);
 });
 
-test('a failed role reports failure without anything from its error', async (t) => {
+test('WRK-34 WRK-35: a failed role reports failure without anything from its error', async (t) => {
   const error = Object.assign(new Error('secret-message'), {
     name: 'secret-name',
     stack: 'secret-stack',
@@ -61,7 +61,7 @@ test('a failed role reports failure without anything from its error', async (t) 
   assert.doesNotMatch(JSON.stringify(records), /secret-/);
 });
 
-test('a configuration refusal is printed locally and not logged', async (t) => {
+test('WRK-2 WRK-35: a configuration refusal is printed locally and not logged', async (t) => {
   const { records, stderr } = await host(t, async () => {
     throw new ConfigurationError('Invalid Worker configuration: WORKER_ROLE');
   });
@@ -69,7 +69,7 @@ test('a configuration refusal is printed locally and not logged', async (t) => {
   assert.doesNotMatch(JSON.stringify(records), /WORKER_ROLE/);
 });
 
-test('known role messages keep their text and nothing else is forwarded', async (t) => {
+test('WRK-36: declared role messages keep their text and others become worker diagnostic', async (t) => {
   const known = [
     'database connection error',
     'redis error',
@@ -93,7 +93,7 @@ test('known role messages keep their text and nothing else is forwarded', async 
   assert.doesNotMatch(JSON.stringify(records), /secret-/);
 });
 
-test('activity reports become records with their level and fields', async (t) => {
+test('WRK-37: unit start and end records carry their level and fields', async (t) => {
   const failed = {
     activity: 'publish',
     durationMs: 3,
@@ -125,7 +125,7 @@ test('activity reports become records with their level and fields', async (t) =>
   ]);
 });
 
-test('outcome and count fields are written as they are, at info', async (t) => {
+test('WRK-37: a unit that returned is recorded at info whatever its outcome fields', async (t) => {
   const held = {
     activity: 'closeFinance',
     durationMs: 4,

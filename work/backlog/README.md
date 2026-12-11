@@ -23,6 +23,7 @@ Deferred work items: worthwhile, but outside the current horizon. Each record st
 | [Platform-estate simplification](platform-estate-simplification/PROPOSAL.md) | Recorded 2026-12-03; to be judged with the release environment |
 | [Release environment](release-environment/PROPOSAL.md) | Owner intent recorded 2026-12-07 |
 | [Usage exhaustion and continuation](usage-exhaustion-continuation/PROPOSAL.md) | Owner product direction recorded 2026-12-07 |
+| [Further decision records](further-decision-records/PROPOSAL.md) | Choices left without a record when 0003 to 0014 were accepted, 2026-12-11 |
 | [Real-time story life](real-time-life/PROPOSAL.md) | Legacy product specification; deferred by the owner 2026-12-10 |
 | [Operator back office](operator-back-office/PROPOSAL.md) | Proposed legacy admin specification; deferred by the owner 2026-12-10 |
 | [Large shared worlds](large-shared-worlds/PROPOSAL.md) | Legacy product vision; deferred by the owner 2026-12-10 |

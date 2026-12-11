@@ -14,25 +14,25 @@ An application runs, routes, hosts and assembles; packages hold what the product
 - **API** controllers authorize, parse, delegate to a package and map the result to HTTP.
 - **Worker** is a generic host that knows how to perform work and not what the work is: one role per process, selected by validated configuration from compiled compositions, with bounded intake and ordered shutdown. Workflows, activities and their business meaning live in packages.
 
-**Check:** `domain-no-nestjs` in `pnpm lint:deps` keeps framework code out of domain packages; placing logic in an app is review only.
+**Check:** `pnpm lint:deps` (`domain-no-nestjs` keeps framework code out of domain packages; `web-app-no-backend` keeps `apps/web` to server packages' `./schemas`); placing logic in an app is review only.
 
 ### P2. Dependencies point one way
 
 `apps → packages`, never the reverse; runtime code never imports a tool; there are no package cycles. Within packages, families are navigation, not permissions: a new edge needs a reason.
 
-**Check:** `pnpm lint:deps` (`no-import-app`, `no-import-tool`, `no-cycle`, `no-undeclared`, `no-cross-package-relative`), and Turborepo rejects workspace dependency cycles.
+**Check:** `pnpm lint:deps` (`no-import-app`, `no-import-tool`, `no-cycle`, `no-cross-package-relative`), `import-x/no-extraneous-dependencies` in `pnpm lint` for declared dependencies, and Turborepo rejects workspace dependency cycles.
 
 ### P3. The browser side is separate
 
 Browser code lives in the `web` family: `apps/web → <capability>-web → design-system`, plus the browser-safe `./schemas` entry of a server package. A `web` package never imports a server entry, a database driver, a secret, a workflow or an activity, and capability `web` packages do not import each other; composition across capabilities happens in the route. The browser reaches the backend only over HTTP, with request and response schemas defined once in the server package's `./schemas`.
 
-**Check:** `pnpm lint:deps` (`browser-no-server`, `schemas-pure`, `web-peer-isolation`, `web-http-leaf`, `sql-free`) and `pnpm lint:web`.
+**Check:** `pnpm lint:deps` (`browser-no-server`, `schemas-pure`, `web-peer-isolation`, `web-http-leaf`, `design-system-leaf`, `sql-free`) and, for `'use client'` modules, `offscreen-web/no-client-server-reach` in `pnpm lint`.
 
 ### P4. One owner for each kind of state
 
 Each kind of data has one owning package, which alone declares its tables, writes them and opens the transactions that change them ([information](information.md)). Others use the owner's public operations, including its transaction-scoped operations when they must commit together. Each responsibility has one home: two clients for one resource, two schemas for one payload or two implementations of one rule are defects.
 
-**Check:** `db-package-leaf` and `db-subpaths` in `pnpm lint:deps` keep the database package free of domain tables; ownership of tables and rules is review only.
+**Check:** `@offscreen/db` declares no workspace runtime dependency, so `import-x/no-extraneous-dependencies` in `pnpm lint` keeps it free of domain tables, and its `exports` expose only `.` and `./migrate`; ownership of tables and rules is review only.
 
 ### P5. Public surfaces are deliberate
 
@@ -62,15 +62,15 @@ Model output is a proposal. What becomes part of a story, what is spent and who 
 
 | Choice | Where it applies | Decision record |
 | --- | --- | --- |
-| A TypeScript monorepo on pnpm workspaces and Turborepo | Every unit | [Not yet recorded](risks-and-debt.md) |
-| Next.js and React for the web application | Web, `web` packages | [0002](../decisions/0002-react-next-client.md) |
-| NestJS on Express for the HTTP API | API | Not yet recorded |
-| PostgreSQL as the one authoritative store, through Drizzle | Every package with state | Not yet recorded |
-| Temporal for durable execution | Worker, story-play, API | Not yet recorded |
-| Better Auth with GitHub sign-in and database sessions | authn, API | Not yet recorded |
-| An agent loop on the AI SDK with Mastra workspace tools, reaching models through OpenRouter | agents, models, story-play | Not yet recorded |
-| A modular monolith of packages with separate API and Worker processes, not services per capability | Every unit | Not yet recorded |
-| Redis publish and subscribe for progress hints | API, Worker, story-play | Not yet recorded |
-| S3-compatible object storage for large immutable bytes | temporal-payloads, API, Worker | Not yet recorded |
-| OpenTelemetry for logs, traces and metrics | observability, every application | Not yet recorded |
-| Kubernetes on any conforming cluster (Kind locally) with CloudNativePG, the Gateway API and Helm for release | Release | Not yet recorded |
+| A TypeScript monorepo on pnpm workspaces and Turborepo | Every unit | [0003](../decisions/0003-typescript-monorepo.md) |
+| Next.js and React for the web application | Web, `web` packages | [0005](../decisions/0005-next-react-web.md) |
+| NestJS on Express for the HTTP API | API | [0006](../decisions/0006-nestjs-api.md) |
+| PostgreSQL as the one authoritative store, through Drizzle | Every package with state | [0007](../decisions/0007-postgresql-drizzle.md) |
+| Temporal for durable execution | Worker, story-play, API | [0008](../decisions/0008-temporal-durable-execution.md) |
+| Better Auth with GitHub sign-in and database sessions | authn, API | [0011](../decisions/0011-better-auth-github.md) |
+| An agent loop on the AI SDK with Mastra workspace tools, reaching models through OpenRouter | agents, models, story-play | [0012](../decisions/0012-mastra-ai-sdk-openrouter.md) |
+| A modular monolith of packages run as separate Web, API and Worker processes, not services per capability | Every unit | [0004](../decisions/0004-modular-monolith.md) |
+| Redis publish and subscribe for progress hints | API, Worker, story-play | [0009](../decisions/0009-redis-progress-hints.md) |
+| S3-compatible object storage for large immutable bytes | temporal-payloads, API, Worker | [0010](../decisions/0010-s3-object-storage.md) |
+| OpenTelemetry for logs, traces and metrics | observability, every application | [0013](../decisions/0013-opentelemetry.md) |
+| Kubernetes on any conforming cluster (Kind locally) with CloudNativePG, the Gateway API and Helm charts under one Helmfile, for release | Release | [0014](../decisions/0014-kubernetes-deployment.md) |

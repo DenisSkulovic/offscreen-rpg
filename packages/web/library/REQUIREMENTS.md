@@ -1,15 +1,50 @@
 # Library screen requirements
 
-Component requirements of `@offscreen/library-web`. The source map and operating notes are in the [README](README.md).
+Component requirements of `@offscreen/library-web`, ID prefix `LW`. **Owns:** the story archive screen: browsing a story's committed Library documents as of one publication, a document's version history, and what the screen shows while it reads, fails or is refused. **Does not own:** which documents a reader may see and their classification ([Story Play](../../domain/story-play/REQUIREMENTS.md), [Document Collections](../../platform/document-collections/REQUIREMENTS.md)); rendering a document's text ([document-viewer](../document-viewer/REQUIREMENTS.md)); the session fence ([AW-15 to AW-21](../authn/REQUIREMENTS.md)); the transport ([web-http](../http/REQUIREMENTS.md)). The source map and development notes are in the [README](README.md).
 
-> **Needs clarification:** this requirement set is not written yet. Write it with the [component requirements skill](../../../.agents/skills/component-requirements/SKILL.md), starting from the [template](../../../.agents/skills/component-requirements/assets/REQUIREMENTS.md).
+## Purpose
 
-<!--
-Seeds for the author, generated from the manifests on 2026-12-10. Verify them; delete this comment when the set is written.
-Kind: Web package (see the unit kinds table in the skill).
-Public surface (package.json): ..
-Runtime consumers: apps/web.
-Depends on: packages/web/design-system, packages/web/document-viewer, packages/domain/story-play, packages/web/http.
-Claims to check: the README describes the unit today. Treat its statements as candidates, classify each
-(skill: Classification), and move what is not a requirement to its home.
--->
+Let a participant explore their story's committed supporting documents and their history, exactly as they were at any publication, without that exploration changing anything ([what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see)). Consumer: the archive page of `apps/web`.
+
+## Required behavior
+
+**What the archive shows.** Constrained by [what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see) and [history](../../../docs/product/story/continuity-and-history.md#history).
+
+- **LW-1** The archive shows a story's committed documents as of one concrete publication, as the API returns them; it never shows a draft or anything from the Storyteller's workspace.
+- **LW-2** Opened without a publication, the archive resolves the latest one once, and the address then names that concrete publication, so a reload never moves to a newer one.
+- **LW-3** The reader can choose any earlier publication and see the documents as they were then, including documents deleted since.
+- **LW-4** For an open document, the reader can list its versions and open any version exactly.
+- **LW-5** A document is rendered as Markdown or as plain text according to its media type. (not built: chosen by the `.md` file name)
+- **LW-6** A spoiler-sensitive document version stays hidden until the reader deliberately chooses to reveal it for that story. (not built: the archive read carries no classification)
+
+**Navigation.** Constrained by the [stack's state table](../../../.agents/rules/stack-web.md#state-and-data): navigable state lives in the URL.
+
+- **LW-7** The selected publication, document and version live in the address, survive a reload and can be shared within the same account.
+- **LW-8** Each new selection is a browser history entry, so Back and Forward move between selections. (not built: the address is replaced)
+- **LW-9** The archive links back to the story's current passage in one step.
+
+**Reading and failure.** Constrained by the [stack's four states](../../../.agents/rules/stack-web.md#components), [story context states](../../../docs/product/experience/story-context.md#states) and [responsiveness](../../../docs/product/policies/responsiveness.md#required-behavior).
+
+- **LW-10** The first view is read on the server and rendered with the page. (not built: read in the browser only)
+- **LW-11** While a region (the publications, the documents, the open document, its history) is loading, that region says so and is never shown as empty.
+- **LW-12** If a read fails for a reason a retry can help, the region shows an alert with a retry; the other regions stay usable. (not built: a failed publications read is ignored)
+- **LW-13** A publication with no documents says so and offers the way back to the story; a document with no earlier versions says so. (not built: an empty history shows nothing)
+- **LW-14** When a read answers not found, or the address names something that is not valid, the screen shows that this is not available and offers the latest publication, without a retry that cannot succeed. (not built: an invalid address offers a retry)
+- **LW-15** A response for an earlier selection never replaces what is shown for the current one.
+- **LW-16** Long lists (publications, documents, versions) are read in pages that the reader extends deliberately ([history is read in pages](../../../docs/system/performance-and-capacity.md#invariants)).
+
+**Accessibility.** Constrained by [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
+
+- **LW-17** The screen has one heading outline, marks the current document and version as current, announces loading politely, and is fully operable by keyboard at a 320 CSS pixel wide viewport.
+- **LW-18** Its controls are the design system's primitives and its links use the link token. (inspection) (not built: a hand-styled native select and underline-styled buttons)
+
+## Invariants
+
+- **LW-19** Reading the archive changes nothing, starts no work and spends nothing: the screen sends only reads ([revisiting changes nothing](../../../docs/product/story/continuity-and-history.md#invariants)).
+- **LW-20** Nothing from the archive is written to browser storage, and its cached reads end with the page's owner scope.
+
+## Not required
+
+- Editing documents, or a file browser over the Library's storage ([library and workbench, not required](../../../docs/product/storyteller/library-and-workbench.md#not-required)): the archive lists documents as the API presents them.
+- Searching documents: no product page asks for it.
+- Reference material a story draws on but does not own: it is not part of the story's Library.

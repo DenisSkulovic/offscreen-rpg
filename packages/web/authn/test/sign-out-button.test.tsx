@@ -9,7 +9,7 @@ vi.mock('../src/auth-client', () => ({
 }));
 
 describe('SignOutButton', () => {
-  it('leaves for /sign-in only after the server confirms sign-out', async () => {
+  it('AW-6 leaves for /sign-in only after the server confirms sign-out', async () => {
     signOut.mockResolvedValue({ data: { success: true }, error: null });
     const assign = vi.fn();
     vi.stubGlobal('location', { assign });
@@ -21,7 +21,7 @@ describe('SignOutButton', () => {
     vi.unstubAllGlobals();
   });
 
-  it('stays on the page with a retryable message when sign-out fails', async () => {
+  it('AW-7 stays signed in with a retryable alert when sign-out fails', async () => {
     signOut.mockResolvedValue({ data: null, error: { message: 'x' } });
     const assign = vi.fn();
     vi.stubGlobal('location', { assign });
@@ -35,7 +35,7 @@ describe('SignOutButton', () => {
     vi.unstubAllGlobals();
   });
 
-  it('navigates once and only after a deferred sign-out resolves', async () => {
+  it('AW-6 AW-8 navigates once and only after a deferred sign-out resolves', async () => {
     let settle: (value: unknown) => void = () => {};
     signOut.mockReset();
     signOut.mockReturnValue(new Promise((resolve) => (settle = resolve)));
@@ -58,7 +58,7 @@ describe('SignOutButton', () => {
     vi.unstubAllGlobals();
   });
 
-  it('never navigates on refusal or throw and allows an explicit retry', async () => {
+  it('AW-7 never navigates on refusal or throw and allows an explicit retry', async () => {
     signOut.mockReset();
     signOut.mockResolvedValueOnce({ data: null, error: { message: 'x' } });
     signOut.mockRejectedValueOnce(new Error('network'));
@@ -83,7 +83,7 @@ describe('SignOutButton', () => {
     vi.unstubAllGlobals();
   });
 
-  it('restores focus after failure only when the action still owned it', async () => {
+  it('AW-14 restores focus after failure only when the action still owned it', async () => {
     let settle: (value: unknown) => void = () => {};
     signOut.mockReset();
     signOut.mockReturnValue(new Promise((resolve) => (settle = resolve)));

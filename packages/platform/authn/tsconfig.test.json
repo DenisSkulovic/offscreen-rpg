@@ -1,5 +1,7 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "outDir": "build", "declaration": false },
-  "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"]
+  "compilerOptions": {
+    "outDir": "build",
+    "declaration": false
+  }
 }

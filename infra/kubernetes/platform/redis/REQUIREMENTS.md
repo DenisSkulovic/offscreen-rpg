@@ -14,6 +14,7 @@ Provide Redis to the API and the Worker on any cluster. An environment that uses
 - **RDS-4** Memory is bounded by a value, and at the bound Redis evicts the least recently used keys instead of refusing writes.
 - **RDS-5** Redis accepts connections only from inside the cluster, and only from the API and the Worker.
 - **RDS-6** The release's `helm test` authenticates and runs `PING`.
+- **RDS-7** The API's user may run the shared rate-limit count, `MULTI`, `EXEC`, `INCR`, `PEXPIRE` and `PTTL` ([API-29](../../../../apps/api/REQUIREMENTS.md#required-behavior)), and no command its process does not use, as the development `cache` user ([development Redis](../../../development/README.md#optional-redis-service)).
 
 ## Not required
 

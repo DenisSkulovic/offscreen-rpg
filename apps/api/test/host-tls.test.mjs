@@ -58,17 +58,17 @@ const env = (p, extra = {}) => ({
   ...extra,
 });
 
-test('absent pair means plain HTTP', () => {
+test('API-9 absent pair means plain HTTP', () => {
   assert.equal(readHostTlsOptions({}), undefined);
   assert.equal(readHostTlsOptions({ NODE_ENV: 'production' }), undefined);
 });
 
-test('valid pair is accepted', () => {
+test('API-9 valid pair is accepted', () => {
   const options = readHostTlsOptions(env(a));
   assert.ok(options.cert && options.key);
 });
 
-test('invalid configurations fail without echoing paths or key material', () => {
+test('API-6 API-9 invalid configurations fail without echoing paths or key material', () => {
   const loose = pair('loose');
   chmodSync(loose.key, 0o644);
   const link = join(dir, 'link-key.pem');
@@ -99,7 +99,7 @@ test('invalid configurations fail without echoing paths or key material', () => 
   }
 });
 
-test('createApp serves native HTTPS on loopback without a database query', async () => {
+test('API-9 createApp serves native HTTPS on loopback without a database query', async () => {
   const database = {
     close: async () => {},
     db: {},

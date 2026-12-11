@@ -9,7 +9,7 @@ const ORIGIN = 'http://localhost:3000';
 const LAUNCH_ID = 'c15c23b8-2d70-4091-bcb3-9a3fc18d8663';
 const USER = { id: 'user-live-1', name: 'Live', email: 'live@example.com' };
 
-test('live admission composer refusals map to forbidden, not outcome_unknown', () => {
+test('API-41 live admission composer refusals map to forbidden, not outcome_unknown', () => {
   for (const code of [
     'live_busy',
     'limit_missing',
@@ -22,7 +22,7 @@ test('live admission composer refusals map to forbidden, not outcome_unknown', (
   assert.equal(composerRefusal('transaction_failed').code, 'outcome_unknown');
 });
 
-test('live generated begin HTTP maps live_opening_policy_required to 403', async () => {
+test('API-41 live generated begin HTTP maps live_opening_policy_required to 403', async () => {
   const database = {
     close: async () => {},
     db: { execute: async () => ({ rows: [{}] }) },

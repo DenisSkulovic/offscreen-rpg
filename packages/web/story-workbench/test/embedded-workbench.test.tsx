@@ -17,6 +17,15 @@ const OLDER = id(4);
 
 const PUBLICATION = id(50);
 
+const attempt = () => screen.getByRole('combobox', { name: 'Attempt' });
+// OLDER is the story's first attempt.
+async function pickOlder() {
+  await userEvent.click(attempt());
+  await userEvent.click(
+    await screen.findByRole('option', { name: /attempt 1 ·/ }),
+  );
+}
+
 const entry = (attemptId: string, attemptOrdinal: number) => ({
   admissionId: id(100 + attemptOrdinal),
   purpose: 'opening',
@@ -342,7 +351,7 @@ const noRow = () =>
   expect(screen.queryByText(/step-one/)).not.toBeInTheDocument();
 
 describe('EmbeddedWorkbench', () => {
-  it('keeps the center mounted and inspects nothing until a panel opens', async () => {
+  it('SWB-4 keeps the center mounted and inspects nothing until a panel opens', async () => {
     const { show } = open(undefined);
     await click('turns 0');
     expect(
@@ -365,7 +374,7 @@ describe('EmbeddedWorkbench', () => {
     expect(requests.every((one) => one.startsWith('GET '))).toBe(true);
   });
 
-  it('lists the selected publication changes as plain text and pages on request', async () => {
+  it('SWB-14 lists the selected publication changes as plain text and pages on request', async () => {
     open(STORY);
     expect(requests.filter((one) => /changes/.test(one))).toEqual([]);
     await click('Documents');
@@ -383,12 +392,12 @@ describe('EmbeddedWorkbench', () => {
     expect(requests.every((one) => one.startsWith('GET '))).toBe(true);
   });
 
-  it('asks for no changes of an attempt without a publication', async () => {
+  it('SWB-12 asks for no changes of an attempt without a publication', async () => {
     open(STORY);
     await click('Documents');
     await click('Agent execution');
     expect(await screen.findByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
-    await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+    await pickOlder();
     expect(
       await screen.findByText(/no publication: not applicable/),
     ).toBeVisible();
@@ -397,7 +406,7 @@ describe('EmbeddedWorkbench', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('offers a retry after a failed changes read and hides old pages', async () => {
+  it('SWB-16 offers a retry after a failed changes read and hides old pages', async () => {
     api.changesStatus = 500;
     open(STORY);
     await click('Documents');
@@ -407,7 +416,7 @@ describe('EmbeddedWorkbench', () => {
     expect(await screen.findByText(/story\/<b>one<\/b>\.md/)).toBeVisible();
   });
 
-  it('says the manifest is loading, never "not applicable", until it has been read', async () => {
+  it('SWB-12 SWB-16 says the manifest is loading, never "not applicable", until it has been read', async () => {
     let release!: () => void;
     holds.manifest.set(
       LATEST,
@@ -426,7 +435,7 @@ describe('EmbeddedWorkbench', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('offers a retry when the manifest cannot be read, and shows no publication verdict', async () => {
+  it('SWB-16 offers a retry when the manifest cannot be read, and shows no publication verdict', async () => {
     api.status = 500;
     open(STORY);
     await click('Documents');
@@ -440,7 +449,7 @@ describe('EmbeddedWorkbench', () => {
     expect(requests.every((one) => one.startsWith('GET '))).toBe(true);
   });
 
-  it('ignores a late answer for a publication after the selection changed', async () => {
+  it('SWB-5 ignores a late answer for a publication after the selection changed', async () => {
     let releaseChanges!: () => void;
     holds.changes = new Promise<void>((resolve) => (releaseChanges = resolve));
     let releaseManifest!: () => void;
@@ -454,7 +463,7 @@ describe('EmbeddedWorkbench', () => {
       OLDER,
       new Promise<void>((resolve) => (releaseManifest = resolve)),
     );
-    await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+    await pickOlder();
     // The next manifest is also late: the panel says so instead of showing the old list.
     expect(
       await screen.findByText('Loading the inspection manifest.'),
@@ -470,7 +479,7 @@ describe('EmbeddedWorkbench', () => {
     expect(screen.queryByText('Loading committed changes.')).toBeNull();
   });
 
-  it('removes the panels when the changes read is concealed', async () => {
+  it('SWB-2 removes the panels when the changes read is concealed', async () => {
     api.changesStatus = 404;
     open(STORY);
     await click('Documents');
@@ -490,7 +499,7 @@ describe('EmbeddedWorkbench', () => {
       await userEvent.click(screen.getByRole('tab', { name: 'Usage' }));
     };
 
-    it('reads nothing until the tab is active, then shows exact labelled facts', async () => {
+    it('SWB-13 SWB-23 reads nothing until the tab is active, then shows exact labelled facts', async () => {
       open(STORY);
       await click('Agent execution');
       await row();
@@ -517,10 +526,10 @@ describe('EmbeddedWorkbench', () => {
       expect(requests.every((one) => one.startsWith('GET '))).toBe(true);
     });
 
-    it('shows the selected historical attempt exactly and labels scripted amounts', async () => {
+    it('SWB-13 shows the selected historical attempt exactly and labels scripted amounts', async () => {
       api.transport = 'scripted';
       await openUsage();
-      await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+      await pickOlder();
       expect(
         await screen.findByText(/Booked subtotal: \$0\.123456789 /),
       ).toBeVisible();
@@ -528,12 +537,12 @@ describe('EmbeddedWorkbench', () => {
       expect(screen.getByText(/closed to new dispatches/)).toBeVisible();
     });
 
-    it('does not show a late answer after the selection changed', async () => {
+    it('SWB-5 does not show a late answer after the selection changed', async () => {
       let release!: () => void;
       holds.usage = new Promise<void>((resolve) => (release = resolve));
       await openUsage();
       expect(await screen.findByText('Loading the expense.')).toBeVisible();
-      await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+      await pickOlder();
       release();
       expect(
         await screen.findByText(/Booked subtotal: \$0\.123456789 /),
@@ -541,7 +550,7 @@ describe('EmbeddedWorkbench', () => {
       expect(screen.queryByText(/Booked subtotal: \$0\.5 /)).toBeNull();
     });
 
-    it('shows nothing of a story after the owner changes', async () => {
+    it('SWB-5 shows nothing of a story after the owner changes', async () => {
       const { show } = open(STORY);
       await click('Agent execution');
       await userEvent.click(await screen.findByRole('tab', { name: 'Usage' }));
@@ -550,7 +559,7 @@ describe('EmbeddedWorkbench', () => {
       expect(screen.queryByText(/Booked subtotal/)).toBeNull();
     });
 
-    it('offers a retry after a failure and hides old rows', async () => {
+    it('SWB-16 offers a retry after a failure and hides old rows', async () => {
       api.usageStatus = 500;
       await openUsage();
       expect(
@@ -562,7 +571,7 @@ describe('EmbeddedWorkbench', () => {
       expect(await screen.findByText(/Booked subtotal/)).toBeVisible();
     });
 
-    it('reads nothing and says not applicable when no attempt is selected', async () => {
+    it('SWB-12 reads nothing and says not applicable when no attempt is selected', async () => {
       api.noAttempt = true;
       open(STORY);
       await click('Agent execution');
@@ -578,14 +587,17 @@ describe('EmbeddedWorkbench', () => {
     it.each([
       ['corrupt', /corrupt record \(not zero\)/],
       ['not-recorded', /No expense was recorded for this attempt/],
-    ] as const)('says %s distinctly, never zero', async (coverage, text) => {
-      api.usageUnavailable = coverage;
-      await openUsage();
-      expect(await screen.findByText(text)).toBeVisible();
-      expect(screen.queryByText(/Booked subtotal/)).toBeNull();
-    });
+    ] as const)(
+      'SWB-12 says %s distinctly, never zero',
+      async (coverage, text) => {
+        api.usageUnavailable = coverage;
+        await openUsage();
+        expect(await screen.findByText(text)).toBeVisible();
+        expect(screen.queryByText(/Booked subtotal/)).toBeNull();
+      },
+    );
 
-    it('re-reads the expense when a poll succeeds without a stream', async () => {
+    it('SWB-9 re-reads the expense when a poll succeeds without a stream', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       await openUsage();
       expect(await screen.findByText(/Live run/)).toBeVisible();
@@ -594,7 +606,7 @@ describe('EmbeddedWorkbench', () => {
       expect(await screen.findByText(/amounts are synthetic/)).toBeVisible();
     });
 
-    it('removes the panels when the expense read is concealed', async () => {
+    it('SWB-2 removes the panels when the expense read is concealed', async () => {
       api.usageStatus = 404;
       await openUsage();
       await waitFor(() =>
@@ -605,7 +617,7 @@ describe('EmbeddedWorkbench', () => {
     });
   });
 
-  it('closes the stream and forgets what was read when both panels close', async () => {
+  it('SWB-23 closes the stream and forgets what was read when both panels close', async () => {
     const { client } = open(STORY);
     await click('Agent execution');
     expect(await row()).toBeVisible();
@@ -615,7 +627,7 @@ describe('EmbeddedWorkbench', () => {
     await waitFor(() => expect(cached(client)).toBe(0));
   });
 
-  it('removes panels and data on a refusal and leaves the center alone', async () => {
+  it('SWB-2 removes panels and data on a refusal and leaves the center alone', async () => {
     const { client } = open(STORY);
     await click('turns 0');
     await click('Documents');
@@ -636,7 +648,7 @@ describe('EmbeddedWorkbench', () => {
     await waitFor(() => expect(cached(client)).toBe(0));
   });
 
-  it('drops the previous story when the story changes', async () => {
+  it('SWB-5 drops the previous story when the story changes', async () => {
     const { client, show } = open(STORY);
     await click('Agent execution');
     expect(await row(/\. step-one/)).toBeVisible();
@@ -655,7 +667,7 @@ describe('EmbeddedWorkbench', () => {
     );
   });
 
-  it('hides everything after a lost stream until a re-read succeeds', async () => {
+  it('SWB-8 hides everything after a lost stream until a re-read succeeds', async () => {
     open(STORY);
     await click('Agent execution');
     expect(await row()).toBeVisible();
@@ -672,11 +684,11 @@ describe('EmbeddedWorkbench', () => {
     expect(await row()).toBeVisible();
   });
 
-  it('keeps a picked attempt when updates arrive', async () => {
+  it('SWB-6 keeps a picked attempt when updates arrive', async () => {
     open(STORY);
     await click('Agent execution');
     expect(await row()).toBeVisible();
-    await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+    await pickOlder();
     expect(await row(/step-one-older/)).toBeVisible();
 
     const stream = FakeEventSource.open()[0]!;
@@ -684,14 +696,14 @@ describe('EmbeddedWorkbench', () => {
     api.stepId = 'changed';
     stream.send({ type: 'changed' });
     expect(await row(/changed-older/)).toBeVisible();
-    expect(screen.getByRole('combobox')).toHaveValue(OLDER);
+    expect(attempt()).toHaveTextContent('attempt 1 ·');
   });
 
-  it('re-reads on a heartbeat when the hint for a changed row was lost', async () => {
+  it('SWB-9 re-reads on a heartbeat when the hint for a changed row was lost', async () => {
     const { client } = open(STORY);
     await click('Agent execution');
     expect(await row()).toBeVisible();
-    await userEvent.selectOptions(screen.getByRole('combobox'), OLDER);
+    await pickOlder();
     expect(await row(/step-one-older/)).toBeVisible();
     const stream = FakeEventSource.open()[0]!;
     stream.ready();
@@ -703,11 +715,11 @@ describe('EmbeddedWorkbench', () => {
     stream.send({ type: 'heartbeat' });
 
     expect(await row(/rewritten-older/)).toBeVisible();
-    expect(screen.getByRole('combobox')).toHaveValue(OLDER);
+    expect(attempt()).toHaveTextContent('attempt 1 ·');
     expect(FakeEventSource.opened).toHaveLength(1);
   });
 
-  it('polls without a stream and re-reads rows that changed in place', async () => {
+  it('SWB-9 polls without a stream and re-reads rows that changed in place', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     open(STORY);
     act(() => {
@@ -720,7 +732,7 @@ describe('EmbeddedWorkbench', () => {
     expect(await row(/rewritten/)).toBeVisible();
   });
 
-  it('treats a silent stream as lost, and a heartbeat keeps it alive', async () => {
+  it('SWB-8 treats a silent stream as lost, and a heartbeat keeps it alive', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     open(STORY);
     act(() => {
@@ -742,7 +754,7 @@ describe('EmbeddedWorkbench', () => {
     expect(await screen.findByText(/Live: live/)).toBeVisible();
   });
 
-  it('resizes the side panels with the keyboard around the same center', async () => {
+  it('SWB-17 resizes the side panels with the keyboard around the same center', async () => {
     // happy-dom does no layout, and the panel group waits for a non-zero width.
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1000);
     open(STORY);
@@ -790,7 +802,7 @@ describe('EmbeddedWorkbench', () => {
     expect(screen.getByRole('button', { name: 'turns 1' })).toBeVisible();
   });
 
-  it('shows one side panel at a time on a narrow screen', async () => {
+  it('SWB-18 shows one side panel at a time on a narrow screen', async () => {
     window.happyDOM.setViewport({ width: 500 });
     open(STORY);
     await click('turns 0');

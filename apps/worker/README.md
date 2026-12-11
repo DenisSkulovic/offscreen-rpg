@@ -2,31 +2,7 @@
 
 `apps/worker` is the generic composition root for background processing. It owns no business work: one compiled workload role per process. Story Play on Temporal is the sole compiled workload. Boundary laws: [architecture boundaries](../../.agents/rules/architecture-boundaries.md).
 
-## Requirements
-
-The requirement set of this application, in the [requirement-set shape](../../.agents/rules/documentation.md#requirement-sets). How health reports the process's own state is a system requirement in [observability and operability](../../docs/system/observability-and-operability.md#health); what telemetry may contain is in [privacy and data lifecycle](../../docs/system/privacy-and-data-lifecycle.md#invariants).
-
-### Purpose
-
-Host one compiled background workload per process, today Story Play on durable execution, from validated configuration, with a lifecycle and health that an operator can rely on. Consumers: the durable-execution service that dispatches to it, and operators.
-
-### Required behavior
-
-- A process runs exactly one role. An unknown role or invalid configuration is refused before any connection, naming variables, never values.
-- One owner handles termination signals for the process.
-- Shutdown intent makes readiness false at once. The process then drains admitted work within a bounded time and forces stop after a further bounded time. A forced stop is a failure, not a clean drain.
-- An unexpected end of the running workload, whether it resolves or rejects, is a failure. There is no restart loop inside the process.
-- Cleanup never masks the primary failure. The process exits nonzero on a fatal error, a failed cleanup or a missed deadline.
-- Telemetry is shut down after the host settles, including when the host fails to load, and only then does the process exit.
-- The process reports its database pool and, in development, its query durations. Its log records are fixed messages with bounded fields, and never carry an error's name, message, stack or cause.
-
-> **Needs clarification.** Whether each shutdown, drain and failure rule above applies to this Worker as built, where durable execution handles signals and draining, is for the owner to confirm.
-
-### Not required
-
-- Business work: the workload's owning package.
-- Admission of funded work from an environment setting: funding comes from the database-backed payer and account rules.
-- A deployed Worker workload, image or sizing: none exists.
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
 ## Source layout
 
@@ -49,11 +25,14 @@ stdout carries these fixed records, none holding an error's name, message, stack
 
 - Lifecycle: `worker starting`, `worker stopped`, `worker failed`.
 - Role diagnostics, at error level: `database connection error`, `redis error`, `redis connection error`, `story play opening start failed; left to the reconciler`, `story play reconciliation of a row failed`, `story play attempt start failed; left to the reconciler`, `agent_tracing_config_invalid`, `agent_tracing_span_rejected`, `agent_tracing_shutdown_failed`, `agent_tracing_start_failed`. Any other message from the role is written as `worker diagnostic`.
-- Activities: `activity started`, `activity completed`, `activity cancelled` (info) and `activity failed` (error), with the fields listed under [Story Play activity diagnostics](../../packages/domain/story-play/README.md#activity-diagnostics). Severity follows only whether the Activity returned: a held settlement, a refusal or a reconcile pass with failed rows is `activity completed` at info, told apart by its `outcome`, `reason` and counts.
+- Activities: `activity started`, `activity completed`, `activity cancelled` (info) and `activity failed` (error), with the fields listed under [Story Play activity diagnostics](../../packages/domain/story-play/README.md#activity-diagnostics), to which the host adds the unit's `role`, `system` (`temporal`), `source` (the task queue), `unitId` (Workflow ID, run ID and Activity ID) and `attempt`. Severity follows only whether the Activity returned: a held settlement, a refusal or a reconcile pass with failed rows is `activity completed` at info, told apart by its `outcome`, `reason` and counts.
 
-Not done yet: activity records carry no per-attempt or per-execution identifier, so a record cannot be tied to one attempt and concurrent runs of one Activity cannot be told apart. Holds that persist are not reported again; see the [limits of the diagnostics](../../packages/domain/story-play/README.md#activity-diagnostics). The outcome, reason and count fields have not been seen delivered from a running Worker. A Collector that admits the activity fields must validate them itself rather than trust the sender.
+ A configuration refusal also prints its variable names to stderr, which is not exported. Export is off by default and takes the settings of [`@offscreen/observability/config`](../../packages/foundation/observability/src/config.ts), with service name `game-worker`. Each Activity runs in one span, `process <task queue>` in scope `offscreen.worker`. The span continues the trace carried in Temporal's `_tracer-data` header, or starts a new trace, and is the only span the process exports. Records written during the Activity carry its trace and span ids. Metrics, labelled with `messaging.system`, `messaging.destination.name` and `offscreen.worker.role`:
 
- A configuration refusal also prints its variable names to stderr, which is not exported. Export is off by default and takes the settings of [`@offscreen/observability/config`](../../packages/foundation/observability/src/config.ts), with service name `game-worker` and no traces. `main.ts` shuts telemetry down after the host settles, including when the host fails to load (reported on stderr as `Worker host could not start`), and only then exits 1 on a failure. Temporal alone handles signals and draining. The role also reports its database pool as `runtime`, and in `development` the process records its query durations ([database metrics](../../packages/foundation/observability/README.md)).
+- per unit kind: `messaging.process.duration` by `offscreen.worker.outcome` (`completed`; `cancelled` only for a requested cancellation the Activity honoured; otherwise `retried` or `dead_lettered`, the last when the failure is non-retryable, its type is one the retry policy lists, its attempt is the last the policy allows, or the next attempt could not start before its schedule-to-close deadline; a drain, a reset or a pause counts as a retryable failure, as the SDK reports it), `offscreen.worker.unit.wait.duration`, `offscreen.worker.unit.active`, `offscreen.worker.drain.units_stopped`, and `offscreen.worker.unit.unstarted` for a unit the SDK could not run outside any handler: an Activity whose input did not decode or whose handler is not registered, which the SDK fails as retryable, and a Workflow task whose codec could not decode it, which Temporal retries until the Workflow's run timeout, counted once per retry and, because the SDK has evicted the Workflow by then, with unit kind `unknown` (the host counts both from the SDK's logger);
+- per source: `offscreen.worker.unit.limit` (the Activity slots), `offscreen.worker.source.state` (1 for the Temporal Worker's state), `offscreen.worker.source.connected` (1 while the Temporal frontend serves, asked at each export within the readiness bound) and `offscreen.worker.drain.duration`, from the shutdown signal until the source and its resources stopped.
+
+`main.ts` shuts telemetry down after the host settles, including when the host fails to load (reported on stderr as `Worker host could not start`), and only then exits 1 on a failure. The host owns SIGTERM and SIGINT and asks the Temporal Worker to drain; the SDK's own signal handling is off. The role also reports its database pool as `runtime`, and in `development` the process records its query durations ([database metrics](../../packages/foundation/observability/README.md)).
 
 Agent tracing is separate from that export and off by default. With `AGENT_TRACING_ENDPOINT` and `AGENT_TRACING_API_KEY`, which the [development launcher](../../docs/guides/agent-tracing.md) sets, and a `development-poc` deployment, the role records one metadata span per story Activity through [`@offscreen/observability/agent-tracing`](../../packages/foundation/observability/README.md). Each span is its own trace, grouped by attempt, and spans can be lost; they carry no story text. Tracing starts after the reconcile schedule exists, and a start failure leaves it off. Shutdown follows the rest of the role's cleanup and is abandoned after 3 seconds.
 
@@ -63,7 +42,16 @@ Health listens on `HEALTH_HOST:HEALTH_PORT`: `/livez`, `/startupz`, `/readyz`.
 
 ```bash
 pnpm --filter @offscreen/worker typecheck
-pnpm exec turbo run test --filter=@offscreen/worker   # builds, then runs the offline refusal tests
+pnpm exec turbo run test --filter=@offscreen/worker   # builds, then runs the offline tests
 ```
 
 No Worker image or Deployment exists.
+
+## Known gaps
+
+- Not built: a Workflow task whose input the payload converter cannot decode fails inside the SDK's sandbox and is not counted; Temporal retries it until the Workflow's run timeout, which bounds it (WRK-13). Counting it needs the SDK's own Workflow task failure metric. No deployment sets a termination grace period to check WRK-58 against. No dashboard shows the unit metrics yet ([OBG-32](../../infra/platform/observability/dev/REQUIREMENTS.md#required-behavior)). How often a failed unit is offered again is bounded by its role's retry policy; Story Play bounds every policy.
+- `offscreen.worker.unit.unstarted` counts every failed attempt, retries included; whether the last one ended the unit is not reported. The SDK's own error record for such a start, written to stderr (not exported), carries the error text and the task with its encrypted payloads.
+- The unit metrics and spans are proven against in-memory OpenTelemetry providers and a stand-in Activity context. Their delivery through the Collector from a running Worker is NOT RUN.
+- The Temporal frontend health check behind readiness (WRK-14) and the SDK's forced stop (WRK-21) are proven only against a fake SDK, not against a Temporal server.
+- Holds that persist are not reported again; see the [limits of the diagnostics](../../packages/domain/story-play/README.md#activity-diagnostics). The outcome, reason and count fields have not been seen delivered from a running Worker. A Collector that admits the activity fields must validate them itself rather than trust the sender.
+- Shown only by demonstration or inspection and not demonstrated: competing processes (WRK-5), redelivery after a lost process (WRK-7) and cancellation reaching a handler (WRK-11) on a real Temporal server; the memory and event-loop objective has no numbers.

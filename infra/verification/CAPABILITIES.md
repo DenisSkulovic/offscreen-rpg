@@ -55,7 +55,7 @@ pnpm infra:verify --suite source --json
 `smoke` and `full` are not implemented yet (exit 2). The source suite invokes only `node --test` groups listed below.
 
 - `node --test infra/environments/platform-plan.test.mjs infra/images/distribution/kind-image-loader.test.mjs`.
-- `node --test infra/workloads/tests/*.test.mjs` (Helm required for render tests).
+- `pnpm release:check` (Helm and Helmfile required).
 - `node --test infra/environments/release/test/*.test.mjs`.
 - `node --test infra/platform/rabbitmq/tests/install.test.mjs infra/platform/rabbitmq/tests/inventory.test.mjs infra/platform/rabbitmq/tests/readiness.test.mjs infra/platform/rabbitmq/tests/lifecycle.test.mjs` (`rabbitmq` source group).
 - `node --test infra/platform/rabbitmq/tests/render.test.mjs` (`rabbitmq-render`; Helm required).

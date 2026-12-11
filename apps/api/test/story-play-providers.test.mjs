@@ -29,7 +29,7 @@ function recordingTx() {
   return { rows, insert: () => ({ values: async (row) => rows.push(row) }) };
 }
 
-test('outside development-poc the refusing defaults stay bound', () => {
+test('API-3 outside development-poc the refusing defaults stay bound', () => {
   for (const env of [
     {},
     { OFFSCREEN_DEPLOYMENT: 'staging' },
@@ -42,14 +42,14 @@ test('outside development-poc the refusing defaults stay bound', () => {
   assert.equal(launchDeps(undefined).designate, undefined);
 });
 
-test('an allowlist outside development-poc refuses to boot', () => {
+test('API-3 API-5 an allowlist outside development-poc refuses to boot', () => {
   assert.throws(
     () => readInspectionConfig({ DEV_INSPECTORS: INSPECTOR }),
     /DEV_INSPECTORS/,
   );
 });
 
-test('only an allowlisted actor is designated or may hold', async () => {
+test('API-26 only an allowlisted actor is designated or may hold', async () => {
   const deps = launchDeps(
     readInspectionConfig({
       OFFSCREEN_DEPLOYMENT: 'development-poc',

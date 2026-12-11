@@ -45,7 +45,7 @@ Describe the release environment once, as Kubernetes desired state that any conf
 
 - **KUB-22** Every namespace the definition creates enforces the Pod Security Standard `restricted`.
 - **KUB-23** Every container declares CPU and memory requests and a memory limit.
-- **KUB-24** Every long-running container has a readiness probe.
+- **KUB-24** Every container that receives traffic through a Service has a readiness probe, so the Service sends traffic only to ready Pods.
 - **KUB-25** Every namespace denies ingress by default; NetworkPolicies allow only the flows the composition needs, named in the set of the service that receives them.
 - **KUB-26** Every workload with more than one replica has a PodDisruptionBudget.
 

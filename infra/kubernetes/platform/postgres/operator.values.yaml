@@ -1,0 +1,10 @@
+# CloudNativePG operator 1.31.0 (chart 0.30.0) (PG-1). CRDs are part of the release.
+image:
+  tag: 1.31.0@sha256:6ed63fb1eabc68487e1abdc5ca70973ccb8caced885f887a8953f0260ca9293e
+crds:
+  create: true
+resources:
+  requests: { cpu: 50m, memory: 128Mi }
+  limits: { memory: 512Mi }
+monitoring:
+  podMonitorEnabled: false

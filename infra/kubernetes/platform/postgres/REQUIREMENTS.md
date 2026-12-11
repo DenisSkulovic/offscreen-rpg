@@ -20,6 +20,7 @@ Provide PostgreSQL to the API, the Worker, the migration Job and Temporal throug
 - **PG-5** The application database is owned by the migration role. Temporal's history and visibility databases are each owned by the Temporal role and are not reachable by the application roles.
 - **PG-6** Each consumer receives its connection through a Secret with the keys `host`, `port`, `dbname`, `user`, `password` and `uri`; an external PostgreSQL is attached with a Secret of the same keys (KUB-4).
 - **PG-7** The database accepts connections only from inside the cluster, and only from the API, the Worker, the migration Job, Temporal and the operator.
+- **PG-15** Every connection to the database is encrypted with TLS: the server accepts no unencrypted connection, and each consumer's `uri` requires encryption.
 
 **Backup and restore.** Constrained by [durability and recovery](../../../../docs/system/durability-and-recovery.md#required-behavior).
 
@@ -45,4 +46,5 @@ Provide PostgreSQL to the API, the Worker, the migration Job and Temporal throug
 
 - A connection pooler: none until a measured connection load needs one.
 - Logical replication, sharding or more than one database cluster.
+- Consumers verifying the server's certificate inside the cluster: the network policy (PG-7) limits who reaches the server. An external database may require verification in its `uri`.
 - Backups that survive deleting the Kind cluster when the object store is inside it (KND).

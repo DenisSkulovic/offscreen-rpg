@@ -1,13 +1,10 @@
 'use client';
+import { isOwnerRefusal } from '@offscreen/authn-web';
 
 import { type QueryState, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { PlayerPhase } from '@offscreen/story-play/schemas';
-import {
-  isOwnerRefusal,
-  type StorySnapshot,
-  storyViewOptions,
-} from '../queries';
+import { type StorySnapshot, storyViewOptions } from '../queries';
 
 const DELAYS_MS = [2_000, 5_000, 10_000] as const;
 

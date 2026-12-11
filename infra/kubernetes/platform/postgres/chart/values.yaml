@@ -1,0 +1,21 @@
+# Set by the release definition from the environment (environments/defaults.yaml, postgres).
+instances: 1
+image: ''
+storageSize: 1Gi
+storageClass: ''
+database: storyhand
+maxConnections: 100
+resources: {}
+backup:
+  enabled: false
+  schedule: ''
+  retention: ''
+  destinationPath: ''
+  endpointURL: ''
+  secretName: ''
+# Whether Temporal runs in the cluster and needs its role and two databases (PG-4, PG-5).
+temporal: false
+consumers:
+  appNamespace: storyhand
+  cnpgNamespace: cnpg-system
+  temporalNamespace: temporal

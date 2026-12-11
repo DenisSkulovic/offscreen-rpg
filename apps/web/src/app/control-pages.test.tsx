@@ -33,8 +33,9 @@ function adminAnswers(status: number, body: unknown) {
   );
 }
 
-const refused = (status: number, code: string) =>
+const refused = (status: number, code: string) => {
   adminAnswers(status, { type: 'about:blank', title: 'x', status, code });
+};
 
 const routes = [
   ['layout', () => ControlLayout({ children: 'private' })],
@@ -63,20 +64,20 @@ describe.each(routes)('Control %s', (_name, render) => {
     [403, 'forbidden'],
     // A release host has no Admin routes.
     [404, 'not_available'],
-  ])('is not found when the API answers %i', async (status, code) => {
+  ])('WEB-17 is not found when the API answers %i', async (status, code) => {
     refused(status, code);
     await expect(render()).rejects.toThrow('NEXT_NOT_FOUND');
     expect(requested).toEqual(['/api/me', '/api/admin/me']);
   });
 
-  it('shows only the unavailable state when admission cannot be checked', async () => {
+  it('WEB-18 shows only the unavailable state when admission cannot be checked', async () => {
     refused(503, 'unavailable');
     const element = await render();
     expect((element.type as { name: string }).name).toBe('ControlUnavailable');
     expect(element.props).toEqual({});
   });
 
-  it('renders once the API admits the session', async () => {
+  it('WEB-16 renders once the API admits the session, checked by this route itself', async () => {
     adminAnswers(200, {
       environment: 'offscreen-0123456789abcdef',
       actions: ['control.enter'],

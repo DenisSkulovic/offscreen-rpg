@@ -5,6 +5,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnerScope, PageIdentity } from '../src/owner-scope';
 
+// The entry also exports the sign-in screens; their client is not under test here.
+vi.mock('../src/auth-client', () => ({ authClient: {} }));
+
 const reload = vi.fn();
 beforeEach(() => {
   reload.mockReset();
@@ -42,7 +45,7 @@ function Mutation({ run }: { run: () => Promise<string> }) {
 }
 
 describe('OwnerScope', () => {
-  it('keeps one cache for pages of the same session', () => {
+  it('AW-15 keeps one cache for pages of the same session', () => {
     const page = (id: string) =>
       scope(
         'a',
@@ -59,7 +62,7 @@ describe('OwnerScope', () => {
     expect(screen.getByText('two')).toBeInTheDocument();
   });
 
-  it('drops the old private interface and reloads once for another session', async () => {
+  it('AW-16 drops the private interface and reloads once for another session', async () => {
     const effect = vi.fn();
     function Private() {
       effect();
@@ -86,7 +89,7 @@ describe('OwnerScope', () => {
     expect(first.getQueryData(['private'])).toBeUndefined();
   });
 
-  it('handles concurrent owner refusals from queries once', async () => {
+  it('AW-17 handles concurrent owner refusals once, without reloading', async () => {
     const run = vi.fn(() => Promise.reject(ownerChanged));
     const view = render(scope('a', null));
     client.setQueryData(['private'], 'secret');
@@ -111,7 +114,7 @@ describe('OwnerScope', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('handles an owner refusal from a mutation and never replays it', async () => {
+  it('AW-17 handles an owner refusal from a command and never sends it again', async () => {
     const run = vi.fn(() => Promise.reject(ownerChanged));
     render(scope('a', <Mutation run={run} />));
     client.setQueryData(['private'], 'secret');
@@ -121,7 +124,7 @@ describe('OwnerScope', () => {
     expect(client.getQueryData(['private'])).toBeUndefined();
   });
 
-  it('tells a mutation already running that its scope is over', async () => {
+  it('AW-19 aborts the signal of a command already running', async () => {
     let finish!: () => void;
     const after = vi.fn();
     function Chain() {
@@ -149,7 +152,7 @@ describe('OwnerScope', () => {
     expect(after).toHaveBeenCalledWith(true);
   });
 
-  it('cancels in-flight reads, whose late result cannot return to the cache', async () => {
+  it('AW-17 cancels in-flight reads, whose late result cannot return to the cache', async () => {
     const reads: { signal: AbortSignal; settle: (value: string) => void }[] =
       [];
     function Slow() {
@@ -180,7 +183,7 @@ describe('OwnerScope', () => {
     { status: 409, code: 'selection_stale' },
     { status: 404, code: 'web_owner_changed' },
     new Error('network'),
-  ])('leaves other failures to the feature (%o)', async (error) => {
+  ])('AW-21 leaves other failures to the feature (%o)', async (error) => {
     const view = render(scope('a', null));
     client.setQueryData(['private'], 'kept');
     view.rerender(
@@ -189,5 +192,45 @@ describe('OwnerScope', () => {
     expect(await screen.findByText('one:error')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(client.getQueryData(['private'])).toBe('kept');
+  });
+
+  it('AW-20 retries no failed read unless the feature asks', async () => {
+    const run = vi.fn(() => Promise.reject(new Error('network')));
+    render(scope('a', <Query id="once" run={run} />));
+    expect(await screen.findByText('once:error')).toBeInTheDocument();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('AW-18 moves focus to the notice', async () => {
+    const run = vi.fn(() => Promise.reject(ownerChanged));
+    render(scope('a', <Query id="one" run={run} />));
+    const notice = await screen.findByRole('alert');
+    expect(notice.contains(document.activeElement)).toBe(true);
+  });
+
+  it('AW-22 exports the owner-refusal rule for feature packages', async () => {
+    const entry = (await import('../src/index')) as Record<string, unknown>;
+    const isOwnerRefusal = entry.isOwnerRefusal as (e: unknown) => boolean;
+    expect(isOwnerRefusal(ownerChanged)).toBe(true);
+    expect(isOwnerRefusal({ status: 401, code: 'x' })).toBe(true);
+    expect(isOwnerRefusal({ status: 404, code: 'web_owner_changed' })).toBe(
+      false,
+    );
+  });
+
+  it('AW-26 a scope ending during a command says its outcome is unknown', async () => {
+    let finish: (value: string) => void = () => {};
+    const run = vi.fn(
+      () => new Promise<string>((resolve) => (finish = resolve)),
+    );
+    const view = render(scope('a', <Mutation run={run} />));
+    await userEvent.setup().click(screen.getByRole('button'));
+    view.rerender(
+      scope('a', <Query id="gone" run={() => Promise.reject(ownerChanged)} />),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /may or may not have/i,
+    );
+    finish('late');
   });
 });

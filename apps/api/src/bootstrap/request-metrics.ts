@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   context,
   metrics,
+  propagation,
   ROOT_CONTEXT,
   SpanKind,
   SpanStatusCode,
@@ -24,20 +25,30 @@ const BOUNDARIES = [
 ];
 
 /**
- * A new trace for this request, and the context that carries it. `ROOT_CONTEXT` and no
- * header extraction: a caller's `traceparent`, `tracestate` and `baggage` are ignored.
+ * The request's span, joined to the request's W3C `traceparent`, and the context that carries it.
+ * Only Web's server sets it: the release route and Web's development forwarding remove it from
+ * browser requests (WEB-55). `tracestate` and `baggage` are never read: they carry caller data.
  */
-function startRequestSpan(tracer: Tracer, method: string) {
+function startRequestSpan(
+  tracer: Tracer,
+  method: string,
+  headers: IncomingMessage['headers'],
+) {
   try {
+    const { traceparent } = headers;
+    const parent = propagation.extract(
+      ROOT_CONTEXT,
+      typeof traceparent === 'string' ? { traceparent } : {},
+    );
     const span = tracer.startSpan(
       requestSpanName(method),
       {
         kind: SpanKind.SERVER,
         attributes: { 'http.request.method': method },
       },
-      ROOT_CONTEXT,
+      parent,
     );
-    return { span, requestContext: trace.setSpan(ROOT_CONTEXT, span) };
+    return { span, requestContext: trace.setSpan(parent, span) };
   } catch {
     return undefined;
   }
@@ -113,7 +124,7 @@ export function requestMetricsAndSpan() {
   return (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const started = performance.now();
     const method = knownMethod(req) ?? '_OTHER';
-    const traced = startRequestSpan(tracer, method);
+    const traced = startRequestSpan(tracer, method, req.headers);
     if (traced) {
       bindResponse(traced.requestContext, res);
     }

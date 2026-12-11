@@ -21,7 +21,7 @@ export function LaunchStatusScreen({
    */
   renderFrame?: (storyId: string | undefined, screen: ReactNode) => ReactNode;
 }>) {
-  const { view, error, notAdmitted, premise, checking, check } =
+  const { view, error, notAdmitted, certainAfter, premise, checking, check } =
     useLaunchStatus(props);
 
   const screen = (
@@ -41,11 +41,11 @@ export function LaunchStatusScreen({
               ? 'This status may be out of date.'
               : 'We do not know yet whether this story started. Do not begin it again.'}
           </p>
-          {error.certainAfter ? (
+          {certainAfter ? (
             <p>
               We can be certain after{' '}
-              <time dateTime={error.certainAfter}>
-                {new Date(error.certainAfter).toLocaleTimeString()}
+              <time dateTime={certainAfter}>
+                {new Date(certainAfter).toLocaleTimeString()}
               </time>
               .
             </p>

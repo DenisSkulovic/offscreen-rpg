@@ -1,124 +1,123 @@
-import type { Components } from 'react-markdown';
-import ReactMarkdown from 'react-markdown';
-import { useCallback, useMemo, useState } from 'react';
+import {
+  type ComponentPropsWithoutRef,
+  createElement,
+  type ReactNode,
+} from 'react';
+import ReactMarkdown, { type Components } from 'react-markdown';
+import rehypeSlug from 'rehype-slug';
+import { Preformatted } from './preformatted';
 
-/** Allows only https: URLs and in-page #fragment links after sanitization. */
-export function sanitizeMarkdownUrl(url: string): string {
-  const trimmed = url.trim();
+/** Heading identifiers derived from a document carry this prefix, so they never collide with the host page (GitHub's convention). */
+const ID_PREFIX = 'user-content-';
+
+export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
+
+/** An absolute `https:` URL or an in-document fragment; anything else is not a link. */
+function safeHref(url: string | undefined): string | undefined {
+  const trimmed = url?.trim() ?? '';
   if (trimmed.startsWith('#')) {
-    return trimmed;
+    return trimmed.length > 1 ? `#${ID_PREFIX}${trimmed.slice(1)}` : undefined;
   }
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol === 'https:') {
-      return parsed.href;
-    }
+    return parsed.protocol === 'https:' ? parsed.href : undefined;
   } catch {
-    /* reject relative and malformed URLs */
-  }
-  return '';
-}
-
-function resolveSafeHref(href: string | undefined): string | undefined {
-  if (href === undefined) {
     return undefined;
   }
-  const sanitized = sanitizeMarkdownUrl(href);
-  return sanitized.length > 0 ? sanitized : undefined;
 }
 
-type InertSafeLinkProps = {
-  href?: string;
-  children?: React.ReactNode;
-};
-
-function InertSafeLink({ href, children }: InertSafeLinkProps) {
-  const safeHref = resolveSafeHref(href);
-  const [activated, setActivated] = useState(false);
-
-  const activate = useCallback(() => {
-    if (!safeHref) {
-      return;
-    }
-    if (safeHref.startsWith('#')) {
-      window.location.hash = safeHref;
-      return;
-    }
-    setActivated(true);
-    window.open(safeHref, '_blank', 'noopener,noreferrer');
-  }, [safeHref]);
-
-  if (!safeHref) {
+function Link({
+  href,
+  children,
+}: {
+  href?: string | undefined;
+  children?: ReactNode;
+}) {
+  const target = safeHref(href);
+  if (target === undefined) {
     return <span>{children}</span>;
   }
-
-  if (activated) {
-    return (
-      <a href={safeHref} rel="noreferrer noopener" target="_blank">
-        {children}
-      </a>
-    );
-  }
-
+  const external = !target.startsWith('#');
   return (
-    <span
-      role="link"
-      tabIndex={0}
-      onClick={(event) => {
-        event.preventDefault();
-        activate();
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          activate();
-        }
-      }}
+    <a
+      href={target}
+      className="text-primary underline underline-offset-4"
+      {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
     >
       {children}
-    </span>
+    </a>
   );
 }
 
-type ImageAsTextProps = {
-  alt?: string;
-  src?: string;
-};
+/** The alternative text, or else the address the image would have come from. */
+function imageLabel(alt: string | undefined, src: unknown): string {
+  const text = alt?.trim() ?? '';
+  if (text !== '') {
+    return text;
+  }
+  return typeof src === 'string' ? src.trim() : '';
+}
 
-function ImageAsText({ alt, src }: ImageAsTextProps) {
-  const label = alt?.trim() || src?.trim() || '';
+function ImageAsText({
+  alt,
+  src,
+}: {
+  alt?: string | undefined;
+  src?: unknown;
+}) {
+  const label = imageLabel(alt, src);
   return <span>{label ? `[image: ${label}]` : '[image]'}</span>;
 }
 
-const markdownComponents: Components = {
-  a: ({ href, children }) => (
-    <InertSafeLink {...(href !== undefined ? { href } : {})}>
-      {children}
-    </InertSafeLink>
-  ),
-  img: ({ alt, src }) => (
-    <ImageAsText
-      {...(alt !== undefined ? { alt } : {})}
-      {...(typeof src === 'string' ? { src } : {})}
-    />
-  ),
-};
+const HEADING_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const;
 
-export type MarkdownBodyProps = {
-  body: string;
-};
+const HEADING_CLASS = [
+  '',
+  'text-2xl',
+  'text-xl',
+  'text-lg',
+  'text-base',
+  'text-base',
+  'text-base',
+];
 
-export function MarkdownBody({ body }: MarkdownBodyProps) {
-  const urlTransform = useMemo(
-    () => (url: string) => sanitizeMarkdownUrl(url),
-    [],
-  );
+/** Renders Markdown heading `depth` one level per depth below the caller's `level`, capped at h6. */
+function headingAt(level: HeadingLevel, depth: number) {
+  const rank = Math.min(level + depth, 6);
+  const tag = HEADING_TAGS[rank - 1] ?? 'h6';
+  return function Heading({ id, children }: ComponentPropsWithoutRef<'h1'>) {
+    return createElement(
+      tag,
+      { id, className: `${HEADING_CLASS[rank] ?? ''} font-semibold` },
+      children,
+    );
+  };
+}
 
+function componentsFor(level: HeadingLevel): Components {
+  return {
+    a: ({ href, children }) => <Link href={href}>{children}</Link>,
+    img: ({ alt, src }) => <ImageAsText alt={alt} src={src} />,
+    h1: headingAt(level, 1),
+    h2: headingAt(level, 2),
+    h3: headingAt(level, 3),
+    h4: headingAt(level, 4),
+    h5: headingAt(level, 5),
+    h6: headingAt(level, 6),
+    pre: ({ children }) => <Preformatted>{children}</Preformatted>,
+  };
+}
+
+/** Markdown without raw HTML, remote images or unsafe links. */
+export function MarkdownBody({
+  body,
+  headingLevel,
+}: Readonly<{ body: string; headingLevel: HeadingLevel }>) {
   return (
     <ReactMarkdown
       skipHtml
-      urlTransform={urlTransform}
-      components={markdownComponents}
+      rehypePlugins={[[rehypeSlug, { prefix: ID_PREFIX }]]}
+      components={componentsFor(headingLevel)}
     >
       {body}
     </ReactMarkdown>

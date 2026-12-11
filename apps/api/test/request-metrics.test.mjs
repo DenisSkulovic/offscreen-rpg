@@ -133,7 +133,7 @@ const cases = [
 ];
 
 for (const { name, method, handler, client, expected } of cases) {
-  test(`${name} is recorded once`, async () => {
+  test(`API-49 ${name} is recorded once`, async () => {
     const recorded = await observe(handler, client, method);
     assert.equal(recorded.length, 1);
     const [{ scope, descriptor, dataPoints }] = recorded;
@@ -146,7 +146,7 @@ for (const { name, method, handler, client, expected } of cases) {
   });
 }
 
-test('the duration is in seconds, in the standard buckets', async () => {
+test('API-49 the duration is in seconds, in the standard buckets', async () => {
   const [{ dataPoints }] = await observe(
     (_request, response) => setTimeout(() => response.end(), 120),
     readAll,
@@ -159,7 +159,7 @@ test('the duration is in seconds, in the standard buckets', async () => {
   );
 });
 
-test('a failing meter leaves the response alone', async () => {
+test('API-63 a failing meter leaves the response alone', async () => {
   metrics.disable();
   metrics.setGlobalMeterProvider({
     getMeter: () => ({
@@ -200,7 +200,7 @@ for (const [name, startSpan] of [
     }),
   ],
 ]) {
-  test(`a tracer that ${name} leaves the response and the metric alone`, async (t) => {
+  test(`API-63 a tracer that ${name} leaves the response and the metric alone`, async (t) => {
     const collect = recording();
     trace.disable();
     trace.setGlobalTracerProvider({ getTracer: () => ({ startSpan }) });
@@ -228,7 +228,7 @@ for (const [name, logger] of [
   ['without a logger', undefined],
   ['with logging silenced', silent],
 ]) {
-  test(`the application records its requests ${name}`, async () => {
+  test(`API-49 the application records its requests ${name}`, async () => {
     const collect = recording();
     const database = {
       close: async () => {},

@@ -12,29 +12,25 @@ const components = readdirSync(new URL('src/components/', packageRoot)).map(
 function sourceFiles(dir: string): string[] {
   return readdirSync(new URL(dir, packageRoot), {
     withFileTypes: true,
-  }).flatMap((entry) =>
-    entry.isDirectory()
-      ? sourceFiles(`${dir}${entry.name}/`)
-      : /\.(ts|tsx|css)$/.test(entry.name)
-        ? [`${dir}${entry.name}`]
-        : [],
-  );
+  }).flatMap((entry) => {
+    if (entry.isDirectory()) {
+      return sourceFiles(`${dir}${entry.name}/`);
+    }
+    return /\.(ts|tsx|css)$/.test(entry.name) ? [`${dir}${entry.name}`] : [];
+  });
 }
 
 describe('public surface', () => {
-  it.fails(
-    'DS-18 exports only named components from a root that is not a client module (not built: usePanelRef)',
-    () => {
-      const names = Object.keys(root);
-      expect(names.length).toBeGreaterThan(0);
-      for (const name of names) {
-        expect(name, name).toMatch(/^[A-Z]/);
-        expect(name, name).not.toMatch(/Variants$/);
-      }
-      expect(read('src/index.ts')).not.toMatch(/['"]use client['"]/);
-      expect(read('src/index.ts')).not.toMatch(/export \*/);
-    },
-  );
+  it('DS-18 exports only named components from a root that is not a client module', () => {
+    const names = Object.keys(root);
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) {
+      expect(name, name).toMatch(/^[A-Z]/);
+      expect(name, name).not.toMatch(/Variants$/);
+    }
+    expect(read('src/index.ts')).not.toMatch(/['"]use client['"]/);
+    expect(read('src/index.ts')).not.toMatch(/export \*/);
+  });
 
   it('DS-19 families without interaction state are not client modules', () => {
     for (const family of [
@@ -94,17 +90,14 @@ describe('public surface', () => {
 });
 
 describe('specimens', () => {
-  it.fails(
-    'DS-36 every component family has a Storybook story (not built: Resizable)',
-    () => {
-      const stories = new Set(
-        readdirSync(new URL('stories/', packageRoot)).map((f) =>
-          f.replace(/\.stories\.tsx$/, ''),
-        ),
-      );
-      for (const family of components) {
-        expect(stories.has(family), family).toBe(true);
-      }
-    },
-  );
+  it('DS-36 every component family has a Storybook story', () => {
+    const stories = new Set(
+      readdirSync(new URL('stories/', packageRoot)).map((f) =>
+        f.replace(/\.stories\.tsx$/, ''),
+      ),
+    );
+    for (const family of components) {
+      expect(stories.has(family), family).toBe(true);
+    }
+  });
 });

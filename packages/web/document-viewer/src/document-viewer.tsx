@@ -1,23 +1,29 @@
-import { MarkdownBody } from './markdown-mode';
+import { type HeadingLevel, MarkdownBody } from './markdown-mode';
+import { Preformatted } from './preformatted';
 
-export type DocumentViewerRange = {
+export interface DocumentViewerRange {
   start: number;
   end: number;
   nextStart?: number;
-};
+}
 
-export type DocumentViewerProps = {
+export interface DocumentViewerProps {
   body: string;
   range?: DocumentViewerRange;
   label: string;
   mode: 'text' | 'markdown';
+  /** The heading level of the section that holds the viewer; document headings start one below it. */
+  headingLevel: HeadingLevel;
   state: 'ready' | 'loading' | 'error' | 'empty' | 'unavailable';
   unavailableReason?: string;
-};
+}
 
 function RangeStartMarker({ range }: { range: DocumentViewerRange }) {
   return (
-    <p data-testid="range-start-marker">
+    <p
+      data-testid="range-start-marker"
+      className="text-sm text-muted-foreground"
+    >
       Document fragment (characters {range.start}–{range.end}); not the full
       document.
     </p>
@@ -26,7 +32,10 @@ function RangeStartMarker({ range }: { range: DocumentViewerRange }) {
 
 function RangeContinueMarker({ nextStart }: { nextStart: number }) {
   return (
-    <p data-testid="range-continue-marker">
+    <p
+      data-testid="range-continue-marker"
+      className="text-sm text-muted-foreground"
+    >
       Continues at character {nextStart}.
     </p>
   );
@@ -35,22 +44,26 @@ function RangeContinueMarker({ nextStart }: { nextStart: number }) {
 function TextBody({ body }: { body: string }) {
   const lines = body.split('\n');
   if (lines.length <= 1) {
-    return <pre className="document-viewer-text">{body}</pre>;
+    return <Preformatted>{body}</Preformatted>;
   }
 
   return (
-    <pre className="document-viewer-text">
+    <Preformatted>
       {lines.map((line, index) => (
+        // eslint-disable-next-line @eslint-react/no-array-index-key -- a read-only body never reorders; a line's number is its identity.
         <TextLine key={index} lineNumber={index + 1} text={line} />
       ))}
-    </pre>
+    </Preformatted>
   );
 }
 
 function TextLine({ lineNumber, text }: { lineNumber: number; text: string }) {
   return (
-    <span className="document-viewer-line">
-      <span aria-hidden className="document-viewer-line-number">
+    <span>
+      <span
+        aria-hidden
+        className="mr-3 inline-block w-8 select-none text-right text-muted-foreground"
+      >
         {lineNumber}
       </span>
       <span>{text}</span>
@@ -76,8 +89,9 @@ function StateMessage({
     case 'unavailable':
       return (
         <p role="status">
-          {unavailableReason?.trim() ||
-            'This document is not available to display.'}
+          {unavailableReason?.trim()
+            ? unavailableReason.trim()
+            : 'This document is not available to display.'}
         </p>
       );
     default:
@@ -90,6 +104,7 @@ export function DocumentViewer({
   range,
   label,
   mode,
+  headingLevel,
   state,
   unavailableReason,
 }: DocumentViewerProps) {
@@ -99,7 +114,7 @@ export function DocumentViewer({
     <section
       aria-label={label}
       aria-busy={state === 'loading'}
-      className="document-viewer"
+      className="min-w-0 space-y-4 text-foreground [overflow-wrap:anywhere]"
       data-testid="document-viewer"
     >
       {!isReady ? (
@@ -112,7 +127,7 @@ export function DocumentViewer({
           {range ? <RangeStartMarker range={range} /> : null}
           {mode === 'markdown' ? (
             <div data-testid="document-viewer-markdown">
-              <MarkdownBody body={body} />
+              <MarkdownBody body={body} headingLevel={headingLevel} />
             </div>
           ) : (
             <TextBody body={body} />

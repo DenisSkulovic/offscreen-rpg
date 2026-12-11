@@ -48,6 +48,7 @@ These stay distinct, each with its own wording:
 | Live writing not available  | The participant's account does not hold live writing, so the next passage cannot be written. The choice is not shown as accepted ([access and entitlements](../policies/access-and-entitlements.md)). |
 | Daily steps used up         | The account has started all the steps it may start today. The choice is not shown as accepted, and the participant is told when they can continue ([access and entitlements](../policies/access-and-entitlements.md)). |
 | Offline                     | The connection is lost. It is not a new outcome in the story.                                                                                                                                                                           |
+| Ended                       | The story has concluded with its last passage. Nothing can be chosen or read on, and the screen says the story has ended; history and the archive stay open. |
 | Out of date                 | The options shown belong to a passage the story has already moved past. Choosing one does nothing; the participant is shown the current passage.                                                                                        |
 
 - After a lost connection or an uncertain submission, the screen learns the outcome of that same choice. It never submits it again by itself, and an uncertain outcome is never shown as success.

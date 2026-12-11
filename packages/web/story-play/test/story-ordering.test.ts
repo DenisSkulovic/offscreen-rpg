@@ -32,7 +32,7 @@ const ok = (version: string, n: number) => () =>
 const arrival = () => new Promise((resolve) => setTimeout(resolve, 10));
 
 describe('story reads', () => {
-  it('does not apply a slower earlier read over a later one', async () => {
+  it('SPW-40 does not apply a slower earlier read over a later one', async () => {
     // The later issue has the "smaller" version: versions are never ordered.
     answers([0, ok('e', 1)], [80, ok('f', 1)], [0, ok('a', 2)]);
     const client = new QueryClient();
@@ -48,7 +48,7 @@ describe('story reads', () => {
     stop();
   });
 
-  it('cancels the story read under way when its history is refused', async () => {
+  it('SPW-24 cancels the story read under way when its history is refused', async () => {
     answers([0, ok('a', 1)], [60, ok('b', 2)], [0, ok('c', 3)]);
     server.use(
       http.get(`${API}/publications`, () => problem(404, 'not_available')),
@@ -72,7 +72,7 @@ describe('story reads', () => {
     expect(isStoryRefused(client, OWNER, STORY)).toBe(false);
   });
 
-  it('drops the history with the story and keeps only the marker', async () => {
+  it('SPW-24 drops the history with the story and keeps only the marker', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     answers([0, () => problem(404, 'not_available')]);
     const client = new QueryClient();

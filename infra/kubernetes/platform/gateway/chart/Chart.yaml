@@ -1,0 +1,6 @@
+apiVersion: v2
+name: gateway
+description: The Gateway of the release environment, its certificate and the HTTP-to-HTTPS redirect (GW)
+type: application
+version: 0.1.0
+kubeVersion: '>=1.35.0-0 <1.38.0-0'

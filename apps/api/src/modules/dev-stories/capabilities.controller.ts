@@ -7,7 +7,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { devCapabilities } from '@offscreen/story-play/inspection';
-import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
 import { PRIVATE_NO_STORE } from './dev-stories-http.js';
 import {
@@ -16,7 +16,7 @@ import {
 } from './dev-stories.providers.js';
 
 @Controller('dev')
-@UseGuards(AuthGuard, OwnerTagGuard)
+@UseGuards(OwnerTagGuard)
 export class CapabilitiesController {
   constructor(
     @Inject(DEV_STORY_DEPENDENCIES)

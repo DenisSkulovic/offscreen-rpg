@@ -210,6 +210,7 @@ export function ArchiveScreen({
                       )}
                       <DocumentViewer
                         label="Document"
+                        headingLevel={2}
                         body={body.data?.text ?? ''}
                         mode={
                           body.data?.path.endsWith('.md') ? 'markdown' : 'text'

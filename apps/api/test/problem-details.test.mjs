@@ -56,24 +56,34 @@ function assertProblem(response, status, code) {
   assert.equal(response.status, status, code);
   assert.match(response.type, /^application\/problem\+json/);
   const body = JSON.parse(response.text);
-  assert.deepEqual(Object.keys(body), ['type', 'title', 'status', 'code']);
+  assert.deepEqual(Object.keys(body), [
+    'type',
+    'title',
+    'status',
+    'code',
+    'requestId',
+  ]);
+  assert.match(body.requestId, /^[0-9a-f-]{36}$/);
   assert.equal(body.status, status);
   assert.equal(body.code, code);
 }
 
-test('every table code maps to its status', async () => {
+test('API-41 every table code maps to its status', async () => {
   await withThrowing(async (get) => {
     for (const [code, status] of Object.entries(REFUSAL_STATUS)) {
       const response = await get(new RefusalError(code));
       assertProblem(response, status, code);
-      assert.equal(response.retryAfter, code === 'content_busy' ? '1' : null);
+      assert.equal(
+        response.retryAfter,
+        { content_busy: '1', rate_limited: '5' }[code] ?? null,
+      );
       // A package refusal is the same value without the class.
       assertProblem(await get({ code }), status, code);
     }
   });
 });
 
-test('unknown outcomes and content outcomes are sanitized 503s', async () => {
+test('API-42 API-46 unknown outcomes and content outcomes are sanitized 503s', async () => {
   await withThrowing(async (get) => {
     assertProblem(
       await get({ status: 'commitUnknown' }),
@@ -93,7 +103,11 @@ test('unknown outcomes and content outcomes are sanitized 503s', async () => {
   });
 });
 
-test('denied authority and a missing resource are byte-identical', async () => {
+/** The body without its request id, which differs on every response. */
+const concealedBody = ({ text }) =>
+  text.replace(/"requestId":"[0-9a-f-]{36}"/, '"requestId":""');
+
+test('API-21 denied authority and a missing resource are byte-identical apart from the request id', async () => {
   await withThrowing(async (get) => {
     const denied = new AuthorityDenied();
     const first = await get(denied);
@@ -102,13 +116,16 @@ test('denied authority and a missing resource are byte-identical', async () => {
       new RefusalError('not_available'),
       new NotFoundException('story secret-canary'),
     ]) {
-      assert.equal((await get(missing)).text, first.text);
+      assert.equal(concealedBody(await get(missing)), concealedBody(first));
     }
-    assert.equal((await get(undefined, '/api/nothing')).text, first.text);
+    assert.equal(
+      concealedBody(await get(undefined, '/api/nothing')),
+      concealedBody(first),
+    );
   });
 });
 
-test('nothing from an error reaches the body', async () => {
+test('API-42 nothing from an error reaches the body', async () => {
   await withThrowing(async (get) => {
     const sql = Object.assign(new Error('select secret-canary'), {
       code: '23505',
@@ -132,7 +149,7 @@ test('nothing from an error reaches the body', async () => {
   });
 });
 
-test('each 5xx writes one diagnostic of its classification and request id only', async () => {
+test('API-43 each 5xx writes one diagnostic of its classification and request id only', async () => {
   const lines = [];
   const logger = createLogger(
     { serviceName: 'game-api' },
@@ -250,7 +267,7 @@ const STORY_ENV = {
   OBJECT_STORAGE_REGION: 'region',
 };
 
-test('story configuration parses, bounds the quote lifetime and reports names only', () => {
+test('API-6 API-7 story configuration parses, bounds the quote lifetime and reports names only', () => {
   const config = readStoryConfig(STORY_ENV);
   assert.equal(config.quoteTtlSeconds, 600);
   assert.equal(config.quoteKeys.current.kid, 'k1');

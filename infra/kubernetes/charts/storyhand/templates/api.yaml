@@ -1,0 +1,78 @@
+{{- if eq .Values.component "applications" }}
+{{- $labels := include "storyhand.labels" (dict "name" "api" "root" .) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  labels: {{ $labels | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas.api }}
+  strategy: {{ include "storyhand.rollout" . | nindent 4 }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: api
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels: {{ $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext: {{ include "storyhand.podSecurity" (dict "uid" 1000) | nindent 8 }}
+      containers:
+        - name: api
+          image: {{ include "storyhand.image" (dict "name" "api" "root" .) }}
+          workingDir: /app
+          command: [node, apps/api/dist/src/main.js]
+          ports:
+            - {name: http, containerPort: 3001}
+          env:
+            - {name: NODE_ENV, value: production}
+            - {name: API_HOST, value: 0.0.0.0}
+            - {name: API_PORT, value: "3001"}
+            # The Gateway is the one proxy in front of the API (WL-19).
+            - {name: API_TRUSTED_PROXY_HOPS, value: "1"}
+            - name: APP_ORIGIN
+              value: {{ printf "https://%s" (required "hostname is required" .Values.hostname) | quote }}
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: {{ .Values.database.runtimeSecret }}, key: uri}}
+            {{- range list "BETTER_AUTH_SECRET" "GITHUB_CLIENT_ID" "GITHUB_CLIENT_SECRET" }}
+            - name: {{ . }}
+              valueFrom: {secretKeyRef: {name: {{ $.Values.secrets.authn }}, key: {{ . }}}}
+            {{- end }}
+            {{- include "storyhand.telemetry" . | nindent 12 }}
+          resources:
+            requests: {cpu: 50m, memory: 384Mi}
+            limits: {memory: 1024Mi}
+          securityContext: {{ include "storyhand.containerSecurity" . | nindent 12 }}
+          # Leave the Service's endpoints before SIGTERM; the drain then runs in what remains of
+          # the 30 s grace period (WL-16).
+          lifecycle:
+            preStop:
+              sleep: {seconds: 5}
+          startupProbe:
+            httpGet: {path: /healthz/live, port: http}
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet: {path: /healthz/live, port: http}
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /healthz/ready, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 6
+---
+apiVersion: v1
+kind: Service
+metadata:
+  # The one in-cluster API origin Web accepts (WL-6).
+  name: game-api
+  labels: {{ $labels | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: api
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - {name: http, port: 3001, targetPort: http}
+{{- end }}

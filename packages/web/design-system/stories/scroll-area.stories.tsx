@@ -11,12 +11,12 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const lines = [
-  'Kwama queen chamber temperature steady.',
-  'Egg miners report clear air shafts.',
-  'Guar caravan rested at the fork.',
-  'Ashstorm watch ended without incident.',
-  'Cantonal inspector signed the manifest.',
-  'Brewer delivered comberry draught sample.',
+  'Harbor water temperature steady.',
+  'Net menders report clear weather.',
+  'Supply cart rested at the fork.',
+  'Storm watch ended without incident.',
+  'Harbor inspector signed the manifest.',
+  'Baker delivered the morning bread.',
   'Shipmaster logged calm corridor winds.',
   'Pilgrim route marked with fresh paint.',
 ];

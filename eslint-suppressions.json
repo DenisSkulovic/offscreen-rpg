@@ -909,27 +909,6 @@
       "count": 3
     }
   },
-  "packages/web/authn/src/components/sign-in-button.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/web/authn/src/components/sign-out-button.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/web/authn/src/owner-scope.tsx": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/web/design-system/src/components/combobox.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -948,9 +927,6 @@
   },
   "packages/web/http/src/request.ts": {
     "complexity": {
-      "count": 3
-    },
-    "max-lines": {
       "count": 1
     },
     "max-params": {

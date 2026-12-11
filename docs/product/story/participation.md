@@ -26,9 +26,9 @@ _Example (not normative):_ a story follows a fellowship. The participant steers 
 ### The cast changes; the story continues
 
 - Characters can join, leave, die, change allegiance or return during a story. A character who returns is the same character, with the history the story has already established for them.
-- A story does not end because its first characters are gone. It continues for as long as its participants continue it.
+- A story does not end because its first characters are gone. It continues for as long as its participants continue it, until it ends ([options and choices](options-and-choices.md#continuing-a-story)).
 
-> **Needs clarification:** whether a story can be concluded deliberately, by a participant or by the Storyteller, and what a concluded story allows afterwards.
+> **Needs clarification:** whether a participant can conclude a story themselves.
 
 ## Invariants
 

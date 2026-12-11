@@ -1,3 +1,12 @@
+import { useId } from 'react';
+import {
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@offscreen/design-system';
 import type { WorkbenchAttempt } from '@offscreen/story-play/schemas';
 
 const describe = (entry: WorkbenchAttempt) =>
@@ -23,25 +32,39 @@ export function AttemptSelector({
   value: string | undefined;
   onChange: (attemptId: string) => void;
 }>) {
+  const id = useId();
+  const items = attempts.map((entry) => ({
+    value: entry.attemptId ?? entry.admissionId,
+    label: describe(entry),
+    disabled: !entry.attemptId,
+  }));
   return (
-    <label className="flex flex-wrap items-center gap-2">
-      Attempt
-      <select
-        className="max-w-full rounded border p-1"
-        value={value ?? ''}
-        onChange={(event) => onChange(event.target.value)}
+    <div className="flex flex-wrap items-center gap-2">
+      <Label htmlFor={id}>Attempt</Label>
+      <Select
+        items={items}
+        value={value ?? null}
+        onValueChange={(next) => {
+          if (next !== null) {
+            onChange(next);
+          }
+        }}
       >
-        {!value && <option value="">No attempt selected</option>}
-        {attempts.map((entry) => (
-          <option
-            key={entry.attemptId ?? entry.admissionId}
-            value={entry.attemptId ?? entry.admissionId}
-            disabled={!entry.attemptId}
-          >
-            {describe(entry)}
-          </option>
-        ))}
-      </select>
-    </label>
+        <SelectTrigger id={id} className="max-w-full">
+          <SelectValue placeholder="No attempt selected" />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem
+              key={item.value}
+              value={item.value}
+              disabled={item.disabled}
+            >
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }

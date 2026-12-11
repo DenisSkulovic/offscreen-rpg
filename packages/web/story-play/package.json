@@ -10,9 +10,11 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:fast": "vitest run"
+    "test:fast": "vitest run",
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
+    "@offscreen/authn-web": "workspace:*",
     "@offscreen/design-system": "workspace:*",
     "@offscreen/story-play": "workspace:*",
     "@offscreen/web-http": "workspace:*",

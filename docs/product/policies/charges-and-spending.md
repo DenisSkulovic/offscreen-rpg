@@ -21,7 +21,7 @@ The Storyteller's work costs real money. Participants and the makers must be abl
 
 > **Needs clarification:** whether participants will be able to buy allowance, subscribe or pay in any other way. Payments are not a priority.
 
-> **Needs clarification:** whether a participant confirms a cost before each paid step, or only when retrying after a failure.
+- No paid step asks for a separate cost confirmation. Choosing an option, reading on, starting a story or retrying is itself the participant's agreement, within their allowance and limit, and what is known of the step's maximum cost is shown with the control that takes it.
 
 ## Invariants
 

@@ -23,7 +23,7 @@ import { DATABASE } from '../../database-token.js';
 import { omit } from '../../http/omit.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
-import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
 import {
   concealed,
@@ -38,7 +38,7 @@ import {
 } from './dev-stories.providers.js';
 
 @Controller('dev/stories')
-@UseGuards(AuthGuard, OwnerTagGuard)
+@UseGuards(OwnerTagGuard)
 export class WorkbenchController {
   constructor(
     @Inject(DATABASE) private readonly database: Database,

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Logger } from '@offscreen/observability';
 import { pinoHttp } from 'pino-http';
@@ -43,7 +42,8 @@ function completionFields(
 export function requestLogging(logger: Logger) {
   return pinoHttp({
     logger,
-    genReqId: () => randomUUID(),
+    // The id `assignRequestId` gave the request.
+    genReqId: (req) => req.id,
     serializers: {
       req: () => undefined,
       res: () => undefined,

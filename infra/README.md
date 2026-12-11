@@ -35,11 +35,12 @@ The release is being rebuilt as a cluster-agnostic definition ([INFRA-REQ-01](..
 
 | Path                                             | Holds                                                                                                     |
 | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| [`images/`](images/README.md)                    | The immutable API and Web images and their loading onto the cluster nodes                                 |
-| [`workloads/`](workloads/README.md)              | The Helm chart for Web, API and the migration Job; checked by `pnpm workload:check`                       |
-| [`clusters/`](clusters/README.md)                | The Kind definitions of the release cluster and of the toolkit cluster `kind-offscreen-release`           |
-| [`platform/postgres/`](platform/postgres/README.md) | CloudNativePG and the database cluster                                                                 |
-| [`platform/gateway/`](platform/gateway/README.md)   | The Gateway API edge (Traefik)                                                                         |
+| [`kubernetes/`](kubernetes/README.md)            | The release definition for any conforming cluster: one Helmfile, per-environment values, the application chart and the platform services; checked by `pnpm release:check` |
+| [`kind/`](kind/README.md)                        | The local Kind cluster and image registry that run the release definition on the workstation              |
+| [`images/`](images/README.md)                    | The immutable API and Web images                                                                          |
+| [`clusters/`](clusters/README.md)                | Superseded Kind definitions, retired by INFRA-REQ-01                                                      |
+| [`platform/postgres/`](platform/postgres/README.md) | Superseded database installer, retired by INFRA-REQ-01                                                 |
+| [`platform/gateway/`](platform/gateway/README.md)   | Superseded Gateway installer, retired by INFRA-REQ-01                                                  |
 
 ## Infrastructure toolkit
 

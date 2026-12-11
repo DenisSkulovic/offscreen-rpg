@@ -84,3 +84,14 @@ test(
     assert.match(JSON.stringify(hook), /PING/i);
   },
 );
+
+test(
+  "RDS-7 the API's user runs the rate-limit count and nothing it does not use",
+  NOT_BUILT('RDS-7'),
+  () => {
+    assert.match(config(), /-@all/);
+    for (const command of ['multi', 'exec', 'incr', 'pexpire', 'pttl']) {
+      assert.match(config(), new RegExp(`\\+${command}\\b`));
+    }
+  },
+);

@@ -19,7 +19,7 @@ import { DATABASE } from '../../database-token.js';
 import { omit } from '../../http/omit.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
-import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
 import {
   STORY_OPERATIONS,
@@ -30,7 +30,7 @@ import {
 
 /** Observational reads; `no-store` is set for all of `/api`. */
 @Controller('stories')
-@UseGuards(AuthGuard, OwnerTagGuard)
+@UseGuards(OwnerTagGuard)
 export class ReadsController {
   constructor(
     @Inject(DATABASE) private readonly database: Database,

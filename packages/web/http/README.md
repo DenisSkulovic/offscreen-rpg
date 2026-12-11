@@ -18,11 +18,11 @@ const home = await requestJson({
 });
 ```
 
-`requestJson` accepts a same-origin `/api/...` path, the owner tag, `GET` / `POST` / `PUT`, an optional JSON body, an optional `AbortSignal`, an expected status (default 200), a caller-supplied response parser, the canonical Problem Details parser, and an optional quote token. It sets `X-Offscreen-Owner`, `Content-Type: application/json` when there is a body, and `X-Offscreen-Quote` only when the quote token is supplied. The owner header cannot be replaced.
+`requestJson` accepts a same-origin `/api/...` path, the owner tag, `GET` / `POST` / `PUT`, an optional JSON body, an optional `AbortSignal`, an expected status (default 200), a caller-supplied response parser, the canonical Problem Details parser, and an optional quote token. It sets `Accept: application/json`, `X-Offscreen-Owner`, `Content-Type: application/json` when there is a body, and `X-Offscreen-Quote` only when the quote token is supplied. The owner header cannot be replaced.
 
-The call resolves only when the HTTP status is exactly the expected status and the response parser accepts the body. GET waits 10 seconds and POST/PUT wait 15 seconds, including response-body consumption. Caller cancellation stays cancellation. A deadline becomes `ApiError` with code `timeout`.
+The call resolves only when the HTTP status is exactly the expected status and the response parser accepts the body. GET waits 10 seconds and POST/PUT wait 15 seconds, including response-body consumption; a body over 4 MiB is not decoded (`response_too_large`). Caller cancellation stays cancellation. A deadline becomes `ApiError` with code `timeout`. Invalid caller input (a path outside `/api/`, a bad header value, an unserializable body, a bad origin) throws a `TypeError` before anything is sent.
 
-`ApiError` carries `status` (0 when no HTTP result is usable), `code`, an optional `certainAfter`, and a fixed message. It does not include response text, cookies, tokens or URLs.
+`ApiError` carries `status` (0 when no response arrived; the response status once headers arrived, even if the body then failed), `code`, the refusal's `problem` document as the caller's schema validated it, and a fixed message. It does not include response text, cookies, tokens or URLs.
 
 ## Server
 
@@ -41,6 +41,6 @@ const home = await requestJson({
 
 The server entry is `server-only`. It uses the same executor as the browser. The caller passes the internal origin and the incoming cookie. The module does not read environment, session or identity state.
 
-## Not owned here
+## Development
 
-Endpoint paths, domain schemas, query keys, cache policy, mutation and retry policy, financial recovery, session authority, feature state, SSE, and React. Features keep those. Do not add another request wrapper.
+`pnpm --filter @offscreen/web-http test` runs the specification tests in `test/request.test.ts`, titled by the `WH` IDs they prove. WH-9 is a todo: the host's server instrumentation propagates trace context.

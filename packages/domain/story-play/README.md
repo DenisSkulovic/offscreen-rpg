@@ -157,7 +157,7 @@ branch, and in the same transaction `publication/prepared-opening.ts` verifies t
 - Control Activities retry; paid and tool Activities run once. After a lost generation the
   workflow asks the database what happened (`writing/steps/recover.ts`) and sends again only
   when the call is proven unsent (`writing/steps/release.ts`).
-- Every 60 seconds `workflows/reconcile.workflow.ts` runs one bounded pass
+- Every 60 seconds `workflows/reconcile.workflow.ts` runs one bounded pass, ended after 10 minutes so that a pass that cannot finish never keeps the next from starting
   (`execution/recovery/reconcile.ts`): start pending attempts, admit due openings, resolve
   holds, close or publish attempts whose workflow ended, and remove Temporal history for
   erased content (`execution/recovery/erasure.ts`). `execution/recovery/schedule.ts` creates
@@ -256,7 +256,7 @@ previews; the writer knows only the preview shape in `writing/preview.ts`.
 
 Everything else is internal and tests reach it by relative import. Cross-package foreign keys
 use only the public `./db` exports of the owning packages. Only `writing/steps/settle.ts` may
-import `settleAttempt` from Usage; the lint guard still names the retired `observeAttempt` and needs a tooling change. Story Play reads Usage facts only through
+import `settleAttempt` from Usage (an ESLint guard in `eslint.config.mjs`). Story Play reads Usage facts only through
 `@offscreen/usage/composition` (`readOperation`, `clearance` and the finance functions), never by
 querying Usage tables.
 

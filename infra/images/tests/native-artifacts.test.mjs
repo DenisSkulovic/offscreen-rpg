@@ -97,7 +97,9 @@ test('IMG-4 the API image strips first-party source maps before the runtime stag
 test('IMG-4 IMG-5 the API image has production dependencies only and the migration command', () => {
   assert.match(DOCKERFILES.api, /pnpm install --frozen-lockfile --prod/);
   // The migration Job runs this exact path from /app (see the chart).
-  const chartJob = read('infra/workloads/chart/templates/migration-job.yaml');
+  const chartJob = read(
+    'infra/kubernetes/charts/storyhand/templates/migration.yaml',
+  );
   assert.match(
     chartJob,
     /packages\/foundation\/db\/dist\/src\/migrations\/cli\.js/,

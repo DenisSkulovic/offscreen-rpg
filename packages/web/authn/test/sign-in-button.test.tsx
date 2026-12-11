@@ -9,7 +9,7 @@ vi.mock('../src/auth-client', () => ({
 }));
 
 describe('SignInButton', () => {
-  it('starts native GitHub sign-in with fixed destinations, once while in flight', async () => {
+  it('AW-1 AW-2 starts provider sign-in once while it is pending', async () => {
     social.mockReturnValue(new Promise(() => {}));
     const user = userEvent.setup();
     render(<SignInButton />);
@@ -47,7 +47,7 @@ describe('SignInButton', () => {
     `/stories/${id}`,
     `/stories/${id}/history`,
     `/stories/${id}/history/12`,
-  ])('returns to the allowed path %s', async (path) => {
+  ])('AW-5 returns to the own-origin path %s', async (path) => {
     expect(await callbackFor(path)).toBe(path);
   });
 
@@ -59,15 +59,48 @@ describe('SignInButton', () => {
     'javascript:alert(1)',
     'https://evil.example/home',
     '/home/../account',
+    '/./home',
     '/home%0A',
-    '/stories/not-a-uuid',
-    `/stories/${id}/history/x`,
     '',
-  ])('drops the return value %s', async (value) => {
+  ])('AW-5 drops the return value %s', async (value) => {
     expect(await callbackFor(value)).toBe('/home');
   });
 
-  it('shows a retryable message when sign-in cannot start', async () => {
+  it('AW-5 keeps the query of an own-origin destination', async () => {
+    expect(await callbackFor('/stories?page=2')).toBe('/stories?page=2');
+  });
+
+  it.each(['/%252e%252e/evil', '/%2F%2Fevil'])(
+    'AW-5 drops %s, which escapes only after more decoding',
+    async (value) => {
+      expect(await callbackFor(value)).toBe('/home');
+    },
+  );
+
+  it.each(['/account', `/stories/${id}/archive`, '/stories/not-a-uuid'])(
+    'AW-5 returns to any own-origin page such as %s',
+    async (path) => {
+      expect(await callbackFor(path)).toBe(path);
+    },
+  );
+
+  it('AW-4 a failed provider sign-in keeps the return destination', async () => {
+    window.history.replaceState(null, '', `/sign-in?returnTo=/stories/${id}`);
+    social.mockReset();
+    social.mockReturnValue(new Promise(() => {}));
+    render(<SignInButton />);
+    await userEvent.setup().click(screen.getByRole('button'));
+    window.history.replaceState(null, '', '/sign-in');
+    const { errorCallbackURL } = social.mock.calls[0]?.[0] as {
+      errorCallbackURL: string;
+    };
+    const url = new URL(errorCallbackURL, 'https://web.test');
+    expect(url.pathname).toBe('/sign-in');
+    expect(url.searchParams.get('error')).toBe('signin');
+    expect(url.searchParams.get('returnTo')).toBe(`/stories/${id}`);
+  });
+
+  it('AW-3 shows a retryable alert when sign-in cannot start', async () => {
     social.mockResolvedValue({ data: null, error: { message: 'x' } });
     const user = userEvent.setup();
     render(<SignInButton />);
@@ -78,7 +111,7 @@ describe('SignInButton', () => {
     expect(screen.getByRole('button')).toBeEnabled();
   });
 
-  it('announces pending, disables the control and calls once for click and keyboard', async () => {
+  it('AW-2 announces pending and calls once for click and keyboard', async () => {
     let settle: (value: unknown) => void = () => {};
     social.mockReset();
     social.mockReturnValue(new Promise((resolve) => (settle = resolve)));
@@ -98,7 +131,7 @@ describe('SignInButton', () => {
     expect(button).toBeDisabled();
   });
 
-  it('recovers from refusal and a thrown error with an explicit retry', async () => {
+  it('AW-3 recovers from refusal and a thrown error with an explicit retry', async () => {
     social.mockReset();
     social.mockResolvedValueOnce({ data: null, error: { message: 'x' } });
     social.mockRejectedValueOnce(new Error('network'));
@@ -122,7 +155,7 @@ describe('SignInButton', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Opening GitHub…');
   });
 
-  it('restores focus after failure only when the action still owned it', async () => {
+  it('AW-14 restores focus after failure only when the action still owned it', async () => {
     let settle: (value: unknown) => void = () => {};
     social.mockReset();
     social.mockReturnValue(new Promise((resolve) => (settle = resolve)));

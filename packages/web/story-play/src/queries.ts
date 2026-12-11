@@ -17,14 +17,6 @@ import {
 } from '@offscreen/story-play/schemas';
 import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
 
-export function isOwnerRefusal(error: unknown): boolean {
-  return (
-    error instanceof ApiError &&
-    (error.status === 401 ||
-      (error.status === 409 && error.code === 'web_owner_changed'))
-  );
-}
-
 type CallOptions = {
   ownerTag: string;
   method?: 'GET' | 'POST' | 'PUT';

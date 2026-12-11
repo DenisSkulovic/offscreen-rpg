@@ -398,13 +398,181 @@
       }
     },
     {
+      "id": 17,
+      "type": "row",
+      "title": "HTTP | Web request metrics",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Web requests per second by method and route",
+      "description": "From the API's request duration histogram; export is best-effort. Responses that finished, whatever their status. No data is unknown, not zero.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace(sum by (http_request_method, http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\"}[$__rate_interval])), \"http_route\", \"unclassified\", \"http_route\", \"\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{http_request_method}} {{http_route}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Web response duration p95 by route",
+      "description": "From the API's request duration histogram; export is best-effort. Responses that finished, whatever their status. No data is unknown, not zero.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 46,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_route!=\"\",http_route!~\"/healthz/live|/healthz/ready\"}[$__rate_interval])))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{http_route}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Web 5xx and aborted requests per second by route",
+      "description": "From the API's request duration histogram; export is best-effort. Responses that finished, whatever their status. No data is unknown, not zero.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"completed\",http_response_status_code=~\"5..\"}[$__rate_interval]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "5xx {{http_route}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (http_route) (rate(http_server_request_duration_seconds_count{service_name=\"game-web\",offscreen_http_outcome=\"aborted\"}[$__rate_interval]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "aborted {{http_route}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 21,
+      "type": "logs",
+      "title": "Recent Web failure records",
+      "description": "From delivered logs; export is best-effort. Terminal request records with status 500 or higher, and `request exception` records. One failure can appear as both, with the same request ID, so these are records, not a count of failures. An empty list does not mean none happened.",
+      "datasource": {
+        "type": "loki",
+        "uid": "offscreen-logs"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 56,
+        "w": 12,
+        "h": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service_name=\"game-web\"} |~ \"request (failed|aborted)\" | line_format \"{{__line__}}: {{.status}} {{.method}} {{.route}} {{.errorClass}} {{.reference}}\"",
+          "datasource": {
+            "type": "loki",
+            "uid": "offscreen-logs"
+          },
+          "queryType": "range",
+          "maxLines": 100
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "wrapLogMessage": true,
+        "dedupStrategy": "none"
+      }
+    },
+    {
       "id": 7,
       "type": "row",
       "title": "Gameplay | observed log events, not current story state",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 72,
         "w": 24,
         "h": 1
       },
@@ -422,7 +590,7 @@
       "interval": "1m",
       "gridPos": {
         "x": 0,
-        "y": 46,
+        "y": 73,
         "w": 12,
         "h": 8
       },
@@ -462,7 +630,7 @@
       "interval": "1m",
       "gridPos": {
         "x": 12,
-        "y": 46,
+        "y": 73,
         "w": 12,
         "h": 8
       },
@@ -503,7 +671,7 @@
       "interval": "1m",
       "gridPos": {
         "x": 0,
-        "y": 54,
+        "y": 81,
         "w": 12,
         "h": 8
       },
@@ -544,7 +712,7 @@
       "interval": "1m",
       "gridPos": {
         "x": 12,
-        "y": 54,
+        "y": 81,
         "w": 12,
         "h": 8
       },
@@ -584,7 +752,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 62,
+        "y": 89,
         "w": 24,
         "h": 10
       },
@@ -637,6 +805,231 @@
         "wrapLogMessage": true,
         "dedupStrategy": "none"
       }
+    },
+    {
+      "id": 22,
+      "type": "row",
+      "title": "Worker | units by role and source",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 99,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Worker units in flight against the cap",
+      "description": "Per process: units running now, and the most it may run at once. No data is unknown, not zero.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 100,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (offscreen_worker_role, messaging_destination_name, instance) (offscreen_worker_unit_active{service_name=\"game-worker\"})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{instance}} in flight"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (offscreen_worker_role, messaging_destination_name, instance) (offscreen_worker_unit_limit{service_name=\"game-worker\"})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{instance}} cap"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Worker units ended per second by outcome",
+      "description": "Completed, cancelled, retried or dead-lettered; a dead-lettered unit is not offered again. Units the source could not run at all are counted apart. No data is unknown, not zero.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 100,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (offscreen_worker_role, messaging_destination_name, offscreen_worker_outcome) (rate(messaging_process_duration_seconds_count{service_name=\"game-worker\"}[$__rate_interval]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_outcome}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (offscreen_worker_role, messaging_destination_name, offscreen_worker_unit_kind) (rate(offscreen_worker_unit_unstarted_total{service_name=\"game-worker\"}[$__rate_interval]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_unit_kind}} could not run"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Worker unit duration p95 by kind",
+      "description": "How long units ran, whatever their outcome. No data is unknown, not zero.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 108,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, offscreen_worker_role, messaging_destination_name, offscreen_worker_unit_kind) (rate(messaging_process_duration_seconds_bucket{service_name=\"game-worker\"}[$__rate_interval])))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_unit_kind}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Worker unit wait before starting p95 by kind",
+      "description": "From being offered to starting, where the source reports it. No data is unknown, not zero.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 108,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, offscreen_worker_role, messaging_destination_name, offscreen_worker_unit_kind) (rate(offscreen_worker_unit_wait_duration_seconds_bucket{service_name=\"game-worker\"}[$__rate_interval])))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{offscreen_worker_unit_kind}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "Worker drains: duration and units stopped",
+      "description": "Per process, recorded once as it stops: from the shutdown signal until the source stopped, and the units the drain cut off. No data is unknown, not zero.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 116,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (offscreen_worker_role, messaging_destination_name, instance) (offscreen_worker_drain_duration_seconds_sum{service_name=\"game-worker\"} / offscreen_worker_drain_duration_seconds_count{service_name=\"game-worker\"})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{instance}} drain seconds"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (offscreen_worker_role, messaging_destination_name, instance) (offscreen_worker_drain_units_stopped_total{service_name=\"game-worker\"})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{offscreen_worker_role}} {{messaging_destination_name}} {{instance}} units stopped"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
     }
   ]
 }

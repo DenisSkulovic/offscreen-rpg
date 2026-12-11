@@ -1,16 +1,58 @@
 # Authentication screens requirements
 
-Component requirements of `@offscreen/authn-web`. The source map and operating notes are in the [README](README.md).
+Component requirements of `@offscreen/authn-web`, ID prefix `AW`. **Owns:** the browser side of signing in and out, the account screen with the participant's personal settings, and the owner scope that confines every page's private browser state to one session. **Does not own:** sessions, the provider exchange, trusted origins and display-settings storage ([Authn](../../platform/authn/REQUIREMENTS.md)); the server-side session read and the redirect to sign-in ([WEB-10 to WEB-15](../../../apps/web/REQUIREMENTS.md)); how the settings are applied to a page ([WEB-50](../../../apps/web/REQUIREMENTS.md), [DS-8](../design-system/REQUIREMENTS.md)); keeping what a visitor typed before signing in (the screen that holds the text, today [stories-web](../stories/REQUIREMENTS.md)). The source map and development notes are in the [README](README.md).
 
-> **Needs clarification:** this requirement set is not written yet. Write it with the [component requirements skill](../../../.agents/skills/component-requirements/SKILL.md), starting from the [template](../../../.agents/skills/component-requirements/assets/REQUIREMENTS.md).
+## Purpose
 
-<!--
-Seeds for the author, generated from the manifests on 2026-12-10. Verify them; delete this comment when the set is written.
-Kind: Web package (see the unit kinds table in the skill).
-Public surface (package.json): ..
-Runtime consumers: apps/web.
-Development consumers: packages/web/admin.
-Depends on: packages/platform/authn, packages/web/design-system.
-Claims to check: the README describes the unit today. Treat its statements as candidates, classify each
-(skill: Classification), and move what is not a requirement to its home.
--->
+Let a visitor sign in and out honestly, let a participant see their account and set their personal settings once for everywhere, and guarantee that no page shows, keeps or sends private data under a session other than the one that rendered it. Consumers: the sign-in, account and every authenticated and operator page of `apps/web`; every feature web package, which runs inside the owner scope.
+
+## Required behavior
+
+**Signing in.** Constrained by [signing in](../../../docs/product/experience/first-contact.md#signing-in) and [authentication](../../../docs/system/identity-and-access.md#authentication).
+
+- **AW-1** The sign-in screen offers sign-in only through the external account provider ([AN-6](../../platform/authn/REQUIREMENTS.md)).
+- **AW-2** Activating sign-in starts at most one provider sign-in while one is pending; the control shows and announces that it is pending and cannot be activated again.
+- **AW-3** If sign-in cannot start, the screen stays, says so in an alert and lets the visitor try again.
+- **AW-4** When the provider sign-in fails or is abandoned, the visitor returns to the sign-in page with the failure notice (`error=signin`, [WEB-15](../../../apps/web/REQUIREMENTS.md)) and with the same return destination, so a further attempt still returns them where they were.
+- **AW-5** A sign-in returns to the destination it was given only when that destination is a path on Web's own origin: one leading `/`, no second `/` or `\` after it in any decoding, no scheme, no dot segment and no control character. Any other value, and no value, returns to the home page.
+
+**Signing out.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication): sign-out reports success only after revocation is confirmed.
+
+- **AW-6** Sign-out leaves for the sign-in page, by a full document load that discards all private browser state, only after the server confirms the session was revoked.
+- **AW-7** If sign-out is refused, fails or its outcome is unknown, the page stays signed in, says so in an alert and offers sign-out again; it never navigates as if signed out.
+- **AW-8** Sign-out starts at most one request while one is pending, and shows and announces that it is pending.
+
+**Account and personal settings.** Constrained by [personal settings](../../../docs/product/experience/settings.md#personal-settings) and its [accessibility](../../../docs/product/experience/settings.md#accessibility).
+
+- **AW-9** The account screen shows the signed-in person's name and email from the current-user read, the sign-out action, and a link back to their stories.
+- **AW-10** The account screen lets the participant set each personal setting the product names (color scheme with System as default, text size, contrast, reduced motion, sound and no-art) and shows each setting's current value from the account. (not built)
+- **AW-11** Before a setting change is saved, the screen shows what it changes. (not built)
+- **AW-12** A setting change is sent once and shown as saved only after the server confirms it; a refusal is shown as not saved and an unknown outcome as not confirmed, and none of them is retried automatically. (not built)
+- **AW-13** After a confirmed save, the current page re-renders from the server with the new settings applied, without a manual reload. (not built)
+- **AW-14** Every sign-in, sign-out and settings control is operable by keyboard and screen reader, with visible focus, and the sign-in and sign-out controls have a touch target of at least 44 by 44 CSS pixels ([stack web styling](../../../.agents/rules/stack-web.md#styling--tailwind-css-v4--shadcnui)).
+
+**The owner scope.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication): a browser never applies a response or sends a command under a different session than the one that rendered the page; the stack rule for [state and data](../../../.agents/rules/stack-web.md#state-and-data).
+
+- **AW-15** The owner scope gives all private browser data rendered for one session incarnation (its owner tag) one query cache, shared by the pages of that incarnation and by no other.
+- **AW-16** When a page is rendered for an owner tag other than its scope's, the page shows nothing private, the scope clears its cache, cancels its reads, aborts its running commands and reloads the document once.
+- **AW-17** When any read or command under the scope is refused with `401`, or `409` `web_owner_changed`, the scope removes every private view and its cached data, cancels its reads and aborts its running commands, never sends the refused command again, and shows a notice that asks the person to reload. It never reloads by itself, and concurrent refusals produce one notice.
+- **AW-18** The scope moves focus to its notice when it shows one.
+- **AW-26** When the scope ends while a command is running or its outcome is unconfirmed, its notice says that the command may or may not have taken effect, never that it failed ([unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior)).
+- **AW-19** Every command run under the scope receives an abort signal that is aborted when the scope ends.
+- **AW-20** No read and no command under the scope is retried unless the owning feature asks for it.
+- **AW-21** Any other failure is left to the owning feature: it does not end the scope or clear its cache.
+- **AW-22** Feature packages decide whether a failure is an owner refusal through one export of this package, not a copy of the rule.
+
+## Invariants
+
+- **AW-23** This package writes nothing to browser storage and never reads, renders or sends the session credential; the credential stays in its HTTP-only cookie.
+- **AW-24** Browser code imports only the browser-safe schemas of [Authn](../../platform/authn/REQUIREMENTS.md) and no server module. (inspection)
+- **AW-25** Controls are the design system's primitives in their own variants and sizes, without local restyling. (inspection) (not built: the sign-in and sign-out buttons keep a local height until the design system offers a 44 px size, AW-14)
+
+## Not required
+
+- Password accounts, account creation forms and password recovery: sign-in is through the provider only ([first contact](../../../docs/product/experience/first-contact.md#not-required)).
+- Self-service deletion or export of personal data: handled by authorized people, and no unit exposes erasure until it is decided ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure)).
+- Cross-site request forgery protection: the server's trusted-origin check and cookie attributes ([Authn](../../platform/authn/REQUIREMENTS.md)).
+- Storing and validating settings, and rendering them on the first paint: [Authn](../../platform/authn/REQUIREMENTS.md) (AN-54 to AN-57) and [WEB-50](../../../apps/web/REQUIREMENTS.md).
+- A story's own adjustments menu: the story screen ([settings, a story's adjustments](../../../docs/product/experience/settings.md#a-storys-adjustments)).

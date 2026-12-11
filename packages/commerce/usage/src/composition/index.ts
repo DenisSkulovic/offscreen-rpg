@@ -1,5 +1,5 @@
 // `@offscreen/usage/composition`: funded work composed into the caller's own transaction.
-// Importers are limited to Story Play by dependency-cruiser (`pnpm lint:deps`) and ESLint.
+// Importers are limited to Story Play by dependency-cruiser (`pnpm lint:deps`).
 export {
   financeTransaction,
   type CommitUnknown,

@@ -4,10 +4,10 @@ on:
     paths-ignore:
       &documentation_only # Documentation only. Other Markdown (test fixtures, content/) is read by tests.
       - 'docs/**'
-      - 'work/**'
       - '.agents/**'
       - '.claude/**'
-      - '.cursor/**'
+      - 'work/**/*.md'
+      - '.cursor/**/*.mdc'
       - '*.md'
       - '**/README.md'
   pull_request:
@@ -38,16 +38,9 @@ jobs:
       - name: Check formatting
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: pnpm format:check
-      - name: Build typed lint prerequisites
-        id: typed_lint_build
+      - name: Lint (every workspace and the repository root, with type information)
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        run: pnpm turbo run build --filter='./packages/{ai,commerce,domain,foundation,platform}/*' --filter='./apps/{api,worker}'
-      - name: Lint web (React/Next/TanStack + import boundaries)
-        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        run: pnpm lint:web
-      - name: Lint typed production
-        if: ${{ !cancelled() && steps.typed_lint_build.outcome == 'success' }}
-        run: pnpm lint:typed
+        run: pnpm lint
       - name: Typecheck
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: pnpm typecheck
@@ -63,16 +56,17 @@ jobs:
         run: pnpm lint:deps
       - name: Dependency rule error gate
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        # depcruise exits with the error count modulo 256, so exactly 256 errors exit 0.
+        # depcruise exits with the error count modulo 256, so exactly 256 errors exit 0. The same
+        # script (one owner of the roots) writes JSON; a crash leaves no valid JSON and jq fails.
         run: |
-          pnpm exec depcruise "apps/*/{app,src,test}" "packages/*/*/{src,test}" "tools/*/{src,test,scripts,runner,suites}" --config .dependency-cruiser.cjs --output-type json > depcruise.json
+          pnpm -s lint:deps --output-type json > depcruise.json || true
           jq -e '.summary.error == 0' depcruise.json
       - name: Build design-system workshop
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: pnpm --filter @offscreen/design-system storybook:build
   infrastructure:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,10 +78,24 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Development Compose, host launcher, native chart and image source contracts
-        run: node --test infra/development/*.test.mjs infra/workloads/tests/native-chart.test.mjs infra/images/tests/native-artifacts.test.mjs
-      - if: failure()
-        run: echo "Development Compose, chart or image source contract failed; see step log above."
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.22.1
+      - name: Install Helmfile
+        run: |
+          curl -fsSLo /tmp/helmfile.tgz https://github.com/helmfile/helmfile/releases/download/v1.8.7/helmfile_1.8.7_linux_amd64.tar.gz
+          echo "33ce9d7507fb631a59361fb78878e48050932326f26b8a1e3946d774b6623bc2  /tmp/helmfile.tgz" | sha256sum --check
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf /tmp/helmfile.tgz -C "$HOME/.local/bin" helmfile
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # The Provision CLI loads Story Play's compiled execution entry.
+      - name: Build Story Play
+        run: pnpm exec turbo run build --filter=@offscreen/story-play
+      - name: Development Compose, host launcher and image source contracts
+        run: node --test infra/development/*.test.mjs infra/images/tests/native-artifacts.test.mjs
+      - name: Release definition and Kind cluster
+        if: ${{ !cancelled() }}
+        run: pnpm release:check
   database:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -116,6 +124,28 @@ jobs:
       - run: pnpm test:db
         env:
           DB_TEST_ADMIN_URL: postgresql://postgres:local-test-only@127.0.0.1:5432/postgres
+  # Browser tests, every story under axe in both schemes, and screenshot comparison.
+  # Screenshots are only comparable in this pinned image: fonts render per machine.
+  design-system-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter "@offscreen/design-system..."
+      - name: Design system browser, story and screenshot tests
+        run: pnpm --filter @offscreen/design-system test:browser
+        env:
+          DS_VISUAL: '1'
   identity:
     runs-on: ubuntu-latest
     timeout-minutes: 10

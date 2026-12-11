@@ -13,7 +13,8 @@
     "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
-    "verify:history": "node scripts/verify-history.mjs"
+    "verify:history": "node scripts/verify-history.mjs",
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "@offscreen/stories": "workspace:*",

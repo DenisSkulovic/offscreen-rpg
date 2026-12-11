@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readConfig } from '../dist/src/config/env.schema.js';
 
-test('readConfig rejects configured legacy document modes', () => {
+test('API-8 readConfig rejects configured legacy document modes', () => {
   assert.throws(
     () => readConfig({ OFFSCREEN_DOCUMENT_STORE: 's3' }),
     /OFFSCREEN_DOCUMENT_STORE/,

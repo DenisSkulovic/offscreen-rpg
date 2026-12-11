@@ -18,7 +18,7 @@ import { z } from 'zod';
 import { DATABASE } from '../../database-token.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { VALIDATE } from '../../http/validation.js';
-import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
 
 export const STARTER_RELEASE = Symbol('STARTER_RELEASE');
@@ -31,7 +31,7 @@ const profilesQuery = z.strictObject({
 
 /** What the launch form offers. */
 @Controller()
-@UseGuards(AuthGuard, OwnerTagGuard)
+@UseGuards(OwnerTagGuard)
 export class CatalogueController {
   constructor(
     @Inject(DATABASE) private readonly database: Database,

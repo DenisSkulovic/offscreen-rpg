@@ -56,7 +56,7 @@ Constrained by [durable execution compatibility](../../../docs/system/compatibil
 ## Bounds
 
 - **TP-22** **Limit:** an inline payload in history is at most the claim threshold; a stored object is at most the object storage ceiling; decoding a reference reads at most the referenced size.
-- **Policy:** the claim threshold: `CLAIM_THRESHOLD_BYTES` in [`src/claim-check.ts`](src/claim-check.ts); the ceiling: `maximumObjectBytes` of [object storage](../object-storage/README.md).
+- **Policy:** the claim threshold: `CLAIM_THRESHOLD_BYTES` in [`src/claim-check.ts`](src/claim-check.ts); the ceiling: `maximumObjectBytes` of [object storage](../object-storage/REQUIREMENTS.md#bounds) (OBJ-30).
 
 ## Not required
 

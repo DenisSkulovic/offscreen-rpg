@@ -99,7 +99,7 @@ async function open({
   return pool;
 }
 
-test('a matching profile and login open one small dedicated pool', async () => {
+test('API-67 a matching profile and login open one small dedicated pool', async () => {
   assert.ok(RIGHTS.length > 40);
   const pool = await open();
   assert.ifError(pool.error);
@@ -121,7 +121,7 @@ test('a matching profile and login open one small dedicated pool', async () => {
   assert.equal(pool.closed, true);
 });
 
-test('anything that is not this local checkout is refused before a pool exists', async () => {
+test('API-67 anything that is not this local checkout is refused before a pool exists', async () => {
   const other = 'offscreen-0000000000000000';
   for (const [name, options] of Object.entries({
     production: { env: { ...ENV, NODE_ENV: 'production' } },
@@ -158,7 +158,7 @@ test('anything that is not this local checkout is refused before a pool exists',
   writeProfile();
 });
 
-test('an ordinary login that is not as expected stops startup before the admin pool', async () => {
+test('API-67 an ordinary login that is not as expected stops startup before the admin pool', async () => {
   const pool = await open({
     runtimeProblems: ['public.usage_admin_action can be written'],
   });
@@ -166,7 +166,7 @@ test('an ordinary login that is not as expected stops startup before the admin p
   assert.deepEqual(pool.configs, []);
 });
 
-test('a login that can do less or more than the grant file is refused and closed', async () => {
+test('API-67 a login that can do less or more than the grant file is refused and closed', async () => {
   const extra = 'column public.usage_admin_action.incident_id INSERT';
   for (const [name, rights] of Object.entries({
     missing: RIGHTS.slice(1),
@@ -194,7 +194,7 @@ async function listenOnFreePort() {
   return server;
 }
 
-test('a startup that fails after the admin pool opened closes it', async () => {
+test('API-59 a startup that fails after the admin pool opened closes it', async () => {
   const taken = await listenOnFreePort();
   const saved = { ...process.env };
   Object.assign(process.env, API_ENV, {
@@ -221,7 +221,7 @@ test('a startup that fails after the admin pool opened closes it', async () => {
   }
 });
 
-test('the ordinary entry has no admin routes whatever the environment says', async () => {
+test('API-3 the ordinary entry has no admin routes whatever the environment says', async () => {
   const free = await listenOnFreePort();
   const { port } = free.address();
   await new Promise((resolve) => free.close(resolve));

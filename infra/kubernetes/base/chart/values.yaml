@@ -1,0 +1,4 @@
+namespaces: {}
+# Which backing services run in the cluster; their namespaces exist only then.
+enabled: {}
+certManagerProvided: false

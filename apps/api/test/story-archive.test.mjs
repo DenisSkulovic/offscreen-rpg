@@ -6,7 +6,7 @@ import { ID, withApp } from './fixtures/library-app.mjs';
 const LIST = `stories/${ID}/archive`;
 const DOC = `${LIST}/${ID}/documents/${ID}`;
 
-test('boot matrix: only unfiltered-poc in development-poc enables the archive', () => {
+test('API-3 boot matrix: only unfiltered-poc in development-poc enables the archive', () => {
   const on = {
     OFFSCREEN_STORY_ARCHIVE: 'unfiltered-poc',
     OFFSCREEN_DEPLOYMENT: 'development-poc',
@@ -29,7 +29,7 @@ test('boot matrix: only unfiltered-poc in development-poc enables the archive', 
   }
 });
 
-test('the archive routes do not exist unless enabled', async () => {
+test('API-3 the archive routes do not exist unless enabled', async () => {
   await withApp({}, async (get) => {
     for (const path of [LIST, `${DOC}?versionId=${ID}`, `${DOC}/history`]) {
       assert.equal((await get(path)).status, 404);
@@ -37,7 +37,7 @@ test('the archive routes do not exist unless enabled', async () => {
   });
 });
 
-test('enabled: shapes, range and cursor refusals, concealment', async () => {
+test('API-14 API-21 enabled: shapes, range and cursor refusals, concealment', async () => {
   const calls = [];
   const operations = {
     readArchiveDocuments: async (_db, _actor, input) =>

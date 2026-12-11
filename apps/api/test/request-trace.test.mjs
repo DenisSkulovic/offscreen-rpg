@@ -24,8 +24,11 @@ const telemetry = startTelemetry({
 after(() => telemetry.shutdown());
 
 // Imported after telemetry started, as `start-api.ts` does.
-const { metrics, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace } =
+const { context, metrics, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace } =
   await import('@opentelemetry/api');
+const { defaultPayloadConverter } = await import('@temporalio/client');
+const { traceIntoExecutions } =
+  await import('../dist/src/bootstrap/execution-trace.js');
 const { MeterProvider, MetricReader } =
   await import('@opentelemetry/sdk-metrics');
 const { createAuth, deriveOwnerTag } = await import('@offscreen/authn');
@@ -64,7 +67,7 @@ async function until(condition) {
   }
 }
 
-test('each request is one new server span, one observation and correlated logs', async () => {
+test('API-49 API-51 API-52 each request is one new server span, one observation and correlated logs', async () => {
   const reader = new CollectingReader();
   metrics.disable();
   metrics.setGlobalMeterProvider(new MeterProvider({ readers: [reader] }));
@@ -217,10 +220,9 @@ test('each request is one new server span, one observation and correlated logs',
     ],
   );
 
-  // A new trace each time, never the caller's.
-  const traceIds = spans.map((span) => span.spanContext().traceId);
-  assert.equal(new Set(traceIds).size, spans.length);
-  assert.ok(!traceIds.includes(CALLER_TRACE));
+  // A span of its own for every request.
+  const spanIds = spans.map((span) => span.spanContext().spanId);
+  assert.equal(new Set(spanIds).size, spans.length);
 
   const { resourceMetrics } = await reader.collect();
   const observations = resourceMetrics.scopeMetrics
@@ -255,7 +257,98 @@ test('each request is one new server span, one observation and correlated logs',
   assert.ok(!JSON.stringify(lines).includes('SECRET'));
 });
 
-test('a response ended or abandoned amid another request keeps its own IDs', async () => {
+test('API-51 a request span joins the W3C trace context the request carries', async () => {
+  const server = express();
+  server.use(requestMetricsAndSpan());
+  server.get('/api/me', (_request, response) => response.end());
+  const listener = server.listen(0, '127.0.0.1');
+  await new Promise((resolve) => listener.once('listening', resolve));
+  const before = ended.length;
+  try {
+    const { port } = listener.address();
+    const response = await fetch(`http://127.0.0.1:${port}/api/me`, {
+      headers: { traceparent: HOSTILE.traceparent },
+    });
+    await response.arrayBuffer();
+    await until(() => ended.length > before);
+  } finally {
+    listener.close();
+  }
+  const span = ended
+    .slice(before)
+    .find((item) => item.kind === SpanKind.SERVER);
+  assert.equal(span?.spanContext().traceId, CALLER_TRACE);
+  assert.equal(span?.parentSpanContext?.spanId, '00f067aa0ba902b7');
+});
+
+/** What `traceIntoExecutions` hands on: the start's headers, as decoded by the Worker. */
+async function startedHeaders() {
+  let headers;
+  await traceIntoExecutions.startWithDetails(
+    { workflowType: 'attempt', headers: {}, options: {} },
+    async (input) => {
+      headers = input.headers;
+      return { runId: 'r', eagerlyStarted: false };
+    },
+  );
+  return headers;
+}
+
+const carried = (headers) =>
+  headers['_tracer-data'] &&
+  defaultPayloadConverter.fromPayload(headers['_tracer-data']);
+
+test("API-69 a durable execution started in a request carries that request's trace", async () => {
+  const server = express();
+  server.use(requestMetricsAndSpan());
+  let headers;
+  server.post('/api/stories/launches', (_request, response) => {
+    void startedHeaders().then((started) => {
+      headers = started;
+      response.end();
+    });
+  });
+  const listener = server.listen(0, '127.0.0.1');
+  await new Promise((resolve) => listener.once('listening', resolve));
+  const before = ended.length;
+  try {
+    const { port } = listener.address();
+    const response = await fetch(
+      `http://127.0.0.1:${port}/api/stories/launches`,
+      { method: 'POST', headers: { traceparent: HOSTILE.traceparent } },
+    );
+    await response.arrayBuffer();
+    await until(() => ended.length > before);
+  } finally {
+    listener.close();
+  }
+  const span = ended
+    .slice(before)
+    .find((item) => item.kind === SpanKind.SERVER);
+  const { traceId, spanId } = span.spanContext();
+  // Only the W3C traceparent, naming the request's own span; nothing of tracestate or baggage.
+  assert.deepEqual(carried(headers), {
+    traceparent: `00-${traceId}-${spanId}-01`,
+  });
+  assert.equal(traceId, CALLER_TRACE);
+});
+
+test('API-69 a start outside a recorded span carries no trace context', async () => {
+  assert.equal(carried(await startedHeaders()), undefined);
+  // Outside development the API records no span; a caller's context alone is not carried.
+  const remote = trace.setSpan(
+    ROOT_CONTEXT,
+    trace.wrapSpanContext({
+      traceId: CALLER_TRACE,
+      spanId: '00f067aa0ba902b7',
+      traceFlags: 1,
+      isRemote: true,
+    }),
+  );
+  assert.equal(carried(await context.with(remote, startedHeaders)), undefined);
+});
+
+test('API-52 a response ended or abandoned amid another request keeps its own IDs', async () => {
   const lines = [];
   const logger = createLogger(
     { serviceName: 'game-api' },
@@ -302,7 +395,7 @@ test('a response ended or abandoned amid another request keeps its own IDs', asy
   );
 });
 
-test('only the exact request span is admitted', () => {
+test('API-51 only the exact request span is admitted', () => {
   const GOOD = {
     'http.request.method': 'GET',
     'http.route': '/api/me',

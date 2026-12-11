@@ -76,7 +76,7 @@ function maximalBody() {
   });
 }
 
-test('the maximal valid launch body parses on both routes', async () => {
+test('API-12 the maximal valid launch body parses on both routes', async () => {
   const body = maximalBody();
   assert.ok(body.length > 168_000 && body.length < 256 * 1024);
   await withApp(async (url) => {
@@ -92,7 +92,7 @@ test('the maximal valid launch body parses on both routes', async () => {
   });
 });
 
-test('oversize, compressed, wrong media type and malformed bodies are refused', async () => {
+test('API-12 oversize, compressed, wrong media type and malformed bodies are refused', async () => {
   await withApp(async (url, seen) => {
     for (const [method, path] of ROUTES) {
       const send = (body, headers = {}) =>
@@ -122,7 +122,7 @@ test('oversize, compressed, wrong media type and malformed bodies are refused', 
   });
 });
 
-test('no session cookie is 401 before the body is parsed', async () => {
+test('API-13 no session cookie is 401 before the body is parsed', async () => {
   await withApp(async (url, seen) => {
     for (const [method, path] of ROUTES) {
       for (const cookie of [
@@ -151,7 +151,7 @@ test('no session cookie is 401 before the body is parsed', async () => {
   });
 });
 
-test('a prefixed secure session cookie passes the precheck', async () => {
+test('API-13 a prefixed secure session cookie passes the precheck', async () => {
   await withApp(async (url) => {
     const response = await fetch(`${url}/api/stories/launch-quotes`, {
       method: 'POST',
@@ -165,7 +165,7 @@ test('a prefixed secure session cookie passes the precheck', async () => {
   });
 });
 
-test('every other route keeps the 64 KiB parser', async () => {
+test('API-12 every other route keeps the 64 KiB parser', async () => {
   await withApp(async (url, seen) => {
     for (const path of ['/api/other', '/api/stories/launch-quotes/']) {
       const response = await fetch(`${url}${path}`, {

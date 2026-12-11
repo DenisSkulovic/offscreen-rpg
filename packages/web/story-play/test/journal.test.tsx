@@ -33,7 +33,7 @@ const pages = (older: () => Response) =>
   );
 
 describe('Journal', () => {
-  it('pages newest first with inert historical options', async () => {
+  it('SPW-28 pages newest first with inert historical options', async () => {
     server.use(
       pages(() =>
         HttpResponse.json({ publications: [publication(1, 'older')] }),
@@ -50,7 +50,7 @@ describe('Journal', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 
-  it('clears every page when a later page is refused', async () => {
+  it('SPW-24 clears every page when a later page is refused', async () => {
     let refusals = 0;
     server.use(
       pages(() => {
@@ -71,7 +71,7 @@ describe('Journal', () => {
     expect(refusals).toBe(1);
   });
 
-  it('settles after a first page is refused', async () => {
+  it('SPW-24 SPW-31 settles after a first page is refused', async () => {
     let reads = 0;
     server.use(
       http.get(`${API}/publications`, () => {
@@ -87,7 +87,7 @@ describe('Journal', () => {
     expect(reads).toBeLessThanOrEqual(2);
   });
 
-  it('distinguishes unavailable from empty', async () => {
+  it('SPW-31 distinguishes unavailable from empty', async () => {
     server.use(
       http.get(`${API}/publications`, () => problem(403, 'forbidden')),
     );
@@ -100,7 +100,7 @@ describe('Journal', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows one exact past passage', async () => {
+  it('SPW-29 shows one exact past passage', async () => {
     server.use(
       http.get(`${API}/publications/3`, () =>
         HttpResponse.json(publication(3, 'exact')),
@@ -122,7 +122,7 @@ describe('server story loader', () => {
     storyId: STORY,
   };
 
-  it('returns a valid story and nothing for a refusal', async () => {
+  it('SPW-35 returns a valid story and nothing for a refusal', async () => {
     const story = view('a', null);
     server.use(http.get(API, () => HttpResponse.json(story)));
     await expect(loadStoryView(input)).resolves.toEqual(story);

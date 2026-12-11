@@ -11,6 +11,8 @@ The Helm chart for Web, API, Worker and the migration Job in the [release defini
 | `REQUIREMENTS.md` | What the workloads guarantee (`WL`) |
 | `tests/chart.test.mjs` | Its specification tests, rendered offline through the release definition |
 
+The chart is installed twice: as `storyhand-migration` with `component: migration` (the migration Job of one API image) and as `storyhand` with `component: applications`, after the migration succeeds. `environment.values.yaml.gotmpl` maps an environment's values onto the chart's.
+
 ## Known gaps
 
-- Not built here yet: the chart is under [`infra/workloads/`](../../../workloads/README.md) until conformance moves it ([INFRA-REQ-01](../../../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)). There is no Worker workload.
+- No Worker image is published yet (IMG-7), so environments run without a Worker (`replicas.worker: 0`).

@@ -29,8 +29,8 @@ export const Actions: Story = {
         <DropdownMenuGroup>
           <DropdownMenuLabel>Route tools</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem>Mark silt strider stop</DropdownMenuItem>
-          <DropdownMenuItem>Log kwama mine hazard</DropdownMenuItem>
+          <DropdownMenuItem>Mark ferry stop</DropdownMenuItem>
+          <DropdownMenuItem>Log harbor hazard</DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>

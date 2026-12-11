@@ -26,9 +26,10 @@ export const RoutePanel: Story = {
       </SheetTrigger>
       <SheetContent>
         <SheetHeader>
-          <SheetTitle>Silt strider schedule</SheetTitle>
+          <SheetTitle>Ferry schedule</SheetTitle>
           <SheetDescription>
-            Next departures from Seyda Neen toward Balmora and Vivec.
+            Next departures from the harbor toward the island and the
+            lighthouse.
           </SheetDescription>
         </SheetHeader>
         <p className="px-4 text-sm text-muted-foreground">

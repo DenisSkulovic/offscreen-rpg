@@ -45,17 +45,9 @@ import {
 } from '@offscreen/design-system';
 
 /**
- * One deterministic neutral composition used by the maintained P2–P4 browser
- * proof. Sizes are fixed so regressions are comparable run to run.
- *
- * Observable contract (locators used by `test/browser/qualify.mjs`):
- * - form: name field `Name` (described by help, and by the error when
- *   invalid), `Choice` select, `Reference` combobox, `Submit`, `Reset`;
- * - status text: `Selected choice-NN` or `Nothing selected`, and
- *   `Reference: ref-NNNN` or `Reference: none`; `Submitted N` counts valid
- *   submits and is never erased by Reset;
- * - data tab: 100 of 1,000 logical rows per page, `Rows A–B of 1,000`,
- *   native `Previous page` / `Next page` buttons, row ids `row-N`.
+ * A neutral composition of form, selection, table and navigation primitives on
+ * one surface, so the story tests check them together under axe in both
+ * schemes. Sizes are fixed so screenshots are comparable run to run.
  */
 export const CHOICE_COUNT = 20;
 export const REF_COUNT = 1000;
@@ -157,7 +149,9 @@ export function NeutralComposition() {
                       : 'neutral-name-help'
                   }
                   disabled={pending}
-                  onChange={(event) => setName(event.target.value)}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                  }}
                 />
                 <FieldDescription id="neutral-name-help">
                   Any non-empty text.
@@ -173,7 +167,9 @@ export function NeutralComposition() {
                 <Select
                   items={choiceItems}
                   value={choice}
-                  onValueChange={(value) => setChoice(value)}
+                  onValueChange={(value) => {
+                    setChoice(value);
+                  }}
                 >
                   <SelectTrigger id="neutral-choice" className="w-56">
                     <SelectValue placeholder="Pick a choice" />
@@ -192,7 +188,9 @@ export function NeutralComposition() {
                 <Combobox
                   items={refs.map((ref) => ref.id)}
                   value={reference}
-                  onValueChange={(value) => setReference(value)}
+                  onValueChange={(value) => {
+                    setReference(value);
+                  }}
                 >
                   <ComboboxInput
                     id="neutral-ref"
@@ -316,7 +314,9 @@ export function NeutralComposition() {
               variant="outline"
               size="sm"
               disabled={page === 0}
-              onClick={() => setPage((current) => current - 1)}
+              onClick={() => {
+                setPage((current) => current - 1);
+              }}
             >
               Previous page
             </Button>
@@ -325,7 +325,9 @@ export function NeutralComposition() {
               variant="outline"
               size="sm"
               disabled={page === TABLE_PAGE_COUNT - 1}
-              onClick={() => setPage((current) => current + 1)}
+              onClick={() => {
+                setPage((current) => current + 1);
+              }}
             >
               Next page
             </Button>

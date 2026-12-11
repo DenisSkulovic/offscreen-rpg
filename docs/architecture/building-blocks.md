@@ -40,7 +40,7 @@ Telemetry export from every application, and calls to external systems, are in [
 | PostgreSQL | Datastore | PostgreSQL 18 | The authoritative store for accounts, stories, documents, profiles, spending and administration. Each package owns its own tables ([information](information.md)). |
 | Temporal | Infrastructure service | Temporal | Durable execution of story writing: workflow history, timers and retries for the Worker. |
 | Object storage | Datastore | S3-compatible (SeaweedFS locally) | Large immutable bytes, such as Temporal payloads too large for workflow history. |
-| Redis | Datastore | Redis | Publish and subscribe between the Worker and the API: content-free hints that a story changed, which the API passes to an open browser, and, for development inspection only, live writing previews on a separate Redis user. Never authoritative: a missed hint is recovered by the next read. |
+| Redis | Datastore | Redis | Publish and subscribe between the Worker and the API: content-free hints that a story changed, which the API passes to an open browser, and, for development inspection only, live writing previews on a separate Redis user. It also holds the API's shared rate-limit counts. Never authoritative: a missed hint is recovered by the next read, and without Redis each API process enforces its limits alone. |
 
 ## Package families
 

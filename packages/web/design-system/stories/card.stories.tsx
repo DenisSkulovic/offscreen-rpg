@@ -14,15 +14,15 @@ export const Default: Story = {
   render: () => (
     <Card className="w-80">
       <CardHeader>
-        <p className="text-base font-medium leading-snug">Vvardenfell survey</p>
+        <p className="text-base font-medium leading-snug">Coastal survey</p>
         <p className="text-sm text-muted-foreground">
-          Notes from a recent walk between Seyda Neen and Balmora.
+          Notes from a recent walk between the harbor and the lighthouse.
         </p>
       </CardHeader>
       <CardContent>
         <p className="text-sm">
-          Kwama egg mines remain active along the Odai. Travelers report stable
-          silt strider service at each staging post.
+          The tide pools remain busy along the north shore. Travelers report
+          steady ferry service at each landing.
         </p>
       </CardContent>
     </Card>

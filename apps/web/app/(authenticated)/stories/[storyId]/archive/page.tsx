@@ -1,6 +1,9 @@
+import type { Metadata } from 'next';
 import { PageIdentity } from '@offscreen/authn-web';
 import { ArchiveScreen } from '@offscreen/library-web';
 import { requireUser } from '@/src/server/session';
+
+export const metadata: Metadata = { title: 'Story archive' };
 
 const one = (value: string | string[] | undefined) =>
   typeof value === 'string' ? value : undefined;

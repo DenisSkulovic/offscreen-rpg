@@ -20,6 +20,20 @@ import {
 } from './fixtures';
 import { server } from './server';
 
+// vi.restoreAllMocks (the restoreMocks setting) does not undo spies on happy-dom's
+// Storage under Vitest 5; each spy's own mockRestore does.
+const storageSpies: Array<{ mockRestore(): void }> = [];
+function spyOnSessionStorage(method: 'getItem' | 'setItem' | 'removeItem') {
+  const spy = vi.spyOn(window.sessionStorage, method);
+  storageSpies.push(spy);
+  return spy;
+}
+afterEach(() => {
+  for (const spy of storageSpies.splice(0)) {
+    spy.mockRestore();
+  }
+});
+
 const USER = 'user-1';
 const POINTER = `offscreen.command.${USER}.${STORY}`;
 const first = publication(1, 'The tide is <b>out</b>.');
@@ -114,7 +128,7 @@ describe('Now', () => {
     vi.unstubAllGlobals();
   });
 
-  it('marks progress as possibly stale only while the stream is lost', async () => {
+  it('SPW-26 marks progress as possibly stale only while the stream is lost', async () => {
     setup(() => view('a', first, { actions: {}, phase: 'writing' }));
     renderNow();
     await screen.findByText('The tide is <b>out</b>.');
@@ -139,7 +153,7 @@ describe('Now', () => {
     await act(() => delay(20));
   });
 
-  it('shows the passage as text, each intention once with its maximum', async () => {
+  it('SPW-1 SPW-2 SPW-5 shows the passage as text, each option once with its maximum', async () => {
     const { reads } = setup();
     renderNow();
     expect(
@@ -158,7 +172,7 @@ describe('Now', () => {
     );
   });
 
-  it('quotes afresh on the click and stores the pointer before one PUT', async () => {
+  it('SPW-8 SPW-9 quotes afresh on the click and records the choice before one PUT', async () => {
     const { quotes } = setup();
     const sent = putHandler(async () => {
       await delay(30);
@@ -194,7 +208,7 @@ describe('Now', () => {
     expect(command.stored).not.toContain(OWNER);
   });
 
-  it('sends nothing when the fresh maximum is higher than the shown one', async () => {
+  it('SPW-7 sends nothing when the fresh maximum is higher than the shown one', async () => {
     let total = '12000';
     setup();
     server.use(quoteHandler(() => total).handler);
@@ -208,10 +222,10 @@ describe('Now', () => {
     expect(sent).toHaveLength(0);
   });
 
-  it('fails closed when the pointer cannot be stored', async () => {
+  it('SPW-9 sends nothing when the record cannot be written', async () => {
     setup();
     const sent = putHandler(() => accepted());
-    vi.spyOn(window.sessionStorage, 'setItem').mockImplementation(() => {
+    spyOnSessionStorage('setItem').mockImplementation(() => {
       throw new Error('quota');
     });
     renderNow();
@@ -225,7 +239,7 @@ describe('Now', () => {
     ['transaction_failed', () => problem(409, 'transaction_failed')],
     ['a malformed success', () => HttpResponse.json({}, { status: 202 })],
   ])(
-    'after %s checks once, never resends or requotes',
+    'SPW-12 after %s checks once, never resends or requotes',
     async (_name, respond) => {
       const { quotes } = setup();
       const sent = putHandler(respond);
@@ -252,7 +266,7 @@ describe('Now', () => {
     },
   );
 
-  it('clears the pointer only for a canonical pre-admission refusal', async () => {
+  it('SPW-13 clears the record only for a canonical pre-admission refusal', async () => {
     setup();
     const sent = putHandler(() => problem(403, 'forbidden'));
     const checked = statusHandler(() => problem(404, 'not_available'));
@@ -285,7 +299,7 @@ describe('Now', () => {
         ),
     ],
   ])(
-    'keeps the pointer after %s and checks status once',
+    'SPW-12 SPW-13 keeps the record after %s and checks status once',
     async (_name, respond) => {
       setup();
       const sent = putHandler(respond);
@@ -299,7 +313,7 @@ describe('Now', () => {
     },
   );
 
-  it('does not queue or replay a command when connectivity returns', async () => {
+  it('SPW-8 does not queue or replay a command when connectivity returns', async () => {
     const { quotes } = setup();
     const sent = putHandler(() => HttpResponse.error());
     const checked = statusHandler(() => HttpResponse.error());
@@ -327,7 +341,7 @@ describe('Now', () => {
     expect(quotes.keys).toHaveLength(quoted);
   });
 
-  it('clears the pointer when the status read finds the lost command', async () => {
+  it('SPW-12 clears the record when the status read finds the lost command', async () => {
     setup();
     putHandler(() => HttpResponse.error());
     statusHandler(operation);
@@ -341,7 +355,7 @@ describe('Now', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('releases an unrecorded choice only once the story has moved past it', async () => {
+  it('SPW-12 releases an unrecorded choice only once the story has moved past it', async () => {
     let current = view('a', first);
     setup(() => current);
     const sent = putHandler(() => HttpResponse.error());
@@ -358,7 +372,7 @@ describe('Now', () => {
     expect(sent).toHaveLength(1);
   });
 
-  it('releases a command the server proves it never admitted', async () => {
+  it('SPW-12 releases a command the server proves it never admitted', async () => {
     setup();
     putHandler(() => HttpResponse.error());
     let quoteHeader: string | null = null;
@@ -387,7 +401,7 @@ describe('Now', () => {
     );
   });
 
-  it('asks again before calling a command unrecorded once the story moved', async () => {
+  it('SPW-12 asks again before calling a command unrecorded once the story moved', async () => {
     let current = view('a', first);
     setup(() => current);
     putHandler(() => HttpResponse.error());
@@ -409,7 +423,7 @@ describe('Now', () => {
     expect(asked).toBe(3);
   });
 
-  it('keeps the pointer when the PUT is refused for another session', async () => {
+  it('SPW-12 AW-17 keeps the record when the PUT is refused for another session', async () => {
     setup();
     const sent = putHandler(() => problem(409, 'web_owner_changed'));
     const checked = statusHandler(() => operation());
@@ -427,31 +441,34 @@ describe('Now', () => {
     [
       'cannot be loaded',
       () => {
-        vi.spyOn(window.sessionStorage, 'getItem').mockImplementation(() => {
+        spyOnSessionStorage('getItem').mockImplementation(() => {
           throw new Error('denied');
         });
       },
     ],
-  ])('says so and sends nothing when the record %s', async (_name, seed) => {
-    const { quotes } = setup();
-    seed();
-    const write = vi.spyOn(window.sessionStorage, 'setItem');
-    const sent = putHandler(() => accepted());
-    renderNow();
-    expect(
-      await screen.findByText(/cannot read its record/),
-    ).toBeInTheDocument();
-    // Long enough for a quote to have been read, had the control been live.
-    await act(() => delay(100));
-    const button = screen.getByRole('button', { name: 'Open the door' });
-    expect(button).toBeDisabled();
-    await userEvent.click(button);
-    expect(quotes.keys).toHaveLength(0);
-    expect(write).not.toHaveBeenCalled();
-    expect(sent).toHaveLength(0);
-  });
+  ])(
+    'SPW-10 says so and sends nothing when the record %s',
+    async (_name, seed) => {
+      const { quotes } = setup();
+      seed();
+      const write = spyOnSessionStorage('setItem');
+      const sent = putHandler(() => accepted());
+      renderNow();
+      expect(
+        await screen.findByText(/cannot read its record/),
+      ).toBeInTheDocument();
+      // Long enough for a quote to have been read, had the control been live.
+      await act(() => delay(100));
+      const button = screen.getByRole('button', { name: 'Open the door' });
+      expect(button).toBeDisabled();
+      await userEvent.click(button);
+      expect(quotes.keys).toHaveLength(0);
+      expect(write).not.toHaveBeenCalled();
+      expect(sent).toHaveLength(0);
+    },
+  );
 
-  it('sends one command when the player leaves and returns while quoting', async () => {
+  it('SPW-8 sends one command when the player leaves and returns while quoting', async () => {
     setup();
     const sent = putHandler(async () => {
       await delay(150);
@@ -485,7 +502,7 @@ describe('Now', () => {
     expect(sent).toHaveLength(1);
   });
 
-  it('sends nothing when the session scope ends while quoting', async () => {
+  it('SPW-8 AW-19 sends nothing when the session scope ends while quoting', async () => {
     setup();
     const sent = putHandler(() => accepted());
     const scope = new AbortController();
@@ -517,7 +534,7 @@ describe('Now', () => {
     expect(window.sessionStorage.getItem(POINTER)).toBeNull();
   });
 
-  it('keeps the passage when another choice took the boundary', async () => {
+  it('SPW-23 keeps the passage when another choice took the boundary', async () => {
     let current = view('a', first);
     const { reads } = setup(() => current);
     const sent = putHandler(() => {
@@ -536,7 +553,7 @@ describe('Now', () => {
     expect(sent).toHaveLength(1);
   });
 
-  it('does not move focus on a repeated read and offers a new passage once', async () => {
+  it('SPW-27 does not move focus on a repeated read and offers a new passage once', async () => {
     let current = view('a', first);
     const { reads } = setup(() => current);
     const { client } = renderNow();
@@ -567,7 +584,7 @@ describe('Now', () => {
     expect(offer).not.toBeInTheDocument();
   });
 
-  it('removes the prose when access is refused', async () => {
+  it('SPW-24 removes the prose when access is refused', async () => {
     setup();
     const { client } = renderNow();
     await screen.findByText('The tide is <b>out</b>.');
@@ -581,7 +598,7 @@ describe('Now', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('starts the opening only after review and a separate consent', async () => {
+  it('SPW-32 starts the opening only after an explicit consent', async () => {
     const foundation = uuid(50);
     setup(() =>
       view('a', null, {
@@ -611,7 +628,7 @@ describe('Now', () => {
     expect(bodies[0]).toMatchObject({ expectedFoundationId: foundation });
   });
 
-  it('ignores an older server snapshot of a story since refused', async () => {
+  it('SPW-24 SPW-40 ignores an older server snapshot of a story since refused', async () => {
     setup();
     server.use(http.get(API, () => problem(404, 'not_available')));
     const initial = view('a', first);
@@ -643,7 +660,7 @@ describe('Now', () => {
     ).toBeInTheDocument();
   });
 
-  it('retries only when offered, naming the expected attempt', async () => {
+  it('SPW-17 retries only when offered, naming the expected attempt', async () => {
     setup(() =>
       view('a', null, {
         phase: 'failed',

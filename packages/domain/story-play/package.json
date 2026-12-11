@@ -45,11 +45,12 @@
     }
   },
   "scripts": {
-    "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "build": "tsc -p tsconfig.build.json --incremental --tsBuildInfoFile dist/.tsbuildinfo",
+    "typecheck": "tsc --noEmit",
     "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/unit/*.test.js",
     "test:integration": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 build/test/integration/*.integration.js",
-    "test:traced-tree": "bash test/integration/durable/run-traced-tree.sh"
+    "test:traced-tree": "bash test/integration/durable/run-traced-tree.sh",
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "@mastra/core": "catalog:",

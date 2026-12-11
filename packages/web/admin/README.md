@@ -20,6 +20,8 @@ Routes: `apps/web/app/(control)/control/`.
 ## Known gaps
 
 - The account and mode states, the per-account and per-version draft reset and the frozen retry across a refresh or account change are proven by component tests only; no browser journey drives the mode choice.
+- No features screen (ADW-25, ADW-26): Admin has no features read or command yet.
+- Query keys repeat the owner tag the scope already fences; the mode radios use raw labels instead of the design system's field.
 
 ```bash
 pnpm --filter @offscreen/admin-web test

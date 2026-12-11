@@ -1,0 +1,22 @@
+{{- /* Admission webhooks are called by the API server, which has no Pod identity. */}}
+{{- $webhooks := dict }}
+{{- if not .Values.certManagerProvided }}{{ $_ := set $webhooks .Values.namespaces.certManager (list 10250) }}{{ end }}
+{{- if .Values.enabled.postgres }}{{ $_ := set $webhooks .Values.namespaces.cnpg (list 9443 9090) }}{{ end }}
+{{- range $namespace, $ports := $webhooks }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-operator-webhooks
+  namespace: {{ $namespace }}
+  labels:
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        {{- range $ports }}
+        - port: {{ . }}
+        {{- end }}
+{{- end }}

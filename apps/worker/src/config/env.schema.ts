@@ -1,4 +1,8 @@
 import { readRedisConfig } from '@offscreen/cache';
+import {
+  readObjectStorageConfig,
+  type ObjectStorageConfig,
+} from '@offscreen/object-storage';
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
 import {
   composeStoryPlayAuthorities,
@@ -73,11 +77,6 @@ const schema = z
     WORKER_DEPLOYMENT_NAME: text,
     WORKER_BUILD_ID: text,
     WORKFLOW_BUNDLE_PATH: text.optional(),
-    OBJECT_STORAGE_BUCKET: text,
-    OBJECT_STORAGE_REGION: text,
-    OBJECT_STORAGE_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
-    OBJECT_STORAGE_PREFIX: text.optional(),
-    OBJECT_STORAGE_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
     PAYLOAD_CODEC_KEYS: payloadKeyRing,
     WRITER_ROUTES: json.pipe(
       writerRoutesConfigurationSchema.superRefine((routes, context) => {
@@ -98,7 +97,10 @@ const schema = z
       WRITER_EXECUTION.stepDeadlineMs + 1,
       3_600_000,
     ),
+    // Stopped units get this long to settle after the drain deadline before the process stops them.
+    WORKER_SHUTDOWN_CANCEL_MS: integer(30_000, 1_000, 600_000),
     HEALTH_HOST: text.default('127.0.0.1'),
+    HEALTH_READY_TIMEOUT_MS: integer(2_000, 100, 60_000),
     HEALTH_PORT: integer(8081, 0, 65535),
   })
   .superRefine((env, context) => {
@@ -154,6 +156,14 @@ export function readWorkerConfig(
     );
   }
   const data = parsed.data;
+  let objectStorage;
+  try {
+    objectStorage = readObjectStorageConfig(env);
+  } catch (error) {
+    throw new ConfigurationError(
+      `Invalid Worker configuration: ${(error as Error).message}`,
+    );
+  }
   const policies: Partial<
     Record<ExecutionMode, ReturnType<typeof writerAdmissionPolicy>>
   > = {};
@@ -177,6 +187,7 @@ export function readWorkerConfig(
   return {
     ...data,
     writerRoutes: data.WRITER_ROUTES,
+    objectStorage,
     policies,
     authority,
     providerBaseUrl,
@@ -185,6 +196,7 @@ export function readWorkerConfig(
 
 export interface WorkerConfig extends z.output<typeof schema> {
   readonly writerRoutes: WriterRoutesConfiguration;
+  readonly objectStorage: ObjectStorageConfig;
   readonly policies: Partial<Record<ExecutionMode, WriterAdmissionPolicy>>;
   readonly authority: StoryPlayAuthorityByTransport;
   readonly providerBaseUrl: string | undefined;

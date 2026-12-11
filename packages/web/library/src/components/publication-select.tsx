@@ -1,3 +1,12 @@
+import { useId } from 'react';
+import {
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@offscreen/design-system';
 import type { Publication } from '@offscreen/story-play/schemas';
 
 export function PublicationSelect({
@@ -9,24 +18,40 @@ export function PublicationSelect({
   value: string;
   onChange: (publicationId: string) => void;
 }>) {
+  const id = useId();
+  const items = [
+    // A checkpoint the passage list does not return stays selected as itself.
+    ...(publications.some((item) => item.id === value)
+      ? []
+      : [{ value, label: 'Selected publication' }]),
+    ...publications.map((item) => ({
+      value: item.id,
+      label: `Passage ${String(item.passageOrdinal)} (publication ${String(item.sequence)})`,
+    })),
+  ];
   return (
-    <label className="flex flex-wrap items-center gap-2">
-      Publication
-      <select
-        className="rounded-md border bg-background px-2 py-1"
+    <div className="flex flex-wrap items-center gap-2">
+      <Label htmlFor={id}>Publication</Label>
+      <Select
+        items={items}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onValueChange={(next) => {
+          if (next !== null) {
+            onChange(next);
+          }
+        }}
       >
-        {/* A checkpoint the passage list does not return stays selected as itself. */}
-        {publications.some((item) => item.id === value) ? null : (
-          <option value={value}>Selected publication</option>
-        )}
-        {publications.map((item) => (
-          <option key={item.id} value={item.id}>
-            Passage {item.passageOrdinal} (publication {item.sequence})
-          </option>
-        ))}
-      </select>
-    </label>
+        <SelectTrigger id={id}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }

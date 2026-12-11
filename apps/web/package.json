@@ -9,7 +9,9 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "node --test e2e/support/harness.unit.mjs && playwright test"
+    "test:e2e": "node --test e2e/support/harness.unit.mjs && playwright test",
+    "test:server": "turbo run build --filter=@offscreen/web --output-logs=errors-only && playwright test -c test/server/playwright.config.ts",
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "@offscreen/admin-web": "workspace:*",
@@ -21,6 +23,7 @@
     "@offscreen/stories-web": "workspace:*",
     "@offscreen/story-play-web": "workspace:*",
     "@offscreen/story-workbench-web": "workspace:*",
+    "@opentelemetry/api": "1.10.0",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

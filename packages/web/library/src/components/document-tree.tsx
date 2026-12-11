@@ -1,3 +1,4 @@
+import { Button } from '@offscreen/design-system';
 import type { ArchivePage } from '@offscreen/story-play/schemas';
 
 type Item = ArchivePage['items'][number];
@@ -40,14 +41,15 @@ function Level({ folder, selected, onSelect }: Choose & { folder: Folder }) {
       ))}
       {folder.files.map(([name, item]) => (
         <li key={item.documentId}>
-          <button
+          <Button
             type="button"
-            className="text-left break-all underline aria-[current=true]:font-semibold"
+            variant="link"
+            className="h-auto min-h-6 justify-start px-0 text-left whitespace-normal break-all underline aria-[current=true]:font-semibold"
             aria-current={item.documentId === selected}
             onClick={() => onSelect(item)}
           >
             {name}
-          </button>
+          </Button>
         </li>
       ))}
     </ul>

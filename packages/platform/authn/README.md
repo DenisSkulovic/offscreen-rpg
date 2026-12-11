@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-Server-side authentication: one native Better Auth instance (GitHub sign-in, database-backed cookie sessions) over the `@offscreen/db` Drizzle client. The cross-package rules it serves are owned by [identity and access](../../../docs/system/identity-and-access.md) and the [API requirements](../../../apps/api/REQUIREMENTS.md#actor).
+Server-side authentication: one native Better Auth instance (GitHub sign-in, database-backed cookie sessions) over the `@offscreen/db` Drizzle client. The cross-package rules it serves are owned by [identity and access](../../../docs/system/identity-and-access.md) and the [API requirements](../../../apps/api/REQUIREMENTS.md#required-behavior).
 
 ## Source map
 

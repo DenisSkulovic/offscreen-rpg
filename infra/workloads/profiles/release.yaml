@@ -1,2 +1,0 @@
-# Nonsecret defaults only. Image tags and appOrigin are passed per release (-f reviewed values).
-authnCookiePrefix: offscreen

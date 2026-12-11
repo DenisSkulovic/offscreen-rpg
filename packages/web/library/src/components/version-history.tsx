@@ -20,14 +20,15 @@ export function VersionHistory({
       <ul className="space-y-1">
         {versions.map((version) => (
           <li key={`${version.versionId}:${version.fromEdition}`}>
-            <button
+            <Button
               type="button"
-              className="text-left break-all underline aria-[current=true]:font-semibold"
+              variant="link"
+              className="h-auto min-h-6 justify-start px-0 text-left whitespace-normal break-all underline aria-[current=true]:font-semibold"
               aria-current={version.versionId === selected}
               onClick={() => onSelect(version)}
             >
               Edition {version.fromEdition}: {version.path}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

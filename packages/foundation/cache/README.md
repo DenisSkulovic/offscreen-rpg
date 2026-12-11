@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-A thin layer over the official `redis` SDK (node-redis) for every process that uses Redis: the validated `REDIS_URL` setting, a command client that fails fast, and one dedicated publish-and-subscribe connection. Cache policy belongs to the consuming capability, which writes its cache-aside inline under the [Redis and caching conventions](../../../.agents/rules/stack-data.md#redis-and-caching). No capability caches through it yet; today the API and Worker use it to carry Story Play's progress hints and development previews ([0009](../../../work/open/architecture-decisions/drafts/0009-redis-progress-hints.md)).
+A thin layer over the official `redis` SDK (node-redis) for every process that uses Redis: the validated `REDIS_URL` setting, a command client that fails fast, and one dedicated publish-and-subscribe connection. Cache policy belongs to the consuming capability, which writes its cache-aside inline under the [Redis and caching conventions](../../../.agents/rules/stack-data.md#redis-and-caching). No capability caches through it yet; today the API and Worker use it to carry Story Play's progress hints and development previews ([0009](../../../docs/decisions/0009-redis-progress-hints.md)).
 
 ## Source map
 

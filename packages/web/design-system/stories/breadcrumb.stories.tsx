@@ -22,17 +22,15 @@ export const Trail: Story = {
     <Breadcrumb>
       <BreadcrumbList>
         <BreadcrumbItem>
-          <BreadcrumbLink href="/vvardenfell">Vvardenfell</BreadcrumbLink>
+          <BreadcrumbLink href="/coast">Coast</BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem>
-          <BreadcrumbLink href="/vvardenfell/west-gash">
-            West Gash
-          </BreadcrumbLink>
+          <BreadcrumbLink href="/coast/north-shore">North Shore</BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem>
-          <BreadcrumbPage>Gnisis</BreadcrumbPage>
+          <BreadcrumbPage>Lighthouse</BreadcrumbPage>
         </BreadcrumbItem>
       </BreadcrumbList>
     </Breadcrumb>

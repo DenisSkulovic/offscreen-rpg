@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { APIError, deriveOwnerTag, deriveOwnerTagKey } from '@offscreen/authn';
 import { AuthGuard } from '../dist/src/modules/auth/auth.guard.js';
 import { AuthOperations } from '../dist/src/modules/auth/auth-operations.js';
@@ -14,6 +15,7 @@ function guardFor(getSession) {
   return new AuthGuard(
     { api: { getSession }, ownerTagKey: KEY },
     new AuthOperations(),
+    new Reflector(),
   );
 }
 
@@ -21,11 +23,15 @@ function contextFor(headers) {
   const request = { headers };
   return {
     request,
-    context: { switchToHttp: () => ({ getRequest: () => request }) },
+    context: {
+      switchToHttp: () => ({ getRequest: () => request }),
+      getHandler: () => function handler() {},
+      getClass: () => class Controller {},
+    },
   };
 }
 
-test('missing session is unauthorized and does not invent a player', async () => {
+test('API-18 missing session is unauthorized and does not invent a player', async () => {
   const { context } = contextFor({});
   await assert.rejects(
     () => guardFor(async () => null).canActivate(context),
@@ -33,7 +39,7 @@ test('missing session is unauthorized and does not invent a player', async () =>
   );
 });
 
-test('a Better Auth session is the authenticated user and only the cookie is forwarded', async () => {
+test('API-19 API-20 a Better Auth session is the authenticated user and only the cookie is forwarded', async () => {
   let seen;
   const guard = guardFor(async (input) => {
     seen = input;
@@ -64,7 +70,7 @@ test('a Better Auth session is the authenticated user and only the cookie is for
   });
 });
 
-test('known native storage failure is a sanitized service unavailable', async () => {
+test('API-18 known native storage failure is a sanitized service unavailable', async () => {
   const guard = guardFor(async () => {
     throw APIError.from('INTERNAL_SERVER_ERROR', {
       code: 'FAILED_TO_GET_SESSION',
@@ -79,7 +85,7 @@ test('known native storage failure is a sanitized service unavailable', async ()
   );
 });
 
-test('an unexpected failure never authenticates', async () => {
+test('API-18 an unexpected failure never authenticates', async () => {
   const guard = guardFor(async () => {
     throw new Error('unexpected');
   });

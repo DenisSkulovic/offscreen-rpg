@@ -19,9 +19,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const supplies = [
-  { item: 'Bonemeal', qty: 12, location: 'Balmora' },
-  { item: 'Crab meat', qty: 8, location: 'Seyda Neen' },
-  { item: 'Kvama eggs', qty: 24, location: 'Suran' },
+  { item: 'Rope', qty: 12, location: 'Harbor' },
+  { item: 'Lantern oil', qty: 8, location: 'Lighthouse' },
+  { item: 'Sailcloth', qty: 24, location: 'Island' },
 ];
 
 export const StaticLedger: Story = {

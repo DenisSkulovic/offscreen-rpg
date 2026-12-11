@@ -6,7 +6,7 @@ import { resolveApiInternalUrl } from './api-internal-url';
 const DEV = 'https://127.0.0.1:3101';
 
 describe('resolveApiInternalUrl', () => {
-  it('admits the service origin anywhere and the HTTPS loopback origin only in development', () => {
+  it('WEB-6 admits the service origin anywhere and the HTTPS loopback origin only in development', () => {
     expect(resolveApiInternalUrl('http://game-api:3001', 'production')).toBe(
       'http://game-api:3001',
     );
@@ -23,7 +23,7 @@ describe('resolveApiInternalUrl', () => {
   });
 
   it.each(['production', 'test', undefined])(
-    'refuses the loopback origin in %s',
+    'WEB-6 refuses the loopback origin in %s',
     (env) => {
       expect(resolveApiInternalUrl(DEV, env)).toBeNull();
     },
@@ -55,7 +55,7 @@ describe('resolveApiInternalUrl', () => {
     'http://game-api:3002',
     'https://game-api:3001',
     'http://evil.example',
-  ])('refuses %s', (value) => {
+  ])('WEB-6 refuses %s', (value) => {
     expect(resolveApiInternalUrl(value, 'development')).toBeNull();
   });
 });
@@ -64,7 +64,7 @@ describe('next config rewrites', () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it.each(['https://127.0.0.1:3101', 'https://127.0.0.1:3201'])(
-    'has one /api/:path* afterFiles rewrite to the explicit origin %s in development only',
+    'WEB-22 has one /api/:path* afterFiles rewrite to the explicit origin %s in development only',
     async (origin) => {
       vi.stubEnv('API_INTERNAL_URL', origin);
       const config = nextConfig('phase-development-server');
@@ -84,13 +84,16 @@ describe('next config rewrites', () => {
     ['service DNS', 'http://game-api:3001'],
     ['bad port', 'https://127.0.0.1:0443'],
     ['trailing slash', 'https://127.0.0.1:3101/'],
-  ])('refuses to start the dev server with a %s binding', (_kind, value) => {
-    vi.stubEnv('API_INTERNAL_URL', value);
-    expect(() => nextConfig('phase-development-server')).toThrow();
-  });
+  ])(
+    'WEB-8 refuses to start the dev server with a %s binding',
+    (_kind, value) => {
+      vi.stubEnv('API_INTERNAL_URL', value);
+      expect(() => nextConfig('phase-development-server')).toThrow();
+    },
+  );
 
   it.each(['phase-production-build', 'phase-production-server'])(
-    'has no rewrites in %s even when the URL is set',
+    'WEB-22 has no rewrites in %s even when the URL is set',
     (phase) => {
       vi.stubEnv('API_INTERNAL_URL', DEV);
       expect(nextConfig(phase).rewrites).toBeUndefined();

@@ -8,7 +8,7 @@ import { renderScoped } from './render';
 const server = startMockServer();
 
 describe('LaunchStatusScreen renderFrame', () => {
-  it('names the story once the status does, without remounting the screen or reading twice', async () => {
+  it('STW-27 names the story once the status does, without remounting the screen or reading twice', async () => {
     let reads = 0;
     server.use(
       http.get('*/api/stories/launches/:launchId', () => {

@@ -6,11 +6,12 @@ import express from 'express';
 import { createLogger } from '@offscreen/observability';
 import { createApp } from '../dist/src/app.js';
 import { requestLogging } from '../dist/src/bootstrap/request-logging.js';
+import { assignRequestId } from '../dist/src/bootstrap/request-id.js';
 import { createAuth } from '@offscreen/authn';
 
 const ORIGIN = 'http://localhost:3000';
 
-test('completion logs carry only safe fields, for success, 404, refusal and other methods', async () => {
+test('API-48 API-62 completion logs carry only safe fields, for success, 404, refusal and other methods', async () => {
   const lines = [];
   const logger = createLogger(
     { serviceName: 'game-api' },
@@ -99,6 +100,8 @@ async function recordsFor(handler, client) {
     { write: (l) => lines.push(JSON.parse(l)) },
   );
   const server = express();
+  // As `createApp` composes them: the request id first.
+  server.use(assignRequestId);
   server.use(requestLogging(logger));
   let handled;
   let closed;
@@ -204,7 +207,7 @@ const terminalCases = [
 ];
 
 for (const { name, handler, client, expected } of terminalCases) {
-  test(`${name} writes one terminal record`, async () => {
+  test(`API-48 ${name} writes one terminal record`, async () => {
     const records = await recordsFor(handler, client);
     assert.equal(records.length, 1);
     const [record] = records;

@@ -29,8 +29,7 @@ const env = { ...process.env, PATH: `${STUB}:${process.env.PATH}` };
 const SCRIPTS = {
   'check:structure': 'node gate.mjs',
   lint: 'eslint .',
-  'lint:typed': 'eslint a',
-  'lint:web': 'eslint b',
+  'lint:root': 'eslint a',
 };
 const MANIFEST = {
   scripts: SCRIPTS,
@@ -253,7 +252,7 @@ test('refuses changes to the ordinary lint suppression file and commands', () =>
     /changed without an authorized tooling issue[\s\S]*eslint\.code-suppressions\.json/,
   );
   assert.equal(f.read('eslint-suppressions.json'), before);
-  for (const name of ['lint', 'lint:typed', 'lint:web']) {
+  for (const name of ['lint', 'lint:root']) {
     const g = fixture();
     setScripts(g, { ...SCRIPTS, [name]: `${SCRIPTS[name]} --quiet` });
     assert.match(g.gate(), new RegExp(`script ${name}\\n`));

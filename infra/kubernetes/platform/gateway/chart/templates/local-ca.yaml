@@ -1,0 +1,38 @@
+{{- if .Values.issuer.localCa }}
+{{- $labels := dict "app.kubernetes.io/instance" .Release.Name "app.kubernetes.io/managed-by" .Release.Service }}
+# A local certificate authority for environments without a public issuer, such as Kind (GW-3).
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ .Values.issuer.issuer }}-bootstrap
+  labels: {{ toYaml $labels | nindent 4 }}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ .Values.issuer.issuer }}
+  namespace: {{ .Values.certManagerNamespace | default "cert-manager" }}
+  labels: {{ toYaml $labels | nindent 4 }}
+spec:
+  isCA: true
+  commonName: {{ .Values.issuer.issuer }}
+  secretName: {{ .Values.issuer.issuer }}
+  duration: 87600h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    kind: ClusterIssuer
+    name: {{ .Values.issuer.issuer }}-bootstrap
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ .Values.issuer.issuer }}
+  labels: {{ toYaml $labels | nindent 4 }}
+spec:
+  ca:
+    secretName: {{ .Values.issuer.issuer }}
+{{- end }}

@@ -27,6 +27,8 @@ Give every Node application process one way to write local structured logs and, 
 - **OBS-9** Every exported signal carries exactly these resource attributes: `service.name` (the given service name), `service.instance.id` (a new random UUID at each start) and, when given, `deployment.environment.name`. No host, process, container or environment attribute is detected or added.
 - **OBS-10** Spans are exported only with `traces: true`. Without it no tracer provider is registered and no span leaves the process.
 - **OBS-11** With `admitSpan`, a finished span is exported only if `admitSpan` returns `true` for it; a span it rejects or throws on is dropped before the export queue.
+- **OBS-34** With `spanAttributes`, every exported span keeps only the listed attribute keys, and is exported without its events, links or status description, so no attribute, recorded exception or status message an instrumentation adds leaves the process. Span names are exported as they are.
+- **OBS-35** With traces and `fetch: true`, each request the process makes through `fetch` is one client span named by its method, a child of the span active when the request was made, and the request carries that span's W3C trace context. It records no metric of its own.
 - **OBS-12** With traces on, the fraction `sampleRatio` of new traces is recorded; without a ratio, every trace is.
 - **OBS-13** If enabled telemetry cannot start for a reason other than its configuration, `startTelemetry` returns with export off, writes one fixed line naming no value to stderr, and does not throw. (inspection)
 - **OBS-14** `shutdown()` flushes what is queued, returns the same promise on every call, never rejects, and resolves within the shutdown bound whatever the state of the endpoint.

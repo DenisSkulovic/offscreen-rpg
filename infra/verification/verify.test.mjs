@@ -55,7 +55,8 @@ function suiteKeyFromFiles(files) {
   ) {
     return 'platform-plan';
   }
-  if (sample.includes('infra/workloads/tests')) return 'workloads';
+  if (sample.includes('infra/kubernetes/charts/storyhand/tests'))
+    return 'workloads';
   if (sample.includes('infra/environments/release/')) return 'release';
   return 'unknown';
 }

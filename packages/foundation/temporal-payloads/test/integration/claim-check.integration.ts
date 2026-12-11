@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, rm, utimes, readdir } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { Client } from '@temporalio/client';
 import { Worker } from '@temporalio/worker';
-import { LocalObjectStorage } from '@offscreen/object-storage/testing';
+import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import {
   ObjectStorageError,
   type ObjectStorage,
@@ -26,15 +23,18 @@ const workflowsPath = fileURLToPath(
 
 test('TP-10 TP-13 TP-17 a 600 KiB payload round-trips with only a reference in history; a storage outage holds the task; a missing object fails replay', async () => {
   const cli = requireNativeSandbox();
-  const root = await mkdtemp(join(tmpdir(), 'claim-native-'));
-  const local = new LocalObjectStorage(root);
+  const memory = new MemoryObjectStorage();
+  const stored = new Set<string>();
   let unreadable = false;
   const storage: ObjectStorage = {
-    putIfAbsent: (...args) => local.putIfAbsent(...args),
+    putIfAbsent: (key, ...rest) => {
+      stored.add(key);
+      return memory.putIfAbsent(key, ...rest);
+    },
     get: (...args) =>
       unreadable
         ? Promise.reject(new ObjectStorageError('unavailable'))
-        : local.get(...args),
+        : memory.get(...args),
   };
   const dataConverter = createDataConverter({
     keyRing: new KeyRing({ current: { id: 'a', key: randomBytes(32) } }),
@@ -91,9 +91,9 @@ test('TP-10 TP-13 TP-17 a 600 KiB payload round-trips with only a reference in h
       });
     await (
       await newWorker()
-    ).runUntil(async () =>
-      assert.equal(await (await start('claim-restart')).result(), blob),
-    );
+    ).runUntil(async () => {
+      assert.equal(await (await start('claim-restart')).result(), blob);
+    });
 
     // Outage: storage unreadable before the activity is scheduled; it must not start until storage returns.
     unreadable = true;
@@ -116,16 +116,12 @@ test('TP-10 TP-13 TP-17 a 600 KiB payload round-trips with only a reference in h
     assert.ok(outage);
 
     // Objects aged out by a lifecycle rule make the closed history undecodable.
-    const aged = new Date(Date.now() - 20 * 86_400_000);
-    for (const name of await readdir(join(root, 'temporal', 'native'))) {
-      await utimes(join(root, 'temporal', 'native', name), aged, aged);
+    assert.ok(stored.size > 0);
+    for (const key of stored) {
+      memory.delete(key);
     }
-    assert.ok(
-      (await local.sweepOlderThan('temporal/native', 10 * 86_400_000)) > 0,
-    );
     await assert.rejects(replay(history));
   } finally {
     await env.teardown();
-    await rm(root, { recursive: true, force: true });
   }
 });

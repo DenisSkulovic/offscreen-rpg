@@ -7,9 +7,9 @@ const css = readFileSync(
   'utf8',
 );
 const componentDir = new URL('../src/components/', import.meta.url);
-const componentSources = readdirSync(componentDir).map((file) =>
-  readFileSync(new URL(file, componentDir), 'utf8'),
-);
+const componentSource = (file: string) =>
+  readFileSync(new URL(file, componentDir), 'utf8');
+const componentSources = readdirSync(componentDir).map(componentSource);
 
 const SURFACES = [
   'background',
@@ -24,53 +24,80 @@ const SURFACES = [
   'warning',
   'info',
 ] as const;
-const SINGLES = ['border', 'input', 'ring', 'link'] as const;
+const foregroundOf = (surface: string) =>
+  surface === 'background' ? 'foreground' : `${surface}-foreground`;
 const ROLES = [
   ...SURFACES,
-  ...SURFACES.map((s) =>
-    s === 'background' ? 'foreground' : `${s}-foreground`,
-  ),
-  ...SINGLES,
+  ...SURFACES.map(foregroundOf),
+  'border',
+  'input',
+  'ring',
+  'link',
 ];
+const READING_SURFACES = ['background', 'card', 'popover'];
 
-function block(selectorStart: string): string {
-  const start = css.indexOf(selectorStart);
-  if (start < 0) {
+/** The first `{...}` block after `start` in `text`, including its header. */
+function block(text: string, start: string): string {
+  const at = text.indexOf(start);
+  if (at < 0) {
     return '';
   }
   let depth = 0;
-  for (let i = css.indexOf('{', start); i < css.length; i += 1) {
-    if (css[i] === '{') {
+  for (let i = text.indexOf('{', at); i < text.length; i += 1) {
+    if (text[i] === '{') {
       depth += 1;
     }
-    if (css[i] === '}' && (depth -= 1) === 0) {
-      return css.slice(start, i + 1);
+    if (text[i] === '}' && (depth -= 1) === 0) {
+      return text.slice(at, i + 1);
     }
   }
   return '';
 }
 
-function variables(text: string): Record<string, string> {
+/** Custom properties declared directly in a block, not in its nested blocks. */
+function ownVariables(text: string): Record<string, string> {
+  const body = text.slice(text.indexOf('{') + 1, -1);
+  let flat = '';
+  let depth = 0;
+  for (const ch of body) {
+    if (ch === '{') {
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+    } else if (depth === 0) {
+      flat += ch;
+    }
+  }
   return Object.fromEntries(
-    [...text.matchAll(/--([a-z-]+):\s*([^;]+);/g)].map((m) => [
+    [...flat.matchAll(/--([a-z-]+):\s*([^;]+);/g)].map((m) => [
       m[1],
       m[2]!.trim(),
     ]),
   );
 }
 
-const lightBlock = css.slice(0, css.indexOf('@media'));
-const light = variables(lightBlock);
-const darkBlock = block('@media (prefers-color-scheme: dark)');
-const dark = { ...light, ...variables(darkBlock) };
+const root = block(css, ':root {');
+const darkBlock = block(root, '@variant dark');
+const light = ownVariables(root);
+const dark = { ...light, ...ownVariables(darkBlock) };
+const lightHighContrast = {
+  ...light,
+  ...ownVariables(block(root, '@variant high-contrast')),
+};
+const darkHighContrast = {
+  ...dark,
+  ...ownVariables(block(darkBlock, '@variant high-contrast')),
+};
+const schemes = { light, dark };
+const highContrastSchemes = {
+  'light high-contrast': lightHighContrast,
+  'dark high-contrast': darkHighContrast,
+};
 
 function luminance(hex: string): number {
-  const channels = [1, 3, 5].map(
-    (i) => parseInt(hex.slice(i, i + 2), 16) / 255,
-  );
-  const [r, g, b] = channels.map((c) =>
-    c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
-  );
+  const [r, g, b] = [1, 3, 5]
+    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 }
 
@@ -79,103 +106,121 @@ function contrast(a: string, b: string): number {
   return (hi! + 0.05) / (lo! + 0.05);
 }
 
-const schemes = { light, dark };
+function expectContrast(
+  tokens: Record<string, string>,
+  pairs: [string, string][],
+  minimum: number,
+) {
+  for (const [fg, bg] of pairs) {
+    expect(
+      contrast(tokens[fg]!, tokens[bg]!),
+      `${fg} on ${bg}`,
+    ).toBeGreaterThanOrEqual(minimum);
+  }
+}
+
+const textPairs: [string, string][] = [
+  ...SURFACES.map((s): [string, string] => [foregroundOf(s), s]),
+  ...['foreground', 'muted-foreground', 'link'].flatMap((fg) =>
+    READING_SURFACES.map((s): [string, string] => [fg, s]),
+  ),
+];
+const controlPairs: [string, string][] = ['input', 'ring'].flatMap((role) =>
+  READING_SURFACES.map((s): [string, string] => [role, s]),
+);
 
 describe('semantic tokens', () => {
   it('DS-1 defines every semantic color role and exposes it as a Tailwind color', () => {
-    const inline = block('@theme inline');
+    const inline = block(css, '@theme inline');
+    for (const role of [...ROLES, 'scrim']) {
+      expect(light[role], role).toBeDefined();
+      expect(inline).toContain(`--color-${role}: var(--${role});`);
+    }
     for (const role of ROLES) {
       expect(light[role], role).toMatch(/^#[0-9a-f]{6}$/i);
-      expect(inline).toContain(`--color-${role}: var(--${role});`);
     }
   });
 
   it('DS-2 defines the radius scale and the font family as tokens', () => {
-    expect(light.radius).toBeDefined();
-    const inline = block('@theme inline');
+    expect(light.radius).toMatch(/rem$/);
+    const inline = block(css, '@theme inline');
     for (const size of ['sm', 'md', 'lg', 'xl']) {
       expect(inline).toContain(`--radius-${size}:`);
     }
-    expect(block('@theme {')).toContain('--font-sans:');
+    expect(block(css, '@theme {')).toContain('--font-sans:');
   });
 
-  it.fails(
-    'DS-3 components use no raw color, palette color or arbitrary color value (not built: modal backdrops use bg-black)',
-    () => {
-      const raw =
-        /#[0-9a-f]{3,8}\b|\b(rgb|rgba|hsl|hsla|oklch|oklab|lab|lch)\(|\b(bg|text|border|ring|outline|fill|stroke|from|to|via|shadow|decoration|accent|caret)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|black|white)\b/i;
-      for (const source of componentSources) {
-        expect(source).not.toMatch(raw);
-      }
-    },
-  );
+  it('DS-3 components use no raw color, palette color or arbitrary color value', () => {
+    const raw =
+      /#[0-9a-f]{3,8}\b|\b(rgb|rgba|hsl|hsla|oklch|oklab|lab|lch)\(|\b(bg|text|border|ring|outline|fill|stroke|from|to|via|shadow|decoration|accent|caret)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|black|white)\b/i;
+    for (const source of componentSources) {
+      expect(source).not.toMatch(raw);
+    }
+  });
 });
 
 describe('color schemes', () => {
   it('DS-4 has a dark scheme with the same roles, following prefers-color-scheme', () => {
-    expect(darkBlock).not.toBe('');
-    for (const role of ROLES) {
-      expect(variables(darkBlock)[role], role).toMatch(/^#[0-9a-f]{6}$/i);
+    for (const role of [...ROLES, 'scrim']) {
+      expect(ownVariables(darkBlock)[role], role).toBeDefined();
     }
+    const variant = block(css, '@custom-variant dark');
+    expect(variant).toContain('@media (prefers-color-scheme: dark)');
   });
 
   it('DS-5 sets color-scheme in each scheme', () => {
-    expect(lightBlock).toMatch(/color-scheme:\s*light/);
+    expect(light['color-scheme' as string] ?? root).toMatch(
+      /color-scheme:\s*light/,
+    );
     expect(darkBlock).toMatch(/color-scheme:\s*dark/);
   });
 
-  for (const [name, tokens] of Object.entries(schemes)) {
+  for (const [name, tokens] of Object.entries({
+    ...schemes,
+    ...highContrastSchemes,
+  })) {
     it(`DS-6 text roles reach 4.5:1 on their surfaces in the ${name} scheme`, () => {
-      for (const surface of SURFACES) {
-        const fg =
-          surface === 'background' ? 'foreground' : `${surface}-foreground`;
-        expect(
-          contrast(tokens[fg]!, tokens[surface]!),
-          `${fg} on ${surface}`,
-        ).toBeGreaterThanOrEqual(4.5);
-      }
-      for (const fg of ['foreground', 'muted-foreground', 'link']) {
-        for (const surface of ['background', 'card', 'popover']) {
-          expect(
-            contrast(tokens[fg]!, tokens[surface]!),
-            `${fg} on ${surface}`,
-          ).toBeGreaterThanOrEqual(4.5);
-        }
-      }
+      expectContrast(tokens, textPairs, 4.5);
     });
 
     it(`DS-7 input and ring reach 3:1 against surfaces in the ${name} scheme`, () => {
-      for (const role of ['input', 'ring']) {
-        for (const surface of ['background', 'card', 'popover']) {
-          expect(
-            contrast(tokens[role]!, tokens[surface]!),
-            `${role} on ${surface}`,
-          ).toBeGreaterThanOrEqual(3);
-        }
-      }
+      expectContrast(tokens, controlPairs, 3);
     });
   }
 });
 
 describe('display preferences', () => {
-  it.fails(
-    'DS-9 components size text and text containers in rem or em, never fixed pixels (not built)',
-    () => {
-      for (const source of componentSources) {
-        expect(source).not.toMatch(
-          /\b(text|h|min-h|max-h|w|min-w|max-w|size|leading)-\[\d+(\.\d+)?px\]/,
-        );
-      }
-    },
-  );
+  it('DS-9 components size text and text containers in rem or em, never fixed pixels', () => {
+    for (const source of componentSources) {
+      expect(source).not.toMatch(
+        /\b(text|h|min-h|max-h|w|min-w|max-w|size|leading|p|px|py|rounded)-\[\d+(\.\d+)?px\]/,
+      );
+    }
+  });
 
-  it.fails(
-    'DS-10 has a high-contrast variant for prefers-contrast and the root setting (not built)',
-    () => {
-      expect(css).toContain('@media (prefers-contrast: more)');
-      expect(css).toContain('[data-contrast="more"]');
-    },
-  );
+  it('DS-10 follows prefers-contrast and the root setting', () => {
+    const variant = block(css, '@custom-variant high-contrast');
+    expect(variant).toContain("[data-contrast='more']");
+    expect(variant).toContain('@media (prefers-contrast: more)');
+  });
+
+  for (const [name, tokens] of Object.entries(highContrastSchemes)) {
+    it(`DS-10 border reaches 3:1 and muted text 7:1 in the ${name} scheme`, () => {
+      expectContrast(
+        tokens,
+        READING_SURFACES.map((s): [string, string] => ['border', s]),
+        3,
+      );
+      expectContrast(
+        tokens,
+        [...READING_SURFACES, 'muted'].map((s): [string, string] => [
+          'muted-foreground',
+          s,
+        ]),
+        7,
+      );
+    });
+  }
 
   it('DS-11 gates every component animation and transition on reduced motion', () => {
     for (const source of componentSources) {
@@ -191,51 +236,48 @@ describe('display preferences', () => {
     }
   });
 
-  it.fails('DS-11 honors the root motion setting (not built)', () => {
-    expect(css).toContain('[data-motion="reduce"]');
+  it('DS-11 stops animation and transition under the root motion setting', () => {
+    const rule = block(css, "[data-motion='reduce'] *");
+    expect(rule).toMatch(/animation:\s*none !important/);
+    expect(rule).toMatch(/transition:\s*none !important/);
   });
 
-  it.fails(
-    'DS-12 hides decorative scenery when the root turns art off (not built)',
-    () => {
-      expect(css).toMatch(/\[data-art="off"\][^{]*\[data-scenery\]/);
-    },
-  );
+  it('DS-12 hides decorative scenery when the root turns art off', () => {
+    expect(block(css, "[data-art='off'] [data-scenery]")).toMatch(
+      /display:\s*none !important/,
+    );
+  });
 
-  it.fails(
-    'DS-13 lets an explicit root scheme override prefers-color-scheme (not built)',
-    () => {
-      expect(css).toContain('[data-theme="dark"]');
-      expect(css).toContain('[data-theme="light"]');
-    },
-  );
+  it('DS-13 lets an explicit root scheme override prefers-color-scheme', () => {
+    const variant = block(css, '@custom-variant dark');
+    expect(variant).toContain("[data-theme='dark']");
+    expect(variant).toContain(":not([data-theme='light']");
+  });
 });
 
 describe('forced colors', () => {
   it('DS-14 keeps the focus outline in system colors', () => {
-    expect(block('@layer base')).toMatch(
+    expect(block(css, '@layer base')).toMatch(
       /@media \(forced-colors: active\)[\s\S]*outline-color:\s*Highlight/,
     );
   });
 
-  it.fails(
-    'DS-14 keeps checked and selected states visible in forced colors (not built)',
-    () => {
-      const toggles = ['checkbox.tsx', 'radio-group.tsx', 'switch.tsx'].map(
-        (file) => readFileSync(new URL(file, componentDir), 'utf8'),
+  it('DS-14 keeps checked and selected states visible in forced colors', () => {
+    for (const file of ['checkbox.tsx', 'radio-group.tsx', 'switch.tsx']) {
+      expect(componentSource(file), file).toMatch(
+        /forced-colors:[\w:-]*(bg|border)-\[(Highlight|CanvasText)\]/,
       );
-      for (const source of toggles) {
-        expect(source).toContain('forced-colors:');
-      }
-    },
-  );
+    }
+  });
 });
 
 describe('atmosphere isolation', () => {
-  it.fails(
-    'DS-15 defines ambience tokens that no primitive reads (not built)',
-    () => {
-      expect(css).toMatch(/--ambience-[a-z-]+:/);
-    },
-  );
+  it('DS-15 defines ambience tokens that no primitive reads', () => {
+    for (const token of ['backdrop', 'tint', 'scenery']) {
+      expect(light[`ambience-${token}`]).toBeDefined();
+    }
+    for (const source of componentSources) {
+      expect(source).not.toContain('ambience');
+    }
+  });
 });

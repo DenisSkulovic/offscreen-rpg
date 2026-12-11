@@ -41,7 +41,7 @@ const started = (events, name) =>
     }, 5);
   });
 
-test('close waits for a held auth handler even after the client disconnects', async () => {
+test('API-58 close waits for a held auth handler even after the client disconnects', async () => {
   const held = gate();
   const { app, events, url } = await harness((auth, events) => {
     mock.method(auth, 'handler', async () => {
@@ -70,7 +70,7 @@ test('close waits for a held auth handler even after the client disconnects', as
   assert.deepEqual(events.slice(-2), ['handler.settled', 'db.close']);
 });
 
-test('close waits for a held session lookup behind the guard', async () => {
+test('API-58 close waits for a held session lookup behind the guard', async () => {
   const held = gate();
   const { app, events, url } = await harness((auth, events) => {
     mock.method(auth.api, 'getSession', async () => {
@@ -95,7 +95,7 @@ test('close waits for a held session lookup behind the guard', async () => {
   assert.deepEqual(events.slice(-2), ['session.settled', 'db.close']);
 });
 
-test('once admission closes, new auth work is refused with 503 and nothing is started', async () => {
+test('API-57 API-58 once admission closes, readiness and new auth work answer 503 and nothing is started', async () => {
   const { app, events, url } = await harness((auth, events) => {
     mock.method(auth, 'handler', async () => {
       events.push('handler.start');
@@ -120,7 +120,7 @@ test('once admission closes, new auth work is refused with 503 and nothing is st
   await app.close();
 });
 
-test('an auth handler failure is an error response, not a stuck operation', async () => {
+test('API-41 API-58 an auth handler failure is an error response, not a stuck operation', async () => {
   const { app, events, url } = await harness((auth) => {
     mock.method(auth, 'handler', async () => {
       throw new Error('boom');

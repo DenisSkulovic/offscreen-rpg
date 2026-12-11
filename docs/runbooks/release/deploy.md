@@ -1,160 +1,124 @@
 # Deploy a version
 
-**Type:** runbook. **Environment:** [release](../../architecture/deployment.md#release). **Trigger:** a reviewed source revision must be deployed as the running Web and API version.
+**Type:** runbook. **Environment:** [release](../../architecture/deployment.md#release). **Trigger:** a reviewed source revision must run as the deployed version.
 
 ## Trigger
 
-Use this runbook when a reviewed revision is due to run on the release cluster, either as the first install of the Helm release `offscreen-app` or as an upgrade of it.
+Use this runbook when a reviewed revision is due to run in an environment of the [release definition](../../../infra/kubernetes/README.md), as the first deployment or an upgrade. The commands name the Kind environment (`kind`, context `kind-storyhand-local`, registry `localhost:5001`); another environment uses its own values file and registry.
 
 Do not use it in these cases:
 
 - The cluster does not exist yet. Use [create the cluster](create-cluster.md) first.
-- The running version must be withdrawn. Use [roll back](roll-back.md).
+- The deployed version must be withdrawn. Use [roll back](roll-back.md).
 
 ## Authority
 
-Deployment is a live operation on the release environment. It needs the owner's explicit authorization for this target, under [resource authority](../../../.agents/rules/decision-rights.md#resource-authority-and-live-operations).
+Deployment is a live operation on the environment and applies schema migrations. It needs the owner's authorization for this target, under [resource authority](../../../.agents/rules/decision-rights.md#resource-authority-and-live-operations).
 
 ## Impact
 
-- Builds two images on the workstation and loads them onto the node of `offscreen-test`.
-- Runs the schema migration through [migrate](migrate.md). That step changes the database `lab` and cannot be undone.
-- Replaces the Web and API Pods in namespace `lab-edge`. Requests fail while the Pods are replaced, and also during a drain, if [migrate](migrate.md) asks for one.
-- Duration: not measured.
+- Builds the images and pushes them to the environment's registry.
+- Applies the build's pending schema migrations as the `storyhand-migration` release, before any application changes. Applied migrations cannot be undone ([schema changes](../../system/compatibility-and-delivery.md#schema-changes)).
+- Replaces the Web and API Pods one at a time; a ready Pod is removed only after its replacement is ready.
+- On the first deployment, also installs the platform services. Duration: not measured.
 
 ## Preconditions
 
-Run every check against context `kind-offscreen-test`. Never switch the default kubectl context.
-
-1. The cluster exists and its node is Ready.
+1. The cluster exists and its Secrets exist ([create the cluster](create-cluster.md)).
 
    ```sh
-   kubectl --context kind-offscreen-test get nodes
-   ```
-
-   Expected: one node, `Ready`.
-
-2. The release is either absent (first install) or it is this one.
-
-   ```sh
-   helm --kube-context kind-offscreen-test -n lab-edge list --all
-   ```
-
-   Expected: no release (first install), or one release `offscreen-app` in status `deployed` (upgrade).
-
-3. The three application Secrets exist in `lab-edge`. [Create the cluster](create-cluster.md) creates them.
-
-   ```sh
-   kubectl --context kind-offscreen-test -n lab-edge get secret game-db-runtime game-db-migrate game-authn
+   kubectl --context kind-storyhand-local -n storyhand get secret postgres-game-runtime postgres-game-migrate storyhand-authn
    ```
 
    Expected: all three listed.
 
-4. The database cluster is healthy.
+2. The checkout is clean and at the reviewed revision: `git status --short` prints nothing.
+
+3. The migrations the build adds are reviewed and compatible with the running version, which keeps running during and after the migration ([rollout](../../system/compatibility-and-delivery.md#rollout)). `<deployed>` is the revision that runs now.
 
    ```sh
-   kubectl --context kind-offscreen-test -n lab-postgres get cluster lab-pg
+   git diff <deployed> HEAD -- packages/foundation/db/migrations
    ```
 
-   Expected: `STATUS` is `Cluster in healthy state`.
+   If a migration is not compatible with the running version, drain first (step 3).
 
-5. The checkout is clean and at the reviewed revision.
-
-   ```sh
-   git status --short
-   git rev-parse HEAD
-   ```
-
-   Expected: no output from the first command. The second prints the reviewed revision.
-
-6. A private values file exists outside Git. It sets `images.web`, `images.api` and `appOrigin` ([chart values](../../../infra/workloads/chart/values.yaml)). `appOrigin` is the loopback origin of the Gateway port-forward used in the verification below, for example `http://127.0.0.1:8080`.
-
-**Stop conditions.** Stop if any check fails or is ambiguous, and escalate. This includes an unknown Helm release, Job, Pod or database owner in the target, or memory that is too short to build the images.
+**Stop conditions.** Stop and escalate if any check fails or is ambiguous, or when `diff` shows a change to a release this runbook does not expect.
 
 ## Steps
 
-1. **Set the build identity.** `<build-id>` is a new, unique and immutable identifier, such as the reviewed commit SHA. Never reuse an identifier or retag an image, and never use `latest`. `<reviewed-values>` is the path of the private values file from precondition 6.
+1. **Build and push the images**, from the repository root. Record both digests.
 
    ```sh
-   export BUILD_ID=<build-id>
-   export REVIEWED_VALUES=<reviewed-values>
+   for name in api web; do
+     docker build -f infra/images/Dockerfile.$name -t localhost:5001/storyhand-$name:$(git rev-parse --short HEAD) .
+     docker push localhost:5001/storyhand-$name:$(git rev-parse --short HEAD) | tail -1
+   done
    ```
 
-   Expected: no output. Running this step again only changes the variables.
+   Expected: each push ends with `digest: sha256:<digest>`. Set `API=sha256:<api digest>` and `WEB=sha256:<web digest>`.
 
-2. **Build both images** from the repository root.
+2. **Preview.** The first time on a workstation, install the Helm plugin `helmfile diff` and `apply` use: `helm plugin install https://github.com/databus23/helm-diff --version v3.15.16`.
 
    ```sh
-   docker build -f infra/images/Dockerfile.api --build-arg BUILD_ID=$BUILD_ID -t offscreen-api:$BUILD_ID .
-   docker build -f infra/images/Dockerfile.web --build-arg BUILD_ID=$BUILD_ID -t offscreen-web:$BUILD_ID .
-   docker image inspect offscreen-api:$BUILD_ID offscreen-web:$BUILD_ID --format '{{.Id}} {{.Config.User}}'
+   cd infra/kubernetes
+   helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB diff
    ```
 
-   Expected: both builds succeed, and `inspect` prints two image IDs with a non-root user. Record both IDs. Running the build again with the same `BUILD_ID` must produce the same source. If it does not, stop.
+   Expected: the image references change, a new migration Job `migrate-<first 12 digest characters>` appears and replaces the previous one, and nothing else changes unless the reviewed revision changed the definition.
 
-3. **Load the images onto the node.**
+3. **Drain, only for a migration incompatible with the running version.**
 
    ```sh
-   kind load docker-image offscreen-web:$BUILD_ID offscreen-api:$BUILD_ID --name offscreen-test
+   helmfile --environment kind --state-values-set images.api=<running api>,images.web=<running web>,replicas.web=0,replicas.api=0 --selector name=storyhand apply
    ```
 
-   Expected: both images are loaded. The chart uses `imagePullPolicy: Never`, so the node runs exactly these images. This step is safe to run again.
+   Expected: no Web or API Pod remains. The service is unavailable until step 4 completes.
 
-4. **Migrate the schema.** Follow [migrate](migrate.md) with the same `BUILD_ID` and `REVIEWED_VALUES`. Continue only when it ends with a confirmed migration or a verified no-op. **Point of no return:** once the migration Job is created, the database cannot be rewound.
-
-5. **Roll out.**
+4. **Apply.** **Point of no return:** the migration Job.
 
    ```sh
-   helm upgrade --install offscreen-app infra/workloads/chart --kube-context kind-offscreen-test --namespace lab-edge \
-     -f infra/workloads/profiles/release.yaml -f "$REVIEWED_VALUES" --reset-values \
-     --set migration.enabled=false --wait --timeout 5m
-   kubectl --context kind-offscreen-test -n lab-edge rollout status deploy/game-web deploy/game-api
+   helmfile --environment kind --state-values-set images.api=$API,images.web=$WEB apply
    ```
 
-   Expected: Helm reports the release deployed, and both rollouts complete. Running the step again with the same values creates a new Helm revision with no change to the Pods.
+   Expected: every release reports deployed. The migration Job completed before the applications changed. Repeating the step changes nothing.
 
 ## Verification
 
-1. Only the expected objects exist, and they run the recorded images.
+1. The Pods run the recorded digests and are ready.
 
    ```sh
-   kubectl --context kind-offscreen-test -n lab-edge get deploy,svc,httproute -o wide
-   kubectl --context kind-offscreen-test -n lab-edge get pods -o jsonpath='{range .items[*]}{.metadata.name} {.status.containerStatuses[0].imageID}{"\n"}{end}'
+   kubectl --context kind-storyhand-local -n storyhand get pods -o jsonpath='{range .items[*]}{.metadata.name} {.status.containerStatuses[0].imageID} {.status.containerStatuses[0].ready}{"\n"}{end}'
    ```
 
-   Expected: Deployments `game-web` and `game-api`, Services `game-web` and `game-api`, and `HTTPRoute/game-edge`. No other object of this release exists. Each Pod reports an image ID that matches the IDs recorded in step 2, and is Ready.
+   Expected: Web and API Pods with the digests of step 1, `true`, and one completed migration Pod.
 
-2. The Gateway serves the version. Open a loopback port-forward in a second terminal. The local port must match `appOrigin`.
+2. The migration applied the build's migrations.
 
    ```sh
-   kubectl --context kind-offscreen-test -n lab-gateway port-forward --address 127.0.0.1 svc/lab-gateway-traefik 8080:80
-   curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/
+   kubectl --context kind-storyhand-local -n storyhand logs job/migrate-${API:7:12}
    ```
 
-   Expected: `200`, with no redirect. Requests under `/api` reach the API without the path being changed.
+   Expected: the migrations applied, or no pending migration.
 
-3. Both services report healthy. Open these port-forwards one at a time.
+3. The Gateway serves the version over HTTPS and redirects HTTP. The local CA is not trusted by the workstation, hence `--insecure` here.
 
    ```sh
-   kubectl --context kind-offscreen-test -n lab-edge port-forward --address 127.0.0.1 svc/game-web 3000:3000
-   curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/healthz/live
-   curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/healthz/ready
-   kubectl --context kind-offscreen-test -n lab-edge port-forward --address 127.0.0.1 svc/game-api 3001:3001
-   curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3001/healthz/live
-   curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3001/healthz/ready
+   curl -sS --insecure -o /dev/null -w '%{http_code}\n' https://storyhand.localhost:8443/
+   curl -sS --insecure -o /dev/null -w '%{http_code}\n' https://storyhand.localhost:8443/api/me
    ```
 
-   Expected: `200` for each request. API readiness reflects the database.
+   Expected: `200` from Web, then `401` from the API (no session), which shows `/api` reaches the API.
 
-Do not start OAuth sign-in traffic as part of this verification.
+4. The database test passes as the runtime role: `helmfile --environment kind --selector name=postgres test`.
 
 ## Back out
 
-- **Before step 4:** nothing has changed in the cluster except the images loaded onto the node. Stop here. The images can stay on the node.
-- **After step 4:** the schema cannot be rewound. If the rollout in step 5 fails, inspect the failure. Then either repair forward with a new build through this runbook, or, if the previous version is compatible with the migrated schema, use [roll back](roll-back.md). Never uninstall the release, delete the cluster or reset the database to back out.
+- **Before step 4:** nothing has changed except images in the registry.
+- **After step 4:** the schema is never rewound. If the applications fail, either repair forward with a new build through this runbook, or, if the previous version is compatible with the migrated schema, [roll back](roll-back.md). Never remove a release, delete the cluster or reset the database to back out.
+- **The migration Job failed or its outcome is unknown:** the applications were not changed. Keep the Job, its Pod and its logs; the Job is never retried. Escalate. A new attempt is a new image digest, after the outcome is reconciled against the migration ledger.
 
 ## Escalation
 
-Stop and escalate to the owner in these cases: the migration fails or its outcome is unknown; a Pod runs an image other than the recorded one; health does not return `200`; or an object appears that this release does not own. Record the build identity, both image IDs, the migration attempt, the observed state and the commands run in the issue record that authorized the deployment.
+Escalate to the owner, and for a migration to the [`@offscreen/db`](../../../packages/foundation/db/README.md) maintainer, when the migration fails or ends in an unknown state, a Pod runs an unexpected digest, or health does not return `200`. Record the digests, the `diff`, the observed state and the commands run in the issue record that authorized the deployment. Never record a credential value.
 
-**Exercised:** Not exercised
+**Exercised:** [INFRA-01 conformance on Kind, 2026-12-11](../../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md#progress)

@@ -6,16 +6,18 @@ import {
 import { Readable } from 'node:stream';
 import { finished } from 'node:stream/promises';
 import {
-  assertByteCeiling,
+  assertNotAborted,
+  assertObject,
   assertObjectKey,
-  maximumObjectBytes,
+  assertReadLimit,
+  isObjectKey,
   ObjectStorageError,
   type ObjectStorage,
   type PutIfAbsentResult,
 } from './object-storage.js';
 
-/** The caller owns the SDK client: credentials, endpoint, TLS, retry policy and lifecycle. */
-export type S3ObjectStorageConfig = Readonly<{
+/** The SDK client belongs to the caller, which configures it and destroys it. */
+type S3ObjectStorageConfig = Readonly<{
   client: S3Client;
   bucket: string;
   prefix?: string;
@@ -23,6 +25,8 @@ export type S3ObjectStorageConfig = Readonly<{
 
 const requestDeadlineMs = 30_000;
 const maximumStoredKeyBytes = 1024;
+/** Amazon S3 general purpose bucket naming: 3 to 63 lowercase letters, digits, `.` and `-`. */
+const bucketName = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 
 /**
  * Immutable bytes in one S3-compatible bucket. Two operations only: conditional create and bounded read.
@@ -32,18 +36,18 @@ const maximumStoredKeyBytes = 1024;
 export class S3ObjectStorage implements ObjectStorage {
   private readonly client: S3Client;
   private readonly bucket: string;
-  private readonly prefix: string;
+  private readonly prefix: string | undefined;
 
   constructor(config: S3ObjectStorageConfig) {
-    if (typeof config?.client?.send !== 'function') {
-      throw new TypeError('S3 object storage requires an SDK client');
+    if (!bucketName.test(config.bucket)) {
+      throw new TypeError('S3 object storage bucket name is invalid');
     }
-    if (typeof config.bucket !== 'string' || !config.bucket.trim()) {
-      throw new TypeError('S3 object storage bucket is required');
+    if (config.prefix !== undefined && !isObjectKey(config.prefix)) {
+      throw new TypeError('S3 object storage prefix is invalid');
     }
     this.client = config.client;
-    this.bucket = config.bucket.trim();
-    this.prefix = normalizePrefix(config.prefix);
+    this.bucket = config.bucket;
+    this.prefix = config.prefix;
   }
 
   async putIfAbsent(
@@ -52,15 +56,7 @@ export class S3ObjectStorage implements ObjectStorage {
     contentType: string,
     signal?: AbortSignal,
   ): Promise<PutIfAbsentResult> {
-    if (!(bytes instanceof Uint8Array)) {
-      throw new TypeError('Object bytes must be a Uint8Array');
-    }
-    if (typeof contentType !== 'string' || !contentType.trim()) {
-      throw new TypeError('Object content type is required');
-    }
-    if (bytes.byteLength > maximumObjectBytes) {
-      throw new ObjectStorageError('too-large');
-    }
+    assertObject(bytes, contentType);
     const storedKey = this.storageKey(key);
     assertNotAborted(signal);
     const deadline = startDeadline(signal);
@@ -95,7 +91,7 @@ export class S3ObjectStorage implements ObjectStorage {
     maxBytes: number,
     signal?: AbortSignal,
   ): Promise<Uint8Array> {
-    assertByteCeiling(maxBytes);
+    assertReadLimit(maxBytes);
     const storedKey = this.storageKey(key);
     assertNotAborted(signal);
     const deadline = startDeadline(signal);
@@ -125,37 +121,11 @@ export class S3ObjectStorage implements ObjectStorage {
 
   private storageKey(key: string) {
     assertObjectKey(key);
-    const stored = this.prefix ? `${this.prefix}/${key}` : key;
+    const stored = this.prefix === undefined ? key : `${this.prefix}/${key}`;
     if (Buffer.byteLength(stored, 'utf8') > maximumStoredKeyBytes) {
       throw new ObjectStorageError('invalid-key');
     }
     return stored;
-  }
-}
-
-function normalizePrefix(prefix: string | undefined) {
-  if (prefix === undefined) {
-    return '';
-  }
-  if (typeof prefix !== 'string') {
-    throw new TypeError('S3 object storage prefix must be a string');
-  }
-  const trimmed = prefix.trim();
-  if (!trimmed) {
-    return '';
-  }
-  const normalized = trimmed.replace(/\/+$/, '');
-  try {
-    assertObjectKey(normalized);
-  } catch {
-    throw new TypeError('S3 object storage prefix is invalid');
-  }
-  return normalized;
-}
-
-function assertNotAborted(signal: AbortSignal | undefined) {
-  if (signal?.aborted) {
-    throw new ObjectStorageError('unavailable', { cause: signal.reason });
   }
 }
 

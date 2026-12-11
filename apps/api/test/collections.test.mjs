@@ -5,7 +5,7 @@ import { ID, withApp } from './fixtures/library-app.mjs';
 
 const DOC = `collections/${ID}/editions/3/documents/${ID}`;
 
-test('the catalogue passes the actor and query; public and bad cursors are refused', async () => {
+test('API-14 API-20 API-35 the catalogue passes the actor and query; public and bad cursors are refused', async () => {
   const seen = [];
   const listCollections = async (_db, actor, options) => {
     seen.push([actor, options]);
@@ -26,7 +26,7 @@ test('the catalogue passes the actor and query; public and bad cursors are refus
   });
 });
 
-test('preview: a bad range is 400, a concealed body is the generic 404, busy is 503 with Retry-After', async () => {
+test('API-21 API-45 preview: a bad range is 400, a concealed body is the generic 404, busy is 503 with Retry-After', async () => {
   let outcome;
   const previewDocument = async () => {
     if (outcome === 'busy') throw new CodecBusyError();

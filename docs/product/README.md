@@ -28,6 +28,7 @@ What Storyhand must do, for whom and why. Each document answers one question; re
 | [Settings](experience/settings.md) | Experience specification | What can a participant set for themselves? |
 | [Operator accounts and spending](experience/operator-accounts-and-spending.md) | Experience specification | How does an operator read and limit an account's spending? |
 | [Operator investigation](experience/operator-investigation.md) | Experience specification | How does an operator find out why a story turned out as it did? |
+| [Operator service health](experience/operator-service-health.md) | Experience specification | How does an operator see that a specialized service has failed or fallen behind? |
 | [Privacy and data](policies/privacy-and-data.md) | Product policy | Who may see a story, and what is promised about personal data? |
 | [Charges and spending](policies/charges-and-spending.md) | Product policy | What costs money, and what is promised about charges? |
 | [Access and entitlements](policies/access-and-entitlements.md) | Product policy | Which features does an account hold, and who decides? |

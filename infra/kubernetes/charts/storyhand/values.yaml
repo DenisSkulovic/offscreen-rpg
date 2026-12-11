@@ -1,0 +1,32 @@
+# applications: Web, API, Worker and the route. migration: the migration Job only (WL-7).
+component: applications
+environment: ''
+hostname: ''
+gateway:
+  name: storyhand
+  namespace: edge
+# Image digests (sha256:...) of one release, pulled from the registry (KUB-9).
+images:
+  registry: ''
+  web: ''
+  api: ''
+  worker: ''
+replicas:
+  web: 1
+  api: 1
+  worker: 0
+database:
+  name: storyhand
+  runtimeSecret: postgres-game-runtime
+  migrationSecret: postgres-game-migrate
+# Secrets the environment creates (KUB-28): authentication for the API, and the Worker's settings.
+secrets:
+  authn: storyhand-authn
+  worker: storyhand-worker
+  objectStorage: object-storage-worker
+temporal:
+  address: ''
+  namespace: storyhand
+  taskQueue: story-play
+telemetry:
+  endpoint: ''

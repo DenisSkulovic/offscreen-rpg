@@ -16,7 +16,7 @@ const options = (deployment) =>
     }),
   );
 
-test('only the development deployment traces; export stays on elsewhere', () => {
+test('API-51 only the development deployment traces; export stays on elsewhere', () => {
   assert.equal(options('development').traces, true);
   assert.equal(options('development').sampleRatio, 1);
   assert.equal(options('development').postgres, true);
@@ -28,7 +28,7 @@ test('only the development deployment traces; export stays on elsewhere', () => 
   }
 });
 
-test('an enabled non-development API makes no trace identity', async () => {
+test('API-51 an enabled non-development API makes no trace identity', async () => {
   const telemetry = startTelemetry(options('production'));
   const span = trace.getTracer('offscreen.http').startSpan('GET');
   // So its log records carry no trace_id that would point at nothing.

@@ -101,7 +101,7 @@ function open() {
 }
 
 describe('WorkbenchScreen', () => {
-  it('shows rows and coverage labels, and tabs send only reads', async () => {
+  it('SWB-3 SWB-12 shows rows and coverage labels, and tabs send only reads', async () => {
     const methods: string[] = [];
     server.events.on('request:start', ({ request }) => {
       methods.push(request.method);
@@ -120,7 +120,7 @@ describe('WorkbenchScreen', () => {
     server.events.removeAllListeners();
   });
 
-  it('shows the admitted configuration as literal text, with no extra requests', async () => {
+  it('SWB-14 shows the admitted configuration as literal text, with no extra requests', async () => {
     const methods: string[] = [];
     server.events.on('request:start', ({ request }) => {
       methods.push(`${request.method} ${new URL(request.url).pathname}`);
@@ -167,7 +167,7 @@ describe('WorkbenchScreen', () => {
     server.events.removeAllListeners();
   });
 
-  it('names an unavailable configuration instead of showing none', async () => {
+  it('SWB-12 names an unavailable configuration instead of showing none', async () => {
     server.use(
       http.get(`${base}/workbench`, () =>
         HttpResponse.json({
@@ -183,7 +183,7 @@ describe('WorkbenchScreen', () => {
     expect(screen.queryByText(/Reference pins/)).not.toBeInTheDocument();
   });
 
-  it('clears the panes when a re-read answers 404', async () => {
+  it('SWB-2 clears the panes when a re-read answers 404', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     let revoked = false;
     server.use(
@@ -202,7 +202,7 @@ describe('WorkbenchScreen', () => {
     expect(screen.queryByText(/step-one/)).not.toBeInTheDocument();
   });
 
-  it('interrupts a preview on a gap and does not resume that step', () => {
+  it('preview assembly interrupts on a gap and does not resume that step', () => {
     const chunk = (seq: number, text: string) => ({
       type: 'preview' as const,
       attemptId: ATTEMPT,

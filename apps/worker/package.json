@@ -8,15 +8,19 @@
     "serve": "bash ../../scripts/dev.sh play worker",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
-    "start": "node dist/main.js"
+    "start": "node dist/main.js",
+    "lint": "eslint . --max-warnings 0"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
+    "@opentelemetry/context-async-hooks": "2.12.1",
+    "@opentelemetry/core": "2.12.1",
+    "@opentelemetry/sdk-metrics": "2.12.1",
+    "@opentelemetry/sdk-trace-base": "2.12.1",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.922.0",
     "@offscreen/cache": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/models": "workspace:*",
@@ -24,7 +28,10 @@
     "@offscreen/observability": "workspace:*",
     "@offscreen/story-play": "workspace:*",
     "@offscreen/temporal-payloads": "workspace:*",
+    "@opentelemetry/api": "1.10.0",
     "@temporalio/client": "1.24.0",
+    "@temporalio/common": "1.24.0",
+    "@temporalio/proto": "1.24.0",
     "@temporalio/worker": "1.24.0",
     "zod": "4.6.7"
   }
