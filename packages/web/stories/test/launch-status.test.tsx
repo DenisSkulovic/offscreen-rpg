@@ -13,7 +13,7 @@ const base = {
 } as const;
 
 describe('LaunchStatus', () => {
-  it('does not claim foundations ready while initialization is held', () => {
+  it('STW-22 does not claim foundations ready while initialization is held', () => {
     render(
       <LaunchStatus
         view={{
@@ -31,7 +31,7 @@ describe('LaunchStatus', () => {
     );
   });
 
-  it('describes held state after foundations are published', () => {
+  it('STW-22 describes held state after foundations are published', () => {
     render(
       <LaunchStatus
         view={{

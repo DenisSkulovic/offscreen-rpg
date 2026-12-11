@@ -27,6 +27,7 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 
 - **WEB-10** Before a private page reads or renders anything private, it resolves the session by sending the request's cookie header, and no other request header, to the API's current-user read, without caching and without following a redirect.
 - **WEB-11** When the API answers `401`, the private page redirects to the sign-in page and renders nothing private.
+- **WEB-57** That redirect names the page the person asked for, its path and query, as the sign-in return destination, so signing in returns them there ([signing in](../../docs/product/experience/first-contact.md#signing-in), [AW-5](../../packages/web/authn/REQUIREMENTS.md)). (not built)
 - **WEB-12** If the session cannot be resolved (an invalid API origin, a network failure, the deadline, a redirect, any status other than `200` or `401`, or a body that fails the current-user schema), the page renders nothing private and shows the error page. It does not redirect to sign-in and does not retry.
 - **WEB-13** A resolved session is shared only within the request that resolved it.
 - **WEB-14** Every private page binds its screen to the session identity from its own session read, so that a screen reached by client-side navigation under a changed session stops showing private content ([the browser never acts under a different session](../../docs/system/identity-and-access.md#authentication)).

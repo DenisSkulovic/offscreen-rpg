@@ -41,6 +41,6 @@ const home = await requestJson({
 
 The server entry is `server-only`. It uses the same executor as the browser. The caller passes the internal origin and the incoming cookie. The module does not read environment, session or identity state.
 
-## Not owned here
+## Development
 
-Endpoint paths, domain schemas, query keys, cache policy, mutation and retry policy, financial recovery, session authority, feature state, SSE, and React. Features keep those. Do not add another request wrapper.
+`pnpm --filter @offscreen/web-http test` runs the specification tests in `test/request.test.ts`, titled by the `WH` IDs they prove. Expected failures mark the `(not built)` statements.

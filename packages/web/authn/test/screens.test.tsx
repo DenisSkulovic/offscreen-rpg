@@ -7,7 +7,7 @@ vi.mock('../src/auth-client', () => ({ authClient: {} }));
 const ownerTag = `v1.player.${'a'.repeat(64)}`;
 
 describe('screens', () => {
-  it('renders the sign-in screen with and without the failure notice', () => {
+  it('AW-1 AW-4 the sign-in screen offers the provider and shows the failure notice only when told', () => {
     const { rerender } = render(<SignInScreen failed={false} />);
     expect(
       screen.getByRole('heading', { name: 'Sign in' }),
@@ -19,7 +19,7 @@ describe('screens', () => {
     );
   });
 
-  it('renders the account screen with the user and a sign-out control', () => {
+  it('AW-9 the account screen shows the user and the sign-out action', () => {
     render(
       <AccountScreen
         user={{ id: 'u1', name: 'Ada', email: 'ada@example.com', ownerTag }}
@@ -31,7 +31,7 @@ describe('screens', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders one main, one h1 and a native home link; unrelated error value is not a failure', () => {
+  it('AW-14 one main, one h1 and a native home link', () => {
     const { container } = render(<SignInScreen failed={false} />);
     expect(container.querySelectorAll('main')).toHaveLength(1);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
@@ -42,7 +42,7 @@ describe('screens', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('keeps a long unbroken name and email intact', () => {
+  it('AW-9 keeps a long unbroken name and email intact', () => {
     const name = 'N'.repeat(120);
     const email = `${'e'.repeat(100)}@example.com`;
     const { container } = render(

@@ -10,7 +10,9 @@ A story moves forward one passage at a time. After each passage the Storyteller 
 
 ### Continuing a story
 
-- After a passage, a participant can continue the story by choosing one of the options offered or, when the passage offers none, by reading on.
+- After a passage, a participant can continue the story by choosing one of the options offered or, when the passage offers none, by reading on: asking the Storyteller for the next passage without steering it.
+- A passage may offer any number of options, including none. Offering options is the default, not a condition of a passage ([vision](../foundations/vision.md)).
+- A passage may end the story, when its fiction has concluded: the tale is told, or, where the story's configuration makes it so, its protagonist has won or died. An ended story offers no options and cannot be continued. It stays readable in full, with its journal and archive, and a fork from an earlier passage remains possible wherever forks are ([continuity and history](continuity-and-history.md#forks)).
 - The Storyteller writes the next passage in response. A choice expresses what the participant wants to attempt; the next passage tells what came of it. Where the story enables a rules family, those rules decide what they govern ([mechanics](mechanics.md)).
 - When a continuation fails before its passage is published, the story stays as it was, and the participant can try the same choice again.
 - When a story's first passage fails before it is published, the participant can try again. The Storyteller continues from the preparation it already made for the story rather than starting over.

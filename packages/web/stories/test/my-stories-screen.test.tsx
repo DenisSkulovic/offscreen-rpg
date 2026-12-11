@@ -11,7 +11,7 @@ const show = () => renderScoped(<MyStoriesScreen ownerTag={OWNER_TAG} />);
 const loadMore = () => screen.getByRole('button', { name: 'Load more' });
 
 describe('My Stories', () => {
-  it('pages with the server cursor and keeps earlier rows', async () => {
+  it('STW-6 STW-7 pages with the server cursor and keeps earlier rows', async () => {
     const cursors: (string | null)[] = [];
     server.use(
       http.get('*/api/stories', ({ request }) => {
@@ -43,7 +43,7 @@ describe('My Stories', () => {
     expect(cursors).toEqual([null, 'a+b/=']);
   });
 
-  it('keeps the loaded rows when the next page fails, then recovers', async () => {
+  it('STW-7 keeps the loaded rows when the next page fails, then recovers', async () => {
     let fail = true;
     server.use(
       http.get('*/api/stories', ({ request }) => {
@@ -70,7 +70,7 @@ describe('My Stories', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('claims empty only after a successful read', async () => {
+  it('STW-8 claims empty only after a successful read', async () => {
     server.use(
       http.get('*/api/stories', () => HttpResponse.json({ items: [] })),
     );
@@ -80,7 +80,7 @@ describe('My Stories', () => {
     expect(await screen.findByText('No stories yet')).toBeInTheDocument();
   });
 
-  it('shows a failed read as unavailable, not empty', async () => {
+  it('STW-8 shows a failed read as unavailable, not empty', async () => {
     server.use(
       http.get('*/api/stories', () => new HttpResponse(null, { status: 503 })),
     );

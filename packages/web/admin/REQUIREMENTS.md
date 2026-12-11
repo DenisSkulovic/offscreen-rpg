@@ -1,36 +1,68 @@
 # Admin Web requirements
 
-The requirement set of `@offscreen/admin-web`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). The source map and known gaps live in the [package README](README.md).
-
-Scope: local development. Server-side authority, audit and bounds are owned by [`@offscreen/admin`](../../domain/admin/REQUIREMENTS.md); this set covers what the browser must and must not do with them.
+Component requirements of `@offscreen/admin-web`, ID prefix `ADW`. **Owns:** the operator screens of Offscreen Control: the account list, an account's figures, and the forms that change an account's limit and features, with what each shows and refuses to show. **Does not own:** authorization, concealment, audit, financial validity and the outcome codes ([Admin](../../domain/admin/REQUIREMENTS.md), [Usage](../../commerce/usage/REQUIREMENTS.md)); admission to the area before anything renders ([WEB-16 to WEB-18](../../../apps/web/REQUIREMENTS.md)); the session fence ([AW-15 to AW-21](../authn/REQUIREMENTS.md)). The source map and known gaps are in the [README](README.md).
 
 ## Purpose
 
-Give a designated local operator an honest view of the accounts they were granted and a safe way to set one account's lifetime limit in one mode. Consumer: the thin `/control` routes in `apps/web`.
+Give a designated operator an honest view of the accounts they were granted and a safe way to change one account's spending limit and features, so they can answer "why can't this participant continue?" ([accounts and spending](../../../docs/product/admin/accounts-and-spending.md#purpose)). Consumer: the `/control` routes of `apps/web`.
 
 ## Required behavior
 
-- **Backend-authorized entry.** Every Control page, whether reached by link, direct URL, reload or server rendering, asks the API (`GET /api/admin/me`) before rendering the shell or any private data. A user without `control.enter`, or a host without Admin routes, sees a 404; an unavailable API shows "Control is unavailable", never the shell.
-- **Only permitted data.** The list shows only the accounts the API returns, with a "My account" shortcut only when the operator's own account is among them, and filters them locally. The account page shows the summary and Usage figures only as the API returns them. 403 and 404 both read "not available", without saying which.
-- **Honest states.** Loading, refused, failed, missing account, a disabled account, a mode without limits and a limit not set yet are each shown as what they are. A missing account shows no figure and no change form. A limit that is not set is never shown as zero, and no state is presented as "ready to spend". Recorded expenditure is labelled as not a supplier invoice. A failed read offers an explicit retry.
-- **Name what is administered.** The account page shows the two modes, scripted and live, separately: for each, the account's and the platform's limits with their window and version, what each counts (settled, held, remaining) and the settled cost by source. Scripted figures are never presented as real money. The change form names the mode it changes.
-- **Exact money.** Amounts are shown exactly from integer microdollar text, with signed remaining amounts (negative headroom stays negative). Input is a plain non-negative USD amount with at most 6 decimal places, converted to microdollars without floating point; anything else is not submittable.
-- **The change form.** It appears when the operator holds an allowance grant for some account; whether this account may be changed is decided by the server. It sets the whole lifetime limit of one chosen mode, not an increment. A reason is required. A preview of remaining headroom is computed from the figures on screen and labelled as a preview, not a reservation. A limit below what it already counts (settled plus held) needs explicit confirmation that those amounts remain owed.
-- **No change from stale figures.** While a Usage read is running or has failed, no new change can start. Figures kept after a failed refresh are labelled with the time they were read.
-- **Definite versus unconfirmed.** Only `400 invalid_request` and the 409 codes `allowance_revision_mismatch`, `allowance_command_conflict` and `allowance_unavailable` are shown as "not saved", followed by a fresh read. Every other failure, including 503 `unavailable`, a lost response and an unreadable success, is shown as "not confirmed: may or may not have been saved".
-- **Explicit retry.** An unconfirmed change locks the form and offers a retry that sends the identical frozen command: same command ID, same body. A new change always gets a new command ID and the account, mode and limit version just read; the server refuses it rather than apply it to another account's or mode's limit ([stable limit identity](../../domain/admin/REQUIREMENTS.md#required-behavior)). A change belongs to one account: a refresh that shows another account, or no account, discards the draft, confirmation, outcome and retry. Within that account, a refresh that shows another version of the chosen mode's limit empties the draft and its confirmation; an unconfirmed change survives every refresh, and its outcome or refusal names the mode it was sent to.
-- **Reload.** After a reload the screen reads the current limits again. It does not say whether an earlier unconfirmed command caused what it shows, and it warns before leaving a page that holds an unconfirmed retry.
+**Admission.** Constrained by [operator and developer access](../../../docs/system/identity-and-access.md#operator-and-developer-access) and the [Admin entry](../../domain/admin/REQUIREMENTS.md#required-behavior).
+
+- **ADW-1** The server admission check answers admitted only when the API's entry read succeeds, matches its schema and lists `control.enter`; it answers refused for `403` or `404`, and unavailable for every other outcome, including a deadline and a malformed body.
+- **ADW-2** The unavailable screen shows that Control is unavailable and nothing from any account.
+
+**Finding an account.** Constrained by [finding an account](../../../docs/product/admin/accounts-and-spending.md#finding-an-account).
+
+- **ADW-3** The list shows exactly the accounts the API returns, filtered only in the browser, with a shortcut to the operator's own account only when it is among them.
+- **ADW-4** When the API returns no account, the list says nothing is granted and shows no count.
+- **ADW-5** A refused (`403`) and a missing (`404`) account read the same, "not available", without saying which.
+
+**Reading spending.** Constrained by [reading spending](../../../docs/product/admin/accounts-and-spending.md#reading-spending).
+
+- **ADW-6** The account page shows the scripted and the live mode separately: for each, the account's and the platform's limits with their window and version, the settled, held, counted and remaining amounts, and the settled cost by source; scripted amounts are labelled as never real money.
+- **ADW-7** Amounts are shown exactly from their integer microdollar text, signed, without rounding; negative headroom stays negative ([exact amounts](../../../docs/system/financial-integrity.md#invariants)).
+- **ADW-8** A limit that is not set reads "not set", never zero; a mode without limits, a disabled account and a missing account are each shown as what they are, and a missing account shows no figure and no change form.
+- **ADW-9** While a read is loading, the screen says so; if it fails, it says the figures are unavailable and offers a retry; it never shows a failed or unread figure as zero.
+- **ADW-10** Figures kept after a failed refresh are labelled with the time they were read, in the operator's local date and time. (not built: an ISO timestamp)
+
+**Setting the limit.** Constrained by [setting the limit](../../../docs/product/admin/accounts-and-spending.md#setting-the-limit), [the result of an action is shown as it actually is](../../../docs/product/admin/authority.md#acting) and the Admin allowance change, replay and outcomes.
+
+- **ADW-11** The change form appears only when the operator holds an allowance grant; whether this account may be changed is decided by the server.
+- **ADW-12** The form sets the whole lifetime limit of one named mode, not an increment, and names that mode in its outcome.
+- **ADW-13** An amount is accepted only as a plain non-negative USD amount with at most six decimal places, converted to microdollars without floating point; anything else cannot be submitted and the field says why.
+- **ADW-14** A reason is required and starts empty. (not built: prefilled with boilerplate)
+- **ADW-15** A limit below what the mode already counts (settled plus held) needs explicit confirmation that those amounts remain owed.
+- **ADW-16** A preview of remaining headroom is computed from the figures on screen and labelled as a preview, not a reservation.
+- **ADW-17** While a read is running or has failed, no new change can be submitted.
+- **ADW-18** A new change gets a new command identity and the account, mode and limit version just read.
+- **ADW-19** A change is shown as saved only from an acknowledged receipt (`applied` or `sameCommand`), and the figures are then read again.
+- **ADW-20** A definite refusal named by Admin's outcomes (`invalid_request`, `allowance_revision_mismatch`, `allowance_command_conflict`, `allowance_unavailable`, `not_available`, `unavailable`) is shown as not saved, followed by a fresh read. (not built: `not_available` and `unavailable` are shown as not confirmed)
+- **ADW-21** Every other failure (`outcome_unknown`, a lost response, an unreadable or unexpected success) is shown as not confirmed, locks the form, and offers a retry that sends the identical command: the same identity and the same body.
+- **ADW-22** A change belongs to one account: a refresh that shows another account, or none, discards the draft, its confirmation, its outcome and its retry. Within the account, a refresh that shows another version of the chosen mode's limit empties the draft and its confirmation; an unconfirmed change survives every refresh.
+- **ADW-23** While a change is sending or unconfirmed, leaving the page asks for confirmation.
+- **ADW-24** After the operator submits a change, focus moves to its outcome when the outcome arrives, and the outcome is announced. (not built: focus stays)
+
+**Features.** Constrained by [features](../../../docs/product/admin/accounts-and-spending.md#features).
+
+- **ADW-25** The account page shows each feature, whether the account holds it, its limit, today's use and who last changed it, when and why. (not built)
+- **ADW-26** The operator can grant or revoke a feature, or set its limit, with a required reason, and sees the outcome as saved, refused or unknown under the same identity, retry and refresh rules as a limit change (ADW-18 to ADW-22). (not built)
+
+**Accessibility.** Constrained by [accessibility](../../../docs/product/policies/accessibility.md#required-behavior) and the [stack's component rules](../../../.agents/rules/stack-web.md#components).
+
+- **ADW-27** Every control is labelled and operable by keyboard; loading and saved outcomes are announced politely and refusals and failures as alerts.
 
 ## Invariants
 
-- **No optimistic financial success.** A change is shown as saved only from an acknowledged receipt (`applied` or `sameCommand`), and the figures are then read again from the server. No cap, balance or affordability is computed and shown as fact.
-- **No automatic mutation.** Nothing retries a change, rebases a stale version, generates a new ID for a retry, or sends a queued change later by itself.
-- **Session fence.** Private Control data is scoped to the signed-in session's owner tag. When the session ends or changes, `OwnerScope` removes the page: no figure or receipt is shown to the new session and the pending retry is lost.
-- **No background audited reads.** Every read is audited by the server, so reads happen only when a screen opens or the operator asks: no polling, no automatic retry, no refetch on focus or reconnect, nothing cached after leaving.
-- **Browser boundary.** Browser code imports only `@offscreen/admin/schemas`, validates every response against it, and never imports server packages, credentials or grant data. `./server` is server-only. This package imports no other feature package; `apps/web` routes supply the session (`OwnerScope`, `PageIdentity`).
+- **ADW-28** No change is sent, retried, rebased or given a new identity by itself: only an operator's action sends one, and the command is never paused or queued for a reconnect ([durability and recovery](../../../docs/system/durability-and-recovery.md#required-behavior)).
+- **ADW-29** Reads happen only when a screen opens or the operator asks: no polling, no automatic retry, no refetch on focus or reconnect, and nothing is kept after the screen closes, because every read is audited ([Admin audit before effect](../../domain/admin/REQUIREMENTS.md#invariants)).
+- **ADW-30** No cap, balance or affordability is computed and shown as fact; only the preview (ADW-16) is computed in the browser.
+- **ADW-31** Browser code imports only Admin's browser-safe schemas, validates every response against them, and holds no credential or grant data; the server entry is server-only. (inspection)
 
 ## Not required
 
-- Deciding authorization, auditing, concealment or financial validity: [`@offscreen/admin`](../../domain/admin/REQUIREMENTS.md) and [Usage](../../commerce/usage/REQUIREMENTS.md#required-behavior).
-- A receipt lookup, an audit view, grant management, browser persistence of figures, or any production staff surface.
-- Latency targets; none is selected (see the [domain package](../../domain/admin/REQUIREMENTS.md#bounds)).
+- Deciding authorization, concealment, audit or financial validity: [Admin](../../domain/admin/REQUIREMENTS.md) and [Usage](../../commerce/usage/REQUIREMENTS.md).
+- A receipt lookup, an audit view, grant management, or any production staff surface ([Admin, not required](../../domain/admin/REQUIREMENTS.md#not-required)).
+- Refunds, goodwill grants and offers ([accounts and spending, not required](../../../docs/product/admin/accounts-and-spending.md#not-required)).
+- Latency targets: none is selected ([Admin bounds](../../domain/admin/REQUIREMENTS.md#bounds)).

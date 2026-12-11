@@ -80,7 +80,7 @@ afterEach(() => {
 });
 
 describe('player stream', () => {
-  it('opens one stream with the owner tag and reads again on a phase hint', async () => {
+  it('SPW-26 opens one stream with the owner tag and reads again on a phase hint', async () => {
     const { source, container, unmount } = open(writing);
     expect(FakeEventSource.opened).toHaveLength(1);
     expect(source.url).toBe(`/api/stories/${STORY}/events?owner=${OWNER}`);
@@ -105,20 +105,23 @@ describe('player stream', () => {
     ['another protocol', { ...READY, protocol: 2 }],
     ['another tier', { ...READY, tier: 'developer' }],
     ['a phase before ready', { type: 'phase', phase: 'writing' }],
-  ])('closes on %s and falls back to a guarded GET', async (_, first) => {
-    const { source, container } = open(view('a', passage));
-    source.send(first);
-    await advance(0);
-    expect(source.closed).toBe(true);
-    expect(container).toHaveTextContent('unavailable');
-    expect(reads).toBe(1);
+  ])(
+    'SPW-26 closes on %s and falls back to a guarded GET',
+    async (_, first) => {
+      const { source, container } = open(view('a', passage));
+      source.send(first);
+      await advance(0);
+      expect(source.closed).toBe(true);
+      expect(container).toHaveTextContent('unavailable');
+      expect(reads).toBe(1);
 
-    source.send({ type: 'phase', phase: 'writing' });
-    await advance(30_000);
-    expect(reads).toBe(1);
-  });
+      source.send({ type: 'phase', phase: 'writing' });
+      await advance(30_000);
+      expect(reads).toBe(1);
+    },
+  );
 
-  it('treats a transport error as loss only: one GET, passage kept, stream kept', async () => {
+  it('SPW-25 SPW-26 treats a transport error as loss only: one GET, passage kept, stream kept', async () => {
     const { source, container } = open(view('a', passage));
     source.send(READY);
     source.fail();
@@ -133,7 +136,7 @@ describe('player stream', () => {
     expect(container).toHaveTextContent('live');
   });
 
-  it('closes the stream once the story is refused', async () => {
+  it('SPW-24 closes the stream once the story is refused', async () => {
     const { source, container } = open(writing);
     answer = () => problem(404, 'story_not_found');
     source.fail();
@@ -146,7 +149,7 @@ describe('player stream', () => {
 });
 
 describe('polling fallback', () => {
-  it('polls every 2 s without a stream and stops at a terminal phase', async () => {
+  it('SPW-26 polls every 2 s without a stream and stops at a terminal phase', async () => {
     open(writing);
     await advance(2_000);
     await advance(2_000);
@@ -159,7 +162,7 @@ describe('polling fallback', () => {
     expect(reads).toBe(3);
   });
 
-  it('does not poll for a command the story has not acknowledged', async () => {
+  it('SPW-26 does not poll for a command the story has not acknowledged', async () => {
     window.sessionStorage.setItem(
       `offscreen.command.user.${STORY}`,
       JSON.stringify({ operationId: uuid(5) }),
@@ -169,7 +172,7 @@ describe('polling fallback', () => {
     expect(reads).toBe(0);
   });
 
-  it('stops in a hidden tab and offline', async () => {
+  it('SPW-26 stops in a hidden tab and offline', async () => {
     const { client, unmount } = open(writing);
     focusManager.setFocused(false);
     await advance(30_000);
@@ -184,7 +187,7 @@ describe('polling fallback', () => {
     client.clear();
   });
 
-  it('backs off 2, 5, 10 s on failures and returns to 2 s on success', async () => {
+  it('SPW-26 backs off 2, 5, 10 s on failures and returns to 2 s on success', async () => {
     open(writing);
     answer = () => HttpResponse.json({});
     await advance(2_000);
@@ -205,7 +208,7 @@ describe('polling fallback', () => {
     expect(reads).toBe(5);
   });
 
-  it('stops when the session is refused', async () => {
+  it('SPW-26 stops when the session is refused', async () => {
     open(writing);
     answer = () => problem(401, 'unauthenticated');
     await advance(2_000);

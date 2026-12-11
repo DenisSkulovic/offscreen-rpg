@@ -110,7 +110,7 @@ const problem = (
   );
 
 describe('new story', () => {
-  it('counts UTF-16 units and drops the quote on an edit', async () => {
+  it('STW-11 counts UTF-16 units and drops the quote on an edit', async () => {
     catalogue();
     const user = await quoted();
     await user.type(screen.getByLabelText(/story about/), '\u{1F41F}');
@@ -211,7 +211,7 @@ describe('new story', () => {
     });
   });
 
-  it('stores first and sends one PUT on a double click', async () => {
+  it('STW-16 STW-17 records first and sends one PUT on a double click', async () => {
     catalogue();
     let storedAtPut: string | null = null;
     server.use(
@@ -237,7 +237,7 @@ describe('new story', () => {
     expect(window.sessionStorage.getItem(KEY)).toBeNull();
   });
 
-  it('reads status once after a lost response and never resends', async () => {
+  it('STW-16 STW-20 reads status once after a lost response and never resends', async () => {
     catalogue();
     server.use(
       http.put('*/api/stories/launches/:launchId', () => HttpResponse.error()),
@@ -253,7 +253,7 @@ describe('new story', () => {
     expect(begin()).toBeDisabled();
   });
 
-  it('keeps the pointer when a refusal is incomplete or not the canonical pair', async () => {
+  it('STW-21 keeps the record when a refusal is incomplete or not the canonical pair', async () => {
     catalogue();
     server.use(
       http.put('*/api/stories/launches/:launchId', () =>
@@ -270,7 +270,7 @@ describe('new story', () => {
     expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
   });
 
-  it('does not accept HTTP 200 as a launch acknowledgement', async () => {
+  it('STW-20 does not accept HTTP 200 as a launch acknowledgement', async () => {
     catalogue();
     server.use(
       http.put('*/api/stories/launches/:launchId', () =>
@@ -295,7 +295,7 @@ describe('new story', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('explains an unavailable default storyteller', async () => {
+  it('STW-14 explains an unavailable default storyteller', async () => {
     catalogue(null);
     renderScoped(
       <NewStoryScreen
@@ -311,7 +311,7 @@ describe('new story', () => {
 });
 
 describe('pre-admission refusal', () => {
-  it('requires the canonical code and status together', () => {
+  it('STW-21 requires the canonical code and status together', () => {
     expect(isPreAdmissionRefusal(new ApiError(403, 'hold_not_permitted'))).toBe(
       true,
     );
@@ -328,7 +328,7 @@ describe('pre-admission refusal', () => {
 });
 
 describe('a session that ends during a launch', () => {
-  it('reads no status and moves nobody, and keeps the record', async () => {
+  it('AW-19 reads no status and moves nobody, and keeps the record', async () => {
     catalogue();
     const scope = new AbortController();
     server.use(
@@ -345,7 +345,7 @@ describe('a session that ends during a launch', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('sends nothing once the scope has ended', async () => {
+  it('AW-19 STW-16 sends nothing once the scope has ended', async () => {
     catalogue();
     const scope = new AbortController();
     const user = await quoted({ scope: scope.signal });
@@ -369,20 +369,23 @@ describe('a launch record that cannot be read', () => {
         });
       },
     ],
-  ])('says so and never overwrites a record that %s', async (_name, seed) => {
-    catalogue();
-    seed();
-    const write = spyOnSessionStorage('setItem');
-    // A quote is shown, so only the record keeps Begin disabled.
-    const user = await quoted();
-    expect(screen.getByText(/cannot read its record/)).toBeInTheDocument();
-    expect(begin()).toBeDisabled();
-    await user.click(begin());
-    expect(write.mock.calls.filter(([key]) => key === KEY)).toEqual([]);
-    expect(count('PUT')).toBe(0);
-  });
+  ])(
+    'STW-18 says so and never overwrites a record that %s',
+    async (_name, seed) => {
+      catalogue();
+      seed();
+      const write = spyOnSessionStorage('setItem');
+      // A quote is shown, so only the record keeps Begin disabled.
+      const user = await quoted();
+      expect(screen.getByText(/cannot read its record/)).toBeInTheDocument();
+      expect(begin()).toBeDisabled();
+      await user.click(begin());
+      expect(write.mock.calls.filter(([key]) => key === KEY)).toEqual([]);
+      expect(count('PUT')).toBe(0);
+    },
+  );
 
-  it('does not crash the status screen when the record cannot be removed', async () => {
+  it('STW-18 does not crash the status screen when the record cannot be removed', async () => {
     window.sessionStorage.setItem(KEY, JSON.stringify(launchRecord(id(9))));
     const remove = spyOnSessionStorage('removeItem').mockImplementation(() => {
       throw new Error('denied');
@@ -417,7 +420,7 @@ describe('launch status', () => {
       />,
     );
 
-  it('keeps the pointer while the launch is unknown', async () => {
+  it('STW-25 keeps the record while the start is unknown', async () => {
     pointer();
     let header: string | null = null;
     server.use(
@@ -434,7 +437,7 @@ describe('launch status', () => {
     expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
   });
 
-  it('does not treat a body-less 404 as proven absence', async () => {
+  it('STW-25 does not treat a body-less 404 as proven absence', async () => {
     pointer();
     server.use(
       http.get(
@@ -450,7 +453,7 @@ describe('launch status', () => {
     expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
   });
 
-  it('clears the pointer only once absence is proven', async () => {
+  it('STW-25 clears the record only once absence is proven', async () => {
     pointer();
     server.use(
       http.get('*/api/stories/launches/:launchId', () =>
@@ -463,7 +466,7 @@ describe('launch status', () => {
     expect(screen.getByText('Fish')).toBeInTheDocument();
   });
 
-  it('shows held initialization without claiming foundations are ready', async () => {
+  it('STW-22 shows held initialization without claiming foundations are ready', async () => {
     server.use(
       http.get('*/api/stories/launches/:launchId', () =>
         HttpResponse.json({
@@ -482,7 +485,7 @@ describe('launch status', () => {
     expect(screen.queryByText(/Foundations ready/)).toBeNull();
   });
 
-  it('shows a held launch with only the offered action', async () => {
+  it('STW-22 shows a held start with only the offered action', async () => {
     server.use(
       http.get('*/api/stories/launches/:launchId', () =>
         HttpResponse.json({

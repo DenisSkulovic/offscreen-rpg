@@ -18,10 +18,12 @@ The Storyteller's workspace for a story, for designated developers: a full scree
 - `src/queries.ts`: inspection reads.
 - `src/server/capabilities.ts`: the capability check.
 
-## Not owned here
+## Development
 
-Server code, SQL and the database; inspection authority, audit and what may be disclosed (`@offscreen/story-play` and the API own them, and this package imports only the browser-safe `@offscreen/story-play/schemas`); HTTP transport (`@offscreen/web-http`); other capability web packages. Boundary law: [the web family](../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages).
+`pnpm --filter @offscreen/story-workbench-web test` runs the specification tests, titled by the `SWB` IDs they prove; expected failures and todos mark `(not built)` statements. The running, failed and held displays and the release absence are also covered by the `apps/web/e2e/workbench` journeys.
 
-```bash
-pnpm --filter @offscreen/story-workbench-web test
-```
+## Known gaps
+
+- `loadCanInspect` uses its own `fetch` instead of `@offscreen/web-http/server` and reads the body without a schema (SWB-1).
+- Effects re-fetch on another query's `dataUpdatedAt`, and the poll backoff is kept in a ref; `useForgetOnUnmount` repeats what `gcTime: 0` already does.
+- One test (preview assembly) calls the internal `nextPreview` directly.

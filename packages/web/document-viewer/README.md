@@ -6,8 +6,8 @@ Read-only rendering of one Markdown document, whole or as a range, with sanitize
 
 ## Entry points
 
-| Entry | Contents |
-| --- | --- |
+| Entry                        | Contents                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------- |
 | `@offscreen/document-viewer` | `DocumentViewer` and its props and range types; `MarkdownBody`; `sanitizeMarkdownUrl` |
 
 ## Where to start
@@ -15,10 +15,10 @@ Read-only rendering of one Markdown document, whole or as a range, with sanitize
 - `src/document-viewer.tsx`: the viewer and its range display.
 - `src/markdown-mode.tsx`: Markdown rendering through `react-markdown`; `sanitizeMarkdownUrl` allows only `https:` URLs and in-page `#` links.
 
-## Not owned here
+## Development
 
-Fetching documents, server code, the database, authorization, and editing; it depends on no other `@offscreen` package. Capability web packages such as [`@offscreen/library-web`](../library/README.md) supply the text. Boundary law: [the web family](../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages).
+`pnpm --filter @offscreen/document-viewer test` runs the specification tests in `test/document-viewer.test.tsx`, titled by the `DV` IDs they prove; expected failures mark `(not built)` statements. DV-8 (reflow) needs the browser suite the design system's conformance introduces.
 
-```bash
-pnpm --filter @offscreen/document-viewer test
-```
+## Known gaps
+
+`MarkdownBody` and `sanitizeMarkdownUrl` are exported but have no consumer outside the package; conformance removes them from the public entry. The `document-viewer*` class names are defined nowhere.

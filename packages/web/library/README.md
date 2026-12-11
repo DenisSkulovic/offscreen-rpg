@@ -18,10 +18,12 @@ The story archive screen: a story's Library documents as of a chosen publication
 
 Documents render through [`@offscreen/document-viewer`](../document-viewer/README.md).
 
-## Not owned here
+## Development
 
-Server code, SQL and the database; archive authorization and document storage (`@offscreen/story-play` and `@offscreen/document-collections` own them, and this package imports only `@offscreen/story-play/schemas`); HTTP transport (`@offscreen/web-http`); other capability web packages. Boundary law: [the web family](../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages).
+`pnpm --filter @offscreen/library-web test` runs the specification tests, titled by the `LW` IDs they prove; expected failures mark `(not built)` statements.
 
-```bash
-pnpm --filter @offscreen/library-web test
-```
+## Known gaps
+
+- The product page marks the story archive itself `(not built)`; this screen is a partial realization without spoiler classification (LW-6), which Story Play currently places outside its scope.
+- The selection is kept in component state and mirrored into the address with `history.replaceState`, so it has two owners.
+- Reads use `staleTime: Infinity` and no retry, against the stack's default of 30 s and one transient retry; no requirement asks for the difference.

@@ -16,7 +16,7 @@ const show = () =>
 const link = (name: string) => screen.queryByRole('link', { name });
 
 describe('Home', () => {
-  it('shows a skeleton, not an empty state, while reading', () => {
+  it('STW-1 shows loading, not an empty state, while reading', () => {
     answer({ view: 'begin', ...none });
     show();
     expect(screen.getByRole('status')).toHaveTextContent('Loading');
@@ -24,7 +24,7 @@ describe('Home', () => {
     expect(link('New story')).toHaveAttribute('href', '/stories/new');
   });
 
-  it('sends the owner tag and offers Begin for a verified empty view', async () => {
+  it('STW-2 offers Begin for a verified empty view', async () => {
     let tag: string | null = null;
     server.use(
       http.get('*/api/stories/home', ({ request }) => {
@@ -41,7 +41,7 @@ describe('Home', () => {
     expect(link('Continue')).not.toBeInTheDocument();
   });
 
-  it('offers the status check, not Begin, over an unresolved launch', async () => {
+  it('STW-3 offers the status check, not Begin, over an unresolved start', async () => {
     window.sessionStorage.setItem(
       'offscreen.launch.user-1',
       JSON.stringify(launchRecord(id(7))),
@@ -59,7 +59,7 @@ describe('Home', () => {
     window.sessionStorage.clear();
   });
 
-  it('offers Continue into the sole story', async () => {
+  it('STW-2 offers Continue into the sole story', async () => {
     answer({ view: 'continue', story: story(1), ...none });
     show();
     expect(
@@ -69,7 +69,7 @@ describe('Home', () => {
     expect(link('New story')).toBeInTheDocument();
   });
 
-  it('offers My Stories and lists the projected launches', async () => {
+  it('STW-2 offers My stories and lists starts in progress', async () => {
     answer({
       view: 'my-stories',
       launches: [
@@ -90,7 +90,7 @@ describe('Home', () => {
     expect(link('Continue')).not.toBeInTheDocument();
   });
 
-  it('renders the server-loaded view without reading again', () => {
+  it('STW-28 renders the server-loaded view without reading again', () => {
     renderScoped(
       <HomeScreen
         userId="user-1"
@@ -115,7 +115,7 @@ describe('Home', () => {
     ['a refusal', () => new HttpResponse(null, { status: 404 }), 1],
     ['a malformed body', () => HttpResponse.json({ view: 'begin' }), 1],
   ])(
-    'shows %s as unavailable, never as empty, and retries on request',
+    'STW-5 shows %s as unavailable, never as empty, and retries on request',
     async (_name, failure, attempts) => {
       let calls = 0;
       server.use(

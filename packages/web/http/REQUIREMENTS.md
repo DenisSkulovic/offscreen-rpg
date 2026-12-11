@@ -1,15 +1,58 @@
 # Web HTTP requirements
 
-Component requirements of `@offscreen/web-http`. The source map and operating notes are in the [README](README.md).
+Component requirements of `@offscreen/web-http`, ID prefix `WH`. **Owns:** the one JSON-over-Fetch transport every web package uses to call the API, in the browser and from server loaders: what a call sends, when it counts as acknowledged, its deadline and cancellation, and the error it reports. **Does not own:** endpoint paths, response schemas, the meaning of a business error, query keys, caching, retry and recovery policy (the calling web package); the session and the host's own session read ([WEB-10](../../../apps/web/REQUIREMENTS.md)); the API's routes and problem codes ([API](../../../apps/api/README.md)). The source map and development notes are in the [README](README.md).
 
-> **Needs clarification:** this requirement set is not written yet. Write it with the [component requirements skill](../../../.agents/skills/component-requirements/SKILL.md), starting from the [template](../../../.agents/skills/component-requirements/assets/REQUIREMENTS.md).
+## Purpose
 
-<!--
-Seeds for the author, generated from the manifests on 2026-12-10. Verify them; delete this comment when the set is written.
-Kind: Web package (see the unit kinds table in the skill).
-Public surface (package.json): ., ./server.
-Runtime consumers: packages/web/admin, packages/web/library, packages/web/stories, packages/web/story-play, packages/web/story-workbench.
-Depends on: none.
-Claims to check: the README describes the unit today. Treat its statements as candidates, classify each
-(skill: Classification), and move what is not a requirement to its home.
--->
+One small, native Fetch transport, so that no web package writes its own request wrapper ([stack web: state and data](../../../.agents/rules/stack-web.md#state-and-data)). Consumers: admin-web, library-web, stories-web, story-play-web and story-workbench-web, through the browser entry and the server entry.
+
+## Required behavior
+
+**Sending a call.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication): a credential is never sent elsewhere, and a browser never acts under another session.
+
+- **WH-1** The browser entry requests only a same-origin path under `/api/`. A path that leaves `/api/` in its literal or its percent-decoded reading, a protocol-relative or absolute URL, a backslash, a fragment or a control character is refused before any request is sent.
+- **WH-2** Every call carries the caller's owner tag as `X-Offscreen-Owner`, which no other option can replace or remove.
+- **WH-3** A call carries `X-Offscreen-Quote` only when the caller supplies a quote token.
+- **WH-4** A call with a body sends it as JSON with `Content-Type: application/json`, and every call sends `Accept: application/json`. (not built: no `Accept`)
+- **WH-5** If the caller's input is invalid (the path, a header value, a body that cannot be serialized, or a server origin), the call fails before any request with an error distinct from a transport failure, so no retry policy treats it as transient. (not built: reported as `ApiError(0, 'transport')`)
+
+**The server entry.** Constrained by [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials) and [WEB-44](../../../apps/web/REQUIREMENTS.md).
+
+- **WH-6** Only the server entry sends a cookie: exactly the cookie header its caller passes, to exactly the origin its caller passes. It reads no environment, session or ambient request state.
+- **WH-7** The server entry refuses an origin that is not `http` or `https`, or that carries user information, a path, a query or a fragment.
+- **WH-8** The browser entry never sets a cookie header and sends credentials only to its own origin.
+- **WH-9** A server-entry call made while a trace is active carries that trace's W3C trace context to the API, so a page and its API calls are one trace ([WEB-41](../../../apps/web/REQUIREMENTS.md)). The browser entry sends no trace context ([WEB-55](../../../apps/web/REQUIREMENTS.md)). (not built)
+
+**Acknowledgement.** Constrained by the [transport rule](../../../.agents/rules/stack-web.md#state-and-data): a result is acknowledged only when the expected status and the caller's schema both match.
+
+- **WH-10** A call resolves only when the HTTP status equals the caller's expected status (200 unless stated) and the caller's schema accepts the decoded body; it resolves to the schema's output.
+- **WH-11** If the status is the expected one but the body is not JSON or the schema rejects it, the call fails with `malformed_response` and that status.
+- **WH-12** If the status is another `2xx`, the call fails with `unexpected_status` and that status; it is never treated as success.
+- **WH-13** A non-`2xx` response is reported with its status, its problem code and the problem document's other validated fields only when the caller's problem schema accepts the body and the document's `status` equals the HTTP status. Otherwise the call fails with `invalid_problem` and the HTTP status. The transport gives no problem code a meaning of its own. (not built: only `certainAfter` of `launch_unknown` is passed through)
+
+**Deadline and cancellation.** Constrained by [WEB-48](../../../apps/web/REQUIREMENTS.md): no API call waits without a deadline.
+
+- **WH-14** Every call has a deadline that covers the response headers and the whole body. At the deadline the request and the body are aborted and the call fails with `timeout`.
+- **WH-15** When the caller's signal aborts, at any point, the request and the body are aborted and the call rejects with the caller's abort reason, not a transport error. A signal already aborted sends nothing.
+- **WH-16** Once response headers have arrived, a failure while reading the body (the deadline, a lost connection, the size limit) is reported with that HTTP status. (not built: kept only for `401` and `404`)
+- **WH-17** If no response arrives, the call fails with `transport` and status 0.
+
+## Invariants
+
+- **WH-18** One call sends at most one request. The transport never retries and never follows a redirect (a redirect fails the call), so a failed command is never sent twice ([durability and recovery](../../../docs/system/durability-and-recovery.md#required-behavior)).
+- **WH-19** Every request forbids storage by any HTTP cache ([private responses are never stored](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)).
+- **WH-20** An error exposes only its status, code and validated problem fields. Its message never contains a response body, URL, path, cookie, owner tag or token ([trust boundaries](../../../docs/system/security-boundaries.md#trust-boundaries)).
+- **WH-21** The browser entry depends on no React, QueryClient, domain package or server-only module; the server entry is `server-only`. (inspection)
+
+## Bounds
+
+- **WH-22** **Limit:** a response body larger than the response size limit is not decoded; the call fails with `response_too_large` and the status ([no unbounded read](../../../docs/system/performance-and-capacity.md#invariants)). (not built)
+- **Policy:** the read deadline (10 s) and the write deadline (15 s): `GET_DEADLINE_MS` and `WRITE_DEADLINE_MS` in [`src/request.ts`](src/request.ts). The response size limit (initially 4 MiB) is placed beside them by the conformance issue.
+
+## Not required
+
+- Retries, backoff, deduplication and caching: the calling package's TanStack Query options ([stack web](../../../.agents/rules/stack-web.md#state-and-data)).
+- What an unknown command outcome means and how it is recovered: the calling package.
+- Methods other than `GET`, `POST` and `PUT`, streaming and server-sent events: no consumer needs them.
+- Logging and metrics of calls: the host's request telemetry ([WEB-40](../../../apps/web/REQUIREMENTS.md)) and browser diagnostics ([WEB-51](../../../apps/web/REQUIREMENTS.md)).
+- The host's session read, which has its own deadline and redirect rule ([WEB-10](../../../apps/web/REQUIREMENTS.md)).

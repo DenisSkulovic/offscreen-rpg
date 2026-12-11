@@ -26,6 +26,7 @@ Opening Storyhand should feel like returning to a story ([vision](../foundations
 | Draft         | An unfinished Story Prompt or customization, kept for convenience. No passage has been written.                                                    |
 | Being started | The first passage has been requested and is being written, or whether it was written is not yet known. It is neither a draft nor a playable story. |
 | Playable      | The first passage has been published.                                                                                                              |
+| Ended         | The story has concluded. It can be opened and read, not continued.                                                                                 |
 
 - A participant can recognize a story by its premise, its current situation, whether it is waiting on them and when they last took part. `(not built)`
 

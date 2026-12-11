@@ -150,4 +150,8 @@ describe('fetchSessionUser', () => {
     );
     await expect(requireUser()).rejects.toThrow('NEXT_REDIRECT /sign-in');
   });
+
+  it.todo(
+    'WEB-57 the sign-in redirect names the requested path and query as its return destination',
+  );
 });

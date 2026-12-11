@@ -18,13 +18,13 @@ function show() {
 }
 
 describe('archive link', () => {
-  it('stays hidden where the routes answer 404', async () => {
+  it('SPW-4 the archive link stays hidden where the routes answer 404', async () => {
     const client = show();
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('appears where the archive answers', async () => {
+  it('SPW-4 the archive link appears where the archive answers', async () => {
     server.use(
       http.get('*/api/stories/:storyId/archive', () =>
         HttpResponse.json({ publicationId: STORY, edition: 1, items: [] }),

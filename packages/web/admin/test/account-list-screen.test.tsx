@@ -33,7 +33,7 @@ function show(userId: string) {
 }
 
 describe('AccountListScreen', () => {
-  it('links granted accounts, offers My account and filters locally', async () => {
+  it('ADW-3 links granted accounts, offers My account and filters locally', async () => {
     answer([account('me', 'Ada'), account('other', 'Grace')]);
     show('me');
     expect(
@@ -50,7 +50,7 @@ describe('AccountListScreen', () => {
     expect(screen.getByRole('link', { name: 'Ada' })).toBeInTheDocument();
   });
 
-  it('has no My account shortcut when the operator is not granted', async () => {
+  it('ADW-3 has no My account shortcut when the operator is not granted', async () => {
     answer([account('other', 'Grace')]);
     show('me');
     await screen.findByRole('link', { name: 'Grace' });
@@ -59,7 +59,7 @@ describe('AccountListScreen', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('says so when nothing is granted', async () => {
+  it('ADW-4 says so when nothing is granted', async () => {
     answer([]);
     show('me');
     expect(
@@ -67,7 +67,7 @@ describe('AccountListScreen', () => {
     ).toBeInTheDocument();
   });
 
-  it('offers a manual retry when the read fails', async () => {
+  it('ADW-9 offers a manual retry when the read fails', async () => {
     server.use(
       http.get(
         '*/api/admin/accounts',
