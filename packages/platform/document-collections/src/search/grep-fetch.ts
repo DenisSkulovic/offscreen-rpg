@@ -1,7 +1,7 @@
 // The page fetcher of grep: the time budget, bounded on-demand decoding and verified text.
 import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { sha256Hex } from '../bodies.js';
+import { digestOf } from '@offscreen/text-versioning';
 import { readTexts } from '../content/content.js';
 import {
   QUERY_CANCELED,
@@ -95,7 +95,7 @@ async function verifiedPage(
   rows: readonly (CandidateRow & { readonly digest: string })[],
 ): Promise<CandidateRow[]> {
   const stale = rows
-    .filter((row) => sha256Hex(row.text) !== row.digest)
+    .filter((row) => digestOf(row.text) !== row.digest)
     .map((row) => row.digest);
   if (stale.length === 0) {
     return [...rows];

@@ -7,6 +7,8 @@ import {
   chunkTexts,
   prepareBody,
 } from '../../src/bodies.js';
+import { MAX_TEXT_BYTES } from '@offscreen/text-versioning';
+import { MAX_BODY_BYTES } from '../../src/db/tables.js';
 import { prepareBatch } from '../../src/documents/changes.js';
 import { applyBatch, pathSetCollision } from '../../src/index.js';
 
@@ -118,6 +120,10 @@ test('DC-19 DC-84 an ill-formed body or one over 8 MiB of UTF-8 is invalid-input
     batch([create('a', '\uFEFFline\r\nlast\r\n')]),
     'BOM and CRLF',
   );
+});
+
+test('TV-20 every body the collection admits is within the codec text limit', () => {
+  assert.ok(MAX_BODY_BYTES <= MAX_TEXT_BYTES);
 });
 
 test('bodies containing NUL are refused', async () => {

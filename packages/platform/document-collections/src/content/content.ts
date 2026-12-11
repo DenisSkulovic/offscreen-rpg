@@ -4,6 +4,7 @@ import {
   acceptDelta,
   decodeChain,
   decodeFrom,
+  digestOf,
   deltaAllowed,
   encodeDelta,
   encodeFull,
@@ -15,7 +16,6 @@ import {
 import { sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { collectionContent } from '../db/tables.js';
-import { sha256Hex } from '../bodies.js';
 
 /**
  * Collection content store (STOR-INV-1 §7.1). Rows of `collection_content` are write-once and
@@ -80,7 +80,7 @@ async function indexedTexts(
     where collection_id = ${collectionId} and digest = any(${textArray(digests)})`);
   return new Map(
     rows
-      .filter((row) => sha256Hex(row.text) === row.digest)
+      .filter((row) => digestOf(row.text) === row.digest)
       .map((row) => [row.digest, row.text]),
   );
 }
@@ -302,7 +302,7 @@ async function chooseFrame(
     const delta = await encodeDelta(item.text, baseText);
     const deltaBytes = delta.payload.length;
     let accepted = acceptDelta(base, textBytes, deltaBytes, undefined, policy);
-    if (!accepted && deltaBytes * 4 >= textBytes) {
+    if (!accepted) {
       // Not a clear win: compare with the full frame, which the fallback reuses.
       full = await encodeFull(item.text);
       accepted = acceptDelta(
