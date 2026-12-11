@@ -47,7 +47,7 @@ import {
   Worker,
 } from './setup.js';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable @typescript-eslint/no-explicit-any -- traced workflow tree tests use untyped worker APIs */
 
 /** Refuses to run where a real service or credential could be reached. */
 function requireIsolation(): void {
@@ -159,7 +159,7 @@ async function runTracedLaunch() {
       connection: env.connection,
       namespace,
       dataConverter,
-      plugins: [tracing.plugin as never],
+      plugins: [tracing.plugin],
     });
     const invoker = createStepInvoker({
       transport: await createTransport({
@@ -218,7 +218,7 @@ async function runTracedLaunch() {
         kind: 'custom',
         premise: 'A bell under the tide.',
         profilePin: player.pin,
-      } as never,
+      },
     );
     assert.ok(quoted.status === 'quoted', JSON.stringify(quoted));
     const launched = await launchStory(
@@ -314,3 +314,5 @@ test('one attempt is one connected trace with its model call under generateStep'
   );
   assert.deepEqual(reasoning, []);
 });
+
+/* eslint-enable @typescript-eslint/no-explicit-any -- end Temporal harness any allowance */

@@ -83,7 +83,7 @@ test('a live story admits its launch, opening advance and continuation as live o
     { mode: 'live', purpose: 'initialization' },
   ]);
 
-  await closeAttemptOperation(h, launch.attemptId!);
+  await closeAttemptOperation(h, launch.attemptId);
 
   const ref = {
     player: who,
@@ -95,7 +95,7 @@ test('a live story admits its launch, opening advance and continuation as live o
         [who.actor.userId, q.launchId],
       )
     )[0]!.admissionId,
-    attemptId: launch.attemptId!,
+    attemptId: launch.attemptId,
     launchId: q.launchId,
   };
   const working = await openManaged(h.fx, ref, { owner: who.actor });
@@ -128,7 +128,7 @@ test('a live story admits its launch, opening advance and continuation as live o
   const { publicationId: passageId } = await publish(h.fx, openingWorking, {
     prepared,
   });
-  await closeAttemptOperation(h, opening.value.attemptId!);
+  await closeAttemptOperation(h, opening.value.attemptId);
 
   const decisionOperationId = randomUUID();
   const quoted = await quoteCommand(

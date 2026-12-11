@@ -487,7 +487,7 @@ test('search_documents classifies a busy codec as recoverable and a denial as de
     const db = {
       transaction: (run: (t: unknown) => Promise<unknown>, config?: unknown) =>
         config === undefined
-          ? double.effect.db.transaction(run as never)
+          ? double.effect.db.transaction(run)
           : Promise.reject(error),
     } as unknown as Db;
     const [search] = bindResearchTools({

@@ -40,7 +40,7 @@ import {
   Worker,
 } from './setup.js';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable @typescript-eslint/no-explicit-any -- Temporal test harness uses untyped worker APIs */
 
 let h: Harness;
 let env: any;
@@ -167,7 +167,7 @@ test('funded launch runs to a published opening on Temporal', async () => {
       kind: 'custom',
       premise: 'A bell under the tide.',
       profilePin: player.pin,
-    } as never,
+    },
   );
   assert.ok(quoted.status === 'quoted', JSON.stringify(quoted));
   const launched = await launchStory(
@@ -284,3 +284,5 @@ test('funded launch runs to a published opening on Temporal', async () => {
     throw error;
   }
 });
+
+/* eslint-enable @typescript-eslint/no-explicit-any -- end Temporal harness any allowance */

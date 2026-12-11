@@ -363,7 +363,7 @@ test('each metadata read writes one audit row and selects no body column', async
 
 test('the manifest pins the admission configuration, not a later one, and leaks no content', async () => {
   const target = await story();
-  const DIRECTION = 'direction-must-not-leave';
+  const forbiddenDirection = 'direction-must-not-leave';
   await withMigrator(fx, (c) =>
     c.query(
       `insert into story_configuration
@@ -372,7 +372,7 @@ test('the manifest pins the admission configuration, not a later one, and leaks 
        select story_id, 2, profile_id, profile_revision_id, $2,
               creative_settings, settings_schema_version
          from story_configuration where story_id = $1 and revision = 1`,
-      [target.storyId, `"${DIRECTION}"`],
+      [target.storyId, `"${forbiddenDirection}"`],
     ),
   );
   const manifest = await read(devA, target.storyId);
@@ -394,7 +394,7 @@ test('the manifest pins the admission configuration, not a later one, and leaks 
     manifest,
     await observer.query('select * from story_diagnostic_access'),
   ]);
-  for (const hidden of [DIRECTION, SECRET, 'Narrate plainly.']) {
+  for (const hidden of [forbiddenDirection, SECRET, 'Narrate plainly.']) {
     assert.ok(!seen.includes(hidden), hidden);
   }
   assert.deepEqual(

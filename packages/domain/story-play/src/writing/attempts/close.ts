@@ -84,7 +84,7 @@ export async function closeAttempt(
   input: CloseAttemptInput,
   deps: CloseAttemptDeps = {},
 ): Promise<FinanceResult<ClosedAttempt>> {
-  return close_(db, input, deps);
+  return closeAttemptCore(db, input, deps);
 }
 
 /**
@@ -96,10 +96,10 @@ export async function closeUnboundAttempt(
   input: Pick<CloseAttemptInput, 'attemptId' | 'outcome'>,
   deps: CloseAttemptDeps = {},
 ): Promise<FinanceResult<ClosedAttempt>> {
-  return close_(db, { ...input, executorRef: null }, deps);
+  return closeAttemptCore(db, { ...input, executorRef: null }, deps);
 }
 
-async function close_(
+async function closeAttemptCore(
   db: Db,
   input: Omit<CloseAttemptInput, 'executorRef'> & {
     readonly executorRef: string | null;

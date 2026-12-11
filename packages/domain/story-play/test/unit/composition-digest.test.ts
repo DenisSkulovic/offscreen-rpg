@@ -142,7 +142,7 @@ test('every part of the configuration changes the digest', async () => {
   ]) {
     digests.push(
       await admissionCompositionDigest(
-        policyWith(change) as typeof policy,
+        policyWith(change),
         'opening',
         base,
       ),

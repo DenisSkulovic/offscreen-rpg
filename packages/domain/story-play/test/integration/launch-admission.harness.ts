@@ -49,11 +49,11 @@ import {
   storyPlayRuntime,
 } from '../../src/execution/story-authority.js';
 import type { ExecutionMode } from '../../src/schemas/selection.js';
-import type { WriterAdmissionPolicy } from '../../src/writing/route-policy.js';
+import type { WriterAdmissionPolicy,
+  WriterRouteConfiguration } from '../../src/writing/route-policy.js';
 import {
   LIVE_OPENROUTER_CHAT_ENDPOINT,
   writerAdmissionPolicy,
-  type WriterRouteConfiguration,
 } from '../../src/writing/route-policy.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { bounded, newProfile, type Pin } from '../fixtures/rows.js';
@@ -485,7 +485,7 @@ export async function createHarness(
             profilePin: who.pin,
             executionMode: mode,
             ...selection,
-          } as LaunchSelection,
+          },
           over,
         ),
       quotePrepared: (who, over) =>
@@ -773,7 +773,7 @@ export async function overlap<A, B>(
   } finally {
     release.fire();
   }
-  return bounded(Promise.all([first, second!]));
+  return bounded(Promise.all([first, second]));
 }
 
 /** A finance transaction that keeps its locks until `hold` resolves. */

@@ -35,7 +35,7 @@ export function toWorkingPath(path: string): string | undefined {
   if (LONE_SURROGATE.test(trimmed) || trimmed !== trimmed.normalize('NFC')) {
     return undefined;
   }
-  // eslint-disable-next-line no-control-regex
+  // eslint-disable-next-line no-control-regex -- reject ASCII control characters in paths
   if (/[\\\u0000-\u001f\u007f]/.test(trimmed)) {
     return undefined;
   }

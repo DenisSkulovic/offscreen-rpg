@@ -103,7 +103,7 @@ async function receipt() {
       selection: envelope,
       openingPolicy: 'continue',
       quoteTokenDigest: sha256Hex(token),
-      consent: currentTerms(POLICY, ['initialization', 'opening']) as never,
+      consent: currentTerms(POLICY, ['initialization', 'opening']),
     },
     texts,
   });
@@ -383,7 +383,7 @@ test('a prepared launch never reaches Usage', async () => {
     release,
     financeTransaction: (() => {
       throw new Error('Usage was called');
-    }) as never,
+    }),
   });
   const expired = fakeDb({ live: false });
   assert.deepEqual(

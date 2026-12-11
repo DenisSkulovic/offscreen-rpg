@@ -144,23 +144,24 @@ test('working metadata matches path, pinned title and labels literally, with the
   ];
   const selects: { sql: string; params: unknown[] }[] = [];
   const sp = drizzle(async (text, params) => {
-    const rows = text.includes('"working_set"')
-      ? [['c', 3]]
-      : text.includes('"working_file"')
-        ? [
-            file('1', 'a_100%.md'),
-            file('2', 'moved.md', 'v2'),
-            file('3', 'other.md', 'v3'),
-            file('4', 'aX100Y.md'),
-            file('5', 'Harbor.md', 'v5'),
-          ]
-        : text.includes('"collection_document_version"')
-          ? [
-              ['2', 'v2', 'Pinned harbor', []],
-              ['3', 'v3', 'Other', ['harbor']],
-              ['5', 'v5', 'Pinned', []],
-            ]
-          : [];
+    let rows: unknown[] = [];
+    if (text.includes('"working_set"')) {
+      rows = [['c', 3]];
+    } else if (text.includes('"working_file"')) {
+      rows = [
+        file('1', 'a_100%.md'),
+        file('2', 'moved.md', 'v2'),
+        file('3', 'other.md', 'v3'),
+        file('4', 'aX100Y.md'),
+        file('5', 'Harbor.md', 'v5'),
+      ];
+    } else if (text.includes('"collection_document_version"')) {
+      rows = [
+        ['2', 'v2', 'Pinned harbor', []],
+        ['3', 'v3', 'Other', ['harbor']],
+        ['5', 'v5', 'Pinned', []],
+      ];
+    }
     selects.push({ sql: text, params });
     return { rows };
   });
@@ -216,15 +217,17 @@ test("working metadata refuses a recorded base that is not the document's own pi
     },
   ];
   for (const { files, pinned } of cases) {
-    const sp = drizzle(async (text) => ({
-      rows: text.includes('"working_set"')
-        ? [['c', 3]]
-        : text.includes('"working_file"')
-          ? files
-          : text.includes('"collection_document_version"')
-            ? pinned
-            : [],
-    }));
+    const sp = drizzle(async (text) => {
+      let rows: unknown[] = [];
+      if (text.includes('"working_set"')) {
+        rows = [['c', 3]];
+      } else if (text.includes('"working_file"')) {
+        rows = files;
+      } else if (text.includes('"collection_document_version"')) {
+        rows = pinned;
+      }
+      return { rows };
+    });
     await assert.rejects(
       matchLiveMetadata({
         tx: { transaction: (run: (t: unknown) => unknown) => run(sp) } as never,

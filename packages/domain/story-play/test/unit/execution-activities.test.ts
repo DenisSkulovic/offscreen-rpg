@@ -262,10 +262,10 @@ test('only a development deployment with a preview transport publishes anything'
     publish: async (channel: string) => void published.push(channel),
   };
   const db = {} as Db;
-  for (const OFFSCREEN_DEPLOYMENT of ['production', 'staging', undefined]) {
+  for (const deploymentLabel of ['production', 'staging', undefined]) {
     const preview = installPreviewPublisher(
       db,
-      { OFFSCREEN_DEPLOYMENT } as never,
+      { OFFSCREEN_DEPLOYMENT: deploymentLabel } as never,
       redis,
     );
     assert.equal(preview, undefined);
@@ -1338,7 +1338,7 @@ test('each Activity maps to the metadata span contract', () => {
         activityTraceFrom(
           activity,
           input as never,
-          { kind: 'returned', result: result as never },
+          { kind: 'returned', result: result },
           TIMES,
         ),
       ),
@@ -1359,7 +1359,7 @@ test('each Activity maps to the metadata span contract', () => {
           sealsPublished: 0,
           executionsDeleted: 0,
           failed: 0,
-        } as never,
+        },
       },
       TIMES,
     ),
@@ -1400,7 +1400,7 @@ test('step facts ride on generateStep traces', () => {
     },
     {
       kind: 'returned',
-      result: { kind: 'answer', text: 'x', responseMessages: [] } as never,
+      result: { kind: 'answer', text: 'x', responseMessages: [] },
     },
     TIMES,
     facts,
@@ -1562,7 +1562,7 @@ test('step facts follow custody branches', async () => {
   }
 });
 
-const UNRESOLVED_SETTLEMENT = async () => ({
+const unresolvedSettlement = async () => ({
   status: 'committed',
   value: {
     kind: 'settled',
@@ -1632,7 +1632,7 @@ test('step facts for a committed settlement refusal have no cost', async () => {
 
 test('step facts for an unresolved settlement have no cost', async () => {
   const { outcome, facts } = await runStep({
-    settleStep: UNRESOLVED_SETTLEMENT,
+    settleStep: unresolvedSettlement,
   });
   await outcome;
   const seen = present(facts) as StepFacts;
@@ -1652,7 +1652,7 @@ test('step facts for an unknown settlement commit have no cost', async () => {
 
 test('step facts for a native throw without an effect identity say dispatch unknown and no cost', async () => {
   const { outcome, facts } = await runStep(
-    { settleStep: UNRESOLVED_SETTLEMENT },
+    { settleStep: unresolvedSettlement },
     KNOWN,
     undefined,
     undefined,
@@ -1673,7 +1673,7 @@ test('step facts for a never-settling native call without an effect identity say
   let entered!: () => void;
   const inside = new Promise<void>((resolve) => (entered = resolve));
   const { outcome, facts } = await runStep(
-    { settleStep: UNRESOLVED_SETTLEMENT },
+    { settleStep: unresolvedSettlement },
     KNOWN,
     undefined,
     undefined,

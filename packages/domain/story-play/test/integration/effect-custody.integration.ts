@@ -189,43 +189,43 @@ const rowOf = async (started: StartedAttempt, effectKey: string) =>
       }
     | undefined;
 
-const A = { path: '/story/a.md' };
-const edit = (old_string: string, new_string: string) => ({
-  ...A,
-  old_string,
-  new_string,
+const storyFile = { path: '/story/a.md' };
+const edit = (oldString: string, newString: string) => ({
+  ...storyFile,
+  old_string: oldString,
+  new_string: newString,
 });
 
 test('a settled read keeps its result: changed source, other intent and later refusal leave the row', async () => {
   const w = await writer();
-  await w.run('write_file', { ...A, content: 'first\n' });
-  const read = await w.run('read_file', A);
+  await w.run('write_file', { ...storyFile, content: 'first\n' });
+  const read = await w.run('read_file', storyFile);
   const original = await rowOf(w.started, read.effectKey);
   assert.equal(original?.status, 'ok');
   const held = { kind: 'recoverable', code: 'effect-held' };
 
-  await injectWrite(fx.runtime, w.started, A.path, 'second\n');
-  assert.deepEqual((await w.run('read_file', A, read.effectKey)).outcome, held);
+  await injectWrite(fx.runtime, w.started, storyFile.path, 'second\n');
+  assert.deepEqual((await w.run('read_file', storyFile, read.effectKey)).outcome, held);
   assert.deepEqual(
-    (await w.run('read_file', { ...A, limit: 1 }, read.effectKey)).outcome,
+    (await w.run('read_file', { ...storyFile, limit: 1 }, read.effectKey)).outcome,
     held,
   );
-  await w.run('delete', A);
-  const missing = await w.run('read_file', A, read.effectKey);
+  await w.run('delete', storyFile);
+  const missing = await w.run('read_file', storyFile, read.effectKey);
   assert.equal(missing.outcome.kind, 'recoverable');
   assert.deepEqual(await rowOf(w.started, read.effectKey), original);
 });
 
 test('a recoverably refused read settles on a retry with the same identity', async () => {
   const w = await writer();
-  const first = await w.run('read_file', A);
+  const first = await w.run('read_file', storyFile);
   assert.equal(first.outcome.kind, 'recoverable');
   assert.equal(
     (await rowOf(w.started, first.effectKey))?.status,
     'recoverable',
   );
-  await w.run('write_file', { ...A, content: 'now here\n' });
-  const retry = await w.run('read_file', A, first.effectKey);
+  await w.run('write_file', { ...storyFile, content: 'now here\n' });
+  const retry = await w.run('read_file', storyFile, first.effectKey);
   assert.equal(retry.outcome.kind, 'ok', JSON.stringify(retry.outcome));
   const row = await rowOf(w.started, first.effectKey);
   assert.equal(row?.status, 'ok');
@@ -234,8 +234,8 @@ test('a recoverably refused read settles on a retry with the same identity', asy
 
 test('an edit records a receipt only when applied; its preparation reads record no success', async () => {
   const w = await writer();
-  await w.run('write_file', { ...A, content: 'alpha\n' });
-  await w.run('read_file', A);
+  await w.run('write_file', { ...storyFile, content: 'alpha\n' });
+  await w.run('read_file', storyFile);
 
   const unmatched = await w.run('edit_file', edit('absent', 'x'));
   assert.ok(
@@ -262,7 +262,7 @@ test('an edit records a receipt only when applied; its preparation reads record 
     code: 'read-required',
   });
   assert.equal((await rowOf(w.started, spent.effectKey))?.receipt_ref, null);
-  await w.run('read_file', A);
+  await w.run('read_file', storyFile);
 
   const applied = await w.run('edit_file', edit('alpha', 'omega'));
   assert.equal(applied.outcome.kind, 'ok');
@@ -273,9 +273,9 @@ test('an edit records a receipt only when applied; its preparation reads record 
   );
 
   // A competing write lands after Mastra's checks: the provider's compare-and-swap refuses.
-  await w.run('read_file', A);
+  await w.run('read_file', storyFile);
   w.faults.beforeWrite = () =>
-    injectWrite(fx.runtime, w.started, A.path, 'omega, changed\n');
+    injectWrite(fx.runtime, w.started, storyFile.path, 'omega, changed\n');
   const stale = await w.run('edit_file', edit('omega', 'alpha'));
   assert.deepEqual(stale.outcome, { kind: 'recoverable', code: 'stale-file' });
   const staleRow = await rowOf(w.started, stale.effectKey);
@@ -284,7 +284,7 @@ test('an edit records a receipt only when applied; its preparation reads record 
     ['recoverable', null],
   );
 
-  await w.run('read_file', A);
+  await w.run('read_file', storyFile);
   w.faults.loseAcknowledgement = true;
   const lost = await w.run('edit_file', edit('changed', 'kept'));
   assert.equal(lost.outcome.kind, 'unknown', JSON.stringify(lost.outcome));
@@ -297,8 +297,8 @@ test('an edit records a receipt only when applied; its preparation reads record 
 
 test('an executor replaced before the refusal is recorded gets a denial and no row', async () => {
   const w = await writer();
-  await w.run('write_file', { ...A, content: 'alpha\n' });
-  await w.run('read_file', A);
+  await w.run('write_file', { ...storyFile, content: 'alpha\n' });
+  await w.run('read_file', storyFile);
   // Replaced after the unmatched edit has read the body, so only the last fence can see it.
   w.faults.afterRead = () =>
     replaceExecutor({

@@ -37,7 +37,7 @@ function fakeDb(
       statements.push(built.sql);
       params.push(built.params);
       // The finance transaction restores the lock timeout it read.
-      if (/current_setting\('lock_timeout'\)/.test(built.sql)) {
+      if (built.sql.includes('current_setting(\'lock_timeout\')')) {
         return { rows: [{ previous: '0' }] };
       }
       return { rows: answer(built.sql) };
@@ -115,7 +115,7 @@ async function bindWith(
   const digest = await openingDigest;
   const fake = fakeDb(
     (text) =>
-      /select m\.story_id/.test(text)
+      text.includes('select m.story_id')
         ? [
             {
               story_id: 's',
@@ -185,7 +185,7 @@ test('bindAttempt refuses when the operation mode disagrees with story execution
   const digest = await openingDigest;
   const fake = fakeDb(
     (text) =>
-      /select m\.story_id/.test(text)
+      text.includes('select m.story_id')
         ? [
             {
               story_id: 's',
@@ -304,10 +304,10 @@ async function closeWith(
 ) {
   const fake = fakeDb(
     (text) => {
-      if (/select m\.story_id/.test(text)) {
+      if (text.includes('select m.story_id')) {
         return [{ story_id: 's' }];
       }
-      if (/select status, executor_ref/.test(text)) {
+      if (text.includes('select status, executor_ref')) {
         return [
           {
             status,
@@ -331,7 +331,7 @@ async function closeWith(
     {
       closeOperation: async () => {
         closes += 1;
-        return closed as { status: 'conflict' };
+        return closed;
       },
     },
   );
@@ -411,7 +411,7 @@ async function publishWith(
   const publication = facts.publication ?? [];
   const fake = fakeDb(
     (text) => {
-      if (/select status, executor_ref/.test(text)) {
+      if (text.includes('select status, executor_ref')) {
         return [
           {
             status: facts.status ?? 'sealed',
@@ -421,7 +421,7 @@ async function publishWith(
           },
         ];
       }
-      if (/from story_publication/.test(text)) {
+      if (text.includes('from story_publication')) {
         return publication;
       }
       return [];

@@ -95,12 +95,11 @@ const row = async (storyId: string, digest: string) =>
   )[0];
 
 /** I-1 after a step: the checker returns no violation line. */
-const assertI1 = async (storyId: string, step: string) =>
-  assert.deepEqual(
+const assertI1 = async (storyId: string, step: string) => { assert.deepEqual(
     await i1Violations(admin, storyId),
     [],
     `I-1 violated after: ${step}`,
-  );
+  ); };
 
 /** A transaction that holds the shared content scope lock (as an effect transaction does) until released. */
 function holdShared(
@@ -611,7 +610,7 @@ test('the depth cap and the chain_bytes bound force a full frame on re-encode', 
   assert.ok(leafAfter.chain_bytes <= leafBefore.chain_bytes);
   assert.ok(leafAfter.depth <= leafBefore.depth);
   assert.equal(await read(s2.storyId, leafD), leafText);
-  void baseD;
+  baseD;
   await assertI1(s2.storyId, 'chain_bytes bound');
 });
 

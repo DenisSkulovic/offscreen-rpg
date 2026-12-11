@@ -498,7 +498,7 @@ test('a delta labels added, removed, moved and changed from the interval ends', 
       delta(3, [id(3), 'c.md'], [id(4), 'd.md'], 'supporting'),
       delta(4, [id(5), 'e.md'], [id(6), 'e.md'], 'supporting'),
     ].map(([documentId, bv, bp, av, ap, role]) => ({
-      documentId: documentId as string,
+      documentId: documentId!,
       beforeVersionId: bv as string | null,
       beforePath: bp as string | null,
       afterVersionId: av as string | null,
@@ -540,7 +540,7 @@ test('a page is 50 rows and the 51st makes the cursor', () => {
     encodeChangesCursor(STORY, PUBLICATION, docId(49)),
   );
   assert.equal(
-    decodeChangesCursor(STORY, PUBLICATION, page.nextCursor!),
+    decodeChangesCursor(STORY, PUBLICATION, page.nextCursor),
     docId(49),
   );
   // An empty delta is a real empty page, not a missing record.
@@ -635,7 +635,7 @@ test('inconsistent publication scope is audited corrupt without reading document
     assert.equal(read.kind, 'corrupt');
     assert.ok(run.audits[0]?.includes('corrupt'));
     assert.ok(
-      !run.selects.some((s) => /collection_document_version/.test(s.sql)),
+      !run.selects.some((s) => s.sql.includes('collection_document_version')),
     );
   }
 });

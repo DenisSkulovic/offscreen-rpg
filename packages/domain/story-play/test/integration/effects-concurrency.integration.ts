@@ -37,11 +37,11 @@ after(async () => {
 test('effect ordinals are contiguous, unique and in commit order under concurrent research-style writers', async () => {
   const h = await openWorking(fx, { base: { 'lore/a.md': 'base' } });
   const fence = createFence(identityOf(h));
-  const WRITERS = 6;
-  const PER = 5;
+  const writerCount = 6;
+  const effectsPerWriter = 5;
   const commits: { effectKey: string; at: bigint }[] = [];
   const writer = async (w: number) => {
-    for (let i = 0; i < PER; i++) {
+    for (let i = 0; i < effectsPerWriter; i++) {
       const effectKey = `research-${w}-${i}-${key()}`;
       await fx.runtime.transaction(async (tx) => {
         const grant = await fence(tx);
@@ -69,12 +69,12 @@ test('effect ordinals are contiguous, unique and in commit order under concurren
   })();
   await bounded(
     Promise.all([
-      ...Array.from({ length: WRITERS }, (_, w) => writer(w)),
+      ...Array.from({ length: writerCount }, (_, w) => writer(w)),
       providerOps,
     ]),
   );
   const rows = await effectRows(fx, h.attemptId);
-  const expected = WRITERS * PER + 8;
+  const expected = writerCount * effectsPerWriter + 8;
   assert.equal(rows.length, expected);
   assert.deepEqual(
     rows.map((r) => r.ordinal),
@@ -106,10 +106,10 @@ test('effect ordinals are contiguous, unique and in commit order under concurren
     .map((c) => ordinalOf.get(c.effectKey)!);
   // A commit's return is observed after its ordinal was allocated, so the next ordinal is never
   // returned strictly before an earlier one by more than the writer interleaving: check monotonic runs.
-  assert.equal(byCommit.length, WRITERS * PER);
+  assert.equal(byCommit.length, writerCount * PER);
   assert.equal(
     sortedByCommit.filter((o, i, a) => i > 0 && o < a[i - 1]!).length <=
-      WRITERS - 1,
+      writerCount - 1,
     true,
     'commit-return order follows ordinal order (JS resume order may swap only concurrent returns)',
   );
@@ -143,30 +143,30 @@ test('FND-Q5 (in-process): two runtimes with separate pools and trackers refuse 
       };
       return { db, tracker, mount };
     };
-    const A = runtime(fx.runtime);
-    const B = runtime(second.db);
-    await A.mount().fs.writeFile('doc.md', 'v1');
+    const primaryRuntime = runtime(fx.runtime);
+    const secondaryRuntime = runtime(second.db);
+    await primaryRuntime.mount().fs.writeFile('doc.md', 'v1');
 
-    const read = async (r: typeof A) => {
+    const read = async (r: typeof primaryRuntime) => {
       const m = directMount(h, {
         db: r.db,
-        disclose: (d) => r.tracker.record(d.observation),
+        disclose: (d) => { r.tracker.record(d.observation); },
       });
       const text = await m.fs.readFile('doc.md');
       const stat = await m.fs.stat('doc.md');
       return { text, token: stat.modifiedAt };
     };
-    const a1 = await read(A);
-    const b1 = await read(B);
+    const a1 = await read(primaryRuntime);
+    const b1 = await read(secondaryRuntime);
     assert.equal(a1.text, 'v1');
     assert.equal(b1.text, 'v1', 'read-your-writes across pools');
     assert.deepEqual(a1.token, b1.token);
     assert.equal(
-      (await A.tracker.needsReRead('doc.md', a1.token)).needsReRead,
+      (await primaryRuntime.tracker.needsReRead('doc.md', a1.token)).needsReRead,
       false,
     );
     assert.equal(
-      (await B.tracker.needsReRead('doc.md', b1.token)).needsReRead,
+      (await secondaryRuntime.tracker.needsReRead('doc.md', b1.token)).needsReRead,
       false,
     );
 
@@ -177,11 +177,11 @@ test('FND-Q5 (in-process): two runtimes with separate pools and trackers refuse 
       { expectedMtime: b1.token },
     );
     assert.equal(
-      (await A.tracker.needsReRead('doc.md', a1.token)).needsReRead,
+      (await primaryRuntime.tracker.needsReRead('doc.md', a1.token)).needsReRead,
       true,
     );
     assert.equal(
-      (await B.tracker.needsReRead('doc.md', b1.token)).needsReRead,
+      (await secondaryRuntime.tracker.needsReRead('doc.md', b1.token)).needsReRead,
       true,
       'B advanced its own revision, and records only what it read',
     );
@@ -197,7 +197,7 @@ test('FND-Q5 (in-process): two runtimes with separate pools and trackers refuse 
     );
 
     // A re-reads and edits; now B is stale.
-    const a2 = await read(A);
+    const a2 = await read(primaryRuntime);
     await directMount(h, { db: fx.runtime }).fs.writeFile(
       'doc.md',
       'v3 from A',
@@ -226,7 +226,7 @@ test('FND-Q5 (in-process): two runtimes with separate pools and trackers refuse 
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
     const lost = results.find(
       (r) => r.status === 'rejected',
-    ) as PromiseRejectedResult;
+    )!;
     assert.ok(lost.reason instanceof StaleFileError);
 
     const [{ n }] = await withMigrator(
@@ -253,5 +253,5 @@ test('FND-Q5 (in-process): two runtimes with separate pools and trackers refuse 
   } finally {
     await second.close();
   }
-  void (null as unknown as WorkingHarness);
+  (null as unknown as WorkingHarness);
 });

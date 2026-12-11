@@ -126,7 +126,7 @@ test('T1/T2 provider-free dispatch reserves, authorizes once, and leaves custody
   const admitted = await h.launch(who, q, deps, { openingPolicy: 'continue' });
   assert.equal(admitted.status, 'admitted');
   assert.ok(admitted.attemptId);
-  const op = await operationOf(h, admitted.attemptId!);
+  const op = await operationOf(h, admitted.attemptId);
   const withinCap = 2n;
   const execution = executorRefOf({ ...RUN, runId: randomUUID() });
   const bound = await financeCommitted((tx, fin) =>
@@ -196,5 +196,5 @@ test('T1/T2 provider-free dispatch reserves, authorizes once, and leaves custody
     [op.id],
   );
   assert.equal(dispatchCount[0]?.n, 1);
-  await closeAttemptOperation(h, admitted.attemptId!);
+  await closeAttemptOperation(h, admitted.attemptId);
 });

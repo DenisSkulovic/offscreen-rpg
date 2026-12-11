@@ -149,12 +149,12 @@ test('two identical concurrent launches create one of everything and agree', asy
       [a!.launchId, a!.storyId, a!.attemptId],
       [b!.launchId, b!.storyId, b!.attemptId],
     );
-    assert.equal(delta['story'], 1);
-    assert.equal(delta['story_play_admission'], 1);
-    assert.equal(delta['story_play_attempt'], 1);
-    assert.equal(delta['story_play_command'], 1);
-    assert.equal(delta['usage_operation'], 1);
-    assert.equal(delta['usage_attempt'], undefined);
+    assert.equal(delta.story, 1);
+    assert.equal(delta.story_play_admission, 1);
+    assert.equal(delta.story_play_attempt, 1);
+    assert.equal(delta.story_play_command, 1);
+    assert.equal(delta.usage_operation, 1);
+    assert.equal(delta.usage_attempt, undefined);
     const [attempt] = await h.rows(
       `select t.start_state, t.status, o.task_key = $2 as task,
             o.id = t.usage_operation_id as linked, length(a.composition_digest) as digest
@@ -196,10 +196,10 @@ test('without the command-key lock Stories serializes and the loser replays', as
     'admitted',
     'replayed',
   ]);
-  assert.equal(delta['story'], 1);
-  assert.equal(delta['story_play_admission'], 1);
-  assert.equal(delta['story_play_command'], 1);
-  assert.equal(delta['story_publication'], 1);
+  assert.equal(delta.story, 1);
+  assert.equal(delta.story_play_admission, 1);
+  assert.equal(delta.story_play_command, 1);
+  assert.equal(delta.story_publication, 1);
 });
 
 test('the same key with another intent, policy or consent is another command', async () => {
@@ -282,7 +282,7 @@ test('a premise with NUL and a non-BMP character round-trips through content', a
   );
   assert.equal(JSON.parse(row!.direction), premise);
   const intent = JSON.parse(row!.intent) as { texts: Record<string, string> };
-  assert.equal(intent.texts['premise'], digestOf(premise));
+  assert.equal(intent.texts.premise, digestOf(premise));
   assert.ok(!row!.intent.includes('Under'));
   const [content] = await h.rows<Frame & { byte_length: number }>(
     `select encoding, payload, byte_length::int from story_play_content
@@ -400,11 +400,10 @@ test('an unacknowledged commit is commitUnknown and the status answers from dura
     );
     return { status: 'commitUnknown' };
   };
-  await writesNothing(async () =>
-    assert.deepEqual(
+  await writesNothing(async () => { assert.deepEqual(
       await h.launch(p, rolledBack, { financeTransaction: aborted }),
       { status: 'commitUnknown' },
-    ),
+    ); },
   );
   assert.deepEqual(await status(p, rolledBack, rolledBack.quoteToken), {
     status: 'launch_unknown',
@@ -527,7 +526,7 @@ for (const commit of [true, false]) {
     } finally {
       release(commit);
     }
-    const [launched, answer] = await bounded(Promise.all([t0, read!]), 10_000);
+    const [launched, answer] = await bounded(Promise.all([t0, read]), 10_000);
     if (commit) {
       assert.equal(launched.status, 'admitted', JSON.stringify(launched));
       assert.ok(answer.status === 'found', JSON.stringify(answer));
@@ -604,11 +603,11 @@ test('a prepared launch publishes the authored opening with no attempt or Usage 
   const q = await h.quotePrepared(p);
   const { result, delta } = await added(() => h.launch(p, q));
   assert.ok(result.status === 'admitted', JSON.stringify(result));
-  assert.equal(delta['story'], 1);
-  assert.equal(delta['story_play_admission'], 1);
-  assert.equal(delta['story_publication'], 1);
-  assert.equal(delta['story_play_attempt'], undefined);
-  assert.equal(delta['usage_operation'], undefined);
+  assert.equal(delta.story, 1);
+  assert.equal(delta.story_play_admission, 1);
+  assert.equal(delta.story_publication, 1);
+  assert.equal(delta.story_play_attempt, undefined);
+  assert.equal(delta.usage_operation, undefined);
 
   const found = h.release.resolveExperience(h.experiencePin);
   assert.ok(found.status === 'ok');
@@ -627,9 +626,9 @@ test('a prepared launch publishes the authored opening with no attempt or Usage 
     prepared_version: h.experiencePin.version,
     prepared_digest: h.experiencePin.digest,
   });
-  assert.deepEqual(settings['inventionCeiling'], found.value.inventionMaximum);
+  assert.deepEqual(settings.inventionCeiling, found.value.inventionMaximum);
   assert.deepEqual(
-    settings['locks'],
+    settings.locks,
     [...found.value.locks].sort(),
     JSON.stringify(settings),
   );

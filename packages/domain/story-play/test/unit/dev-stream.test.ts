@@ -45,12 +45,12 @@ function harness() {
     channels: new Map<string, (message: string | null) => void>(),
     reads: [] as (DevCursor | null)[],
   };
-  const rows = (table: unknown) =>
-    table === tables.storyDiagnosticDesignation
-      ? state.designated
-        ? [{ purpose: 'development-inspection' }]
-        : []
-      : [{ id: STORY, canAdmin: true, canRead: true, canPlay: true }];
+  const rows = (table: unknown) => {
+    if (table === tables.storyDiagnosticDesignation) {
+      return state.designated ? [{ purpose: 'development-inspection' }] : [];
+    }
+    return [{ id: STORY, canAdmin: true, canRead: true, canPlay: true }];
+  };
   const select = (): unknown => {
     let from: unknown;
     const builder: object = new Proxy(
@@ -58,7 +58,7 @@ function harness() {
       {
         get: (_target, name) => {
           if (name === 'then') {
-            return (resolve: (value: unknown[]) => void) => resolve(rows(from));
+            return (resolve: (value: unknown[]) => void) => { resolve(rows(from)); };
           }
           return (arg: unknown) => {
             if (name === 'from') {
@@ -252,7 +252,7 @@ test('preview is coalesced, audited, rate limited and never moves the cursor', a
     lastSeq: 1,
     text: 'ab',
   });
-  assert.equal('id' in batch!, false);
+  assert.equal('id' in batch, false);
   assert.equal(h.state.audits.at(-1)!.action, 'preview-batch');
 
   h.preview(2, 'c');
@@ -368,7 +368,7 @@ test('a synchronous unsubscribe exception does not block remaining cleanup', asy
   const stream = await open(h);
   await take(stream, 5);
   const waiting = stream.next();
-  assert.doesNotThrow(() => stream.close());
+  assert.doesNotThrow(() => { stream.close(); });
   assert.equal(hintUnsub, true);
   assert.equal(previewUnsub, true);
   assert.equal(h.state.channels.size, 0);

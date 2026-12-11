@@ -68,7 +68,7 @@ function fakeClient(
         if (failures.start) {
           throw failures.start;
         }
-        if (executions[options['workflowId'] as string]) {
+        if (executions[options.workflowId as string]) {
           throw new WorkflowExecutionAlreadyStartedError('started', 'w', type);
         }
       },
@@ -380,7 +380,7 @@ test('a pass ends a marked unbound attempt whose Workflow is over', async () => 
 });
 
 test('a pass starts, admits, resolves and deletes, and one failure stops nothing', async () => {
-  const OPENED = '00000000-0000-4000-8000-00000000000b';
+  const openedAdmissionId = '00000000-0000-4000-8000-00000000000b';
   const { db } = fakeDb((s) => {
     if (s.includes("a.status in ('running', 'sealed')")) {
       return [];
@@ -420,7 +420,7 @@ test('a pass starts, admits, resolves and deletes, and one failure stops nothing
       status: 'admitted',
       storyId: 'opened',
       admissionId: 'm',
-      attemptId: OPENED,
+      attemptId: openedAdmissionId,
     }),
     closeAttempt: async (_, input) => {
       closes.push(input);
@@ -443,8 +443,8 @@ test('a pass starts, admits, resolves and deletes, and one failure stops nothing
     failed: 1,
   });
   assert.deepEqual(
-    starts.map(({ options }) => options['workflowId']),
-    [WORKFLOW, `story-play-attempt-${OPENED}`],
+    starts.map(({ options }) => options.workflowId),
+    [WORKFLOW, `story-play-attempt-${openedAdmissionId}`],
   );
   assert.deepEqual(hinted, ['opened', 's']);
   assert.equal(closes.length, 2);

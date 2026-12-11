@@ -17,8 +17,7 @@ import {
   signQuote,
   type QuotePayload,
 } from '../../src/commands/quote-token.js';
-import { quoteCommand } from '../../src/commands/quotes.js';
-import { selectionDigest } from '../../src/commands/quotes.js';
+import { quoteCommand, selectionDigest } from '../../src/commands/quotes.js';
 import { admitRetry } from '../../src/commands/run-command.js';
 import { createFence } from '../../src/writing/attempts/fence.js';
 import {

@@ -181,7 +181,7 @@ const CUSTOM = {
 
 function quoted(result: LaunchQuoteResult) {
   assert.equal(result.status, 'quoted');
-  return result as Extract<LaunchQuoteResult, { status: 'quoted' }>;
+  return result;
 }
 
 const payloadOf = (token: string, commandKey: string, purpose: 'launch') => {
@@ -291,7 +291,7 @@ test('stale pins, a missing default and unsupported input are refused', async ()
   ) => {
     const result = await quoteLaunch(fakeDb(over), used, ACTOR, selection);
     assert.equal(result.status, 'refused');
-    return (result as Extract<typeof result, { status: 'refused' }>).code;
+    return (result).code;
   };
   const wrongDigest = { ...pin, digest: 'f'.repeat(64) };
   assert.equal(

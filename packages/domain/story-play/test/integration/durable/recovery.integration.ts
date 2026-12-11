@@ -41,7 +41,7 @@ import {
   Worker,
 } from './setup.js';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable @typescript-eslint/no-explicit-any -- Temporal recovery harness uses untyped worker APIs */
 let env: any;
 before(async () => {
   const cli = process.env.TEMPORAL_CLI;
@@ -64,7 +64,7 @@ const hung: (() => void)[] = [];
 function die(): Promise<never> {
   dead.add(Context.current());
   return new Promise((_, reject) =>
-    hung.push(() => reject(new Error('killed'))),
+    hung.push(() => { reject(new Error('killed')); }),
   );
 }
 
@@ -171,7 +171,7 @@ async function rig(fault: Fault = {}) {
         fault.signal?.(activityType, context.cancellationSignal);
         return {
           run: {
-            namespace: ns!,
+            namespace: ns,
             workflowId: workflowExecution!.workflowId,
             runId: workflowExecution!.runId,
           },
@@ -214,7 +214,7 @@ async function rig(fault: Fault = {}) {
       kind: 'custom',
       premise: 'A bell under the tide.',
       profilePin: player.pin,
-    } as never,
+    },
   );
   assert.ok(quoted.status === 'quoted', JSON.stringify(quoted));
   const launched = await launchStory(
@@ -233,7 +233,7 @@ async function rig(fault: Fault = {}) {
 
   /** The first attempt, its money and steps, as stored. */
   const state = async () => {
-    const [row] = await h.rows<Record<string, unknown>>(
+    const [row] = await h.rows(
       `select a.status, a.held_reason as held, a.failure_code as failure,
          (o.closed_to_new_at is not null) as closed,
          (select coalesce(json_agg(u.state || ':' || coalesce(u.actual_usd::text, '-')), '[]')
@@ -280,8 +280,7 @@ async function rig(fault: Fault = {}) {
   };
 }
 
-const report = (name: string, value: unknown) =>
-  console.log(name, JSON.stringify(value), `sends=${sent.length}`);
+const report = (name: string, value: unknown) => { console.log(name, JSON.stringify(value), `sends=${sent.length}`); };
 
 test('1: Worker dies after the send, before settlement', async () => {
   const r = await rig({ custody: { storeResult: die } });
@@ -493,7 +492,7 @@ for (const how of ['cancel', 'erasure'] as const) {
       script: () =>
         new Promise<Response>((_, reject) => {
           sent.push('in-flight');
-          end = () => reject(new TypeError('aborted'));
+          end = () => { reject(new TypeError('aborted')); };
           inFlight();
         }),
     });
@@ -756,7 +755,7 @@ test('10: cancelled while the seal waits for a lock: nothing is sealed or publis
   const r = await rig({
     signal: (activity, signal) => {
       if (activity === 'seal') {
-        signal.addEventListener('abort', () => cancelled());
+        signal.addEventListener('abort', () => { cancelled(); });
       }
     },
     activities: (first) => ({
@@ -806,3 +805,5 @@ test('10: cancelled while the seal waits for a lock: nothing is sealed or publis
     assert.equal(sent.length, 1);
   });
 });
+
+/* eslint-enable @typescript-eslint/no-explicit-any -- end Temporal harness any allowance */

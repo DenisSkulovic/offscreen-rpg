@@ -85,7 +85,7 @@ function resolving(rows: readonly unknown[]): object {
     {
       get: (_target, key) =>
         key === 'then'
-          ? (resolve: (value: readonly unknown[]) => void) => resolve(rows)
+          ? (resolve: (value: readonly unknown[]) => void) => { resolve(rows); }
           : () => builder,
     },
   );

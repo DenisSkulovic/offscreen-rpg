@@ -27,6 +27,51 @@ export interface PublicationRow {
   versionId?: string | null;
 }
 
+function defaultPassageOrdinal(
+  row: PublicationRow,
+  passage: boolean,
+): number | null {
+  if (row.passageOrdinal !== undefined) {
+    return row.passageOrdinal;
+  }
+  return passage ? 1 : null;
+}
+
+function defaultDocumentId(
+  row: PublicationRow,
+  passage: boolean,
+): string | null {
+  if (row.documentId !== undefined) {
+    return row.documentId;
+  }
+  return passage ? randomUUID() : null;
+}
+
+function defaultVersionId(row: PublicationRow, passage: boolean): string | null {
+  if (row.versionId !== undefined) {
+    return row.versionId;
+  }
+  return passage ? randomUUID() : null;
+}
+
+function offeredJson(row: PublicationRow, passage: boolean): string | null {
+  if (row.offered === undefined) {
+    return passage ? JSON.stringify(['one', 'two', 'three']) : null;
+  }
+  if (row.offered === null) {
+    return null;
+  }
+  return JSON.stringify(row.offered);
+}
+
+function releaseTriple(
+  release: boolean | undefined,
+  provenance: string,
+): [string | null, string | null, string | null] {
+  const tagged = Boolean(release) || provenance === 'authored';
+  return tagged ? ['release', '1.0.0', 'f'.repeat(64)] : [null, null, null];
+}
+
 /** Inserts one `story_publication` row as given (a violation or a valid row); returns its id. */
 export async function insertPublication(
   c: Client,
@@ -50,24 +95,12 @@ export async function insertPublication(
       r.attemptId,
       r.kind,
       provenance,
-      r.passageOrdinal === undefined ? (passage ? 1 : null) : r.passageOrdinal,
+      defaultPassageOrdinal(r, passage),
       r.priorId ?? null,
-      r.documentId === undefined
-        ? passage
-          ? randomUUID()
-          : null
-        : r.documentId,
-      r.versionId === undefined ? (passage ? randomUUID() : null) : r.versionId,
-      r.offered === undefined
-        ? passage
-          ? JSON.stringify(['one', 'two', 'three'])
-          : null
-        : r.offered === null
-          ? null
-          : JSON.stringify(r.offered),
-      r.release || provenance === 'authored' ? 'release' : null,
-      r.release || provenance === 'authored' ? '1.0.0' : null,
-      r.release || provenance === 'authored' ? 'f'.repeat(64) : null,
+      defaultDocumentId(r, passage),
+      defaultVersionId(r, passage),
+      offeredJson(r, passage),
+      ...releaseTriple(r.release, provenance),
     ],
   );
   return id;

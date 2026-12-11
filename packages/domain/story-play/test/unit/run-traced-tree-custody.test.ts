@@ -20,7 +20,7 @@ const scriptDir = 'packages/domain/story-play/test/integration/durable';
 const fullId = 'a'.repeat(64);
 const scratchDirs: string[] = [];
 after(() => {
-  for (const dir of scratchDirs) rmSync(dir, { recursive: true, force: true });
+  for (const dir of scratchDirs) {rmSync(dir, { recursive: true, force: true });}
 });
 
 // Logs every call. `context inspect` answers STUB_HOST|false. `run --cidfile` writes STUB_CID (if

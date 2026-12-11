@@ -49,7 +49,7 @@ test('prepareContent prepares a delta against the captured base that decodes to 
   });
   assert.equal(p.base?.digest, digestOf(before));
   assert.equal(p.base?.delta.encoding, 'zstd-delta');
-  assert.ok(p.base!.delta.payload.length < p.byteLength);
+  assert.ok(p.base.delta.payload.length < p.byteLength);
 });
 
 test('prepareContent over the same digest as its base is a plain full frame', async () => {

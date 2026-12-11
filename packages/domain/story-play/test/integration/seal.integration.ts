@@ -241,7 +241,7 @@ test('every seal refusal rolls back atomically: the attempt stays running, nothi
   await h.mount().fs.writeFile('other.md', 'Another file.');
   await h.mount('scratch').fs.writeFile('s.md', 'private note');
   const refusals: [string, ReturnType<typeof openingProposal>, string][] = [
-    ['passage-required', initProposal() as never, 'passage-required'],
+    ['passage-required', initProposal(), 'passage-required'],
     [
       'duplicate selection',
       openingProposal(
@@ -344,9 +344,7 @@ test('a failure after the passage content is written leaves no content, receipt,
         live,
       ),
       (e) =>
-        /injected seal fault/.test(
-          String((e as { cause?: unknown }).cause ?? e),
-        ),
+        String((e as { cause?: unknown }).cause ?? e).includes('injected seal fault'),
     );
   } finally {
     await admin.query('drop trigger seal_fault on story_play_attempt');
@@ -853,7 +851,7 @@ test('retaining: a real working scratch file is snapshotted; an untouched base d
   const missing = await refusedWith(
     sealProposal(
       sealContext(h, 'initialization'),
-      initProposal({ privateRetain: ['/story/lore/b.md'] }) as never,
+      initProposal({ privateRetain: ['/story/lore/b.md'] }),
       sealInvocation().invocation,
       live,
     ),
@@ -864,7 +862,7 @@ test('retaining: a real working scratch file is snapshotted; an untouched base d
   const untouched = await refusedWith(
     sealProposal(
       sealContext(g, 'initialization'),
-      initProposal({ privateRetain: ['/story/lore/a.md'] }) as never,
+      initProposal({ privateRetain: ['/story/lore/a.md'] }),
       sealInvocation().invocation,
       live,
     ),
@@ -878,7 +876,7 @@ test('retaining: a real working scratch file is snapshotted; an untouched base d
     initProposal({
       changes: [{ path: '/story/lore/a.md' }, { path: '/story/story-edit.md' }],
       privateRetain: ['/scratch/notes/n.md', '/story/lore/a.md'],
-    }) as never,
+    }),
     probe.invocation,
     live,
   );
@@ -1322,7 +1320,7 @@ test('after COMMIT, an abort changes nothing and a lost acknowledgement is unkno
   await sealProposal(
     {
       ...ctx,
-      db: aroundSealTransaction(ctx.db, { committed: () => abort.abort() }),
+      db: aroundSealTransaction(ctx.db, { committed: () => { abort.abort(); } }),
     },
     direct(),
     applied.invocation,

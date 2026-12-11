@@ -251,7 +251,7 @@ const launchOf = async (world: World) => {
     LAUNCH,
   );
   assert.equal(result.status, 'found');
-  return (result as Extract<typeof result, { status: 'found' }>).launch;
+  return (result).launch;
 };
 
 test('without a receipt or a verifiable token the launch is unknown, unlocked', async () => {

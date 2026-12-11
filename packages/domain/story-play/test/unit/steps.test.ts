@@ -396,7 +396,7 @@ function chain(rows: unknown[]): object {
     {
       get: (_target, key) =>
         key === 'then'
-          ? (resolve: (value: unknown[]) => void) => resolve(rows)
+          ? (resolve: (value: unknown[]) => void) => { resolve(rows); }
           : () => builder,
     },
   );

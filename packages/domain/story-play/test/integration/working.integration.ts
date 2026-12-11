@@ -155,7 +155,7 @@ test('CAS race on two connections: exactly one write applies, the loser is stale
     assert.equal(fulfilled.length, 1);
     assert.equal(rejected.length, 1);
     assert.ok(
-      (rejected[0] as PromiseRejectedResult).reason instanceof StaleFileError,
+      (rejected[0]!).reason instanceof StaleFileError,
     );
   } finally {
     await holder.end();

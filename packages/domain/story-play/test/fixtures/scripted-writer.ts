@@ -15,20 +15,17 @@ import type {
   TurnPorts,
   ToolOutcome,
 } from '@offscreen/agents/turn';
-import { readDocumentAt } from '@offscreen/document-collections';
+import { readDocumentAt,
+  commitManagedEdition,
+  prepareManagedEdition } from '@offscreen/document-collections';
 import { createProfile } from '@offscreen/storyteller';
 import {
   composeWriterMission,
   type WriterAttemptIdentity,
 } from '../../src/writing/compose-mission.js';
-import type { WriterContext } from '../../src/writing/context.js';
+import type { WriterContext, AtHandEntry } from '../../src/writing/context.js';
 import type { WriterMission } from '../../src/writing/compose.js';
 import { runWriterTurn } from '../../src/writing/run.js';
-import type { AtHandEntry } from '../../src/writing/context.js';
-import {
-  commitManagedEdition,
-  prepareManagedEdition,
-} from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
 import { createFence } from '../../src/writing/attempts/fence.js';
 import { createReadFence } from '../../src/writing/attempts/read-fence.js';
@@ -65,10 +62,10 @@ const realFetch = globalThis.fetch;
 /** Any provider or network call from a step trips this guard; assert `egressCalls()` is empty in `afterEach`. */
 export function installFetchGuard(): void {
   fetchCalls = [];
-  globalThis.fetch = ((input: unknown) => {
+  globalThis.fetch = (input: unknown) => {
     fetchCalls.push(String(input));
     throw new Error(`egress attempted: ${String(input)}`);
-  }) as unknown as typeof fetch;
+  };
 }
 export function removeFetchGuard(): void {
   globalThis.fetch = realFetch;
@@ -335,7 +332,7 @@ async function readBaseByDigest(
     documentId: row.document_id,
     versionId: row.version_id,
     authorize: async () => undefined,
-  } as never);
+  });
   if ((r as { kind: string }).kind !== 'ok') {
     throw new Error(`base read: ${(r as { kind: string }).kind}`);
   }

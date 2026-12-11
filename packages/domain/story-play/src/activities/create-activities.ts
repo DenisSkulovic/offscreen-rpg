@@ -286,7 +286,7 @@ export function createActivities(
   }
 
   /** A known refusal before anything ran: the admission no longer holds. */
-  const COMPOSITION_DENIED = {
+  const compositionDenied = {
     kind: 'denied',
     code: 'composition-mismatch',
     effect: 'none',
@@ -300,7 +300,7 @@ export function createActivities(
   ): Promise<ToolActivityResult> {
     const writer = await admittedWriter(attemptId, attempt);
     if (writer === undefined) {
-      return { outcome: COMPOSITION_DENIED, observations };
+      return { outcome: compositionDenied, observations };
     }
     writer.tracker.restore(observations);
     const { outcome } = await writer.bindings.invoke(
@@ -375,7 +375,7 @@ export function createActivities(
         }
         const writer = await admittedWriter(attemptId, attempt);
         if (writer === undefined) {
-          return { kind: 'refused', code: COMPOSITION_DENIED.code };
+          return { kind: 'refused', code: compositionDenied.code };
         }
         return generateStep(
           {

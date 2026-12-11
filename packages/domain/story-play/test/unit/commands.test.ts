@@ -304,7 +304,7 @@ async function receiptOf(kind: keyof typeof COMMANDS) {
       storyId: STORY,
       tuple,
       quoteTokenDigest: terms.quoteTokenDigest,
-      consent: terms.consent as never,
+      consent: terms.consent,
     },
     texts: {},
   });

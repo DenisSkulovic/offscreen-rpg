@@ -626,7 +626,7 @@ test('a wire-unstable try satisfies the table constraints and replays', async ()
     },
   };
   const check = () =>
-    prepareStableWire(h.db, invoker as never, {} as never, step);
+    prepareStableWire(h.db, invoker, {} as never, step);
   assert.deepEqual(await check(), expected, h.errors.join());
   assert.deepEqual(await check(), expected);
   const rows = await steps(r);

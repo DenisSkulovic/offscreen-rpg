@@ -549,5 +549,5 @@ test('an 8 MiB working body is searched and ranked within the 5 s deadline', asy
     ranked.kind === 'ok' && ranked.ranked.length === 1,
     JSON.stringify(ranked).slice(0, 200),
   );
-  void addMember;
+  addMember;
 });

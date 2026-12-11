@@ -124,7 +124,7 @@ async function refusal(state: World, accountId = ACCOUNT) {
     spendingRefusal(tx, fin, { userId: ACTOR, storyId: STORY, accountId }),
   );
   assert.equal(result.status, 'committed');
-  return (result as Extract<typeof result, { status: 'committed' }>).value;
+  return (result).value;
 }
 
 test('the price digest covers every price field and nothing else', () => {
@@ -196,13 +196,13 @@ test('live routes refuse missing or invalid input token bounds', () => {
     writerAdmissionPolicy({
       ...LIVE_ROUTE,
       maxInputTokensPerStep: 0,
-    } as WriterRouteConfiguration),
+    }),
   );
   assert.throws(() =>
     writerAdmissionPolicy({
       ...LIVE_ROUTE,
       maxInputTokensPerStep: 1.5,
-    } as unknown as WriterRouteConfiguration),
+    }),
   );
   const withoutInputCeiling: Record<string, unknown> = { ...LIVE_ROUTE };
   delete withoutInputCeiling.maxInputTokensPerStep;

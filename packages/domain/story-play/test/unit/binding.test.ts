@@ -165,21 +165,19 @@ test('live final charge requires qualified supplier metadata matching the eviden
 
   // The receipt refuses to commit a final charge it does not qualify.
   assert.throws(
-    () =>
-      registerObservationOnReceipt(qualified, {
+    () => { registerObservationOnReceipt(qualified, {
         kind: 'final_charge',
         binding,
         evidence: { ...evidence, amountLexeme: '0.02' },
-      }),
+      }); },
     /must match qualified supplier receipt/,
   );
   assert.throws(
-    () =>
-      registerObservationOnReceipt(exchange(), {
+    () => { registerObservationOnReceipt(exchange(), {
         kind: 'final_charge',
         binding,
         evidence,
-      }),
+      }); },
     /requires qualified supplier metadata/,
   );
   registerObservationOnReceipt(qualified, {

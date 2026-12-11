@@ -9,20 +9,20 @@ import { ROUTE } from '../launch-admission.harness.js';
 
 // The Worker, test server and payload converter are not dependencies of this package: they
 // are loaded from the packages that own them.
-/* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable @typescript-eslint/no-explicit-any -- load worker and payload packages via createRequire */
 const fromWorkerHost = createRequire(
   join(REPO_ROOT, 'apps/worker/package.json'),
 );
 const fromPayloads = createRequire(
   join(REPO_ROOT, 'packages/foundation/temporal-payloads/package.json'),
 );
-export const { Worker } = fromWorkerHost('@temporalio/worker') as any;
+export const { Worker } = fromWorkerHost('@temporalio/worker');
 export const { createDataConverter, KeyRing } = fromWorkerHost(
   '@offscreen/temporal-payloads',
-) as any;
+);
 export const { TestWorkflowEnvironment } = fromPayloads(
   '@temporalio/testing',
-) as any;
+);
 
 // The harness's caps are below one real step quote; this route funds a whole turn.
 export const POLICY = writerAdmissionPolicy({
@@ -116,3 +116,5 @@ export function completion(
     },
   );
 }
+
+/* eslint-enable @typescript-eslint/no-explicit-any -- end createRequire cross-package imports */

@@ -100,7 +100,7 @@ export function initProposal(extra: Extra = {}): Proposal {
     privateRetain: [],
     releaseDrafts: [],
     ...extra,
-  } as unknown as Proposal;
+  };
 }
 
 /** The attempt's seal-relevant row. */

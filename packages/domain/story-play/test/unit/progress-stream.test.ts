@@ -24,8 +24,7 @@ function fakeDb(member: () => boolean): Db {
       {
         get: (_target, name) =>
           name === 'then'
-            ? (resolve: (rows: unknown[]) => void) =>
-                resolve(
+            ? (resolve: (rows: unknown[]) => void) => { resolve(
                   member()
                     ? [
                         {
@@ -36,7 +35,7 @@ function fakeDb(member: () => boolean): Db {
                         },
                       ]
                     : [],
-                )
+                ); }
             : () => builder,
       },
     );
@@ -268,7 +267,7 @@ test('a synchronous unsubscribe exception does not escape close or leak its slot
   await stream.next();
   await stream.next();
   const waiting = stream.next();
-  assert.doesNotThrow(() => stream.close());
+  assert.doesNotThrow(() => { stream.close(); });
   assert.equal(releases, 1);
   assert.equal(unsubscribed, true);
   assert.equal((await waiting).done, true);

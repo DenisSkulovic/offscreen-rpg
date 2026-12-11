@@ -50,7 +50,7 @@ const state = (over: Partial<StoryState> = {}): StoryState => ({
 
 test('the status DTO keys match the status reads', () => {
   assert.ok(launchAligned && operationAligned);
-  void [launchTyped, operationTyped];
+  [launchTyped, operationTyped];
 });
 
 test('the phase comes only from admission, attempt, publication and block', () => {
@@ -102,11 +102,13 @@ function fakeDb(world: World): Db {
     }
     switch (table) {
       case 'story_member':
-        return fields.includes('storyId')
-          ? (world.members ?? [])
-          : world.canPlay === undefined
-            ? []
-            : [{ id: id(9), canRead: true, canPlay: world.canPlay }];
+        if (fields.includes('storyId')) {
+          return world.members ?? [];
+        }
+        if (world.canPlay === undefined) {
+          return [];
+        }
+        return [{ id: id(9), canRead: true, canPlay: world.canPlay }];
       case 'story_play_command':
         return fields.includes('launchId')
           ? (world.launches ?? [])

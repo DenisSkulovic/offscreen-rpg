@@ -68,7 +68,7 @@ after(async () => {
   await admin?.end().catch(() => undefined);
   await fx?.cleanup();
 });
-beforeEach(() => installFetchGuard());
+beforeEach(() => { installFetchGuard(); });
 afterEach(() => {
   const calls = egressCalls();
   removeFetchGuard();
@@ -266,7 +266,7 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
   A.lore = lore;
   const skill = await publishSkill(
     fx.runtime,
-    memorySource({ 'pacing/SKILL.md': mdSkill('pacing') }) as never,
+    memorySource({ 'pacing/SKILL.md': mdSkill('pacing') }),
     'pacing',
   );
   assert.equal(skill.status, 'published');
@@ -310,7 +310,7 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
     skillSource: await skillSourceFor(fx.runtime, [skill.skillVersionId]),
   });
   const skillTool = mission.definition.tools.find((t) =>
-    /skill/.test(t.name),
+    t.name.includes('skill'),
   )?.name;
   assert.ok(skillTool, 'the skill tool is bound');
 
@@ -1102,8 +1102,7 @@ test('Evidence and erasure: every mutation has a revision and an effect row; era
       'select revision_seq::int as s from story_play_working_revision where working_set_id = $1 order by 1',
       [a.setId],
     );
-    revs.forEach((r, i) =>
-      assert.equal(r.s, i + 1, 'contiguous revisions survive settlement'),
+    revs.forEach((r, i) => { assert.equal(r.s, i + 1, 'contiguous revisions survive settlement'); },
     );
     assert.ok(
       (
@@ -1307,7 +1306,7 @@ test('Export safety: exports cannot reach the publication or admission bodies; n
     return (
       /story-play\/(src|dist)\/(publication|commands)\//.test(text) ||
       (!f.startsWith(own) &&
-        /@offscreen\/story-play\/publication/.test(text)) ||
+        text.includes('@offscreen/story-play/publication')) ||
       (!f.startsWith(own) &&
         !hosts.some((host) => f.startsWith(host)) &&
         /@offscreen\/story-play\/(commands|execution|activities)/.test(text))
