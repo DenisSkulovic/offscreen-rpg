@@ -34,8 +34,8 @@ function json(run, command, args) {
 }
 function host() {
   let meminfo=null, pressure=null;
-  try { meminfo=Object.fromEntries(readFileSync('/proc/meminfo','utf8').split('\n').filter(l=>/^(MemTotal|MemAvailable|SwapTotal|SwapFree):/.test(l)).map(l=>{const [k,v]=l.split(':');return [k,parseInt(v,10)*1024]})); } catch {}
-  try { pressure=Object.fromEntries(['cpu','memory','io'].map(k=>[k,readFileSync('/proc/pressure/'+k,'utf8').trim()])); } catch {}
+  try { meminfo=Object.fromEntries(readFileSync('/proc/meminfo','utf8').split('\n').filter(l=>/^(MemTotal|MemAvailable|SwapTotal|SwapFree):/.test(l)).map(l=>{const [k,v]=l.split(':');return [k,parseInt(v,10)*1024]})); } catch { void 0; }
+  try { pressure=Object.fromEntries(['cpu','memory','io'].map(k=>[k,readFileSync('/proc/pressure/'+k,'utf8').trim()])); } catch { void 0; }
   return {logicalCpu:cpus().length,totalMemory:totalmem(),freeMemory:freemem(),meminfo,pressure};
 }
 export function summarizeKubelet(summary) {

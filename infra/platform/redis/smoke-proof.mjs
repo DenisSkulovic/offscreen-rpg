@@ -633,11 +633,11 @@ async function readServerPodReady(runner, target, serverPodName) {
     return { ok: false, reason: 'server-pod-not-ready' };
   }
   const uid = body?.metadata?.uid;
-  const podIP = body?.status?.podIP;
+  const podIp = body?.status?.podIP;
   if (
     typeof uid !== 'string' ||
-    typeof podIP !== 'string' ||
-    podIP.length === 0
+    typeof podIp !== 'string' ||
+    podIp.length === 0
   ) {
     return { ok: false, reason: 'server-pod-identity' };
   }
@@ -645,11 +645,11 @@ async function readServerPodReady(runner, target, serverPodName) {
     ? body.status.containerStatuses
     : [];
   const redisContainer = containers.find((c) => c?.name === REDIS_CONTAINER);
-  const containerID = redisContainer?.containerID;
-  if (typeof containerID !== 'string' || containerID.length === 0) {
+  const containerId = redisContainer?.containerID;
+  if (typeof containerID !== 'string' || containerId.length === 0) {
     return { ok: false, reason: 'server-container-id' };
   }
-  return { ok: true, uid, podIP, containerID };
+  return { ok: true, uid, podIp, containerID };
 }
 
 /**
@@ -675,7 +675,7 @@ async function waitForEndpointRecovery(
       runner,
       target,
       server.uid,
-      server.podIP,
+      server.podIp,
     );
     if (!endpoint.ok) return { ok: false, reason: endpoint.reason };
     if (endpoint.state === 'ready') {
@@ -1324,13 +1324,13 @@ export async function runRedisSmokeProof(target, profileId, deps = {}) {
       state: 'refused',
     };
   }
-  const preContainerID = serverReady.containerID;
+  const preContainerId = serverReady.containerID;
 
   const endpointReady = await readSingletonEndpoint(
     readRun,
     target,
     serverReady.uid,
-    serverReady.podIP,
+    serverReady.podIp,
   );
   if (!endpointReady.ok || endpointReady.state !== 'ready') {
     return {

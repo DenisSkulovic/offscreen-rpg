@@ -1,8 +1,13 @@
 // W6-11 T05. A spec-owned stack with a loopback proxy in front of Redis, so Redis can be stopped and
 // started for this stack alone. One stack per PostgreSQL instance, so a second disposable instance is
 // named by E2E_FAULT_DB_ADMIN_URL. Process faults only; no production hook. NOT RUN at authorship.
-import { connect, createServer, type Server, type Socket } from 'node:net';
-import type { AddressInfo } from 'node:net';
+import {
+  connect,
+  createServer,
+  type AddressInfo,
+  type Server,
+  type Socket,
+} from 'node:net';
 import { checkPreconditions } from './preconditions';
 import { startStack, type Stack } from './stack';
 import { REPO_ROOT } from './workspace';
@@ -56,7 +61,7 @@ export async function startFaultStack(): Promise<FaultStack> {
     if (!closing) {
       return;
     }
-    const closed = new Promise<void>((done) => closing.close(() => done()));
+    const closed = new Promise<void>((done) => closing.close(() => { done(); }));
     for (const socket of sockets) {
       socket.destroy();
     }

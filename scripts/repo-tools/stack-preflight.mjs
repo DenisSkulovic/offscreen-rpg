@@ -53,8 +53,8 @@ export function verifyInfraPins(kindYamlText, libShText) {
     refusals.push({ id: 'pin-drift-lib-context', message: `lib.sh must pin ${expectContext}.` });
   }
 
-  /** @type {ReturnType<typeof parseKindTopology> | null} */
-  let observed = null;
+  /** @type {ReturnType<typeof parseKindTopology>} */
+  let observed;
   try {
     observed = parseKindTopology(kindYamlText, 'release');
   } catch (error) {

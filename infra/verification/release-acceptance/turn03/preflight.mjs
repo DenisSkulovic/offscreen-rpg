@@ -59,7 +59,7 @@ export function parseEnvFileContent(text) {
 /**
  * @param {Record<string, string>} env
  */
-export function isOAuthEnvSatisfied(env) {
+export function isOauthEnvSatisfied(env) {
   for (const key of OAUTH_KEYS) {
     const value = env[key];
     if (!value || value.length === 0) {
@@ -218,7 +218,7 @@ export async function runTurn03Preflight(options = {}) {
   const envPath = resolve(repoRoot, '.env');
   const envRaw = readEnvFile(envPath);
   const envValues = envRaw == null ? {} : parseEnvFileContent(envRaw);
-  const oauthEnvPresent = isOAuthEnvSatisfied(envValues);
+  const oauthEnvPresent = isOauthEnvSatisfied(envValues);
   if (!oauthEnvPresent) {
     missing.push('oauthEnv');
   }

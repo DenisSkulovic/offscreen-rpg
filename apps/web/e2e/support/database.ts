@@ -60,10 +60,10 @@ export async function createStackDatabase(
     'DATABASE_URL',
   ];
   const previous = names.map((name) => [name, process.env[name]] as const);
-  process.env['USAGE_TEST_DISPOSABLE'] = '1';
-  process.env['USAGE_TEST_ADMIN_URL'] = adminUrl;
-  process.env['USAGE_TEST_PG_MAJOR'] = '18';
-  delete process.env['DATABASE_URL'];
+  process.env.USAGE_TEST_DISPOSABLE = '1';
+  process.env.USAGE_TEST_ADMIN_URL = adminUrl;
+  process.env.USAGE_TEST_PG_MAJOR = '18';
+  delete process.env.DATABASE_URL;
 
   try {
     const postgres = loadFrom<{

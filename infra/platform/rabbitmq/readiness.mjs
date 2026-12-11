@@ -254,10 +254,10 @@ function readBrokerService(target, broker, run) {
  * @param {import('./inventory.mjs').RabbitmqInventoryTarget} target
  * @param {object} service
  * @param {string} readyPodUid
- * @param {string} podIP
+ * @param {string} podIp
  * @param {PlatformRun} run
  */
-function validateBrokerEndpointSlice(target, service, readyPodUid, podIP, run) {
+function validateBrokerEndpointSlice(target, service, readyPodUid, podIp, run) {
   const serviceName = service?.metadata?.name;
   const serviceUid = service?.metadata?.uid;
   const listed = kubectlGetJson(run, target, [
@@ -293,7 +293,7 @@ function validateBrokerEndpointSlice(target, service, readyPodUid, podIP, run) {
         targetRef.namespace === target.brokerNamespace &&
         targetRef.uid === readyPodUid;
       const addressMatch = Array.isArray(endpoint.addresses)
-        ? endpoint.addresses.includes(podIP)
+        ? endpoint.addresses.includes(podIp)
         : false;
       if (match && addressMatch) {
         readyMatching.push(endpoint);
@@ -464,11 +464,11 @@ function readOwnedWorkloadChain(target, broker, run) {
     return { ok: false, reason: 'wrong-image' };
   }
   const podUid = brokerPod?.metadata?.uid;
-  const podIPs = Array.isArray(brokerPod?.status?.podIPs)
+  const podIps = Array.isArray(brokerPod?.status?.podIPs)
     ? brokerPod.status.podIPs.map((entry) => entry?.ip).filter(Boolean)
     : [];
-  const podIP = podIPs[0] ?? brokerPod?.status?.podIP;
-  if (typeof podIP !== 'string' || podIP.length === 0) {
+  const podIp = podIps[0] ?? brokerPod?.status?.podIP;
+  if (typeof podIp !== 'string' || podIp.length === 0) {
     return { ok: false, reason: 'wrong-endpoint' };
   }
 
@@ -527,7 +527,7 @@ function readOwnedWorkloadChain(target, broker, run) {
     }
   }
 
-  return { ok: true, ownedSts, brokerPod, podUid, podIP, pvc };
+  return { ok: true, ownedSts, brokerPod, podUid, podIP: podIp, pvc };
 }
 
 /**

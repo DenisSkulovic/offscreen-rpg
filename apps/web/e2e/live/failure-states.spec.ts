@@ -5,7 +5,7 @@
 import { FUNDING } from '../fixtures/first-story';
 import { test } from '../fixtures/test';
 
-test.fixme(`${FUNDING} a known opening failure offers one consented retry on the same foundation`, async () => {});
-test.fixme(`${FUNDING} a duplicate retry click admits once`, async () => {});
-test.fixme(`${FUNDING} an unknown outcome is held and never offers retry`, async () => {});
-test.fixme(`${FUNDING} a held opening is reviewed, started once and survives a reload`, async () => {});
+test.fixme(`${FUNDING} a known opening failure offers one consented retry on the same foundation`, async () => { void 0; });
+test.fixme(`${FUNDING} a duplicate retry click admits once`, async () => { void 0; });
+test.fixme(`${FUNDING} an unknown outcome is held and never offers retry`, async () => { void 0; });
+test.fixme(`${FUNDING} a held opening is reviewed, started once and survives a reload`, async () => { void 0; });

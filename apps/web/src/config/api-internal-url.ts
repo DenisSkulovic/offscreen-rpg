@@ -15,7 +15,7 @@ export function resolveDevApiOrigin(value: string | undefined): string | null {
   }
   const port = Number(match[1]);
   return port >= 1024 && port <= 65535 && value === `https://127.0.0.1:${port}`
-    ? value!
+    ? value
     : null;
 }
 

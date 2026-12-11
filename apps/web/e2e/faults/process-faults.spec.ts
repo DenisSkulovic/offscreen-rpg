@@ -121,11 +121,11 @@ test.describe('on a spec-owned stack', () => {
 });
 
 // Usage-row readbacks of the cases above are not authored: a prepared launch books nothing.
-test.fixme(`${FUNDING} case 1: Worker SIGKILL during a send holds without resend; SIGTERM drains and publishes once`, async () => {});
-test.fixme(`${FUNDING} case 2: a restarted Worker resumes the open Run`, async () => {});
-test.fixme(`${FUNDING} case 3: start reconciliation admits once after the API kill`, async () => {});
-test.fixme(`${FUNDING} case 4: terminated runtime connections during publication replay to one publication`, async () => {});
-test.fixme(`${FUNDING} case 5: progress continues by polling and dispatch is unchanged`, async () => {});
-test.fixme(`${FUNDING} [BLOCKED: no erasure command reachable from the stack] case 6: story erasure during a send`, async () => {});
-test.fixme(`${FUNDING} [BLOCKED: no story membership revoke producer] case 7: revoke during a send`, async () => {});
-test.fixme(`${FUNDING} case 8: a new build takes new Runs while an attempt is held`, async () => {});
+test.fixme(`${FUNDING} case 1: Worker SIGKILL during a send holds without resend; SIGTERM drains and publishes once`, async () => { void 0; });
+test.fixme(`${FUNDING} case 2: a restarted Worker resumes the open Run`, async () => { void 0; });
+test.fixme(`${FUNDING} case 3: start reconciliation admits once after the API kill`, async () => { void 0; });
+test.fixme(`${FUNDING} case 4: terminated runtime connections during publication replay to one publication`, async () => { void 0; });
+test.fixme(`${FUNDING} case 5: progress continues by polling and dispatch is unchanged`, async () => { void 0; });
+test.fixme(`${FUNDING} [BLOCKED: no erasure command reachable from the stack] case 6: story erasure during a send`, async () => { void 0; });
+test.fixme(`${FUNDING} [BLOCKED: no story membership revoke producer] case 7: revoke during a send`, async () => { void 0; });
+test.fixme(`${FUNDING} case 8: a new build takes new Runs while an attempt is held`, async () => { void 0; });

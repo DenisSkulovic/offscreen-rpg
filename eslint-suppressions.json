@@ -55,11 +55,6 @@
       "count": 1
     }
   },
-  "apps/web/src/config/api-internal-url.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "apps/worker/src/config/env.schema.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1

@@ -95,7 +95,7 @@ function objectFromDoc(doc, release, namespace, uid) {
  * }} [options]
  */
 function buildHelmState(artifacts, options = {}) {
-  const NS = resolveNamespace(artifacts);
+  const ns = resolveNamespace(artifacts);
   const liveArtifacts = options.liveArtifacts ?? artifacts;
   const manifestArtifacts = options.collectorManifestArtifacts ?? liveArtifacts;
   /** @type {Record<string, { revision: string, status: string, chart: string, appVersion: string }[]>} */
@@ -110,7 +110,7 @@ function buildHelmState(artifacts, options = {}) {
     const listStatus = 'deployed';
     helmReleases.push({
       name: release.name,
-      namespace: NS,
+      namespace: ns,
       revision: String(revision),
       status: listStatus,
       chart: helmChartRef(release),
@@ -159,7 +159,7 @@ function documentsForLive(artifacts, liveArtifacts = artifacts) {
  * }} [options]
  */
 export function buildCompleteReleaseSnapshot(artifacts, options = {}) {
-  const NS = resolveNamespace(artifacts);
+  const ns = resolveNamespace(artifacts);
   const liveArtifacts = options.liveArtifacts ?? artifacts;
   const liveDocuments = documentsForLive(artifacts, liveArtifacts);
   /** @type {Record<string, object>} */
@@ -181,7 +181,7 @@ export function buildCompleteReleaseSnapshot(artifacts, options = {}) {
     }
     const uid = `uid-${row[3]}`;
     uids[row[3]] = uid;
-    const live = objectFromDoc(doc, row[4], NS, uid);
+    const live = objectFromDoc(doc, row[4], ns, uid);
     if (live.kind === 'Deployment' || live.kind === 'StatefulSet') {
       live.status = {
         observedGeneration: live.metadata.generation,
@@ -220,7 +220,7 @@ export function buildCompleteReleaseSnapshot(artifacts, options = {}) {
       kind: row[1],
       metadata: {
         name: row[3],
-        namespace: NS,
+        namespace: ns,
         uid,
         generation: 1,
       },
@@ -242,7 +242,7 @@ export function buildCompleteReleaseSnapshot(artifacts, options = {}) {
     kind: 'Secret',
     metadata: {
       name: GRAFANA_ADMIN_SECRET,
-      namespace: NS,
+      namespace: ns,
       uid: 'uid-grafana-admin',
     },
     type: 'Opaque',
@@ -262,7 +262,7 @@ export function buildCompleteReleaseSnapshot(artifacts, options = {}) {
       kind: 'Secret',
       metadata: {
         name: secretName,
-        namespace: NS,
+        namespace: ns,
         uid: `uid-helm-${row.name}-v${revision}`,
         labels: {
           owner: 'helm',
@@ -290,7 +290,7 @@ export function buildCompleteReleaseSnapshot(artifacts, options = {}) {
     }
 
     /** @type {object | null} */
-    let podOwner = null;
+    let podOwner;
     let podOwnerKind = 'StatefulSet';
     let podOwnerName = workloadName;
 
@@ -302,7 +302,7 @@ export function buildCompleteReleaseSnapshot(artifacts, options = {}) {
         kind: 'ReplicaSet',
         metadata: {
           name: rsName,
-          namespace: NS,
+          namespace: ns,
           uid: rsUid,
           ownerReferences: [
             {
@@ -331,7 +331,7 @@ export function buildCompleteReleaseSnapshot(artifacts, options = {}) {
       kind: 'Pod',
       metadata: {
         name: podName,
-        namespace: NS,
+        namespace: ns,
         uid: podUid,
         labels: structuredClone(
           workload.spec?.template?.metadata?.labels ?? {},
@@ -370,7 +370,7 @@ export function buildCompleteReleaseSnapshot(artifacts, options = {}) {
         spec: {
           claimRef: {
             name: claimName,
-            namespace: NS,
+            namespace: ns,
             uid: uids[claimName],
           },
         },
@@ -385,7 +385,7 @@ export function buildCompleteReleaseSnapshot(artifacts, options = {}) {
       uid: uids.namespace,
       object: {
         metadata: {
-          name: NS,
+          name: ns,
           uid: uids.namespace,
           labels: {
             [artifacts.profile.ownerLabel]: artifacts.profile.ownerValue,

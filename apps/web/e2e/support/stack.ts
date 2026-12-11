@@ -113,7 +113,7 @@ async function retried(
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     try {
-      return await step();
+      await step(); return;
     } catch (error) {
       if (Date.now() > deadline) {
         throw error;
@@ -230,7 +230,7 @@ export async function startStack(
     // Logs are kept after a failed start or a refused connection.
     if (
       started &&
-      !process.env['E2E_KEEP_LOGS'] &&
+      !process.env.E2E_KEEP_LOGS &&
       existsSync(egressLog) &&
       readFileSync(egressLog, 'utf8') === ''
     ) {

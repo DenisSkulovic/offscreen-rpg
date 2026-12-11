@@ -232,7 +232,7 @@ export async function runBoundedLoad(options) {
 
   if (multiOwner === 'NOT-RUN') {
     for (const slot of slots) {
-      // eslint-disable-next-line no-await-in-loop
+       
       await runSlot(slot);
     }
   } else {
@@ -246,7 +246,7 @@ export async function runBoundedLoad(options) {
     await Promise.all(
       [...byIdentity.values()].map(async (group) => {
         for (const slot of group) {
-          // eslint-disable-next-line no-await-in-loop
+           
           await runSlot(slot);
         }
       }),

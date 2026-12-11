@@ -488,7 +488,7 @@ export async function runObservabilityEnsure(
   }
 
   /** @type {ReturnType<typeof loadOperationalArtifactSet> | null} */
-  let artifactSet = null;
+  let artifactSet;
   /** @type {ReturnType<typeof loadArtifacts> | null} */
   let artifacts = null;
 

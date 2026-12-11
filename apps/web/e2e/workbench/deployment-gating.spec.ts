@@ -195,7 +195,7 @@ test('the release stack has no inspection routes or panels, and the story still 
     page.getByRole('group', { name: 'Developer panels' }),
   ).toHaveCount(0);
 
-  const storyId = new URL(page.url()).pathname.split('/').at(-1) as string;
+  const storyId = new URL(page.url()).pathname.split('/').at(-1)!;
   const { ownerTag } = (await (await page.request.get('/api/me')).json()) as {
     ownerTag: string;
   };
@@ -213,5 +213,5 @@ test('the release stack has no inspection routes or panels, and the story still 
 });
 
 // One stack per PostgreSQL instance: these need a second instance and a boot without the settings.
-test.fixme('[BLOCKED: second stack] /dev routes return 404 outside development-poc', async () => {});
-test.fixme('[BLOCKED: second stack] archive routes return 404 with OFFSCREEN_STORY_ARCHIVE unset', async () => {});
+test.fixme('[BLOCKED: second stack] /dev routes return 404 outside development-poc', async () => { void 0; });
+test.fixme('[BLOCKED: second stack] archive routes return 404 with OFFSCREEN_STORY_ARCHIVE unset', async () => { void 0; });

@@ -35,7 +35,7 @@ test('closing the tab mid-launch recovers from server truth', async ({
 }) => {
   await sessions.signIn(page);
   // The server receives the PUT; the page never receives the answer.
-  let committed = () => {};
+  let committed = () => { void 0; };
   const done = new Promise<void>((resolve) => (committed = resolve));
   await page.route('**/api/stories/launches/*', async (route) => {
     if (route.request().method() !== 'PUT') {

@@ -28,14 +28,14 @@ export function parseAlias(value: string | undefined): HostAlias | undefined {
       : /^([a-z0-9-]+:\d+)=(127\.0\.0\.1):(\d+)$/.exec(value);
   return match
     ? {
-        from: match[1] as string,
-        host: match[2] as string,
+        from: match[1]!,
+        host: match[2]!,
         port: Number(match[3]),
       }
     : undefined;
 }
 
-type ConnectOptions = { host?: string; port?: number | string; path?: string };
+interface ConnectOptions { host?: string; port?: number | string; path?: string }
 
 /** Mutates `net.Socket.prototype.connect`, which `net`, `tls`, `fetch`, `pg` and Redis clients all reach. */
 export function installEgressGuard(logPath: string, alias?: HostAlias): void {
@@ -48,7 +48,7 @@ export function installEgressGuard(logPath: string, alias?: HostAlias): void {
     const first = Array.isArray(args[0]) ? (args[0] as unknown[])[0] : args[0];
     let options: ConnectOptions;
     if (typeof first === 'object' && first !== null) {
-      options = first as ConnectOptions;
+      options = first;
     } else if (typeof first === 'string' && !/^\d+$/.test(first)) {
       options = { path: first };
     } else {
@@ -70,7 +70,7 @@ export function installEgressGuard(logPath: string, alias?: HostAlias): void {
     }
     return original.apply(this, args);
   }
-  net.Socket.prototype.connect = guarded as typeof net.Socket.prototype.connect;
+  net.Socket.prototype.connect = guarded;
 }
 
 const NEXT_VERSION_CHECK =
@@ -96,12 +96,12 @@ export function answerNextVersionCheck(installed: string): void {
   };
 }
 
-const log = process.env['OFFSCREEN_E2E_EGRESS_LOG'];
+const log = process.env.OFFSCREEN_E2E_EGRESS_LOG;
 if (log) {
-  installEgressGuard(log, parseAlias(process.env['OFFSCREEN_E2E_HOST_ALIAS']));
+  installEgressGuard(log, parseAlias(process.env.OFFSCREEN_E2E_HOST_ALIAS));
 }
 // Set only for the `next dev` Web process of the workbench profile.
-if (process.env['OFFSCREEN_E2E_ANSWER_NEXT_VERSION_CHECK'] === '1') {
+if (process.env.OFFSCREEN_E2E_ANSWER_NEXT_VERSION_CHECK === '1') {
   const next = createRequire(import.meta.url)('next/package.json') as {
     version: string;
   };

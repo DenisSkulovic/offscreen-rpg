@@ -3,8 +3,8 @@
 import { randomUUID } from 'node:crypto';
 import { loadFrom } from '../support/workspace';
 
-type Result = { readonly kind: string };
-type Actor = { readonly userId: string };
+interface Result { readonly kind: string }
+interface Actor { readonly userId: string }
 
 interface Collections {
   createCollection(
@@ -52,7 +52,7 @@ export async function seedCollection(
     }),
     'created',
   );
-  const collectionId = created.collectionId as string;
+  const collectionId = created.collectionId!;
   let edition = 0;
   for (let index = 1; index <= (options.editions ?? 1); index += 1) {
     const committed = expectKind(
@@ -72,7 +72,7 @@ export async function seedCollection(
       }),
       'committed',
     );
-    edition = committed.edition as number;
+    edition = committed.edition!;
   }
   return { collectionId, edition };
 }

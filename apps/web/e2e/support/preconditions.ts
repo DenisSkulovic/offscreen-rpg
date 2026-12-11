@@ -72,7 +72,7 @@ export function checkPreconditions(
   }
 
   const [adminUrl, redisUrl, temporalCli, endpoint, bucket, id, secret] =
-    REQUIRED_ENV.map((name) => env[name] as string) as [
+    REQUIRED_ENV.map((name) => env[name]!) as [
       string,
       string,
       string,

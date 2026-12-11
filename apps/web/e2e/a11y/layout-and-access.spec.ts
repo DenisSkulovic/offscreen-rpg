@@ -39,7 +39,7 @@ async function expectNoSidewaysScroll(page: Page, state: string) {
 
 /** Every enabled control is reached by Tab exactly once; a radio group is one stop. */
 async function expectKeyboardOnce(page: Page, state: string) {
-  await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+  await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); });
   const expected = await page.evaluate(() => {
     const groups = new Set<string>();
     const controls = [
@@ -65,7 +65,7 @@ async function expectKeyboardOnce(page: Page, state: string) {
       return true;
     });
     controls.forEach((element, index) => {
-      element.dataset['e2eTab'] = String(index);
+      element.dataset.e2eTab = String(index);
     });
     return controls.map((_, index) => String(index));
   });
@@ -80,7 +80,7 @@ async function expectKeyboardOnce(page: Page, state: string) {
     await page.keyboard.press('Tab');
     const stop = await page.evaluate(
       () =>
-        (document.activeElement as HTMLElement | null)?.dataset['e2eTab'] ??
+        (document.activeElement as HTMLElement | null)?.dataset.e2eTab ??
         'none',
     );
     if (stop !== 'none') {
@@ -165,7 +165,7 @@ test('loading and error are distinct from empty', async ({
   const journal = page.url();
 
   // The journal reads from the browser, so its states can be held and faulted.
-  let release = () => {};
+  let release = () => { void 0; };
   const held = new Promise<void>((resolve) => (release = resolve));
   let fail = false;
   await page.route('**/api/stories/*/publications*', async (route) => {
@@ -193,5 +193,5 @@ test('loading and error are distinct from empty', async ({
   await expectAccessible(page, info, 'journal-error');
 });
 
-test.fixme(`${FUNDING} held and failed states are distinct and accessible`, async () => {});
-test.fixme(`${FUNDING} a new passage does not scroll the page and focus moves only on "Read new passage"`, async () => {});
+test.fixme(`${FUNDING} held and failed states are distinct and accessible`, async () => { void 0; });
+test.fixme(`${FUNDING} a new passage does not scroll the page and focus moves only on "Read new passage"`, async () => { void 0; });

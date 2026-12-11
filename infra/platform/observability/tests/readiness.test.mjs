@@ -403,14 +403,14 @@ test('status.image cannot substitute for a missing or mismatched imageID', () =>
     state: { running: {} },
     image: expectedImage.canonicalReference,
   };
-  for (const imageID of [
+  for (const imageId of [
     undefined,
     'sha256:' + 'a'.repeat(64),
     'ghcr.io/wrong@sha256:' + LOCK_COLLECTOR.split('@sha256:')[1],
   ]) {
     assert.equal(
       verifyContainerRuntimeIdentity(
-        { containerStatuses: [{ ...entry, imageID }] },
+        { containerStatuses: [{ ...entry, imageID: imageId }] },
         expectedImage.containerName,
         expectedImage.canonicalReference,
       ).ok,

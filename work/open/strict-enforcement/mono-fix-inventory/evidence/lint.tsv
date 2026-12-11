@@ -26,143 +26,112 @@ apps/api	apps/api/test/dev-stories.test.mjs	378	9	unknown	other	error	Unused esl
 apps/api	apps/api/test/http-contract.test.mjs	156	9	@typescript-eslint/no-extraneous-class	typescript	error	Unexpected empty class.
 apps/api	apps/api/test/integration/first-story-http.test.mjs	288	52	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 apps/api	apps/api/test/owner-tag.test.mjs	37	9	@typescript-eslint/no-extraneous-class	typescript	error	Unexpected empty class.
-apps/web	apps/web/e2e/a11y/layout-and-access.spec.ts	42	29	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-apps/web	apps/web/e2e/a11y/layout-and-access.spec.ts	42	68	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary optional chain on a non-nullish value.
-apps/web	apps/web/e2e/a11y/layout-and-access.spec.ts	68	23	@typescript-eslint/dot-notation	typescript	error	["e2eTab"] is better written in dot notation.
-apps/web	apps/web/e2e/a11y/layout-and-access.spec.ts	83	65	@typescript-eslint/dot-notation	typescript	error	["e2eTab"] is better written in dot notation.
-apps/web	apps/web/e2e/a11y/layout-and-access.spec.ts	168	23	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/web	apps/web/e2e/a11y/layout-and-access.spec.ts	196	89	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/a11y/layout-and-access.spec.ts	197	120	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
+apps/web	apps/web/e2e/a11y/layout-and-access.spec.ts	42	70	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary optional chain on a non-nullish value.
+apps/web	apps/web/e2e/a11y/layout-and-access.spec.ts	196	86	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/a11y/layout-and-access.spec.ts	197	117	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
 apps/web	apps/web/e2e/faults/process-faults.spec.ts	51	16	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary optional chain on a non-nullish value.
-apps/web	apps/web/e2e/faults/process-faults.spec.ts	58	19	@typescript-eslint/unbound-method	typescript	error	A method that is not declared with `this: void` may cause unintentional scoping of `this` when separated from its object. Consider using an arrow function or explicitly `.bind()`ing the method to avoid calling the method with an unintended `this` value.  If a function does not access `this`, it can be annotated with `this: void`.
-apps/web	apps/web/e2e/faults/process-faults.spec.ts	100	19	@typescript-eslint/unbound-method	typescript	error	A method that is not declared with `this: void` may cause unintentional scoping of `this` when separated from its object. Consider using an arrow function or explicitly `.bind()`ing the method to avoid calling the method with an unintended `this` value.  If a function does not access `this`, it can be annotated with `this: void`.
-apps/web	apps/web/e2e/faults/process-faults.spec.ts	124	131	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/faults/process-faults.spec.ts	125	86	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/faults/process-faults.spec.ts	126	98	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/faults/process-faults.spec.ts	127	122	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/faults/process-faults.spec.ts	128	102	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/faults/process-faults.spec.ts	129	129	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/faults/process-faults.spec.ts	130	114	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/faults/process-faults.spec.ts	131	98	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/first-story/boundaries-and-quotes.spec.ts	66	108	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/first-story/launch-recovery.spec.ts	38	25	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/web	apps/web/e2e/first-story/session-incarnation.spec.ts	92	112	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/fixtures/auth.ts	35	11	@typescript-eslint/unbound-method	typescript	error	A method that is not declared with `this: void` may cause unintentional scoping of `this` when separated from its object. Consider using an arrow function or explicitly `.bind()`ing the method to avoid calling the method with an unintended `this` value.  If a function does not access `this`, it can be annotated with `this: void`.
-apps/web	apps/web/e2e/fixtures/auth.ts	41	11	@typescript-eslint/unbound-method	typescript	error	A method that is not declared with `this: void` may cause unintentional scoping of `this` when separated from its object. Consider using an arrow function or explicitly `.bind()`ing the method to avoid calling the method with an unintended `this` value.  If a function does not access `this`, it can be annotated with `this: void`.
-apps/web	apps/web/e2e/fixtures/auth.ts	46	11	@typescript-eslint/unbound-method	typescript	error	A method that is not declared with `this: void` may cause unintentional scoping of `this` when separated from its object. Consider using an arrow function or explicitly `.bind()`ing the method to avoid calling the method with an unintended `this` value.  If a function does not access `this`, it can be annotated with `this: void`.
-apps/web	apps/web/e2e/fixtures/seed.ts	6	6	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-apps/web	apps/web/e2e/fixtures/seed.ts	7	6	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-apps/web	apps/web/e2e/fixtures/seed.ts	55	24	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
+apps/web	apps/web/e2e/faults/process-faults.spec.ts	58	19	@typescript-eslint/unbound-method	typescript	error	A method that is not declared with `this: void` may cause unintentional scoping of `this` when separated from its object. Consider using an arrow function or explicitly `.bind()`ing the method to avoid calling the method with an unintended `this` value. If a function does not access `this`, it can be annotated with `this: void`.
+apps/web	apps/web/e2e/faults/process-faults.spec.ts	100	19	@typescript-eslint/unbound-method	typescript	error	A method that is not declared with `this: void` may cause unintentional scoping of `this` when separated from its object. Consider using an arrow function or explicitly `.bind()`ing the method to avoid calling the method with an unintended `this` value. If a function does not access `this`, it can be annotated with `this: void`.
+apps/web	apps/web/e2e/faults/process-faults.spec.ts	124	128	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/faults/process-faults.spec.ts	125	83	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/faults/process-faults.spec.ts	126	95	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/faults/process-faults.spec.ts	127	119	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/faults/process-faults.spec.ts	128	99	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/faults/process-faults.spec.ts	129	126	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/faults/process-faults.spec.ts	130	111	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/faults/process-faults.spec.ts	131	95	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/first-story/boundaries-and-quotes.spec.ts	65	105	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/first-story/session-incarnation.spec.ts	91	109	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/fixtures/auth.ts	35	11	@typescript-eslint/unbound-method	typescript	error	A method that is not declared with `this: void` may cause unintentional scoping of `this` when separated from its object. Consider using an arrow function or explicitly `.bind()`ing the method to avoid calling the method with an unintended `this` value. If a function does not access `this`, it can be annotated with `this: void`.
+apps/web	apps/web/e2e/fixtures/auth.ts	41	11	@typescript-eslint/unbound-method	typescript	error	A method that is not declared with `this: void` may cause unintentional scoping of `this` when separated from its object. Consider using an arrow function or explicitly `.bind()`ing the method to avoid calling the method with an unintended `this` value. If a function does not access `this`, it can be annotated with `this: void`.
+apps/web	apps/web/e2e/fixtures/auth.ts	46	11	@typescript-eslint/unbound-method	typescript	error	A method that is not declared with `this: void` may cause unintentional scoping of `this` when separated from its object. Consider using an arrow function or explicitly `.bind()`ing the method to avoid calling the method with an unintended `this` value. If a function does not access `this`, it can be annotated with `this: void`.
+apps/web	apps/web/e2e/fixtures/seed.ts	55	24	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 apps/web	apps/web/e2e/fixtures/seed.ts	66	28	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 apps/web	apps/web/e2e/fixtures/seed.ts	67	29	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 apps/web	apps/web/e2e/fixtures/seed.ts	69	30	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-apps/web	apps/web/e2e/fixtures/seed.ts	75	15	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
+apps/web	apps/web/e2e/fixtures/seed.ts	75	15	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 apps/web	apps/web/e2e/fixtures/test.ts	26	7	@typescript-eslint/no-floating-promises	typescript	error	Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.
-apps/web	apps/web/e2e/fixtures/test.ts	36	0	@eslint-community/eslint-comments/require-description	local-style	error	Unexpected undescribed directive comment. Include descriptions to explain why the comment is necessary.
-apps/web	apps/web/e2e/global-setup.ts	8	48	@typescript-eslint/dot-notation	typescript	error	["OFFSCREEN_E2E_PROFILE"] is better written in dot notation.
-apps/web	apps/web/e2e/library/archive.spec.ts	29	23	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/web	apps/web/e2e/library/archive.spec.ts	143	104	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/library/archive.spec.ts	144	145	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/library/archive.spec.ts	146	133	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/live/failure-states.spec.ts	8	112	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/live/failure-states.spec.ts	9	74	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/live/failure-states.spec.ts	10	88	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/live/failure-states.spec.ts	11	101	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/live/stream.spec.ts	20	10	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
-apps/web	apps/web/e2e/live/stream.spec.ts	93	128	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/live/stream.spec.ts	94	86	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/live/stream.spec.ts	96	113	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/live/stream.spec.ts	97	100	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/measure/gates.measure.ts	18	11	@typescript-eslint/unbound-method	typescript	error	A method that is not declared with `this: void` may cause unintentional scoping of `this` when separated from its object. Consider using an arrow function or explicitly `.bind()`ing the method to avoid calling the method with an unintended `this` value.  If a function does not access `this`, it can be annotated with `this: void`.
-apps/web	apps/web/e2e/measure/gates.measure.ts	21	33	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
-apps/web	apps/web/e2e/measure/gates.measure.ts	21	45	@typescript-eslint/dot-notation	typescript	error	["DB_TEST_ADMIN_URL"] is better written in dot notation.
+apps/web	apps/web/e2e/fixtures/test.ts	36	0	@eslint-community/eslint-comments/require-description	other	error	Unexpected undescribed directive comment. Include descriptions to explain why the comment is necessary.
+apps/web	apps/web/e2e/library/archive.spec.ts	143	101	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/library/archive.spec.ts	144	142	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/library/archive.spec.ts	146	130	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/live/failure-states.spec.ts	8	109	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/live/failure-states.spec.ts	9	71	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/live/failure-states.spec.ts	10	85	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/live/failure-states.spec.ts	11	98	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/live/stream.spec.ts	20	10	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+apps/web	apps/web/e2e/live/stream.spec.ts	93	125	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/live/stream.spec.ts	94	83	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/live/stream.spec.ts	96	110	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/live/stream.spec.ts	97	97	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/measure/gates.measure.ts	18	11	@typescript-eslint/unbound-method	typescript	error	A method that is not declared with `this: void` may cause unintentional scoping of `this` when separated from its object. Consider using an arrow function or explicitly `.bind()`ing the method to avoid calling the method with an unintended `this` value. If a function does not access `this`, it can be annotated with `this: void`.
+apps/web	apps/web/e2e/measure/gates.measure.ts	21	33	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 apps/web	apps/web/e2e/measure/gates.measure.ts	105	48	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 apps/web	apps/web/e2e/measure/gates.measure.ts	137	24	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "5" of template literal expression.
 apps/web	apps/web/e2e/measure/gates.measure.ts	141	28	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 apps/web	apps/web/e2e/measure/gates.measure.ts	141	50	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number | null" of template literal expression.
 apps/web	apps/web/e2e/measure/gates.measure.ts	141	70	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 apps/web	apps/web/e2e/measure/gates.measure.ts	141	98	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-apps/web	apps/web/e2e/measure/gates.measure.ts	148	80	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/measure/gates.measure.ts	149	103	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/measure/gates.measure.ts	151	112	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/support/database.ts	63	15	@typescript-eslint/dot-notation	typescript	error	["USAGE_TEST_DISPOSABLE"] is better written in dot notation.
-apps/web	apps/web/e2e/support/database.ts	64	15	@typescript-eslint/dot-notation	typescript	error	["USAGE_TEST_ADMIN_URL"] is better written in dot notation.
-apps/web	apps/web/e2e/support/database.ts	65	15	@typescript-eslint/dot-notation	typescript	error	["USAGE_TEST_PG_MAJOR"] is better written in dot notation.
-apps/web	apps/web/e2e/support/database.ts	66	22	@typescript-eslint/dot-notation	typescript	error	["DATABASE_URL"] is better written in dot notation.
+apps/web	apps/web/e2e/measure/gates.measure.ts	148	77	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/measure/gates.measure.ts	149	100	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/measure/gates.measure.ts	151	109	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
 apps/web	apps/web/e2e/support/database.ts	113	28	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
-apps/web	apps/web/e2e/support/egress-guard.ts	31	15	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
-apps/web	apps/web/e2e/support/egress-guard.ts	32	15	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
-apps/web	apps/web/e2e/support/egress-guard.ts	38	6	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-apps/web	apps/web/e2e/support/egress-guard.ts	42	20	@typescript-eslint/unbound-method	typescript	error	A method that is not declared with `this: void` may cause unintentional scoping of `this` when separated from its object. Consider using an arrow function or explicitly `.bind()`ing the method to avoid calling the method with an unintended `this` value.  If a function does not access `this`, it can be annotated with `this: void`.
-apps/web	apps/web/e2e/support/egress-guard.ts	51	17	@typescript-eslint/no-unnecessary-type-assertion	typescript	error	This assertion is unnecessary since the receiver accepts the original type of the expression.
+apps/web	apps/web/e2e/support/egress-guard.ts	31	15	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+apps/web	apps/web/e2e/support/egress-guard.ts	32	15	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+apps/web	apps/web/e2e/support/egress-guard.ts	42	20	@typescript-eslint/unbound-method	typescript	error	A method that is not declared with `this: void` may cause unintentional scoping of `this` when separated from its object. Consider using an arrow function or explicitly `.bind()`ing the method to avoid calling the method with an unintended `this` value. If a function does not access `this`, it can be annotated with `this: void`.
 apps/web	apps/web/e2e/support/egress-guard.ts	63	11	@typescript-eslint/prefer-optional-chain	typescript	error	Prefer using an optional chain expression instead, as it's more concise and easier to read.
 apps/web	apps/web/e2e/support/egress-guard.ts	63	31	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "string | number | undefined" of template literal expression.
 apps/web	apps/web/e2e/support/egress-guard.ts	67	36	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 apps/web	apps/web/e2e/support/egress-guard.ts	67	59	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "string | number | undefined" of template literal expression.
 apps/web	apps/web/e2e/support/egress-guard.ts	68	56	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "string | number | undefined" of template literal expression.
-apps/web	apps/web/e2e/support/egress-guard.ts	73	34	@typescript-eslint/no-unnecessary-type-assertion	typescript	error	This assertion is unnecessary since the receiver accepts the original type of the expression.
 apps/web	apps/web/e2e/support/egress-guard.ts	88	48	@typescript-eslint/no-base-to-string	typescript	error	'input' may use Object's default stringification format ('[object Object]') when stringified.
-apps/web	apps/web/e2e/support/egress-guard.ts	99	25	@typescript-eslint/dot-notation	typescript	error	["OFFSCREEN_E2E_EGRESS_LOG"] is better written in dot notation.
-apps/web	apps/web/e2e/support/egress-guard.ts	101	50	@typescript-eslint/dot-notation	typescript	error	["OFFSCREEN_E2E_HOST_ALIAS"] is better written in dot notation.
-apps/web	apps/web/e2e/support/egress-guard.ts	104	17	@typescript-eslint/dot-notation	typescript	error	["OFFSCREEN_E2E_ANSWER_NEXT_VERSION_CHECK"] is better written in dot notation.
-apps/web	apps/web/e2e/support/faults.ts	4	65	import-x/no-duplicates	imports	error	'node:net' imported multiple times.
-apps/web	apps/web/e2e/support/faults.ts	5	34	import-x/no-duplicates	imports	error	'node:net' imported multiple times.
-apps/web	apps/web/e2e/support/faults.ts	59	68	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-apps/web	apps/web/e2e/support/preconditions.ts	75	32	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
-apps/web	apps/web/e2e/support/processes.ts	28	26	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-apps/web	apps/web/e2e/support/processes.ts	54	11	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-apps/web	apps/web/e2e/support/processes.ts	55	11	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-apps/web	apps/web/e2e/support/processes.ts	56	72	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number | null" of template literal expression.
-apps/web	apps/web/e2e/support/processes.ts	72	7	@typescript-eslint/prefer-optional-chain	typescript	error	Prefer using an optional chain expression instead, as it's more concise and easier to read.
-apps/web	apps/web/e2e/support/processes.ts	112	32	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
+apps/web	apps/web/e2e/support/preconditions.ts	75	32	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+apps/web	apps/web/e2e/support/processes.ts	52	35	@typescript-eslint/no-unused-expressions	typescript	error	Expected an assignment or function call and instead saw an expression.
+apps/web	apps/web/e2e/support/processes.ts	55	72	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number | null" of template literal expression.
+apps/web	apps/web/e2e/support/processes.ts	71	7	@typescript-eslint/prefer-optional-chain	typescript	error	Prefer using an optional chain expression instead, as it's more concise and easier to read.
 apps/web	apps/web/e2e/support/producer-env.ts	118	23	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 apps/web	apps/web/e2e/support/producer-env.ts	165	58	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-apps/web	apps/web/e2e/support/stack.ts	116	14	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from a function is forbidden. Please move it before the `return` statement.
 apps/web	apps/web/e2e/support/stack.ts	212	38	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 apps/web	apps/web/e2e/support/stack.ts	213	68	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 apps/web	apps/web/e2e/support/stack.ts	214	40	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-apps/web	apps/web/e2e/support/stack.ts	233	20	@typescript-eslint/dot-notation	typescript	error	["E2E_KEEP_LOGS"] is better written in dot notation.
 apps/web	apps/web/e2e/support/stack.ts	339	47	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 apps/web	apps/web/e2e/support/stack.ts	376	47	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 apps/web	apps/web/e2e/support/workbench-profile.ts	68	22	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "string | undefined" of template literal expression.
-apps/web	apps/web/e2e/support/workbench-profile.ts	68	37	@typescript-eslint/dot-notation	typescript	error	["NODE_OPTIONS"] is better written in dot notation.
-apps/web	apps/web/e2e/support/workbench-profile.ts	68	56	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "string | undefined" of template literal expression.
-apps/web	apps/web/e2e/support/workbench-profile.ts	68	65	@typescript-eslint/dot-notation	typescript	error	["NODE_OPTIONS"] is better written in dot notation.
-apps/web	apps/web/e2e/support/workbench-profile.ts	74	14	@typescript-eslint/dot-notation	typescript	error	["OFFSCREEN_E2E_HOST_ALIAS"] is better written in dot notation.
+apps/web	apps/web/e2e/support/workbench-profile.ts	68	53	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "string | undefined" of template literal expression.
 apps/web	apps/web/e2e/support/workspace.ts	10	26	@typescript-eslint/no-unnecessary-type-parameters	typescript	error	Type parameter T is used only once in the function signature.
-apps/web	apps/web/e2e/workbench/access.spec.ts	93	16	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
-apps/web	apps/web/e2e/workbench/access.spec.ts	116	20	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
+apps/web	apps/web/e2e/workbench/access.spec.ts	93	16	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+apps/web	apps/web/e2e/workbench/access.spec.ts	116	20	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 apps/web	apps/web/e2e/workbench/access.spec.ts	142	48	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "string | undefined" of template literal expression.
 apps/web	apps/web/e2e/workbench/access.spec.ts	216	28	n/no-unsupported-features/node-builtins	node	error	The 'EventSource' is still an experimental feature The configured version range is '>=24.19.0 <25'.
 apps/web	apps/web/e2e/workbench/access.spec.ts	220	29	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-apps/web	apps/web/e2e/workbench/access.spec.ts	277	29	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
-apps/web	apps/web/e2e/workbench/access.spec.ts	284	64	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
-apps/web	apps/web/e2e/workbench/access.spec.ts	299	36	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
+apps/web	apps/web/e2e/workbench/access.spec.ts	277	29	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+apps/web	apps/web/e2e/workbench/access.spec.ts	277	29	@typescript-eslint/no-non-null-asserted-optional-chain	typescript	error	Optional chain expressions can return undefined by design - using a non-null assertion is unsafe and wrong.
+apps/web	apps/web/e2e/workbench/access.spec.ts	284	64	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+apps/web	apps/web/e2e/workbench/access.spec.ts	299	36	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+apps/web	apps/web/e2e/workbench/access.spec.ts	299	36	@typescript-eslint/no-non-null-asserted-optional-chain	typescript	error	Optional chain expressions can return undefined by design - using a non-null assertion is unsafe and wrong.
 apps/web	apps/web/e2e/workbench/access.spec.ts	301	23	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary optional chain on a non-nullish value.
-apps/web	apps/web/e2e/workbench/access.spec.ts	308	36	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
-apps/web	apps/web/e2e/workbench/access.spec.ts	310	40	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
-apps/web	apps/web/e2e/workbench/access.spec.ts	368	31	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-apps/web	apps/web/e2e/workbench/access.spec.ts	403	19	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
-apps/web	apps/web/e2e/workbench/access.spec.ts	430	19	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
+apps/web	apps/web/e2e/workbench/access.spec.ts	308	36	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+apps/web	apps/web/e2e/workbench/access.spec.ts	308	36	@typescript-eslint/no-non-null-asserted-optional-chain	typescript	error	Optional chain expressions can return undefined by design - using a non-null assertion is unsafe and wrong.
+apps/web	apps/web/e2e/workbench/access.spec.ts	310	40	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+apps/web	apps/web/e2e/workbench/access.spec.ts	310	40	@typescript-eslint/no-non-null-asserted-optional-chain	typescript	error	Optional chain expressions can return undefined by design - using a non-null assertion is unsafe and wrong.
+apps/web	apps/web/e2e/workbench/access.spec.ts	403	19	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+apps/web	apps/web/e2e/workbench/access.spec.ts	430	19	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 apps/web	apps/web/e2e/workbench/access.spec.ts	456	45	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "string | undefined" of template literal expression.
 apps/web	apps/web/e2e/workbench/access.spec.ts	457	36	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "string | undefined" of template literal expression.
-apps/web	apps/web/e2e/workbench/access.spec.ts	546	78	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/workbench/access.spec.ts	547	103	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/workbench/access.spec.ts	548	121	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
+apps/web	apps/web/e2e/workbench/access.spec.ts	545	75	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/workbench/access.spec.ts	546	100	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/workbench/access.spec.ts	547	118	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
 apps/web	apps/web/e2e/workbench/deployment-gating.spec.ts	114	47	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-apps/web	apps/web/e2e/workbench/deployment-gating.spec.ts	198	19	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
-apps/web	apps/web/e2e/workbench/deployment-gating.spec.ts	216	98	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/web	apps/web/e2e/workbench/deployment-gating.spec.ts	217	112	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
+apps/web	apps/web/e2e/workbench/deployment-gating.spec.ts	198	19	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+apps/web	apps/web/e2e/workbench/deployment-gating.spec.ts	216	95	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
+apps/web	apps/web/e2e/workbench/deployment-gating.spec.ts	217	109	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
 apps/web	apps/web/next.config.ts	49	5	@typescript-eslint/require-await	typescript	error	Async method 'headers' has no 'await' expression.
 apps/web	apps/web/next.config.ts	61	32	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
-apps/web	apps/web/playwright.config.ts	5	31	@typescript-eslint/dot-notation	typescript	error	["OFFSCREEN_E2E_PROFILE"] is better written in dot notation.
 apps/web	apps/web/src/app/control-pages.test.tsx	7	3	@typescript-eslint/require-await	typescript	error	Async method 'headers' has no 'await' expression.
 apps/web	apps/web/src/app/control-pages.test.tsx	27	31	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
 apps/web	apps/web/src/app/host-surface.test.ts	72	23	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .lang on an `any` value.
 apps/web	apps/web/src/app/instrumentation.test.ts	14	41	@typescript-eslint/no-unsafe-return	typescript	error	Unsafe return of a value of type `any`.
 apps/web	apps/web/src/config/api-internal-url.ts	17	74	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-apps/web	apps/web/src/config/api-internal-url.ts	18	7	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-apps/web	apps/web/src/config/api-internal-url.ts	18	7	@typescript-eslint/no-unnecessary-type-assertion	typescript	error	This assertion is unnecessary since it does not change the type of the expression.
 apps/web	apps/web/src/server/host-headers.test.ts	28	28	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 apps/web	apps/web/src/server/host-headers.test.ts	35	36	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 apps/web	apps/web/src/server/host-headers.test.ts	50	20	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
@@ -173,7 +142,6 @@ apps/web	apps/web/src/server/session.test.ts	65	24	@typescript-eslint/require-aw
 apps/web	apps/web/src/server/session.test.ts	86	38	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
 apps/web	apps/web/src/server/session.test.ts	133	53	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
 apps/web	apps/web/src/server/session.test.ts	149	22	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
-apps/web	apps/web/src/story-host/ordinary.tsx	9	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
 apps/web	apps/web/test/server/host.spec.ts	22	36	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 apps/web	apps/web/test/server/host.spec.ts	73	22	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 apps/web	apps/web/test/server/host.spec.ts	73	22	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
@@ -3382,20 +3350,20 @@ root	infra/development/compose.test.mjs	34	18	@typescript-eslint/no-dynamic-dele
 root	infra/development/host-identity.mjs	122	7	preserve-caught-error	other	error	There is no `cause` attached to the symptom error being thrown.
 root	infra/development/host-identity.mjs	125	5	preserve-caught-error	other	error	There is no `cause` attached to the symptom error being thrown.
 root	infra/development/host-identity.mjs	328	12	preserve-caught-error	other	error	There is no `cause` attached to the symptom error being thrown.
+root	infra/environments/infra-cli.mjs	369	10	@typescript-eslint/no-unused-vars	typescript	error	'deploymentIsReady' is defined but never used. Allowed unused vars must match /^_/u.
+root	infra/environments/infra-presentation.mjs	55	10	@typescript-eslint/no-unused-vars	typescript	error	'allowlistedPhase' is defined but never used. Allowed unused vars must match /^_/u.
 root	infra/environments/infra-presentation.test.mjs	11	16	no-control-regex	other	error	Unexpected control character(s) in regular expression: \x1b.
 root	infra/environments/release/web-e1-artifact-qualification.test.mjs	229	38	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/images/release/release-process-env-shim.mjs	50	24	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
-root	infra/platform/object-storage/providers/seaweedfs/mutation-guard.mjs	603	7	preserve-caught-error	other	error	There is no `cause` attached to the symptom error being thrown.
-root	infra/platform/object-storage/providers/seaweedfs/mutation-guard.mjs	612	7	no-useless-assignment	other	error	The value assigned to 'operationOk' is not used in subsequent statements.
+root	infra/platform/object-storage/providers/seaweedfs/mutation-guard.mjs	602	7	preserve-caught-error	other	error	There is no `cause` attached to the symptom error being thrown.
 root	infra/platform/object-storage/providers/seaweedfs/observe.mjs	119	28	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/object-storage/providers/seaweedfs/observe.mjs	221	28	@typescript-eslint/no-unused-vars	typescript	error	'profileId' is defined but never used. Allowed unused args must match /^_/u.
 root	infra/platform/object-storage/providers/seaweedfs/observe.mjs	1620	37	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/object-storage/providers/seaweedfs/provision.mjs	66	38	@typescript-eslint/no-unused-vars	typescript	error	'fieldName' is defined but never used. Allowed unused args must match /^_/u.
 root	infra/platform/object-storage/providers/seaweedfs/provision.mjs	452	12	@typescript-eslint/no-unused-vars	typescript	error	'error' is defined but never used. Allowed unused caught errors must match /^_/u.
 root	infra/platform/object-storage/tests/object-storage-install.test.mjs	375	5	@typescript-eslint/no-unused-vars	typescript	error	'nativeCompatible' is assigned a value but never used. Allowed unused vars must match /^_/u.
-root	infra/platform/observability/forward.mjs	43	16	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
-root	infra/platform/observability/forward.mjs	47	18	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
-root	infra/platform/observability/install.mjs	491	7	no-useless-assignment	other	error	The value assigned to 'artifactSet' is not used in subsequent statements.
+root	infra/platform/observability/forward.mjs	42	16	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
+root	infra/platform/observability/forward.mjs	46	18	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/observability/readiness.mjs	171	10	@typescript-eslint/no-unused-vars	typescript	error	'inventoryRowKey' is defined but never used. Allowed unused vars must match /^_/u.
 root	infra/platform/observability/readiness.mjs	754	10	@typescript-eslint/no-unused-vars	typescript	error	'verifyHelmRevisions' is defined but never used. Allowed unused vars must match /^_/u.
 root	infra/platform/observability/tests/dev-group-producer.mjs	26	13	import-x/no-extraneous-dependencies	imports	error	'@opentelemetry/api' should be listed in the project's dependencies. Run 'pnpm add @opentelemetry/api' to add it
@@ -3405,40 +3373,22 @@ root	infra/platform/observability/tests/e2-history.test.mjs	351	47	@typescript-e
 root	infra/platform/observability/tests/e2-history.test.mjs	366	47	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/observability/tests/e2-history.test.mjs	367	47	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/observability/tests/e2-history.test.mjs	405	47	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
-root	infra/platform/observability/tests/readiness.test.mjs	406	14	@typescript-eslint/naming-convention	naming-wire-caps	error	Variable name `imageID` must match one of the following formats: strictCamelCase
-root	infra/platform/observability/tests/snapshot-fixtures.mjs	96	9	@typescript-eslint/naming-convention	naming-other	error	Variable name `NS` must match one of the following formats: strictCamelCase
-root	infra/platform/observability/tests/snapshot-fixtures.mjs	160	9	@typescript-eslint/naming-convention	naming-other	error	Variable name `NS` must match one of the following formats: strictCamelCase
-root	infra/platform/observability/tests/snapshot-fixtures.mjs	291	9	no-useless-assignment	other	error	The value assigned to 'podOwner' is not used in subsequent statements.
 root	infra/platform/postgres/bootstrap/operator.mjs	129	124	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/postgres/temporal-persistence/prepare.mjs	259	56	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/postgres/tests/baseline-compatibility.test.mjs	59	37	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/postgres/tests/release-install.test.mjs	79	10	@typescript-eslint/no-unused-vars	typescript	error	'healthyClusterJson' is defined but never used. Allowed unused vars must match /^_/u.
 root	infra/platform/postgres/tests/topology-presentation.test.mjs	13	16	no-control-regex	other	error	Unexpected control character(s) in regular expression: \x1b.
 root	infra/platform/postgres/tests/topology.test.mjs	824	31	@typescript-eslint/no-unused-vars	typescript	error	'options' is defined but never used. Allowed unused args must match /^_/u.
-root	infra/platform/rabbitmq/readiness.mjs	260	68	@typescript-eslint/naming-convention	naming-wire-caps	error	Parameter name `podIP` must match one of the following formats: strictCamelCase
-root	infra/platform/rabbitmq/readiness.mjs	467	9	@typescript-eslint/naming-convention	naming-wire-caps	error	Variable name `podIPs` must match one of the following formats: strictCamelCase
-root	infra/platform/rabbitmq/readiness.mjs	470	9	@typescript-eslint/naming-convention	naming-wire-caps	error	Variable name `podIP` must match one of the following formats: strictCamelCase
-root	infra/platform/redis/smoke-proof.mjs	636	9	@typescript-eslint/naming-convention	naming-wire-caps	error	Variable name `podIP` must match one of the following formats: strictCamelCase
-root	infra/platform/redis/smoke-proof.mjs	648	9	@typescript-eslint/naming-convention	naming-wire-caps	error	Variable name `containerID` must match one of the following formats: strictCamelCase
-root	infra/platform/redis/smoke-proof.mjs	1327	9	@typescript-eslint/naming-convention	naming-wire-caps	error	Variable name `preContainerID` must match one of the following formats: strictCamelCase
+root	infra/platform/redis/smoke-proof.mjs	652	34	no-undef	other	error	'containerID' is not defined.
+root	infra/platform/redis/smoke-proof.mjs	1327	9	@typescript-eslint/no-unused-vars	typescript	error	'preContainerId' is assigned a value but never used. Allowed unused vars must match /^_/u.
+root	infra/platform/redis/smoke-proof.mjs	1767	38	no-undef	other	error	'preContainerID' is not defined.
 root	infra/platform/redis/tests/inventory.test.mjs	15	7	@typescript-eslint/no-unused-vars	typescript	error	'RESERVED_SERVICE' is assigned a value but never used. Allowed unused vars must match /^_/u.
 root	infra/platform/temporal/tests/install.test.mjs	16	31	@typescript-eslint/no-unused-vars	typescript	error	'options' is assigned a value but never used. Allowed unused args must match /^_/u.
-root	infra/verification/chaos/bounded-load.mjs	235	0	@eslint-community/eslint-comments/require-description	local-style	error	Unexpected undescribed directive comment. Include descriptions to explain why the comment is necessary.
-root	infra/verification/chaos/bounded-load.mjs	235	7	(unused-disable)	other	error	Unused eslint-disable directive (no problems were reported from 'no-await-in-loop').
-root	infra/verification/chaos/bounded-load.mjs	249	0	@eslint-community/eslint-comments/require-description	local-style	error	Unexpected undescribed directive comment. Include descriptions to explain why the comment is necessary.
-root	infra/verification/chaos/bounded-load.mjs	249	11	(unused-disable)	other	error	Unused eslint-disable directive (no problems were reported from 'no-await-in-loop').
 root	infra/verification/chaos/test/scripted-driver.test.mjs	100	55	@typescript-eslint/no-unused-vars	typescript	error	'picked' is defined but never used. Allowed unused args must match /^_/u.
 root	infra/verification/diagnostic-engine.mjs	10	38	no-control-regex	other	error	Unexpected control character(s) in regular expression: \x1b.
 root	infra/verification/diagnostic-engine.mjs	11	14	no-control-regex	other	error	Unexpected control character(s) in regular expression: \x00, \x08, \x0b, \x1f.
 root	infra/verification/release-acceptance/turn03/live-http.mjs	141	32	no-control-regex	other	error	Unexpected control character(s) in regular expression: \x00, \x1f.
-root	infra/verification/release-acceptance/turn03/preflight.mjs	62	17	@typescript-eslint/naming-convention	naming-wire-caps	error	Function name `isOAuthEnvSatisfied` must match one of the following formats: strictCamelCase, StrictPascalCase
 root	infra/verification/release-acceptance/turn03/run.mjs	170	7	no-useless-assignment	other	error	The value assigned to 'forkProofPresent' is not used in subsequent statements.
-root	infra/verification/resource-snapshot.mjs	35	227	no-empty	other	error	Empty block statement.
-root	infra/verification/resource-snapshot.mjs	36	129	no-empty	other	error	Empty block statement.
-root	scripts/repo-tools/check-structure.mjs	429	9	no-empty	other	error	Empty block statement.
-root	scripts/repo-tools/check-structure.test.mjs	343	41	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	scripts/repo-tools/check-structure.test.mjs	427	41	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	scripts/repo-tools/stack-preflight.mjs	57	7	no-useless-assignment	other	error	The value assigned to 'observed' is not used in subsequent statements.
 tools/api-integration	tools/api-integration/test/auth-email-disabled.test.ts	13	11	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 tools/api-integration	tools/api-integration/test/auth-native.integration.ts	36	67	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 tools/api-integration	tools/api-integration/test/auth-native.integration.ts	61	6	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.

@@ -173,7 +173,7 @@ test('the preload refuses a non-loopback fetch and socket, records them and appl
       process.env.PORT = String(server.address().port);
       let refused = 0;
       await fetch('http://192.0.2.1/', { signal: AbortSignal.timeout(2000) }).catch(() => refused++);
-      try { net.connect(9, '192.0.2.1').on('error', () => {}).destroy(); } catch { refused++; }
+      try { net.connect(9, '192.0.2.1').on('error', () => { void 0; }).destroy(); } catch { refused++; }
       const local = await (await fetch('http://127.0.0.1:' + process.env.PORT)).text();
       server.close();
       if (refused !== 2 || local !== 'ok') process.exit(1);

@@ -608,7 +608,7 @@ export async function withObjectStorageMutation(
   const captured = structuredClone(/** @type {object} */ (initial.identity));
   let pendingWritten = false;
   let mutationStarted = false;
-  let operationOk = false;
+  let operationOk;
 
   try {
     // Re-check after flock so a waiter cannot pass the unlocked read and then

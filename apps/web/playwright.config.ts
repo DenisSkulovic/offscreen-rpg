@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 // W6-11 T01. No `webServer` block: the global setup owns the whole stack so fault cases can restart it.
 // `baseURL` is only known after the setup picked a free port, so `e2e/fixtures/test.ts` supplies it.
-const workbench = process.env['OFFSCREEN_E2E_PROFILE'] === 'workbench';
+const workbench = process.env.OFFSCREEN_E2E_PROFILE === 'workbench';
 
 export default defineConfig({
   testDir: './e2e',

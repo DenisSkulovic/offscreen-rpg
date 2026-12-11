@@ -6,10 +6,10 @@
 import { LaunchStatusScreen } from '@offscreen/stories-web';
 import { NowScreen, type NowScreenProps } from '@offscreen/story-play-web';
 
-export type LaunchHostProps = {
+export interface LaunchHostProps {
   launchId: string;
   ownerTag: string;
-};
+}
 
 export function StoryHost(props: NowScreenProps) {
   return <NowScreen key={props.storyId} {...props} />;

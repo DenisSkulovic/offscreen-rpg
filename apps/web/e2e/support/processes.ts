@@ -25,7 +25,7 @@ export function freePort(): Promise<number> {
     server.on('error', fail);
     server.listen(0, '127.0.0.1', () => {
       const { port } = server.address() as AddressInfo;
-      server.close(() => done(port));
+      server.close(() => { done(port); });
     });
   });
 }
@@ -49,12 +49,11 @@ export function run(
       stdio: output,
     });
     child.on('error', fail);
-    child.on('close', (code) =>
-      code === 0
+    child.on('close', (code) => { code === 0
         ? done()
         : fail(
             new Error(`${spec.command} ${spec.args.join(' ')} exited ${code}`),
-          ),
+          ); },
     );
   });
 }
@@ -109,7 +108,7 @@ export class ManagedProcess {
       return;
     }
     const closed = new Promise<void>((done) =>
-      child.once('exit', () => done()),
+      child.once('exit', () => { done(); }),
     );
     process.kill(-child.pid, signal);
     if (signal === 'SIGSTOP' || signal === 'SIGCONT') {

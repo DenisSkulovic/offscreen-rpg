@@ -52,7 +52,7 @@ function allowlistedService(serviceId) {
 /**
  * @param {string} phaseId
  */
-function _allowlistedPhase(phaseId) {
+function allowlistedPhase(phaseId) {
   return typeof phaseId === 'string' && ALLOWED_PHASE_IDS.has(phaseId)
     ? phaseId
     : null;

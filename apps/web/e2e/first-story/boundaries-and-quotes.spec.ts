@@ -62,4 +62,4 @@ test.fixme(`${FUNDING} two tabs choosing at one boundary admit one; the loser ke
 });
 
 // The mid-flight cap change and the expired quote also need a spec-owned stack (route or TTL change).
-test.fixme(`${FUNDING} a changed or expired quote keeps the displayed cap and spends nothing`, async () => {});
+test.fixme(`${FUNDING} a changed or expired quote keeps the displayed cap and spends nothing`, async () => { void 0; });
