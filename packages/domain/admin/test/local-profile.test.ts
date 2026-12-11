@@ -101,7 +101,7 @@ test('anything that does not match this checkout is refused, without echoing it'
 });
 
 const folder = mkdtempSync(join(tmpdir(), 'admin-profile-'));
-after(() => rmSync(folder, { recursive: true, force: true }));
+after(() => { rmSync(folder, { recursive: true, force: true }); });
 
 test('only a private regular file is read', () => {
   const path = join(folder, '.env.admin');

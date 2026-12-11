@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readRedisConfig } from '../../src/config.js';
 
-const read = (REDIS_URL?: string) =>
-  readRedisConfig(REDIS_URL === undefined ? {} : { REDIS_URL });
+const read = (redisUrl?: string) =>
+  readRedisConfig(redisUrl === undefined ? {} : { REDIS_URL: redisUrl });
 
 test('CA-1 an unset REDIS_URL means no Redis; other variables are ignored', () => {
   assert.equal(readRedisConfig({}), undefined);

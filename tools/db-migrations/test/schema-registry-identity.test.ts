@@ -275,12 +275,11 @@ test('actual explicit registry and root exports match rolling terminal identity'
 test('duplicate, omitted, unexpected and shadowed table exports are refused', () => {
   const expected = terminalNames();
   assert.throws(
-    () =>
-      assertRegistry(
+    () => { assertRegistry(
         [...partitions, { duplicateUser: auth.user }],
         registry,
         expected,
-      ),
+      ); },
     /duplicate qualified name/,
   );
   const { user: omitted, ...withoutUser } = auth;
@@ -288,8 +287,7 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   const { user: omittedRoot, ...withoutRootUser } = registry;
   assert.equal(omittedRoot, auth.user);
   assert.throws(
-    () =>
-      assertRegistry(
+    () => { assertRegistry(
         [
           withoutUser,
           admin,
@@ -302,12 +300,11 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
         ],
         registry,
         expected,
-      ),
+      ); },
     /root\/partition/,
   );
   assert.throws(
-    () =>
-      assertRegistry(
+    () => { assertRegistry(
         [
           withoutUser,
           admin,
@@ -320,23 +317,22 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
         ],
         withoutRootUser,
         expected,
-      ),
+      ); },
     /terminal\/registry/,
   );
   const extra = pgTable('dbf_guard_unexpected', {
     id: integer('id').primaryKey(),
   });
   assert.throws(
-    () =>
-      assertRegistry(
+    () => { assertRegistry(
         [...partitions, { extra }],
         { ...registry, extra },
         expected,
-      ),
+      ); },
     /terminal\/registry/,
   );
   assert.throws(
-    () => assertRegistry(partitions, { ...registry, user: extra }, expected),
+    () => { assertRegistry(partitions, { ...registry, user: extra }, expected); },
     /root export object identity/,
   );
 });

@@ -14,7 +14,7 @@ import {
 // administrator of a disposable loopback Redis. The suite creates its own ACL user with a generated
 // password, deletes it afterwards, touches only its own keys and channels and never prints a URL.
 
-const adminUrl = process.env['CACHE_TEST_ADMIN_URL'];
+const adminUrl = process.env.CACHE_TEST_ADMIN_URL;
 assert.ok(
   adminUrl,
   'CACHE_TEST_ADMIN_URL is required for the integration suite',

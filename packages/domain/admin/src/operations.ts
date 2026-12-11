@@ -80,7 +80,7 @@ export function createAdminOperations({
   environment,
   grants,
   now = () => new Date(),
-  reportFailure: report = () => {},
+  reportFailure: report = () => { void 0; },
 }: {
   db: Db;
   /** The `game_admin_allowance` login. */

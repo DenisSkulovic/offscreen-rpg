@@ -16,7 +16,7 @@ Columns: `workspace`, `file`, `line`, `column`, `rule`, `group`, `severity`, `me
 
 `packages/web/admin`, `packages/web/document-viewer`, `packages/web/http`, `packages/web/library`, `packages/foundation/object-storage`, `packages/web/story-workbench`, `packages/web/stories`, `packages/web/story-play`, `tools/verification`. Their lint exits 0. They have no rows.
 
-## Lint | 3,447 rows | evidence/lint.tsv
+## Lint | 3,380 rows | evidence/lint.tsv
 
 Re-recorded 2026-12-11 after the naming and program-entry rules. The first snapshot had 5,616 rows. Copied keys, unused `_` bindings, class and story names, program shebangs and `process.exit`, and everything under `work/archive/` are no longer rows. What remains is a real miss against the current rules. Ten of the rows are warnings; `--max-warnings 0` still fails the script.
 
@@ -39,7 +39,7 @@ Re-recorded 2026-12-11 after the naming and program-entry rules. The first snaps
 | packages/platform/document-collections | open | careful | 523 | 67 | 456 |
 | apps/web | open | careful | 129 | 0 | 129 |
 | root | open | careful | 48 | 0 | 48 |
-| packages/domain/stories | open | careful | 120 | 8 | 112 |
+| packages/domain/stories | open | careful | 110 | 0 | 110 |
 | apps/api | open | careful | 27 | 0 | 27 |
 | packages/ai/models | open | careful | 52 | 0 | 52 |
 | packages/commerce/usage | open | careful | 86 | 5 | 81 |
@@ -51,17 +51,17 @@ Re-recorded 2026-12-11 after the naming and program-entry rules. The first snaps
 | packages/platform/authn | open | careful | 27 | 0 | 27 |
 | packages/web/stories | clear | split | 0 | 0 | 0 |
 | packages/web/authn | open | careful | 14 | 0 | 14 |
-| packages/foundation/cache | open | careful | 38 | 14 | 24 |
-| tools/storyteller-publish | open | careful | 35 | 8 | 27 |
-| tools/db-migrations | open | careful | 31 | 6 | 25 |
-| packages/commerce/entitlements | open | careful | 30 | 2 | 28 |
-| packages/ai/agents | open | careful | 24 | 5 | 19 |
-| tools/api-integration | open | careful | 23 | 9 | 14 |
+| packages/foundation/cache | open | careful | 25 | 0 | 25 |
+| tools/storyteller-publish | open | careful | 26 | 0 | 26 |
+| tools/db-migrations | open | careful | 26 | 0 | 26 |
+| packages/commerce/entitlements | open | careful | 28 | 0 | 28 |
+| packages/ai/agents | open | careful | 19 | 0 | 19 |
+| tools/api-integration | open | careful | 13 | 0 | 13 |
 | packages/foundation/observability | open | careful | 7 | 0 | 7 |
-| packages/domain/admin | open | careful | 19 | 5 | 14 |
-| packages/foundation/text-versioning | open | careful | 18 | 1 | 17 |
+| packages/domain/admin | open | careful | 15 | 0 | 15 |
+| packages/foundation/text-versioning | open | careful | 17 | 0 | 17 |
 | packages/domain/content-packages | open | careful | 14 | 0 | 14 |
-| apps/worker | open | cheap | 12 | 8 | 4 |
+| apps/worker | open | careful | 4 | 0 | 4 |
 | packages/web/story-workbench | clear | cheap | 0 | 0 | 0 |
 | tools/verification | clear | cheap | 0 | 0 | 0 |
 

@@ -12,10 +12,10 @@ export const userId = bytes(256);
 export const feature = z.enum(FEATURE_NAMES as [Feature, ...Feature[]]);
 export const lookup = z.strictObject({ userId, feature });
 
-export type Denied<R extends string> = {
+export interface Denied<R extends string> {
   readonly status: 'denied';
   readonly reason: R;
-};
+}
 export const denied = <R extends string>(reason: R): Denied<R> => ({
   status: 'denied',
   reason,

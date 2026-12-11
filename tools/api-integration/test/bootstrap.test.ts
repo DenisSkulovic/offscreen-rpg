@@ -15,7 +15,7 @@ test('API binds a real HTTP listener and closes cleanly', async () => {
     readDatabaseConfig({
       DATABASE_URL: 'postgresql://localhost/bootstrap_unused',
     }),
-    () => {},
+    () => { void 0; },
   );
   const auth = createAuth(database.db, {
     origin: 'http://localhost:3000',
@@ -80,7 +80,7 @@ test('API binds a native HTTPS listener with a synthetic pair', async () => {
     readDatabaseConfig({
       DATABASE_URL: 'postgresql://localhost/bootstrap_unused',
     }),
-    () => {},
+    () => { void 0; },
   );
   const auth = createAuth(database.db, {
     origin: 'http://localhost:3000',

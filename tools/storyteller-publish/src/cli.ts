@@ -107,7 +107,7 @@ async function runPublish(
       database.db,
       { operator, sourceRef },
       validated.profiles,
-      (outcome) => console.log(outcome.line),
+      (outcome) => { console.log(outcome.line); },
     );
     return ok ? 0 : 1;
   } finally {
@@ -144,7 +144,7 @@ function openDatabase() {
     console.error(error instanceof Error ? error.message : String(error));
     return undefined;
   }
-  return createDatabase(config, () => {});
+  return createDatabase(config, () => { void 0; });
 }
 
 async function run(

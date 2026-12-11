@@ -64,7 +64,7 @@ export function bindLocalTool<Input, Output extends JSONValue>(
   const definition = Object.freeze(
     tool({
       description: descriptor.description,
-      inputSchema: inputSchema as z.ZodType<unknown>,
+      inputSchema: inputSchema as z.ZodType,
       outputSchema: outputSchema as z.ZodType<JSONValue>,
     } as never),
   ) as unknown as Tool;

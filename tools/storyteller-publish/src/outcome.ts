@@ -9,7 +9,7 @@ import {
 import type { ValidatedProfile } from './validate-release-tree.js';
 
 /** One stdout line per key, and whether the command's intent is settled. */
-export type Outcome = { line: string; ok: boolean };
+export interface Outcome { line: string; ok: boolean }
 
 type Fields = Record<string, string | number | boolean | undefined>;
 
@@ -104,12 +104,13 @@ export async function publishProfile(
       key,
       profile.manifest.sourceSequence,
     );
-    readback =
-      release === undefined
-        ? 'absent'
-        : release.manifestDigest === profile.manifestDigest
-          ? 'match'
-          : 'mismatch';
+    if (release === undefined) {
+      readback = 'absent';
+    } else if (release.manifestDigest === profile.manifestDigest) {
+      readback = 'match';
+    } else {
+      readback = 'mismatch';
+    }
   } catch {
     readback = 'failed';
   }

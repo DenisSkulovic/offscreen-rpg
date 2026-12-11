@@ -12,7 +12,7 @@ import {
 // without CACHE_TEST_ADMIN_URL, the administrator of a disposable loopback Redis. It creates its
 // own users with generated passwords, deletes them afterwards and never prints a URL.
 
-const adminUrl = process.env['CACHE_TEST_ADMIN_URL'];
+const adminUrl = process.env.CACHE_TEST_ADMIN_URL;
 const skip = adminUrl === undefined && 'CACHE_TEST_ADMIN_URL is not set';
 
 const story = randomUUID();
@@ -159,25 +159,25 @@ test(
     const name = `previewSubscriber-${suffix}`;
     const listening = await subscriber('previewSubscriber');
     const seen: Record<string, (string | null)[]> = { hint: [], dev: [] };
-    await listening.subscribe(hint, (message) => seen['hint']!.push(message));
-    await listening.subscribe(dev, (message) => seen['dev']!.push(message));
+    await listening.subscribe(hint, (message) => seen.hint!.push(message));
+    await listening.subscribe(dev, (message) => seen.dev!.push(message));
     await denied(listening.subscribe('other:channel', () => undefined));
     const preview = await client('previewPublisher');
     const hints = await client('hintPublisher');
     await hints.publish(hint, '1');
     await preview.publish(dev, 'a');
-    await until(() => seen['hint']!.length === 1 && seen['dev']!.length === 1);
+    await until(() => seen.hint!.length === 1 && seen.dev!.length === 1);
 
     await admin.sendCommand(['CLIENT', 'KILL', 'USER', name]);
     // `null` is the reconnect notice, given after the server has the subscriptions again.
     await until(
-      () => seen['hint']!.includes(null) && seen['dev']!.includes(null),
+      () => seen.hint!.includes(null) && seen.dev!.includes(null),
     );
     await until(() => hints.isReady && preview.isReady);
     await hints.publish(hint, '2');
     await preview.publish(dev, 'b');
     await until(
-      () => seen['hint']!.includes('2') && seen['dev']!.includes('b'),
+      () => seen.hint!.includes('2') && seen.dev!.includes('b'),
     );
   },
 );

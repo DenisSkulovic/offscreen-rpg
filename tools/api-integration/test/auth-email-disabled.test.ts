@@ -10,7 +10,7 @@ test('email sign-in is not a runtime path', async () => {
     readDatabaseConfig({
       DATABASE_URL: 'postgresql://localhost/auth_email_disabled_unused',
     }),
-    () => {},
+    () => { void 0; },
   );
   const origin = 'http://localhost:3000';
   const secret = 'integration-only-not-a-runtime-secret-1234';

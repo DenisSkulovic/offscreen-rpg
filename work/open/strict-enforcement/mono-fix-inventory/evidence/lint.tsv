@@ -158,15 +158,7 @@ apps/web	apps/web/test/server/support/web-server.ts	72	38	@typescript-eslint/res
 apps/worker	apps/worker/src/config/env.schema.ts	43	12	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 apps/worker	apps/worker/src/host.ts	33	10	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, comparison is always true, since `"story-play" === "story-play"` is true.
 apps/worker	apps/worker/src/roles/story-play.ts	72	5	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-apps/worker	apps/worker/test/agent-tracing-lifecycle.test.mjs	107	57	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/worker	apps/worker/test/agent-tracing-lifecycle.test.mjs	112	15	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/worker	apps/worker/test/agent-tracing-lifecycle.test.mjs	122	33	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/worker	apps/worker/test/agent-tracing-lifecycle.test.mjs	152	23	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-apps/worker	apps/worker/test/agent-tracing-lifecycle.test.mjs	181	37	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
 apps/worker	apps/worker/test/fixtures/fake-startup.mjs	3	10	n/no-unsupported-features/node-builtins	node	error	The 'module.registerHooks' is still an experimental feature The configured version range is '>=24.19.0 <25'.
-apps/worker	apps/worker/test/host.test.mjs	14	67	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-apps/worker	apps/worker/test/start.test.mjs	104	14	@typescript-eslint/naming-convention	naming-snake-key	error	Variable name `OFFSCREEN_DEPLOYMENT` must match one of the following formats: strictCamelCase
-apps/worker	apps/worker/test/start.test.mjs	377	14	@typescript-eslint/naming-convention	naming-snake-key	error	Variable name `OFFSCREEN_DEPLOYMENT` must match one of the following formats: strictCamelCase
 packages/ai/agents	packages/ai/agents/src/canonical-json.ts	17	10	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, expected left-hand side of `??` operator to be possibly null or undefined.
 packages/ai/agents	packages/ai/agents/src/composition/definition.ts	101	14	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/ai/agents	packages/ai/agents/src/composition/definition.ts	104	39	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
@@ -174,22 +166,17 @@ packages/ai/agents	packages/ai/agents/src/composition/definition.ts	107	37	@type
 packages/ai/agents	packages/ai/agents/src/composition/definition.ts	108	56	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/ai/agents	packages/ai/agents/src/composition/definition.ts	110	53	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/ai/agents	packages/ai/agents/src/composition/definition.ts	111	69	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-packages/ai/agents	packages/ai/agents/src/context/model-context.ts	73	26	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
+packages/ai/agents	packages/ai/agents/src/context/model-context.ts	73	26	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/ai/agents	packages/ai/agents/src/context/model-context.ts	106	33	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary optional chain on a non-nullish value.
-packages/ai/agents	packages/ai/agents/src/context/response.ts	227	28	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
+packages/ai/agents	packages/ai/agents/src/context/response.ts	227	28	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/ai/agents	packages/ai/agents/src/tools/invocation.ts	64	18	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, expected left-hand side of `??` operator to be possibly null or undefined.
-packages/ai/agents	packages/ai/agents/src/tools/local-tool.ts	67	45	@typescript-eslint/no-unnecessary-type-arguments	typescript	error	This is the default value for this type parameter, so it can be omitted.
-packages/ai/agents	packages/ai/agents/src/tools/mastra-provider.ts	130	16	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
-packages/ai/agents	packages/ai/agents/src/tools/workspace-tools.ts	272	13	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
+packages/ai/agents	packages/ai/agents/src/tools/mastra-provider.ts	130	16	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+packages/ai/agents	packages/ai/agents/src/tools/workspace-tools.ts	272	13	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/ai/agents	packages/ai/agents/src/turn/effects.ts	29	31	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/ai/agents	packages/ai/agents/src/turn/effects.ts	45	25	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary optional chain on a non-nullish value.
 packages/ai/agents	packages/ai/agents/src/turn/run-turn.ts	117	31	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-packages/ai/agents	packages/ai/agents/src/turn/run-turn.ts	166	42	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
+packages/ai/agents	packages/ai/agents/src/turn/run-turn.ts	166	42	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/ai/agents	packages/ai/agents/src/turn/step-rules.ts	13	12	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, the types have no overlap.
-packages/ai/agents	packages/ai/agents/test/fixtures/mastra/memory-filesystem.mjs	57	18	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'init'.
-packages/ai/agents	packages/ai/agents/test/fixtures/mastra/memory-filesystem.mjs	58	21	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'destroy'.
-packages/ai/agents	packages/ai/agents/test/fixtures/mastra/memory-filesystem.mjs	123	19	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'mkdir'.
-packages/ai/agents	packages/ai/agents/test/fixtures/mastra/memory-filesystem.mjs	124	19	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'rmdir'.
 packages/ai/agents	packages/ai/agents/test/unit/turn.test.mjs	10	3	@typescript-eslint/no-unused-vars	typescript	error	'READ_TOOLS' is defined but never used. Allowed unused vars must match /^_/u.
 packages/ai/models	packages/ai/models/src/execution/execute-generation.ts	189	30	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
 packages/ai/models	packages/ai/models/src/execution/invoke.ts	27	48	@typescript-eslint/no-invalid-void-type	typescript	error	void is not valid as a constituent in a union type
@@ -243,9 +230,7 @@ packages/ai/models	packages/ai/models/test/unit/wire.test.ts	155	5	@typescript-e
 packages/ai/models	packages/ai/models/test/unit/wire.test.ts	155	15	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .tools on an `any` value.
 packages/ai/models	packages/ai/models/test/unit/wire.test.ts	161	26	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .tools on an `any` value.
 packages/ai/models	packages/ai/models/test/unit/wire.test.ts	163	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-packages/commerce/entitlements	packages/commerce/entitlements/src/inputs.ts	15	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
 packages/commerce/entitlements	packages/commerce/entitlements/test/fixtures/database.ts	36	20	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/commerce/entitlements	packages/commerce/entitlements/test/fixtures/database.ts	85	11	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/commerce/entitlements	packages/commerce/entitlements/test/integration/entitlements.integration.ts	47	3	@typescript-eslint/no-unsafe-return	typescript	error	Unsafe return of a value of type `any[]`.
 packages/commerce/entitlements	packages/commerce/entitlements/test/integration/entitlements.integration.ts	99	5	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, comparison is always true, since `"features" === "features"` is true.
 packages/commerce/entitlements	packages/commerce/entitlements/test/integration/entitlements.integration.ts	166	16	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
@@ -360,13 +345,10 @@ packages/commerce/usage	packages/commerce/usage/test/unit/transaction.test.ts	31
 packages/commerce/usage	packages/commerce/usage/test/unit/transaction.test.ts	38	78	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
 packages/commerce/usage	packages/commerce/usage/test/unit/transaction.test.ts	43	51	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
 packages/domain/admin	packages/domain/admin/src/local-profile.ts	96	44	@typescript-eslint/prefer-nullish-coalescing	typescript	error	Prefer using nullish coalescing operator (`??`) instead of a logical or (`||`), as it is a safer operator.
-packages/domain/admin	packages/domain/admin/src/operations.ts	83	33	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/domain/admin	packages/domain/admin/src/schemas.ts	22	12	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-packages/domain/admin	packages/domain/admin/test/fixtures/database.ts	82	13	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/domain/admin	packages/domain/admin/test/integration/usage.integration.ts	59	3	@typescript-eslint/require-await	typescript	error	Async method 'recheckSession' has no 'await' expression.
 packages/domain/admin	packages/domain/admin/test/integration/usage.integration.ts	115	15	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary optional chain on a non-nullish value.
 packages/domain/admin	packages/domain/admin/test/integration/usage.integration.ts	235	33	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/domain/admin	packages/domain/admin/test/local-profile.test.ts	104	13	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
 packages/domain/admin	packages/domain/admin/test/operations.test.ts	78	7	@typescript-eslint/require-await	typescript	error	Async method 'values' has no 'await' expression.
 packages/domain/admin	packages/domain/admin/test/operations.test.ts	87	29	@typescript-eslint/no-unsafe-class-instance-assignment	typescript	error	This object literal is used where an instance of class `NodePgDatabase<Record<string, never>>` is expected.
 packages/domain/admin	packages/domain/admin/test/operations.test.ts	88	25	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
@@ -375,7 +357,6 @@ packages/domain/admin	packages/domain/admin/test/operations.test.ts	167	21	@type
 packages/domain/admin	packages/domain/admin/test/operations.test.ts	233	24	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary optional chain on a non-nullish value.
 packages/domain/admin	packages/domain/admin/test/operations.test.ts	282	7	@typescript-eslint/require-await	typescript	error	Async method 'recheckSession' has no 'await' expression.
 packages/domain/admin	packages/domain/admin/test/operations.test.ts	302	19	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary optional chain on a non-nullish value.
-packages/domain/admin	packages/domain/admin/test/operations.test.ts	335	22	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/domain/admin	packages/domain/admin/test/permissions.test.ts	20	6	@typescript-eslint/require-await	typescript	error	Async method 'execute' has no 'await' expression.
 packages/domain/admin	packages/domain/admin/test/schemas.test.ts	84	31	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/domain/content-packages	packages/domain/content-packages/src/narrative-start/schema.ts	27	7	@typescript-eslint/no-deprecated	typescript	error	`message` is deprecated. This parameter is deprecated. Use `error` instead.
@@ -395,16 +376,9 @@ packages/domain/content-packages	packages/domain/content-packages/src/starter-te
 packages/domain/stories	packages/domain/stories/src/configuration/alias.ts	27	24	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/domain/stories	packages/domain/stories/src/configuration/capture.ts	189	40	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/domain/stories	packages/domain/stories/src/configuration/creative-settings.ts	23	5	@typescript-eslint/no-deprecated	typescript	error	`message` is deprecated. This parameter is deprecated. Use `error` instead.
-packages/domain/stories	packages/domain/stories/src/configuration/creative-settings.ts	124	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/domain/stories	packages/domain/stories/src/configuration/references.ts	77	31	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
-packages/domain/stories	packages/domain/stories/src/stories/identity.ts	26	16	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
-packages/domain/stories	packages/domain/stories/src/stories/identity.ts	27	16	@typescript-eslint/non-nullable-type-assertion-style	typescript	error	Use a ! assertion to more succinctly remove null and undefined from the type.
-packages/domain/stories	packages/domain/stories/src/stories/results.ts	4	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/domain/stories	packages/domain/stories/src/stories/results.ts	5	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/domain/stories	packages/domain/stories/src/stories/results.ts	6	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/domain/stories	packages/domain/stories/src/stories/results.ts	7	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/domain/stories	packages/domain/stories/src/stories/results.ts	11	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/domain/stories	packages/domain/stories/src/stories/results.ts	15	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
+packages/domain/stories	packages/domain/stories/src/configuration/references.ts	77	31	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+packages/domain/stories	packages/domain/stories/src/stories/identity.ts	26	16	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+packages/domain/stories	packages/domain/stories/src/stories/identity.ts	27	16	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/domain/stories	packages/domain/stories/src/stories/schemas.ts	20	25	@typescript-eslint/no-deprecated	typescript	error	`message` is deprecated. This parameter is deprecated. Use `error` instead.
 packages/domain/stories	packages/domain/stories/src/stories/schemas.ts	24	21	@typescript-eslint/no-misused-spread	typescript	error	Using the spread operator on a string can mishandle special characters, as can `.split("")`. - `...` produces Unicode code points, which will decompose complex emojis into individual emojis - .split("") produces UTF-16 code units, which breaks rich characters in many languages Consider using `Intl.Segmenter` for locale-aware string decomposition. Otherwise, if you don't need to preserve emojis or other non-Ascii characters, disable this lint rule on this line or configure the 'allow' rule option.
 packages/domain/stories	packages/domain/stories/src/stories/schemas.ts	29	5	@typescript-eslint/no-deprecated	typescript	error	`message` is deprecated. This parameter is deprecated. Use `error` instead.
@@ -454,7 +428,6 @@ packages/domain/stories	packages/domain/stories/test/integration/stories.integra
 packages/domain/stories	packages/domain/stories/test/integration/stories.integration.ts	77	3	@typescript-eslint/no-unsafe-return	typescript	error	Unsafe return of a value of type `any[]`.
 packages/domain/stories	packages/domain/stories/test/integration/stories.integration.ts	93	7	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, comparison is always false, since `"applied" !== "applied"` is false.
 packages/domain/stories	packages/domain/stories/test/integration/stories.integration.ts	104	7	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, comparison is always false, since `"created" !== "created"` is false.
-packages/domain/stories	packages/domain/stories/test/integration/stories.integration.ts	115	6	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
 packages/domain/stories	packages/domain/stories/test/integration/stories.integration.ts	131	7	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, comparison is always false, since `"created" !== "created"` is false.
 packages/domain/stories	packages/domain/stories/test/integration/stories.integration.ts	164	42	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/domain/stories	packages/domain/stories/test/integration/stories.integration.ts	237	29	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
@@ -495,7 +468,6 @@ packages/domain/stories	packages/domain/stories/test/integration/stories.integra
 packages/domain/stories	packages/domain/stories/test/integration/stories.integration.ts	818	29	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/domain/stories	packages/domain/stories/test/integration/stories.integration.ts	819	43	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/domain/stories	packages/domain/stories/test/integration/stories.integration.ts	820	37	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/domain/stories	packages/domain/stories/test/integration/stories.integration.ts	865	21	@typescript-eslint/no-unnecessary-type-assertion	typescript	error	This assertion is unnecessary since it does not change the type of the expression.
 packages/domain/stories	packages/domain/stories/test/unit/creative-settings.test.ts	242	48	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/domain/stories	packages/domain/stories/test/unit/creative-settings.test.ts	245	60	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/domain/stories	packages/domain/stories/test/unit/operations.test.ts	334	12	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, comparison is always true, since `"invalid-settings" === "invalid-settings"` is true.
@@ -507,7 +479,6 @@ packages/domain/stories	packages/domain/stories/test/unit/reads-list.test.ts	47	
 packages/domain/stories	packages/domain/stories/test/unit/reads-list.test.ts	67	29	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/domain/stories	packages/domain/stories/test/unit/reads-list.test.ts	71	21	@typescript-eslint/no-unsafe-class-instance-assignment	typescript	error	This object literal is used where an instance of class `NodePgDatabase<Record<string, never>>` is expected.
 packages/domain/stories	packages/domain/stories/test/unit/reads-list.test.ts	92	25	@typescript-eslint/no-unsafe-class-instance-assignment	typescript	error	This object literal is used where an instance of class `NodePgDatabase<Record<string, never>>` is expected.
-packages/domain/stories	packages/domain/stories/test/unit/reads-list.test.ts	92	52	@typescript-eslint/no-unnecessary-type-assertion	typescript	error	This assertion is unnecessary since the receiver accepts the original type of the expression.
 packages/domain/stories	packages/domain/stories/test/unit/reads-schemas-closure.test.ts	17	30	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/domain/stories	packages/domain/stories/test/unit/reads-schemas-closure.test.ts	22	18	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/domain/stories	packages/domain/stories/test/unit/reads-schemas-closure.test.ts	34	25	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
@@ -2519,37 +2490,24 @@ packages/foundation/cache	packages/foundation/cache/test/fixtures/stub-redis.ts	
 packages/foundation/cache	packages/foundation/cache/test/fixtures/stub-redis.ts	60	30	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/foundation/cache	packages/foundation/cache/test/fixtures/stub-redis.ts	104	32	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/foundation/cache	packages/foundation/cache/test/fixtures/stub-redis.ts	128	40	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-packages/foundation/cache	packages/foundation/cache/test/fixtures/stub-redis.ts	159	63	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
 packages/foundation/cache	packages/foundation/cache/test/fixtures/stub-redis.ts	183	16	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/foundation/cache	packages/foundation/cache/test/fixtures/stub-redis.ts	186	16	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/foundation/cache	packages/foundation/cache/test/fixtures/stub-redis.ts	189	16	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	15	30	@typescript-eslint/dot-notation	typescript	error	["CACHE_TEST_ADMIN_URL"] is better written in dot notation.
 packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	99	26	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	162	50	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	162	55	@typescript-eslint/dot-notation	typescript	error	["hint"] is better written in dot notation.
 packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	163	49	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	163	54	@typescript-eslint/dot-notation	typescript	error	["dev"] is better written in dot notation.
 packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	169	23	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	169	28	@typescript-eslint/dot-notation	typescript	error	["hint"] is better written in dot notation.
-packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	169	53	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	169	58	@typescript-eslint/dot-notation	typescript	error	["dev"] is better written in dot notation.
+packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	169	50	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	174	13	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	174	18	@typescript-eslint/dot-notation	typescript	error	["hint"] is better written in dot notation.
-packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	174	45	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	174	50	@typescript-eslint/dot-notation	typescript	error	["dev"] is better written in dot notation.
+packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	174	42	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	180	13	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	180	18	@typescript-eslint/dot-notation	typescript	error	["hint"] is better written in dot notation.
-packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	180	44	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	180	49	@typescript-eslint/dot-notation	typescript	error	["dev"] is better written in dot notation.
-packages/foundation/cache	packages/foundation/cache/test/integration/redis.test.ts	17	30	@typescript-eslint/dot-notation	typescript	error	["CACHE_TEST_ADMIN_URL"] is better written in dot notation.
+packages/foundation/cache	packages/foundation/cache/test/integration/acl.test.ts	180	41	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/foundation/cache	packages/foundation/cache/test/integration/redis.test.ts	85	9	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/foundation/cache	packages/foundation/cache/test/public/declarations.ts	15	35	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
-packages/foundation/cache	packages/foundation/cache/test/public/declarations.ts	17	3	@typescript-eslint/no-meaningless-void-operator	typescript	error	void operator is useless here; it should only discard a call's return value
+packages/foundation/cache	packages/foundation/cache/test/public/declarations.ts	17	3	@typescript-eslint/no-unused-expressions	typescript	error	Expected an assignment or function call and instead saw an expression.
 packages/foundation/cache	packages/foundation/cache/test/unit/client.test.ts	143	42	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
 packages/foundation/cache	packages/foundation/cache/test/unit/client.test.ts	154	40	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/foundation/cache	packages/foundation/cache/test/unit/client.test.ts	160	12	@typescript-eslint/use-unknown-in-catch-callback-variable	typescript	error	Prefer the safe `: unknown` for a `then` rejection callback variable.
-packages/foundation/cache	packages/foundation/cache/test/unit/client.test.ts	163	30	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-packages/foundation/cache	packages/foundation/cache/test/unit/config.test.ts	5	15	@typescript-eslint/naming-convention	naming-snake-key	error	Parameter name `REDIS_URL` must match one of the following formats: strictCamelCase
 packages/foundation/db	packages/foundation/db/src/migrations/cli.ts	36	1	@typescript-eslint/no-floating-promises	typescript	error	Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.
 packages/foundation/db	packages/foundation/db/src/migrations/errors.ts	21	86	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	35	23	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
@@ -2680,7 +2638,6 @@ packages/foundation/text-versioning	packages/foundation/text-versioning/src/inde
 packages/foundation/text-versioning	packages/foundation/text-versioning/src/index.ts	191	18	n/no-unsupported-features/node-builtins	node	error	The 'zlib.constants.ZSTD_d_windowLogMax' is still an experimental feature The configured version range is '>=24.19.0 <25'.
 packages/foundation/text-versioning	packages/foundation/text-versioning/src/index.ts	236	37	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, expected left-hand side of `??` operator to be possibly null or undefined.
 packages/foundation/text-versioning	packages/foundation/text-versioning/src/index.ts	236	44	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary optional chain on a non-nullish value.
-packages/foundation/text-versioning	packages/foundation/text-versioning/test/qualification/codec.mjs	462	53	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
 packages/foundation/text-versioning	packages/foundation/text-versioning/test/unit/codec.test.mjs	95	21	n/no-unsupported-features/node-builtins	node	error	The 'zlib.constants.ZSTD_d_windowLogMax' is still an experimental feature The configured version range is '>=24.19.0 <25'.
 packages/foundation/text-versioning	packages/foundation/text-versioning/test/unit/codec.test.mjs	97	5	n/no-unsupported-features/node-builtins	node	error	The 'zlib.zstdDecompressSync' is still an experimental feature The configured version range is '>=24.19.0 <25'.
 packages/foundation/text-versioning	packages/foundation/text-versioning/test/unit/codec.test.mjs	102	5	n/no-unsupported-features/node-builtins	node	error	The 'zlib.zstdDecompressSync' is still an experimental feature The configured version range is '>=24.19.0 <25'.
@@ -3357,29 +3314,19 @@ root	infra/verification/diagnostic-engine.mjs	10	38	no-control-regex	other	error
 root	infra/verification/diagnostic-engine.mjs	11	14	no-control-regex	other	error	Unexpected control character(s) in regular expression: \x00, \x08, \x0b, \x1f.
 root	infra/verification/release-acceptance/turn03/live-http.mjs	141	32	no-control-regex	other	error	Unexpected control character(s) in regular expression: \x00, \x1f.
 root	infra/verification/release-acceptance/turn03/run.mjs	170	7	no-useless-assignment	other	error	The value assigned to 'forkProofPresent' is not used in subsequent statements.
-tools/api-integration	tools/api-integration/test/auth-email-disabled.test.ts	13	11	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	36	67	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	61	6	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
 tools/api-integration	tools/api-integration/test/auth-native.integration.ts	76	35	@typescript-eslint/no-base-to-string	typescript	error	'init?.body ?? ''' may use Object's default stringification format ('[object Object]') when stringified.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	83	18	curly	local-style	error	Expected { after 'if' condition.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	89	11	@typescript-eslint/prefer-promise-reject-errors	typescript	error	Expected the Promise rejection reason to be an Error.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	89	11	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	101	22	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	102	25	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	122	52	curly	local-style	error	Expected { after 'if' condition.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	123	12	curly	local-style	error	Expected { after 'else'.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	218	20	@typescript-eslint/no-unnecessary-type-assertion	typescript	error	This assertion is unnecessary since the receiver accepts the original type of the expression.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	220	14	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	226	52	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	345	16	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary optional chain on a non-nullish value.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	347	16	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	350	16	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	448	12	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	479	53	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-tools/api-integration	tools/api-integration/test/auth-native.integration.ts	483	8	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-tools/api-integration	tools/api-integration/test/bootstrap.test.ts	18	11	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
+tools/api-integration	tools/api-integration/test/auth-native.integration.ts	88	57	@typescript-eslint/prefer-promise-reject-errors	typescript	error	Expected the Promise rejection reason to be an Error.
+tools/api-integration	tools/api-integration/test/auth-native.integration.ts	100	22	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
+tools/api-integration	tools/api-integration/test/auth-native.integration.ts	101	25	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
+tools/api-integration	tools/api-integration/test/auth-native.integration.ts	219	14	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+tools/api-integration	tools/api-integration/test/auth-native.integration.ts	225	52	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+tools/api-integration	tools/api-integration/test/auth-native.integration.ts	344	16	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary optional chain on a non-nullish value.
+tools/api-integration	tools/api-integration/test/auth-native.integration.ts	346	16	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+tools/api-integration	tools/api-integration/test/auth-native.integration.ts	349	16	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+tools/api-integration	tools/api-integration/test/auth-native.integration.ts	447	12	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+tools/api-integration	tools/api-integration/test/auth-native.integration.ts	478	53	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
+tools/api-integration	tools/api-integration/test/auth-native.integration.ts	482	8	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 tools/api-integration	tools/api-integration/test/bootstrap.test.ts	60	66	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
-tools/api-integration	tools/api-integration/test/bootstrap.test.ts	83	11	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 tools/db-migrations	tools/db-migrations/scripts/review-change.mjs	346	3	@typescript-eslint/prefer-for-of	typescript	error	Expected a `for-of` loop instead of a `for` loop with this simple iteration.
 tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	198	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
 tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	201	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
@@ -3389,42 +3336,28 @@ tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	20
 tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	202	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
 tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	208	22	@typescript-eslint/no-unsafe-argument	typescript	error	Unsafe argument of type `any` assigned to a parameter of type `{}`.
 tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	208	31	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .tables on an `any` value.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	279	7	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	292	7	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	310	7	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	331	7	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	339	11	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	365	15	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "string | undefined" of template literal expression.
+tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	361	15	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "string | undefined" of template literal expression.
+tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	539	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
+tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	542	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
+tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	542	15	@typescript-eslint/no-unsafe-call	typescript	error	Unsafe call of an `any` typed value.
+tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	542	23	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .entries on an `any` value.
+tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	542	38	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .idx on an `any` value.
 tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	543	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	546	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	546	15	@typescript-eslint/no-unsafe-call	typescript	error	Unsafe call of an `any` typed value.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	546	23	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .entries on an `any` value.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	546	38	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .idx on an `any` value.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	547	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	555	29	@typescript-eslint/no-unsafe-argument	typescript	error	Unsafe argument of type `any` assigned to a parameter of type `Record<string, unknown>`.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	576	20	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	577	3	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	551	29	@typescript-eslint/no-unsafe-argument	typescript	error	Unsafe argument of type `any` assigned to a parameter of type `Record<string, unknown>`.
+tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	572	20	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	573	3	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
+tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	575	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
+tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	578	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
+tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	578	15	@typescript-eslint/no-unsafe-call	typescript	error	Unsafe call of an `any` typed value.
+tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	578	23	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .entries on an `any` value.
+tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	578	38	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .idx on an `any` value.
 tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	579	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	582	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	582	15	@typescript-eslint/no-unsafe-call	typescript	error	Unsafe call of an `any` typed value.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	582	23	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .entries on an `any` value.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	582	38	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .idx on an `any` value.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	583	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
-tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	591	29	@typescript-eslint/no-unsafe-argument	typescript	error	Unsafe argument of type `any` assigned to a parameter of type `Record<string, unknown>`.
+tools/db-migrations	tools/db-migrations/test/schema-registry-identity.test.ts	587	29	@typescript-eslint/no-unsafe-argument	typescript	error	Unsafe argument of type `any` assigned to a parameter of type `Record<string, unknown>`.
 tools/storyteller-publish	tools/storyteller-publish/src/cli.ts	44	42	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "string | undefined" of template literal expression.
-tools/storyteller-publish	tools/storyteller-publish/src/cli.ts	110	20	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-tools/storyteller-publish	tools/storyteller-publish/src/cli.ts	147	39	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-tools/storyteller-publish	tools/storyteller-publish/src/outcome.ts	12	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-tools/storyteller-publish	tools/storyteller-publish/src/outcome.ts	108	7	no-nested-ternary	local-style	error	Do not nest ternary expressions.
 tools/storyteller-publish	tools/storyteller-publish/src/read-bounded.ts	71	23	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 tools/storyteller-publish	tools/storyteller-publish/src/read-bounded.ts	91	25	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 tools/storyteller-publish	tools/storyteller-publish/src/read-bounded.ts	114	25	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-tools/storyteller-publish	tools/storyteller-publish/src/validate-release-tree.ts	26	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-tools/storyteller-publish	tools/storyteller-publish/src/validate-release-tree.ts	31	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-tools/storyteller-publish	tools/storyteller-publish/src/validate-release-tree.ts	96	50	@typescript-eslint/array-type	typescript	error	Array type using 'Array<T>' is forbidden. Use 'T[]' instead.
-tools/storyteller-publish	tools/storyteller-publish/src/validate-release-tree.ts	113	9	@typescript-eslint/no-unnecessary-type-assertion	typescript	error	This assertion is unnecessary since it does not change the type of the expression.
-tools/storyteller-publish	tools/storyteller-publish/src/validate-release-tree.ts	136	24	@typescript-eslint/no-unnecessary-type-assertion	typescript	error	This assertion is unnecessary since it does not change the type of the expression.
-tools/storyteller-publish	tools/storyteller-publish/src/validate-release-tree.ts	205	9	no-nested-ternary	local-style	error	Do not nest ternary expressions.
+tools/storyteller-publish	tools/storyteller-publish/src/validate-release-tree.ts	11	8	@typescript-eslint/no-unused-vars	typescript	error	'BuiltinManifest' is defined but never used. Allowed unused vars must match /^_/u.
 tools/storyteller-publish	tools/storyteller-publish/test/publish.test.ts	75	7	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, value is always falsy.
 tools/storyteller-publish	tools/storyteller-publish/test/publish.test.ts	155	9	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, value is always truthy.
 tools/storyteller-publish	tools/storyteller-publish/test/publish.test.ts	183	9	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, value is always truthy.

@@ -79,7 +79,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   const open = (role: string) =>
     createDatabase(
       readDatabaseConfig({ DATABASE_URL: urlOf(name, role, password) }),
-      () => {},
+      () => { void 0; },
     );
   const database = open('game_runtime');
   const usage = open('game_admin_allowance');

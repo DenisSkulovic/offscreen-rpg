@@ -121,10 +121,10 @@ export function initialSettings(
   };
 }
 
-export type EffectiveSettings = {
+export interface EffectiveSettings {
   writerFacing: WriterFacingSettingsV1;
   permissions: Omit<StoredCreativeSettings, 'overrides'>;
-};
+}
 
 /** An override replaces its whole top-level field; nothing is merged inside a field. */
 export function resolveEffectiveSettings(

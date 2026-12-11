@@ -1,21 +1,21 @@
 import type { SettingsIssue } from '../configuration/creative-settings.js';
 
 /** Business outcomes are values; only unexpected failures throw. */
-export type NotAvailable = { readonly kind: 'not-available' };
-export type CopyFirst = { readonly kind: 'copy-first' };
-export type OperationConflict = { readonly kind: 'operation-conflict' };
-export type InvalidInput = {
+export interface NotAvailable { readonly kind: 'not-available' }
+export interface CopyFirst { readonly kind: 'copy-first' }
+export interface OperationConflict { readonly kind: 'operation-conflict' }
+export interface InvalidInput {
   readonly kind: 'invalid-input';
   readonly issues: readonly string[];
-};
-export type InvalidSettings = {
+}
+export interface InvalidSettings {
   readonly kind: 'invalid-settings';
   readonly issues: readonly SettingsIssue[];
-};
-export type StaleRevision = {
+}
+export interface StaleRevision {
   readonly kind: 'stale-revision';
   readonly currentRevision: number;
-};
+}
 
 export const NOT_AVAILABLE: NotAvailable = { kind: 'not-available' };
 export const COPY_FIRST: CopyFirst = { kind: 'copy-first' };

@@ -23,15 +23,15 @@ export type ValidatedProfile = PreparedBuiltinProfile & {
   manifestDigest: string;
 };
 
-export type ValidateSuccess = {
+export interface ValidateSuccess {
   ok: true;
   profiles: ValidatedProfile[];
-};
+}
 
-export type ValidateFailure = {
+export interface ValidateFailure {
   ok: false;
   error: ReleaseValidationError | Error;
-};
+}
 
 export async function validateReleaseTree(
   rootDir: string,
@@ -93,7 +93,7 @@ export async function validateReleaseTree(
           `skill directory ${skillDirName} does not match prepared name ${prepared.skill.name}`,
         );
       }
-      for (const blob of prepared.skill.blobs as Array<{ content: string }>) {
+      for (const blob of prepared.skill.blobs as { content: string }[]) {
         if (blob.content.includes('\0')) {
           throw new ReleaseValidationError(
             'nul-byte',
@@ -110,7 +110,7 @@ export async function validateReleaseTree(
       seenSkillNames.add(prepared.skill.name);
       preparedSkillsByName.set(
         prepared.skill.name,
-        prepared.skill as PreparedBuiltinProfile['skills'][number],
+        prepared.skill,
       );
     }
 
@@ -135,7 +135,7 @@ export async function validateReleaseTree(
       }
       const manifest = builtinManifestSchema.parse(
         manifestRaw,
-      ) as BuiltinManifest;
+      );
       if (manifest.key !== profileKey) {
         throw new ReleaseValidationError(
           'key-mismatch',
@@ -199,14 +199,17 @@ export async function validateReleaseTree(
 
     return { ok: true, profiles };
   } catch (error) {
+    let normalized: Error;
+    if (error instanceof ReleaseValidationError) {
+      normalized = error;
+    } else if (error instanceof Error) {
+      normalized = error;
+    } else {
+      normalized = new Error(String(error));
+    }
     return {
       ok: false,
-      error:
-        error instanceof ReleaseValidationError
-          ? error
-          : error instanceof Error
-            ? error
-            : new Error(String(error)),
+      error: normalized,
     };
   }
 }
