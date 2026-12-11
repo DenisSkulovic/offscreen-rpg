@@ -25,7 +25,7 @@ function contextFor(headers) {
   };
 }
 
-test('missing session is unauthorized and does not invent a player', async () => {
+test('API-18 missing session is unauthorized and does not invent a player', async () => {
   const { context } = contextFor({});
   await assert.rejects(
     () => guardFor(async () => null).canActivate(context),
@@ -33,7 +33,7 @@ test('missing session is unauthorized and does not invent a player', async () =>
   );
 });
 
-test('a Better Auth session is the authenticated user and only the cookie is forwarded', async () => {
+test('API-19 API-20 a Better Auth session is the authenticated user and only the cookie is forwarded', async () => {
   let seen;
   const guard = guardFor(async (input) => {
     seen = input;
@@ -64,7 +64,7 @@ test('a Better Auth session is the authenticated user and only the cookie is for
   });
 });
 
-test('known native storage failure is a sanitized service unavailable', async () => {
+test('API-18 known native storage failure is a sanitized service unavailable', async () => {
   const guard = guardFor(async () => {
     throw APIError.from('INTERNAL_SERVER_ERROR', {
       code: 'FAILED_TO_GET_SESSION',
@@ -79,7 +79,7 @@ test('known native storage failure is a sanitized service unavailable', async ()
   );
 });
 
-test('an unexpected failure never authenticates', async () => {
+test('API-18 an unexpected failure never authenticates', async () => {
   const guard = guardFor(async () => {
     throw new Error('unexpected');
   });

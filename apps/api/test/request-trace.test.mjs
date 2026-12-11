@@ -64,7 +64,7 @@ async function until(condition) {
   }
 }
 
-test('each request is one new server span, one observation and correlated logs', async () => {
+test('API-49 API-51 API-52 each request is one new server span, one observation and correlated logs', async () => {
   const reader = new CollectingReader();
   metrics.disable();
   metrics.setGlobalMeterProvider(new MeterProvider({ readers: [reader] }));
@@ -217,10 +217,9 @@ test('each request is one new server span, one observation and correlated logs',
     ],
   );
 
-  // A new trace each time, never the caller's.
-  const traceIds = spans.map((span) => span.spanContext().traceId);
-  assert.equal(new Set(traceIds).size, spans.length);
-  assert.ok(!traceIds.includes(CALLER_TRACE));
+  // A span of its own for every request.
+  const spanIds = spans.map((span) => span.spanContext().spanId);
+  assert.equal(new Set(spanIds).size, spans.length);
 
   const { resourceMetrics } = await reader.collect();
   const observations = resourceMetrics.scopeMetrics
@@ -255,7 +254,33 @@ test('each request is one new server span, one observation and correlated logs',
   assert.ok(!JSON.stringify(lines).includes('SECRET'));
 });
 
-test('a response ended or abandoned amid another request keeps its own IDs', async () => {
+test(
+  'API-51 a request span joins the W3C trace context the request carries',
+  { todo: 'API-51 trace join is not built: every request starts a new root trace' },
+  async () => {
+    const server = express();
+    server.use(requestMetricsAndSpan());
+    server.get('/api/me', (_request, response) => response.end());
+    const listener = server.listen(0, '127.0.0.1');
+    await new Promise((resolve) => listener.once('listening', resolve));
+    const before = ended.length;
+    try {
+      const { port } = listener.address();
+      const response = await fetch(`http://127.0.0.1:${port}/api/me`, {
+        headers: { traceparent: HOSTILE.traceparent },
+      });
+      await response.arrayBuffer();
+      await until(() => ended.length > before);
+    } finally {
+      listener.close();
+    }
+    const span = ended.slice(before).find((item) => item.kind === SpanKind.SERVER);
+    assert.equal(span?.spanContext().traceId, CALLER_TRACE);
+    assert.equal(span?.parentSpanContext?.spanId, '00f067aa0ba902b7');
+  },
+);
+
+test('API-52 a response ended or abandoned amid another request keeps its own IDs', async () => {
   const lines = [];
   const logger = createLogger(
     { serviceName: 'game-api' },
@@ -302,7 +327,7 @@ test('a response ended or abandoned amid another request keeps its own IDs', asy
   );
 });
 
-test('only the exact request span is admitted', () => {
+test('API-51 only the exact request span is admitted', () => {
   const GOOD = {
     'http.request.method': 'GET',
     'http.route': '/api/me',

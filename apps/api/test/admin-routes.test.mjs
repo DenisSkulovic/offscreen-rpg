@@ -146,7 +146,7 @@ function realAdmin({ events = [], auditFails = false, lookup } = {}) {
   };
 }
 
-test('without the local admin registration no admin route exists', async () => {
+test('API-3 without the local admin registration no admin route exists', async () => {
   await withApp({}, async ({ call }) => {
     for (const [method, path] of ROUTES) {
       const response = await call(method, path);
@@ -159,7 +159,7 @@ test('without the local admin registration no admin route exists', async () => {
   });
 });
 
-test('every route needs a session and the owner tag; the write needs the origin', async () => {
+test('API-11 API-18 API-23 every route needs a session and the owner tag; the write needs the origin', async () => {
   const admin = fakeAdmin({});
   await withApp({ admin }, async ({ call, sessions }) => {
     for (const [method, path] of ROUTES) {
@@ -184,7 +184,7 @@ test('every route needs a session and the owner tag; the write needs the origin'
   });
 });
 
-test('the routes pass the session user and validated input to the operations', async () => {
+test('API-14 API-20 the routes pass the session user and validated input to the operations', async () => {
   const seen = [];
   const record =
     (name) =>
@@ -234,7 +234,7 @@ test('the routes pass the session user and validated input to the operations', a
   });
 });
 
-test('each refusal code has its HTTP status', async () => {
+test('API-41 each refusal code has its HTTP status', async () => {
   let code;
   const admin = fakeAdmin({
     setAllowance: async () => ({ ok: false, code }),
@@ -270,7 +270,7 @@ test('each refusal code has its HTTP status', async () => {
   });
 });
 
-test('the session is looked up again before a response is released', async () => {
+test('API-25 the session is looked up again before a response is released', async () => {
   const { APIError } = await import('@offscreen/authn');
   const storageFailure = APIError.from('INTERNAL_SERVER_ERROR', {
     code: 'FAILED_TO_GET_SESSION',
@@ -293,7 +293,7 @@ test('the session is looked up again before a response is released', async () =>
   );
 });
 
-test('allowance: audit first, and a lost session stops the change before Usage', async () => {
+test('API-25 API-26 allowance: audit first, and a lost session stops the change before Usage', async () => {
   const events = [];
   const admin = realAdmin({ events });
   await withApp({ admin }, async ({ call, sessions, signedIn }) => {
@@ -317,7 +317,7 @@ test('allowance: audit first, and a lost session stops the change before Usage',
   assert.ok(!unaudited.includes('usage'));
 });
 
-test('shutdown waits for admitted staff work, then closes both pools and telemetry', async () => {
+test('API-58 shutdown waits for admitted staff work, then closes both pools and telemetry', async () => {
   const events = [];
   let release;
   const lookup = new Promise((resolve) => (release = resolve));

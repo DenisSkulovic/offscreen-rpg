@@ -54,11 +54,11 @@ const assertNoDevRoutes = async (get) => {
   }
 };
 
-test('the app has no dev routes unless local inspection is passed in', async () => {
+test('API-3 the app has no dev routes unless local inspection is passed in', async () => {
   await withApp({ story: poc() }, assertNoDevRoutes);
 });
 
-test('the release entry refuses either inspection setting before connecting', () => {
+test('API-2 the release entry refuses either inspection setting before connecting', () => {
   // Reports any connection attempt, even one whose error startup would swallow.
   const noConnections = `data:text/javascript,${encodeURIComponent(`
     import net from 'node:net';
@@ -95,7 +95,7 @@ test('the release entry refuses either inspection setting before connecting', ()
   }
 });
 
-test('the dev routes do not exist outside development-poc', async () => {
+test('API-3 the dev routes do not exist outside development-poc', async () => {
   for (const story of [
     undefined,
     surface({}),
@@ -106,7 +106,7 @@ test('the dev routes do not exist outside development-poc', async () => {
   }
 });
 
-test('capabilities follow the allowlist and held reads are not routed', async () => {
+test('API-26 capabilities follow the allowlist and held reads are not routed', async () => {
   await withLocalApp({ story: poc() }, async (get) => {
     const response = await get('dev/capabilities');
     assert.equal(response.status, 200);
@@ -122,7 +122,7 @@ test('capabilities follow the allowlist and held reads are not routed', async ()
   });
 });
 
-test('shapes, validation and the cursor refusal', async () => {
+test('API-14 API-34 shapes, validation and the cursor refusal', async () => {
   const seen = [];
   const devOperations = {
     readWorkbench: async (_db, _cfg, actor, input) => {
@@ -195,7 +195,7 @@ test('shapes, validation and the cursor refusal', async () => {
   });
 });
 
-test('denied, missing, unaudited and broken reads are one 404', async () => {
+test('API-21 API-26 denied, missing, unaudited and broken reads are one 404', async () => {
   const outcomes = [
     async () => ({ kind: 'not-found' }),
     async () => {
@@ -237,7 +237,7 @@ test('denied, missing, unaudited and broken reads are one 404', async () => {
   assert.equal(new Set(bodies).size, 1);
 });
 
-test('a refused stream open is concealed and its denial audited', async () => {
+test('API-26 API-39 a refused stream open is concealed and its denial audited', async () => {
   const rows = [];
   const tx = { insert: () => ({ values: async (row) => rows.push(row) }) };
   const db = { transaction: async (work) => work(tx) };
@@ -252,7 +252,7 @@ test('a refused stream open is concealed and its denial audited', async () => {
   );
 });
 
-test('a failing dev event iterator ends the stream without exposing the error', async () => {
+test('API-39 API-44 a failing dev event iterator ends the stream without exposing the error', async () => {
   const devOperations = {
     openDevStream: async () => ({
       close() {},
@@ -274,7 +274,7 @@ test('a failing dev event iterator ends the stream without exposing the error', 
   );
 });
 
-test('only a timeline row moves the event id', async () => {
+test('API-35 API-40 only a timeline row moves the event id', async () => {
   const events = [
     { type: 'changed' },
     { type: 'timeline', id: `${ID}:1.0`, kind: 'step', data: { ordinal: 1 } },
@@ -304,7 +304,7 @@ test('only a timeline row moves the event id', async () => {
   );
 });
 
-test('a heartbeat is a typed frame that repeats the last timeline id', async () => {
+test('API-40 a heartbeat is a typed frame that repeats the last timeline id', async () => {
   const devOperations = {
     openDevStream: async () => ({
       close() {},
@@ -335,7 +335,7 @@ test('a heartbeat is a typed frame that repeats the last timeline id', async () 
   );
 });
 
-test('the three inspection codes have statuses and conceal the audit', () => {
+test('API-26 API-41 the three inspection codes have statuses and conceal the audit', () => {
   assert.equal(REFUSAL_STATUS.inspection_not_permitted, 403);
   assert.equal(REFUSAL_STATUS.hold_not_permitted, 403);
   assert.equal(REFUSAL_STATUS.audit_unavailable, 404);
@@ -344,7 +344,7 @@ test('the three inspection codes have statuses and conceal the audit', () => {
   }
 });
 
-test('the preview subscriber is a separate user of development-poc only', () => {
+test('API-3 API-5 the preview subscriber is a separate user of development-poc only', () => {
   const env = {
     OFFSCREEN_DEPLOYMENT: 'development-poc',
     REDIS_URL: 'redis://hints:x@127.0.0.1:6379',
@@ -365,7 +365,7 @@ test('the preview subscriber is a separate user of development-poc only', () => 
   }
 });
 
-test('the dev stream is given a check of the opening session', async () => {
+test('API-25 the dev stream is given a check of the opening session', async () => {
   const checks = [];
   const devOperations = {
     openDevStream: async (deps) => {

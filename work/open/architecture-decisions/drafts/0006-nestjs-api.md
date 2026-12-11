@@ -13,10 +13,10 @@ The [first technical architecture](https://github.com/DenisSkulovic/offscreen-rp
 
 ## Decision drivers
 
-- **Authentication before every operation.** Only the verified session user reaches an operation, and a missing session stops the request first ([authentication](../system/identity-and-access.md#authentication), [API actor](../../apps/api/REQUIREMENTS.md#actor)).
+- **Authentication before every operation.** Only the verified session user reaches an operation, and a missing session stops the request first ([authentication](../system/identity-and-access.md#authentication), [API-16 to API-21](../../apps/api/REQUIREMENTS.md#required-behavior)).
 - **A thin composition root.** Controllers authenticate, parse, delegate and map, and domain packages stay free of the framework ([P1](../architecture/solution-strategy.md#p1-applications-are-composition-roots), [P6](../architecture/solution-strategy.md#p6-guarantees-live-with-their-owner)).
 - **Private projection at the boundary.** Responses carry only what the caller may see, validated against the package's schemas ([what a response carries](../system/privacy-and-data-lifecycle.md#what-a-response-carries)).
-- **Long-lived update streams** next to ordinary requests ([reads and event stream](../../apps/api/REQUIREMENTS.md#reads-and-event-stream)).
+- **Long-lived update streams** next to ordinary requests ([API event streams](../../apps/api/REQUIREMENTS.md#required-behavior)).
 - **Maintainability.** A conventional structure an engineer or coding agent new to the code can follow.
 
 ## Considered options
@@ -52,4 +52,4 @@ The NestJS dependency stays in `apps/api`; domain packages do not import it.
 - [Building blocks: applications and services](../architecture/building-blocks.md#applications-and-services)
 - [Solution strategy: P1](../architecture/solution-strategy.md#p1-applications-are-composition-roots)
 - [Identity and access: authentication](../system/identity-and-access.md#authentication)
-- [API requirements: actor](../../apps/api/REQUIREMENTS.md#actor)
+- [API requirements: authentication](../../apps/api/REQUIREMENTS.md#required-behavior)

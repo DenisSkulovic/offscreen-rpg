@@ -61,7 +61,7 @@ function assertProblem(response, status, code) {
   assert.equal(body.code, code);
 }
 
-test('every table code maps to its status', async () => {
+test('API-41 every table code maps to its status', async () => {
   await withThrowing(async (get) => {
     for (const [code, status] of Object.entries(REFUSAL_STATUS)) {
       const response = await get(new RefusalError(code));
@@ -73,7 +73,7 @@ test('every table code maps to its status', async () => {
   });
 });
 
-test('unknown outcomes and content outcomes are sanitized 503s', async () => {
+test('API-42 API-46 unknown outcomes and content outcomes are sanitized 503s', async () => {
   await withThrowing(async (get) => {
     assertProblem(
       await get({ status: 'commitUnknown' }),
@@ -93,7 +93,7 @@ test('unknown outcomes and content outcomes are sanitized 503s', async () => {
   });
 });
 
-test('denied authority and a missing resource are byte-identical', async () => {
+test('API-21 denied authority and a missing resource are byte-identical', async () => {
   await withThrowing(async (get) => {
     const denied = new AuthorityDenied();
     const first = await get(denied);
@@ -108,7 +108,7 @@ test('denied authority and a missing resource are byte-identical', async () => {
   });
 });
 
-test('nothing from an error reaches the body', async () => {
+test('API-42 nothing from an error reaches the body', async () => {
   await withThrowing(async (get) => {
     const sql = Object.assign(new Error('select secret-canary'), {
       code: '23505',
@@ -132,7 +132,7 @@ test('nothing from an error reaches the body', async () => {
   });
 });
 
-test('each 5xx writes one diagnostic of its classification and request id only', async () => {
+test('API-43 each 5xx writes one diagnostic of its classification and request id only', async () => {
   const lines = [];
   const logger = createLogger(
     { serviceName: 'game-api' },
@@ -250,7 +250,7 @@ const STORY_ENV = {
   OBJECT_STORAGE_REGION: 'region',
 };
 
-test('story configuration parses, bounds the quote lifetime and reports names only', () => {
+test('API-6 API-7 story configuration parses, bounds the quote lifetime and reports names only', () => {
   const config = readStoryConfig(STORY_ENV);
   assert.equal(config.quoteTtlSeconds, 600);
   assert.equal(config.quoteKeys.current.kid, 'k1');

@@ -22,7 +22,7 @@ async function withApp(checkConnection, run) {
   }
 }
 
-test('liveness is outside /api and never touches the database', async () => {
+test('API-54 liveness is outside /api and never touches the database', async () => {
   await withApp(
     async () => {
       throw new Error('database down');
@@ -37,7 +37,7 @@ test('liveness is outside /api and never touches the database', async () => {
   );
 });
 
-test('readiness reflects the database and recovers', async () => {
+test('API-55 readiness reflects the database and recovers', async () => {
   let up = true;
   await withApp(
     async () => {
@@ -55,7 +55,7 @@ test('readiness reflects the database and recovers', async () => {
   );
 });
 
-test('responses carry helmet headers', async () => {
+test('API-36 responses carry helmet headers', async () => {
   await withApp(
     async () => {},
     async (url) => {

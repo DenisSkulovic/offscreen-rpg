@@ -84,7 +84,7 @@ The interface specification is the history in [`migrations/`](migrations) (its j
 ## Not required
 
 - An admission queue, a retry framework or telemetry: the hosts report the pool through [pool metrics](../observability/README.md), and retries belong to the operation's owner ([retries](../../../docs/system/durability-and-recovery.md#required-behavior)).
-- Draining admitted work before `close()`: the host stops its intake first ([API process lifecycle](../../../apps/api/REQUIREMENTS.md#process-lifecycle)).
+- Draining admitted work before `close()`: the host stops its intake first ([API process lifecycle](../../../apps/api/REQUIREMENTS.md#required-behavior)).
 - How many pools a process opens and their sizes: the composition roots, under [capacity admission](../../../docs/system/performance-and-capacity.md#required-behavior).
 - Declaring tables, queries and transaction boundaries: each capability package ([data conventions](../../../.agents/rules/stack-data.md#ownership)).
 - Generating, checking and reviewing the history: [`tools/db-migrations`](../../../tools/db-migrations/README.md#requirements).

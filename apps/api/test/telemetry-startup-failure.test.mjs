@@ -6,7 +6,7 @@ import { fileURLToPath, URL } from 'node:url';
 
 const MAIN = fileURLToPath(new URL('../dist/src/main.js', import.meta.url));
 
-test('a failed startup logs one static record and exits nonzero', () => {
+test('API-59 a failed startup logs one static record and exits nonzero', () => {
   const child = spawnSync(process.execPath, [MAIN], {
     env: { OTEL_SDK_DISABLED: 'true', API_PORT: 'SECRET-CANARY' },
     encoding: 'utf8',

@@ -10,7 +10,7 @@ import { createAuth } from '@offscreen/authn';
 
 const ORIGIN = 'http://localhost:3000';
 
-test('completion logs carry only safe fields, for success, 404, refusal and other methods', async () => {
+test('API-48 API-62 completion logs carry only safe fields, for success, 404, refusal and other methods', async () => {
   const lines = [];
   const logger = createLogger(
     { serviceName: 'game-api' },
@@ -204,7 +204,7 @@ const terminalCases = [
 ];
 
 for (const { name, handler, client, expected } of terminalCases) {
-  test(`${name} writes one terminal record`, async () => {
+  test(`API-48 ${name} writes one terminal record`, async () => {
     const records = await recordsFor(handler, client);
     assert.equal(records.length, 1);
     const [record] = records;

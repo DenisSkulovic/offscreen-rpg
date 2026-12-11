@@ -84,7 +84,7 @@ test('live story settings fail on the unreachable Temporal, not on funding confi
     (error) => error instanceof Error && !/secret-canary/.test(error.message),
   );
 });
-test('an unreachable Redis writes a fixed warning and nothing from the error', async (t) => {
+test('API-62 an unreachable Redis writes a fixed warning and nothing from the error', async (t) => {
   // Only Temporal is replaced; the Redis clients are real and find nothing listening.
   t.mock.method(Connection, 'connect', async () => ({
     close: async () => {},

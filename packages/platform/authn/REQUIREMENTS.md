@@ -1,6 +1,6 @@
 # Authentication requirements
 
-Component requirements of `@offscreen/authn`, ID prefix `AN`. **Owns:** sign-in with GitHub, the database-backed session and its verification, sign-out, the browser-safe projection of the signed-in user with its session incarnation tag, each user's display settings, the identity reads Admin uses, and the identity tables. **Does not own:** which operations a host exposes, its HTTP refusals and draining ([API](../../../apps/api/REQUIREMENTS.md#actor)), the browser's session fencing and sign-in screens ([authn-web](../../web/authn/REQUIREMENTS.md)), any authorization, or the database pool ([db](../../foundation/db/REQUIREMENTS.md)). The source map, development notes and known gaps are in the [README](README.md).
+Component requirements of `@offscreen/authn`, ID prefix `AN`. **Owns:** sign-in with GitHub, the database-backed session and its verification, sign-out, the browser-safe projection of the signed-in user with its session incarnation tag, each user's display settings, the identity reads Admin uses, and the identity tables. **Does not own:** which operations a host exposes, its HTTP refusals and draining ([API](../../../apps/api/REQUIREMENTS.md#required-behavior)), the browser's session fencing and sign-in screens ([authn-web](../../web/authn/REQUIREMENTS.md)), any authorization, or the database pool ([db](../../foundation/db/REQUIREMENTS.md)). The source map, development notes and known gaps are in the [README](README.md).
 
 ## Purpose
 
@@ -29,7 +29,7 @@ Establish who is making a request: a stable local user behind a verified, databa
 - **AN-13** If GitHub refuses the code or answers with an error, or the state is missing, unknown or already used, the callback redirects to the error URL with an `error` code, issues no session and creates no user. `@offscreen/authn-web` relies on the redirect to show what went wrong.
 - **AN-14** If provisioning fails, the callback issues no session and leaves no user and no association.
 - **AN-15** If issuing the session fails after provisioning, the callback issues no session. The provisioned user remains, and a later sign-in reaches it.
-- **AN-16** If the handler meets a failure it has no typed refusal for (a store error, an unparseable GitHub profile), it rejects with that failure and has produced no response, cookie or redirect, so the host answers it with its own [sanitized error](../../../apps/api/REQUIREMENTS.md#status-meanings).
+- **AN-16** If the handler meets a failure it has no typed refusal for (a store error, an unparseable GitHub profile), it rejects with that failure and has produced no response, cookie or redirect, so the host answers it with its own [sanitized error](../../../apps/api/REQUIREMENTS.md#required-behavior).
 
 **Session read.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication).
 
@@ -49,7 +49,7 @@ Establish who is making a request: a stable local user behind a verified, databa
 - **AN-55** Updating display settings for the verified actor stores exactly the given values for that user only and returns them; the next session read returns them. (not built)
 - **AN-56** If an update names a setting or a value outside the allowed set, it is refused and no setting changes. (not built)
 
-**Session incarnation tag.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication) (the marker that detects a changed session) and used by the API as its [session incarnation](../../../apps/api/REQUIREMENTS.md#session-incarnation). The interface specification is the tag format and header name in [`src/schemas.ts`](src/schemas.ts) and [`src/owner-tag.ts`](src/owner-tag.ts).
+**Session incarnation tag.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication) (the marker that detects a changed session) and used by the API as its [session incarnation](../../../apps/api/REQUIREMENTS.md#required-behavior). The interface specification is the tag format and header name in [`src/schemas.ts`](src/schemas.ts) and [`src/owner-tag.ts`](src/owner-tag.ts).
 
 - **AN-23** A session's tag is the same at every read on every instance configured with the same secret. It differs for every other session, including a new sign-in of the same user, and under another secret.
 - **AN-24** The tag is a keyed one-way derivation of the user and session under a key derived from the secret, so it reveals neither the session id nor the secret. (analysis)
@@ -114,7 +114,7 @@ Constrained by [privacy and data lifecycle](../../../docs/system/privacy-and-dat
 ## Not required
 
 - Authorization, membership, operator grants, eligibility and spending: the owning domains ([authorization](../../../docs/system/identity-and-access.md#authorization), [financial integrity](../../../docs/system/financial-integrity.md)).
-- Choosing which auth operations are reachable, request body limits, answering `unauthenticated` with 401 and `unavailable` with 503, the HTTP error boundary and draining operations at shutdown: the [API](../../../apps/api/REQUIREMENTS.md#actor).
+- Choosing which auth operations are reachable, request body limits, answering `unauthenticated` with 401 and `unavailable` with 503, the HTTP error boundary and draining operations at shutdown: the [API](../../../apps/api/REQUIREMENTS.md#required-behavior).
 - Fencing browser state when the session changes, and the sign-in and sign-out screens: [authn-web](../../web/authn/REQUIREMENTS.md).
 - Authenticating durable work: it carries the admitted actor, never a session ([story membership](../../../docs/system/identity-and-access.md#story-membership)).
 - The connection pool and its lifecycle: [db](../../foundation/db/REQUIREMENTS.md).

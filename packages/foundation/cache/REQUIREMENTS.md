@@ -53,7 +53,7 @@ Give each process that uses Redis, for optional cache-aside reads and for publis
 - What to cache, key identity, expiry, value validation and size, and falling back to the origin on a miss or failure: the consuming capability, under the [Redis and caching conventions](../../../.agents/rules/stack-data.md#redis-and-caching), which also rule out a generic cache-aside helper or strategy layer.
 - In-process caches: a bounded `lru-cache` or `Map` in the consuming package, with no Redis ([Redis and caching conventions](../../../.agents/rules/stack-data.md#redis-and-caching)).
 - Channel names, message content and when to publish: [Story Play](../../domain/story-play/REQUIREMENTS.md#best-effort).
-- Connecting at startup, readiness, admission control and draining before `destroy()`: the host composition roots ([API process lifecycle](../../../apps/api/REQUIREMENTS.md#process-lifecycle)).
+- Connecting at startup, readiness, admission control and draining before `destroy()`: the host composition roots ([API process lifecycle](../../../apps/api/REQUIREMENTS.md#required-behavior)).
 - Retrying a failed command: the caller, which knows whether the command is idempotent ([retries](../../../docs/system/durability-and-recovery.md#required-behavior)).
 - Connection pools for blocking commands or `WATCH` transactions: the SDK's `createClientPool`, created by the consumer that needs one ([client conventions](../../../.agents/rules/stack-data.md#redis-and-caching)).
 - Installing and operating Redis, its users and their permissions: [development Redis](../../../infra/development/README.md#optional-redis-service) and the [Redis platform](../../../infra/platform/redis/README.md#requirements).

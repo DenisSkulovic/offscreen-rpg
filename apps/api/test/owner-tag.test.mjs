@@ -56,7 +56,7 @@ async function startApp() {
 
 const tag = (id) => deriveOwnerTag(KEY, USER.id, id);
 
-test('guard outcomes: missing 428, malformed and duplicate 400, unequal 409, equal 200', async () => {
+test('API-23 guard outcomes: missing 428, malformed and duplicate 400, unequal 409, equal 200', async () => {
   const app = await startApp();
   try {
     const url = `${await app.getUrl()}/t/spy`;

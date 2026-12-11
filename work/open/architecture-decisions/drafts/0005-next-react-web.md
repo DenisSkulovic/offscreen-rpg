@@ -11,7 +11,7 @@ Participants and operators use Storyhand in a desktop browser. Visitors arrive w
 
 The [first client design](https://github.com/DenisSkulovic/offscreen-rpg/blob/fd4b424ac202cf0630e7d1164279fd6c08a40bf7/docs/technical/client-and-identity.md#react-and-nextjs) (September 2026) chose Next.js App Router for the combined public site and private application. It noted that React with Vite and a router would be simpler if the whole product were a client application, accepted that caching and the server and client boundary then need explicit handling, and kept domain commands in the API rather than in Next server code. In November 2026 the original record [D-0002](https://github.com/DenisSkulovic/offscreen-rpg/blob/43cc44b0643e629ea0c7960208b66249b8ea428d/docs/decisions/D-0002--react-next-client.md) kept Next.js and React, and the [client architecture](https://github.com/DenisSkulovic/offscreen-rpg/blob/a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3/docs/technical/client/architecture.md#8-alternatives-rejected-no-open-architect-level-menu) of that time declined a client-only rewrite. D-0002 also chose data-fetching libraries and an update transport.
 
-This record supersedes [0002](0002-react-next-client.md). It covers only the web framework. The library and transport choices of 0002 are not carried forward here; where they still apply, the web packages and the [API requirements](../../apps/api/REQUIREMENTS.md#reads-and-event-stream) own them. React Router's framework mode was not recorded as compared; it is included below as the mainstream alternative a reasonable engineer would weigh.
+This record supersedes [0002](0002-react-next-client.md). It covers only the web framework. The library and transport choices of 0002 are not carried forward here; where they still apply, the web packages and the [API requirements](../../apps/api/REQUIREMENTS.md#required-behavior) own them. React Router's framework mode was not recorded as compared; it is included below as the mainstream alternative a reasonable engineer would weigh.
 
 ## Decision drivers
 
@@ -50,4 +50,4 @@ We will build the web application with Next.js App Router and React, as a thin a
 
 - [Building blocks: applications and services](../architecture/building-blocks.md#applications-and-services) and [web packages](../architecture/building-blocks.md#web-packages)
 - [Solution strategy: P1](../architecture/solution-strategy.md#p1-applications-are-composition-roots) and [P3](../architecture/solution-strategy.md#p3-the-browser-side-is-separate)
-- [API requirements: reads and event stream](../../apps/api/REQUIREMENTS.md#reads-and-event-stream)
+- [API requirements: event streams](../../apps/api/REQUIREMENTS.md#required-behavior)

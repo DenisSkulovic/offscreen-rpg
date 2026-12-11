@@ -87,7 +87,7 @@ const admitted = {
   attemptId: OTHER,
 };
 
-test('without a starter or writer every quote and command is unavailable and nothing is called', async () => {
+test('API-4 without a starter or writer every quote and command is unavailable and nothing is called', async () => {
   let calls = 0;
   const operations = {
     admitDecision: async () => ((calls += 1), admitted),
@@ -109,7 +109,7 @@ test('without a starter or writer every quote and command is unavailable and not
   assert.equal(calls, 0);
 });
 
-test('a command delegates once, starts once and a failed start keeps the 202', async () => {
+test('API-32 API-33 a command delegates once, starts once and a failed start keeps the 202', async () => {
   const seen = [];
   const started = [];
   let result = admitted;
@@ -206,7 +206,7 @@ test('a command delegates once, starts once and a failed start keeps the 202', a
   );
 });
 
-test('a failed start writes one fixed warning and nothing from the error', async () => {
+test('API-33 a failed start writes one fixed warning and nothing from the error', async () => {
   const lines = [];
   const logger = createLogger(
     { serviceName: 'game-api' },
@@ -247,7 +247,7 @@ test('a failed start writes one fixed warning and nothing from the error', async
   assert.doesNotMatch(JSON.stringify(lines), /temporal down/);
 });
 
-test('quotes drop the status member and reads map their results', async () => {
+test('API-14 API-23 API-24 API-34 quotes drop the status member and reads map their results', async () => {
   const quoted = { status: 'quoted', quoteToken: 't', commandKey: OTHER };
   await withStory(
     {
@@ -319,7 +319,7 @@ test('quotes drop the status member and reads map their results', async () => {
   );
 });
 
-test('without story settings the quote, command, stream and starter routes are unavailable', async () => {
+test('API-4 without story settings the quote, command, stream and starter routes are unavailable', async () => {
   const unset = {
     keys: undefined,
     quoteTtlSeconds: undefined,
@@ -346,7 +346,7 @@ test('without story settings the quote, command, stream and starter routes are u
   );
 });
 
-test('story settings are all absent or all valid', () => {
+test('API-7 story settings are all absent or all valid', () => {
   assert.equal(readStoryConfig({}), undefined);
   assert.equal(readStoryConfig({ REDIS_URL: '  ' }), undefined);
   const ring = (name) => ({
@@ -396,7 +396,7 @@ test('story settings are all absent or all valid', () => {
   }
 });
 
-test('scripted routes refuse outside development-poc', () => {
+test('API-3 API-5 scripted routes refuse outside development-poc', () => {
   const ring = (name) => ({
     current: { [name]: 'k', key: Buffer.alloc(32).toString('base64url') },
     previous: [],
@@ -438,7 +438,7 @@ test('scripted routes refuse outside development-poc', () => {
   assert.throws(() => readStoryConfig(base), /WRITER_ROUTES/);
 });
 
-test('the stream session check fails once the opening session is gone', async () => {
+test('API-25 the stream session check fails once the opening session is gone', async () => {
   const auth = { ownerTagKey: undefined, api: {} };
   auth.ownerTagKey = createAuth(
     {},
