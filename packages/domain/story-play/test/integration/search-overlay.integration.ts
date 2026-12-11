@@ -23,8 +23,10 @@ import {
   bounded,
   effectsFor,
   grepInvocation,
+  headRow,
   identityOf,
   openWorking,
+  queryRows,
   replaceExecutor,
   sha256,
   withMigrator,
@@ -37,13 +39,13 @@ before(async () => {
   fx = await provision();
 });
 after(async () => {
-  await fx?.cleanup();
+  await fx.cleanup();
 });
 
 /** `afterMasks` is the barrier: it runs once the search's snapshot holds the masked ids. */
 const optionsOf = (
   h: WorkingHarness,
-  afterMasks: () => Promise<void> = async () => {},
+  afterMasks: () => Promise<void> = () => Promise.resolve(),
   identity = identityOf(h),
 ): OverlaySearchHostOptions => ({
   db: fx.runtime,
@@ -83,9 +85,8 @@ async function items(
     { query, mode: 'content', limit: 20 },
     new AbortController().signal,
   );
-  assert.equal(result.kind, 'ok');
   if (result.kind !== 'ok') {
-    return [];
+    assert.fail(`search did not succeed for "${query}"`);
   }
   assert.equal(result.incomplete, undefined, `incomplete for "${query}"`);
   return result.items;
@@ -178,10 +179,13 @@ test('no mutation: the paused search returns exactly what an unpaused one does',
   const h = await oneBaseDocument();
   const before = identities(await items(h, 'apple'));
   assert.equal(before.length, 1);
-  assert.equal(before[0]!.documentId, h.base.documents.get('a.md')!.documentId);
-  assert.doesNotMatch(before[0]!.versionId, /^working:/);
+  const baseline = headRow(before, 'baseline search item');
+  const baseDoc = h.base.documents.get('a.md');
+  assert.ok(baseDoc);
+  assert.equal(baseline.documentId, baseDoc.documentId);
+  assert.doesNotMatch(baseline.versionId, /^working:/);
   assert.deepEqual(
-    identities(await itemsAcross(h, 'apple', async () => {})),
+    identities(await itemsAcross(h, 'apple', () => Promise.resolve())),
     before,
   );
 });
@@ -196,8 +200,10 @@ test('an edit committed after mask capture is not in that search: one base versi
 
   const next = identities(await items(h, 'apple'));
   assert.equal(next.length, 1);
-  assert.equal(next[0]!.documentId, before[0]!.documentId);
-  assert.match(next[0]!.versionId, /^working:/);
+  const edited = headRow(next, 'edited search item');
+  const prior = headRow(before, 'pre-edit search item');
+  assert.equal(edited.documentId, prior.documentId);
+  assert.match(edited.versionId, /^working:/);
 });
 
 test('a discard committed after mask capture is not in that search: the working version stays', async () => {
@@ -206,7 +212,8 @@ test('a discard committed after mask capture is not in that search: the working 
   await edit(h, 'alpha zephyr meadow');
   const before = identities(await items(h, 'zephyr OR apple'));
   assert.equal(before.length, 1);
-  assert.match(before[0]!.versionId, /^working:/);
+  const working = headRow(before, 'working search item');
+  assert.match(working.versionId, /^working:/);
 
   const during = await itemsAcross(h, 'zephyr OR apple', () =>
     h.mount().discard({ path: 'a.md' }),
@@ -260,21 +267,27 @@ test('a settled search records one row whose digest is the returned result', asy
   const h = await oneBaseDocument();
   const search = settled(h);
   const output = await search.run();
-  const rows = await search.rows();
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0]!.status, 'ok');
-  assert.deepEqual(rows[0]!.served_observations, [
+  const effectRows = await search.rows();
+  assert.equal(effectRows.length, 1);
+  const effect = headRow(effectRows, 'search effect row');
+  assert.equal(effect.status, 'ok');
+  const baseMeta = h.base.documents.get('a.md');
+  assert.ok(baseMeta);
+  assert.deepEqual(effect.served_observations, [
     {
       scope: 'working:candidate',
-      document_id: h.base.documents.get('a.md')!.documentId,
+      document_id: baseMeta.documentId,
       revision: 0,
     },
   ]);
-  const digest = rows[0]!.result_digest!;
+  const digest = effect.result_digest;
+  assert.ok(digest);
   const stored = await fx.runtime.transaction((tx) =>
     readContentTexts(tx, h.storyId, [digest]),
   );
-  assert.deepEqual(JSON.parse(stored.get(digest)!), output);
+  const storedText = stored.get(digest);
+  assert.ok(storedText);
+  assert.deepEqual(JSON.parse(storedText), output);
 });
 
 test('an executor replaced after the snapshot opened is denied with no row', async () => {
@@ -310,7 +323,7 @@ test('the ranked working prefix is chosen by stored size: later bodies are never
     withMigrator(fx, (c) =>
       c.query(
         `update story_play_content set payload = '\\xdeadbeef'::bytea${
-          byteLength === undefined ? '' : `, byte_length = ${byteLength}`
+          byteLength === undefined ? '' : `, byte_length = ${String(byteLength)}`
         } where story_id = $1 and digest = $2`,
         [h.storyId, sha256(text)],
       ),
@@ -349,8 +362,10 @@ test('metadata search finds new and renamed working documents, literally and cas
       { query, mode: 'metadata', limit: 20 },
       new AbortController().signal,
     );
-    assert.equal(result.kind, 'ok');
-    return result.kind === 'ok' ? result.items.map((i) => i.path) : [];
+    if (result.kind !== 'ok') {
+      assert.fail(`metadata search failed for "${query}"`);
+    }
+    return result.items.map((i) => i.path);
   };
   assert.deepEqual(await paths('lore/'), [
     'lore/kept.md',
@@ -385,16 +400,20 @@ test('working metadata: a moved document keeps its pinned title; a base that is 
   assert.deepEqual(await paths('lore/harbor'), ['lore/port.md']);
   assert.deepEqual(await paths('lore/new'), ['lore/new.md']);
 
-  const harbor = h.base.documents.get('lore/harbor.md')!.documentId;
+  const harborMeta = h.base.documents.get('lore/harbor.md');
+  assert.ok(harborMeta);
+  const harbor = harborMeta.documentId;
   const versionOf = async (documentId: string): Promise<string> =>
-    (
+    headRow(
       await withMigrator(fx, (c) =>
-        c.query(
+        queryRows<{ version_id: string }>(
+          c,
           'select version_id from collection_document_version where document_id = $1 and to_edition is null',
           [documentId],
         ),
-      )
-    ).rows[0].version_id as string;
+      ),
+      'current document version',
+    ).version_id;
   const own = await versionOf(harbor);
   const pointAt = (versionId: string) =>
     withSuperuser(fx, async (superuser) => {
@@ -421,14 +440,15 @@ test('working metadata: a moved document keeps its pinned title; a base that is 
     ],
   });
   assert.equal(later.kind, 'committed');
+  const otherMeta = h.base.documents.get('lore/other.md');
+  const foreignMeta = foreign.base.documents.get('secret-title.md');
+  assert.ok(otherMeta && foreignMeta);
   const invalid = {
     // The version lore/other.md, also live, validly owns: the whole read is refused.
     'another live document of the same edition': await versionOf(
-      h.base.documents.get('lore/other.md')!.documentId,
+      otherMeta.documentId,
     ),
-    'another collection': await versionOf(
-      foreign.base.documents.get('secret-title.md')!.documentId,
-    ),
+    'another collection': await versionOf(foreignMeta.documentId),
     'another edition': await versionOf(harbor),
     'a missing version': crypto.randomUUID(),
   };

@@ -47,8 +47,10 @@ import {
 import {
   bounded,
   effectRows,
+  headRow,
   newBaseCollection,
   openWorking,
+  queryRows,
   sha256,
   waitForBlocked,
   withSuperuser,
@@ -63,15 +65,37 @@ before(async () => {
   await admin.connect();
 });
 after(async () => {
-  await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  await admin.end().catch(() => undefined);
+  await fx.cleanup();
 });
 
 /** A signal that is never aborted. */
 const live = new AbortController().signal;
 
-const rows = async (text: string, params: unknown[] = []) =>
-  (await admin.query(text, params)).rows;
+interface CountRow {
+  n: number;
+}
+
+interface LockTypeCountRow {
+  locktype: string;
+  n: number;
+}
+
+interface EffectStatusRow {
+  status: string;
+}
+
+interface ContentDigestRow {
+  class: string;
+  media_type: string;
+  n: number;
+  erased_at: string | null;
+}
+
+const rows = <T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+) => queryRows<T>(admin, text, params);
 
 /** The refusal a seal raised, as the owner's `LocalToolRefusal`. */
 async function refusedWith(run: Promise<unknown>): Promise<LocalToolRefusal> {
@@ -190,9 +214,8 @@ test('a seal replay after a lost acknowledgement resolves to the same sealed dig
     ...asked,
     intentSha256: sha256('submit one'),
   });
-  assert.equal(resolved.kind, 'stored');
   if (resolved.kind !== 'stored') {
-    return;
+    assert.fail(`expected stored resolve, got ${resolved.kind}`);
   }
   assert.equal(resolved.result.kind, 'seal');
   assert.equal(resolved.result.digest, sealed);
@@ -226,11 +249,11 @@ test('a seal replay after a lost acknowledgement resolves to the same sealed dig
     (e) => e instanceof LocalToolRefusal && e.refusal === 'denied',
   );
   assert.equal((await attemptRow(h)).sealed_digest, sealed);
-  const receipts = await rows(
+  const receipts = await rows<CountRow>(
     `select count(*)::int as n from working_receipt where working_set_id = $1 and result->>'kind' = 'seal'`,
     [h.setId],
   );
-  assert.equal(receipts[0].n, 1);
+  assert.equal(headRow(receipts, 'seal receipt count').n, 1);
 });
 
 test('every seal refusal rolls back atomically: the attempt stays running, nothing is sealed, the model can correct', async () => {
@@ -447,20 +470,17 @@ test('a seal racing a write is serialized by the working_set lock: the write que
     );
     // The write waits behind the seal on the attempt row: two distinct ungranted lock waits.
     await waitForBlocked(fx, 2);
-    const waits = await withSuperuser(
-      fx,
-      async (o) =>
-        (
-          await o.query(
-            `select locktype, count(*)::int as n from pg_locks
+    const waits = await withSuperuser(fx, (o) =>
+      queryRows<LockTypeCountRow>(
+        o,
+        `select locktype, count(*)::int as n from pg_locks
            where not granted and database = (select oid from pg_database where datname = current_database())
               or (not granted and locktype in ('transactionid', 'tuple'))
            group by locktype order by locktype`,
-          )
-        ).rows,
+      ),
     );
     assert.ok(
-      waits.reduce((n, r) => n + (r.n as number), 0) >= 2,
+      waits.reduce((n, r) => n + r.n, 0) >= 2,
       `expected two ungranted lock requests, saw ${JSON.stringify(waits)}`,
     );
     await holder.query('commit');
@@ -481,11 +501,11 @@ test('a seal racing a write is serialized by the working_set lock: the write que
   } finally {
     await holder.end();
   }
-  const revs = await rows(
+  const revs = await rows<CountRow>(
     'select count(*)::int as n from story_play_working_revision where working_set_id = $1',
     [h.setId],
   );
-  assert.equal(revs[0].n, 1);
+  assert.equal(headRow(revs, 'revision count').n, 1);
 });
 
 test('a sealed attempt blocks every later fenced write, move, delete and seal', async () => {
@@ -498,7 +518,7 @@ test('a sealed attempt blocks every later fenced write, move, delete and seal', 
     first.invocation,
     live,
   );
-  const before = await rows(
+  const before = await rows<CountRow>(
     'select count(*)::int as n from story_play_working_revision where working_set_id = $1',
     [h.setId],
   );
@@ -521,11 +541,14 @@ test('a sealed attempt blocks every later fenced write, move, delete and seal', 
     ),
     (e) => e instanceof LocalToolRefusal && e.refusal === 'denied',
   );
-  const after = await rows(
+  const after = await rows<CountRow>(
     'select count(*)::int as n from story_play_working_revision where working_set_id = $1',
     [h.setId],
   );
-  assert.equal(after[0].n, before[0].n);
+  assert.equal(
+    headRow(after, 'revision count after').n,
+    headRow(before, 'revision count before').n,
+  );
 });
 
 test('the provider and the seal both refuse an earlier passage as published-passage; a supporting document stays editable', async () => {
@@ -536,8 +559,11 @@ test('the provider and the seal both refuse an earlier passage as published-pass
       'old/free.md': 'Free text.',
     },
   });
-  const passageDoc = h.base.documents.get('old/passage.md')!.documentId;
-  const noteDoc = h.base.documents.get('old/note.md')!.documentId;
+  const passageMeta = h.base.documents.get('old/passage.md');
+  const noteMeta = h.base.documents.get('old/note.md');
+  assert.ok(passageMeta && noteMeta);
+  const passageDoc = passageMeta.documentId;
+  const noteDoc = noteMeta.documentId;
   // Editing before publication is allowed (the control), then the passage is published.
   await h.mount().fs.writeFile('old/passage.md', 'The old passage, revised.');
   await recordPublishedDocument(
@@ -564,11 +590,11 @@ test('the provider and the seal both refuse an earlier passage as published-pass
       [{ kind: 'known-no-effect', reason: 'MoveRefusal' }],
       what,
     );
-    const effect = await rows(
+    const effect = await rows<EffectStatusRow>(
       `select status from story_play_tool_effect where attempt_id = $1 and effect_key = $2`,
       [h.attemptId, mount.invocation.effectKey],
     );
-    assert.equal(effect[0].status, 'recoverable', what);
+    assert.equal(headRow(effect, 'tool effect status').status, 'recoverable', what);
   };
   const w = h.mount();
   await refused(w.fs.writeFile('old/passage.md', 'tampered'), 'write', w);
@@ -648,14 +674,14 @@ test('a direct passage is stored through putContent; an erased digest is refused
     probe.invocation,
     live,
   );
-  const stored = await rows(
+  const stored = await rows<ContentDigestRow>(
     `select class, media_type, byte_length::int as n, erased_at from story_play_content where story_id = $1 and digest = $2`,
     [h.storyId, digest(text)],
   );
-  assert.equal(stored.length, 1);
-  assert.equal(stored[0].class, 'authoritative');
-  assert.equal(stored[0].media_type, 'text/plain; charset=utf-8');
-  assert.equal(stored[0].n, Buffer.byteLength(text));
+  const content = headRow(stored, 'stored content row');
+  assert.equal(content.class, 'authoritative');
+  assert.equal(content.media_type, 'text/plain; charset=utf-8');
+  assert.equal(content.n, Buffer.byteLength(text));
   const row = await attemptRow(h);
   const passage = (row.sealed_proposal as unknown as SealedProposal).passage;
   assert.deepEqual(
@@ -735,7 +761,7 @@ test("draft capacity is checked against the real rows, and another story's draft
     sealContext(full),
     openingProposal(
       { kind: 'direct', text: 'p1' },
-      { privateRetain: ['/scratch/keep.md'], releaseDrafts: [ids[0]!] },
+      { privateRetain: ['/scratch/keep.md'], releaseDrafts: [headRow(ids, 'draft id')] },
     ),
     sealInvocation().invocation,
     live,
@@ -767,7 +793,10 @@ test("draft capacity is checked against the real rows, and another story's draft
     sealContext(heavy),
     openingProposal(
       { kind: 'direct', text: 'p2' },
-      { privateRetain: ['/scratch/keep.md'], releaseDrafts: [big!] },
+      {
+        privateRetain: ['/scratch/keep.md'],
+        releaseDrafts: [headRow([big], 'big draft id')],
+      },
     ),
     sealInvocation().invocation,
     live,
@@ -782,7 +811,7 @@ test("draft capacity is checked against the real rows, and another story's draft
       sealContext(mine),
       openingProposal(
         { kind: 'direct', text: 'p3' },
-        { releaseDrafts: [foreign!] },
+        { releaseDrafts: [headRow([foreign], 'foreign draft id')] },
       ),
       sealInvocation().invocation,
       live,
@@ -837,7 +866,10 @@ test('the seal refuses a context that disagrees with the locked rows, and a reta
     sealContext(h),
     openingProposal(
       { kind: 'direct', text: 'ctx passage' },
-      { privateRetain: ['/scratch/keep.md'], releaseDrafts: [draft!] },
+      {
+        privateRetain: ['/scratch/keep.md'],
+        releaseDrafts: [headRow([draft], 'draft to release')],
+      },
     ),
     sealInvocation().invocation,
     live,
@@ -915,14 +947,15 @@ test('composeWriterMission over the real database: read a base document, grep th
     fx.runtime,
     { attemptId: h.attemptId, executorRef: h.executorRef },
     {
-      loadContext: async () => ({
-        userId: h.owner.userId,
-        profileBody: 'A careful writer.',
-        missionContext: 'Initialize the story.',
-        direction: 'Edit the lore.',
-        atHand: [],
-        references: [],
-      }),
+      loadContext: () =>
+        Promise.resolve({
+          userId: h.owner.userId,
+          profileBody: 'A careful writer.',
+          missionContext: 'Initialize the story.',
+          direction: 'Edit the lore.',
+          atHand: [],
+          references: [],
+        }),
       readBase: reader.readBase,
       seal: submitProposalOperation(sealContext(h, 'initialization')),
     },
@@ -961,12 +994,14 @@ test('composeWriterMission over the real database: read a base document, grep th
     ],
   );
   // The base document came through the real readBase, by its collection digest.
-  assert.deepEqual(reader.calls.slice(0, 1), [
-    h.base.documents.get('lore/a.md')!.digest,
-  ]);
+  const loreDoc = h.base.documents.get('lore/a.md');
+  assert.ok(loreDoc);
+  assert.deepEqual(reader.calls.slice(0, 1), [loreDoc.digest]);
   // The grep covered the working candidate.
+  const grepLog = log[1];
+  assert.ok(grepLog);
   const grepPaths = (
-    log[1]!.outcome as { output: { matches: { path: string }[] } }
+    grepLog.outcome as { output: { matches: { path: string }[] } }
   ).output.matches.map((m) => m.path);
   assert.ok(
     grepPaths.some((p) => p.startsWith('/story/')),
@@ -1004,7 +1039,9 @@ test('composeWriterMission over the real database: read a base document, grep th
       `${l.name} has an effect row`,
     );
   }
-  const submit = effects.find((e) => e.effect_key === log[3]!.effectKey);
+  const submitLog = log[3];
+  assert.ok(submitLog);
+  const submit = effects.find((e) => e.effect_key === submitLog.effectKey);
   assert.equal(submit?.ordinal, effects.length, 'the seal is the last effect');
 });
 
@@ -1019,23 +1056,24 @@ test('grep across mounts includes a /reference edition mount (SOURCE DEFECT if f
     fx.runtime,
     { attemptId: h.attemptId, executorRef: h.executorRef },
     {
-      loadContext: async () => ({
-        userId: h.owner.userId,
-        profileBody: 'p',
-        missionContext: 'm',
-        direction: 'd',
-        atHand: [],
-        references: [
-          {
-            alias: 'canon',
-            edition: {
-              collectionId: reference.collectionId,
-              edition: reference.edition,
+      loadContext: () =>
+        Promise.resolve({
+          userId: h.owner.userId,
+          profileBody: 'p',
+          missionContext: 'm',
+          direction: 'd',
+          atHand: [],
+          references: [
+            {
+              alias: 'canon',
+              edition: {
+                collectionId: reference.collectionId,
+                edition: reference.edition,
+              },
+              authorizeAlias: () => Promise.resolve(),
             },
-            authorizeAlias: async () => undefined,
-          },
-        ],
-      }),
+          ],
+        }),
       readBase: baseReader(h).readBase,
       seal: submitProposalOperation(sealContext(h, 'initialization')),
     },
@@ -1058,8 +1096,10 @@ test('grep across mounts includes a /reference edition mount (SOURCE DEFECT if f
     deadlineAt: Date.now() + 60_000,
   });
   assert.equal(outcome.code, 'ok', JSON.stringify([outcome, log]));
+  const grepLog = log[1];
+  assert.ok(grepLog);
   const paths = (
-    log[1]!.outcome as { output: { matches: { path: string }[] } }
+    grepLog.outcome as { output: { matches: { path: string }[] } }
   ).output.matches.map((m) => m.path);
   assert.ok(
     paths.some((p) => p.startsWith('/story/')),

@@ -17,10 +17,12 @@ import { allocateRevision } from '../../src/workspace/revisions.js';
 import { refusalOf } from '../../src/writing/tools/workspace.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
-  seedStory,
-  openWorking,
-  sha256,
   clearErasureMarker,
+  headRow,
+  openWorking,
+  queryRows,
+  seedStory,
+  sha256,
 } from '../fixtures/rows.js';
 
 let fx: StoryPlayFixture;
@@ -32,14 +34,28 @@ before(async () => {
   await admin.connect();
 });
 after(async () => {
-  await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  await admin.end().catch(() => undefined);
+  await fx.cleanup();
 });
 
-const rows = async (text: string, params: unknown[] = []) =>
-  (await admin.query(text, params)).rows;
+interface EffectRow {
+  effect_key: string;
+  status: string;
+  tool_name: string;
+  served_observations: unknown;
+  result_digest: string | null;
+}
+
+interface BaseDigestRow {
+  base_digest: string | null;
+}
+
+const rows = <T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+) => queryRows<T>(admin, text, params);
 const effectsOf = (attemptId: string) =>
-  rows(
+  rows<EffectRow>(
     `select effect_key, status, tool_name, served_observations, result_digest
      from story_play_tool_effect where attempt_id = $1 order by ordinal`,
     [attemptId],
@@ -48,7 +64,8 @@ const effectsOf = (attemptId: string) =>
 const prose = (lines: number) =>
   Array.from(
     { length: lines },
-    (_, i) => `Line ${i}: the quick brown fox ${(i * 7919) % 1000} jumps.`,
+    (_, i) =>
+      `Line ${String(i)}: the quick brown fox ${String((i * 7919) % 1000)} jumps.`,
   ).join('\n');
 
 test('readFile of an erased working document is the mapped recoverable class and records the refusal', async () => {
@@ -62,8 +79,9 @@ test('readFile of an erased working document is the mapped recoverable class and
   await assert.rejects(read.fs.readFile('gone.md'), (e: unknown) => {
     assert.ok(e instanceof ContentErasedRefusal);
     const refusal = refusalOf(e);
-    assert.equal(refusal?.refusal, 'recoverable');
-    assert.equal(refusal?.code, 'content-erased');
+    assert.ok(refusal);
+    assert.equal(refusal.refusal, 'recoverable');
+    assert.equal(refusal.code, 'content-erased');
     return true;
   });
   assert.deepEqual(read.observed, [
@@ -85,9 +103,12 @@ test('writeFile over a document whose current body was erased succeeds as a full
   await clearErasureMarker(fx, h.attemptId);
   await h.mount().fs.writeFile('doc.md', next);
   assert.equal(await h.mount().fs.readFile('doc.md'), next);
-  const [content] = await rows(
-    'select base_digest from story_play_content where story_id = $1 and digest = $2',
-    [h.storyId, sha256(next)],
+  const content = headRow(
+    await rows<BaseDigestRow>(
+      'select base_digest from story_play_content where story_id = $1 and digest = $2',
+      [h.storyId, sha256(next)],
+    ),
+    'written content row',
   );
   assert.equal(content.base_digest, null, 'an erased base is no base');
 });
@@ -113,11 +134,12 @@ test('every invoked operation records exactly one effect row', async () => {
     );
     assert.equal(mine.length, 1, 'one row for this invocation');
     assert.equal(rowsAfter.length, before + 1);
-    return mine[0];
+    return headRow(mine, 'effect row for invocation');
   };
 
   const read = await counted((m) => m.fs.readFile('a/one.md'));
   assert.equal(read.status, 'ok');
+  assert.ok(Array.isArray(read.served_observations));
   assert.equal(read.served_observations.length, 1);
   for (const op of [
     (m: ReturnType<typeof h.mount>) => m.fs.stat('a/one.md'),
@@ -169,7 +191,8 @@ test('every invoked operation records exactly one effect row', async () => {
     ).catch((error: unknown) => error);
     const rowsAfter = await effectsOf(h.attemptId);
     assert.equal(rowsAfter.length, before + 1, 'one grep effect row');
-    const row = rowsAfter.at(-1)!;
+    const row = rowsAfter.at(-1);
+    assert.ok(row);
     assert.equal(row.effect_key, m.invocation.effectKey);
     return {
       incomplete:
@@ -212,9 +235,12 @@ test('an erasure with a live dependent still succeeds after the lock-order chang
   await h.mount().fs.writeFile('chain.md', body);
   const edited = `${body}\nan appended line`;
   await h.mount().fs.writeFile('chain.md', edited);
-  const [dependent] = await rows(
-    'select base_digest from story_play_content where story_id = $1 and digest = $2',
-    [h.storyId, sha256(edited)],
+  const dependent = headRow(
+    await rows<BaseDigestRow>(
+      'select base_digest from story_play_content where story_id = $1 and digest = $2',
+      [h.storyId, sha256(edited)],
+    ),
+    'dependent content row',
   );
   assert.equal(
     dependent.base_digest,

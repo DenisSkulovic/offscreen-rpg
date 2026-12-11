@@ -89,5 +89,14 @@ export function altered(
 export const TAMPERED_TEXT: readonly [string, (held: HeldCopy) => void][] = [
   ['opening passage', (h) => void (h.opening.passage += ' ')],
   ['START.md', (h) => void (h.start.text += ' ')],
-  ['supporting document', (h) => void (h.documents[1]!.text += ' ')],
+  [
+    'supporting document',
+    (h) => {
+      const doc = h.documents[1];
+      if (!doc) {
+        throw new Error('expected supporting document at index 1');
+      }
+      doc.text += ' ';
+    },
+  ],
 ];

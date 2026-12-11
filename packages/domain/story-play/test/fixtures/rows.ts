@@ -76,6 +76,13 @@ export async function queryOne<T extends Record<string, unknown>>(
   return row;
 }
 
+/** First element of a non-empty row list from a test query or helper. */
+export function headRow<T>(rows: readonly T[], label: string): T {
+  const row = rows[0];
+  assert.ok(row, label);
+  return row;
+}
+
 export const alice = { userId: 'alice' };
 export const bob = { userId: 'bob' };
 export const carol = { userId: 'carol' };

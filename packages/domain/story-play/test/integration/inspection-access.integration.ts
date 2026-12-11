@@ -32,6 +32,7 @@ import {
   bounded,
   newProfile,
   newSource,
+  queryRows,
   seedStory,
   waitForBlocked,
   withMigrator,
@@ -64,8 +65,8 @@ afterEach(() => {
   mock.timers.reset();
 });
 after(async () => {
-  await observer?.end();
-  await fx?.cleanup();
+  await observer.end();
+  await fx.cleanup();
 });
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -113,7 +114,8 @@ const designate = (storyId: string, actor = devA) =>
 /** A story of `owner` with two steps and one effect on its attempt. */
 async function story(owner = devA, designated = true) {
   const seeded = await seedStory(fx, { owner });
-  const made = { storyId: seeded.storyId, attemptId: seeded.attemptId! };
+  assert.ok(seeded.attemptId);
+  const made = { storyId: seeded.storyId, attemptId: seeded.attemptId };
   await addRows(made, [1, 2], [1, 1]);
   if (designated) {
     await designate(made.storyId, owner);
@@ -172,18 +174,18 @@ function wiring(over: Partial<DevStreamDeps> = {}) {
   const channels = new Map<string, (message: string | null) => void>();
   const session = { current: true };
   const subscriber: DevStreamDeps['subscriber'] = {
-    async subscribe(channel, listener) {
+    subscribe(channel, listener) {
       channels.set(channel, listener);
-      return async () => {
+      return Promise.resolve(() => {
         channels.delete(channel);
-      };
+      });
     },
   };
   const deps: DevStreamDeps = {
     db: fx.runtime,
     inspection: cfg,
     subscriber,
-    verifySession: async () => session.current,
+    verifySession: () => Promise.resolve(session.current),
     readEvents: readDevEvents,
     limits: createStreamLimits(),
     ...over,
@@ -210,8 +212,12 @@ async function open(
 async function take(stream: DevStream, count: number): Promise<DevEvent[]> {
   const taken: DevEvent[] = [];
   for (let i = 0; i < count; i += 1) {
-    const { value } = await bounded(stream.next(), 10_000);
-    assert.ok(value, `the stream ended after ${i} of ${count} frames`);
+    const frame = await bounded(stream.next(), 10_000);
+    if (frame.done) {
+      assert.fail(`the stream ended after ${String(i)} of ${String(count)} frames`);
+    }
+    const value = frame.value;
+    assert.ok(value, `the stream ended after ${String(i)} of ${String(count)} frames`);
     taken.push(value);
   }
   return taken;
@@ -376,20 +382,19 @@ test('the manifest pins the admission configuration, not a later one, and leaks 
     ),
   );
   const manifest = await read(devA, target.storyId);
-  assert.equal(manifest.kind, 'ok');
   if (manifest.kind !== 'ok') {
-    return;
+    assert.fail('expected workbench manifest');
   }
   const { context } = manifest.workbench;
-  assert.equal(context.state, 'available');
-  if (context.state === 'available') {
-    // The admission was made on revision 1; revision 2 exists but is not shown.
-    assert.equal(context.configurationRevision, 1);
-    assert.equal(context.profile.name, 'Dry wit');
-    assert.deepEqual(context.skills, []);
-    assert.equal(context.skillsTruncated, false);
-    assert.deepEqual(context.references, []);
+  if (context.state !== 'available') {
+    assert.fail('expected available workbench context');
   }
+  // The admission was made on revision 1; revision 2 exists but is not shown.
+  assert.equal(context.configurationRevision, 1);
+  assert.equal(context.profile.name, 'Dry wit');
+  assert.deepEqual(context.skills, []);
+  assert.equal(context.skillsTruncated, false);
+  assert.deepEqual(context.references, []);
   const seen = JSON.stringify([
     manifest,
     await observer.query('select * from story_diagnostic_access'),
@@ -446,43 +451,53 @@ test('the manifest lists the pinned skills in id order and the pinned reference 
     ),
   );
   const manifest = await read(owner, seeded.storyId);
-  assert.equal(manifest.kind, 'ok');
   if (manifest.kind !== 'ok') {
-    return;
+    assert.fail('expected workbench manifest');
   }
   const { context } = manifest.workbench;
-  assert.equal(context.state, 'available');
   if (context.state !== 'available') {
-    return;
+    assert.fail('expected available workbench context');
   }
-  const skillTruth = await observer.query(
+  interface SkillTruthRow {
+    id: string;
+    name: string;
+    version: number;
+  }
+  interface ReferenceTruthRow {
+    alias: string;
+    collection_id: string;
+    edition: number;
+  }
+  const skillTruth = await queryRows<SkillTruthRow>(
+    observer,
     `select s.id, s.name, s.version from storyteller_profile_revision_skill l
        join skill_version s on s.id = l.skill_version_id
       where l.profile_revision_id = $1 order by s.id`,
     [pin.revisionId],
   );
-  assert.equal(skillTruth.rows.length, 3);
+  assert.equal(skillTruth.length, 3);
   assert.deepEqual(
     context.skills,
-    skillTruth.rows.map((r) => ({
-      skillVersionId: r.id,
-      name: r.name,
-      version: r.version,
+    skillTruth.map((row) => ({
+      skillVersionId: row.id,
+      name: row.name,
+      version: row.version,
     })),
   );
   assert.equal(context.skillsTruncated, false);
-  const refTruth = await observer.query(
+  const refTruth = await queryRows<ReferenceTruthRow>(
+    observer,
     `select alias, collection_id, edition from story_configuration_reference
       where story_id = $1 and configuration_revision = 1 order by alias`,
     [seeded.storyId],
   );
-  assert.equal(refTruth.rows.length, 2);
+  assert.equal(refTruth.length, 2);
   assert.deepEqual(
     context.references,
-    refTruth.rows.map((r) => ({
-      alias: r.alias,
-      collectionId: r.collection_id,
-      edition: r.edition,
+    refTruth.map((row) => ({
+      alias: row.alias,
+      collectionId: row.collection_id,
+      edition: row.edition,
     })),
   );
   assert.equal(context.configurationRevision, 1);
@@ -508,27 +523,27 @@ test('more than 100 pinned skills show the first 100 and say so', async () => {
   const seeded = await seedStory(fx, { owner: devA, pin });
   await designate(seeded.storyId);
   const manifest = await read(devA, seeded.storyId);
-  assert.equal(manifest.kind, 'ok');
-  if (
-    manifest.kind === 'ok' &&
-    manifest.workbench.context.state === 'available'
-  ) {
-    // The first 100 by skill version id, not just any 100.
-    const truth = await observer.query(
-      `select s.id from storyteller_profile_revision_skill l
-         join skill_version s on s.id = l.skill_version_id
-        where l.profile_revision_id = $1 order by s.id limit 100`,
-      [pin.revisionId],
-    );
-    assert.equal(truth.rows.length, 100);
-    assert.deepEqual(
-      manifest.workbench.context.skills.map((skill) => skill.skillVersionId),
-      truth.rows.map((row) => row.id),
-    );
-    assert.equal(manifest.workbench.context.skillsTruncated, true);
-  } else {
+  if (manifest.kind !== 'ok') {
+    assert.fail('expected workbench manifest');
+  }
+  const { context } = manifest.workbench;
+  if (context.state !== 'available') {
     assert.fail('context unavailable');
   }
+  // The first 100 by skill version id, not just any 100.
+  const truth = await queryRows<{ id: string }>(
+    observer,
+    `select s.id from storyteller_profile_revision_skill l
+         join skill_version s on s.id = l.skill_version_id
+        where l.profile_revision_id = $1 order by s.id limit 100`,
+    [pin.revisionId],
+  );
+  assert.equal(truth.length, 100);
+  assert.deepEqual(
+    context.skills.map((skill) => skill.skillVersionId),
+    truth.map((row) => row.id),
+  );
+  assert.equal(context.skillsTruncated, true);
 });
 
 test('a pinned profile revision that is missing is corrupt coverage, not an empty context', async () => {
@@ -544,13 +559,13 @@ test('a pinned profile revision that is missing is corrupt coverage, not an empt
     assert.equal(gone.rowCount, 1);
   });
   const manifest = await read(devA, target.storyId);
-  assert.equal(manifest.kind, 'ok');
-  if (manifest.kind === 'ok') {
-    assert.deepEqual(manifest.workbench.context, {
-      state: 'unavailable',
-      coverage: 'corrupt',
-    });
+  if (manifest.kind !== 'ok') {
+    assert.fail('expected workbench manifest');
   }
+  assert.deepEqual(manifest.workbench.context, {
+    state: 'unavailable',
+    coverage: 'corrupt',
+  });
 });
 
 /** Runs `body` while the runtime role cannot insert audit rows. */
@@ -645,14 +660,20 @@ test('a later page is not available until its own audit row has committed', asyn
   await addRows(target, [3, 150]);
   const stream = await open(wiring().deps, target.storyId);
   const first = await take(stream, 103);
-  assert.equal(label(first.at(-1)!), '100.0');
+  const lastFirstPage = first.at(-1);
+  assert.ok(lastFirstPage);
+  assert.equal(label(lastFirstPage), '100.0');
   await atAuditCommit('wait', async (release) => {
     const next = stream.next();
     await waitForBlocked(fx, 1);
     await stillPending(next);
     assert.deepEqual(await pageRanges(target.storyId), ['0.0-100.0']);
     await release();
-    const { value } = await bounded(next, 10_000);
+    const frame = await bounded(next, 10_000);
+    if (frame.done) {
+      assert.fail('expected another stream frame');
+    }
+    const value = frame.value;
     assert.ok(value);
     assert.equal(label(value), '101.0');
     assert.deepEqual(await pageRanges(target.storyId), [
@@ -703,7 +724,7 @@ for (const [what, end] of [
   ],
   [
     'a refused session',
-    async (w: ReturnType<typeof wiring>) => {
+    (w: ReturnType<typeof wiring>) => {
       w.session.current = false;
     },
   ],
@@ -712,7 +733,9 @@ for (const [what, end] of [
     const target = await story();
     const w = wiring();
     const stream = await open(w.deps, target.storyId);
-    assert.equal(label((await take(stream, 4)).at(-1)!), '1.0');
+    const fourthPage = (await take(stream, 4)).at(-1);
+    assert.ok(fourthPage);
+    assert.equal(label(fourthPage), '1.0');
     await end(w, target.storyId);
     await ended(stream);
     await ended(stream);
@@ -780,7 +803,11 @@ test('a heartbeat carries no position and the next page starts where the rows en
   await stillPending(next);
   await addRows(target, [3, 3]);
   w.hint(target.storyId);
-  const { value } = await bounded(next, 10_000);
+  const frame = await bounded(next, 10_000);
+  if (frame.done) {
+    assert.fail('expected stream frame after hint');
+  }
+  const value = frame.value;
   assert.ok(value);
   assert.equal(label(value), '3.1');
 });
@@ -808,7 +835,8 @@ test('a client too slow for its queue is closed, and nothing queued is delivered
     { ...w.deps, previewSubscriber: w.subscriber },
     target.storyId,
   );
-  const preview = w.channels.get(devChannel(target.storyId))!;
+  const preview = w.channels.get(devChannel(target.storyId));
+  assert.ok(preview);
   // Non-consecutive sequence numbers do not coalesce.
   for (let i = 0; i <= DEV_STREAM_LIMITS.queuedBatches; i += 1) {
     preview(

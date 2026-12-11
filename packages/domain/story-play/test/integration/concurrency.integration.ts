@@ -13,18 +13,20 @@ import { createFence } from '../../src/writing/attempts/fence.js';
 import {
   CaptureRefusal,
   captureSelected,
+  type CapturedChange,
 } from '../../src/workspace/capture.js';
 import { listChanges } from '../../src/workspace/changes.js';
 import { resolveWorkingEffect } from '../../src/workspace/resolve.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
-  addMember,
   bounded,
   directMount,
   effectRows,
+  headRow,
   holdTableLock,
   identityOf,
   openWorking,
+  queryRows,
   runGrep,
   sha256,
   waitForBlocked,
@@ -39,7 +41,7 @@ before(async () => {
   fx = await provision();
 });
 after(async () => {
-  await fx?.cleanup();
+  await fx.cleanup();
 });
 
 const settle = <T>(p: Promise<T>) =>
@@ -47,10 +49,13 @@ const settle = <T>(p: Promise<T>) =>
     (value) => ({ ok: true as const, value }),
     (error: unknown) => ({ ok: false as const, error }),
   );
-const migrate = (text: string, params: unknown[] = []) =>
+const migrate = <T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+) =>
   withMigrator(fx, async (c) => {
     await c.query(`set lock_timeout = '1500ms'`); // a blocked statement fails loudly instead of hanging
-    return (await c.query(text, params)).rows;
+    return queryRows<T>(c, text, params);
   });
 
 /** A catastrophic-for-backtracking body keeps the worker matching until the grep deadline. */
@@ -81,7 +86,7 @@ test('a multi-page grep with a concurrent working rename and a Collections remov
   const bodies: Record<string, string> = {};
   const name = (i: number) => `lore/d${String(i).padStart(3, '0')}.md`;
   for (let i = 0; i < 520; i++) {
-    bodies[name(i)] = `aab ${i}`;
+    bodies[name(i)] = `aab ${String(i)}`;
   }
   // One batch carries at most 256 changes: seed 200, add the rest in editions, then pin the set to the last.
   const h = await openWorking(fx, {
@@ -96,24 +101,25 @@ test('a multi-page grep with a concurrent working rename and a Collections remov
       collectionId: h.base.collectionId,
       operationId: crypto.randomUUID(),
       baseEdition: edition,
-      changes: Array.from({ length: to - from }, (_, k) => ({
-        kind: 'create' as const,
-        path: name(from + k),
-        title: name(from + k),
-        mediaType: 'text/markdown',
-        body: bodies[name(from + k)]!,
-      })),
+      changes: Array.from({ length: to - from }, (_, k) => {
+        const path = name(from + k);
+        const body = bodies[path];
+        assert.ok(body !== undefined, path);
+        return {
+          kind: 'create' as const,
+          path,
+          title: path,
+          mediaType: 'text/markdown',
+          body,
+        };
+      }),
     });
     assert.equal(added.kind, 'committed', JSON.stringify(added));
-    if (added.kind === 'committed') {
-      edition = added.edition;
-    }
-    if (added.kind === 'committed') {
-      for (const c of added.changed) {
-        (h.base.documents as Map<string, never>).set(c.path, {
-          documentId: c.documentId,
-        } as never);
-      }
+    edition = added.edition;
+    for (const c of added.changed) {
+      (h.base.documents as Map<string, never>).set(c.path, {
+        documentId: c.documentId,
+      } as never);
     }
   }
   await migrate(`update working_set set base_edition = $2 where id = $1`, [
@@ -129,17 +135,23 @@ test('a multi-page grep with a concurrent working rename and a Collections remov
   assert.equal(probe.has_xmin, true, 'the read holds one snapshot');
   // Rename the matched working document and close a base version (the Collections prune) mid-grep.
   await h.mount().fs.moveFile('w/a-hit.md', 'w/z-renamed.md');
-  const [version] = await migrate(
+  interface VersionIdRow {
+    id: string;
+  }
+  const versionRows = await migrate<VersionIdRow>(
     `select v.version_id as id from collection_document_version v
      where v.collection_id = $1 and v.path = 'lore/d000.md' and v.to_edition is null`,
     [h.base.collectionId],
   ).catch(async () =>
-    migrate(
+    migrate<VersionIdRow>(
       `select v.id as id from collection_document_version v
        where v.collection_id = $1 and v.path = 'lore/d000.md' and v.to_edition is null`,
       [h.base.collectionId],
     ),
   );
+  const version = headRow(versionRows, 'collection document version');
+  const removedBase = h.base.documents.get('lore/d000.md');
+  assert.ok(removedBase);
   const removed = await applyBatch(fx.runtime, h.owner, {
     collectionId: h.base.collectionId,
     operationId: crypto.randomUUID(),
@@ -147,7 +159,7 @@ test('a multi-page grep with a concurrent working rename and a Collections remov
     changes: [
       {
         kind: 'remove',
-        documentId: h.base.documents.get('lore/d000.md')!.documentId,
+        documentId: removedBase.documentId,
         expectedVersionId: version.id,
       },
     ],
@@ -174,10 +186,12 @@ test('a revocation committed during a grep makes its effect transaction deny: no
       [h.storyId, h.owner.userId],
     );
   });
-  assert.equal(outcome.ok, false);
+  if (outcome.ok) {
+    assert.fail('expected denied grep');
+  }
   assert.ok(
-    !outcome.ok && outcome.error instanceof AuthorityDenied,
-    String(!outcome.ok && outcome.error),
+    outcome.error instanceof AuthorityDenied,
+    String(outcome.error),
   );
   assert.equal(rowsAdded, 0);
 });
@@ -195,9 +209,12 @@ test('a seal-like attempt-row update proceeds while a grep is matching; the grep
       'the seal did not wait for the grep',
     );
   });
+  if (outcome.ok) {
+    assert.fail('expected denied grep');
+  }
   assert.ok(
-    !outcome.ok && outcome.error instanceof AuthorityDenied,
-    String(!outcome.ok && outcome.error),
+    outcome.error instanceof AuthorityDenied,
+    String(outcome.error),
   );
   assert.equal(rowsAdded, 0);
 });
@@ -210,9 +227,12 @@ test('a fence failure at the effect transaction (foreign executor) returns denie
       [h.attemptId],
     );
   });
+  if (outcome.ok) {
+    assert.fail('expected denied grep');
+  }
   assert.ok(
-    !outcome.ok && outcome.error instanceof AuthorityDenied,
-    String(!outcome.ok && outcome.error),
+    outcome.error instanceof AuthorityDenied,
+    String(outcome.error),
   );
   assert.equal(rowsAdded, 0);
 });
@@ -226,16 +246,17 @@ test('concurrent reads do not block each other: two reads wait only on the data 
     const a = settle(h.mount().fs.readFile('a.md'));
     const b = settle(h.mount().fs.readFile('a.md'));
     await waitForBlocked(fx, 2);
-    const waits = await withSuperuser(
-      fx,
-      async (c) =>
-        (
-          await c.query(
-            `select l.locktype, l.relation::regclass::text as relation
+    interface LockWaitRow {
+      locktype: string;
+      relation: string;
+    }
+    const waits = await withSuperuser(fx, (c) =>
+      queryRows<LockWaitRow>(
+        c,
+        `select l.locktype, l.relation::regclass::text as relation
            from pg_locks l join pg_stat_activity a on a.pid = l.pid
            where not l.granted and a.usename = 'game_runtime'`,
-          )
-        ).rows,
+      ),
     );
     assert.equal(waits.length, 2);
     for (const w of waits) {
@@ -297,10 +318,14 @@ test("a revocation waits at most one read statement: it is bounded by that read'
 
 test('FK inserts referencing the attempt are not blocked by the write fence, while a second fence is', async () => {
   const h = await openWorking(fx);
-  let release!: () => void;
-  const gate = new Promise<void>((r) => (release = r));
-  let held!: () => void;
-  const isHeld = new Promise<void>((r) => (held = r));
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let held: () => void = () => undefined;
+  const isHeld = new Promise<void>((resolve) => {
+    held = resolve;
+  });
   const holder = settle(
     fx.runtime.transaction(async (tx) => {
       await createFence(identityOf(h))(tx);
@@ -349,13 +374,16 @@ test('AUTHZ-Q1: every provider operation refuses a non-member, a foreign executo
     ['foreign executor', { executorRef: 'exec-foreign' }],
     ['revoked play', { userId: 'bob' }],
   ];
-  const revisionCount = async () =>
-    (
-      await migrate(
-        `select count(*)::int as n from story_play_working_revision where working_set_id = $1`,
-        [h.setId],
-      )
-    )[0].n;
+  interface CountRow {
+    n: number;
+  }
+  const revisionCount = async () => {
+    const counts = await migrate<CountRow>(
+      `select count(*)::int as n from story_play_working_revision where working_set_id = $1`,
+      [h.setId],
+    );
+    return headRow(counts, 'revision count').n;
+  };
   const revisionsBefore = await revisionCount();
   const effectsBefore = (await effectRows(fx, h.attemptId)).length;
   for (const [name, identity] of variants) {
@@ -459,14 +487,21 @@ test('R1-1: a removal is selected by its base path and a replacement at the same
   const h = await openWorking(fx, {
     base: { 'lore/a.md': 'old', 'lore/b.md': 'bee' },
   });
-  const baseId = h.base.documents.get('lore/a.md')!.documentId;
+  const loreA = h.base.documents.get('lore/a.md');
+  assert.ok(loreA);
+  const baseId = loreA.documentId;
   await h.mount().fs.deleteFile('lore/a.md');
-  const capture = (selection: Parameters<typeof captureSelected>[2]) =>
+  const capture = (
+    selection: Parameters<typeof captureSelected>[2],
+  ): Promise<CapturedChange[]> =>
     fx.runtime.transaction((tx) => captureSelected(tx, h.setId, selection));
-  const [removal] = await capture([{ removed: 'lore/a.md' }]);
-  assert.equal(removal!.kind, 'removed');
-  assert.equal(removal!.documentId, baseId);
-  assert.equal(removal!.path, null);
+  const removal = headRow(
+    await capture([{ removed: 'lore/a.md' }]),
+    'removal capture',
+  );
+  assert.equal(removal.kind, 'removed');
+  assert.equal(removal.documentId, baseId);
+  assert.equal(removal.path, null);
   await assert.rejects(
     capture([{ path: '/story/lore/a.md' }]),
     (e) => e instanceof CaptureRefusal && e.code === 'no-change',
@@ -482,13 +517,16 @@ test('R1-1: a removal is selected by its base path and a replacement at the same
     { path: '/story/lore/a.md' },
   ]);
   assert.equal(both.length, 2);
-  assert.equal(both[0]!.documentId, baseId);
+  const removedCapture = headRow(both, 'removed capture in pair');
+  const addedCapture = both[1];
+  assert.ok(addedCapture);
+  assert.equal(removedCapture.documentId, baseId);
   assert.notEqual(
-    both[1]!.documentId,
+    addedCapture.documentId,
     baseId,
     'selection by path picks the replacement, not the removed base document',
   );
-  assert.equal(both[1]!.kind, 'added');
+  assert.equal(addedCapture.kind, 'added');
   const changes = await fx.runtime.transaction((tx) =>
     listChanges(tx, h.setId),
   );
@@ -545,9 +583,8 @@ test('an 8 MiB working body is searched and ranked within the 5 s deadline', asy
     );
   });
   assert.ok(performance.now() - rankStart < 5000);
-  assert.ok(
-    ranked.kind === 'ok' && ranked.ranked.length === 1,
-    JSON.stringify(ranked).slice(0, 200),
-  );
-  addMember;
+  if (ranked.kind !== 'ok') {
+    assert.fail(JSON.stringify(ranked).slice(0, 200));
+  }
+  assert.equal(ranked.ranked.length, 1);
 });
