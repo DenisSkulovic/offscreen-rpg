@@ -36,7 +36,7 @@ Statements under this heading hold for every role and every source. How each sou
 
 **Dependencies.** Constrained by backpressure in the [`apps/worker` law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod) and by [health](../../docs/system/observability-and-operability.md#health).
 
-- **WRK-14** A required dependency is one without which no unit of the role can succeed. While one is unreachable, readiness is false. (not built)
+- **WRK-14** A required dependency is one without which no unit of the role can succeed. While one is unreachable, readiness is false.
 - **WRK-15** Where a transport can stop delivering to a consumer natively, the Worker stops intake from that source while a required dependency is unreachable, and resumes when it is reachable again. Elsewhere a unit that fails on the dependency is returned to its transport as retryable, which retries it after its backoff. (inspection)
 
 **Lifecycle.** Constrained by lifecycle in the [`apps/worker` law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod) and by [no masking by automatic restart](../../docs/system/durability-and-recovery.md#required-behavior).
@@ -46,19 +46,19 @@ Statements under this heading hold for every role and every source. How each sou
 - **WRK-18** One owner in the process handles SIGTERM and SIGINT. (inspection)
 - **WRK-19** On SIGTERM or SIGINT, readiness turns false at once and no source takes a further unit. Units in flight then have until the drain deadline to finish.
 - **WRK-20** The drain deadline exceeds the longest execution time bound (WRK-10) of the role's units; a shorter deadline is refused at startup.
-- **WRK-21** At the drain deadline, the units still in flight are cancelled and given a further bounded time to settle, after which the process stops them. A unit not acknowledged by then is offered again by its transport (WRK-7). (not built)
+- **WRK-21** At the drain deadline, the units still in flight are cancelled and given a further bounded time to settle, after which the process stops them. A unit not acknowledged by then is offered again by its transport (WRK-7).
 - **WRK-22** When the sources have stopped, the process closes its health surface, its role's resources and its transport connections, then flushes telemetry, then exits.
 - **WRK-23** The process exits zero only after a shutdown that drained every unit. A fatal error, a failed cleanup or a failure to load the host exits nonzero.
-- **WRK-24** A shutdown that had to stop units at the end of WRK-21 exits nonzero. (not built)
+- **WRK-24** A shutdown that had to stop units at the end of WRK-21 exits nonzero.
 - **WRK-25** A source that fails beyond its SDK's own recovery is fatal: the process exits nonzero and does not restart anything in process; the orchestrator restarts it.
-- **WRK-26** A source that stops taking units without a shutdown having begun is fatal in the same way. (not built)
+- **WRK-26** A source that stops taking units without a shutdown having begun is fatal in the same way.
 
 **Health.** Constrained by [health](../../docs/system/observability-and-operability.md#health).
 
 - **WRK-27** The health surface answers `GET /livez`, `/startupz` and `/readyz` with 200 or 503 and no body, and every other path with 404, on the configured host and port; the host defaults to loopback.
 - **WRK-28** `/livez` is 200 unless a source has failed; it never depends on a remote dependency.
 - **WRK-29** A readiness check that fails or throws answers 503.
-- **WRK-30** A readiness check answers within a fixed bound; a check that does not finish in time answers 503. (not built)
+- **WRK-30** A readiness check answers within a fixed bound; a check that does not finish in time answers 503.
 - **WRK-31** An optional dependency (the cache, the preview channel, telemetry, agent tracing) never makes the process unready or not live, and its failure never stops the role. (inspection)
 - **WRK-32** A failure while answering a health request ends only that response; it never becomes an unhandled rejection or stops the process.
 
@@ -115,7 +115,7 @@ How each hosted transport meets the host statements. A source is written here wi
 
 - **WRK-57** **Limit:** for each source, the units in flight never exceed its cap. The Worker takes a unit only when it has a free slot; the remaining units stay with the transport, and no unbounded in-memory buffer of units exists. (inspection)
 - **WRK-58** **Limit:** the drain deadline, the cancellation time of WRK-21 and the cleanup together stay below the orchestrator's termination grace period, so the process is never killed before it exits. (analysis) (not built)
-- **Policy:** Activity slots 20 (1 to 500), Workflow slots 40 (2 to 500), drain deadline the Story Play step deadline plus 60 s (up to one hour): `WORKER_ACTIVITY_SLOTS`, `WORKER_WORKFLOW_SLOTS` and `WORKER_SHUTDOWN_GRACE_MS` in [`src/config/env.schema.ts`](src/config/env.schema.ts). Caps are fixed settings; resource-based slot control is adopted only where the SDK provides it.
+- **Policy:** Activity slots 20 (1 to 500), Workflow slots 40 (2 to 500), drain deadline the Story Play step deadline plus 60 s (up to one hour), cancellation time after the drain deadline 30 s (1 s to 10 min), readiness check bound 2 s (0.1 to 60 s): `WORKER_ACTIVITY_SLOTS`, `WORKER_WORKFLOW_SLOTS`, `WORKER_SHUTDOWN_GRACE_MS`, `WORKER_SHUTDOWN_CANCEL_MS` and `HEALTH_READY_TIMEOUT_MS` in [`src/config/env.schema.ts`](src/config/env.schema.ts). Caps are fixed settings; resource-based slot control is adopted only where the SDK provides it.
 
 > **Needs clarification:** the memory and event-loop objective: at its configured caps, under a sustained full backlog, the process stays below its memory limit and its event-loop delay below a target. The owner approved the objective on 2026-12-11; its numbers come from a load test of the role and are not chosen yet.
 

@@ -7,15 +7,29 @@ export interface HealthProbes {
   ready(): Promise<boolean>;
 }
 
+/** A check that has not answered in time is not ready; it is left to finish on its own. */
+async function withinTime(check: Promise<boolean>, ms: number) {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<boolean>((resolve) => {
+    timer = setTimeout(resolve, ms, false);
+  });
+  try {
+    return await Promise.race([check, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function listenHealth(
   probes: HealthProbes,
   host: string,
   port: number,
+  readyTimeoutMs: number,
 ) {
   const checks: Record<string, () => boolean | Promise<boolean>> = {
     '/livez': () => probes.live(),
     '/startupz': () => probes.started(),
-    '/readyz': () => probes.ready(),
+    '/readyz': () => withinTime(probes.ready(), readyTimeoutMs),
   };
   const finish = (response: ServerResponse, status: number) => {
     if (response.writableEnded || response.destroyed) {

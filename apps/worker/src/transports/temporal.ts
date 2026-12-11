@@ -1,29 +1,37 @@
 // Native Temporal host for one compiled workload. Not a shared transport interface.
 import {
   NativeConnection,
+  Runtime,
   Worker,
   type WorkerOptions,
 } from '@temporalio/worker';
+// CommonJS: its namespaces are not visible as named imports.
+import proto from '@temporalio/proto';
 import type { WorkerConfig } from '../config/env.schema.js';
 import { listenHealth } from '../health.js';
 
-export type TemporalWorkload = {
+export interface TemporalWorkload {
   activities: NonNullable<WorkerOptions['activities']>;
   dataConverter: NonNullable<WorkerOptions['dataConverter']>;
   workflowsPath: string;
   start: () => Promise<void>;
   checkReady: () => Promise<void> | void;
   close: () => Promise<void>;
-};
+}
 
-export async function runTemporalWorker(
+/** The SDK entry points the host uses; tests pass a stand-in. */
+const temporalSdk = { Runtime, NativeConnection, Worker };
+
+const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
+
+/** The source's native options: its queue, build, caps and shutdown bounds. */
+function createWorker(
+  sdk: typeof temporalSdk,
+  connection: NativeConnection,
   config: WorkerConfig,
   role: TemporalWorkload,
-): Promise<void> {
-  const connection = await NativeConnection.connect({
-    address: config.TEMPORAL_ADDRESS,
-  });
-  const worker = await Worker.create({
+) {
+  return sdk.Worker.create({
     connection,
     namespace: config.TEMPORAL_NAMESPACE,
     taskQueue: config.TEMPORAL_TASK_QUEUE,
@@ -43,32 +51,147 @@ export async function runTemporalWorker(
     maxConcurrentActivityTaskExecutions: config.WORKER_ACTIVITY_SLOTS,
     maxConcurrentWorkflowTaskExecutions: config.WORKER_WORKFLOW_SLOTS,
     shutdownGraceTime: config.WORKER_SHUTDOWN_GRACE_MS,
+    // Past this, run() rejects with GracefulShutdownPeriodExpiredError.
+    shutdownForceTime:
+      config.WORKER_SHUTDOWN_GRACE_MS + config.WORKER_SHUTDOWN_CANCEL_MS,
   });
+}
 
-  let started = false;
-  const health = await listenHealth(
-    {
-      live: () => worker.getState() !== 'FAILED',
-      started: () => started,
-      async ready() {
-        if (!started || worker.getState() !== 'RUNNING') {
-          return false;
-        }
-        await role.checkReady();
-        return true;
-      },
-    },
-    config.HEALTH_HOST,
-    config.HEALTH_PORT,
+/**
+ * Whether the required dependencies answer: the Temporal frontend serves the workflow service,
+ * asked within the readiness bound, and the role's own check passes.
+ */
+async function dependenciesReady(
+  connection: NativeConnection,
+  timeoutMs: number,
+  role: TemporalWorkload,
+) {
+  const { status } = await connection.withDeadline(Date.now() + timeoutMs, () =>
+    connection.healthService.check({
+      service: 'temporal.api.workflowservice.v1.WorkflowService',
+    }),
   );
-  try {
-    await role.start();
-    started = true;
-    // The SDK runtime stops polling and drains on SIGTERM and SIGINT.
-    await worker.run();
-  } finally {
-    health.close();
-    await role.close();
+  if (
+    status !== proto.grpc.health.v1.HealthCheckResponse.ServingStatus.SERVING
+  ) {
+    return false;
+  }
+  await role.checkReady();
+  return true;
+}
+
+/**
+ * The host's handling of SIGTERM and SIGINT. A signal asks the Worker to drain and starts a
+ * deadline; `expired` rejects if the stop outlives it.
+ */
+function stopControl(worker: Worker, boundMs: number) {
+  let deadline: NodeJS.Timeout | undefined;
+  let expire: ((error: Error) => void) | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    expire = reject;
+  });
+  // The host races this promise; the handler only keeps an unawaited expiry from being reported.
+  expired.catch(() => undefined);
+  const control = {
+    requested: false,
+    timedOut: false,
+    expired,
+    dispose() {
+      clearTimeout(deadline);
+      for (const signal of SHUTDOWN_SIGNALS) {
+        process.off(signal, stop);
+      }
+    },
+  };
+  function stop() {
+    if (control.requested) {
+      return;
+    }
+    control.requested = true;
+    deadline = setTimeout(() => {
+      control.timedOut = true;
+      expire?.(new Error('The Worker did not stop in time'));
+    }, boundMs);
+    if (worker.getState() === 'RUNNING') {
+      worker.shutdown();
+    }
+  }
+  for (const signal of SHUTDOWN_SIGNALS) {
+    process.on(signal, stop);
+  }
+  return control;
+}
+
+/** Closes the role's resources, then the connection a Worker that ran has let go of. */
+async function release(
+  role: TemporalWorkload,
+  connection: NativeConnection,
+  ran: boolean,
+) {
+  await role.close();
+  // A Worker that never ran keeps its hold on the connection, which then refuses to close.
+  if (ran) {
     await connection.close();
+  }
+}
+
+/**
+ * Runs the role on its task queue until a shutdown. The host owns the shutdown signals, so it
+ * knows whether a stop was asked for.
+ */
+export async function runTemporalWorker(
+  config: WorkerConfig,
+  role: TemporalWorkload,
+  sdk: typeof temporalSdk = temporalSdk,
+): Promise<void> {
+  sdk.Runtime.install({ shutdownSignals: [] });
+  const connection = await sdk.NativeConnection.connect({
+    address: config.TEMPORAL_ADDRESS,
+  });
+  const worker = await createWorker(sdk, connection, config, role);
+  const stop = stopControl(
+    worker,
+    config.WORKER_SHUTDOWN_GRACE_MS + config.WORKER_SHUTDOWN_CANCEL_MS,
+  );
+  let started = false;
+  let ran = false;
+  let health: Awaited<ReturnType<typeof listenHealth>> | undefined;
+  try {
+    health = await listenHealth(
+      {
+        live: () => worker.getState() !== 'FAILED',
+        started: () => started,
+        ready: async () =>
+          started &&
+          !stop.requested &&
+          worker.getState() === 'RUNNING' &&
+          dependenciesReady(connection, config.HEALTH_READY_TIMEOUT_MS, role),
+      },
+      config.HEALTH_HOST,
+      config.HEALTH_PORT,
+      config.HEALTH_READY_TIMEOUT_MS,
+    );
+    await Promise.race([role.start(), stop.expired]);
+    started = true;
+    const running = worker.run();
+    ran = true;
+    if (stop.requested) {
+      worker.shutdown();
+    }
+    await Promise.race([running, stop.expired]);
+    if (!stop.requested) {
+      throw new Error('The Temporal Worker stopped without a shutdown');
+    }
+  } finally {
+    health?.close();
+    try {
+      // After an expired stop, units may still hold these resources; the process exits instead.
+      if (!stop.timedOut) {
+        await release(role, connection, ran);
+      }
+    } finally {
+      // Kept until here, so a second signal during cleanup does not end the process early.
+      stop.dispose();
+    }
   }
 }

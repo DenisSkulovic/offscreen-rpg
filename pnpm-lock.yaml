@@ -371,6 +371,9 @@ importers:
       '@temporalio/client':
         specifier: 1.24.0
         version: 1.24.0
+      '@temporalio/proto':
+        specifier: 1.24.0
+        version: 1.24.0
       '@temporalio/worker':
         specifier: 1.24.0
         version: 1.24.0(@swc/helpers@0.5.23)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)(sharp@0.35.4(@types/node@24.19.4))

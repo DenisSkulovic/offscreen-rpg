@@ -243,6 +243,7 @@ test('WRK-32: a failed health response ends without an unhandled rejection', asy
       },
       '127.0.0.1',
       0,
+      1_000,
     );
     let injectWriteHeadFailure = false;
     let responseDestroyed = false;
@@ -297,6 +298,7 @@ test('WRK-29 WRK-32: a failing readiness check answers 503 without an unhandled 
       },
       '127.0.0.1',
       0,
+      1_000,
     );
     try {
       const base = `http://127.0.0.1:${server.address().port}`;
@@ -364,8 +366,9 @@ test('WRK-43: caps outside their range are refused', () => {
 
 test('WRK-45: a process without a declared build is refused', () => {
   for (const name of ['WORKER_BUILD_ID', 'WORKER_DEPLOYMENT_NAME']) {
-    const env = { ...valid };
-    delete env[name];
+    const env = Object.fromEntries(
+      Object.entries(valid).filter(([key]) => key !== name),
+    );
     assert.equal(refusal(env), invalid(name));
   }
 });
@@ -381,4 +384,14 @@ test('WRK-48: staging and production without a prebuilt bundle are refused', () 
     delete env.MODELS_SCRIPT_MODULE;
     assert.equal(refusal(env), invalid('WORKFLOW_BUNDLE_PATH'));
   }
+});
+
+test('WRK-43: shutdown and readiness time bounds outside their range are refused', () => {
+  for (const [name, value] of [
+    ['WORKER_SHUTDOWN_CANCEL_MS', '999'],
+    ['WORKER_SHUTDOWN_CANCEL_MS', '600001'],
+    ['HEALTH_READY_TIMEOUT_MS', '99'],
+    ['HEALTH_READY_TIMEOUT_MS', 'soon'],
+  ])
+    assert.equal(refusal({ ...valid, [name]: value }), invalid(name));
 });

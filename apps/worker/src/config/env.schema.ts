@@ -98,7 +98,10 @@ const schema = z
       WRITER_EXECUTION.stepDeadlineMs + 1,
       3_600_000,
     ),
+    // Stopped units get this long to settle after the drain deadline before the process stops them.
+    WORKER_SHUTDOWN_CANCEL_MS: integer(30_000, 1_000, 600_000),
     HEALTH_HOST: text.default('127.0.0.1'),
+    HEALTH_READY_TIMEOUT_MS: integer(2_000, 100, 60_000),
     HEALTH_PORT: integer(8081, 0, 65535),
   })
   .superRefine((env, context) => {
