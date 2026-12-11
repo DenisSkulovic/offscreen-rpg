@@ -1,30 +1,23 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
+import { modeSchema, type Mode } from '@offscreen/admin/schemas';
 import {
-  setAllowanceSchema,
-  type Mode,
-  type SetAllowance,
-} from '@offscreen/admin/schemas';
-import {
-  Button,
-  Checkbox,
   Field,
-  FieldDescription,
-  FieldError,
   FieldLabel,
-  Input,
+  FieldTitle,
   RadioGroup,
   RadioGroupItem,
 } from '@offscreen/design-system';
-import { formatUsd, usdToMicrousd } from '../money';
 import {
   accountUsageOptions,
   notSavedReason,
   sendAllowance,
   type AllowanceCommand,
 } from '../queries';
+import { AllowanceDraft, type ChangeTarget } from './allowance-draft';
+import { AllowanceOutcome, type AllowanceSave } from './allowance-outcome';
 import {
   accountLifetimeLimit,
   MODE_MEANING,
@@ -32,17 +25,20 @@ import {
   type ReadableAccountUsage,
 } from './usage-view';
 
-export type AllowanceFormProps = {
+export interface AllowanceFormProps {
   ownerTag: string;
   targetUserId: string;
   /** The latest figures for this form's one account. */
   usage: ReadableAccountUsage;
   /** False while a read is running or has failed: no new change may start then. */
   figuresAreCurrent: boolean;
-};
+}
 
 /** Sends one command and reads the figures again once nothing is in doubt. */
-function useAllowanceSave(ownerTag: string, targetUserId: string) {
+function useAllowanceSave(
+  ownerTag: string,
+  targetUserId: string,
+): AllowanceSave {
   const queryClient = useQueryClient();
   const readAgain = () =>
     queryClient.invalidateQueries({
@@ -59,8 +55,6 @@ function useAllowanceSave(ownerTag: string, targetUserId: string) {
     onError: (error) => (notSavedReason(error) ? readAgain() : undefined),
   });
 }
-
-type AllowanceSave = ReturnType<typeof useAllowanceSave>;
 
 /**
  * The one change in flight and its outcome for one account. The caller keys it by that
@@ -90,204 +84,68 @@ export function AllowanceForm({
     if (!locked) {
       return;
     }
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
     window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+    };
   }, [locked]);
 
   return (
-    <div className="space-y-3">
+    <section aria-labelledby="allowance-heading" className="space-y-3">
+      <h3 id="allowance-heading" className="font-semibold">
+        Set the account&apos;s lifetime limit
+      </h3>
+      <ModeChoice mode={mode} locked={locked} onChange={setMode} />
       {/* Another mode, or another version of its limit, starts an empty draft. */}
       <AllowanceDraft
-        key={`${mode} ${target.expectedVersion}`}
+        key={`${mode} ${target.expectedVersion ?? 'not set'}`}
         target={target}
         countedMicrousd={current?.countedMicrousd}
-        onModeChange={setMode}
         locked={locked}
         pending={save.isPending}
         canStart={figuresAreCurrent && !locked}
-        onSubmit={(command) => save.mutate(command)}
+        onSubmit={(command) => {
+          save.mutate(command);
+        }}
       />
       <AllowanceOutcome save={save} refusal={refusal} />
-    </div>
+    </section>
   );
 }
 
-/** What became of the frozen command, named by the mode it was sent to. */
-function AllowanceOutcome({
-  save,
-  refusal,
-}: {
-  save: AllowanceSave;
-  refusal: string | undefined;
-}) {
-  const sentTo = `the ${save.variables?.body.mode} mode`;
-  if (save.isSuccess) {
-    return (
-      <p role="status">
-        {save.data.status === 'applied' ? 'Saved' : 'Already saved'} to {sentTo}{' '}
-        as version {save.data.version}.
-      </p>
-    );
-  }
-  if (!save.isError) {
-    return null;
-  }
-  if (refusal) {
-    return (
-      <p role="alert">
-        Not saved to {sentTo}: {refusal}
-      </p>
-    );
-  }
-  return (
-    <div role="alert" className="space-y-2">
-      <p>
-        Not confirmed: the change to {sentTo} may or may not have been saved.
-      </p>
-      <p className="text-sm">
-        Leaving or reloading this page drops this retry. Read the figures again
-        before making another change.
-      </p>
-      <Button type="button" onClick={() => save.mutate(save.variables)}>
-        Retry the same change
-      </Button>
-    </div>
-  );
-}
-
-/** The limit a new change sets: exactly the account, mode and version just read. */
-type ChangeTarget = Pick<
-  SetAllowance,
-  'mode' | 'accountId' | 'expectedVersion'
->;
-
-function AllowanceDraft({
-  target,
-  countedMicrousd,
-  onModeChange,
+function ModeChoice({
+  mode,
   locked,
-  pending,
-  canStart,
-  onSubmit,
+  onChange,
 }: {
-  target: ChangeTarget;
-  /** What the chosen limit already counts; undefined while the limit is not set. */
-  countedMicrousd: string | undefined;
-  onModeChange: (mode: Mode) => void;
+  mode: Mode;
   locked: boolean;
-  pending: boolean;
-  canStart: boolean;
-  onSubmit: (command: AllowanceCommand) => void;
+  onChange: (mode: Mode) => void;
 }) {
-  const [amount, setAmount] = useState('');
-  const [reason, setReason] = useState('Local development limit change');
-  const [confirmedLimit, setConfirmedLimit] = useState<string | null>(null);
-
-  const limit = setAllowanceSchema.shape.limitMicrousd.safeParse(
-    usdToMicrousd(amount),
-  ).data;
-  const amountIsInvalid = amount !== '' && limit === undefined;
-  const reasonIsValid =
-    setAllowanceSchema.shape.reason.safeParse(reason).success;
-  const remaining =
-    limit === undefined || countedMicrousd === undefined
-      ? undefined
-      : BigInt(limit) - BigInt(countedMicrousd);
-  const belowCounted = remaining !== undefined && remaining < 0n;
-  const canSubmit =
-    canStart &&
-    limit !== undefined &&
-    reasonIsValid &&
-    (!belowCounted || confirmedLimit === limit);
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!canSubmit) {
-      return;
-    }
-    onSubmit({
-      commandId: crypto.randomUUID(),
-      body: { ...target, limitMicrousd: limit, reason },
-    });
-  };
-
   return (
-    <form
-      aria-label="Set limit"
-      onSubmit={submit}
-      className="max-w-sm space-y-3"
-    >
-      <h3 className="font-semibold">Set the account&apos;s lifetime limit</h3>
+    <>
+      <FieldTitle id="allowance-mode">Mode</FieldTitle>
       <RadioGroup
-        aria-label="Mode"
-        value={target.mode}
+        aria-labelledby="allowance-mode"
+        value={mode}
         disabled={locked}
-        onValueChange={(value) => onModeChange(value as Mode)}
+        onValueChange={(value) => {
+          onChange(modeSchema.parse(value));
+        }}
       >
-        {(['scripted', 'live'] as const).map((option) => (
-          <label key={option} className="flex items-center gap-2">
-            <RadioGroupItem value={option} />
-            {MODE_NAME[option]}
-          </label>
+        {modeSchema.options.map((option) => (
+          <Field key={option} orientation="horizontal">
+            <RadioGroupItem id={`allowance-mode-${option}`} value={option} />
+            <FieldLabel htmlFor={`allowance-mode-${option}`}>
+              {MODE_NAME[option]}
+            </FieldLabel>
+          </Field>
         ))}
       </RadioGroup>
-      <p>{`Sets the ${target.mode} mode's account lifetime limit (${MODE_MEANING[target.mode]}).`}</p>
-      <Field>
-        <FieldLabel htmlFor="allowance-usd">
-          New lifetime limit (USD)
-        </FieldLabel>
-        <Input
-          id="allowance-usd"
-          inputMode="decimal"
-          autoComplete="off"
-          value={amount}
-          disabled={locked}
-          aria-invalid={amountIsInvalid}
-          onChange={(event) => setAmount(event.target.value)}
-        />
-        <FieldDescription>
-          The whole lifetime limit, not an amount to add.
-        </FieldDescription>
-        {amountIsInvalid && (
-          <FieldError>
-            Enter a plain amount with at most 6 decimal places.
-          </FieldError>
-        )}
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="allowance-reason">Reason</FieldLabel>
-        <Input
-          id="allowance-reason"
-          value={reason}
-          disabled={locked}
-          aria-invalid={!reasonIsValid}
-          onChange={(event) => setReason(event.target.value)}
-        />
-        {!reasonIsValid && <FieldError>A short reason is required.</FieldError>}
-      </Field>
-      {remaining !== undefined && (
-        <p>
-          Remaining after this change: {formatUsd(remaining)}. A preview from
-          the figures above, not a reservation.
-        </p>
-      )}
-      {belowCounted && (
-        <label className="flex items-start gap-2 text-sm">
-          <Checkbox
-            checked={confirmedLimit === limit}
-            disabled={locked}
-            onCheckedChange={(checked) =>
-              setConfirmedLimit(checked ? (limit ?? null) : null)
-            }
-          />
-          This is below what the limit already counts (settled and held). Those
-          amounts remain owed.
-        </label>
-      )}
-      <Button type="submit" disabled={!canSubmit}>
-        {pending ? 'Saving…' : 'Set limit'}
-      </Button>
-    </form>
+      <p>{`Sets the ${mode} mode's account lifetime limit (${MODE_MEANING[mode]}).`}</p>
+    </>
   );
 }

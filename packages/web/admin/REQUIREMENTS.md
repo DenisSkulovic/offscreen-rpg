@@ -25,29 +25,29 @@ Give a designated operator an honest view of the accounts they were granted and 
 - **ADW-7** Amounts are shown exactly from their integer microdollar text, signed, without rounding; negative headroom stays negative ([exact amounts](../../../docs/system/financial-integrity.md#invariants)).
 - **ADW-8** A limit that is not set reads "not set", never zero; a mode without limits, a disabled account and a missing account are each shown as what they are, and a missing account shows no figure and no change form.
 - **ADW-9** While a read is loading, the screen says so; if it fails, it says the figures are unavailable and offers a retry; it never shows a failed or unread figure as zero.
-- **ADW-10** Figures kept after a failed refresh are labelled with the time they were read, in the operator's local date and time. (not built: an ISO timestamp)
+- **ADW-10** Figures kept after a failed refresh are labelled with the time they were read, in the operator's local date and time.
 
 **Setting the limit.** Constrained by [setting the limit](../../../docs/product/admin/accounts-and-spending.md#setting-the-limit), [the result of an action is shown as it actually is](../../../docs/product/admin/authority.md#acting) and the Admin allowance change, replay and outcomes.
 
 - **ADW-11** The change form appears only when the operator holds an allowance grant; whether this account may be changed is decided by the server.
 - **ADW-12** The form sets the whole lifetime limit of one named mode, not an increment, and names that mode in its outcome.
 - **ADW-13** An amount is accepted only as a plain non-negative USD amount with at most six decimal places, converted to microdollars without floating point; anything else cannot be submitted and the field says why.
-- **ADW-14** A reason is required and starts empty. (not built: prefilled with boilerplate)
+- **ADW-14** A reason is required and starts empty.
 - **ADW-15** A limit below what the mode already counts (settled plus held) needs explicit confirmation that those amounts remain owed.
 - **ADW-16** A preview of remaining headroom is computed from the figures on screen and labelled as a preview, not a reservation.
 - **ADW-17** While a read is running or has failed, no new change can be submitted.
 - **ADW-18** A new change gets a new command identity and the account, mode and limit version just read.
 - **ADW-19** A change is shown as saved only from an acknowledged receipt (`applied` or `sameCommand`), and the figures are then read again.
-- **ADW-20** A definite refusal named by Admin's outcomes (`invalid_request`, `allowance_revision_mismatch`, `allowance_command_conflict`, `allowance_unavailable`, `not_available`, `unavailable`) is shown as not saved, followed by a fresh read. (not built: `not_available` and `unavailable` are shown as not confirmed)
+- **ADW-20** A definite refusal named by Admin's outcomes (`invalid_request`, `allowance_revision_mismatch`, `allowance_command_conflict`, `allowance_unavailable`, `not_available`, `unavailable`) is shown as not saved, followed by a fresh read.
 - **ADW-21** Every other failure (`outcome_unknown`, a lost response, an unreadable or unexpected success) is shown as not confirmed, locks the form, and offers a retry that sends the identical command: the same identity and the same body.
 - **ADW-22** A change belongs to one account: a refresh that shows another account, or none, discards the draft, its confirmation, its outcome and its retry. Within the account, a refresh that shows another version of the chosen mode's limit empties the draft and its confirmation; an unconfirmed change survives every refresh.
 - **ADW-23** While a change is sending or unconfirmed, leaving the page asks for confirmation.
-- **ADW-24** After the operator submits a change, focus moves to its outcome when the outcome arrives, and the outcome is announced. (not built: focus stays)
+- **ADW-24** After the operator submits a change, focus moves to its outcome when the outcome arrives, and the outcome is announced.
 
 **Features.** Constrained by [features](../../../docs/product/admin/accounts-and-spending.md#features).
 
-- **ADW-25** The account page shows each feature, whether the account holds it, its limit, today's use and who last changed it, when and why. (not built)
-- **ADW-26** The operator can grant or revoke a feature, or set its limit, with a required reason, and sees the outcome as saved, refused or unknown under the same identity, retry and refresh rules as a limit change (ADW-18 to ADW-22). (not built)
+- **ADW-25** The account page shows each feature, whether the account holds it, its limit, today's use and who last changed it, when and why. (not built: Admin has no features read and the API no route for it)
+- **ADW-26** The operator can grant or revoke a feature, or set its limit, with a required reason, and sees the outcome as saved, refused or unknown under the same identity, retry and refresh rules as a limit change (ADW-18 to ADW-22). (not built: Admin has no features command and the API no route for it)
 
 **Accessibility.** Constrained by [accessibility](../../../docs/product/policies/accessibility.md#required-behavior) and the [stack's component rules](../../../.agents/rules/stack-web.md#components).
 

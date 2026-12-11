@@ -8,21 +8,31 @@ Screens of Offscreen Control, the local development administration area at `/con
 
 | Path | What it does |
 | --- | --- |
-| `src/server/index.ts` | `loadAdminEntry`: the server-side admission check every Control page makes |
-| `src/queries.ts` | Read options (on request only), the allowance request, and which failures are definitely "not saved" |
+| `src/server/index.ts` | `loadAdminEntry`: the server-side admission check every Control page makes, one attempt |
+| `src/queries.ts` | Read options (on request only: no retry, no refetch, nothing kept), the allowance request, and Admin's definite "not saved" refusals |
 | `src/money.ts` | Exact USD ↔ microdollar text |
 | `src/components/usage-view.tsx` | The account, and per mode its account and platform limits and settled cost by source |
-| `src/components/allowance-form.tsx` | One account's change in flight and its outcome, the mode choice, the draft reset on a new limit version, frozen-command retry and leave warning |
-| `src/screens/` | Account list and account detail screens |
+| `src/components/allowance-form.tsx` | One account's change in flight: the mode choice, the frozen command and its retry, the draft reset on a new limit version, and the leave warning |
+| `src/components/allowance-draft.tsx` | The draft: amount, reason, headroom preview and the confirmation below what is counted |
+| `src/components/allowance-outcome.tsx` | Saved, not saved or not confirmed, in persistent live regions, with focus moved to the outcome |
+| `src/components/read-states.tsx`, `local-time.tsx` | Loading and failed reads; an instant in the operator's local date and time |
+| `src/components/control-shell.tsx` | The Control header, the unavailable screen and the route's loading view |
+| `src/screens/` | Account list (filter kept in the address as `?filter=`) and account detail screens |
 
-Routes: `apps/web/app/(control)/control/`.
+Routes: `apps/web/app/(control)/control/`, with a `loading.tsx` while admission is checked.
 
-## Known gaps
-
-- The account and mode states, the per-account and per-version draft reset and the frozen retry across a refresh or account change are proven by component tests only; no browser journey drives the mode choice.
-- No features screen (ADW-25, ADW-26): Admin has no features read or command yet.
-- Query keys repeat the owner tag the scope already fences; the mode radios use raw labels instead of the design system's field.
+## Development
 
 ```bash
 pnpm --filter @offscreen/admin-web test
+pnpm --filter @offscreen/admin-web typecheck
+pnpm --filter @offscreen/admin-web lint
 ```
+
+Tests use MSW for the API and `test/next-navigation.ts` as a stand-in for Next's `useSearchParams`.
+
+## Known gaps
+
+- No features view or commands (ADW-25, ADW-26). Admin has no features read or command (its [Features](../../domain/admin/REQUIREMENTS.md) bullet is not built) and the API's `admin` controller has no route for them; the screen needs a granted-account features read (each feature, held or not, limit, today's use, last change: who, when, why) and a features command with a command identity, reason and the same outcome codes as the allowance change.
+- Every statement is proven by component tests in happy-dom; no browser journey drives Control, and no screen reader was used to confirm the announcements (ADW-24, ADW-27).
+- First-load loading and read-failure messages mount with their text; only the refresh status and the change outcome use persistent live regions.

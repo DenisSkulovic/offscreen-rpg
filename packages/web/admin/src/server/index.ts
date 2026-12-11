@@ -12,11 +12,11 @@ export type AdminEntry =
   | { status: 'denied' }
   | { status: 'unavailable' };
 
-export type LoadAdminEntryInput = {
+export interface LoadAdminEntryInput {
   apiOrigin: string;
   cookie: string;
   ownerTag: string;
-};
+}
 
 /** Asks the API whether this session may open Control. Every Control page asks again. */
 export async function loadAdminEntry({

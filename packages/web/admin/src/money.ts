@@ -20,5 +20,5 @@ export function formatUsd(microusd: string | bigint): string {
     .toString()
     .padStart(6, '0')
     .replace(/0{1,4}$/, '');
-  return `${value < 0n ? '-' : ''}$${size / MICRO_PER_USD}.${fraction}`;
+  return `${value < 0n ? '-' : ''}$${String(size / MICRO_PER_USD)}.${fraction}`;
 }

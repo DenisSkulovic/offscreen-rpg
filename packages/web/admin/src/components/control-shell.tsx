@@ -1,7 +1,11 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { Loading } from './read-states';
 
-export type ControlShellProps = { environment: string; children: ReactNode };
+export interface ControlShellProps {
+  environment: string;
+  children: ReactNode;
+}
 
 export function ControlShell({ environment, children }: ControlShellProps) {
   return (
@@ -25,6 +29,15 @@ export function ControlUnavailable() {
     <main className="mx-auto w-full max-w-xl space-y-4 p-4">
       <h1 className="text-xl font-semibold">Offscreen Control</h1>
       <p role="alert">Control is unavailable right now. Reload to try again.</p>
+    </main>
+  );
+}
+
+/** Shown while a Control page asks the API whether it may open. */
+export function ControlLoading() {
+  return (
+    <main className="mx-auto w-full max-w-4xl p-4">
+      <Loading what="Control" className="h-24 w-full" />
     </main>
   );
 }

@@ -40,12 +40,20 @@ const modeUsage = (accountVersion: string | null) => ({
   settledBySource: { 'language-model': '2000000' } as Record<string, string>,
 });
 
+interface UsageShape {
+  /** The account lifetime limit's version in each mode; null when it is not set. */
+  scripted?: string | null;
+  live?: string | null;
+  accountId?: string;
+  enabled?: boolean;
+}
+
 const usage = ({
-  scripted = '3' as string | null,
-  live = '7' as string | null,
+  scripted = '3',
+  live = '7',
   accountId = ACCOUNT_ID,
   enabled = true,
-} = {}) => ({
+}: UsageShape = {}) => ({
   status: 'account' as const,
   accountId,
   enabled,
@@ -64,7 +72,10 @@ const problem = (status: number, code: string) =>
     { status },
   );
 
-type Write = { commandId: string; body: unknown };
+interface Write {
+  commandId: string;
+  body: unknown;
+}
 
 let usageReads: number;
 let writes: Write[];
@@ -102,7 +113,10 @@ function onWrite(...answers: (() => Response)[]) {
           body: await request.json(),
         });
         const answer = answers[Math.min(writes.length, answers.length) - 1];
-        return answer!();
+        if (!answer) {
+          throw new Error('onWrite needs an answer');
+        }
+        return answer();
       },
     ),
   );
@@ -132,10 +146,18 @@ async function chooseMode(mode: Mode) {
   );
 }
 
+const REASON = 'Raise the limit for a test';
+
 async function submit(amount: string) {
   const field = await amountField();
   await userEvent.clear(field);
   await userEvent.type(field, amount);
+  const reason = screen.getByRole<HTMLInputElement>('textbox', {
+    name: 'Reason',
+  });
+  if (reason.value === '') {
+    await userEvent.type(reason, REASON);
+  }
   await userEvent.click(screen.getByRole('button', { name: 'Set limit' }));
 }
 
@@ -190,7 +212,10 @@ describe('reading an account', () => {
   it('ADW-7 keeps negative headroom negative', async () => {
     nextUsage = () => {
       const read = usage();
-      read.modes.live.limits[0]!.remainingMicrousd = '-1500000';
+      const accountLimit = read.modes.live.limits[0];
+      if (accountLimit) {
+        accountLimit.remainingMicrousd = '-1500000';
+      }
       return read;
     };
     show();
@@ -281,21 +306,31 @@ describe('reading an account', () => {
 });
 
 describe('setting a lifetime limit', () => {
-  const failNextReads = () =>
+  const failNextReads = () => {
     server.use(
       http.get('*/api/admin/accounts/:userId/usage', () =>
         problem(503, 'unavailable'),
       ),
     );
+  };
 
-  it('ADW-10 ADW-17 marks old figures and starts no change after a failed refresh', async () => {
+  it('ADW-10 ADW-17 marks old figures with their local read time and starts no change after a failed refresh', async () => {
     onWrite(saved);
     show();
     await userEvent.type(await amountField(), '12');
     failNextReads();
     await refresh();
 
-    expect(await screen.findByText(/may be out of date/)).toBeInTheDocument();
+    const label = await screen.findByText(/may be out of date/);
+    const readAt = label.querySelector('time');
+    expect(readAt).toHaveAttribute('datetime', OBSERVED);
+    expect(readAt).toHaveTextContent(
+      new Date(OBSERVED).toLocaleString(undefined, {
+        dateStyle: 'medium',
+        timeStyle: 'long',
+      }),
+    );
+    expect(label).not.toHaveTextContent(OBSERVED);
     expect(screen.getByRole('button', { name: 'Set limit' })).toBeDisabled();
     expect(writes).toHaveLength(0);
   });
@@ -312,12 +347,12 @@ describe('setting a lifetime limit', () => {
     expect(
       await screen.findByText('Saved to the scripted mode as version 9.'),
     ).toBeInTheDocument();
-    expect(writes[0]!.body).toEqual({
+    expect(writes[0]?.body).toEqual({
       mode: 'scripted',
       accountId: ACCOUNT_ID,
       expectedVersion: '3',
       limitMicrousd: '12000001',
-      reason: 'Local development limit change',
+      reason: REASON,
     });
     expect(usageReads).toBe(2);
   });
@@ -333,8 +368,10 @@ describe('setting a lifetime limit', () => {
       ),
     ).toBeInTheDocument();
     await submit('5');
-    await waitFor(() => expect(writes).toHaveLength(1));
-    expect(writes[0]!.body).toMatchObject({
+    await waitFor(() => {
+      expect(writes).toHaveLength(1);
+    });
+    expect(writes[0]?.body).toMatchObject({
       mode: 'live',
       expectedVersion: null,
       limitMicrousd: '5000000',
@@ -349,11 +386,15 @@ describe('setting a lifetime limit', () => {
     show();
     await submit('10');
     await screen.findByText(/Saved to the scripted mode/);
-    await waitFor(() => expect(usageReads).toBe(2));
+    await waitFor(() => {
+      expect(usageReads).toBe(2);
+    });
     await submit('11');
-    await waitFor(() => expect(writes).toHaveLength(2));
-    expect(writes[1]!.commandId).not.toBe(writes[0]!.commandId);
-    expect(writes[1]!.body).toMatchObject({ expectedVersion: '4' });
+    await waitFor(() => {
+      expect(writes).toHaveLength(2);
+    });
+    expect(writes[1]?.commandId).not.toBe(writes[0]?.commandId);
+    expect(writes[1]?.body).toMatchObject({ expectedVersion: '4' });
   });
 
   it('ADW-15 asks for confirmation below what the limit already counts', async () => {
@@ -362,9 +403,13 @@ describe('setting a lifetime limit', () => {
     await submit('1');
     expect(writes).toHaveLength(0);
     expect(screen.getByText(/-\$1\.50/)).toHaveTextContent('not a reservation');
-    await userEvent.click(screen.getByRole('checkbox'));
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: /Those amounts remain owed/ }),
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Set limit' }));
-    await waitFor(() => expect(writes).toHaveLength(1));
+    await waitFor(() => {
+      expect(writes).toHaveLength(1);
+    });
   });
 
   it.each([
@@ -373,7 +418,7 @@ describe('setting a lifetime limit', () => {
     ['an unreadable success', () => HttpResponse.json({ status: 'applied' })],
   ])(
     'ADW-21 ADW-28 after %s retries only on request, with the identical frozen command',
-    async (_name, failure) => {
+    async (name, failure) => {
       onWrite(failure, saved);
       show();
       await submit('10');
@@ -396,39 +441,68 @@ describe('setting a lifetime limit', () => {
     },
   );
 
-  it.fails.each([
-    [503, 'unavailable'],
-    [404, 'not_available'],
+  it.each([
+    [503, 'unavailable', /could not be changed right now/],
+    [404, 'not_available', /cannot be changed under your current grants/],
   ])(
     'ADW-20 %s %s is "not saved", followed by a fresh read',
-    async (status, code) => {
+    async (status, code, text) => {
       onWrite(() => problem(status, code));
       show();
       await submit('10');
-      expect(
-        await screen.findByText(/^Not saved to the scripted mode: /),
-      ).toBeInTheDocument();
+      expect(await screen.findByText(text)).toHaveTextContent(
+        /^Not saved to the scripted mode: /,
+      );
+      await waitFor(() => {
+        expect(usageReads).toBe(2);
+      });
       expect(
         screen.queryByRole('button', { name: 'Retry the same change' }),
       ).not.toBeInTheDocument();
+      expect(writes).toHaveLength(1);
     },
   );
 
-  it.fails('ADW-14 the reason starts empty', async () => {
+  it('ADW-14 the reason starts empty and is required', async () => {
     show();
-    expect(await screen.findByRole('textbox', { name: /reason/i })).toHaveValue(
-      '',
-    );
+    const reason = await screen.findByRole('textbox', { name: 'Reason' });
+    expect(reason).toHaveValue('');
+    expect(reason).toBeRequired();
+    await userEvent.type(await amountField(), '12');
+    expect(screen.getByRole('button', { name: 'Set limit' })).toBeDisabled();
+    await userEvent.type(reason, '   ');
+    expect(screen.getByText('Enter a reason.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Set limit' })).toBeDisabled();
   });
 
-  it.fails(
-    'ADW-24 moves focus to the outcome of a submitted change',
-    async () => {
-      onWrite(saved);
+  it.each([
+    ['saved', saved, 'status', /^Saved to the scripted mode/],
+    [
+      'refused',
+      () => problem(409, 'allowance_revision_mismatch'),
+      'alert',
+      /^Not saved to the scripted mode/,
+    ],
+    [
+      'unknown',
+      () => problem(503, 'outcome_unknown'),
+      'alert',
+      /may or may not have been saved/,
+    ],
+  ] as const)(
+    'ADW-24 ADW-27 moves focus to a %s outcome when it arrives and announces it',
+    async (name, answer, role, text) => {
+      onWrite(answer);
       show();
       await submit('10');
-      const outcome = await screen.findByText(/^Saved to the scripted mode/);
-      expect(outcome.closest('[tabindex]') ?? outcome).toHaveFocus();
+      const outcome = (await screen.findByText(text)).closest(
+        '[tabindex="-1"]',
+      );
+      expect(outcome).not.toBeNull();
+      expect(outcome?.closest(`[role="${role}"]`)).not.toBeNull();
+      await waitFor(() => {
+        expect(outcome).toHaveFocus();
+      });
     },
   );
 
@@ -467,7 +541,9 @@ describe('setting a lifetime limit', () => {
       await submit('10');
       const refusal = await screen.findByText(text);
       expect(refusal).toHaveTextContent(/^Not saved to the live mode: /);
-      await waitFor(() => expect(usageReads).toBe(2));
+      await waitFor(() => {
+        expect(usageReads).toBe(2);
+      });
       expect(
         screen.queryByRole('button', { name: 'Retry the same change' }),
       ).not.toBeInTheDocument();
@@ -480,21 +556,29 @@ describe('setting a lifetime limit', () => {
     show();
     await submit('10');
     await screen.findByText(/limit changed after you read it/);
-    await waitFor(() => expect(usageReads).toBe(2));
+    await waitFor(() => {
+      expect(usageReads).toBe(2);
+    });
     expect(writes).toHaveLength(1);
 
     await submit('10');
-    await waitFor(() => expect(writes).toHaveLength(2));
-    expect(writes[1]!.commandId).not.toBe(writes[0]!.commandId);
-    expect(writes[1]!.body).toMatchObject({ expectedVersion: '4' });
+    await waitFor(() => {
+      expect(writes).toHaveLength(2);
+    });
+    expect(writes[1]?.commandId).not.toBe(writes[0]?.commandId);
+    expect(writes[1]?.body).toMatchObject({ expectedVersion: '4' });
   });
 
   it("ADW-22 a refresh that shows another version of the chosen mode's limit empties the draft and its confirmation", async () => {
     show();
     await userEvent.type(await amountField(), '1');
-    await userEvent.click(screen.getByRole('checkbox'));
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: /Those amounts remain owed/ }),
+    );
     await refresh();
-    await waitFor(() => expect(usageReads).toBe(2));
+    await waitFor(() => {
+      expect(usageReads).toBe(2);
+    });
     await waitFor(async () => expect(await amountField()).toHaveValue(''));
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
@@ -504,7 +588,9 @@ describe('setting a lifetime limit', () => {
     show();
     await userEvent.type(await amountField(), '12');
     await refresh();
-    await waitFor(() => expect(usageReads).toBe(2));
+    await waitFor(() => {
+      expect(usageReads).toBe(2);
+    });
     expect(await amountField()).toHaveValue('12');
   });
 
@@ -518,14 +604,18 @@ describe('setting a lifetime limit', () => {
     );
     nextUsage = () => usage({ live: '8' });
     await refresh();
-    await waitFor(() => expect(usageReads).toBe(2));
+    await waitFor(() => {
+      expect(usageReads).toBe(2);
+    });
 
     await userEvent.click(
       screen.getByRole('button', { name: 'Retry the same change' }),
     );
-    await waitFor(() => expect(writes).toHaveLength(2));
+    await waitFor(() => {
+      expect(writes).toHaveLength(2);
+    });
     expect(writes[1]).toEqual(writes[0]);
-    expect(writes[1]!.body).toMatchObject({
+    expect(writes[1]?.body).toMatchObject({
       mode: 'live',
       expectedVersion: '7',
     });
@@ -545,7 +635,9 @@ describe('setting a lifetime limit', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Retry the same change' }),
     );
-    await waitFor(() => expect(writes).toHaveLength(2));
+    await waitFor(() => {
+      expect(writes).toHaveLength(2);
+    });
     expect(writes[1]).toEqual(writes[0]);
   });
 
@@ -555,7 +647,9 @@ describe('setting a lifetime limit', () => {
     await userEvent.type(await amountField(), '12');
     nextUsage = () => usage({ scripted: '3', accountId: OTHER_ACCOUNT_ID });
     await refresh();
-    await waitFor(() => expect(usageReads).toBe(2));
+    await waitFor(() => {
+      expect(usageReads).toBe(2);
+    });
     await waitFor(async () => expect(await amountField()).toHaveValue(''));
     expect(writes).toHaveLength(0);
   });
@@ -568,14 +662,16 @@ describe('setting a lifetime limit', () => {
     ['no account', missingAccount],
   ])(
     'ADW-22 an unconfirmed change and its retry disappear when a refresh shows %s',
-    async (_name, next) => {
+    async (name, next) => {
       onWrite(() => problem(503, 'outcome_unknown'));
       show();
       await submit('12');
       await screen.findByText(/may or may not have been saved/);
       nextUsage = next;
       await refresh();
-      await waitFor(() => expect(usageReads).toBe(2));
+      await waitFor(() => {
+        expect(usageReads).toBe(2);
+      });
 
       await waitFor(() =>
         expect(

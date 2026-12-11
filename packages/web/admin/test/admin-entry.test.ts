@@ -47,7 +47,7 @@ describe('admission', () => {
     ['a server error', () => problem(503, 'unavailable')],
     ['a malformed body', () => json(200, { actions: 'all' })],
     ['a network failure', () => Promise.reject(new TypeError('offline'))],
-  ])('ADW-1 %s is unavailable, never admitted', async (_name, answer) => {
+  ])('ADW-1 %s is unavailable, never admitted', async (name, answer) => {
     vi.stubGlobal('fetch', vi.fn(answer));
     await expect(loadAdminEntry(input)).resolves.toEqual({
       status: 'unavailable',

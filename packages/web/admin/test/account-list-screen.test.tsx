@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -44,10 +44,62 @@ describe('AccountListScreen', () => {
     await userEvent.type(filter, 'gra');
     expect(screen.getByRole('link', { name: 'Grace' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Ada' })).not.toBeInTheDocument();
+    expect(window.location.search).toBe('?filter=gra');
 
     await userEvent.clear(filter);
+    expect(window.location.search).toBe('');
     await userEvent.type(filter, 'me');
     expect(screen.getByRole('link', { name: 'Ada' })).toBeInTheDocument();
+  });
+
+  it('ADW-3 the field follows the address when it changes from elsewhere', async () => {
+    answer([account('me', 'Ada'), account('other', 'Grace')]);
+    show('me');
+    const filter = await screen.findByLabelText(
+      'Filter by name or exact reference',
+    );
+    await userEvent.type(filter, 'gra');
+    act(() => {
+      window.history.pushState(null, '', '/control');
+    });
+    expect(filter).toHaveValue('');
+    expect(screen.getByRole('link', { name: 'Ada' })).toBeInTheDocument();
+  });
+
+  it('ADW-3 ADW-29 opens with the filter in the address and reads once', async () => {
+    let reads = 0;
+    server.use(
+      http.get('*/api/admin/accounts', () => {
+        reads += 1;
+        return HttpResponse.json({
+          accounts: [account('me', 'Ada'), account('other', 'Grace')],
+          observedAt: '2026-01-02T00:00:00.000Z',
+        });
+      }),
+    );
+    window.history.replaceState(null, '', '/control?filter=Ada');
+    show('me');
+    expect(
+      await screen.findByRole('link', { name: 'Ada' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText('Filter by name or exact reference'),
+    ).toHaveValue('Ada');
+    expect(
+      screen.queryByRole('link', { name: 'Grace' }),
+    ).not.toBeInTheDocument();
+    await userEvent.type(
+      screen.getByLabelText('Filter by name or exact reference'),
+      'x',
+    );
+    expect(reads).toBe(1);
+  });
+
+  it('ADW-9 says the accounts are loading', async () => {
+    answer([]);
+    show('me');
+    expect(screen.getByRole('status')).toHaveTextContent('Loading accounts');
+    await screen.findByText('No accounts are granted to you.');
   });
 
   it('ADW-3 has no My account shortcut when the operator is not granted', async () => {

@@ -41,7 +41,7 @@ const accountPath = (userId: string) =>
 
 export function accountListOptions(ownerTag: string) {
   return queryOptions({
-    queryKey: [ownerTag, 'admin', 'accounts'],
+    queryKey: ['admin', ownerTag, 'accounts'],
     queryFn: ({ signal }) =>
       get('/api/admin/accounts', adminAccountsSchema, ownerTag, signal),
     ...ON_REQUEST_ONLY,
@@ -50,7 +50,7 @@ export function accountListOptions(ownerTag: string) {
 
 export function accountOptions(ownerTag: string, userId: string) {
   return queryOptions({
-    queryKey: [ownerTag, 'admin', 'account', userId],
+    queryKey: ['admin', ownerTag, 'account', userId],
     queryFn: ({ signal }) =>
       get(accountPath(userId), adminAccountSchema, ownerTag, signal),
     ...ON_REQUEST_ONLY,
@@ -59,7 +59,7 @@ export function accountOptions(ownerTag: string, userId: string) {
 
 export function accountUsageOptions(ownerTag: string, userId: string) {
   return queryOptions({
-    queryKey: [ownerTag, 'admin', 'usage', userId],
+    queryKey: ['admin', ownerTag, 'account', userId, 'usage'],
     queryFn: ({ signal }) =>
       get(`${accountPath(userId)}/usage`, accountUsageSchema, ownerTag, signal),
     ...ON_REQUEST_ONLY,
@@ -67,7 +67,10 @@ export function accountUsageOptions(ownerTag: string, userId: string) {
 }
 
 /** One intended change. A retry sends exactly this again, with the same ID. */
-export type AllowanceCommand = { commandId: string; body: SetAllowance };
+export interface AllowanceCommand {
+  commandId: string;
+  body: SetAllowance;
+}
 
 export function sendAllowance(
   ownerTag: string,
@@ -88,6 +91,7 @@ export function sendAllowance(
 export const isNotAvailable = (error: unknown): boolean =>
   error instanceof ApiError && (error.status === 403 || error.status === 404);
 
+/* Admin's definite refusals: each means nothing was written. */
 const NOT_SAVED: Partial<Record<string, string>> = {
   '409 allowance_revision_mismatch':
     'the limit changed after you read it. Check the refreshed figures and submit again.',
@@ -96,15 +100,19 @@ const NOT_SAVED: Partial<Record<string, string>> = {
   '409 allowance_unavailable':
     "the limit cannot be changed as submitted (the Usage account is not this user's). Check the refreshed figures and submit again.",
   '400 invalid_request': 'the server rejected the request as invalid.',
+  '404 not_available':
+    'this account cannot be changed under your current grants. Check the refreshed figures.',
+  '503 unavailable':
+    'the limit could not be changed right now. Check the refreshed figures and submit again.',
 };
 
 /**
- * Why the server certainly saved nothing, or undefined. The caller names the mode. Every other failure (lost response,
- * timeout, 503, refused access, unreadable success) may follow a saved change.
+ * Why the server certainly saved nothing, or undefined. The caller names the mode. Every other
+ * failure (lost response, timeout, `outcome_unknown`, an unreadable success) may follow a saved change.
  */
 export function notSavedReason(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) {
     return undefined;
   }
-  return NOT_SAVED[`${error.status} ${error.code}`];
+  return NOT_SAVED[`${String(error.status)} ${error.code}`];
 }

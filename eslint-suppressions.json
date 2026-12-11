@@ -882,33 +882,6 @@
       "count": 4
     }
   },
-  "packages/web/admin/src/components/allowance-form.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/web/admin/src/screens/account-detail-screen.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "packages/web/admin/src/screens/account-list-screen.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 3
-    }
-  },
   "packages/web/design-system/src/components/combobox.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
