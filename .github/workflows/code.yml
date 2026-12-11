@@ -65,7 +65,7 @@ jobs:
         run: pnpm --filter @offscreen/design-system storybook:build
   infrastructure:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,10 +87,14 @@ jobs:
           mkdir -p "$HOME/.local/bin"
           tar -xzf /tmp/helmfile.tgz -C "$HOME/.local/bin" helmfile
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Development Compose, host launcher, release definition, Kind cluster and image source contracts
-        run: node --test infra/development/*.test.mjs infra/images/tests/native-artifacts.test.mjs && pnpm release:check
-      - if: failure()
-        run: echo "Development Compose, release definition, Kind or image source contract failed; see step log above."
+      # The Provision CLI loads Story Play's compiled execution entry.
+      - name: Build Story Play
+        run: pnpm exec turbo run build --filter=@offscreen/story-play
+      - name: Development Compose, host launcher and image source contracts
+        run: node --test infra/development/*.test.mjs infra/images/tests/native-artifacts.test.mjs
+      - name: Release definition and Kind cluster
+        if: ${{ !cancelled() }}
+        run: pnpm release:check
   database:
     runs-on: ubuntu-latest
     timeout-minutes: 10
