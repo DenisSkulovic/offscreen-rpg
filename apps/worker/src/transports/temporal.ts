@@ -1,4 +1,5 @@
 // Native Temporal host for one compiled workload. Not a shared transport interface.
+import { metrics, type ObservableResult } from '@opentelemetry/api';
 import {
   NativeConnection,
   Runtime,
@@ -9,6 +10,8 @@ import {
 import proto from '@temporalio/proto';
 import type { WorkerConfig } from '../config/env.schema.js';
 import { listenHealth } from '../health.js';
+import { DURATION_BUCKETS, sourceLabels, WORKER_SCOPE } from '../units.js';
+import { activityUnits } from './temporal-units.js';
 
 export interface TemporalWorkload {
   activities: NonNullable<WorkerOptions['activities']>;
@@ -37,6 +40,9 @@ function createWorker(
     taskQueue: config.TEMPORAL_TASK_QUEUE,
     activities: role.activities,
     dataConverter: role.dataConverter,
+    interceptors: {
+      activity: [activityUnits(config.WORKER_ROLE, config.TEMPORAL_TASK_QUEUE)],
+    },
     ...(config.WORKFLOW_BUNDLE_PATH === undefined
       ? { workflowsPath: role.workflowsPath }
       : { workflowBundle: { codePath: config.WORKFLOW_BUNDLE_PATH } }),
@@ -81,11 +87,57 @@ async function dependenciesReady(
 }
 
 /**
+ * Reports the source's cap and state for the life of the process, so the last export shows how it
+ * ended, and returns the recorder of its drain duration (WRK-39, WRK-40).
+ */
+function sourceMetrics(worker: Worker, config: WorkerConfig) {
+  const labels = sourceLabels(
+    config.WORKER_ROLE,
+    'temporal',
+    config.TEMPORAL_TASK_QUEUE,
+  );
+  const meter = metrics.getMeter(WORKER_SCOPE);
+  const limit = meter.createObservableGauge('offscreen.worker.unit.limit', {
+    unit: '{unit}',
+    description: 'Units the source may run at once.',
+  });
+  const state = meter.createObservableGauge('offscreen.worker.source.state', {
+    unit: '1',
+    description: '1 for the state the source is in.',
+  });
+  const drain = meter.createHistogram('offscreen.worker.drain.duration', {
+    unit: 's',
+    description:
+      'From a shutdown signal until the source and its resources stopped.',
+    advice: { explicitBucketBoundaries: DURATION_BUCKETS },
+  });
+  const observeLimit = (result: ObservableResult) => {
+    result.observe(config.WORKER_ACTIVITY_SLOTS, labels);
+  };
+  const observeState = (result: ObservableResult) => {
+    result.observe(1, {
+      ...labels,
+      'offscreen.worker.source.state': worker.getState(),
+    });
+  };
+  limit.addCallback(observeLimit);
+  state.addCallback(observeState);
+  return (ms: number) => {
+    drain.record(ms / 1000, labels);
+  };
+}
+
+/**
  * The host's handling of SIGTERM and SIGINT. A signal asks the Worker to drain and starts a
  * deadline; `expired` rejects if the stop outlives it.
  */
-function stopControl(worker: Worker, boundMs: number) {
+function stopControl(
+  worker: Worker,
+  boundMs: number,
+  drained: (ms: number) => void,
+) {
   let deadline: NodeJS.Timeout | undefined;
+  let requestedAt: number | undefined;
   let expire: ((error: Error) => void) | undefined;
   const expired = new Promise<never>((_, reject) => {
     expire = reject;
@@ -98,6 +150,9 @@ function stopControl(worker: Worker, boundMs: number) {
     expired,
     dispose() {
       clearTimeout(deadline);
+      if (requestedAt !== undefined) {
+        drained(performance.now() - requestedAt);
+      }
       for (const signal of SHUTDOWN_SIGNALS) {
         process.off(signal, stop);
       }
@@ -108,6 +163,7 @@ function stopControl(worker: Worker, boundMs: number) {
       return;
     }
     control.requested = true;
+    requestedAt = performance.now();
     deadline = setTimeout(() => {
       control.timedOut = true;
       expire?.(new Error('The Worker did not stop in time'));
@@ -152,6 +208,7 @@ export async function runTemporalWorker(
   const stop = stopControl(
     worker,
     config.WORKER_SHUTDOWN_GRACE_MS + config.WORKER_SHUTDOWN_CANCEL_MS,
+    sourceMetrics(worker, config),
   );
   let started = false;
   let ran = false;

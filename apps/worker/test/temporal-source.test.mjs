@@ -4,8 +4,32 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createServer } from 'node:net';
 import { test } from 'node:test';
+import { metrics } from '@opentelemetry/api';
+import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
 import { listenHealth } from '../dist/health.js';
 import { runTemporalWorker } from '../dist/transports/temporal.js';
+
+class Reader extends MetricReader {
+  onForceFlush() {
+    return Promise.resolve();
+  }
+  onShutdown() {
+    return Promise.resolve();
+  }
+}
+const reader = new Reader();
+metrics.setGlobalMeterProvider(new MeterProvider({ readers: [reader] }));
+
+/** The data points of one of the Worker's own metrics. */
+async function points(name) {
+  const { resourceMetrics } = await reader.collect();
+  return (
+    resourceMetrics.scopeMetrics
+      .filter((scope) => scope.scope.name === 'offscreen.worker')
+      .flatMap((scope) => scope.metrics)
+      .find((metric) => metric.descriptor.name === name)?.dataPoints ?? []
+  );
+}
 
 const freePort = () =>
   new Promise((resolve) => {
@@ -104,6 +128,7 @@ async function host({
     TEMPORAL_ADDRESS: '127.0.0.1:1',
     TEMPORAL_NAMESPACE: 'ns',
     TEMPORAL_TASK_QUEUE: 'queue',
+    WORKER_ROLE: 'story-play',
     WORKER_DEPLOYMENT_NAME: 'deployment',
     WORKER_BUILD_ID: 'build-1',
     WORKER_ACTIVITY_SLOTS: 7,
@@ -297,6 +322,49 @@ test('WRK-18 WRK-19: a shutdown signal makes the host unready at once and asks t
     h.end();
     await running;
   }
+});
+
+test('WRK-39 WRK-40: the source reports its cap, its state and how long its drain took', async () => {
+  // Its own queue, so that no other test's host reports under these labels.
+  const labels = {
+    'messaging.system': 'temporal',
+    'messaging.destination.name': 'metrics-queue',
+    'offscreen.worker.role': 'story-play',
+  };
+  const mine = async (name) =>
+    (await points(name)).filter(
+      ({ attributes }) =>
+        attributes['messaging.destination.name'] === 'metrics-queue',
+    );
+  const state = async () =>
+    (await mine('offscreen.worker.source.state')).map(
+      ({ attributes, value }) => [
+        attributes['offscreen.worker.source.state'],
+        value,
+      ],
+    );
+  const h = await host();
+  h.onShutdown(() => undefined);
+  const running = runTemporalWorker(
+    { ...h.config, TEMPORAL_TASK_QUEUE: 'metrics-queue' },
+    h.role,
+    h.sdk,
+  );
+  h.release();
+  await eventually(async () => (await h.probe('/readyz')) === 200);
+  assert.equal(h.options().interceptors.activity.length, 1);
+  const [limit] = await mine('offscreen.worker.unit.limit');
+  assert.deepEqual([limit.attributes, limit.value], [labels, 7]);
+  assert.deepEqual(await state(), [['RUNNING', 1]]);
+  h.signal();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  h.end();
+  await running;
+  assert.ok((await state()).some(([name]) => name === 'STOPPED'));
+  const [drain] = await mine('offscreen.worker.drain.duration');
+  assert.deepEqual(drain.attributes, labels);
+  assert.equal(drain.value.count, 1);
+  assert.ok(drain.value.min >= 0.045);
 });
 
 test('WRK-26: a source that stops without a shutdown having begun fails the host', async () => {

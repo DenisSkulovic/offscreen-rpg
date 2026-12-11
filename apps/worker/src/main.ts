@@ -1,6 +1,8 @@
 // Generic bounded Worker host: one role per process; the role's package owns the work.
 import { readTelemetryConfig } from '@offscreen/observability/config';
 import { startTelemetry } from '@offscreen/observability/startup';
+// Loads only the OpenTelemetry API; its instruments are made after telemetry has started.
+import { WORKER_SCOPE } from './units.js';
 
 /** Both refusals precede the logger, so they are printed locally. */
 function startup() {
@@ -18,7 +20,9 @@ function startup() {
       enabled: config.enabled,
       endpoint: config.endpoint,
       deployment: config.deployment,
-      traces: false,
+      // Only the host's unit spans leave the process: other libraries' spans may carry content.
+      traces: true,
+      admitSpan: (span) => span.instrumentationScope.name === WORKER_SCOPE,
       postgres: config.deployment === 'development',
     });
     return { level: config.level, telemetry };

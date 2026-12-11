@@ -148,19 +148,3 @@ test('WRK-37: a unit that returned is recorded at info whatever its outcome fiel
     { level: 'info', msg: 'activity completed', ...pass },
   ]);
 });
-
-test.todo(
-  'WRK-13: a unit that exhausts its retries or cannot be decoded is counted by source and role',
-);
-test.todo(
-  'WRK-38: unit start and end records carry role, source, unit kind, unit identity and attempt',
-);
-test.todo(
-  'WRK-39: per-source metrics report in-flight units, cap, outcomes, duration and wait',
-);
-test.todo(
-  'WRK-40: metrics report drain duration, units stopped at the end of a drain and source connection state',
-);
-test.todo(
-  'WRK-42: a unit continues its trace context with one span, and its records carry the trace identity',
-);
