@@ -20,6 +20,20 @@ import {
 } from './fixtures';
 import { server } from './server';
 
+// vi.restoreAllMocks (the restoreMocks setting) does not undo spies on happy-dom's
+// Storage under Vitest 5; each spy's own mockRestore does.
+const storageSpies: Array<{ mockRestore(): void }> = [];
+function spyOnSessionStorage(method: 'getItem' | 'setItem' | 'removeItem') {
+  const spy = vi.spyOn(window.sessionStorage, method);
+  storageSpies.push(spy);
+  return spy;
+}
+afterEach(() => {
+  for (const spy of storageSpies.splice(0)) {
+    spy.mockRestore();
+  }
+});
+
 const USER = 'user-1';
 const POINTER = `offscreen.command.${USER}.${STORY}`;
 const first = publication(1, 'The tide is <b>out</b>.');
@@ -211,7 +225,7 @@ describe('Now', () => {
   it('fails closed when the pointer cannot be stored', async () => {
     setup();
     const sent = putHandler(() => accepted());
-    vi.spyOn(window.sessionStorage, 'setItem').mockImplementation(() => {
+    spyOnSessionStorage('setItem').mockImplementation(() => {
       throw new Error('quota');
     });
     renderNow();
@@ -427,7 +441,7 @@ describe('Now', () => {
     [
       'cannot be loaded',
       () => {
-        vi.spyOn(window.sessionStorage, 'getItem').mockImplementation(() => {
+        spyOnSessionStorage('getItem').mockImplementation(() => {
           throw new Error('denied');
         });
       },
@@ -435,7 +449,7 @@ describe('Now', () => {
   ])('says so and sends nothing when the record %s', async (_name, seed) => {
     const { quotes } = setup();
     seed();
-    const write = vi.spyOn(window.sessionStorage, 'setItem');
+    const write = spyOnSessionStorage('setItem');
     const sent = putHandler(() => accepted());
     renderNow();
     expect(

@@ -10,9 +10,9 @@ One visual and interaction foundation for the Storyhand web product, so that eve
 
 **Semantic tokens.** Constrained by [one styling system](../../../.agents/rules/stack-web.md#styling--tailwind-css-v4--shadcnui).
 
-- **DS-1** `@offscreen/design-system/theme.css` defines every color as a semantic role: the surfaces `background`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `success`, `warning` and `info`, each paired with a `-foreground` role meant to be read on it, and the single roles `border`, `input`, `ring` and `link`. Each role is available as a Tailwind color utility (`bg-card`, `text-muted-foreground`).
+- **DS-1** `@offscreen/design-system/theme.css` defines every color as a semantic role: the surfaces `background`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `success`, `warning` and `info`, each paired with a `-foreground` role meant to be read on it, and the single roles `border`, `input`, `ring`, `link` and `scrim` (the backdrop behind a modal). Each role is available as a Tailwind color utility (`bg-card`, `text-muted-foreground`).
 - **DS-2** The theme defines the radius scale and the font families as tokens. Spacing, font sizes and breakpoints are Tailwind's default scales, in `rem`.
-- **DS-3** No component in this package uses a color, radius or font that is not a theme token. (not built: modal backdrops use black)
+- **DS-3** No component in this package uses a color, radius or font that is not a theme token, except the system colors forced-colors mode requires (DS-14).
 
 **Color schemes.** Constrained by [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
 
@@ -23,26 +23,26 @@ One visual and interaction foundation for the Storyhand web product, so that eve
 
 **Display preferences.** Constrained by [personal settings](../../../docs/product/experience/settings.md#personal-settings) and [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation). The host applies a participant's settings to the document root; this package defines what each setting does to every component.
 
-- **DS-8** The root settings are an interface the host renders into the server HTML: one attribute each for color scheme, contrast, motion and art, and the root font size for text size. Their names and values are the interface specification in the [README](README.md#display-settings-interface). An absent or unknown value means "follow the operating system" (or, for art, "on"). (not built)
+- **DS-8** The root settings are an interface the host renders into the server HTML: one attribute each for color scheme, contrast, motion and art, and the root font size for text size. Their names and values are the interface specification in the [README](README.md#display-settings-interface). An absent or unknown value means "follow the operating system" (or, for art, "on"). (not built: waits for AN-54 and WEB-50)
 - **DS-9** Where the host sets a text size on the root, all text and every control scale with it: component dimensions are in `rem` or `em`, never fixed pixels for text or text containers.
-- **DS-10** Where more contrast is requested, by the operating system (`prefers-contrast: more`) or the host's root setting, the theme switches to a high-contrast variant of the active scheme in which `border` meets 3:1 and `muted-foreground` meets 7:1. (not built)
-- **DS-11** Where reduced motion is requested, by the operating system (`prefers-reduced-motion: reduce`) or the host's root setting, no component animates or transitions; state changes appear immediately. (not built for the root setting)
-- **DS-12** Where the host's root setting turns art off, no element marked as decorative scenery is shown and none leaves an empty frame; no platform role, control or text is ever marked as scenery. (not built)
-- **DS-13** Where the host sets an explicit light or dark scheme on the root, it overrides `prefers-color-scheme`, with no flash of the other scheme on load. (not built)
+- **DS-10** Where more contrast is requested, by the operating system (`prefers-contrast: more`) or the host's root setting, the theme switches to a high-contrast variant of the active scheme in which `border` meets 3:1 and `muted-foreground` meets 7:1.
+- **DS-11** Where reduced motion is requested, by the operating system (`prefers-reduced-motion: reduce`) or the host's root setting, no component animates or transitions; state changes appear immediately.
+- **DS-12** Where the host's root setting turns art off, no element marked as decorative scenery is shown and none leaves an empty frame; no platform role, control or text is ever marked as scenery.
+- **DS-13** Where the host sets an explicit light or dark scheme on the root, it overrides `prefers-color-scheme`, with no flash of the other scheme on load.
 
 **Forced colors.** Constrained by [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
 
-- **DS-14** In forced-colors mode, focus indicators, control boundaries, checked and selected states and the current item stay visible, using system colors. (not built for checked and selected states)
+- **DS-14** In forced-colors mode, focus indicators, control boundaries, checked and selected states and the current item stay visible, using system colors.
 
 **Atmosphere isolation.** Constrained by [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation) and [no artistic exception](../../../docs/product/policies/accessibility.md#invariants).
 
-- **DS-15** Where a story or scene supplies an appearance, it sets only ambience tokens (backdrop, illustration tint, scenery), which no primitive reads. Controls, status, focus and text inside the story area keep the platform tokens. (not built: no ambience tokens exist)
+- **DS-15** Where a story or scene supplies an appearance, it sets only ambience tokens (backdrop, illustration tint, scenery), which no primitive reads. Controls, status, focus and text inside the story area keep the platform tokens.
 - **DS-16** An overlay (Dialog, Alert Dialog, Sheet, Popover, Dropdown Menu, Select and Combobox lists, Tooltip) renders in a portal and takes the root theme, never the appearance of the area it was opened from.
 - **DS-17** Open overlays stack above page content in the order they were opened; a nested overlay is never drawn beneath its parent, and closing one returns to the one beneath it.
 
 **Primitives.** Constrained by [accessibility](../../../docs/product/policies/accessibility.md#required-behavior) and the [component conventions](../../../.agents/rules/stack-web.md#components).
 
-- **DS-18** The package exports by name from its root the families in the [family table](README.md#public-contract). It exports no variant helper, hook or wildcard, and its root module is not a client module. (not built: `usePanelRef` is exported)
+- **DS-18** The package exports by name from its root the families in the [family table](README.md#public-contract). It exports no variant helper, hook or wildcard, and its root module is not a client module.
 - **DS-19** A family without interaction state (Card, Table, Label, Alert, Skeleton, Empty) is not a client module, so it adds no client JavaScript and renders in a React Server Component.
 - **DS-20** Each interactive family implements the [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/) pattern named for it in the [family table](README.md#public-contract): its roles, states and properties, and its keyboard interaction.
 - **DS-21** A modal (Dialog, Alert Dialog, Sheet) moves focus into itself on open, keeps focus inside while open, closes only the topmost modal on Escape, and returns focus to the element that opened it.
@@ -61,10 +61,10 @@ One visual and interaction foundation for the Storyhand web product, so that eve
 - **DS-34** Every primitive forwards `ref`, native attributes and event handlers to its native element and passes `className` to it; a function `className` receives the component state. Button defaults to `type="button"`.
 - **DS-35** At a 320 CSS px viewport, with text enlarged to 200 % and with the [text spacing](https://www.w3.org/TR/WCAG22/#text-spacing) overrides, no primitive clips, truncates or overlaps its text or hides a control; content wraps and the page scrolls vertically ([SC 1.4.4](https://www.w3.org/TR/WCAG22/#resize-text), [1.4.10](https://www.w3.org/TR/WCAG22/#reflow), [1.4.12](https://www.w3.org/TR/WCAG22/#text-spacing)).
 
-**Specimens.** Constrained by [the web stack's Storybook rule](../../../.agents/rules/stack-web.md#styling--tailwind-css-v4--shadcnui). Statements about rendered layout, focus, contrast and keyboard behavior in a real browser are verified by story tests in CI; the rest by unit tests.
+**Specimens.** Constrained by [the web stack's Storybook rule](../../../.agents/rules/stack-web.md#styling--tailwind-css-v4--shadcnui). Statements about rendered layout, focus, overlays and keyboard behavior are verified by browser tests in `test/browser/`, every story renders under axe in both schemes, and the rest by unit tests.
 
-- **DS-36** Every exported family has a Storybook story showing each state in DS-24 that applies to it, in both schemes, with synthetic data only. (not built: Resizable has no story; stories render in one scheme)
-- **DS-37** Every story renders with no axe violation of the WCAG 2.2 A and AA rules, in both schemes. (not built: the stories do not run in CI)
+- **DS-36** Every exported family has a Storybook story showing each state in DS-24 that applies to it, in both schemes, with synthetic data only.
+- **DS-37** Every story renders with no axe violation of the WCAG 2.2 A and AA rules, in both schemes.
 
 **Package boundary.** Constrained by the [web family laws](../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages).
 
@@ -78,7 +78,7 @@ One visual and interaction foundation for the Storyhand web product, so that eve
 
 ## Not required
 
-- Storing a participant's display settings and applying them to the document root: the host and the account settings capability ([settings](../../../docs/product/experience/settings.md)).
+- Storing a participant's display settings ([AN-54](../../platform/authn/REQUIREMENTS.md)) and rendering them on the document root ([WEB-50](../../../apps/web/REQUIREMENTS.md)).
 - Product components (reading surface, option group, journal), copy and product state: the web feature packages.
 - Generating a story's appearance: the Storyteller. This package only bounds what an appearance may change (DS-15).
 - Families no consumer needs yet (Toast, Context Menu, Tree): added on demand under the [web stack rule](../../../.agents/rules/stack-web.md#web-package-shape).

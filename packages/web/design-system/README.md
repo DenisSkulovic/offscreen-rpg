@@ -47,12 +47,17 @@ Usage notes: pass `Select` its `items` (value to label) so `SelectValue` shows t
 
 ```sh
 pnpm --filter @offscreen/design-system typecheck
-pnpm --filter @offscreen/design-system test
+pnpm --filter @offscreen/design-system test               # unit tests (happy-dom)
+pnpm --filter @offscreen/design-system test:browser       # browser tests and every story under axe, light and dark (Chromium)
+pnpm --filter @offscreen/design-system test:visual        # stories against the screenshots in test/screenshots (Docker)
+pnpm --filter @offscreen/design-system test:visual:update # remake those screenshots after an intended visual change
 ```
+
+`test:browser` needs Chromium once: `pnpm --filter @offscreen/design-system exec playwright install chromium`. Screenshots are compared only inside the pinned `mcr.microsoft.com/playwright:v1.65.2-noble` image, because font rendering differs between machines; CI runs the same image. Review changed screenshots in the diff like any other change.
 
 ## Display settings interface
 
-The host renders the participant's settings onto `<html>` in the server response (DS-8). Not built yet.
+The host renders the participant's settings onto `<html>` in the server response (DS-8). The theme honors these attributes; the host does not render them yet.
 
 | Setting | Root attribute | Values | Absent |
 | --- | --- | --- | --- |
@@ -80,6 +85,4 @@ Storyhand is one stable reading and choosing surface whose atmosphere may change
 
 ## Known gaps
 
-- Browser-only statements (DS-8, DS-9, DS-16, DS-17, DS-20, DS-22 to DS-24, DS-29, DS-35 to DS-37, DS-40) are `it.todo` in `test/browser-pending.test.ts` until stories run as browser tests in CI. Until then `test/browser/qualify.mjs` is the manual check; the story suite replaces it.
-- The neutral-composition and expression-isolation fixture tests in `test/fixtures.test.tsx` prove no statement; they serve `qualify.mjs` and go with it. The Resizable native-ref test goes with `usePanelRef` (DS-18).
-- Several stories, and `qualify.mjs`, use place names from an existing game as sample data; replace them with neutral sample data when the stories are reworked.
+- The host does not store or render the display settings yet (DS-8): [AN-54](../../platform/authn/REQUIREMENTS.md) and [WEB-50](../../../apps/web/REQUIREMENTS.md).

@@ -109,6 +109,28 @@ jobs:
       - run: pnpm test:db
         env:
           DB_TEST_ADMIN_URL: postgresql://postgres:local-test-only@127.0.0.1:5432/postgres
+  # Browser tests, every story under axe in both schemes, and screenshot comparison.
+  # Screenshots are only comparable in this pinned image: fonts render per machine.
+  design-system-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter "@offscreen/design-system..."
+      - name: Design system browser, story and screenshot tests
+        run: pnpm --filter @offscreen/design-system test:browser
+        env:
+          DS_VISUAL: '1'
   identity:
     runs-on: ubuntu-latest
     timeout-minutes: 10

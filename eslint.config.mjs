@@ -161,15 +161,6 @@ export default ts.config(
     },
   },
   {
-    files: ['packages/web/design-system/test/browser/qualify.mjs'],
-    languageOptions: {
-      globals: {
-        document: globals.browser.document,
-        getComputedStyle: globals.browser.getComputedStyle,
-      },
-    },
-  },
-  {
     files: ['**/*.cjs'],
     languageOptions: {
       globals: {

@@ -24,12 +24,12 @@ export const TwoPanels: Story = {
       </TabsList>
       <TabsContent value="journal">
         <p className="text-sm text-muted-foreground">
-          Day 3: Met a trader outside Pelagiad with surplus dreugh wax.
+          Day 3: Met a trader outside the market with surplus rope.
         </p>
       </TabsContent>
       <TabsContent value="map">
         <p className="text-sm text-muted-foreground">
-          Coordinates marked: (12, -4) near the Ascadian Isles bridge.
+          Coordinates marked: (12, -4) near the old stone bridge.
         </p>
       </TabsContent>
     </Tabs>

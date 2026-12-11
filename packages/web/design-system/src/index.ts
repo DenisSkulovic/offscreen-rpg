@@ -141,7 +141,6 @@ export {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
-  usePanelRef,
 } from './components/resizable';
 export { ScrollArea, ScrollBar } from './components/scroll-area';
 export {

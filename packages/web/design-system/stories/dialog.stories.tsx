@@ -26,9 +26,9 @@ export const Default: Story = {
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>House Redoran post</DialogTitle>
+          <DialogTitle>Harbor office</DialogTitle>
           <DialogDescription>
-            Confirm escort details for the courier bound for Ald&apos;ruhn.
+            Confirm escort details for the courier bound for the island.
           </DialogDescription>
         </DialogHeader>
       </DialogContent>

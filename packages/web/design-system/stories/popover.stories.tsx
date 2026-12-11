@@ -26,9 +26,9 @@ export const QuickLookup: Story = {
       </PopoverTrigger>
       <PopoverContent>
         <PopoverHeader>
-          <PopoverTitle>Hawkmoth Legion</PopoverTitle>
+          <PopoverTitle>Harbor office hours</PopoverTitle>
           <PopoverDescription>
-            Ebonheart post opens at dawn. Bring stamped writs.
+            The harbor office opens at dawn. Bring stamped papers.
           </PopoverDescription>
         </PopoverHeader>
       </PopoverContent>

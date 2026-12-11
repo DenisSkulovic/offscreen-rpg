@@ -43,7 +43,9 @@ function OptionSelect({
       <Select
         items={options}
         value={selected}
-        onValueChange={(value) => setSelected(value)}
+        onValueChange={(value) => {
+          setSelected(value);
+        }}
         disabled={disabled}
       >
         <SelectTrigger

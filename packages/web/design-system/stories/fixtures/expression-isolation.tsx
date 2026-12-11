@@ -20,23 +20,11 @@ import {
 export type Appearance = 'warm' | 'cold' | 'no-art' | 'conflict';
 
 /**
- * Synthetic H01 expression-isolation fixture (P3). The reading, choices and
- * their authority are fixed; only a decorative art subtree changes with the
- * appearance control. No appearance engine, no game state, no provider.
- *
- * Observable contract (used by `test/browser/qualify.mjs`):
- * - root `[data-testid="expression-fixture"]` carries the immutable fields
- *   `data-source-id`, `data-reader-role`, `data-permission`, `data-status`,
- *   `data-choice-ids` and `data-target-ids`, plus `data-appearance`;
- * - `Choice` select (portalled) lists the three choices in order; `c-leave`
- *   is disabled; `[data-testid="selected-id"]` shows the selection or `none`;
- * - appearance radios `Warm`, `Cold`, `No art`, `Conflict`;
- * - `[data-testid="art"]` exists unless `no-art`; its computed background
- *   differs between warm and cold; under `conflict` only its subtree defines
- *   `--primary`, `--ring`, `--popover`, `--destructive` locally;
- * - counters `commands`, `mutations`, `charges`, `false-waits`, `plot`
- *   (`[data-counter="<name>"]`); only the explicit `Run synthetic command`
- *   control changes `commands`, and an appearance change changes none.
+ * Synthetic atmosphere specimen: the reading, choices and their authority are
+ * fixed; only a decorative art subtree changes with the appearance control, so
+ * a reviewer and the story tests see that atmosphere never changes a control
+ * (DS-15, DS-16, DS-40). `conflict` sets platform variables on the art subtree
+ * only. The counters show that an appearance change runs no command.
  */
 export const EXPRESSION = {
   sourceId: 'src-0001',
@@ -72,7 +60,7 @@ const CHOICE_ITEMS = EXPRESSION.choices.map((choice) => ({
   label: choice.label,
 }));
 
-const APPEARANCES: ReadonlyArray<{ id: Appearance; label: string }> = [
+const APPEARANCES: readonly { id: Appearance; label: string }[] = [
   { id: 'warm', label: 'Warm' },
   { id: 'cold', label: 'Cold' },
   { id: 'no-art', label: 'No art' },
@@ -87,6 +75,13 @@ const CONFLICT_VARS = {
   '--popover': 'rgb(255, 255, 0)',
   '--destructive': 'rgb(0, 128, 0)',
 } as React.CSSProperties;
+
+const ART_STYLES: Record<Appearance, React.CSSProperties> = {
+  warm: { backgroundColor: '#b45309' },
+  cold: { backgroundColor: '#0369a1' },
+  'no-art': {},
+  conflict: { ...CONFLICT_VARS, backgroundColor: 'var(--primary)' },
+};
 
 export function ExpressionIsolationFixture({
   initialAppearance = 'warm',
@@ -104,14 +99,7 @@ export function ExpressionIsolationFixture({
     plot: 0,
   };
 
-  const artStyle: React.CSSProperties =
-    appearance === 'warm'
-      ? { backgroundColor: '#b45309' }
-      : appearance === 'cold'
-        ? { backgroundColor: '#0369a1' }
-        : appearance === 'conflict'
-          ? { ...CONFLICT_VARS, backgroundColor: 'var(--primary)' }
-          : {};
+  const artStyle = ART_STYLES[appearance];
 
   return (
     <Card
@@ -154,7 +142,9 @@ export function ExpressionIsolationFixture({
           <Select
             items={CHOICE_ITEMS}
             value={selected}
-            onValueChange={(value) => setSelected(value)}
+            onValueChange={(value) => {
+              setSelected(value);
+            }}
           >
             <SelectTrigger id="expression-choice" className="w-60">
               <SelectValue placeholder="Choose" />
@@ -181,7 +171,9 @@ export function ExpressionIsolationFixture({
         <RadioGroup
           aria-label="Appearance"
           value={appearance}
-          onValueChange={(value) => setAppearance(value as Appearance)}
+          onValueChange={(value) => {
+            setAppearance(value as Appearance);
+          }}
           className="flex flex-wrap gap-x-4 gap-y-2"
         >
           {APPEARANCES.map((item) => (
@@ -196,7 +188,9 @@ export function ExpressionIsolationFixture({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setCommands((count) => count + 1)}
+            onClick={() => {
+              setCommands((count) => count + 1);
+            }}
           >
             Run synthetic command
           </Button>

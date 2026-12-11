@@ -36,7 +36,7 @@ function DiscardDraftDemo() {
           <AlertDialogHeader>
             <AlertDialogTitle>Discard this draft journal?</AlertDialogTitle>
             <AlertDialogDescription>
-              Unsaved entries about the Odai crossing will be lost.
+              Unsaved entries about the river crossing will be lost.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

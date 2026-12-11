@@ -1,12 +1,26 @@
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@offscreen/web-http';
 import { LaunchStatusScreen, NewStoryScreen } from '../src';
 import { isPreAdmissionRefusal } from '../src/use-launch';
 import { id, launchRecord, OWNER_TAG, startMockServer } from './msw';
 import { renderScoped } from './render';
+
+// vi.restoreAllMocks (the restoreMocks setting) does not undo spies on happy-dom's
+// Storage under Vitest 5; each spy's own mockRestore does.
+const storageSpies: Array<{ mockRestore(): void }> = [];
+function spyOnSessionStorage(method: 'getItem' | 'setItem' | 'removeItem') {
+  const spy = vi.spyOn(window.sessionStorage, method);
+  storageSpies.push(spy);
+  return spy;
+}
+afterEach(() => {
+  for (const spy of storageSpies.splice(0)) {
+    spy.mockRestore();
+  }
+});
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
@@ -350,7 +364,7 @@ describe('a launch record that cannot be read', () => {
     [
       'cannot be loaded',
       () => {
-        vi.spyOn(window.sessionStorage, 'getItem').mockImplementation(() => {
+        spyOnSessionStorage('getItem').mockImplementation(() => {
           throw new Error('denied');
         });
       },
@@ -358,7 +372,7 @@ describe('a launch record that cannot be read', () => {
   ])('says so and never overwrites a record that %s', async (_name, seed) => {
     catalogue();
     seed();
-    const write = vi.spyOn(window.sessionStorage, 'setItem');
+    const write = spyOnSessionStorage('setItem');
     // A quote is shown, so only the record keeps Begin disabled.
     const user = await quoted();
     expect(screen.getByText(/cannot read its record/)).toBeInTheDocument();
@@ -370,11 +384,9 @@ describe('a launch record that cannot be read', () => {
 
   it('does not crash the status screen when the record cannot be removed', async () => {
     window.sessionStorage.setItem(KEY, JSON.stringify(launchRecord(id(9))));
-    const remove = vi
-      .spyOn(window.sessionStorage, 'removeItem')
-      .mockImplementation(() => {
-        throw new Error('denied');
-      });
+    const remove = spyOnSessionStorage('removeItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
     server.use(
       http.get('*/api/stories/launches/:launchId', () =>
         problem('launch_not_admitted'),

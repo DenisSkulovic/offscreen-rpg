@@ -21,10 +21,10 @@ export const Hint: Story = {
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger render={<Button variant="outline" />}>
-          Inspect chitin
+          Inspect hull
         </TooltipTrigger>
         <TooltipContent>
-          Durability fair; no fresh gouges from cliff racers.
+          Paint fair; no fresh scrapes from the pier.
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
