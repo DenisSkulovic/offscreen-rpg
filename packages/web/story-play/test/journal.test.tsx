@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
@@ -98,6 +99,55 @@ describe('Journal', () => {
     expect(
       screen.queryByText('There are no passages yet.'),
     ).not.toBeInTheDocument();
+  });
+
+  it('SPW-30 keeps the loaded journal and links back to the place it left', async () => {
+    let reads = 0;
+    server.use(
+      http.get(`${API}/publications`, ({ request }) => {
+        reads += 1;
+        return new URL(request.url).searchParams.get('cursor')
+          ? HttpResponse.json({ publications: [publication(1, 'older')] })
+          : HttpResponse.json({
+              publications: [publication(2, 'newer')],
+              nextCursor: 'c1',
+            });
+      }),
+      http.get(`${API}/publications/1`, () =>
+        HttpResponse.json(publication(1, 'older')),
+      ),
+    );
+    const shown = journal();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Load older' }),
+    );
+    expect(await screen.findByText('older')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Back to the current passage' }),
+    ).toHaveAttribute('href', `/stories/${STORY}`);
+    const entry = screen.getByRole('link', { name: 'Open passage 1' });
+    expect(entry.closest('li')).toHaveAttribute('id', 'entry-1');
+    shown.unmount();
+
+    // The participant opens the passage and comes back.
+    const opened = render(
+      <QueryClientProvider client={shown.client}>
+        <PublicationScreen storyId={STORY} sequence="1" ownerTag={OWNER} />
+      </QueryClientProvider>,
+    );
+    expect(
+      await screen.findByRole('link', { name: 'Journal' }),
+    ).toHaveAttribute('href', `/stories/${STORY}/history#entry-1`);
+    opened.unmount();
+    const before = reads;
+    render(
+      <QueryClientProvider client={shown.client}>
+        <JournalScreen storyId={STORY} ownerTag={OWNER} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText('older')).toBeInTheDocument();
+    expect(screen.getByText('newer')).toBeInTheDocument();
+    expect(reads).toBe(before);
   });
 
   it('SPW-29 shows one exact past passage', async () => {

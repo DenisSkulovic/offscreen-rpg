@@ -959,15 +959,7 @@
       "count": 2
     }
   },
-  "packages/web/story-play/src/live/use-progress-fallback.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "packages/web/story-play/src/live/use-story-events.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "max-lines-per-function": {
       "count": 1
     }

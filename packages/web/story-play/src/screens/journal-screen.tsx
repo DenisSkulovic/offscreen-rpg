@@ -3,10 +3,13 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { Button, Skeleton } from '@offscreen/design-system';
-import { Passage } from '../components/passage';
+import { PastPassage } from '../components/past-passage';
 import { publicationPagesOptions, storyViewOptions } from '../queries';
 
-export type JournalScreenProps = { storyId: string; ownerTag: string };
+export interface JournalScreenProps {
+  storyId: string;
+  ownerTag: string;
+}
 
 export function JournalScreen({ storyId, ownerTag }: JournalScreenProps) {
   const pages = useInfiniteQuery(publicationPagesOptions(ownerTag, storyId));
@@ -28,7 +31,7 @@ export function JournalScreen({ storyId, ownerTag }: JournalScreenProps) {
       <h1 className="text-xl font-semibold">Journal</h1>
       <nav aria-label="Story">
         <Link href={`/stories/${storyId}`} className="underline">
-          Back to Now
+          Back to the current passage
         </Link>
       </nav>
       {refused ? (
@@ -45,11 +48,13 @@ export function JournalScreen({ storyId, ownerTag }: JournalScreenProps) {
             <div>
               <p>The journal is unavailable right now.</p>
               <Button
-                onClick={() =>
-                  void (pages.isFetchNextPageError
-                    ? pages.fetchNextPage()
-                    : pages.refetch())
-                }
+                onClick={() => {
+                  // A click during a read joins it instead of restarting it.
+                  const read = pages.isFetchNextPageError
+                    ? pages.fetchNextPage({ cancelRefetch: false })
+                    : pages.refetch({ cancelRefetch: false });
+                  read.catch(() => undefined);
+                }}
               >
                 Try again
               </Button>
@@ -60,19 +65,15 @@ export function JournalScreen({ storyId, ownerTag }: JournalScreenProps) {
           )}
           <ol className="space-y-8">
             {publications.map((publication) => (
-              <li key={publication.id} className="space-y-3">
-                <Passage publication={publication} />
-                {/* Historical options are text: nothing here can be chosen. */}
-                <ul
-                  aria-label="Options offered then"
-                  className="list-disc pl-5"
-                >
-                  {publication.offeredIntentions.map((intention) => (
-                    <li key={intention.ordinal}>{intention.label}</li>
-                  ))}
-                </ul>
+              // The past passage links back to this entry, so the place is kept.
+              <li
+                key={publication.id}
+                id={`entry-${String(publication.sequence)}`}
+                className="space-y-3"
+              >
+                <PastPassage publication={publication} />
                 <Link
-                  href={`/stories/${storyId}/history/${publication.sequence}`}
+                  href={`/stories/${storyId}/history/${String(publication.sequence)}`}
                   className="underline"
                 >
                   Open passage {publication.passageOrdinal}
@@ -83,7 +84,9 @@ export function JournalScreen({ storyId, ownerTag }: JournalScreenProps) {
           {pages.hasNextPage && (
             <Button
               disabled={pages.isFetchingNextPage}
-              onClick={() => void pages.fetchNextPage()}
+              onClick={() => {
+                pages.fetchNextPage().catch(() => undefined);
+              }}
             >
               Load older
             </Button>

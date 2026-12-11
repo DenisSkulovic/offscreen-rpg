@@ -38,7 +38,7 @@ vi.mock('@offscreen/story-workbench-web', () => ({
 // The type check fails if `dev.tsx` stops offering what the pages import.
 const devHosts: typeof ordinary = dev;
 
-const now = { storyId: 'story-1', userId: 'user', ownerTag: 'owner' };
+const now = { storyId: 'story-1', ownerTag: 'owner' };
 const launch = { launchId: 'launch-1', userId: 'user', ownerTag: 'owner' };
 
 describe('story hosts', () => {

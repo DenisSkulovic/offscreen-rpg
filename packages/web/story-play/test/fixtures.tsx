@@ -53,7 +53,7 @@ export function quoteHandler(total: () => string = () => '12000') {
     keys.push(commandKey);
     return HttpResponse.json({
       commandKey,
-      quoteToken: `token-${minted}`,
+      quoteToken: `token-${String(minted)}`,
       phaseCaps: { continuation: total() },
       total: total(),
       expiresAt: '2030-01-01T00:00:00.000Z',

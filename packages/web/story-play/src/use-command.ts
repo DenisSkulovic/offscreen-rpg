@@ -7,6 +7,7 @@ import {
   commandQuoteSchema,
   commandReceiptSchema,
   type CommandQuoteResponse,
+  quoteTokenSchema,
 } from '@offscreen/story-play/schemas';
 import { ApiError } from '@offscreen/web-http';
 import { z } from 'zod';
@@ -20,23 +21,24 @@ import {
   type StorySnapshot,
   storyViewOptions,
 } from './queries';
+import { pointerKey } from './command-record-key';
 
-const pointerSchema = z.object({
-  kind: z.enum(['decision', 'opening-start', 'retry']),
+/**
+ * A sent command whose outcome is not known yet: its identity, its kind and tuple (the
+ * request its quote was bound to), its story and its quote. No token of the session.
+ */
+const pointerSchema = z.strictObject({
   operationId: z.string().min(1).max(128),
   storyId: z.string().min(1),
-  initiatingUserId: z.string().min(1),
-  createdAt: z.string().min(1),
+  quoteToken: quoteTokenSchema,
   request: z.custom<QuoteTuple>(
     (value) =>
       typeof value === 'object' &&
       value !== null &&
       commandQuoteSchema.safeParse({ ...value, commandKey: 'stored' }).success,
   ),
-  quoteToken: z.string().min(1),
 });
 
-/** A sent command whose outcome is not known yet (FSX §5.1). No token of the session. */
 export type CommandPointer = z.infer<typeof pointerSchema>;
 
 /*
@@ -44,16 +46,17 @@ export type CommandPointer = z.infer<typeof pointerSchema>;
  * same unresolved command.
  */
 const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((listener) => listener());
+const emit = () => {
+  listeners.forEach((listener) => {
+    listener();
+  });
+};
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
   };
 }
-
-const pointerKey = (userId: string, storyId: string) =>
-  `offscreen.command.${userId}.${storyId}`;
 
 /** `undefined`: storage could not be read, which says nothing about what it holds. */
 function readRaw(key: string): string | null | undefined {
@@ -107,53 +110,48 @@ function clearPointer(key: string, operationId: string) {
  * Refusals the owner guarantees happened before any admission (FSX §4.1).
  * The status is the canonical pair; a matching code on another status is not definitive.
  */
-const PRE_ADMISSION_STATUS = {
-  invalid_request: 400,
-  insufficient_allowance: 402,
-  forbidden: 403,
-  invalid_origin: 403,
-  selection_stale: 409,
-  decision_superseded: 409,
-  not_initialized: 409,
-  quote_expired: 409,
-  quote_invalid: 409,
-  retry_not_eligible: 409,
-  body_too_large: 413,
-  unsupported_media_type: 415,
-  premise_too_long: 422,
-  too_many_references: 422,
-  invalid_selection: 422,
-  copy_first: 422,
-  web_owner_required: 428,
-} as const;
+const PRE_ADMISSION_STATUS: ReadonlyMap<string, number> = new Map([
+  ['invalid_request', 400],
+  ['insufficient_allowance', 402],
+  ['forbidden', 403],
+  ['invalid_origin', 403],
+  ['selection_stale', 409],
+  ['decision_superseded', 409],
+  ['not_initialized', 409],
+  ['quote_expired', 409],
+  ['quote_invalid', 409],
+  ['retry_not_eligible', 409],
+  ['body_too_large', 413],
+  ['unsupported_media_type', 415],
+  ['premise_too_long', 422],
+  ['too_many_references', 422],
+  ['invalid_selection', 422],
+  ['copy_first', 422],
+  ['web_owner_required', 428],
+]);
 
-const isDefinitive = (error: unknown): error is ApiError => {
-  if (!(error instanceof ApiError)) {
-    return false;
-  }
-  const expected =
-    PRE_ADMISSION_STATUS[error.code as keyof typeof PRE_ADMISSION_STATUS];
-  return expected === error.status;
-};
+const isDefinitive = (error: unknown): error is ApiError =>
+  error instanceof ApiError &&
+  PRE_ADMISSION_STATUS.get(error.code) === error.status;
 
 export type CommandNotice =
-  | 'cap_changed'
-  | 'storage_unavailable'
-  | 'quote_unavailable'
-  | 'insufficient_allowance'
-  | 'moved_on'
-  | 'quote_expired'
+  | 'capChanged'
+  | 'storageUnavailable'
+  | 'quoteUnavailable'
+  | 'insufficientAllowance'
+  | 'movedOn'
+  | 'quoteExpired'
   | 'refused'
-  | 'still_unknown'
-  | 'not_recorded'
-  | 'not_admitted';
+  | 'stillUnknown'
+  | 'notRecorded'
+  | 'notAdmitted';
 
 function refusalNotice(code: string): CommandNotice {
   if (code === 'insufficient_allowance') {
-    return code;
+    return 'insufficientAllowance';
   }
   if (code === 'quote_expired') {
-    return code;
+    return 'quoteExpired';
   }
   if (
     code === 'decision_superseded' ||
@@ -161,7 +159,7 @@ function refusalNotice(code: string): CommandNotice {
     code === 'not_initialized' ||
     code === 'retry_not_eligible'
   ) {
-    return 'moved_on';
+    return 'movedOn';
   }
   return 'refused';
 }
@@ -194,21 +192,20 @@ function isOutdated(snapshot: StorySnapshot, request: QuoteTuple): boolean {
   }
 }
 
-export type CommandInput = {
+export interface CommandInput {
   request: QuoteTuple;
   /** The maximum the clicked control showed, in micro-USD. */
   shownTotal: string;
-};
+}
 
-export type UseCommandOptions = {
+export interface UseCommandOptions {
   storyId: string;
-  userId: string;
   ownerTag: string;
-};
+}
 
-export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
+export function useCommand({ storyId, ownerTag }: UseCommandOptions) {
   const client = useQueryClient();
-  const key = pointerKey(userId, storyId);
+  const key = pointerKey(ownerTag, storyId);
   const raw = useSyncExternalStore(
     subscribe,
     () => readRaw(key),
@@ -216,7 +213,7 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
   );
   const stored = useMemo(() => parseStored(raw), [raw]);
   const pointer = typeof stored === 'string' ? null : stored;
-  const inFlight = useRef(false);
+  const inFlightRef = useRef(false);
 
   const refresh = () =>
     client.invalidateQueries({
@@ -244,7 +241,7 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
         await refresh();
         return isDefinitive(error)
           ? refusalNotice(error.code)
-          : 'quote_unavailable';
+          : 'quoteUnavailable';
       }
       // Last point before an effect; nothing below awaits until the PUT is issued.
       if (scope?.aborted) {
@@ -260,20 +257,17 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
       // A higher maximum than the one clicked needs its own click.
       if (BigInt(quote.total) > BigInt(shownTotal)) {
         client.setQueryData(storyKeys.quote(ownerTag, storyId, request), quote);
-        return 'cap_changed';
+        return 'capChanged';
       }
       const operationId = quote.commandKey;
       const saved = savePointer(key, {
-        kind: request.purpose,
         operationId,
         storyId,
-        initiatingUserId: userId,
-        createdAt: new Date().toISOString(),
-        request,
         quoteToken: quote.quoteToken,
+        request,
       });
       if (!saved) {
-        return 'storage_unavailable';
+        return 'storageUnavailable';
       }
       try {
         await putCommand(
@@ -305,7 +299,7 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
             throw statusError;
           }
           await refresh();
-          return 'still_unknown';
+          return 'stillUnknown';
         }
       }
       clearPointer(key, operationId);
@@ -313,7 +307,7 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
       return null;
     },
     onSettled: () => {
-      inFlight.current = false;
+      inFlightRef.current = false;
     },
   });
 
@@ -342,7 +336,7 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
           }
           // Only this code proves non-admission; any other 404 says no receipt now.
           return error.code === 'command_not_admitted'
-            ? 'not_admitted'
+            ? 'notAdmitted'
             : 'no_receipt';
         }
       };
@@ -351,23 +345,23 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
         const options = storyViewOptions(ownerTag, storyId);
         // A story read issued after the status read, never one already under way.
         await client.cancelQueries({ queryKey: options.queryKey });
-        const snapshot = await client.fetchQuery({ ...options, staleTime: 0 });
+        const snapshot = await client.query({ ...options, staleTime: 0 });
         if (!isOutdated(snapshot, pending.request)) {
-          return 'still_unknown';
+          return 'stillUnknown';
         }
         // This command may be what moved the story, so ask again before saying otherwise.
         status = await lookUp();
         if (status === 'no_receipt') {
           clearPointer(key, pending.operationId);
-          return 'not_recorded';
+          return 'notRecorded';
         }
       }
       if (status === 'unknown') {
-        return 'still_unknown';
+        return 'stillUnknown';
       }
       clearPointer(key, pending.operationId);
       await refresh();
-      return status === 'found' ? null : 'not_admitted';
+      return status === 'found' ? null : 'notAdmitted';
     },
   });
 
@@ -377,10 +371,10 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
   const send = useCallback(
     (input: CommandInput) => {
       // Synchronous guards: pending state alone lets a double click through.
-      if (inFlight.current || readRaw(key) !== null) {
+      if (inFlightRef.current || readRaw(key) !== null) {
         return;
       }
-      inFlight.current = true;
+      inFlightRef.current = true;
       resetCheck();
       sendCommand(input);
     },
@@ -398,7 +392,9 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
 
   /** The story's own receipt of the pointed command resolves it. */
   const acknowledge = useCallback(
-    (operationId: string) => clearPointer(key, operationId),
+    (operationId: string) => {
+      clearPointer(key, operationId);
+    },
     [key],
   );
 
@@ -415,7 +411,7 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
     notice:
       submit.data ??
       check.data ??
-      (check.isError ? ('still_unknown' as const) : null),
+      (check.isError ? ('stillUnknown' as const) : null),
   };
 }
 

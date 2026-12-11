@@ -13,8 +13,9 @@ Browser screens for reading and continuing a story: the current passage and its 
 
 ## Where to start
 
-- `src/screens/now-screen.tsx`: the current passage, its offered intentions and the decision.
-- `src/use-command.ts`: sending a command with its frozen operation id and showing unknown outcomes.
+- `src/screens/now-screen.tsx`: the current passage, its options and the controls; `src/story-text.ts` holds its wording and what the live regions say.
+- `src/use-command.ts`: sending a command with its frozen operation id, the tab's record of it (keyed by the session's owner tag) and unknown outcomes.
+- `src/components/paid-button.tsx`: the one consent control: it shows the maximum and the click is the consent (choices, opening, retry).
 - `src/live/use-story-events.ts`, `src/live/use-progress-fallback.ts`: the content-free event stream and its fallback rereads.
 - `src/queries.ts`: query keys and reads.
 
@@ -22,8 +23,12 @@ Browser screens for reading and continuing a story: the current passage and its 
 
 `pnpm --filter @offscreen/story-play-web test` runs the specification tests, titled by the `SPW` IDs they prove; `test/not-built.test.tsx` lists the `(not built)` statements as todos until their provider fields or states exist.
 
+The Now screen has two persistent live regions: a polite `role="status"` for received, pending and settled, and a `role="alert"` region holding the visible refusals, failures and refresh errors. They have not been checked with a screen reader. Whether the reader is elsewhere on the page (SPW-27) and the return to a journal entry (SPW-30) are tested in happy-dom only, with a stubbed layout and without Next navigation.
+
 ## Known gaps
 
+- Not built until the provider has them (see the markers): passage titles (SPW-1), reading on and endings (SPW-3, SPW-41), an uncertain charge (SPW-19), the named refusals of SPW-21, why an opening is blocked (SPW-32) and publication-time presentation (SPW-39). SPW-18 waits for its threshold.
+- Option buttons wrap long labels with local classes because the design system has no wrapping button variant (SPW-38).
 - The owner-refusal rule and the table of pre-admission refusal codes are copied here and in stories-web instead of having one owner (AW-22).
-- `use-command.ts` and `queries.ts` each mix several concerns; the paid button and money formatting live in the choice list but serve three panels.
+- `use-command.ts` and `queries.ts` each mix several concerns and are over the structure limits.
 - Some tests assert the private storage key and the refusal marker in the cache.

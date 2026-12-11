@@ -1,10 +1,10 @@
 import type { Ref } from 'react';
 import type { Publication } from '@offscreen/story-play/schemas';
 
-export type PassageProps = {
+export interface PassageProps {
   publication: Publication;
   headingRef?: Ref<HTMLHeadingElement>;
-};
+}
 
 /** The exact published paragraphs, as text. */
 export function Passage({ publication, headingRef }: PassageProps) {

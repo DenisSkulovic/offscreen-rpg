@@ -101,6 +101,7 @@ Apps remain composition roots: they parse configuration, authenticate, map refus
 - The story archive serves documents and their history as of a publication, to authorized readers only.
 - (not built) A publication read carries the passage's title when it has one and the presentation it was published with, so history shows it as published ([continuity and history](../../../docs/product/story/continuity-and-history.md#history), SPW-1, SPW-39).
 - (not built) The story read says when whether a step was charged is not yet known, apart from other reasons the story waits (SPW-19).
+- (not built) The story read says why a story's opening is blocked, funding unavailable or consent expired, so the participant can act on it ([story-play-web](../../web/story-play/REQUIREMENTS.md) SPW-32).
 - **Progress hints.** An open browser is told that something changed, without content; the stream re-checks authority before every read it triggers.
 
 ### Recovery

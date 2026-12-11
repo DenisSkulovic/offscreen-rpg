@@ -11,7 +11,7 @@ export default async function NowPage({
   params,
 }: PageProps<'/stories/[storyId]'>) {
   const { storyId } = await params;
-  const { id, ownerTag } = await requireUser();
+  const { ownerTag } = await requireUser();
   const initial = await loadStoryView({
     ...(await apiRequest()),
     ownerTag,
@@ -19,12 +19,7 @@ export default async function NowPage({
   });
   return (
     <PageIdentity ownerTag={ownerTag}>
-      <StoryHost
-        storyId={storyId}
-        userId={id}
-        ownerTag={ownerTag}
-        initial={initial}
-      />
+      <StoryHost storyId={storyId} ownerTag={ownerTag} initial={initial} />
     </PageIdentity>
   );
 }

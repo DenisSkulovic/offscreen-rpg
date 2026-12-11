@@ -1,7 +1,7 @@
 'use client';
 import { isOwnerRefusal } from '@offscreen/authn-web';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import {
   type PlayerEvent,
@@ -25,6 +25,13 @@ function parseEvent(data: unknown): PlayerEvent | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Hints carry no content: the story is read again through its guarded GET. */
+function readAgain(client: QueryClient, ownerTag: string, storyId: string) {
+  client
+    .invalidateQueries({ queryKey: storyKeys.story(ownerTag, storyId) })
+    .catch(() => undefined);
 }
 
 /**
@@ -60,10 +67,6 @@ export function useStoryEvents({
     let accepted = false;
     let lost = false;
 
-    const revalidate = () =>
-      void client.invalidateQueries({
-        queryKey: storyKeys.story(ownerTag, storyId),
-      });
     /** One revalidation per loss, however often the browser retries. */
     const lose = () => {
       accepted = false;
@@ -72,34 +75,37 @@ export function useStoryEvents({
       }
       lost = true;
       setState({ scope, connection: 'unavailable' });
-      revalidate();
+      readAgain(client, ownerTag, storyId);
     };
     const receive = (message: Event) => {
       const event = parseEvent((message as MessageEvent).data);
-      const matches =
-        event?.type === 'ready'
-          ? event.owner === ownerTag && event.storyId === storyId
-          : accepted && event !== undefined;
-      if (!matches) {
-        source.close();
-        lose();
-        return;
-      }
-      if (event!.type === 'ready') {
+      const ours =
+        event?.type === 'ready' &&
+        event.owner === ownerTag &&
+        event.storyId === storyId;
+      if (ours) {
         accepted = true;
         lost = false;
         setState({ scope, connection: 'live' });
-      } else if (event!.type === 'phase') {
-        revalidate();
+      } else if (!accepted || !event || event.type === 'ready') {
+        source.close();
+        lose();
+      } else if (event.type === 'phase') {
+        readAgain(client, ownerTag, storyId);
       }
     };
 
+    const listening = new AbortController();
+    const options = { signal: listening.signal };
     for (const name of FRAMES) {
-      source.addEventListener(name, receive);
+      source.addEventListener(name, receive, options);
     }
     // A transport error says nothing about the session or the story.
-    source.addEventListener('error', lose);
-    return () => source.close();
+    source.addEventListener('error', lose, options);
+    return () => {
+      listening.abort();
+      source.close();
+    };
   }, [client, denied, ownerTag, storyId, scope]);
 
   return connection;

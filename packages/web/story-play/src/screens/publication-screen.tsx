@@ -4,15 +4,19 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { Button, Skeleton } from '@offscreen/design-system';
 import { publicationSequenceSchema } from '@offscreen/story-play/schemas';
-import { Passage } from '../components/passage';
+import { PastPassage } from '../components/past-passage';
 import { publicationOptions, storyViewOptions } from '../queries';
 
-export type PublicationScreenProps = {
+/** The journal entry a passage was opened from, so the journal keeps its place. */
+const entryHash = (sequence: number | undefined) =>
+  sequence === undefined ? '' : `#entry-${String(sequence)}`;
+
+export interface PublicationScreenProps {
   storyId: string;
   /** The route parameter, unparsed. */
   sequence: string;
   ownerTag: string;
-};
+}
 
 export function PublicationScreen({
   storyId,
@@ -37,28 +41,30 @@ export function PublicationScreen({
     <main className="mx-auto max-w-prose space-y-6 p-4">
       <h1 className="text-xl font-semibold">Past passage</h1>
       <nav aria-label="Story" className="flex gap-4">
-        <Link href={`/stories/${storyId}/history`} className="underline">
+        <Link
+          href={`/stories/${storyId}/history${entryHash(parsed.data)}`}
+          className="underline"
+        >
           Journal
         </Link>
         <Link href={`/stories/${storyId}`} className="underline">
-          Back to Now
+          Back to the current passage
         </Link>
       </nav>
       {refused ? (
         <p>This passage is not available.</p>
       ) : read.data?.kind === 'publication' ? (
-        <>
-          <Passage publication={read.data.publication} />
-          <ul aria-label="Options offered then" className="list-disc pl-5">
-            {read.data.publication.offeredIntentions.map((intention) => (
-              <li key={intention.ordinal}>{intention.label}</li>
-            ))}
-          </ul>
-        </>
+        <PastPassage publication={read.data.publication} />
       ) : read.isError ? (
         <div>
           <p>The passage is unavailable right now.</p>
-          <Button onClick={() => void read.refetch()}>Try again</Button>
+          <Button
+            onClick={() => {
+              read.refetch({ cancelRefetch: false }).catch(() => undefined);
+            }}
+          >
+            Try again
+          </Button>
         </div>
       ) : (
         <div role="status" aria-label="Loading the passage">

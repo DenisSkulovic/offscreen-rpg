@@ -20,7 +20,9 @@ function show() {
 describe('archive link', () => {
   it('SPW-4 the archive link stays hidden where the routes answer 404', async () => {
     const client = show();
-    await waitFor(() => expect(client.isFetching()).toBe(0));
+    await waitFor(() => {
+      expect(client.isFetching()).toBe(0);
+    });
     expect(screen.queryByRole('link')).toBeNull();
   });
 

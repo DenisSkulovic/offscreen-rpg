@@ -1,14 +1,14 @@
 'use client';
 
 import type { Command } from '../use-command';
-import { PaidButton } from './choice-list';
+import { PaidButton } from './paid-button';
 
-export type RetryPanelProps = {
+export interface RetryPanelProps {
   expectedAttemptId: string;
   command: Command;
   storyId: string;
   ownerTag: string;
-};
+}
 
 /** Rendered only when the server offers a retry. */
 export function RetryPanel({
@@ -19,7 +19,7 @@ export function RetryPanel({
 }: RetryPanelProps) {
   return (
     <section aria-label="Retry" className="space-y-2">
-      <p>Writing did not finish. You can try again.</p>
+      <p>The same step can be tried again.</p>
       <PaidButton
         label="Retry"
         request={{ purpose: 'retry', tuple: { expectedAttemptId } }}

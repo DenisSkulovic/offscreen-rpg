@@ -54,7 +54,11 @@ const advance = (ms: number) =>
 function open(initial: StoryView) {
   answer = respond(initial);
   const result = renderWithQuery(<Probe initial={initial} />);
-  return { ...result, source: FakeEventSource.opened[0]! };
+  const source = FakeEventSource.opened[0];
+  if (!source) {
+    throw new Error('no stream opened');
+  }
+  return { ...result, source };
 }
 
 beforeEach(() => {
@@ -107,7 +111,7 @@ describe('player stream', () => {
     ['a phase before ready', { type: 'phase', phase: 'writing' }],
   ])(
     'SPW-26 closes on %s and falls back to a guarded GET',
-    async (_, first) => {
+    async (...[, first]) => {
       const { source, container } = open(view('a', passage));
       source.send(first);
       await advance(0);
@@ -162,9 +166,40 @@ describe('polling fallback', () => {
     expect(reads).toBe(3);
   });
 
+  it('SPW-26 reads a held story at backing-off intervals while hints are lost', async () => {
+    open(view('a', passage, { phase: 'held', actions: {} }));
+    await advance(2_000);
+    expect(reads).toBe(1);
+    await advance(4_900);
+    expect(reads).toBe(1);
+    await advance(100);
+    expect(reads).toBe(2);
+    await advance(10_000);
+    expect(reads).toBe(3);
+    await advance(29_900);
+    expect(reads).toBe(3);
+    await advance(100);
+    expect(reads).toBe(4);
+    await advance(30_000);
+    expect(reads).toBe(5);
+
+    // A change of state starts again at the shortest interval.
+    answer = respond(view('b', passage, { phase: 'held', actions: {} }));
+    await advance(30_000);
+    expect(reads).toBe(6);
+    await advance(2_000);
+    expect(reads).toBe(7);
+
+    answer = respond(view('c', passage));
+    await advance(5_000);
+    expect(reads).toBe(8);
+    await advance(60_000);
+    expect(reads).toBe(8);
+  });
+
   it('SPW-26 does not poll for a command the story has not acknowledged', async () => {
     window.sessionStorage.setItem(
-      `offscreen.command.user.${STORY}`,
+      `offscreen.command.${OWNER}.${STORY}`,
       JSON.stringify({ operationId: uuid(5) }),
     );
     open(view('a', passage));

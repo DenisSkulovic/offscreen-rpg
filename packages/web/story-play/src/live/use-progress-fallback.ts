@@ -7,20 +7,36 @@ import type { PlayerPhase } from '@offscreen/story-play/schemas';
 import { type StorySnapshot, storyViewOptions } from '../queries';
 
 const DELAYS_MS = [2_000, 5_000, 10_000] as const;
+/** Successful reads of a held story that has not changed. */
+const HELD_DELAYS_MS = [2_000, 5_000, 10_000, 30_000] as const;
 
 /**
- * Phases that only admitted work produces. A command that was sent but not acknowledged leaves
- * the story in the phase it was in, so it starts no polling (LWP §5).
+ * Phases of admitted work that has not settled, including a hold. A command that was sent but
+ * not acknowledged leaves the story in the phase it was in, so it starts no polling (LWP §5).
  */
 const IN_PROGRESS = new Set<PlayerPhase>([
   'preparing',
   'writing',
   'researching',
   'awaiting_publication',
+  'held',
 ]);
 
 /** The error count at the last successful read: failures since then drive the backoff. */
 const errorsBeforeSuccess = new WeakMap<object, number>();
+/** The view version a hold was first read with, and the read count at that point. */
+const heldSince = new WeakMap<object, { version: string; reads: number }>();
+
+/** Unchanged held reads back off; any change of the view starts again. */
+function heldDelay(query: object, version: string, reads: number): number {
+  const since = heldSince.get(query);
+  if (since?.version !== version) {
+    heldSince.set(query, { version, reads });
+    return HELD_DELAYS_MS[0];
+  }
+  const step = Math.min(reads - since.reads, HELD_DELAYS_MS.length - 1);
+  return HELD_DELAYS_MS[step] ?? HELD_DELAYS_MS[0];
+}
 
 function pollDelay(query: {
   state: QueryState<StorySnapshot>;
@@ -37,7 +53,10 @@ function pollDelay(query: {
   }
   const failures =
     errorUpdateCount - (errorsBeforeSuccess.get(query) ?? errorUpdateCount);
-  return DELAYS_MS[Math.min(failures, DELAYS_MS.length - 1)]!;
+  if (failures === 0 && data.view.phase === 'held') {
+    return heldDelay(query, data.view.version, query.state.dataUpdateCount);
+  }
+  return DELAYS_MS[Math.min(failures, DELAYS_MS.length - 1)] ?? DELAYS_MS[0];
 }
 
 /**

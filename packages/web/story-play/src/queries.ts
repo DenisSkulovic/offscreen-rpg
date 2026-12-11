@@ -17,14 +17,14 @@ import {
 } from '@offscreen/story-play/schemas';
 import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
 
-type CallOptions = {
+interface CallOptions {
   ownerTag: string;
   method?: 'GET' | 'POST' | 'PUT';
   body?: unknown;
   signal?: AbortSignal | undefined;
   expectedStatus?: number;
   quoteToken?: string | undefined;
-};
+}
 
 function call<T>(
   path: string,
@@ -75,10 +75,9 @@ export const storyKeys = {
     [ownerTag, 'story-refusal', storyId] as const,
 };
 
-export type Refused = { kind: 'refused' };
+const REFUSED = { kind: 'refused' } as const;
+export type Refused = typeof REFUSED;
 export type StorySnapshot = { kind: 'story'; view: StoryView } | Refused;
-
-const REFUSED: Refused = { kind: 'refused' };
 
 const isRefusal = (error: unknown) =>
   error instanceof ApiError && error.status === 404;
@@ -152,7 +151,7 @@ export function storyViewOptions(
         : { kind: 'story', view };
     },
     ...(initial && {
-      initialData: { kind: 'story', view: initial } as StorySnapshot,
+      initialData: { kind: 'story', view: initial },
     }),
     staleTime: 30_000,
     retry: retryTransient,
@@ -234,7 +233,7 @@ export function publicationOptions(
         async () => ({
           kind: 'publication' as const,
           publication: await call(
-            `${segment(storyId)}/publications/${sequence}`,
+            `${segment(storyId)}/publications/${String(sequence)}`,
             publicationSchema,
             { ownerTag, signal },
           ),

@@ -13,13 +13,17 @@ import { server } from './server';
 const key = storyKeys.story(OWNER, STORY);
 const options = { ...storyViewOptions(OWNER, STORY), retry: false };
 const read = (client: QueryClient) =>
-  client.fetchQuery({ ...options, staleTime: 0 });
+  client.query({ ...options, staleTime: 0 });
 
 /** Answers each request in issue order, after its own delay. */
 function answers(...list: [number, () => Response][]) {
   server.use(
     http.get(API, async () => {
-      const [wait, respond] = list.shift()!;
+      const next = list.shift();
+      if (!next) {
+        throw new Error('no answer left');
+      }
+      const [wait, respond] = next;
       await delay(wait);
       return respond();
     }),
@@ -27,7 +31,7 @@ function answers(...list: [number, () => Response][]) {
 }
 
 const ok = (version: string, n: number) => () =>
-  HttpResponse.json(view(version, publication(n, `passage ${n}`)));
+  HttpResponse.json(view(version, publication(n, `passage ${String(n)}`)));
 
 const arrival = () => new Promise((resolve) => setTimeout(resolve, 10));
 
@@ -36,9 +40,11 @@ describe('story reads', () => {
     // The later issue has the "smaller" version: versions are never ordered.
     answers([0, ok('e', 1)], [80, ok('f', 1)], [0, ok('a', 2)]);
     const client = new QueryClient();
-    const stop = new QueryObserver(client, options).subscribe(() => {});
-    await vi.waitFor(() => expect(client.getQueryData(key)).toBeDefined());
-    void client.refetchQueries({ queryKey: key });
+    const stop = new QueryObserver(client, options).subscribe(() => undefined);
+    await vi.waitFor(() => {
+      expect(client.getQueryData(key)).toBeDefined();
+    });
+    client.refetchQueries({ queryKey: key }).catch(() => undefined);
     await arrival();
     await client.invalidateQueries({ queryKey: key });
     await delay(120);
@@ -55,12 +61,12 @@ describe('story reads', () => {
     );
     const client = new QueryClient();
     await read(client);
-    const late = read(client).catch(() => {});
+    const late = read(client).catch(() => undefined);
     await arrival();
     // The refusal removes its own history entry, so this imperative read ends cancelled.
     await client
-      .fetchInfiniteQuery(publicationPagesOptions(OWNER, STORY))
-      .catch(() => {});
+      .infiniteQuery(publicationPagesOptions(OWNER, STORY))
+      .catch(() => undefined);
     await late;
     await delay(80);
     expect(client.getQueryData(key)).toEqual({ kind: 'refused' });
