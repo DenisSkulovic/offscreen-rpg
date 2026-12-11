@@ -204,7 +204,7 @@ test(
     const failing = await httpReceiver((_request, response) =>
       response.writeHead(500).end(),
     );
-    const silent = await httpReceiver(() => {});
+    const silent = await httpReceiver(() => { void 0; });
     for (const [endpoint, expected] of [
       [failing.endpoint, ['agent_tracing_shutdown_failed']],
       [silent.endpoint, ['agent_tracing_shutdown_failed']],
@@ -231,7 +231,7 @@ test(
   'OBS-31 at queue capacity new records are dropped and nothing blocks',
   { timeout: 30_000 },
   async () => {
-    const silent = await httpReceiver(() => {});
+    const silent = await httpReceiver(() => { void 0; });
     const { tracing } = start(silent.endpoint);
     const ids = [];
     const started = performance.now();

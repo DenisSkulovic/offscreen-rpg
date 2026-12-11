@@ -14,7 +14,7 @@ const telemetry = startTelemetry({
 });
 // Loaded after the start, as every application does.
 const { createLogger } = await import('../dist/index.js');
-createLogger({ serviceName: 'probe-service' }, { write: () => {} }).info(
+createLogger({ serviceName: 'probe-service' }, { write: () => { void 0; } }).info(
   { outcome: 'ok' },
   'probe record',
 );

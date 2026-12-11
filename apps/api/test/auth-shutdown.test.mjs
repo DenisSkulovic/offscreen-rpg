@@ -16,7 +16,7 @@ async function harness(configure) {
   const events = [];
   const database = {
     db: {},
-    checkConnection: async () => {},
+    checkConnection: async () => { void 0; },
     close: async () => void events.push('db.close'),
   };
   const auth = createAuth(database.db, {

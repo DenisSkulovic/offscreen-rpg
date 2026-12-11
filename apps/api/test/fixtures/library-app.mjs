@@ -7,7 +7,7 @@ export const ID = '11111111-1111-4111-8111-111111111111';
 
 /** The real app with a signed-in session and fake package operations. */
 export async function withApp(options, run) {
-  const database = { close: async () => {}, db: options.db ?? {} };
+  const database = { close: async () => { void 0; }, db: options.db ?? {} };
   const auth = createAuth(database.db, {
     origin: ORIGIN,
     secret: 'library-routes-only-placeholder-secret-12',

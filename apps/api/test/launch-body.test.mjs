@@ -19,7 +19,7 @@ const HEADERS = {
 
 /** Probe handlers stand where the controllers will; they count what reaches them. */
 async function withApp(run) {
-  const database = { close: async () => {}, db: {} };
+  const database = { close: async () => { void 0; }, db: {} };
   const auth = createAuth(database.db, {
     origin: ORIGIN,
     secret: 'launch-body-only-placeholder-secret-123',

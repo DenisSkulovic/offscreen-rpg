@@ -92,7 +92,7 @@ async function withApp(operations, run) {
   const starts = [];
   // `startAdmitted` reads the pending attempt row before it asks Temporal.
   const database = {
-    close: async () => {},
+    close: async () => { void 0; },
     db: { execute: async () => ({ rows: [{}] }) },
   };
   const auth = createAuth(database.db, {
@@ -111,7 +111,7 @@ async function withApp(operations, run) {
       keys: { current: { kid: 'k', key: Buffer.alloc(32) }, previous: [] },
       quoteTtlSeconds: 600,
       release: { listTemplates: () => [], listExperiences: () => [] },
-      subscriber: { subscribe: async () => async () => {} },
+      subscriber: { subscribe: async () => async () => { void 0; } },
       writer: { policy: {} },
       execution: {
         taskQueue: 'q',
@@ -210,7 +210,7 @@ const launchBody = {
 
 test('API-51 every instrumented route has its session check and its operation as children', async () => {
   const start = 'story.request_attempt_start';
-  const ROUTES = [
+  const routes = [
     ['GET', 'me', undefined, []],
     ['GET', 'stories/home', undefined, ['story.read_home']],
     ['GET', 'stories', undefined, ['story.list']],
@@ -258,7 +258,7 @@ test('API-51 every instrumented route has its session check and its operation as
   ];
   const seen = new Set();
   await withApp({}, async ({ call, lines, starts }) => {
-    for (const [method, path, body, operations] of ROUTES) {
+    for (const [method, path, body, operations] of routes) {
       const result = await traceOf(() => call(method, path, body));
       assert.ok(result.status < 300, `${method} ${path} ${result.status}`);
       assert.deepEqual(result.names, ['auth.verify_session', ...operations]);
@@ -430,7 +430,7 @@ test('API-51 only the exact operation span is admitted', () => {
     .getTracer('offscreen.http')
     .startSpan('GET', { kind: SpanKind.SERVER }, ROOT_CONTEXT);
   const under = trace.setSpan(ROOT_CONTEXT, parent);
-  const admitted = (change = () => {}, options = {}) => {
+  const admitted = (change = () => { void 0; }, options = {}) => {
     const {
       scope = 'offscreen.api.operations',
       name = 'story.list',
@@ -493,10 +493,10 @@ test('API-63 a tracing fault neither repeats the operation nor changes what it d
   const faults = {
     startThrows: boom,
     startThrowsAfterTheCallback: (_name, _options, run) => {
-      run({ setAttribute() {}, setStatus() {}, end() {} });
+      run({ setAttribute() { void 0; }, setStatus() { void 0; }, end() { void 0; } });
       boom();
     },
-    startNeverCallsBack: () => {},
+    startNeverCallsBack: () => { void 0; },
     endingThrows: (_name, _options, run) =>
       run({ setAttribute: boom, setStatus: boom, end: boom }),
   };

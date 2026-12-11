@@ -101,9 +101,13 @@ test('WRK-1 WRK-2: an empty environment is refused by setting names', () => {
 });
 
 test('WRK-50: scripted routes are refused outside the development deployment', () => {
-  for (const OFFSCREEN_DEPLOYMENT of ['production', 'staging'])
+  for (const deployment of ['production', 'staging'])
     assert.match(
-      refusal({ ...valid, OFFSCREEN_DEPLOYMENT, WORKFLOW_BUNDLE_PATH: 'b.js' }),
+      refusal({
+        ...valid,
+        OFFSCREEN_DEPLOYMENT: deployment,
+        WORKFLOW_BUNDLE_PATH: 'b.js',
+      }),
       /WRITER_ROUTES/,
     );
   const unset = { ...valid };
@@ -374,10 +378,10 @@ test('WRK-45: a process without a declared build is refused', () => {
 });
 
 test('WRK-48: staging and production without a prebuilt bundle are refused', () => {
-  for (const OFFSCREEN_DEPLOYMENT of ['production', 'staging']) {
+  for (const deployment of ['production', 'staging']) {
     const env = {
       ...valid,
-      OFFSCREEN_DEPLOYMENT,
+      OFFSCREEN_DEPLOYMENT: deployment,
       WRITER_ROUTES: WRITER_ROUTES_LIVE,
       MODELS_API_KEY: 'k',
     };

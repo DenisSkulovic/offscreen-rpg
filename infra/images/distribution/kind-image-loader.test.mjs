@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import {
   ensureKindImage,
   manifestConfigDigestFromObject,
+  matchesRuntimeImageDigest,
   normalizeNodeArchitecture,
   parseCtrDigest,
   readKindImageIdentity,
+  releaseGenerationRef,
   resolveManifestDigestFromIndex,
+  resolveRuntimePlatformConfig,
   sortKindNodes,
   validateRefForProfile,
 } from './kind-image-loader.mjs';
@@ -594,12 +598,6 @@ test('foreign docker label refuses before load', () => {
   );
 });
 
-import { createHash } from 'node:crypto';
-import {
-  matchesRuntimeImageDigest,
-  resolveRuntimePlatformConfig,
-} from './kind-image-loader.mjs';
-
 test('runtime import wrapper proves exact target by content hash, not alias name', () => {
   const expected = 'sha256:' + 'b'.repeat(64);
   const foreign = 'sha256:' + 'c'.repeat(64);
@@ -644,7 +642,6 @@ test('runtime import wrapper proves exact target by content hash, not alias name
   assert.equal(check([expected], false, 'other-worker'), false);
 });
 
-import { releaseGenerationRef } from './kind-image-loader.mjs';
 test('release generation references use full digest and preserve repository family', () => {
   const d = 'sha256:' + 'a'.repeat(64);
   const alias = 'offscreen-lab-content-bootstrap:boot02';

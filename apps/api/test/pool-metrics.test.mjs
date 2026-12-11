@@ -36,8 +36,8 @@ class CollectingReader extends MetricReader {
       aggregationTemporalitySelector: () => AggregationTemporality.DELTA,
     });
   }
-  async onForceFlush() {}
-  async onShutdown() {}
+  async onForceFlush() { void 0; }
+  async onShutdown() { void 0; }
 }
 
 function recording() {
@@ -99,7 +99,7 @@ const openAdmin = (rights) =>
       },
       runtimeDb: { execute: async () => ({ rows: [] }) },
       cookiePrefix: project,
-      logger: { error: () => {}, warn: () => {} },
+      logger: { error: () => { void 0; }, warn: () => { void 0; } },
     },
     {
       checkout,
@@ -147,12 +147,12 @@ test('API-53 the runtime pool is reported from startup and no longer after a fai
     // No Admin entry: this is the ordinary startup, stopped by the taken port.
     await run(
       'silent',
-      async () => {},
+      async () => { void 0; },
       async () => {
         whileStarting = await collect();
         return {
-          operations: { stopAdmission: () => {}, settled: async () => {} },
-          close: async () => {},
+          operations: { stopAdmission: () => { void 0; }, settled: async () => { void 0; } },
+          close: async () => { void 0; },
         };
       },
     );

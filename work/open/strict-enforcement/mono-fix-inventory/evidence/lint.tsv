@@ -3711,18 +3711,6 @@ packages/web/story-play	packages/web/story-play/test/story-ordering.test.ts	41	5
 packages/web/story-play	packages/web/story-play/test/story-ordering.test.ts	58	43	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/web/story-play	packages/web/story-play/test/story-ordering.test.ts	62	8	@typescript-eslint/no-deprecated	typescript	error	`fetchInfiniteQuery` is deprecated. Use queryClient.infiniteQuery(options) instead. This method will be removed in the next major version.
 packages/web/story-play	packages/web/story-play/test/story-ordering.test.ts	63	20	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-packages/web/story-workbench	packages/web/story-workbench/src/components/document-panel.tsx	51	10	no-nested-ternary	local-style	error	Do not nest ternary expressions.
-packages/web/story-workbench	packages/web/story-workbench/src/components/document-panel.tsx	53	13	no-nested-ternary	local-style	error	Do not nest ternary expressions.
-packages/web/story-workbench	packages/web/story-workbench/src/components/document-panel.tsx	57	13	no-nested-ternary	local-style	error	Do not nest ternary expressions.
-packages/web/story-workbench	packages/web/story-workbench/src/components/document-panel.tsx	59	13	no-nested-ternary	local-style	error	Do not nest ternary expressions.
-packages/web/story-workbench	packages/web/story-workbench/src/components/document-panel.tsx	63	13	no-nested-ternary	local-style	error	Do not nest ternary expressions.
-packages/web/story-workbench	packages/web/story-workbench/src/components/preview-pane.tsx	15	8	no-nested-ternary	local-style	error	Do not nest ternary expressions.
-packages/web/story-workbench	packages/web/story-workbench/src/components/preview-pane.tsx	17	11	no-nested-ternary	local-style	error	Do not nest ternary expressions.
-packages/web/story-workbench	packages/web/story-workbench/src/components/usage-view.tsx	74	8	no-nested-ternary	local-style	error	Do not nest ternary expressions.
-packages/web/story-workbench	packages/web/story-workbench/src/components/usage-view.tsx	76	11	no-nested-ternary	local-style	error	Do not nest ternary expressions.
-packages/web/story-workbench	packages/web/story-workbench/src/components/usage-view.tsx	80	11	no-nested-ternary	local-style	error	Do not nest ternary expressions.
-packages/web/story-workbench	packages/web/story-workbench/src/components/usage-view.tsx	122	14	no-nested-ternary	local-style	error	Do not nest ternary expressions.
-packages/web/story-workbench	packages/web/story-workbench/src/components/usage-view.tsx	143	20	no-nested-ternary	local-style	error	Do not nest ternary expressions.
 root	.agents/test/harness.test.mjs	8	1	import-x/no-extraneous-dependencies	imports	error	'yaml' should be listed in the project's dependencies, not devDependencies.
 root	.agents/test/harness.test.mjs	105	11	@typescript-eslint/naming-convention	naming-other	error	Variable name `BUILTIN` must match one of the following formats: strictCamelCase
 root	.agents/test/harness.test.mjs	214	9	@typescript-eslint/naming-convention	naming-snake-key	error	Variable name `SPEC_FIELDS` must match one of the following formats: strictCamelCase
@@ -3957,8 +3945,3 @@ tools/storyteller-publish	tools/storyteller-publish/test/publish.test.ts	619	38	
 tools/storyteller-publish	tools/storyteller-publish/test/publish.test.ts	632	7	@typescript-eslint/require-await	typescript	error	Async method 'readRelease' has no 'await' expression.
 tools/storyteller-publish	tools/storyteller-publish/test/publish.test.ts	637	8	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 tools/storyteller-publish	tools/storyteller-publish/test/publish.test.ts	638	8	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-tools/verification	tools/verification/runner/execute.test.mjs	62	34	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'release'.
-tools/verification	tools/verification/runner/execute.test.mjs	192	21	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'progress'.
-tools/verification	tools/verification/runner/execute.test.mjs	204	21	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'progress'.
-tools/verification	tools/verification/runner/execute.test.mjs	221	21	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'progress'.
-tools/verification	tools/verification/suites/infra/adapter.mjs	113	3	@typescript-eslint/no-unused-vars	typescript	error	'live' is defined but never used. Allowed unused args must match /^_/u.

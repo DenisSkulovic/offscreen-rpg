@@ -8,11 +8,11 @@ import {
   runPlatformCommand,
 } from '../platform/common/commands.mjs';
 import {
+  observeSelectedServiceState,
   verifyClusterNodesReady,
   verifyReleaseLocalPathProvisioner,
 } from '../environments/infra-cli.mjs';
 import { readKindProfile } from '../clusters/kind/manager/config.mjs';
-import { observeSelectedServiceState } from '../environments/infra-cli.mjs';
 import { parsePlatformServiceSelection } from '../environments/platform-plan.mjs';
 import {
   INVENTORY_BUDGET_MS,

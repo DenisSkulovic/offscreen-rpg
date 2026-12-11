@@ -59,7 +59,7 @@ test('without --live a resource section never acquires and reports NOT-RUN', asy
           return {
             publicFacts: {},
             privateHandle: {},
-            release: async () => {},
+            release: async () => { void 0; },
           };
         },
       },
@@ -176,7 +176,7 @@ test('a failed predecessor blocks its dependent and an independent sibling still
 test('runChildCommand maps timeout to public TIMEOUT', async () => {
   const outcome = await runChildCommand(
     process.execPath,
-    ['-e', 'setTimeout(() => {}, 5000)'],
+    ['-e', 'setTimeout(() => { void 0; }, 5000)'],
     { cwd: tempRoot(), timeoutMs: 50, run: runCommand },
   );
   assert.equal(outcome.status, 'TIMEOUT');
@@ -189,7 +189,7 @@ test('every manifest scenario id of the infra source section is emitted', async 
   assert.ok(expected.length > 0);
   const result = await runVerification(plan, {
     repoRoot: tempRoot(),
-    progress: () => {},
+    progress: () => { void 0; },
     runScenario: async () => ({ status: 'PASS', durationMs: 1 }),
   });
   assert.deepEqual(
@@ -201,7 +201,7 @@ test('every manifest scenario id of the infra source section is emitted', async 
 test('an interrupted run leaves later scenarios NOT-RUN and the report incomplete', async () => {
   const result = await runVerification(infraSourcePlan(), {
     repoRoot: tempRoot(),
-    progress: () => {},
+    progress: () => { void 0; },
     runScenario: async ({ runContext }) => {
       runContext.interrupted = true;
       return { status: 'PASS', durationMs: 1 };
@@ -218,7 +218,7 @@ test('an interrupted run leaves later scenarios NOT-RUN and the report incomplet
 test('malformed child results are sanitized and secrets excluded', async () => {
   const result = await runVerification(infraSourcePlan(), {
     repoRoot: tempRoot(),
-    progress: () => {},
+    progress: () => { void 0; },
     runScenario: async () => ({
       status: 'WEIRD',
       reason: SECRET_SENTINEL,

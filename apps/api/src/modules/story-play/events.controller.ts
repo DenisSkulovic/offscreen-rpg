@@ -1,6 +1,6 @@
 import { once } from 'node:events';
-import type { BeforeApplicationShutdown } from '@nestjs/common';
 import {
+  type BeforeApplicationShutdown,
   Controller,
   Inject,
   type MessageEvent,

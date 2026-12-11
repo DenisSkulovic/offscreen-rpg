@@ -56,7 +56,7 @@ describe(
         }
       }
       const script = join(mkdtempSync(join(tmpdir(), 'worker-')), 'script.mjs');
-      writeFileSync(script, 'export function script() {}\n');
+      writeFileSync(script, 'export function script() { void 0; }\n');
       process.env.DATABASE_URL = 'postgres://u:p@127.0.0.1:1/db';
       config = readWorkerConfig({
         WORKER_ROLE: 'story-play',
@@ -104,12 +104,12 @@ describe(
     after(() => server?.kill());
 
     /** Builds, starts and closes one role; returns what it logged. */
-    async function run(startTracing, body = async () => {}, overrides = {}) {
+    async function run(startTracing, body = async () => { void 0; }, overrides = {}) {
       const logged = [];
       const role = await createStoryPlayRole(
         { ...config, ...overrides },
         (message) => logged.push(message),
-        () => {},
+        () => { void 0; },
         startTracing,
       );
       await role.start();
@@ -119,7 +119,7 @@ describe(
     }
 
     const tracer =
-      (shutdown, record = () => {}) =>
+      (shutdown, record = () => { void 0; }) =>
       () => ({ record, shutdown });
 
     test('WRK-54 WRK-55: tracing starts with the configured route and shuts down on close', async () => {
@@ -149,7 +149,7 @@ describe(
       const records = [];
       await run(
         tracer(
-          async () => {},
+          async () => { void 0; },
           (record) => records.push(record),
         ),
         async (role) => {
@@ -178,7 +178,7 @@ describe(
       const logged = await run(
         () => {
           started = true;
-          return tracer(async () => {})();
+          return tracer(async () => { void 0; })();
         },
         undefined,
         { OFFSCREEN_DEPLOYMENT: 'development' },

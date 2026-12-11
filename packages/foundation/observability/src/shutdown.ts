@@ -9,14 +9,22 @@ export function boundedShutdown(
   stop: () => Promise<unknown>,
 ): Promise<boolean> {
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(false), SHUTDOWN_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      resolve(false);
+    }, SHUTDOWN_TIMEOUT_MS);
     timer.unref();
     Promise.resolve()
       .then(stop)
       .then(
-        () => resolve(true),
-        () => resolve(false),
+        () => {
+          resolve(true);
+        },
+        () => {
+          resolve(false);
+        },
       )
-      .finally(() => clearTimeout(timer));
+      .finally(() => {
+        clearTimeout(timer);
+      });
   });
 }

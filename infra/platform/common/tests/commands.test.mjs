@@ -6,6 +6,7 @@ import {
 } from '../../../clusters/kind/manager/config.mjs';
 import {
   assertPlatformTarget,
+  ensureReleaseOwnershipBaseline,
   readPlatformObject,
   runPlatformCommand,
 } from '../commands.mjs';
@@ -675,7 +676,6 @@ test('runPlatformCommand exposes status and missing semantics', () => {
   assert.equal(missing.missing, true);
 });
 
-import { ensureReleaseOwnershipBaseline } from '../commands.mjs';
 test('release bootstrap creates only absent baseline after local node identity proof', () => {
   let existing = null;
   let writes = 0;

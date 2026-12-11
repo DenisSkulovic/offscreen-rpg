@@ -77,7 +77,9 @@ function reportPool(pool: PoolCounts, poolName: PoolName): () => void {
     };
   } catch {
     // A telemetry fault never stops the database from opening.
-    return () => {};
+    return () => {
+      void 0;
+    };
   }
 }
 

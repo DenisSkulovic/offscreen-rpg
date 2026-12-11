@@ -11,8 +11,8 @@ import { createApp } from '../dist/src/app.js';
 import { requestMetricsAndSpan } from '../dist/src/bootstrap/request-metrics.js';
 
 class CollectingReader extends MetricReader {
-  async onForceFlush() {}
-  async onShutdown() {}
+  async onForceFlush() { void 0; }
+  async onShutdown() { void 0; }
 }
 
 /** A fresh global meter provider; returns a function that reads what was recorded. */
@@ -53,7 +53,7 @@ async function observe(handler, client, method = 'GET') {
     headers: { authorization: 'Bearer SECRET-BEARER' },
     agent: false,
   });
-  outgoing.on('error', () => {});
+  outgoing.on('error', () => { void 0; });
   outgoing.end();
   await client(outgoing, reached);
   await over;
@@ -75,7 +75,7 @@ const leaveBeforeHeaders = async (outgoing, reached) => {
 };
 const leaveAfterFirstChunk = async (outgoing) => {
   const [response] = await once(outgoing, 'response');
-  response.on('error', () => {});
+  response.on('error', () => { void 0; });
   await once(response, 'data');
   outgoing.destroy();
 };
@@ -113,7 +113,7 @@ const cases = [
   },
   {
     name: 'a disconnect before the headers',
-    handler: () => {},
+    handler: () => { void 0; },
     client: leaveBeforeHeaders,
     expected: attributes('GET', 'aborted'),
   },
@@ -221,7 +221,7 @@ for (const [name, startSpan] of [
 
 const silent = createLogger(
   { serviceName: 'game-api', level: 'silent' },
-  { write: () => {} },
+  { write: () => { void 0; } },
 );
 
 for (const [name, logger] of [
@@ -231,9 +231,9 @@ for (const [name, logger] of [
   test(`API-49 the application records its requests ${name}`, async () => {
     const collect = recording();
     const database = {
-      close: async () => {},
+      close: async () => { void 0; },
       db: {},
-      checkConnection: async () => {},
+      checkConnection: async () => { void 0; },
     };
     const origin = 'http://localhost:3000';
     const auth = createAuth(database.db, {

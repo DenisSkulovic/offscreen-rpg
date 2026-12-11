@@ -98,11 +98,11 @@ async function withApp({ admin, events = [] }, run) {
 
 const fakeAdmin = (operations) => ({
   operations: {
-    stopAdmission: () => {},
-    settled: async () => {},
+    stopAdmission: () => { void 0; },
+    settled: async () => { void 0; },
     ...operations,
   },
-  close: async () => {},
+  close: async () => { void 0; },
 });
 
 /**

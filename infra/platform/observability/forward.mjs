@@ -1,7 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
-import { constants } from 'node:fs';
-import { accessSync } from 'node:fs';
+import { accessSync, constants } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import process from 'node:process';
 import { performance } from 'node:perf_hooks';

@@ -104,13 +104,13 @@ function aggregateObservationStatus(observations) {
  * @param {'source' | 'diagnostic'} childSuite
  * @param {object} childReport
  * @param {string} scenarioId
- * @param {boolean} live
+ * @param {boolean} _live
  */
 export function mapInfraScenarioFromChild(
   childSuite,
   childReport,
   scenarioId,
-  live,
+  _live,
 ) {
   if (childSuite === 'source') {
     const scenarios = Array.isArray(childReport.scenarios)

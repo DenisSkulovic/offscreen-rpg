@@ -55,8 +55,8 @@ const FIRST = '11111111-1111-4111-8111-111111111111';
 const SECOND = '22222222-2222-4222-8222-222222222222';
 
 class CollectingReader extends MetricReader {
-  async onForceFlush() {}
-  async onShutdown() {}
+  async onForceFlush() { void 0; }
+  async onShutdown() { void 0; }
 }
 
 const requestSpans = () => ended.filter(isRequestSpan);
@@ -77,9 +77,9 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
     { write: (line) => lines.push(JSON.parse(line)) },
   );
   const database = {
-    close: async () => {},
+    close: async () => { void 0; },
     db: {},
-    checkConnection: async () => {},
+    checkConnection: async () => { void 0; },
   };
   const auth = createAuth(database.db, {
     origin: ORIGIN,
@@ -99,7 +99,7 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
   const openDevStream = async ({ storyId } = {}) => {
     if (storyId !== SECOND) {
       reached();
-      return new Promise(() => {});
+      return new Promise(() => { void 0; });
     }
     let end;
     const closed = new Promise((resolve) => (end = resolve));
@@ -124,7 +124,7 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
       keys: { current: { kid: 'k', key: Buffer.alloc(32) }, previous: [] },
       quoteTtlSeconds: 600,
       release: { listTemplates: () => [], listExperiences: () => [] },
-      subscriber: { subscribe: async () => async () => {} },
+      subscriber: { subscribe: async () => async () => { void 0; } },
       inspection: readInspectionConfig({
         OFFSCREEN_DEPLOYMENT: 'development-poc',
       }),
@@ -396,13 +396,13 @@ test('API-52 a response ended or abandoned amid another request keeps its own ID
 });
 
 test('API-51 only the exact request span is admitted', () => {
-  const GOOD = {
+  const good = {
     'http.request.method': 'GET',
     'http.route': '/api/me',
     'http.response.status_code': 200,
     'offscreen.http.outcome': 'completed',
   };
-  const admitted = (change = () => {}, options = {}) => {
+  const admitted = (change = () => { void 0; }, options = {}) => {
     const {
       scope = 'offscreen.http',
       name = 'GET /api/me',
@@ -412,7 +412,7 @@ test('API-51 only the exact request span is admitted', () => {
     } = options;
     const span = trace
       .getTracer(scope)
-      .startSpan(name, { kind, links, attributes: GOOD }, parent);
+      .startSpan(name, { kind, links, attributes: good }, parent);
     change(span);
     span.end();
     return isRequestSpan(ended.at(-1));

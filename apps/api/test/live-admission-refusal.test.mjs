@@ -24,7 +24,7 @@ test('API-41 live admission composer refusals map to forbidden, not outcome_unkn
 
 test('API-41 live generated begin HTTP maps live_opening_policy_required to 403', async () => {
   const database = {
-    close: async () => {},
+    close: async () => { void 0; },
     db: { execute: async () => ({ rows: [{}] }) },
   };
   const auth = createAuth(database.db, {
@@ -39,13 +39,13 @@ test('API-41 live generated begin HTTP maps live_opening_policy_required to 403'
       keys: { current: { kid: 'k', key: Buffer.alloc(32) }, previous: [] },
       quoteTtlSeconds: 600,
       release: { listTemplates: () => [], listExperiences: () => [] },
-      subscriber: { subscribe: async () => async () => {} },
+      subscriber: { subscribe: async () => async () => { void 0; } },
       writer: { policy: {} },
       execution: {
         taskQueue: 'q',
         client: {
           withDeadline: (_d, run) => run(),
-          workflow: { start: async () => {} },
+          workflow: { start: async () => { void 0; } },
         },
       },
       operations: {

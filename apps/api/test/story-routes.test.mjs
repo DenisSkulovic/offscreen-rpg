@@ -17,7 +17,7 @@ const USER = { id: 'user-1', name: 'Ada', email: 'ada@example.com' };
 async function withStory(story, run, { logger } = {}) {
   // `startAdmitted` reads the pending attempt row before it asks Temporal.
   const database = {
-    close: async () => {},
+    close: async () => { void 0; },
     db: { execute: async () => ({ rows: [{}] }) },
   };
   const auth = createAuth(database.db, {
@@ -33,7 +33,7 @@ async function withStory(story, run, { logger } = {}) {
       keys: { current: { kid: 'k', key: Buffer.alloc(32) }, previous: [] },
       quoteTtlSeconds: 600,
       release: { listTemplates: () => [], listExperiences: () => [] },
-      subscriber: { subscribe: async () => async () => {} },
+      subscriber: { subscribe: async () => async () => { void 0; } },
       ...story,
     },
   });

@@ -94,7 +94,7 @@ test('live story settings fail on the unreachable Temporal, not on funding confi
 test('API-62 an unreachable Redis writes a fixed warning and nothing from the error', async (t) => {
   // Only Temporal is replaced; the Redis connections are real and find nothing listening.
   t.mock.method(Connection, 'connect', async () => ({
-    close: async () => {},
+    close: async () => { void 0; },
     plugins: [],
     workflowService: {},
   }));
@@ -137,7 +137,7 @@ test('API-62 an unreachable Redis writes a fixed warning and nothing from the er
 
 test('API-69 the story runtime starts every execution through the trace interceptor', async (t) => {
   t.mock.method(Connection, 'connect', async () => ({
-    close: async () => {},
+    close: async () => { void 0; },
     plugins: [],
     workflowService: {},
   }));

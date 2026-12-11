@@ -19,8 +19,10 @@ import { performance } from 'node:perf_hooks';
 import { randomUUID } from 'node:crypto';
 import { clearTimeout, setTimeout } from 'node:timers';
 
-import { assertPlatformTarget } from '../common/commands.mjs';
-import { runPlatformCommand } from '../common/commands.mjs';
+import {
+  assertPlatformTarget,
+  runPlatformCommand,
+} from '../common/commands.mjs';
 import { readPlatformProfile } from '../common/profile.mjs';
 
 /** @typedef {'release'} RedisProfileId */

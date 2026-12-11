@@ -18,7 +18,7 @@ const ORIGIN = 'http://localhost:3000';
 
 /** One probe route that throws whatever the case provides, through the real global filter. */
 async function withThrowing(run, { logger } = {}) {
-  const database = { close: async () => {}, db: {} };
+  const database = { close: async () => { void 0; }, db: {} };
   const auth = createAuth(database.db, {
     origin: ORIGIN,
     secret: 'problem-details-only-placeholder-secret',
@@ -276,13 +276,13 @@ test('API-6 API-7 story configuration parses, bounds the quote lifetime and repo
     () => readStoryConfig({ ...STORY_ENV, STORY_QUOTE_TTL: '601' }),
     /STORY_QUOTE_TTL/,
   );
-  for (const STORY_QUOTE_KEYS of [
+  for (const storyQuoteKeys of [
     undefined,
     '{"secret-canary',
     JSON.stringify({ current: { kid: 'k1', key: 'secret-canary' } }),
   ]) {
     assert.throws(
-      () => readStoryConfig({ ...STORY_ENV, STORY_QUOTE_KEYS }),
+      () => readStoryConfig({ ...STORY_ENV, STORY_QUOTE_KEYS: storyQuoteKeys }),
       (error) =>
         error.message.includes('STORY_QUOTE_KEYS') &&
         !error.message.includes('secret-canary'),

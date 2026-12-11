@@ -990,39 +990,12 @@
       "count": 1
     }
   },
-  "packages/web/story-workbench/src/components/document-panel.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 5
-    }
-  },
   "packages/web/story-workbench/src/components/inspection-session.tsx": {
     "complexity": {
       "count": 1
     },
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "packages/web/story-workbench/src/components/preview-pane.tsx": {
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "packages/web/story-workbench/src/components/usage-view.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 5
     }
   },
   "packages/web/story-workbench/src/components/workbench-layout.tsx": {

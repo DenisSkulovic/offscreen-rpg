@@ -14,9 +14,9 @@ Columns: `workspace`, `file`, `line`, `column`, `rule`, `group`, `severity`, `me
 
 ## Already clear
 
-`packages/web/admin`, `packages/web/document-viewer`, `packages/web/http`, `packages/web/library`, `packages/foundation/object-storage`. Their lint exits 0. They have no rows.
+`packages/web/admin`, `packages/web/document-viewer`, `packages/web/http`, `packages/web/library`, `packages/foundation/object-storage`, `packages/web/story-workbench`, `tools/verification`. Their lint exits 0. They have no rows.
 
-## Lint | 3,963 rows | evidence/lint.tsv
+## Lint | 3,947 rows | evidence/lint.tsv
 
 Re-recorded 2026-12-11 after the naming and program-entry rules. The first snapshot had 5,616 rows. Copied keys, unused `_` bindings, class and story names, program shebangs and `process.exit`, and everything under `work/archive/` are no longer rows. What remains is a real miss against the current rules. Ten of the rows are warnings; `--max-warnings 0` still fails the script.
 
@@ -62,8 +62,8 @@ Re-recorded 2026-12-11 after the naming and program-entry rules. The first snaps
 | packages/foundation/text-versioning | open | careful | 18 | 1 | 17 |
 | packages/domain/content-packages | open | careful | 14 | 0 | 14 |
 | apps/worker | open | cheap | 12 | 8 | 4 |
-| packages/web/story-workbench | open | cheap | 12 | 12 | 0 |
-| tools/verification | open | cheap | 5 | 4 | 1 |
+| packages/web/story-workbench | clear | cheap | 0 | 0 | 0 |
+| tools/verification | clear | cheap | 0 | 0 | 0 |
 
 `root` is everything outside `apps/`, `packages/` and `tools/`. 132 of its 145 rows are under `infra/`.
 

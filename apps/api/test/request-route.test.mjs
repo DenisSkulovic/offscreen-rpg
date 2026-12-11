@@ -1,7 +1,6 @@
 // Which route a request is reported under, over the built application with every optional
 // module registered, the local-only inspection routes included. Requests are anonymous unless a test signs in: a guard's refusal still
 // comes after the route matched, so no operation or database is needed.
-/* global fetch, AbortController, setTimeout */
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { test } from 'node:test';
@@ -65,8 +64,8 @@ PUT /api/stories/:storyId/retries/:operationId
   .split('\n');
 
 class CollectingReader extends MetricReader {
-  async onForceFlush() {}
-  async onShutdown() {}
+  async onForceFlush() { void 0; }
+  async onShutdown() { void 0; }
 }
 
 /**
@@ -83,9 +82,9 @@ async function observed(run, { signedIn = false, devOperations } = {}) {
     { write: (line) => lines.push(JSON.parse(line)) },
   );
   const database = {
-    close: async () => {},
+    close: async () => { void 0; },
     db: {},
-    checkConnection: async () => {},
+    checkConnection: async () => { void 0; },
   };
   const auth = createAuth(database.db, {
     origin: ORIGIN,
@@ -99,14 +98,14 @@ async function observed(run, { signedIn = false, devOperations } = {}) {
   }
   const app = await createApp(database, auth, ORIGIN, {
     logger,
-    admin: { operations: {}, close: async () => {} },
+    admin: { operations: {}, close: async () => { void 0; } },
     storyArchive: {},
     localInspection: createLocalInspection(devOperations),
     story: {
       keys: { current: { kid: 'k', key: Buffer.alloc(32) }, previous: [] },
       quoteTtlSeconds: 600,
       release: { listTemplates: () => [], listExperiences: () => [] },
-      subscriber: { subscribe: async () => async () => {} },
+      subscriber: { subscribe: async () => async () => { void 0; } },
       inspection: readInspectionConfig({
         OFFSCREEN_DEPLOYMENT: 'development-poc',
       }),
@@ -234,7 +233,7 @@ for (const [name, status, openDevStream] of [
     undefined,
     (opened) => () => {
       opened();
-      return new Promise(() => {});
+      return new Promise(() => { void 0; });
     },
   ],
   [

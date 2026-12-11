@@ -1,8 +1,10 @@
 // Read-only local resource inventory. Never creates workloads or installs metrics agents.
-import { runPlatformCommand } from '../platform/common/commands.mjs';
 import { readFileSync } from 'node:fs';
 import { cpus, totalmem, freemem } from 'node:os';
-import { assertPlatformTarget } from '../platform/common/commands.mjs';
+import {
+  assertPlatformTarget,
+  runPlatformCommand,
+} from '../platform/common/commands.mjs';
 import { readKindProfile } from '../clusters/kind/manager/config.mjs';
 import { fileURLToPath } from 'node:url';
 
