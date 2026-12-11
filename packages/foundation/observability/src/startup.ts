@@ -125,7 +125,7 @@ function spanExport(url: string, options: TelemetryOptions): SpanProcessor {
     onEnd(span) {
       let admitted: boolean;
       try {
-        admitted = admitSpan ? admitSpan(span) === true : true;
+        admitted = admitSpan ? admitSpan(span) : true;
       } catch {
         // Unreadable spans are not exported.
         admitted = false;

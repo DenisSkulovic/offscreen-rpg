@@ -10,7 +10,7 @@ vi.mock('../src/auth-client', () => ({
 
 describe('SignInButton', () => {
   it('AW-1 AW-2 starts provider sign-in once while it is pending', async () => {
-    social.mockReturnValue(new Promise(() => {}));
+    social.mockReturnValue(new Promise(() => { void 0; }));
     const user = userEvent.setup();
     render(<SignInButton />);
     const button = screen.getByRole('button', {
@@ -32,7 +32,7 @@ describe('SignInButton', () => {
     // Raw, so that percent-encoded input reaches the component as a browser would deliver it.
     window.history.replaceState(null, '', `/sign-in?returnTo=${returnTo}`);
     social.mockReset();
-    social.mockReturnValue(new Promise(() => {}));
+    social.mockReturnValue(new Promise(() => { void 0; }));
     render(<SignInButton />);
     await userEvent.setup().click(screen.getByRole('button'));
     window.history.replaceState(null, '', '/sign-in');
@@ -89,7 +89,7 @@ describe('SignInButton', () => {
   it('AW-4 a failed provider sign-in keeps the return destination', async () => {
     window.history.replaceState(null, '', `/sign-in?returnTo=/stories/${id}`);
     social.mockReset();
-    social.mockReturnValue(new Promise(() => {}));
+    social.mockReturnValue(new Promise(() => { void 0; }));
     render(<SignInButton />);
     await userEvent.setup().click(screen.getByRole('button'));
     window.history.replaceState(null, '', '/sign-in');
@@ -114,7 +114,7 @@ describe('SignInButton', () => {
   });
 
   it('AW-2 announces pending and calls once for click and keyboard', async () => {
-    let settle: (value: unknown) => void = () => {};
+    let settle: (value: unknown) => void = () => { void 0; };
     social.mockReset();
     social.mockReturnValue(new Promise((resolve) => (settle = resolve)));
     const user = userEvent.setup();
@@ -129,7 +129,10 @@ describe('SignInButton', () => {
     await user.click(button);
     await user.keyboard('{Enter}');
     expect(social).toHaveBeenCalledTimes(1);
-    await act(async () => settle({ data: {}, error: null }));
+    await act(async () => {
+      await Promise.resolve();
+      settle({ data: {}, error: null });
+    });
     expect(button).toBeDisabled();
   });
 
@@ -137,7 +140,7 @@ describe('SignInButton', () => {
     social.mockReset();
     social.mockResolvedValueOnce({ data: null, error: { message: 'x' } });
     social.mockRejectedValueOnce(new Error('network'));
-    social.mockReturnValueOnce(new Promise(() => {}));
+    social.mockReturnValueOnce(new Promise(() => { void 0; }));
     const user = userEvent.setup();
     render(<SignInButton />);
     const button = screen.getByRole('button');
@@ -158,7 +161,7 @@ describe('SignInButton', () => {
   });
 
   it('AW-14 restores focus after failure only when the action still owned it', async () => {
-    let settle: (value: unknown) => void = () => {};
+    let settle: (value: unknown) => void = () => { void 0; };
     social.mockReset();
     social.mockReturnValue(new Promise((resolve) => (settle = resolve)));
     const user = userEvent.setup();
@@ -171,7 +174,10 @@ describe('SignInButton', () => {
     const button = screen.getByRole('button');
     button.focus();
     await user.keyboard('{Enter}');
-    await act(async () => settle({ data: null, error: { message: 'x' } }));
+    await act(async () => {
+      await Promise.resolve();
+      settle({ data: null, error: { message: 'x' } });
+    });
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(button).toHaveFocus();
 
@@ -180,7 +186,10 @@ describe('SignInButton', () => {
     await user.keyboard('{Enter}');
     const other = screen.getByLabelText('other');
     other.focus();
-    await act(async () => settle({ data: null, error: { message: 'x' } }));
+    await act(async () => {
+      await Promise.resolve();
+      settle({ data: null, error: { message: 'x' } });
+    });
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(other).toHaveFocus();
   });

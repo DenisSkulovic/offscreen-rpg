@@ -19,8 +19,10 @@ const NOTICE = 'Your session needs refreshing. Reload to continue securely.';
 
 const ownerChanged = { status: 409, code: 'web_owner_changed' };
 
-let client: QueryClient;
+let client!: QueryClient;
 function Probe() {
+  // Test helper: capture the scope's QueryClient synchronously on first render.
+  // eslint-disable-next-line react-hooks/immutability, react-hooks/globals -- intentional test capture
   client = useQueryClient();
   return null;
 }
@@ -41,7 +43,7 @@ function Query({ id, run }: { id: string; run: () => Promise<string> }) {
 
 function Mutation({ run }: { run: () => Promise<string> }) {
   const mutation = useMutation({ mutationFn: run });
-  return <button onClick={() => mutation.mutate()}>Send</button>;
+  return <button onClick={() => { mutation.mutate(); }}>Send</button>;
 }
 
 describe('OwnerScope', () => {
@@ -83,7 +85,7 @@ describe('OwnerScope', () => {
         </>,
       ),
     );
-    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    await waitFor(() => { expect(reload).toHaveBeenCalledTimes(1); });
     expect(effect).not.toHaveBeenCalled();
     expect(screen.queryByText('private of a')).not.toBeInTheDocument();
     expect(first.getQueryData(['private'])).toBeUndefined();
@@ -129,12 +131,12 @@ describe('OwnerScope', () => {
     const after = vi.fn();
     function Chain() {
       const mutation = useMutation({
-        mutationFn: async (_: void, { meta }) => {
+        mutationFn: async (_input: unknown, { meta }) => {
           await new Promise<void>((resolve) => (finish = resolve));
           after((meta?.scope as AbortSignal).aborted);
         },
       });
-      return <button onClick={() => mutation.mutate()}>Chain</button>;
+      return <button onClick={() => { mutation.mutate(); }}>Chain</button>;
     }
     render(
       scope(
@@ -148,7 +150,10 @@ describe('OwnerScope', () => {
     // The query refuses on mount; click before it settles.
     screen.getByRole('button', { name: 'Chain' }).click();
     await screen.findByRole('alert');
-    await act(async () => finish());
+    await act(async () => {
+      await Promise.resolve();
+      finish();
+    });
     expect(after).toHaveBeenCalledWith(true);
   });
 
@@ -175,7 +180,10 @@ describe('OwnerScope', () => {
     await userEvent.setup().click(screen.getByRole('button'));
     await screen.findByRole('alert');
     expect(reads[0]?.signal.aborted).toBe(true);
-    await act(async () => reads[0]?.settle('late'));
+    await act(async () => {
+      await Promise.resolve();
+      reads[0]?.settle('late');
+    });
     expect(client.getQueryData(['slow'])).toBeUndefined();
   });
 
@@ -219,7 +227,7 @@ describe('OwnerScope', () => {
   });
 
   it('AW-26 a scope ending during a command says its outcome is unknown', async () => {
-    let finish: (value: string) => void = () => {};
+    let finish: (value: string) => void = () => { void 0; };
     const run = vi.fn(
       () => new Promise<string>((resolve) => (finish = resolve)),
     );

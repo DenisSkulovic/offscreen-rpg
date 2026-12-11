@@ -36,7 +36,7 @@ describe('SignOutButton', () => {
   });
 
   it('AW-6 AW-8 navigates once and only after a deferred sign-out resolves', async () => {
-    let settle: (value: unknown) => void = () => {};
+    let settle: (value: unknown) => void = () => { void 0; };
     signOut.mockReset();
     signOut.mockReturnValue(new Promise((resolve) => (settle = resolve)));
     const assign = vi.fn();
@@ -52,7 +52,10 @@ describe('SignOutButton', () => {
     await user.keyboard('{Enter}');
     expect(signOut).toHaveBeenCalledTimes(1);
     expect(assign).not.toHaveBeenCalled();
-    await act(async () => settle({ data: { success: true }, error: null }));
+    await act(async () => {
+      await Promise.resolve();
+      settle({ data: { success: true }, error: null });
+    });
     expect(assign).toHaveBeenCalledTimes(1);
     expect(assign).toHaveBeenCalledWith('/sign-in');
     vi.unstubAllGlobals();
@@ -84,7 +87,7 @@ describe('SignOutButton', () => {
   });
 
   it('AW-14 restores focus after failure only when the action still owned it', async () => {
-    let settle: (value: unknown) => void = () => {};
+    let settle: (value: unknown) => void = () => { void 0; };
     signOut.mockReset();
     signOut.mockReturnValue(new Promise((resolve) => (settle = resolve)));
     const user = userEvent.setup();
@@ -97,7 +100,10 @@ describe('SignOutButton', () => {
     const button = screen.getByRole('button');
     button.focus();
     await user.keyboard('{Enter}');
-    await act(async () => settle({ data: null, error: { message: 'x' } }));
+    await act(async () => {
+      await Promise.resolve();
+      settle({ data: null, error: { message: 'x' } });
+    });
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(button).toHaveFocus();
 
@@ -106,7 +112,10 @@ describe('SignOutButton', () => {
     await user.keyboard('{Enter}');
     const other = screen.getByLabelText('other');
     other.focus();
-    await act(async () => settle({ data: null, error: { message: 'x' } }));
+    await act(async () => {
+      await Promise.resolve();
+      settle({ data: null, error: { message: 'x' } });
+    });
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(other).toHaveFocus();
   });
