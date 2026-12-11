@@ -29,7 +29,8 @@ A participant who comes back days later must find their story exactly as they le
 **Environment operations.**
 
 - Routine operations on an environment (ensure, start, stop, upgrade, rollout) never delete retained data. Teardown, reset and destructive rollback are separate operations that need explicit authority.
-- An infrastructure change whose outcome is uncertain keeps the state it reached. It is not retried, rolled back or cleaned up automatically.
+- An infrastructure change whose outcome is uncertain keeps the state it reached and is inspected before the next apply ([infrastructure lifecycle](observability-and-operability.md#infrastructure-lifecycle)). It is not rolled back or cleaned up automatically.
+- The release environment's authoritative store is backed up continuously to storage outside its own volumes, and restoring it into a new cluster is a documented, demonstrated procedure ([PostgreSQL platform](../../infra/kubernetes/platform/postgres/REQUIREMENTS.md)).
 
 ## Invariants
 
@@ -47,4 +48,4 @@ A participant who comes back days later must find their story exactly as they le
 - Recovering from an unknown outcome by repeating the action.
 - Deciding who bears an uncertain expense while it is unresolved: [financial integrity](financial-integrity.md#invariants).
 
-> **Needs clarification:** backup and restore of the authoritative store, with recovery-point and recovery-time objectives, for the release environment. No requirement exists for them yet; the owner decides whether and when they are required.
+> **Needs clarification:** the recovery-point and recovery-time objectives of the release environment's authoritative store, and the backup retention. The owner decides them before production exposure.

@@ -1,39 +1,8 @@
 # RabbitMQ platform
 
-Optional single-instance broker on `offscreen-release`, installed only when explicitly selected. Its requirements are [below](#requirements), and operation is in [operating](#operating).
+Requirements: the target set is the [RabbitMQ platform](../../kubernetes/platform/rabbitmq/REQUIREMENTS.md); conformance replaces this source.
 
-## Requirements
-
-### Purpose
-
-An optional single-instance message broker on Kubernetes, part of the infrastructure toolkit, installed only when explicitly selected. No application consumes it today.
-
-### Required behavior
-
-- **Explicit lifecycle.** Plan and status are read-only and never provision. Ensure runs only with the operator's explicit opt-in, repeats its census under the context lock and follows the [infrastructure lifecycle](../../../docs/system/observability-and-operability.md#infrastructure-lifecycle) rule.
-- **Fresh or observe, otherwise refuse.** A fresh install happens only when every relevant identity, including its dependencies, the broker, legacy broker identities and their volume claims, is confirmed absent. A complete existing installation is observed without any write. A partial, foreign or legacy-occupied state refuses, even when it is owned.
-- **Confirmed absence.** Absence of a dependent resource kind is concluded only from consistent confirmed discovery; any inconsistency, permission error, timeout or malformed answer is unknown and refuses.
-- **Typed outcome.** Ensure reports a single bounded result naming its phase, state, reason and mutation: `none` before any create was dispatched, `confirmed` when every create was acknowledged, `possible` after any ambiguous dispatch or timeout, or when the worker's outcome is missing or malformed after launch. A missing outcome is never read as a safe refusal. A legacy refusal is never counted as successful provisioning or readiness.
-- **Named readiness predicate.** Readiness checks a named set of properties: the pinned image, one replica, an internal-only service with the expected ports and a ready endpoint, bound storage of the expected class and size, and the broker's credential and service references. It is not full specification equality or drift detection.
-- **Exact bindings.** The broker's service, endpoint and credential references must match its own Service, its current ready Pod and its own Secret exactly. A missing namespace or guessed credential key refuses.
-
-### Invariants
-
-- No output mode carries credential values.
-- The broker is reachable only inside the cluster over plaintext. It is not a security boundary between mutually untrusted tenants.
-- Only the operator and verification use the administrative credential; no application receives it.
-- Shared dependencies that already exist in the cluster are never adopted or upgraded.
-
-### Bounds
-
-- **Limit:** ensure, including its lock wait, finishes within one overall deadline and starts no new command after it. The value is policy in [`install.mjs`](install.mjs).
-
-### Not required
-
-- An application consumer, migration or adoption of existing brokers, repair, high availability, TLS, backup and restore, hosted deployment, capacity or availability promises, or full drift attestation.
-- Protection against cluster actors that do not cooperate with the lock.
-
-RabbitMQ is kept in the infrastructure toolkit for a later consumer; no application uses it today.
+Optional single-instance broker on `offscreen-release`, installed only when explicitly selected. Operation is in [operating](#operating).
 
 ## Layout
 

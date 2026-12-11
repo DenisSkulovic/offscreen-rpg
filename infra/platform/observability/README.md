@@ -1,6 +1,6 @@
 # Observability platform
 
-Requirements: release stack [REQUIREMENTS.md](REQUIREMENTS.md); development group [dev/REQUIREMENTS.md](dev/REQUIREMENTS.md).
+Requirements: development group [dev/REQUIREMENTS.md](dev/REQUIREMENTS.md); the release stack's target set is [release observability](../../kubernetes/platform/observability/REQUIREMENTS.md), and conformance replaces its source here.
 
 The telemetry backends: the optional checkout-local development group (Collector, Prometheus, Loki, Tempo, Grafana) and the cluster observability stack of the `release` profile (the release stack). Development operation: [development observability guide](../../../docs/guides/development-observability.md); release operation is [below](#operating). The application SDK is [`@offscreen/observability`](../../../packages/foundation/observability/README.md).
 

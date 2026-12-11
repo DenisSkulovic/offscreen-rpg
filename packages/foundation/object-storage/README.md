@@ -13,7 +13,7 @@ Foundation workspace for **physical byte transport** only: opaque relative objec
 
 Hard ceiling: **32 MiB** per put and per maximum `get` budget. Callers choose a smaller read ceiling on each `get`.
 
-Infrastructure binding, native qualification, and deployment are owned separately: [Object storage platform](../../../infra/platform/object-storage/README.md#requirements).
+Infrastructure binding, native qualification, and deployment are owned separately: [Object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md).
 
 ## Public surface
 
@@ -92,4 +92,4 @@ The configured `root` directory is trusted: operators must not point production 
 ## Known gaps
 
 - Tests are provider-free. Behavior against a real S3-compatible service is not established: conditional races and the acknowledged winner, missing versus denied versus unavailable, unknown-write reconciliation, abort and settlement, checksum interoperability, IAM and credential boundaries, and retry and backoff settlement.
-- Infrastructure binding (explicit bucket bootstrap with auto-create disabled, internal endpoint isolation) is owned by the [object storage platform](../../../infra/platform/object-storage/README.md#requirements).
+- Infrastructure binding (explicit bucket bootstrap with auto-create disabled, internal endpoint isolation) is owned by the [object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md).

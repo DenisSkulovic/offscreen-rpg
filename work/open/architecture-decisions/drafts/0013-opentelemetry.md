@@ -21,7 +21,7 @@ For agent trajectories, the [agent observability design](https://github.com/Deni
 - **No protected content in ordinary telemetry.** No story text, prompts, model output, credentials or user identifiers, with bounded vocabularies ([privacy invariants](../system/privacy-and-data-lifecycle.md#invariants)).
 - **Optional activation and useful coverage.** Logs, runtime metrics, HTTP and database diagnostics, and a navigable operator view, all switched off unless configured ([telemetry](../system/observability-and-operability.md#telemetry)).
 - **Agent observability.** A developer can inspect a selected Storyteller attempt, failed and held attempts included ([telemetry](../system/observability-and-operability.md#telemetry)).
-- **Bounded workstation resources.** Every queue and service has a ceiling ([observability bounds](../../infra/platform/observability/REQUIREMENTS.md#bounds)).
+- **Bounded workstation resources.** Every queue and service has a ceiling ([observability bounds](../../infra/kubernetes/platform/observability/REQUIREMENTS.md)).
 - **Replaceable backends.** Applications know only a standard endpoint, not a vendor. Portability.
 - **Maintainability.** Native SDKs instead of application-owned telemetry machinery.
 

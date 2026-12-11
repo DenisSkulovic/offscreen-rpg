@@ -1,6 +1,6 @@
 # Clusters
 
-Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+Requirements: the target set is the [Kind cluster](../kind/REQUIREMENTS.md); conformance replaces these definitions with one.
 
 Kind cluster definitions. [`kind.yaml`](kind.yaml) defines the one-node release cluster `offscreen-test` ([deployment view](../../docs/architecture/deployment.md#release)). [`kind/`](kind/) holds the two-node cluster `offscreen-release`, which the installers under [`infra/platform/`](../platform/) target today, and its lifecycle scripts.
 

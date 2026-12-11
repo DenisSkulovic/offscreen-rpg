@@ -56,6 +56,6 @@ Every boundary where data, code or authority crosses from a less trusted side to
 
 ## Not required
 
-- Production hosting safeguards (TLS termination, DNS, network policy, managed secret storage): the release environment is not yet designed.
+- Managed secret storage (a cloud secret store or External Secrets) and DNS: the release definition consumes Kubernetes Secrets created per environment ([release definition](../../infra/kubernetes/REQUIREMENTS.md)). TLS termination and network policy are release requirements there.
 
 > **Needs clarification:** standing release gates before production exposure are an open question in [compatibility and delivery](compatibility-and-delivery.md#not-required).

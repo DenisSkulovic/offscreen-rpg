@@ -1,0 +1,48 @@
+# PostgreSQL platform requirements
+
+Component requirements of `infra/kubernetes/platform/postgres/`, ID prefix `PG`. **Owns:** the in-cluster PostgreSQL service of the release definition: its operator, database cluster, roles, connection Secrets and backups. **Does not own:** what every release meets ([release definition](../../REQUIREMENTS.md)); separate migration and runtime identities and their privileges ([secrets and credentials](../../../../docs/system/security-boundaries.md#secrets-and-credentials)); schema changes ([compatibility and delivery](../../../../docs/system/compatibility-and-delivery.md#schema-changes)); the schema itself ([`@offscreen/db`](../../../../packages/foundation/db/REQUIREMENTS.md)). The source map is in the [README](README.md).
+
+## Purpose
+
+Provide PostgreSQL to the API, the Worker, the migration Job and Temporal through the CloudNativePG operator, on any cluster. An environment that uses a managed PostgreSQL instead attaches it as an external service (KUB-4) and does not enable this unit.
+
+## Required behavior
+
+**The cluster.**
+
+- **PG-1** The CloudNativePG operator, at a pinned version, and one PostgreSQL cluster whose instance count is a value; with more than one instance, the operator keeps a synchronous-capable standby and fails over to it.
+- **PG-2** The PostgreSQL major version is pinned and equals the major version of the development database ([environment parity](../../../../docs/system/compatibility-and-delivery.md#environment-parity)).
+- **PG-3** Changing the instance count, the PostgreSQL minor version or the operator version is a values change that apply converges, and the operator performs it as a rolling change. (demonstration)
+
+**Roles and connections.**
+
+- **PG-4** The cluster declares one login role per consumer identity (application migration, application runtime, Temporal); none is a superuser or may create roles or databases. Each role's password comes from a Secret named in values.
+- **PG-5** The application database is owned by the migration role. Temporal's history and visibility databases are each owned by the Temporal role and are not reachable by the application roles.
+- **PG-6** Each consumer receives its connection through a Secret with the keys `host`, `port`, `dbname`, `user`, `password` and `uri`; an external PostgreSQL is attached with a Secret of the same keys (KUB-4).
+- **PG-7** The database accepts connections only from inside the cluster, and only from the API, the Worker, the migration Job, Temporal and the operator.
+
+**Backup and restore.** Constrained by [durability and recovery](../../../../docs/system/durability-and-recovery.md#required-behavior).
+
+- **PG-8** The cluster archives its write-ahead log continuously and takes base backups on a schedule set in values, to the object storage named in values, outside the database's own volumes.
+- **PG-9** Backups older than the retention set in values are removed by the operator; no other process deletes them.
+- **PG-10** A new cluster can be created from the backups to a chosen point in time by a documented procedure, and the procedure is rehearsed on the Kind environment. (demonstration)
+
+**Check.**
+
+- **PG-11** The release's `helm test` connects as the runtime role and runs a query.
+
+## Owned data
+
+- **PG-12** The database cluster's volumes and backups are kept when the release is removed (KUB-20); only the release definition's teardown deletes the cluster, and only the retention policy deletes backups.
+
+## Bounds
+
+- **Policy:** the connection limit, memory and storage size are values per environment.
+
+> **Needs clarification:** the recovery-point and recovery-time objectives and the backup retention, which the owner sets before production exposure ([durability and recovery](../../../../docs/system/durability-and-recovery.md#not-required)).
+
+## Not required
+
+- A connection pooler: none until a measured connection load needs one.
+- Logical replication, sharding or more than one database cluster.
+- Backups that survive deleting the Kind cluster when the object store is inside it (KND).
