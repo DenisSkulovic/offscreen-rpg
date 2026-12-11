@@ -94,10 +94,11 @@ async function points(name) {
   return found?.dataPoints ?? [];
 }
 
+/** [outcome, count] pairs, sorted by outcome. */
 const countBy = (dataPoints, key) =>
-  Object.fromEntries(
-    dataPoints.map((point) => [point.attributes[key], point.value.count]),
-  );
+  dataPoints
+    .map((point) => [point.attributes[key], point.value.count])
+    .sort(([a], [b]) => a.localeCompare(b));
 
 test('WRK-38: unit start and end records carry role, source, unit kind, unit identity and attempt', async () => {
   const records = [];
@@ -105,7 +106,7 @@ test('WRK-38: unit start and end records carry role, source, unit kind, unit ide
     { serviceName: 'game-worker' },
     { write: (line) => records.push(JSON.parse(line)) },
   );
-  await hostWorker(logger, async (_log, report) => {
+  await hostWorker(logger, async (log, report) => {
     await activity({ attempt: 2 })(async () => {
       report({ activity: 'publish', event: 'started' });
       report({ activity: 'publish', event: 'completed', durationMs: 3 });
@@ -179,11 +180,11 @@ test('WRK-39 WRK-13: units are counted by outcome, a failure ending its retries 
   const ended = (await points('messaging.process.duration')).filter(
     (point) => point.attributes['offscreen.worker.unit.kind'] === 'outcomes',
   );
-  assert.deepEqual(countBy(ended, 'offscreen.worker.outcome'), {
-    completed: 1,
-    retried: 3,
-    dead_lettered: 3,
-  });
+  assert.deepEqual(countBy(ended, 'offscreen.worker.outcome'), [
+    ['completed', 1],
+    ['dead_lettered', 3],
+    ['retried', 3],
+  ]);
   for (const point of ended) {
     assert.equal(
       point.attributes['messaging.system'],
@@ -266,11 +267,11 @@ test('WRK-13 WRK-40: a drain stops a unit as a retryable failure; only a request
   const ended = (await points('messaging.process.duration')).filter(
     (point) => point.attributes['offscreen.worker.unit.kind'] === 'stops',
   );
-  assert.deepEqual(countBy(ended, 'offscreen.worker.outcome'), {
-    retried: 3,
-    dead_lettered: 1,
-    cancelled: 1,
-  });
+  assert.deepEqual(countBy(ended, 'offscreen.worker.outcome'), [
+    ['cancelled', 1],
+    ['dead_lettered', 1],
+    ['retried', 3],
+  ]);
 });
 
 test('WRK-39: durations are bucketed finely enough to read units under five seconds', async () => {

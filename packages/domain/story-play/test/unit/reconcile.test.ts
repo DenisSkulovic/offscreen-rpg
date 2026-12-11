@@ -521,10 +521,15 @@ test('only an ended Run is closed out; a seal is published unless blocked', asyn
   ]);
 });
 
-const described = (every: number, overlap: string, taskQueue = 'queue') =>
+const described = (
+  every: number,
+  overlap: string,
+  taskQueue = 'queue',
+  timeout: { workflowRunTimeout?: number } = { workflowRunTimeout: 600_000 },
+) =>
   ({
     spec: { intervals: [{ every, offset: 0 }], calendars: [] },
-    action: { workflowType: 'reconcileWorkflow', taskQueue },
+    action: { workflowType: 'reconcileWorkflow', taskQueue, ...timeout },
     policies: { overlap },
   }) as unknown as Parameters<typeof isCurrentSchedule>[0];
 
@@ -533,6 +538,29 @@ test('the schedule comparison is exact on spec, action and overlap', () => {
   assert.ok(!isCurrentSchedule(described(30_000, 'SKIP'), 'queue'));
   assert.ok(!isCurrentSchedule(described(60_000, 'ALLOW_ALL'), 'queue'));
   assert.ok(!isCurrentSchedule(described(60_000, 'SKIP', 'old'), 'queue'));
+});
+
+test('a pass that does not finish within its 10-minute run timeout ends, so the next pass can start', async () => {
+  // A schedule from before the run timeout, or with another, is brought up to date.
+  assert.ok(
+    !isCurrentSchedule(described(60_000, 'SKIP', 'queue', {}), 'queue'),
+  );
+  assert.ok(
+    !isCurrentSchedule(
+      described(60_000, 'SKIP', 'queue', { workflowRunTimeout: 3_600_000 }),
+      'queue',
+    ),
+  );
+  let created: { action?: { workflowRunTimeout?: unknown } } | undefined;
+  const client = {
+    schedule: {
+      create: async (options: typeof created) => {
+        created = options;
+      },
+    },
+  } as unknown as Client;
+  assert.equal(await ensureReconcileSchedule(client, 'queue'), 'created');
+  assert.equal(created?.action?.workflowRunTimeout, 600_000);
 });
 
 test('ensureReconcileSchedule creates, keeps or updates', async () => {

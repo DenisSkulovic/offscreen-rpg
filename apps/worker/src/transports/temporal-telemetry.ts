@@ -103,20 +103,28 @@ export function sourceMetrics(
   };
 }
 
-// What the SDK logs when it cannot start an Activity it was given: its input did not decode or
-// its handler is not registered. No interceptor sees such a unit, so this is where it is counted.
-const START_FAILED = 'Error while processing ActivityTask.start';
+// What the SDK logs when it cannot run a unit outside any handler: an Activity whose input did
+// not decode or whose handler is not registered, or a Workflow task whose activation failed, as
+// when its codec cannot decode it. No interceptor sees these, so this is where they are counted.
+const UNRUN = [
+  {
+    message: 'Error while processing ActivityTask.start',
+    kind: 'activityType',
+  },
+  { message: 'Failed to process Workflow Activation', kind: 'workflowType' },
+] as const;
 
 /**
- * The SDK's own logger, unchanged, except that an Activity the SDK could not start is counted by
- * source, role and unit kind (WRK-13). The SDK fails it as retryable, so its retry policy bounds it.
+ * The SDK's own logger, unchanged, except that a unit the SDK could not run is counted by source,
+ * role and unit kind (WRK-13). The SDK fails an Activity as retryable, so its retry policy bounds
+ * it; it retries a Workflow task until the Workflow's run timeout.
  */
 export function sdkLogger(config: WorkerConfig): Logger {
   const unstarted = metrics
     .getMeter(WORKER_SCOPE)
     .createCounter('offscreen.worker.unit.unstarted', {
       unit: '{unit}',
-      description: 'Units the source could not start: undecodable or unknown.',
+      description: 'Units the source could not run outside any handler.',
     });
   const labels = sourceLabels(
     config.WORKER_ROLE,
@@ -125,8 +133,9 @@ export function sdkLogger(config: WorkerConfig): Logger {
   );
   return new (class extends DefaultLogger {
     override log(level: LogLevel, message: string, meta?: LogMetadata) {
-      const kind: unknown = meta?.activityType;
-      if (level === 'ERROR' && message.startsWith(START_FAILED)) {
+      const unrun = UNRUN.find((entry) => message.startsWith(entry.message));
+      if (level === 'ERROR' && unrun !== undefined) {
+        const kind: unknown = meta?.[unrun.kind];
         unstarted.add(1, {
           ...labels,
           'offscreen.worker.unit.kind':

@@ -106,6 +106,7 @@ Apps remain composition roots: they parse configuration, authenticate, map refus
 ### Recovery
 
 - A periodic bounded pass starts pending attempts, admits due automatic openings, resolves holds whose conditions are met, closes or publishes attempts whose execution has ended, and removes operational history for erased content.
+- A pass that does not finish within its run timeout ends, so it never keeps the next pass from starting ([Worker WRK-13](../../../apps/worker/REQUIREMENTS.md)).
 - An execution counts as ended only on the engine's affirmative report or after its run timeout has passed with the engine not knowing it. A failed lookup changes nothing.
 - An attempt whose execution ended while running is classified only as `held` or resolved failure; nothing is sent, regenerated or retried.
 - A `held` attempt becomes a resolved failure only when every physical attempt is settled or released, the operation has no unacknowledged flag, and every tool effect is resolved.
@@ -188,7 +189,7 @@ Values marked **policy** are selected to satisfy a requirement and change only t
 | Spend per phase and per dispatch      | policy (route configuration)          | caps carried by the quote and refused above (`live_cap_exceeded`, `live_dispatch_cap_exceeded`)                                                                               |
 | Quote lifetime                        | policy                                | default and maximum 10 minutes                                                                                                                                                |
 | Execution run                         | policy                                | 24-hour run timeout                                                                                                                                                           |
-| Recovery pass                         | policy                                | every 60 s, at most 50 rows per class, rows older than 30 s                                                                                                                   |
+| Recovery pass                         | policy                                | every 60 s, at most 50 rows per class, rows older than 30 s, 10-minute run timeout                                                                                            |
 | Participant progress stream           | policy                                | 2 per user per story, 20 per process, 64 queued events, 15 s heartbeat                                                                                                        |
 | Developer stream                      | policy                                | 64 queued batches or 256 KiB, preview at most 5 batches/s of 4 KiB each, 15 s heartbeat, re-authorization at least every 15 s                                                 |
 | Writer step (`WRITER_EXECUTION`)      | policy                                | 1 MiB step input, 8 MiB execution-history cutoff, 65,536 output tokens per step, 5-minute step deadline, at most 2 physical tries per step                                    |

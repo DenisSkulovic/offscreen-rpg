@@ -7,6 +7,8 @@ import {
 export const RECONCILE_SCHEDULE_ID = 'story-play-reconcile';
 export const RECONCILE_WORKFLOW_TYPE = 'reconcileWorkflow';
 const EVERY_MS = 60_000;
+// A pass that cannot finish, as when its Workflow task keeps failing, ends so the next can start.
+const RUN_TIMEOUT_MS = 10 * 60_000;
 
 const reconcileSchedule = (taskQueue: string) => ({
   spec: { intervals: [{ every: EVERY_MS }] },
@@ -15,6 +17,7 @@ const reconcileSchedule = (taskQueue: string) => ({
     workflowType: RECONCILE_WORKFLOW_TYPE,
     workflowId: RECONCILE_SCHEDULE_ID,
     taskQueue,
+    workflowRunTimeout: RUN_TIMEOUT_MS,
     args: [] as [],
   },
 });
@@ -24,15 +27,24 @@ export function isCurrentSchedule(
   found: Pick<ScheduleDescription, 'spec' | 'action' | 'policies'>,
   taskQueue: string,
 ): boolean {
-  const intervals = found.spec.intervals ?? [];
+  return (
+    isEveryMinute(found.spec) &&
+    found.action.workflowType === RECONCILE_WORKFLOW_TYPE &&
+    found.action.taskQueue === taskQueue &&
+    found.action.workflowRunTimeout === RUN_TIMEOUT_MS &&
+    found.policies.overlap === 'SKIP'
+  );
+}
+
+/** One 60 s interval with no offset, and no calendar. */
+function isEveryMinute(spec: ScheduleDescription['spec']): boolean {
+  const intervals = spec.intervals ?? [];
   return (
     intervals.length === 1 &&
     intervals[0]!.every === EVERY_MS &&
+    // The server may leave a zero phase unset.
     (intervals[0]!.offset ?? 0) === 0 &&
-    (found.spec.calendars ?? []).length === 0 &&
-    found.action.workflowType === RECONCILE_WORKFLOW_TYPE &&
-    found.action.taskQueue === taskQueue &&
-    found.policies.overlap === 'SKIP'
+    (spec.calendars ?? []).length === 0
   );
 }
 

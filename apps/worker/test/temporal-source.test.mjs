@@ -81,12 +81,12 @@ async function host({
     finish.resolve();
   };
   const sdk = {
-    Runtime: {
+    runtime: {
       install: (options) => {
         installed = options;
       },
     },
-    NativeConnection: {
+    nativeConnection: {
       connect: async () => ({
         // As the SDK's: a Worker that never ran keeps its hold on the connection.
         close: async () => {
@@ -104,7 +104,7 @@ async function host({
         healthService: { check: async () => ({ status: serving }) },
       }),
     },
-    Worker: {
+    worker: {
       create: async (options) => {
         created = options;
         return {
@@ -397,13 +397,14 @@ test('WRK-40: the source reports whether the Temporal frontend serves it, asked 
   await running;
 });
 
-test('WRK-13: an Activity the SDK could not start is counted by source, role and unit kind', async (t) => {
+test('WRK-13: a unit the SDK could not run is counted by source, role and unit kind', async (t) => {
   // The SDK reports such an Activity only through its logger, with this message.
   const sdkSource = readFileSync(
     createRequire(import.meta.url).resolve('@temporalio/worker/lib/worker.js'),
     'utf8',
   );
   assert.ok(sdkSource.includes('Error while processing ActivityTask.start'));
+  assert.ok(sdkSource.includes('Failed to process Workflow Activation'));
   const unstarted = async () =>
     (await points('offscreen.worker.unit.unstarted'))
       .filter(
@@ -430,6 +431,9 @@ test('WRK-13: an Activity the SDK could not start is counted by source, role and
     { activityType: 'publish', attempt: 1 },
   );
   logger.error('Error while processing ActivityTask.start: unknown', {});
+  logger.error('Failed to process Workflow Activation', {
+    workflowType: 'attemptWorkflow',
+  });
   logger.error('Some other failure', { activityType: 'publish' });
   logger.warn('Error while processing ActivityTask.start', {
     activityType: 'publish',
@@ -437,6 +441,7 @@ test('WRK-13: an Activity the SDK could not start is counted by source, role and
   assert.deepEqual(await unstarted(), [
     ['publish', 1],
     ['unknown', 1],
+    ['attemptWorkflow', 1],
   ]);
   h.signal();
   h.end();

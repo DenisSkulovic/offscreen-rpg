@@ -24,7 +24,11 @@ export interface TemporalWorkload {
 }
 
 /** The SDK entry points the host uses; tests pass a stand-in. */
-const temporalSdk = { Runtime, NativeConnection, Worker };
+const temporalSdk = {
+  runtime: Runtime,
+  nativeConnection: NativeConnection,
+  worker: Worker,
+};
 
 const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
 
@@ -35,7 +39,7 @@ function createWorker(
   config: WorkerConfig,
   role: TemporalWorkload,
 ) {
-  return sdk.Worker.create({
+  return sdk.worker.create({
     connection,
     namespace: config.TEMPORAL_NAMESPACE,
     taskQueue: config.TEMPORAL_TASK_QUEUE,
@@ -92,7 +96,7 @@ function stopControl(
   let deadline: NodeJS.Timeout | undefined;
   let requestedAt: number | undefined;
   let expire: ((error: Error) => void) | undefined;
-  const expired = new Promise<never>((_, reject) => {
+  const expired = new Promise<never>((resolve, reject) => {
     expire = reject;
   });
   // The host races this promise; the handler only keeps an unawaited expiry from being reported.
@@ -153,8 +157,8 @@ export async function runTemporalWorker(
   role: TemporalWorkload,
   sdk: typeof temporalSdk = temporalSdk,
 ): Promise<void> {
-  sdk.Runtime.install({ shutdownSignals: [], logger: sdkLogger(config) });
-  const connection = await sdk.NativeConnection.connect({
+  sdk.runtime.install({ shutdownSignals: [], logger: sdkLogger(config) });
+  const connection = await sdk.nativeConnection.connect({
     address: config.TEMPORAL_ADDRESS,
   });
   const worker = await createWorker(sdk, connection, config, role);
