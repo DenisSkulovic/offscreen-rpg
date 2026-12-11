@@ -20,54 +20,56 @@ Columns: `workspace`, `file`, `line`, `column`, `rule`, `group`, `severity`, `me
 
 Re-recorded 2026-12-11 after the naming and program-entry rules. The first snapshot had 5,616 rows. Copied keys, unused `_` bindings, class and story names, program shebangs and `process.exit`, and everything under `work/archive/` are no longer rows. What remains is a real miss against the current rules. Ten of the rows are warnings; `--max-warnings 0` still fails the script.
 
-| Group | Rows | What it is |
-| --- | ---: | --- |
-| typescript | 3,732 | Strict and stylistic typescript-eslint. Largest rules: `no-non-null-assertion` 845, `no-unsafe-member-access` 525, `restrict-template-expressions` 370, `require-await` 363. |
-| local-style | 75 | Nested ternaries, braces, undescribed disable comments. |
-| naming | 53 | Local `UPPER_CASE` and one-letter names (31), names with an underscore that are not an unused `_` binding (14, including `old_string`, `new_string`, `base_digest`, `REDIS_URL` and `close_`), and variables that copy a provider's caps (`imageID`, `podIP`) or say `isOAuthEnvSatisfied` (8). |
-| imports | 40 | Duplicate imports 37, three devDependency imports. |
-| other | 26 | `no-useless-assignment` 7, `no-control-regex` 5, four unused disables, `preserve-caught-error` 4, `no-redeclare` 3, `no-empty` 3. |
-| node | 16 | Experimental Node APIs on the declared `>=24.19.0 <25` range: `EventSource`, `module.register`, `module.registerHooks`, and `zlib` zstd. |
-| react-a11y | 16 | React and accessibility, including the 10 warnings. |
-| framework | 5 | TanStack Query. |
+**Model.** `cheap` is a fast model: the edit is local and must not change behavior (renames, import style, braces, `void`, a described disable on an intentional empty stub). `careful` is a slower model: removing `!`, typing `any`, deleting a condition, an `async` with no `await`, a deprecated call, a floating promise, an experimental Node API, an architecture import, or an unused export. The wrong edit changes behavior or a boundary. `split` means both piles are large enough to assign separately. Cheap and careful counts are the rows in that workspace.
 
-| Workspace | Status | Total | TypeScript | Naming | Rest |
-| --- | --- | ---: | ---: | ---: | ---: |
-| packages/domain/story-play | open | 1920 | 1876 | 12 | 32 |
-| packages/platform/document-collections | open | 523 | 506 | 14 | 3 |
-| apps/web | open | 161 | 157 | 0 | 4 |
-| root | open | 145 | 79 | 21 | 45 |
-| packages/domain/stories | open | 120 | 120 | 0 | 0 |
-| apps/api | open | 115 | 106 | 3 | 6 |
-| packages/ai/models | open | 111 | 109 | 0 | 2 |
-| packages/commerce/usage | open | 86 | 85 | 0 | 1 |
-| packages/domain/storyteller | open | 80 | 80 | 0 | 0 |
-| packages/foundation/temporal-payloads | open | 79 | 74 | 0 | 5 |
-| packages/web/story-play | open | 72 | 66 | 0 | 6 |
-| packages/foundation/db | open | 59 | 59 | 0 | 0 |
-| packages/web/design-system | open | 59 | 51 | 0 | 8 |
-| packages/platform/authn | open | 56 | 40 | 0 | 16 |
-| packages/web/stories | open | 53 | 40 | 0 | 13 |
-| packages/web/authn | open | 42 | 37 | 0 | 5 |
-| packages/foundation/cache | open | 38 | 37 | 1 | 0 |
-| tools/storyteller-publish | open | 35 | 33 | 0 | 2 |
-| tools/db-migrations | open | 31 | 31 | 0 | 0 |
-| packages/commerce/entitlements | open | 30 | 30 | 0 | 0 |
-| packages/ai/agents | open | 24 | 24 | 0 | 0 |
-| tools/api-integration | open | 23 | 20 | 0 | 3 |
-| packages/foundation/observability | open | 21 | 20 | 0 | 1 |
-| packages/domain/admin | open | 19 | 19 | 0 | 0 |
-| packages/foundation/text-versioning | open | 18 | 5 | 0 | 13 |
-| packages/domain/content-packages | open | 14 | 14 | 0 | 0 |
-| apps/worker | open | 12 | 9 | 2 | 1 |
-| packages/web/story-workbench | open | 12 | 0 | 0 | 12 |
-| tools/verification | open | 5 | 5 | 0 | 0 |
+| Group | Model | Rows | What it is |
+| --- | --- | ---: | --- |
+| typescript | careful | 3,732 | Strict and stylistic typescript-eslint. Largest rules: `no-non-null-assertion` 845, `no-unsafe-member-access` 525, `restrict-template-expressions` 370, `require-await` 363. The mechanical subset (type-import style, `dot-notation`, `void`, empty stubs) is counted as cheap on each workspace. |
+| local-style | cheap | 75 | Nested ternaries, braces, undescribed disable comments. |
+| naming | cheap | 53 | Local `UPPER_CASE` and one-letter names (31), names with an underscore that are not an unused `_` binding (14, including `old_string`, `new_string`, `base_digest`, `REDIS_URL` and `close_`), and variables that copy a provider's caps (`imageID`, `podIP`) or say `isOAuthEnvSatisfied` (8). |
+| imports | cheap | 40 | Duplicate imports 37, three devDependency imports. |
+| other | cheap | 26 | `no-useless-assignment` 7, `no-control-regex` 5, four unused disables, `preserve-caught-error` 4, `no-redeclare` 3, `no-empty` 3. The regex and caught-error rows are the exception: leave those for a careful pass. |
+| node | careful | 16 | Experimental Node APIs on the declared `>=24.19.0 <25` range: `EventSource`, `module.register`, `module.registerHooks`, and `zlib` zstd. Allowing one is a product decision, not a rewrite. |
+| react-a11y | careful | 16 | React and accessibility, including the 10 warnings. Keyboard and label fixes change what the control does. |
+| framework | careful | 5 | TanStack Query. Dependency arrays and query options. |
+
+| Workspace | Status | Model | Total | Cheap | Careful |
+| --- | --- | --- | ---: | ---: | ---: |
+| packages/domain/story-play | open | careful | 1920 | 164 | 1756 |
+| packages/platform/document-collections | open | careful | 523 | 67 | 456 |
+| apps/web | open | split | 161 | 68 | 93 |
+| root | open | split | 145 | 107 | 38 |
+| packages/domain/stories | open | careful | 120 | 8 | 112 |
+| apps/api | open | cheap | 115 | 102 | 13 |
+| packages/ai/models | open | split | 111 | 62 | 49 |
+| packages/commerce/usage | open | careful | 86 | 5 | 81 |
+| packages/domain/storyteller | open | careful | 80 | 10 | 70 |
+| packages/foundation/temporal-payloads | open | careful | 79 | 12 | 67 |
+| packages/web/story-play | open | split | 72 | 45 | 27 |
+| packages/foundation/db | open | split | 59 | 25 | 34 |
+| packages/web/design-system | open | careful | 59 | 10 | 49 |
+| packages/platform/authn | open | split | 56 | 28 | 28 |
+| packages/web/stories | open | split | 53 | 39 | 14 |
+| packages/web/authn | open | split | 42 | 19 | 23 |
+| packages/foundation/cache | open | careful | 38 | 14 | 24 |
+| tools/storyteller-publish | open | careful | 35 | 8 | 27 |
+| tools/db-migrations | open | careful | 31 | 6 | 25 |
+| packages/commerce/entitlements | open | careful | 30 | 2 | 28 |
+| packages/ai/agents | open | careful | 24 | 5 | 19 |
+| tools/api-integration | open | careful | 23 | 9 | 14 |
+| packages/foundation/observability | open | cheap | 21 | 14 | 7 |
+| packages/domain/admin | open | careful | 19 | 5 | 14 |
+| packages/foundation/text-versioning | open | careful | 18 | 1 | 17 |
+| packages/domain/content-packages | open | careful | 14 | 0 | 14 |
+| apps/worker | open | cheap | 12 | 8 | 4 |
+| packages/web/story-workbench | open | cheap | 12 | 12 | 0 |
+| tools/verification | open | cheap | 5 | 4 | 1 |
 
 `root` is everything outside `apps/`, `packages/` and `tools/`. 132 of its 145 rows are under `infra/`.
 
 ## Dependency rules | 13 errors | evidence/lint-deps.txt
 
-Recorded after the packages were built, which is the CI order. Status: open.
+Recorded after the packages were built, which is the CI order. Status: open. **Model: careful.** These are package boundaries. A rename does not fix them.
 
 | Rule | Rows | Where |
 | --- | ---: | --- |
@@ -78,13 +80,13 @@ No cycles. No other architecture law fired.
 
 ## Typecheck | 1 error
 
-Status: open.
+Status: open. **Model: careful.** One error, and the fix has to keep `exactOptionalPropertyTypes` intact.
 
 `packages/foundation/temporal-payloads/test/unit/converter.test.ts:299` — `TS2412`, `undefined` is not assignable to `Error` under `exactOptionalPropertyTypes`. The other 53 typecheck tasks passed.
 
 ## Knip | evidence/knip.txt
 
-Status: open. Thirty workspaces are on `knip-inherited.json`, so the structure gate does not treat their existing findings as a new violation. `pnpm knip` still fails.
+Status: open. **Model: careful.** Thirty workspaces are on `knip-inherited.json`, so the structure gate does not treat their existing findings as a new violation. `pnpm knip` still fails. Deleting an export or a file needs a consumer check. Unused dependencies are the same kind of check.
 
 | Kind | Count | Where it concentrates |
 | --- | ---: | --- |
@@ -100,7 +102,7 @@ Status: open. Thirty workspaces are on `knip-inherited.json`, so the structure g
 
 ## Prettier | 707 files | evidence/prettier-unformatted.txt
 
-Status: open. Prettier then aborted on `work/sessions/entries/2026-12-09/story-workbench--t03-metadata-review--ec93f6d3761b4f819f3844a6ca5712a5.md`, so this file is the list it reached, not files dated after that note.
+Status: open. **Model: cheap.** Run Prettier. It then aborted on `work/sessions/entries/2026-12-09/story-workbench--t03-metadata-review--ec93f6d3761b4f819f3844a6ca5712a5.md`, so this file is the list it reached, not files dated after that note.
 
 | Area | Files |
 | --- | ---: |

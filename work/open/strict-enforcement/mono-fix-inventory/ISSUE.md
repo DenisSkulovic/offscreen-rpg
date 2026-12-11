@@ -41,7 +41,7 @@ The working list is [INVENTORY.md](INVENTORY.md). Raw rows are in `evidence/`. L
 2. Fix the slice in place. Prove it with that workspace's own `eslint . --max-warnings 0`, plus the matching command when the slice is a dependency, type, Knip or Prettier row.
 3. Delete the cleared rows from `evidence/lint.tsv` (or the matching evidence file) and set the workspace status in the inventory. Do not rerun the whole repository to refresh the list.
 
-Suggested first slices, when the owner selects one: the single `exactOptionalPropertyTypes` error in `packages/foundation/temporal-payloads`, then the 13 dependency-cruiser errors, then a small workspace from the inventory. `packages/domain/story-play` (1,920 rows) is its own slice.
+The inventory marks each slice `cheap`, `careful`, or `split`. Cheap slices are local edits that must not change behavior. Careful slices are type narrowing, `async`, deprecated calls, architecture imports, and unused exports. Suggested first slices, when the owner selects one: the single `exactOptionalPropertyTypes` error in `packages/foundation/temporal-payloads` (careful, one row), then the 13 dependency-cruiser errors (careful), then a cheap workspace from the inventory. `packages/domain/story-play` (1,920 rows, careful) is its own slice.
 
 ## Verification plan
 
