@@ -143,11 +143,11 @@ export function getCurrentEdition(
   });
 }
 
-type DocumentPage = {
+interface DocumentPage {
   readonly kind: 'ok';
   readonly documents: readonly DocumentSummary[];
   readonly nextAfterPath?: string;
-};
+}
 
 /** The shared keyset query behind both listing entry points. */
 async function pageDocuments(

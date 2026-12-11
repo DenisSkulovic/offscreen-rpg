@@ -114,7 +114,7 @@ export function* editTrace(
 
   const small = () => {
     const i = ri(0, paragraphs.length - 1);
-    const p = paragraphs[i] as string;
+    const p = paragraphs[i]!;
     const len = ri(20, Math.min(200, Math.max(20, p.length)));
     const at = ri(0, Math.max(0, p.length - len));
     paragraphs[i] = p.slice(0, at) + freshSpan(ri(10, 220)) + p.slice(at + len);

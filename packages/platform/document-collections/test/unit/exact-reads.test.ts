@@ -12,15 +12,14 @@ import {
 function fakeTx(rows: unknown[] = []) {
   const log: string[] = [];
   const queue = [...rows];
-  const tx = new Proxy({} as object, {
+  const tx = new Proxy({}, {
     get(_target, method: string) {
       return () => {
         log.push(method);
         const chain: unknown = new Proxy(() => undefined, {
           get: (_t, key) =>
             key === 'then'
-              ? (resolve: (value: unknown) => void) =>
-                  resolve(queue.shift() ?? [])
+              ? (resolve: (value: unknown) => void) => { resolve(queue.shift() ?? []); }
               : () => chain,
         });
         return chain;

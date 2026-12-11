@@ -88,11 +88,15 @@ export async function createTestDatabase(lastTag?: string): Promise<TestDatabase
   await applyMigrations(target, lastTag === undefined ? HISTORY : historyUpTo(lastTag));
   const database = createDatabase(
     readDatabaseConfig({ DATABASE_URL: adminUrl(name, 'game_runtime', password) }),
-    () => {},
+    () => {
+      void 0;
+    },
   );
   const owner = createDatabase(
     readDatabaseConfig({ DATABASE_URL: adminUrl(name, 'game_migrate', password) }),
-    () => {},
+    () => {
+      void 0;
+    },
   );
   return {
     db: database.db,

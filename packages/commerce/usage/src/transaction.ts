@@ -58,7 +58,9 @@ const handles = new WeakMap<FinanceLock, Tx>();
 
 /** Proof of running inside one `financeTransaction` body. Not constructible elsewhere. */
 export class FinanceLock {
-  private constructor() {}
+  private constructor() {
+    void 0;
+  }
 
   static open(tx: Tx): FinanceLock {
     const fin = new FinanceLock();

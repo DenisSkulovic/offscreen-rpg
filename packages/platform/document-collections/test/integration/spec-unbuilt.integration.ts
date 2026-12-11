@@ -41,8 +41,8 @@ after(async () => {
   await fx?.cleanup();
 });
 
-type Actor = { readonly userId: string };
-type Result = { readonly kind: string; readonly [key: string]: unknown };
+interface Actor { readonly userId: string }
+interface Result { readonly kind: string; readonly [key: string]: unknown }
 type Operation = (...args: unknown[]) => Promise<Result>;
 
 /** Looks an operation up by name, so this file compiles before the operation exists. */

@@ -191,16 +191,18 @@ const generated = (n: number) =>
     body: `Record ${i} ${Array.from({ length: 12 }, (_, j) => `${TEMPLATES[(i * 13 + j * 7 + j * j) % 8]}folio ${(i * 17 + j * 11) % 257}`).join(' ')}`,
   }));
 
-let W: string, B: string, H: string;
+let lexWriterCollectionId: string;
+let lexBookCollectionId: string;
+let lexHiddenCollectionId: string;
 const keyOfId = new Map<string, string>(); // documentId -> key
 const idOfKey = new Map<string, string>();
 const keyOfPath = new Map<string, string>();
 const refs: Record<string, EditionRef[]> = {};
 
 async function setupLexical() {
-  W = await newCollection(db, 'lex-W');
-  B = await newCollection(db, 'lex-B');
-  H = await newCollection(db, 'lex-H');
+  lexWriterCollectionId = await newCollection(db, 'lex-W');
+  lexBookCollectionId = await newCollection(db, 'lex-B');
+  lexHiddenCollectionId = await newCollection(db, 'lex-H');
   const reg = (
     _coll: string,
     _edition: number,
@@ -216,14 +218,14 @@ async function setupLexical() {
     }
   };
   // Edition 1 of W: the old Mara and a document removed at edition 2.
-  const w1 = await commit(db, W, [
+  const w1 = await commit(db, lexWriterCollectionId, [
     create(SPEC.w1.path, SPEC.w1.body),
     create(SPEC.removed.path, SPEC.removed.body),
   ]);
   reg('W', 1, w1);
   const mara = w1.changed.find((c) => c.path === SPEC.w1.path)!;
   const removed = w1.changed.find((c) => c.path === SPEC.removed.path)!;
-  const w2 = await commit(db, W, [
+  const w2 = await commit(db, lexWriterCollectionId, [
     {
       kind: 'update',
       documentId: mara.documentId,
@@ -250,15 +252,15 @@ async function setupLexical() {
   ]);
   reg('W', 2, w2);
   assert.equal(w2.edition, 2);
-  await commitMany(db, W, generated(600));
+  await commitMany(db, lexWriterCollectionId, generated(600));
   // B: edition 1 holds the old chart and the long book; edition 2 the changed chart.
-  const b1 = await commit(db, B, [
+  const b1 = await commit(db, lexBookCollectionId, [
     create(SPEC.chart1.path, SPEC.chart1.body),
     create(SPEC.long.path, SPEC.long.body),
   ]);
   reg('B', 1, b1);
   const chart = b1.changed.find((c) => c.path === SPEC.chart1.path)!;
-  const b2 = await commit(db, B, [
+  const b2 = await commit(db, lexBookCollectionId, [
     {
       kind: 'update',
       documentId: chart.documentId,
@@ -268,26 +270,26 @@ async function setupLexical() {
     },
   ]);
   reg('B', 2, b2);
-  const h1 = await commit(db, H, [create(SPEC.hidden.path, SPEC.hidden.body)]);
+  const h1 = await commit(db, lexHiddenCollectionId, [create(SPEC.hidden.path, SPEC.hidden.body)]);
   reg('H', 1, h1);
   // W has later generated editions; the specimen's writer scope is W@2 (generated docs are
   // created after edition 2 and are filtered by scope ref below through W3).
-  refs.writer = [refOf(W, 2), refOf(B, 1)];
-  refs.player = [refOf(W, 2)];
-  refs.history = [refOf(W, 1)];
-  refs.ordinary = [refOf(B, 2)];
-  refs.other = [refOf(H, 1)];
+  refs.writer = [refOf(lexWriterCollectionId, 2), refOf(lexBookCollectionId, 1)];
+  refs.player = [refOf(lexWriterCollectionId, 2)];
+  refs.history = [refOf(lexWriterCollectionId, 1)];
+  refs.ordinary = [refOf(lexBookCollectionId, 2)];
+  refs.other = [refOf(lexHiddenCollectionId, 1)];
 }
 
 const keysOf = (list: readonly SearchItem[]) =>
   [
     ...new Set(list.map((i) => keyOfId.get(i.documentId) ?? `?${i.path}`)),
   ].sort();
-const sc = (scope: string) => refs[scope] as EditionRef[];
+const sc = (scope: string) => refs[scope]!;
 async function grepKeys(
   scope: string,
   query: string,
-  masked: Set<string> = new Set(),
+  masked = new Set<string>(),
 ): Promise<string[]> {
   const found = new Set<string>();
   for (const ref of sc(scope)) {
@@ -326,17 +328,16 @@ describe('lexical specimen cases', () => {
   // The player scope is the writer scope with the private document masked.
   const maskFor = (scope: string) =>
     scope === 'player'
-      ? new Set([idOfKey.get('plan') as string])
+      ? new Set([idOfKey.get('plan')!])
       : new Set<string>();
   for (const [scope, query, want] of exact) {
-    const ids =
-      scope === 'player'
-        ? 'DC-54 DC-58'
-        : scope === 'history'
-          ? 'DC-54 DC-39'
-          : 'DC-54';
-    test(`${ids} grep finds the literal ${JSON.stringify(query)} exactly at the ${scope} editions`, async () =>
-      assert.deepEqual(await grepKeys(scope, query, maskFor(scope)), want));
+    let ids = 'DC-54';
+    if (scope === 'player') {
+      ids = 'DC-54 DC-58';
+    } else if (scope === 'history') {
+      ids = 'DC-54 DC-39';
+    }
+    test(`${ids} grep finds the literal ${JSON.stringify(query)} exactly at the ${scope} editions`, async () => { assert.deepEqual(await grepKeys(scope, query, maskFor(scope)), want); });
   }
   test('one stored body shared by two exact versions', async () => {
     const { rows } = await db.execute<{ n: string }>(
@@ -365,18 +366,18 @@ describe('lexical specimen cases', () => {
     assert.equal(Number(bodies.rows[0]?.n), 1);
   });
   test('DC-50 DC-91 distant AND within one body: found when in one chunk, documented miss across chunks (passage level)', async () => {
-    const list = await items(refOf(W, 2), 'Mara lighthouse');
+    const list = await items(refOf(lexWriterCollectionId, 2), 'Mara lighthouse');
     assert.deepEqual(keysOf(list), ['m']);
     assert.equal(keysOf(list).includes('distant'), false);
   });
   test('DC-91 DC-59 passage-local distant AND misses the whole-document match that grep still finds', async () => {
     assert.equal(
-      (await items(refOf(W, 2), 'Mara lighthouse')).some(
+      (await items(refOf(lexWriterCollectionId, 2), 'Mara lighthouse')).some(
         (i) => i.path === SPEC.distant.path,
       ),
       false,
     );
-    const r = await runGrep(db, refOf(W, 2), {
+    const r = await runGrep(db, refOf(lexWriterCollectionId, 2), {
       pattern: 'Mara.*lighthouse',
       path: 'manuscript',
       caseSensitive: true,
@@ -395,19 +396,19 @@ describe('lexical specimen cases', () => {
     assert.deepEqual(ranked, { kind: 'ok', ranked: [] });
   });
   test('DC-50 negation excludes a document when the excluded term is in the same chunk', async () => {
-    const list = await items(refOf(W, 2), 'Mara -captain');
+    const list = await items(refOf(lexWriterCollectionId, 2), 'Mara -captain');
     assert.equal(keysOf(list).includes('captain'), false);
     assert.deepEqual(keysOf(list), ['distant', 'm', 'traitor']);
   });
   test('DC-91 passage-local negation admits a document whose excluded term is in another chunk (documented)', async () => {
     assert.equal(
-      keysOf(await items(refOf(W, 2), 'Mara -traitor')).includes('traitor'),
+      keysOf(await items(refOf(lexWriterCollectionId, 2), 'Mara -traitor')).includes('traitor'),
       true,
     );
   });
   test('DC-50 DC-54 tail phrase found by grep as a literal and by content search as a phrase', async () => {
     assert.deepEqual(await grepKeys('writer', 'tailclue covenant'), ['long']);
-    assert.deepEqual(keysOf(await items(refOf(B, 1), '"tailclue covenant"')), [
+    assert.deepEqual(keysOf(await items(refOf(lexBookCollectionId, 1), '"tailclue covenant"')), [
       'long',
     ]);
   });
@@ -421,7 +422,7 @@ describe('lexical specimen cases', () => {
     return Number(rows[0]?.n);
   };
   test('every open version of the fixture has derived search chunks', async () => {
-    for (const id of [W, B, H]) {
+    for (const id of [lexWriterCollectionId, lexBookCollectionId, lexHiddenCollectionId]) {
       assert.equal(await coverage(id), 0);
     }
   });
@@ -436,9 +437,9 @@ describe('lexical specimen cases', () => {
       );
     const before = await count();
     const stale = await applyBatch(db, alice, {
-      collectionId: W,
+      collectionId: lexWriterCollectionId,
       operationId: randomUUID(),
-      baseEdition: await headEdition(db, W),
+      baseEdition: await headEdition(db, lexWriterCollectionId),
       changes: [
         create('rollback/new.md', 'rollback-marker body'),
         {
@@ -454,15 +455,15 @@ describe('lexical specimen cases', () => {
       sql`select count(*) as n from collection_search_text where text like 'rollback-marker%'`,
     );
     assert.equal(Number(marker.rows[0]?.n), 0);
-    assert.equal(await coverage(W), 0);
+    assert.equal(await coverage(lexWriterCollectionId), 0);
   });
   test('DC-58 DC-59 overlay: masked documents leave results and working texts rank on their own', async () => {
-    const captain = idOfKey.get('captain') as string;
-    const deleted = idOfKey.get('deleted') as string;
-    const base = keysOf(await items(refOf(W, 2), 'captain'));
+    const captain = idOfKey.get('captain')!;
+    const deleted = idOfKey.get('deleted')!;
+    const base = keysOf(await items(refOf(lexWriterCollectionId, 2), 'captain'));
     assert.deepEqual(base, ['captain', 'sister']);
     const masked = keysOf(
-      await items(refOf(W, 2), 'captain', new Set([captain, deleted])),
+      await items(refOf(lexWriterCollectionId, 2), 'captain', new Set([captain, deleted])),
     );
     assert.deepEqual(masked, ['sister']);
     const ranked = await db.transaction((tx) =>
@@ -498,7 +499,7 @@ describe('lexical specimen cases', () => {
       await grepKeys(
         'writer',
         'The existing file will be deleted.',
-        new Set([idOfKey.get('deleted') as string]),
+        new Set([idOfKey.get('deleted')!]),
       ),
       [],
     );
@@ -510,7 +511,7 @@ describe('lexical specimen cases', () => {
   ];
   for (const [name, q] of trigram) {
     test(`DC-54 grep of a ${name} literal over a 600-document edition finds exactly the documents holding it`, async () => {
-      const r = await runGrep(db, refOf(W, 5), {
+      const r = await runGrep(db, refOf(lexWriterCollectionId, 5), {
         pattern: escapeRegex(q),
         path: '',
         caseSensitive: true,
@@ -545,7 +546,7 @@ describe('lexical specimen cases', () => {
         live.add(d.path);
       }
       const expected = [...live]
-        .filter((p) => (bodies.get(p) as string).includes(q))
+        .filter((p) => (bodies.get(p)!).includes(q))
         .sort(byPathC);
       assert.deepEqual(
         r.results.map((x) => x.path),
@@ -557,12 +558,12 @@ describe('lexical specimen cases', () => {
     });
   }
   test('DC-39 DC-50 a higher-scoring document committed in another collection does not change ranked results', async () => {
-    const before = await items(refOf(W, 2), 'Mara lighthouse');
-    await commit(db, H, [
+    const before = await items(refOf(lexWriterCollectionId, 2), 'Mara lighthouse');
+    await commit(db, lexHiddenCollectionId, [
       create('other/new.md', 'Mara lighthouse Mara lighthouse'),
     ]);
-    assert.deepEqual(await items(refOf(W, 2), 'Mara lighthouse'), before);
-    assert.deepEqual(keysOf(await items(refOf(H, 1), 'Mara lighthouse')), [
+    assert.deepEqual(await items(refOf(lexWriterCollectionId, 2), 'Mara lighthouse'), before);
+    assert.deepEqual(keysOf(await items(refOf(lexHiddenCollectionId, 1), 'Mara lighthouse')), [
       'hidden',
     ]);
   });
@@ -598,7 +599,7 @@ describe('specimen quality questions under passage-level semantics', () => {
 // ======================================================================= websearch semantics
 
 describe('websearch semantics on a small body and an 8 MiB multi-chunk body', () => {
-  let S: string;
+  let websearchCollectionId: string;
   let big: { ref: EditionRef; id: string; text: string };
   const small: [string, string][] = [
     ['s/1.md', 'alpha beta gamma'],
@@ -608,28 +609,28 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
     ['s/5.md', 'a red apple pie'],
     ['s/6.md', 'apple red pie'],
   ];
-  const WORD = 7;
+  const wordChunkSize = 7;
   const vocabulary = Array.from(
     { length: 1500 },
     (_, i) =>
       `w${[4, 3, 2, 1, 0].map((k) => String.fromCharCode(97 + (Math.floor(i / 26 ** k) % 26))).join('')}x`,
   );
   before(async () => {
-    S = await newCollection(db, 'websearch');
+    websearchCollectionId = await newCollection(db, 'websearch');
     const total = 1_048_000;
     const words = Array.from(
       { length: total },
-      (_, i) => vocabulary[(i * 7919 + (i >> 5)) % vocabulary.length] as string,
+      (_, i) => vocabulary[(i * 7919 + (i >> 5)) % vocabulary.length]!,
     );
-    assert.ok(words.every((w) => w.length === WORD));
+    assert.ok(words.every((w) => w.length === wordChunkSize));
     const cut = (text: string) => chunkBounds(text);
     const filler = words.join(' ');
     const bounds = cut(filler);
     assert.ok(bounds.length > 1500, `${bounds.length} chunks`);
     const startWord = (k: number) =>
-      (bounds[k] as { startCp: number }).startCp / (WORD + 1);
+      (bounds[k] as { startCp: number }).startCp / (wordChunkSize + 1);
     const put = (index: number, probe: string) => {
-      words[index] = probe.padEnd(WORD, ' ');
+      words[index] = probe.padEnd(wordChunkSize, ' ');
     };
     put(startWord(3) + 5, 'dragon');
     put(startWord(1800) + 5, 'castle');
@@ -637,7 +638,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
     put(startWord(1000) + 25, 'lantern');
     put(startWord(1500) + 7, 'ancient');
     put(startWord(1500) + 8, 'citadel');
-    const boundary = (bounds[2000] as { endCp: number }).endCp / (WORD + 1);
+    const boundary = (bounds[2000] as { endCp: number }).endCp / (wordChunkSize + 1);
     put(boundary - 1, 'frosted');
     put(boundary, 'harbors');
     const text = words.join(' ');
@@ -647,13 +648,13 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
       'probe words must not move any chunk boundary',
     );
     assert.ok(Buffer.byteLength(text) <= 8_388_608);
-    const c = await commit(db, S, [
+    const c = await commit(db, websearchCollectionId, [
       ...small.map(([p, b]) => create(p, b)),
       create('big.md', text),
       create('s/7.md', 'frosted harbors in one chunk'),
     ]);
     big = {
-      ref: refOf(S, c.edition),
+      ref: refOf(websearchCollectionId, c.edition),
       id: c.changed.find((x) => x.path === 'big.md')!.documentId,
       text,
     };
@@ -791,7 +792,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
       const stored = await db.execute<{ id: string; score: string }>(sql`
         select v.path as id, max(ts_rank(c.tsv, websearch_to_tsquery('simple', ${query})))::text as score
         from collection_document_version v join collection_search_chunk c on c.collection_id = v.collection_id and c.digest = v.body_sha256
-        where v.collection_id = ${S}::uuid and v.path like 's/_.md' and v.to_edition is null
+        where v.collection_id = ${websearchCollectionId}::uuid and v.path like 's/_.md' and v.to_edition is null
           and c.tsv @@ websearch_to_tsquery('simple', ${query}) group by v.path`);
       const byText = new Map(stored.rows.map((r) => [r.id, Number(r.score)]));
       const expected = new Map(
@@ -809,7 +810,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
 // ======================================================================= ranking
 
 describe('ranking order and keyset cursor', () => {
-  let R: string;
+  let rankingCollectionId: string;
   let ref: EditionRef;
   const tie = [
     'B.md',
@@ -824,7 +825,7 @@ describe('ranking order and keyset cursor', () => {
     '~t.md',
   ];
   before(async () => {
-    R = await newCollection(db, 'ranking');
+    rankingCollectionId = await newCollection(db, 'ranking');
     const docs = [
       ...tie.map((p) => ({ path: `r/${p}`, body: 'beacon light' })),
       ...['one', 'two', 'three'].map((n) => ({
@@ -835,11 +836,11 @@ describe('ranking order and keyset cursor', () => {
       { path: 'r/none.md', body: 'lantern only' },
     ];
     ref = refOf(
-      R,
+      rankingCollectionId,
       (
         await commit(
           db,
-          R,
+          rankingCollectionId,
           docs.map((d) => create(d.path, d.body)),
         )
       ).edition,
@@ -853,7 +854,7 @@ describe('ranking order and keyset cursor', () => {
     }>(sql`
       select v.document_id::text, v.path, max(ts_rank(c.tsv, websearch_to_tsquery('simple', ${query})))::text as score
       from collection_document_version v join collection_search_chunk c on c.collection_id = v.collection_id and c.digest = v.body_sha256
-      where v.collection_id = ${R}::uuid and v.to_edition is null
+      where v.collection_id = ${rankingCollectionId}::uuid and v.to_edition is null
         and c.tsv @@ websearch_to_tsquery('simple', ${query}) group by v.document_id, v.path`);
     return rows
       .map((r) => ({ id: r.document_id, path: r.path, score: Number(r.score) }))
@@ -943,11 +944,11 @@ describe('ranking order and keyset cursor', () => {
 // ======================================================================= metadata mode
 
 describe('metadata mode over path, title and labels', () => {
-  let M: string;
+  let metadataCollectionId: string;
   let ref: EditionRef;
   before(async () => {
-    M = await newCollection(db, 'metadata');
-    const c = await commit(db, M, [
+    metadataCollectionId = await newCollection(db, 'metadata');
+    const c = await commit(db, metadataCollectionId, [
       create('notes/a_b.md', 'x', { title: 'Plain' }),
       create('notes/axb.md', 'x', { title: 'Other' }),
       create('notes/c.md', 'x', { title: '100% done' }),
@@ -956,7 +957,7 @@ describe('metadata mode over path, title and labels', () => {
       create('notes/f.md', 'beacon in the body only', { title: 'ABC' }),
       create('notes/Abc.md', 'x', { title: 'abc' }),
     ]);
-    ref = refOf(M, c.edition);
+    ref = refOf(metadataCollectionId, c.edition);
   });
   const meta = async (query: string) => {
     const r = await search(ref, query, { mode: 'metadata' });
@@ -1016,15 +1017,15 @@ describe('metadata mode over path, title and labels', () => {
 
 describe('masked ids are case-insensitive UUIDs', () => {
   test('DC-58 an upper-case masked UUID is excluded from search and history; a non-UUID id is refused', async () => {
-    const ref = refOf(W, 2);
-    const id = idOfKey.get('m') as string;
+    const ref = refOf(lexWriterCollectionId, 2);
+    const id = idOfKey.get('m')!;
     const all = await items(ref, 'Mara');
     assert.ok(all.some((i) => i.documentId === id));
     for (const mode of ['content', 'metadata'] as const) {
       const query =
         mode === 'content'
           ? 'Mara'
-          : (all.find((i) => i.documentId === id) as SearchItem).path;
+          : (all.find((i) => i.documentId === id)!).path;
       const r = await search(ref, query, {
         mode,
         masked: new Set([id.toUpperCase()]),
@@ -1055,7 +1056,7 @@ describe('masked ids are case-insensitive UUIDs', () => {
 describe('authorize first, nonexistent and future editions', () => {
   test('DC-47 search and history run authorize once and a throwing authorize reaches the caller', async () => {
     const probe = authorizeProbe();
-    const ref = refOf(W, 2);
+    const ref = refOf(lexWriterCollectionId, 2);
     await searchDocuments(db, ref, {
       query: 'Mara',
       mode: 'content',
@@ -1068,7 +1069,7 @@ describe('authorize first, nonexistent and future editions', () => {
       limit: 5,
       authorize: probe.authorize,
     });
-    await documentHistory(db, ref, idOfKey.get('m') as string, {
+    await documentHistory(db, ref, idOfKey.get('m')!, {
       authorize: probe.authorize,
     });
     assert.equal(probe.calls, 3);
@@ -1081,7 +1082,7 @@ describe('authorize first, nonexistent and future editions', () => {
           authorize: refusingAuthorize,
         }),
       () =>
-        searchDocuments(db, refOf(W, 99), {
+        searchDocuments(db, refOf(lexWriterCollectionId, 99), {
           query: 'Mara',
           mode: 'content',
           limit: 5,
@@ -1095,7 +1096,7 @@ describe('authorize first, nonexistent and future editions', () => {
           authorize: refusingAuthorize,
         }),
       () =>
-        documentHistory(db, ref, idOfKey.get('m') as string, {
+        documentHistory(db, ref, idOfKey.get('m')!, {
           authorize: refusingAuthorize,
         }),
     ]) {
@@ -1133,12 +1134,12 @@ describe('authorize first, nonexistent and future editions', () => {
   });
   test('DC-42 documentHistory lists versions up to the scope edition, newest first, keyset paged', async () => {
     const Hh = await newCollection(db, 'history');
-    const e1 = await commit(db, Hh, [
+    const e1 = await commit(db, lexHiddenCollectionIdh, [
       create('h.md', 'v1'),
       create('other.md', 'o1'),
     ]);
     const d = e1.changed.find((c) => c.path === 'h.md')!;
-    const e2 = await commit(db, Hh, [
+    const e2 = await commit(db, lexHiddenCollectionIdh, [
       {
         kind: 'update',
         documentId: d.documentId,
@@ -1146,7 +1147,7 @@ describe('authorize first, nonexistent and future editions', () => {
         body: 'v2',
       },
     ]);
-    const e3 = await commit(db, Hh, [
+    const e3 = await commit(db, lexHiddenCollectionIdh, [
       {
         kind: 'rename',
         documentId: d.documentId,
@@ -1154,7 +1155,7 @@ describe('authorize first, nonexistent and future editions', () => {
         path: 'h2.md',
       },
     ]);
-    const e4 = await commit(db, Hh, [
+    const e4 = await commit(db, lexHiddenCollectionIdh, [
       {
         kind: 'update',
         documentId: d.documentId,
@@ -1166,7 +1167,7 @@ describe('authorize first, nonexistent and future editions', () => {
       edition: number,
       options: { beforeEdition?: number; limit?: number } = {},
     ) => {
-      const r = await documentHistory(db, refOf(Hh, edition), d.documentId, {
+      const r = await documentHistory(db, refOf(lexHiddenCollectionIdh, edition), d.documentId, {
         authorize: ok,
         ...options,
       });
@@ -1202,15 +1203,15 @@ describe('authorize first, nonexistent and future editions', () => {
     );
     assert.equal(p2.nextBeforeEdition, undefined);
     assert.deepEqual(
-      await documentHistory(db, refOf(Hh, 5), d.documentId, { authorize: ok }),
+      await documentHistory(db, refOf(lexHiddenCollectionIdh, 5), d.documentId, { authorize: ok }),
       { kind: 'not-available' },
     );
     assert.deepEqual(
-      await documentHistory(db, refOf(Hh, 4), 'not-a-uuid', { authorize: ok }),
+      await documentHistory(db, refOf(lexHiddenCollectionIdh, 4), 'not-a-uuid', { authorize: ok }),
       { kind: 'not-available' },
     );
     assert.deepEqual(
-      await documentHistory(db, refOf(Hh, 4), d.documentId, {
+      await documentHistory(db, refOf(lexHiddenCollectionIdh, 4), d.documentId, {
         authorize: ok,
         beforeEdition: 0,
       }),
@@ -1219,7 +1220,7 @@ describe('authorize first, nonexistent and future editions', () => {
   });
   test('DC-42 the history of a document that is not in the collection is not-available', async () => {
     assert.deepEqual(
-      await documentHistory(db, refOf(W, 2), idOfKey.get('hidden') as string, {
+      await documentHistory(db, refOf(lexWriterCollectionId, 2), idOfKey.get('hidden')!, {
         authorize: ok,
       }),
       { kind: 'not-available' },
@@ -1230,7 +1231,7 @@ describe('authorize first, nonexistent and future editions', () => {
 // ======================================================================= line
 
 describe('line correctness', () => {
-  let L: string;
+  let lineCollectionId: string;
   let ref: EditionRef;
   const para = (tag: string, n: number) =>
     Array.from(
@@ -1249,11 +1250,11 @@ describe('line correctness', () => {
   const single =
     'intro 🚀 line\r\nsecond line\r\n\r\nthird 🚀🚀 Dragon here\r\nfifth';
   before(async () => {
-    L = await newCollection(db, 'lines');
+    lineCollectionId = await newCollection(db, 'lines');
     ref = refOf(
-      L,
+      lineCollectionId,
       (
-        await commit(db, L, [
+        await commit(db, lineCollectionId, [
           create('l/single.md', single),
           create('l/multi.md', multi),
           create('l/crlf.md', 'a\r\nb\r\nneedle here\r\nc'),

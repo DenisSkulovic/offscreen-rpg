@@ -165,7 +165,9 @@ describe('ComboboxInput native props', () => {
   });
 
   it('DS-27 refuses a missing or blank rendered control label', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {
+      void 0;
+    });
     expect(() => renderInput({ triggerLabel: '  ' })).toThrow(/triggerLabel/);
     expect(() => renderInput({ showClear: true, clearLabel: '' })).toThrow(
       /clearLabel/,

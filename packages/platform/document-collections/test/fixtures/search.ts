@@ -258,21 +258,21 @@ export async function mastraWorkspace(files: ReadonlyMap<string, string>) {
         const m = /^\.?\/?([^:\n]+):(\d+):(\d+): (.*)$/s.exec(row);
         const c = /^\.?\/?([^:\n]+):(\d+)- (.*)$/s.exec(row);
         if (m) {
-          file((m[1] as string).replace(/^\.\//, '')).matches.set(
+          file((m[1]!).replace(/^\.\//, '')).matches.set(
             Number(m[2]),
             {
               column: Number(m[3]) - 1,
-              text: m[4] as string,
+              text: m[4]!,
             },
           );
         } else if (c) {
-          file((c[1] as string).replace(/^\.\//, '')).context.set(
+          file((c[1]!).replace(/^\.\//, '')).context.set(
             Number(c[2]),
-            c[3] as string,
+            c[3]!,
           );
         }
       }
-      return { summary: rows[0] as string, view };
+      return { summary: rows[0]!, view };
     },
     cleanup: () => rm(dir, { recursive: true, force: true }),
   };
@@ -321,7 +321,7 @@ export function assertSameView(
     `${label}: files`,
   );
   for (const [file, want] of expected) {
-    const got = actual.get(file) as FileView;
+    const got = actual.get(file)!;
     assert.deepEqual(
       [...got.matches].sort((a, b) => a[0] - b[0]),
       [...want.matches].sort((a, b) => a[0] - b[0]),
@@ -356,7 +356,7 @@ export function percentile(samples: readonly number[], p: number): number {
   }
   return sorted[
     Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)
-  ] as number;
+  ]!;
 }
 
 export const ms = (n: number) => Math.round(n * 100) / 100;

@@ -17,7 +17,7 @@ function listFakeDb(rows: unknown[]) {
   const chain: unknown = new Proxy(() => chain, {
     get: (_target, key) => {
       if (key === 'then') {
-        return (resolve: (value: unknown) => void) => resolve(rows);
+        return (resolve: (value: unknown) => void) => { resolve(rows); };
       }
       return () => chain;
     },

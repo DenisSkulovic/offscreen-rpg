@@ -9,6 +9,7 @@ import test from 'node:test';
 import {
   ApplicationFailure,
   defaultPayloadConverter,
+  type FailureConverter,
   type Payload,
 } from '@temporalio/common';
 import {
@@ -48,19 +49,28 @@ function memoryStorage() {
   const storage: ObjectStorage = {
     async putIfAbsent(key, bytes) {
       calls.puts += 1;
-      if (fault.put) throw fault.put;
-      if (objects.has(key)) return 'already-exists';
+      if (fault.put) {
+        throw fault.put;
+      }
+      if (objects.has(key)) {
+        return 'already-exists';
+      }
       objects.set(key, Uint8Array.from(bytes));
       // Another writer got there first with the same bytes.
       return fault.alreadyExists ? 'already-exists' : 'written';
     },
     async get(key, maxBytes) {
       calls.readLimits.push(maxBytes);
-      if (fault.get) throw fault.get;
+      if (fault.get) {
+        throw fault.get;
+      }
       const bytes = objects.get(key);
-      if (!bytes) throw new ObjectStorageError('missing');
-      if (bytes.byteLength > maxBytes)
+      if (!bytes) {
+        throw new ObjectStorageError('missing');
+      }
+      if (bytes.byteLength > maxBytes) {
         throw new ObjectStorageError('too-large');
+      }
       return bytes;
     },
   };
@@ -122,7 +132,7 @@ test('TP-4 encoding encrypts with AES-256-GCM under the current key, a fresh non
   const { encode } = setup(new KeyRing({ current: keyB, previous: [keyA] }));
   const [first, second] = await encode([small(), small()]);
   for (const encoded of [first!, second!]) {
-    assert.equal(text(encoded.metadata?.['encoding']), 'binary/encrypted');
+    assert.equal(text(encoded.metadata?.encoding), 'binary/encrypted');
     assert.equal(text(encoded.metadata?.['encryption-key-id']), 'key-b');
     assert.ok(!Buffer.from(serialize(encoded)).includes(canary));
     const data = Buffer.from(encoded.data!);
@@ -197,7 +207,7 @@ test('TP-8 failure messages and stack traces are encrypted and decode back exact
   const { failureConverter } = (await import(
     converter.failureConverterPath!
   )) as {
-    failureConverter: import('@temporalio/common').FailureConverter;
+    failureConverter: FailureConverter;
   };
   const error = new Error(`failed on ${canary}`);
   const failure = failureConverter.errorToFailure(
@@ -224,10 +234,10 @@ test('TP-10 TP-22 a payload over the threshold is stored and referenced by diges
   const overhead = JSON.parse(text(probe!.data)).size - CLAIM_THRESHOLD_BYTES;
   const atThreshold = CLAIM_THRESHOLD_BYTES - overhead;
   const [inline] = await encode([sized(atThreshold)]);
-  assert.equal(text(inline!.metadata?.['encoding']), 'binary/encrypted');
+  assert.equal(text(inline!.metadata?.encoding), 'binary/encrypted');
   assert.equal(serialize(inline!).byteLength, CLAIM_THRESHOLD_BYTES);
   const [reference] = await encode([sized(atThreshold + 1)]);
-  assert.equal(text(reference!.metadata?.['encoding']), 'offscreen/claim-v1');
+  assert.equal(text(reference!.metadata?.encoding), 'offscreen/claim-v1');
   const claim = JSON.parse(text(reference!.data));
   assert.deepEqual(Object.keys(claim).sort(), ['sha256', 'size']);
   assert.equal(claim.size, CLAIM_THRESHOLD_BYTES + 1);
@@ -319,7 +329,7 @@ test('TP-15 the converter encrypts before storing, so object storage only receiv
   assert.equal(objects.size, 1);
   for (const bytes of objects.values()) {
     const stored = PayloadMessage.decode(bytes);
-    assert.equal(text(stored.metadata?.['encoding']), 'binary/encrypted');
+    assert.equal(text(stored.metadata?.encoding), 'binary/encrypted');
     assert.ok(!Buffer.from(bytes).includes(canary));
   }
 });

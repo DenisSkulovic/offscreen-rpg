@@ -6,7 +6,10 @@ import { PROFILE_LIMITS, uuidSchema } from './schemas.js';
  * is validated here before it reaches SQL.
  */
 
-export type PageOptions = { limit?: number; cursor?: string };
+export interface PageOptions {
+  limit?: number;
+  cursor?: string;
+}
 
 /** Every list and history page: an integer from 1 to 50. */
 export const pageLimitSchema = z

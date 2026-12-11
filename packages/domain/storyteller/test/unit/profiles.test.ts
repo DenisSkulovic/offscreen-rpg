@@ -189,8 +189,9 @@ test('writerFacingSettings refuses unknown keys, NUL, lone surrogates, excess ta
   assert.ok(
     writerFacingSettingsSchema.safeParse({ tone: { tags: tags8 } }).success,
   );
-  const refuse = (value: unknown) =>
+  const refuse = (value: unknown) => {
     assert.ok(!writerFacingSettingsSchema.safeParse(value).success);
+  };
   refuse({ extra: true });
   refuse({ tone: { tags: ['ok\0'] } });
   refuse({ tone: { tags: ['x\ud800'] } });

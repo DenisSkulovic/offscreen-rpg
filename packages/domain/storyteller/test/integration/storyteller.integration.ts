@@ -828,7 +828,11 @@ const pending = async (promise: Promise<unknown>) => {
   return (
     (await Promise.race([
       promise.then(() => 'done'),
-      new Promise((resolve) => setTimeout(() => resolve(none), 400)),
+      new Promise((resolve) => {
+        setTimeout(() => {
+          resolve(none);
+        }, 400);
+      }),
     ])) === none
   );
 };
@@ -837,9 +841,11 @@ const pending = async (promise: Promise<unknown>) => {
 const within = <T>(promise: Promise<T>, ms: number) =>
   Promise.race([
     promise,
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error(`still pending after ${ms} ms`)), ms),
-    ),
+    new Promise<never>((_, reject) => {
+      setTimeout(() => {
+        reject(new Error(`still pending after ${ms} ms`));
+      }, ms);
+    }),
   ]);
 
 test('R01 a membership removal in flight serializes with single-profile reads; the catalogue reads its committed snapshot', async () => {

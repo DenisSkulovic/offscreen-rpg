@@ -51,10 +51,10 @@ async function mastraGrep(
       if (m) {
         seen.matches.set(Number(m[1]), {
           column: Number(m[2]) - 1,
-          text: m[3] as string,
+          text: m[3]!,
         });
       } else if (c) {
-        seen.context.set(Number(c[1]), c[2] as string);
+        seen.context.set(Number(c[1]), c[2]!);
       }
     }
     return seen;

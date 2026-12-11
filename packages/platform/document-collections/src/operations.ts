@@ -22,10 +22,18 @@ export interface Actor {
 }
 
 /** Outcomes shared by every operation; business refusals are returned, not thrown. */
-export type NotAvailable = { readonly kind: 'not-available' };
-export type Forbidden = { readonly kind: 'forbidden' };
-export type Retired = { readonly kind: 'retired' };
-export type OperationConflict = { readonly kind: 'operation-conflict' };
+export interface NotAvailable {
+  readonly kind: 'not-available';
+}
+export interface Forbidden {
+  readonly kind: 'forbidden';
+}
+export interface Retired {
+  readonly kind: 'retired';
+}
+export interface OperationConflict {
+  readonly kind: 'operation-conflict';
+}
 
 /** A non-member and a missing collection are indistinguishable by construction. */
 export const NOT_AVAILABLE: NotAvailable = { kind: 'not-available' };

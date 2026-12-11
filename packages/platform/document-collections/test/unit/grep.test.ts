@@ -37,14 +37,16 @@ const row = (path: string, text: string, id = path): CandidateRow => ({
 
 /** A stub fetcher over sorted rows, with the same keyset semantics as the SQL. */
 function stubFetcher(rows: CandidateRow[]) {
-  const sorted = [...rows].sort((a, b) =>
-    a.path === b.path
-      ? a.documentId.localeCompare(b.documentId)
-      : a.path < b.path
-        ? -1
-        : 1,
-  );
-  const calls: Array<{ after: unknown; size: number }> = [];
+  const sorted = [...rows].sort((a, b) => {
+    if (a.path === b.path) {
+      return a.documentId.localeCompare(b.documentId);
+    }
+    if (a.path < b.path) {
+      return -1;
+    }
+    return 1;
+  });
+  const calls: { after: unknown; size: number }[] = [];
   const fetch: PageFetcher = async (after, size, maxBytes = Infinity) => {
     calls.push({ after, size });
     const start =

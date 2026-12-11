@@ -44,7 +44,7 @@ after(async () => {
   await fx?.cleanup();
 });
 
-type Actor = { readonly userId: string };
+interface Actor { readonly userId: string }
 const op = () => randomUUID();
 /** A fresh account per test, so catalogue and membership state never leak between tests. */
 const user = (name: string): Actor => ({
@@ -158,7 +158,7 @@ const stillPending = async (promise: Promise<unknown>, ms = 400) => {
       () => 'settled',
       () => 'settled',
     ),
-    new Promise((resolve) => setTimeout(() => resolve(marker), ms)),
+    new Promise((resolve) => setTimeout(() => { resolve(marker); }, ms)),
   ]);
   return winner === marker;
 };
@@ -788,15 +788,15 @@ test('DC-79 a committed adoption keeps reading its exact edition after a later e
 });
 
 test('DC-40 DC-41 DC-45 DC-87 DC-92 pages hold at most 100 items with a bound continuation; an open range runs to the end, a preview stops at 32 Ki units', async () => {
-  const PAGE = 100;
-  const WINDOW = 32 * 1024; // MAX_WINDOW_UNITS
+  const pageSize = 100;
+  const windowUnits = 32 * 1024; // MAX_WINDOW_UNITS
   const owner = user('owner');
   const id = await newCollection(owner);
   const names = Array.from(
-    { length: PAGE + 1 },
+    { length: pageSize + 1 },
     (_, i) => `d${String(i).padStart(3, '0')}.md`,
   );
-  const long = `${'a'.repeat(WINDOW - 1)}😀${'b'.repeat(10)}`;
+  const long = `${'a'.repeat(windowUnits - 1)}😀${'b'.repeat(10)}`;
   const made = committed(
     await commitAs(owner, id, [
       ...names.map((name) => create(name, name)),
@@ -808,22 +808,22 @@ test('DC-40 DC-41 DC-45 DC-87 DC-92 pages hold at most 100 items with a bound co
   // Documents: a bounded page, then the remainder after the last path.
   const page = await listDocuments(db, owner, { ref, limit: 500 });
   assert.ok(page.kind === 'ok');
-  assert.equal(page.documents.length, PAGE);
-  assert.equal(page.nextAfterPath, names[PAGE - 1]);
+  assert.equal(page.documents.length, pageSize);
+  assert.equal(page.nextAfterPath, names[pageSize - 1]);
   const rest = await listDocuments(db, owner, {
     ref,
-    afterPath: names[PAGE - 1]!,
+    afterPath: names[pageSize - 1]!,
   });
   assert.ok(rest.kind === 'ok');
   assert.deepEqual(
     rest.documents.map((d) => d.path),
-    [names[PAGE], 'long.md'],
+    [names[pageSize], 'long.md'],
   );
 
   // The cursor form of the same listing is bound to its edition.
   const preview = await previewDocuments(db, owner, { ref, limit: 500 });
   assert.ok(preview.kind === 'ok' && preview.nextCursor !== undefined);
-  assert.equal(preview.items.length, PAGE);
+  assert.equal(preview.items.length, pageSize);
   for (const cursor of ['not-a-cursor', preview.nextCursor]) {
     assert.deepEqual(
       await previewDocuments(db, owner, {
@@ -839,17 +839,17 @@ test('DC-40 DC-41 DC-45 DC-87 DC-92 pages hold at most 100 items with a bound co
     readEditionChanges(tx, ref, { limit: 500 }),
   );
   assert.ok(changes.kind === 'ok');
-  assert.equal(changes.changes.length, PAGE);
+  assert.equal(changes.changes.length, pageSize);
 
   // DC-41: a range without an end runs to the end of the document.
   const longDoc = made.changed.find((c) => c.path === 'long.md')!;
   const tail = await readDocument(db, owner, {
     ref,
     documentId: longDoc.documentId,
-    range: { start: WINDOW - 1 },
+    range: { start: windowUnits - 1 },
   });
   assert.ok(tail.kind === 'ok');
-  assert.equal(tail.text, long.slice(WINDOW - 1));
+  assert.equal(tail.text, long.slice(windowUnits - 1));
 
   // DC-92: a preview without an end stops on a character boundary and says where to continue.
   const window = await previewDocument(db, owner, {
@@ -859,21 +859,21 @@ test('DC-40 DC-41 DC-45 DC-87 DC-92 pages hold at most 100 items with a bound co
   assert.ok(window.kind === 'ok');
   assert.deepEqual(
     [window.text.length, window.nextStart, window.edition, window.versionId],
-    [WINDOW - 1, WINDOW - 1, ref.edition, longDoc.versionId],
+    [windowUnits - 1, windowUnits - 1, ref.edition, longDoc.versionId],
   );
   assert.deepEqual(
     await previewDocument(db, owner, {
       ref,
       documentId: longDoc.documentId,
       start: 0,
-      end: WINDOW + 1,
+      end: windowUnits + 1,
     }),
     { kind: 'invalid-range' },
   );
 
   // History: a bounded page of one document's versions.
   let current = made.changed.find((c) => c.path === names[0])!;
-  for (let i = 0; i < PAGE; i += 1) {
+  for (let i = 0; i < pageSize; i += 1) {
     current = committed(
       await editDocument(db, owner, {
         collectionId: id,
@@ -890,15 +890,15 @@ test('DC-40 DC-41 DC-45 DC-87 DC-92 pages hold at most 100 items with a bound co
     limit: 500,
   });
   assert.ok(history.kind === 'ok');
-  assert.equal(history.versions.length, PAGE);
+  assert.equal(history.versions.length, pageSize);
   assert.ok(history.nextBeforeEdition !== undefined);
 
   // Catalogue: a bounded page.
   const collector = user('collector');
-  for (let i = 0; i <= PAGE; i += 1) {
+  for (let i = 0; i <= pageSize; i += 1) {
     await newCollection(collector, `C${String(i).padStart(3, '0')}`);
   }
   const listed = await catalogue(collector, { scope: 'mine', limit: 500 });
-  assert.equal(listed.items.length, PAGE);
+  assert.equal(listed.items.length, pageSize);
   assert.ok(listed.nextCursor !== undefined);
 });

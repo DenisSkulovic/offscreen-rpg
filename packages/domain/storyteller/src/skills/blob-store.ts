@@ -16,9 +16,9 @@ const toEntry = (row: BlobRow): StorageBlobEntry => ({
   createdAt: new Date(row.createdAt),
 });
 
-type SkillBlobReader = {
+interface SkillBlobReader {
   getMany(hashes: string[]): Promise<Map<string, StorageBlobEntry>>;
-};
+}
 
 /**
  * Confirms a tree has `expectedDigest` and every entry's blob is present with
@@ -80,7 +80,9 @@ export class PostgresBlobStore extends BlobStore {
   }
 
   /** The table belongs to the migration stream; nothing to create here. */
-  async init(): Promise<void> {}
+  async init(): Promise<void> {
+    void 0;
+  }
 
   async put(entry: StorageBlobEntry): Promise<void> {
     await this.putMany([entry]);

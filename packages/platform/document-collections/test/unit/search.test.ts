@@ -140,7 +140,7 @@ test('content statement is scoped, masked before ranking, per chunk and keyset o
     text.indexOf('<> all(') < text.indexOf('limit'),
     'mask precedes limit',
   );
-  assert.ok(text.indexOf('"to_edition" is null') >= 0);
+  assert.ok(text.includes('"to_edition" is null'));
   assert.match(
     text,
     /order by page\.score desc, page\.path collate "C", page\.document_id/,
@@ -250,7 +250,7 @@ function fakeDb(editionRows: unknown[], executeRows: unknown[][] = []) {
   const chain: unknown = new Proxy(() => undefined, {
     get: (_t, key) =>
       key === 'then'
-        ? (resolve: (value: unknown) => void) => resolve(editionRows)
+        ? (resolve: (value: unknown) => void) => { resolve(editionRows); }
         : () => chain,
   });
   const tx: Record<string, unknown> = {
@@ -457,7 +457,7 @@ test('DC-78 DC-89 a statement timeout is reported as incomplete, not as no match
   const fake = fakeDb([{ edition: 3 }]);
   const tx = {
     select: () => ({
-      then: (r: (v: unknown) => void) => r([{ edition: 3 }]),
+      then: (r: (v: unknown) => void) => { r([{ edition: 3 }]); },
       from() {
         return this;
       },
@@ -483,7 +483,7 @@ test('DC-78 DC-89 a statement timeout is reported as incomplete, not as no match
       return fn(inner as unknown as Tx);
     },
   } as unknown as Db;
-  void fake;
+  fake;
   assert.deepEqual(
     await searchDocuments(db, ref, {
       query: 'x',
@@ -521,7 +521,7 @@ test('DC-59 rankWorkingBodies refuses bad queries and bodies; ranks by score the
     kind: 'ok',
     ranked: [],
   });
-  void fake;
+  fake;
 });
 
 test('DC-42 DC-47 documentHistory authorizes first, validates the edition and the cursor', async () => {
@@ -575,7 +575,7 @@ test('DC-42 DC-47 documentHistory authorizes first, validates the edition and th
 // On-demand ranked search, snapshot and retry
 // ---------------------------------------------------------------------------
 
-const DOC = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+const docId = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 
 /** Transaction double for a non-indexed edition; answers each statement by its SQL text. */
 function onDemandDb(opts: {
@@ -589,7 +589,7 @@ function onDemandDb(opts: {
   const digest = (id: number) =>
     createHash('sha256').update(texts.get(id)!).digest('hex');
   const chain: Record<string, unknown> = {
-    then: (resolve: (v: unknown) => void) => resolve([{ edition: 3 }]),
+    then: (resolve: (v: unknown) => void) => { resolve([{ edition: 3 }]); },
   };
   for (const method of ['from', 'where']) {
     chain[method] = () => chain;
@@ -606,8 +606,8 @@ function onDemandDb(opts: {
       if (text.includes('as byte_length')) {
         return {
           rows: opts.versions.map((v) => ({
-            document_id: DOC(v.id),
-            version_id: DOC(v.id),
+            document_id: docId(v.id),
+            version_id: docId(v.id),
             path: v.path,
             digest: digest(v.id),
             byte_length: v.bytes,
@@ -626,7 +626,7 @@ function onDemandDb(opts: {
       if (text.includes('jsonb_to_recordset')) {
         return {
           rows: Object.entries(opts.scores).map(([id, score]) => ({
-            id: DOC(Number(id)),
+            id: docId(Number(id)),
             score: String(score),
             best_chunk: 0,
           })),

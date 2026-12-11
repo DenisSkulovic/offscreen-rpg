@@ -47,7 +47,7 @@ function prose(random: () => number, bytes: number): string {
     const n = 6 + Math.floor(random() * 10);
     const words: string[] = [];
     for (let i = 0; i < n; i++) {
-      words.push(VOCAB[Math.floor(random() ** 2 * VOCAB.length)] as string);
+      words.push(VOCAB[Math.floor(random() ** 2 * VOCAB.length)]!);
     }
     const line = words.join(' ') + (random() < 0.15 ? '\n' : '');
     lines.push(line);
@@ -99,7 +99,7 @@ perf('performance probe: 5,000 documents plus one 8 MiB body', async () => {
   // set 1 the first touch after a PostgreSQL restart (empty shared_buffers, plan and
   // catalog caches). 6 shapes x 6 each = 36 distinct queries per kind and per set.
   const word = (set: number, k: number, base: number) =>
-    VOCAB[base + set * 211 + k * 17] as string;
+    VOCAB[base + set * 211 + k * 17]!;
   const searchSet = (set: number): string[] =>
     Array.from({ length: 6 }, (_, k) => [
       `rareterm${set * 250 + k * 31 + 3}`, // rare term

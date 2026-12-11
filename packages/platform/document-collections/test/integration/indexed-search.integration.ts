@@ -103,8 +103,8 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
   const old = await provision({ stopAfter: '0004_stories' });
   const seed = new Client({ connectionString: old.superUrl });
   try {
-    const A = randomUUID();
-    const C = randomUUID();
+    const alphaCollectionId = randomUUID();
+    const charlieCollectionId = randomUUID();
     const docs = {
       a1: randomUUID(),
       a2: randomUUID(),
@@ -130,8 +130,8 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
     await seed.connect();
     await seed.query("set session_replication_role = 'replica'");
     for (const [id, name] of [
-      [A, 'A'],
-      [C, 'C'],
+      [alphaCollectionId, 'A'],
+      [charlieCollectionId, 'C'],
     ] as const) {
       await seed.query(
         `insert into document_collection (id, creator_user_id, creation_operation_id, creation_digest, mode)
@@ -142,7 +142,7 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
         `insert into collection_grant (collection_id, user_id, role) values ($1, 'alice', 'owner')`,
         [id],
       );
-      const last = id === A ? 3 : 1;
+      const last = id === alphaCollectionId ? 3 : 1;
       for (let edition = 0; edition <= last; edition += 1) {
         await seed.query(
           `insert into collection_edition (collection_id, edition, title, operation_id) values ($1, $2, $3, $4)`,
@@ -151,11 +151,11 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
       }
     }
     for (const [id, collectionId] of [
-      [docs.a1, A],
-      [docs.a2, A],
-      [docs.a3, A],
-      [docs.a4, A],
-      [docs.c1, C],
+      [docs.a1, alphaCollectionId],
+      [docs.a2, alphaCollectionId],
+      [docs.a3, alphaCollectionId],
+      [docs.a4, alphaCollectionId],
+      [docs.c1, charlieCollectionId],
     ] as const) {
       await seed.query(
         `insert into collection_document (id, collection_id) values ($1, $2)`,
@@ -188,17 +188,17 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
          values ($1, $2, $3, $4, $5, $6, $6, 'text/markdown', $7)`,
         [collectionId, documentId, from, to, versionId, path, sha(body)],
       );
-    await version(A, docs.a1, 1, 2, versions.a1v1, 'one.md', bodies.b1);
-    await version(A, docs.a1, 2, null, versions.a1v2, 'one.md', bodies.b2);
-    await version(A, docs.a2, 1, null, versions.a2v1, 'shared.md', bodies.bs);
-    await version(A, docs.a3, 3, null, versions.a3v1, 'three.md', bodies.b3);
-    await version(A, docs.a4, 2, 3, versions.a4v1, 'gone.md', bodies.b4);
-    await version(C, docs.c1, 1, null, versions.c1v1, 'shared.md', bodies.bs);
+    await version(alphaCollectionId, docs.a1, 1, 2, versions.a1v1, 'one.md', bodies.b1);
+    await version(alphaCollectionId, docs.a1, 2, null, versions.a1v2, 'one.md', bodies.b2);
+    await version(alphaCollectionId, docs.a2, 1, null, versions.a2v1, 'shared.md', bodies.bs);
+    await version(alphaCollectionId, docs.a3, 3, null, versions.a3v1, 'three.md', bodies.b3);
+    await version(alphaCollectionId, docs.a4, 2, 3, versions.a4v1, 'gone.md', bodies.b4);
+    await version(charlieCollectionId, docs.c1, 1, null, versions.c1v1, 'shared.md', bodies.bs);
     // A Story configuration reference to the historical edition 1 of A (OD-W10-1 carries it as eager).
     await seed.query(
       `insert into story_configuration_reference (story_id, configuration_revision, collection_id, edition, alias)
        values ($1, 1, $2, 1, 'base')`,
-      [randomUUID(), A],
+      [randomUUID(), alphaCollectionId],
     );
     await seed.end();
 
@@ -209,17 +209,17 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
       await rowsOf(
         sql`select collection_id, edition, mode from collection_indexed_edition order by 1, 2`,
       ),
-      [{ collection_id: A, edition: 1, mode: 'eager' }],
+      [{ collection_id: alphaCollectionId, edition: 1, mode: 'eager' }],
     );
     assert.deepEqual(
-      [...(await indexedDigests(A))].sort(),
+      [...(await indexedDigests(alphaCollectionId))].sort(),
       [bodies.b1, bodies.b2, bodies.bs, bodies.b3].map(sha).sort(),
       'edition 1 (pinned) and the open versions are indexed; the orphan body is not',
     );
-    assert.deepEqual([...(await indexedDigests(C))], [sha(bodies.bs)]);
+    assert.deepEqual([...(await indexedDigests(charlieCollectionId))], [sha(bodies.bs)]);
     assert.equal(
       await count(
-        sql`select count(*) n from collection_search_chunk where collection_id = ${A}`,
+        sql`select count(*) n from collection_search_chunk where collection_id = ${alphaCollectionId}`,
       ),
       4,
       'chunks follow the indexed texts',
@@ -230,7 +230,7 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
       ),
       2,
     );
-    for (const id of [A, C]) {
+    for (const id of [alphaCollectionId, charlieCollectionId]) {
       assert.equal(
         await count(
           sql`select count(*) n from collection_content where collection_id = ${id} and digest = ${sha(bodies.bs)}`,
@@ -248,14 +248,14 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
 
     // Every version of every document reads byte-exact.
     const expected: [string, number, string, string][] = [
-      [A, 1, docs.a1, bodies.b1],
-      [A, 2, docs.a1, bodies.b2],
-      [A, 3, docs.a1, bodies.b2],
-      [A, 1, docs.a2, bodies.bs],
-      [A, 3, docs.a2, bodies.bs],
-      [A, 3, docs.a3, bodies.b3],
-      [A, 2, docs.a4, bodies.b4],
-      [C, 1, docs.c1, bodies.bs],
+      [alphaCollectionId, 1, docs.a1, bodies.b1],
+      [alphaCollectionId, 2, docs.a1, bodies.b2],
+      [alphaCollectionId, 3, docs.a1, bodies.b2],
+      [alphaCollectionId, 1, docs.a2, bodies.bs],
+      [alphaCollectionId, 3, docs.a2, bodies.bs],
+      [alphaCollectionId, 3, docs.a3, bodies.b3],
+      [alphaCollectionId, 2, docs.a4, bodies.b4],
+      [charlieCollectionId, 1, docs.c1, bodies.bs],
     ];
     for (const [collectionId, edition, documentId, text] of expected) {
       const read = await readDocument(db, alice, {
@@ -266,20 +266,20 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
       assert.equal(read.text, text);
     }
     // Search over the current edition returns the same items as before; historical editions too.
-    const head = await search(A, 3, 'currentterm');
+    const head = await search(alphaCollectionId, 3, 'currentterm');
     assert.ok(head.kind === 'ok' && head.incomplete === undefined);
     assert.deepEqual(paths(head.items), ['one.md', 'three.md']);
-    const pinned = await search(A, 1, 'legacyterm');
+    const pinned = await search(alphaCollectionId, 1, 'legacyterm');
     assert.ok(pinned.kind === 'ok');
     assert.deepEqual(paths(pinned.items), ['one.md']);
-    const orphan = await search(A, 2, 'orphanterm');
+    const orphan = await search(alphaCollectionId, 2, 'orphanterm');
     assert.ok(orphan.kind === 'ok');
     assert.deepEqual(
       paths(orphan.items),
       ['gone.md'],
       'an unindexed historical edition searches on demand',
     );
-    const shared = await search(C, 1, 'sharedterm');
+    const shared = await search(charlieCollectionId, 1, 'sharedterm');
     assert.ok(shared.kind === 'ok');
     assert.deepEqual(paths(shared.items), ['shared.md']);
   } finally {

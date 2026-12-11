@@ -70,7 +70,7 @@ function fakeTx(
       }
       if (sql.includes('with recursive')) {
         // Follows bases as far as the statement's own level bound allows.
-        const maxLevel = params.find((p) => typeof p === 'number') as number;
+        const maxLevel = params.find((p) => typeof p === 'number')!;
         const rows = [];
         for (const target of digests) {
           let lvl = 0;
@@ -91,9 +91,15 @@ function fakeTx(
           }
         }
         // order by target, lvl desc
-        rows.sort((a, b) =>
-          a.target === b.target ? b.lvl - a.lvl : a.target < b.target ? -1 : 1,
-        );
+        rows.sort((a, b) => {
+          if (a.target === b.target) {
+            return b.lvl - a.lvl;
+          }
+          if (a.target < b.target) {
+            return -1;
+          }
+          return 1;
+        });
         return { rows };
       }
       if (sql.includes('group by base_digest')) {
@@ -104,8 +110,8 @@ function fakeTx(
           }
         }
         return {
-          rows: [...counts].map(([base_digest, n]) => ({
-            base_digest,
+          rows: [...counts].map(([baseDigest, n]) => ({
+            base_digest: baseDigest,
             n: String(n),
           })),
         };
@@ -229,7 +235,7 @@ test('readTexts: a missing target and a chain whose deepest row has a base are c
   await assert.rejects(
     readTexts(fakeTx(headless).tx, COLLECTION, [digestOf(texts[1]!)]),
     (error: unknown) =>
-      error instanceof CorruptContentError && /full frame/.test(error.message),
+      error instanceof CorruptContentError && error.message.includes('full frame'),
   );
 });
 

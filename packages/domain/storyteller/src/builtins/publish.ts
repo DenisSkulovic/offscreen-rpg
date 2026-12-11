@@ -46,12 +46,12 @@ export type PublishFailure =
   | { operation: 'skill'; skill: string; sqlstate?: string }
   | ({ operation: 'profile' } & TransactionFailure);
 
-type Release = {
+interface Release {
   profileId: string;
   revisionId: string;
   sourceSequence: number;
   manifestDigest: string;
-};
+}
 
 export type PublishBuiltinResult =
   | ({ status: 'published' } & Release)

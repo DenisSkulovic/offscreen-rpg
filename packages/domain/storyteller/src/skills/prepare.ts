@@ -50,7 +50,10 @@ export type PrepareResult =
   | { status: 'prepared'; skill: PreparedSkill }
   | { status: 'refused'; code: SkillRefusal; path?: string };
 
-type Refusal = { code: SkillRefusal; path?: string };
+interface Refusal {
+  code: SkillRefusal;
+  path?: string;
+}
 
 function validPath(path: string): boolean {
   if (

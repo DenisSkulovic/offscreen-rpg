@@ -223,7 +223,7 @@ test('DC-54 astral and non-ASCII case-insensitive patterns find every match the 
   // non-ASCII case-insensitive: JS decides; the provider must not narrow it away.
   const e = await grep('é', false);
   const want = extractLines(
-    CORPUS.get('c/unicode.md') as string,
+    CORPUS.get('c/unicode.md')!,
     /é/gi,
   ).matches;
   assert.ok(want.length >= 1);
@@ -337,8 +337,8 @@ test('DC-54 path-scoped grep (directory and file root) agrees with Mastra and ne
 test('DC-58 masked documents are absent from results and counts', async () => {
   const ref = refOf(collectionId, edition);
   const masked = new Set([
-    ids.get('a/one.md') as string,
-    ids.get('top.md') as string,
+    ids.get('a/one.md')!,
+    ids.get('top.md')!,
   ]);
   const visible = new Map(
     [...CORPUS].filter(([p]) => p !== 'a/one.md' && p !== 'top.md'),
@@ -379,7 +379,7 @@ test('DC-58 masked documents are absent from results and counts', async () => {
       pattern: '^..$',
       path: '',
       caseSensitive: true,
-      maskedDocumentIds: new Set([ids.get('c/astral.md') as string]),
+      maskedDocumentIds: new Set([ids.get('c/astral.md')!]),
     });
     assert.deepEqual(dot.results, []);
   } finally {
@@ -389,7 +389,7 @@ test('DC-58 masked documents are absent from results and counts', async () => {
 
 test('DC-58 DC-55 an upper-case masked UUID is excluded from grep; a non-UUID mask and a NUL pattern are refused', async () => {
   const ref = refOf(collectionId, edition);
-  const id = ids.get('a/one.md') as string;
+  const id = ids.get('a/one.md')!;
   const base = { pattern: 'foo', path: '', caseSensitive: true } as const;
   const all = await runGrep(db, ref, base);
   assert.ok(all.results.some((r) => r.path === 'a/one.md'));
@@ -927,10 +927,10 @@ test('DC-54 DC-58 bulk equivalence with Mastra on a generated multi-directory co
   const masked = new Set(
     [...docs.keys()]
       .filter((_, i) => i % 7 === 0)
-      .map((p) => idMap.get(p) as string),
+      .map((p) => idMap.get(p)!),
   );
   const visible = new Map(
-    [...docs].filter(([p]) => !masked.has(idMap.get(p) as string)),
+    [...docs].filter(([p]) => !masked.has(idMap.get(p)!)),
   );
   const mastra = await mastraWorkspace(visible);
   try {

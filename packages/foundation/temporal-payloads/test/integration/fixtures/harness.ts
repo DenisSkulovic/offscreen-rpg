@@ -18,7 +18,7 @@ export function requireNativeSandbox(): string {
   const envOk = Object.keys(process.env).every(
     (k) => k === 'TEMPORAL_CLI' || k.startsWith('NODE_TEST_'),
   );
-  const cli = process.env['TEMPORAL_CLI'];
+  const cli = process.env.TEMPORAL_CLI;
   if (
     interfaces.length !== 1 ||
     interfaces[0] !== 'lo' ||

@@ -69,11 +69,13 @@ export type InvalidQueryReason =
   | 'too-many-masked'
   | 'invalid-masked-id';
 
-export type InvalidQuery = {
+export interface InvalidQuery {
   readonly kind: 'invalid-query';
   readonly reason: InvalidQueryReason;
-};
-export type InvalidCursor = { readonly kind: 'invalid-cursor' };
+}
+export interface InvalidCursor {
+  readonly kind: 'invalid-cursor';
+}
 
 export interface SearchItem {
   readonly documentId: string;
@@ -417,19 +419,19 @@ export function buildMetadataStatement(
 // Execution
 // ---------------------------------------------------------------------------
 
-type ContentRow = {
+interface ContentRow {
   document_id: string;
   version_id: string;
   path: string;
   score: string;
   chunk_text: string | null;
   lines_before: string | number | null;
-};
-type MetadataRow = {
+}
+interface MetadataRow {
   document_id: string;
   version_id: string;
   path: string;
-};
+}
 
 const isStatementTimeout = (error: unknown): boolean => {
   for (

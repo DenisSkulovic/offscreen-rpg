@@ -16,7 +16,7 @@ Columns: `workspace`, `file`, `line`, `column`, `rule`, `group`, `severity`, `me
 
 `packages/web/admin`, `packages/web/document-viewer`, `packages/web/http`, `packages/web/library`, `packages/foundation/object-storage`, `packages/web/story-workbench`, `packages/web/stories`, `packages/web/story-play`, `tools/verification`. Their lint exits 0. They have no rows.
 
-## Lint | 3,380 rows | evidence/lint.tsv
+## Lint | 3,291 rows | evidence/lint.tsv
 
 Re-recorded 2026-12-11 after the naming and program-entry rules. The first snapshot had 5,616 rows. Copied keys, unused `_` bindings, class and story names, program shebangs and `process.exit`, and everything under `work/archive/` are no longer rows. What remains is a real miss against the current rules. Ten of the rows are warnings; `--max-warnings 0` still fails the script.
 
@@ -36,18 +36,18 @@ Re-recorded 2026-12-11 after the naming and program-entry rules. The first snaps
 | Workspace | Status | Model | Total | Cheap | Careful |
 | --- | --- | --- | ---: | ---: | ---: |
 | packages/domain/story-play | open | careful | 1920 | 164 | 1756 |
-| packages/platform/document-collections | open | careful | 523 | 67 | 456 |
+| packages/platform/document-collections | open | careful | 485 | 0 | 485 |
 | apps/web | open | careful | 129 | 0 | 129 |
 | root | open | careful | 48 | 0 | 48 |
 | packages/domain/stories | open | careful | 110 | 0 | 110 |
 | apps/api | open | careful | 27 | 0 | 27 |
 | packages/ai/models | open | careful | 52 | 0 | 52 |
-| packages/commerce/usage | open | careful | 86 | 5 | 81 |
-| packages/domain/storyteller | open | careful | 80 | 10 | 70 |
-| packages/foundation/temporal-payloads | open | careful | 79 | 12 | 67 |
+| packages/commerce/usage | open | careful | 82 | 0 | 82 |
+| packages/domain/storyteller | open | careful | 72 | 0 | 72 |
+| packages/foundation/temporal-payloads | open | careful | 67 | 0 | 67 |
 | packages/web/story-play | clear | split | 0 | 0 | 0 |
 | packages/foundation/db | open | careful | 32 | 0 | 32 |
-| packages/web/design-system | open | careful | 59 | 10 | 49 |
+| packages/web/design-system | open | careful | 49 | 0 | 49 |
 | packages/platform/authn | open | careful | 27 | 0 | 27 |
 | packages/web/stories | clear | split | 0 | 0 | 0 |
 | packages/web/authn | open | careful | 14 | 0 | 14 |

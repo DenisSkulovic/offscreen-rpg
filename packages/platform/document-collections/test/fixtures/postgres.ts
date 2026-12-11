@@ -83,7 +83,7 @@ function truncatedHistory(tag: string): { folder: string; remove(): void } {
   );
   return {
     folder: root,
-    remove: () => rmSync(root, { recursive: true, force: true }),
+    remove: () => { rmSync(root, { recursive: true, force: true }); },
   };
 }
 

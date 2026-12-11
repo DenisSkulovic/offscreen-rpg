@@ -84,7 +84,7 @@ test('abort terminates the worker and later bodies are refused with the same rea
   });
   try {
     const pending = matcher.matchBody('ab'.repeat(40_000) + 'd');
-    setTimeout(() => controller.abort(), 20);
+    setTimeout(() => { controller.abort(); }, 20);
     await assert.rejects(pending, { reason: 'aborted' });
     await assert.rejects(matcher.matchBody('x'), { reason: 'aborted' });
   } finally {

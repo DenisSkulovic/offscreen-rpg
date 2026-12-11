@@ -7,10 +7,10 @@ import { TransactionRollbackError } from 'drizzle-orm';
  * `sqlstate` is the database error code when there is one; nothing else of the
  * error (message, query, parameters) is kept.
  */
-export type TransactionFailure = {
+export interface TransactionFailure {
   phase: 'before-commit' | 'rolled-back' | 'commit';
   sqlstate?: string;
-};
+}
 
 /** The SQLSTATE of a database error, possibly wrapped by Drizzle, or undefined. */
 export function sqlstateOf(error: unknown): string | undefined {

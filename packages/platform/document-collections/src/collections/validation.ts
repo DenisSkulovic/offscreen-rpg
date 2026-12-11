@@ -41,10 +41,10 @@ export function titleWithinBounds(title: string): boolean {
   return length >= 1 && length <= 200;
 }
 
-export type InvalidInput = {
+export interface InvalidInput {
   readonly kind: 'invalid-input';
   readonly issues: readonly string[];
-};
+}
 
 export function invalidInput(error: z.ZodError): InvalidInput {
   return {

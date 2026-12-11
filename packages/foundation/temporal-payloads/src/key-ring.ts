@@ -50,7 +50,7 @@ const ring = z.strictObject({
 /** Reads the key ring from `PAYLOAD_CODEC_KEYS`; an error names the variable, never its value. */
 export function readKeyRing(env: Record<string, string | undefined>): KeyRing {
   try {
-    return new KeyRing(ring.parse(JSON.parse(env['PAYLOAD_CODEC_KEYS'] ?? '')));
+    return new KeyRing(ring.parse(JSON.parse(env.PAYLOAD_CODEC_KEYS ?? '')));
   } catch {
     // Parse errors can quote their input, which is key material.
     throw new Error('Invalid payload key configuration: PAYLOAD_CODEC_KEYS');
