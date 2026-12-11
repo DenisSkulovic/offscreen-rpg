@@ -1,55 +1,65 @@
-import { Button } from '@offscreen/design-system';
 import type { ArchivePage } from '@offscreen/story-play/schemas';
+import { archiveHref, type OpenDocument } from '../address';
+import { SelectionLink } from './selection-link';
 
-type Item = ArchivePage['items'][number];
-type Folder = { folders: Map<string, Folder>; files: [string, Item][] };
+type DocumentSummary = ArchivePage['items'][number];
+interface Folder {
+  folders: Map<string, Folder>;
+  files: [string, DocumentSummary][];
+}
 
 const emptyFolder = (): Folder => ({ folders: new Map(), files: [] });
 
 /** Folders come from the document paths alone. */
-function treeOf(items: readonly Item[]): Folder {
+function treeOf(documents: readonly DocumentSummary[]): Folder {
   const root = emptyFolder();
-  for (const item of items) {
-    const parts = item.path.split('/').filter(Boolean);
-    const name = parts.pop() ?? item.path;
+  for (const document of documents) {
+    const parts = document.path.split('/').filter(Boolean);
+    const name = parts.pop() ?? document.path;
     let folder = root;
     for (const part of parts) {
       let next = folder.folders.get(part);
       if (!next) {
-        folder.folders.set(part, (next = emptyFolder()));
+        next = emptyFolder();
+        folder.folders.set(part, next);
       }
       folder = next;
     }
-    folder.files.push([name, item]);
+    folder.files.push([name, document]);
   }
   return root;
 }
 
-type Choose = {
-  selected: string | undefined;
-  onSelect: (item: Item) => void;
-};
+interface TreeProps {
+  storyId: string;
+  publicationId: string;
+  open: OpenDocument | undefined;
+}
 
-function Level({ folder, selected, onSelect }: Choose & { folder: Folder }) {
+function FolderList({ folder, ...props }: TreeProps & { folder: Folder }) {
   return (
     <ul className="space-y-1 pl-3">
       {[...folder.folders].map(([name, child]) => (
         <li key={`folder:${name}`}>
-          <span className="font-medium break-all">{name}/</span>
-          <Level folder={child} selected={selected} onSelect={onSelect} />
+          <span className="font-medium [overflow-wrap:anywhere]">{name}/</span>
+          <FolderList folder={child} {...props} />
         </li>
       ))}
-      {folder.files.map(([name, item]) => (
-        <li key={item.documentId}>
-          <Button
-            type="button"
-            variant="link"
-            className="h-auto min-h-6 justify-start px-0 text-left whitespace-normal break-all underline aria-[current=true]:font-semibold"
-            aria-current={item.documentId === selected}
-            onClick={() => onSelect(item)}
+      {folder.files.map(([name, document]) => (
+        <li key={document.documentId}>
+          <SelectionLink
+            href={archiveHref(props.storyId, {
+              publicationId: props.publicationId,
+              open: {
+                documentId: document.documentId,
+                versionId: document.versionId,
+                start: 0,
+              },
+            })}
+            isCurrent={document.documentId === props.open?.documentId}
           >
             {name}
-          </Button>
+          </SelectionLink>
         </li>
       ))}
     </ul>
@@ -57,13 +67,8 @@ function Level({ folder, selected, onSelect }: Choose & { folder: Folder }) {
 }
 
 export function DocumentTree({
-  items,
-  selected,
-  onSelect,
-}: Choose & { items: readonly Item[] }) {
-  return (
-    <nav aria-label="Documents">
-      <Level folder={treeOf(items)} selected={selected} onSelect={onSelect} />
-    </nav>
-  );
+  documents,
+  ...props
+}: TreeProps & { documents: readonly DocumentSummary[] }) {
+  return <FolderList folder={treeOf(documents)} {...props} />;
 }

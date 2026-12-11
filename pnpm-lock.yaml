@@ -1325,6 +1325,9 @@ importers:
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.107.1(@types/react@19.3.0)(react@19.3.0)
+      server-only:
+        specifier: 0.0.1
+        version: 0.0.1
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*

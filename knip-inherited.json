@@ -22,7 +22,6 @@
   "packages/web/design-system",
   "packages/web/document-viewer",
   "packages/web/http",
-  "packages/web/library",
   "packages/web/stories",
   "packages/web/story-play",
   "packages/web/story-workbench",

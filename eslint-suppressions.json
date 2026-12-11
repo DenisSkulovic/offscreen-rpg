@@ -933,22 +933,6 @@
       "count": 1
     }
   },
-  "packages/web/library/src/queries.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/web/library/src/screens/archive-screen.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "packages/web/stories/src/components/customize-panel.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1

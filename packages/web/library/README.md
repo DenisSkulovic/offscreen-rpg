@@ -8,22 +8,24 @@ The story archive screen: a story's Library documents as of a chosen publication
 
 | Entry | Contents |
 | --- | --- |
-| `@offscreen/library-web` | `ArchiveScreen` and its props and selection types |
+| `@offscreen/library-web` | `ArchiveScreen` |
+| `@offscreen/library-web/server` | `loadArchive`: the first view read on the server, or the address of the latest publication to redirect to |
 
 ## Where to start
 
-- `src/screens/archive-screen.tsx`: publication choice, document tree and the open document.
-- `src/components/document-tree.tsx`, `src/components/publication-select.tsx`, `src/components/version-history.tsx`.
-- `src/queries.ts`: archive reads.
+- `src/address.ts`: the selection lives only in the address (`publication`, `document`, `version`, `start`); a new selection is a history entry (`pushState`, which Next keeps in step with `useSearchParams`).
+- `src/screens/archive-screen.tsx`: reads the address and composes the regions; any read answering 400 or 404 shows "not available".
+- `src/queries.ts`: the archive reads as TanStack Query options, shared by the browser and `src/server/index.ts`.
+- `src/components/`: one component per region (publications, documents, open document, version history), each with its loading, failure, empty and populated states.
 
 Documents render through [`@offscreen/document-viewer`](../document-viewer/README.md).
 
 ## Development
 
-`pnpm --filter @offscreen/library-web test` runs the specification tests, titled by the `LW` IDs they prove; expected failures mark `(not built)` statements.
+`pnpm --filter @offscreen/library-web test` runs the specification tests, titled by the `LW` IDs they prove; `todo` tests mark statements not built or needing a browser. Without a Next router, `test/next-navigation.ts` stands in for Next's sync of `useSearchParams` with native history calls.
 
 ## Known gaps
 
-- The product page marks the story archive itself `(not built)`; this screen is a partial realization without spoiler classification (LW-6), which Story Play currently places outside its scope.
-- The selection is kept in component state and mirrored into the address with `history.replaceState`, so it has two owners.
-- Reads use `staleTime: Infinity` and no retry, against the stack's default of 30 s and one transient retry; no requirement asks for the difference.
+- LW-5: the document read does not return the version's media type, so the screen takes it from the document pages already read; a version outside them renders as plain text. Story Play's archive document response (`archiveDocumentSchema`) would need `mediaType`.
+- LW-6: spoiler classification is not in any archive read, and Story Play places spoiler disclosure outside its current scope.
+- LW-17: keyboard operation at a 320 CSS pixel viewport needs a browser suite; the heading outline, current markers and polite loading are tested.
