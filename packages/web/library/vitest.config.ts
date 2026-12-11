@@ -6,7 +6,6 @@ export default defineConfig({
   test: {
     environment: 'happy-dom',
     environmentOptions: {
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- Vitest names this option.
       happyDOM: { url: 'http://localhost:3000' },
     },
     setupFiles: ['./test/setup.ts'],

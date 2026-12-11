@@ -1,0 +1,57 @@
+depcruise "apps/*/{app,src,test,e2e}" "apps/*/*.{ts,mts,mjs}" "packages/*/*/{src,test,stories,scripts,.storybook}" "packages/*/*/*.{ts,mts,mjs}" "tools/*/{src,test,scripts,runner,suites}" "tools/*/*.{ts,mts,mjs}" --config .dependency-cruiser.cjs --output-type err-long
+
+  error web-peer-isolation: packages/web/story-play/src/use-command.ts → packages/web/authn/src/index.ts
+    A web package imports no other web package except the shared leaves
+    design-system and document-viewer, and the downward HTTP transport.
+
+  error web-peer-isolation: packages/web/story-play/src/live/use-story-events.ts → packages/web/authn/src/index.ts
+    A web package imports no other web package except the shared leaves
+    design-system and document-viewer, and the downward HTTP transport.
+
+  error web-peer-isolation: packages/web/story-play/src/live/use-progress-fallback.ts → packages/web/authn/src/index.ts
+    A web package imports no other web package except the shared leaves
+    design-system and document-viewer, and the downward HTTP transport.
+
+  error web-peer-isolation: packages/web/stories/src/use-launch.ts → packages/web/authn/src/index.ts
+    A web package imports no other web package except the shared leaves
+    design-system and document-viewer, and the downward HTTP transport.
+
+  error no-cross-package-relative: tools/verification/suites/infra/manifest.mjs → infra/verification/verify.mjs
+    A relative or absolute file import must stay inside its own workspace;
+    import another workspace by package name.
+
+  error no-cross-package-relative: tools/verification/suites/infra/adapter.test.mjs → infra/verification/verify.mjs
+    A relative or absolute file import must stay inside its own workspace;
+    import another workspace by package name.
+
+  error no-cross-package-relative: tools/verification/suites/infra/adapter.mjs → infra/verification/diagnostic-engine.mjs
+    A relative or absolute file import must stay inside its own workspace;
+    import another workspace by package name.
+
+  error no-cross-package-relative: tools/verification/runner/report.mjs → infra/verification/diagnostic-engine.mjs
+    A relative or absolute file import must stay inside its own workspace;
+    import another workspace by package name.
+
+  error no-cross-package-relative: tools/verification/runner/execute.test.mjs → infra/verification/diagnostic-engine.mjs
+    A relative or absolute file import must stay inside its own workspace;
+    import another workspace by package name.
+
+  error no-cross-package-relative: tools/verification/runner/execute.mjs → infra/verification/diagnostic-engine.mjs
+    A relative or absolute file import must stay inside its own workspace;
+    import another workspace by package name.
+
+  error no-cross-package-relative: apps/web/e2e/support/workbench-scripted-model.mjs → infra/development/scripted-model.mjs
+    A relative or absolute file import must stay inside its own workspace;
+    import another workspace by package name.
+
+  error no-cross-package-relative: apps/web/e2e/support/harness.unit.mjs → infra/development/host-identity.mjs
+    A relative or absolute file import must stay inside its own workspace;
+    import another workspace by package name.
+
+  error no-cross-package-relative: apps/web/e2e/support/funding.ts → infra/development/usage-operator.mjs
+    A relative or absolute file import must stay inside its own workspace;
+    import another workspace by package name.
+
+
+x 13 dependency violations (13 errors, 0 warnings). 1323 modules, 5864 dependencies cruised.
+

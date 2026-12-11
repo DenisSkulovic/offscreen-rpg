@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- LoggerService signatures; arguments are deliberately dropped */
 import type { LoggerService } from '@nestjs/common';
 import type { Logger } from '@offscreen/observability';
 

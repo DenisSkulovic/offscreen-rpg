@@ -164,7 +164,6 @@ const usagePage = (attemptId: string, after: string | null) => ({
   attemptCount: 2,
   states: {
     reserved: 0,
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- the API's field name
     dispatch_committed: 0,
     uncertain: 0,
     settled: 1,
@@ -340,7 +339,6 @@ afterEach(() => {
 
 declare global {
   interface Window {
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- happy-dom's global
     happyDOM: { setViewport(viewport: { width: number }): void };
   }
 }

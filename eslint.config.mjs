@@ -165,10 +165,16 @@ const DEVELOPMENT_CODE = [
   ].map((pattern) => path.join(import.meta.dirname, pattern)),
 ];
 
-// code-quality (D) identifiers. Acronyms as words (`userId`, `ApiClient`), so strict formats;
-// no leading or trailing underscores. Entries with `types` need type information.
+// code-quality (D) identifiers. Acronyms as words (`userId`, `ApiClient`), so strict formats.
+// A trailing underscore is never a name. Entries with `types` need type information.
 const NAMING = [
   { selector: 'default', format: ['strictCamelCase'] },
+  // Unused parameters are `_` or `_name`. The unused-variable rule ignores that prefix.
+  {
+    selector: 'parameter',
+    format: ['strictCamelCase'],
+    leadingUnderscore: 'allow',
+  },
   // Imported names belong to their module.
   { selector: 'import', format: null },
   // SCREAMING_SNAKE only for module-level immutable constants.
@@ -176,13 +182,29 @@ const NAMING = [
     selector: 'variable',
     modifiers: ['const', 'global'],
     format: ['strictCamelCase', 'UPPER_CASE'],
+    leadingUnderscore: 'allow',
   },
   // React components are PascalCase: function declarations, and variables or parameters holding a function.
   { selector: 'function', format: ['strictCamelCase', 'StrictPascalCase'] },
+  // A variable may hold a class or a component (`EsmFileNotFoundError`, `APIError`).
+  // A one-letter name may not. The filter is only PascalCase-shaped names: a filter is the
+  // highest priority, so it must not also match `story_id` or the destructured exemption never runs.
+  {
+    selector: 'variable',
+    filter: { regex: '^[A-Z].*[a-z]', match: true },
+    format: ['PascalCase'],
+  },
+  // An unused binding may be `_` or `_omitted`. A used `_name` is still an unused-vars error.
+  {
+    selector: 'variable',
+    format: ['strictCamelCase'],
+    leadingUnderscore: 'allow',
+  },
   {
     selector: ['variable', 'parameter'],
     types: ['function'],
     format: ['strictCamelCase', 'StrictPascalCase'],
+    leadingUnderscore: 'allow',
   },
   // Destructured names are the names of the object they are read from, at module level too.
   {
@@ -208,10 +230,26 @@ const NAMING = [
     format: null,
     custom: { regex: '^(?:[A-Z]|T?(?:[A-Z][a-z0-9]+)+)$', match: true },
   },
-  // Environment names are SCREAMING_SNAKE, and they are keys in schemas and process environments.
+  // A key or method keeps the spelling of the field it copies: camelCase for a name
+  // we invent, SCREAMING_SNAKE for an environment name, snake_case for a database
+  // column or JSON field, and the provider's own caps (`baseURL`, `Body`,
+  // `FileNotFoundError`). Allowed here because the linter cannot tell a copied
+  // key from an invented one. A declared variable stays camelCase.
   {
-    selector: ['objectLiteralProperty', 'typeProperty'],
-    format: ['strictCamelCase', 'UPPER_CASE'],
+    selector: [
+      'objectLiteralProperty',
+      'typeProperty',
+      'objectLiteralMethod',
+      'typeMethod',
+    ],
+    format: [
+      'strictCamelCase',
+      'camelCase',
+      'StrictPascalCase',
+      'PascalCase',
+      'UPPER_CASE',
+      'snake_case',
+    ],
   },
   // A key that needs quotes is not an identifier.
   {
@@ -235,6 +273,25 @@ const ROUTE_HANDLER_NAMING = {
   filter: { regex: '^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$', match: true },
   format: null,
 };
+// Storybook CSF exports are PascalCase (`Default`, `Disabled`).
+const STORY_EXPORT_NAMING = {
+  selector: 'variable',
+  modifiers: ['exported'],
+  format: ['strictCamelCase', 'StrictPascalCase', 'PascalCase', 'UPPER_CASE'],
+};
+// Files executed as programs, plus the three process hosts. A library is not in this list.
+const PROGRAMS = [
+  'scripts/**',
+  'infra/**',
+  'tools/**/scripts/**',
+  'tools/**/cli.{mjs,cjs,ts}',
+  'tools/**/runner/cli.mjs',
+  'apps/worker/src/main.ts',
+  'apps/api/src/bootstrap/process-lifecycle.ts',
+  'apps/web/instrumentation-node.ts',
+  '.cursor/hooks/**',
+  'packages/domain/content-packages/scripts/**',
+];
 
 // Specifiers a `'use client'` module must not import (direct static imports; dependency-cruiser owns the package graph).
 const SERVER_ONLY_SPECIFIERS = [
@@ -308,6 +365,9 @@ export default ts.config(
       '**/next-env.d.ts',
       // Throwaway design prototypes.
       'work/**/prototypes/**',
+      // Archived work is a record of what happened, not code the product still runs.
+      // MONO-06 decides whether work records get a check-only project.
+      'work/archive/**',
     ],
   },
   js.configs.recommended,
@@ -368,6 +428,17 @@ export default ts.config(
       reportUnusedInlineConfigs: 'error',
     },
     rules: {
+      // `_` and `_name` mark an unused binding. A used `_name` is still an error.
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrorsIgnorePattern: '^_',
+          destructuredArrayIgnorePattern: '^_',
+          reportUsedIgnorePattern: true,
+        },
+      ],
       '@eslint-community/eslint-comments/require-description': 'error',
       // ESLint's reportUnusedDisableDirectives owns unused directives, `eslint-enable` included.
       '@eslint-community/eslint-comments/no-unused-enable': 'off',
@@ -406,11 +477,6 @@ export default ts.config(
     },
   },
   {
-    // Archived work items are filed as `<yyyy-mm-dd>--<slug>/` (work/archive/README.md).
-    files: ['work/archive/**'],
-    rules: { 'unicorn/filename-case': 'off' },
-  },
-  {
     files: FRAMEWORK_DEFAULT_EXPORTS,
     rules: { 'import-x/no-default-export': 'off' },
   },
@@ -429,6 +495,23 @@ export default ts.config(
         ...NAMING,
         ROUTE_HANDLER_NAMING,
       ],
+    },
+  },
+  {
+    files: ['**/*.stories.ts', '**/*.stories.tsx'],
+    rules: {
+      '@typescript-eslint/naming-convention': [
+        'error',
+        ...NAMING,
+        STORY_EXPORT_NAMING,
+      ],
+    },
+  },
+  {
+    files: PROGRAMS,
+    rules: {
+      'n/hashbang': 'off',
+      'n/no-process-exit': 'off',
     },
   },
   {
