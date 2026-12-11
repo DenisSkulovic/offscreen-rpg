@@ -334,7 +334,7 @@ export async function runReleaseAcceptancePreflightSmoke(options = {}) {
   ) {
     readOnlyRefusal = true;
     refusalReasons.push(
-      'Refusing release acceptance: GitHub OAuth env prerequisites missing in root .env',
+      'Refusing release acceptance: GitHub OAuth env prerequisites missing in .env.api',
     );
   }
 

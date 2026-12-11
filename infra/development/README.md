@@ -11,7 +11,7 @@ The backing services and launcher configuration of host development. One isolate
 | `.env.compose` | Nonsecret: project, Docker context, `WEB_PORT`, `API_PORT` and `POSTGRES_PORT` (free host ports you choose; the native bind refuses collisions) |
 | `.env.postgres` | Secret, mode `0600`, three **distinct** generated values: `POSTGRES_PASSWORD` (bootstrap, never given to an application), `GAME_MIGRATE_PASSWORD`, `GAME_RUNTIME_PASSWORD` |
 
-`.env.api`, `.env.migrate` and `.env.web` hold the application roles. Do not `source` any of them in a shell. The database is `game`; roles `game_migrate` (migrations, owns `public` and the ledger) and `game_runtime` (DML only). The bootstrap role remains the database owner.
+`.env.api`, `.env.migrate` and `.env.web` hold the application roles. Do not `source` any of them in a shell. There is no root `.env`: the launcher does not read one, and a copy under `apps/web/` makes Web refuse to start. Dated backups, `.env.play.authorization.json`, `.env.play.live-bootstrap.json` and `.env.play.live-activation.json` are not configuration. The database is `game`; roles `game_migrate` (migrations, owns `public` and the ledger) and `game_runtime` (DML only). The bootstrap role remains the database owner.
 
 ## Invocation shape
 

@@ -238,7 +238,7 @@ export async function runTurn03Preflight(options = {}) {
     missing.push('temporal');
   }
 
-  const envPath = resolve(repoRoot, '.env');
+  const envPath = resolve(repoRoot, '.env.api');
   const envRaw = readEnvFile(envPath);
   const envValues = envRaw == null ? {} : parseEnvFileContent(envRaw);
   const oauthEnvPresent = isOauthEnvSatisfied(envValues);
@@ -252,7 +252,7 @@ export async function runTurn03Preflight(options = {}) {
     const parts = [];
     if (missing.includes('oauthEnv')) {
       parts.push(
-        'GitHub OAuth auth prerequisites missing in root .env (GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, BETTER_AUTH_SECRET with length >= 32)',
+        'GitHub OAuth auth prerequisites missing in .env.api (GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, BETTER_AUTH_SECRET with length >= 32)',
       );
     }
     const infraMissing = missing.filter((m) => m !== 'oauthEnv');
