@@ -28,6 +28,13 @@ const schema = z.object({
     .transform(Number)
     .pipe(z.number().int().min(1).max(65535))
     .prefault('3001'),
+  // Proxies in front of the API: the Gateway in release (1), none in local development.
+  API_TRUSTED_PROXY_HOPS: z
+    .string()
+    .regex(/^\d+$/)
+    .transform(Number)
+    .pipe(z.number().int().min(0).max(4))
+    .prefault('0'),
 });
 
 // Matches the quote signer's ring: kid is a segment of the token, keys are raw bytes
@@ -226,5 +233,9 @@ export function readPreviewSubscriberUrl(
 export function readConfig(env: Record<string, string | undefined>) {
   refuseRetiredEnvVars(env);
   const data = parseEnv(schema, env);
-  return { host: data.API_HOST, port: data.API_PORT };
+  return {
+    host: data.API_HOST,
+    port: data.API_PORT,
+    trustedProxyHops: data.API_TRUSTED_PROXY_HOPS,
+  };
 }

@@ -27,7 +27,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 **Admission.** Constrained by [authentication](../../docs/system/identity-and-access.md#authentication), [trust boundaries](../../docs/system/security-boundaries.md#trust-boundaries) and [performance and capacity](../../docs/system/performance-and-capacity.md#required-behavior). Every refusal in this group is made before any operation is called and changes nothing.
 
 - **API-10** A request matches a route only by its exact method and path: there is no trailing-slash, letter-case or `HEAD` alias of a route. Any other request under `/api`, including a retired route, answers `404` `not_available`.
-- **API-11** If a state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) under `/api` carries an `Origin` other than the configured Web origin, it answers `403` `invalid_origin` as Problem Details `(not built)`. The authentication routes are excluded; Authn checks their origin ([AN-30](../../packages/platform/authn/REQUIREMENTS.md)).
+- **API-11** If a state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) under `/api` carries an `Origin` other than the configured Web origin, it answers `403` `invalid_origin` as Problem Details. The authentication routes are excluded; Authn checks their origin ([AN-30](../../packages/platform/authn/REQUIREMENTS.md)).
 - **API-12** A body larger than its route's limit answers `413` and is not read past the limit. A body that is not `application/json`, or is content-encoded, on a route that takes JSON answers `415`. Malformed JSON answers `400`.
 - **API-13** On a route with the larger body limit, a request without a session cookie answers `401` before its body is read.
 - **API-14** Every path parameter, query field and body is validated against the owning package's schema before the handler runs. A failure answers `400`, or `422` on a route that declares semantic validation. Identifiers are canonical lowercase UUIDs.
@@ -35,12 +35,12 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 
 **Authentication.** Constrained by [authentication](../../docs/system/identity-and-access.md#authentication) and [authorization](../../docs/system/identity-and-access.md#authorization).
 
-- **API-16** Every route requires a verified session unless it is declared public. A route declared neither way requires a session. `(not built)`
+- **API-16** Every route requires a verified session unless it is declared public. A route declared neither way requires a session.
 - **API-17** The public routes are exactly the health probes and three Better Auth operations: social sign-in, the GitHub callback and sign-out. No other path under `/api/auth` reaches the SDK.
 - **API-18** A missing, expired or revoked session answers `401`, and an unavailable identity store `503`. An unexpected failure of the session lookup never authenticates.
 - **API-19** Only the request's cookie header is passed to session verification.
 - **API-20** The operation receives only the verified session's user as the actor. An actor named in the body, a header or the query is never read.
-- **API-21** The API authorizes no resource itself: the owning operation does, and the API maps its refusal. A resource the caller may not read and a missing one answer the same `404` body, byte for byte.
+- **API-21** The API authorizes no resource itself: the owning operation does, and the API maps its refusal. A resource the caller may not read and a missing one answer the same `404` body, byte for byte apart from its request id.
 - **API-22** `GET /api/me` returns only the session user's own browser-safe projection defined by [Authn](../../packages/platform/authn/REQUIREMENTS.md), including the session incarnation tag.
 - **API-68** The session user can change their own display settings and no one else's ([AN-55, AN-56](../../packages/platform/authn/REQUIREMENTS.md)). An unknown setting or value answers `400` and changes nothing. `(not built)`
 - **API-23** Every route that reads or changes story state requires exactly one `X-Offscreen-Owner` header carrying the session incarnation tag. A missing header answers `428` `web_owner_required`, a malformed or duplicated one `400` `web_owner_malformed`, and a tag unequal to the verified session's `409` `web_owner_changed`, which tells the client to fence its session scope and is not a domain conflict.
@@ -50,10 +50,10 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 
 **Rate limits.** Constrained by [performance and capacity](../../docs/system/performance-and-capacity.md#required-behavior).
 
-- **API-27** Story creation (launch quotes and launches) and every command that starts Storyteller work are limited per account and per client address. A request over a limit answers `429` `rate_limited` with `Retry-After` and starts no work. `(not built)`
-- **API-28** Every other authenticated route is limited per account and every public route per client address, so no route is unlimited. `(not built)`
+- **API-27** Story creation (launch quotes and launches) and every command that starts Storyteller work are limited per account and per client address. A request over a limit answers `429` `rate_limited` with `Retry-After` and starts no work.
+- **API-28** Every other authenticated route is limited per account and every public route per client address, so no route is unlimited.
 - **API-29** A limit holds across all API processes. While the shared store is unavailable, each process enforces the same limits on its own. `(not built)`
-- **API-30** The client address is the socket's, or the `X-Forwarded-For` address added by the configured number of trusted proxy hops. A forwarded address beyond those hops is ignored, and with no trusted hop configured the header is ignored. `(not built)`
+- **API-30** The client address is the socket's, or the `X-Forwarded-For` address added by the configured number of trusted proxy hops. A forwarded address beyond those hops is ignored, and with no trusted hop configured the header is ignored.
 
 **Commands.** Constrained by [command identity](../../docs/system/data-integrity.md#required-behavior) and [unknown outcomes](../../docs/system/durability-and-recovery.md#required-behavior).
 
@@ -81,11 +81,11 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 
 **Errors.** Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust-boundaries).
 
-- **API-41** Every error response under `/api` is RFC 9457 Problem Details (`application/problem+json`) with `type`, `title`, `status` and a stable `code` from the one closed refusal table in the source. This includes refusals made before routing and by the authentication mount `(not built)`.
-- **API-42** An error body carries nothing from the exception, the input, a library, the database or a provider. Its only other fields are `requestId` `(not built)` and, with `launch_unknown`, `certainAfter`.
+- **API-41** Every error response under `/api` is RFC 9457 Problem Details (`application/problem+json`) with `type`, `title`, `status` and a stable `code` from the one closed refusal table in the source. This includes refusals made before routing and by the authentication mount.
+- **API-42** An error body carries nothing from the exception, the input, a library, the database or a provider. Its only other fields are `requestId` and, with `launch_unknown`, `certainAfter`.
 - **API-43** A thrown value the API does not classify answers `500` `internal_error`. Each `5xx` writes one log record holding only its code, status and request id.
 - **API-44** If a failure happens after the response started, the response ends with no diagnostic payload.
-- **API-45** A `429` `(not built)`, and a `503` `content_busy`, carry `Retry-After`.
+- **API-45** A `429`, and a `503` `content_busy`, carry `Retry-After`.
 - **API-46** The status codes mean the following, and never what the last column says. After an unknown outcome the client reads the same operation ([unknown outcomes](../../docs/system/durability-and-recovery.md#required-behavior)). (inspection)
 
 | Status              | Meaning                                                                                                             | What it must not mean                                                        |
@@ -100,11 +100,11 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 
 **Request identity and telemetry.** Constrained by [telemetry](../../docs/system/observability-and-operability.md#telemetry).
 
-- **API-47** Each request gets a server-generated id, returned in an `X-Request-Id` header on every response. A caller-supplied `X-Request-Id` is never used. `(not built)`
+- **API-47** Each request gets a server-generated id, returned in an `X-Request-Id` header on every response. A caller-supplied `X-Request-Id` is never used.
 - **API-48** Each request writes one terminal log record when its response finishes or its connection closes: the request id, method, status, duration and the route template when it has one. A completed `5xx` is logged at error; a request the client abandoned is `request aborted` at info.
 - **API-49** Each request records one duration observation, in seconds, when its response finishes or its connection closes, whether or not it is logged, distinguishing a completed from an aborted request.
 - **API-50** The route attribute is the template the framework matched, and only from the API's fixed route list, never anything built from the URL. It is absent for unmatched URLs, unlisted routes and refusals made before a route matched. A matched route does not mean its controller ran.
-- **API-51** In development only, each request gets one server span. It joins the W3C trace context the request carries, so a page Web renders and the API requests it makes are one trace ([WEB-41](../web/REQUIREMENTS.md)); only Web's server sets that context, because the release route and Web's development forwarding remove it from browser requests ([workloads](../../infra/workloads/README.md#required-behavior), [WEB-55](../web/REQUIREMENTS.md)). `(not built)`: a caller's trace context is never read. Selected operations inside a request get one child span each, whose outcome is `returned` or `threw`; `returned` is not success. Any other span is dropped before the export queue.
+- **API-51** In development only, each request gets one server span. It joins the W3C `traceparent` the request carries, and never reads `tracestate` or `baggage`, so a page Web renders and the API requests it makes are one trace ([WEB-41](../web/REQUIREMENTS.md)); only Web's server sets that context, because the release route and Web's development forwarding remove it from browser requests ([workloads](../../infra/workloads/README.md#required-behavior), [WEB-55](../web/REQUIREMENTS.md)). Selected operations inside a request get one child span each, whose outcome is `returned` or `threw`; `returned` is not success. Any other span is dropped before the export queue.
 - **API-52** A log record written while a request is handled carries that request's trace and span identifiers.
 - **API-69** In development, when a request starts a durable execution, the execution carries the request's trace context, so the Worker's unit of that execution continues the same trace ([WRK-42](../worker/REQUIREMENTS.md#required-behavior)). (not built)
 - **API-53** The database pools report their state from the moment they open until they close: the runtime pool from startup, the staff pool once its login is accepted.
@@ -117,10 +117,10 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 
 **Lifecycle.** Constrained by [durability and recovery](../../docs/system/durability-and-recovery.md#required-behavior).
 
-- **API-57** When shutdown begins (SIGTERM or SIGINT), readiness answers not ready at once, while the listener keeps serving for the propagation delay before it stops accepting connections. `(not built)`
+- **API-57** When shutdown begins (SIGTERM or SIGINT), readiness answers not ready from then on, and the listener stops accepting connections. Taking the pod out of routing before the signal is the workload's ([removed from routing before stopping](../../infra/workloads/README.md#required-behavior)).
 - **API-58** Once the listener stops, admitted requests and admitted authentication and staff work drain, and new authentication work answers `503`. The database pools close only after that drain, and telemetry is flushed last.
 - **API-59** A failed startup writes one fixed log record, closes whatever it had opened, flushes telemetry and exits nonzero.
-- **API-60** An unhandled rejection or uncaught exception writes one fixed log record and ends the process with a nonzero exit. There is no restart inside the process. `(not built)`
+- **API-60** An unhandled rejection or uncaught exception writes one fixed log record and ends the process with a nonzero exit. There is no restart inside the process.
 
 **Compatibility.** Constrained by [rollout](../../docs/system/compatibility-and-delivery.md#rollout).
 
@@ -133,11 +133,11 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 
 ## Bounds
 
-- **API-64** **Limit:** a connection that has not delivered its request headers within the headers timeout, or its whole request within the request timeout, is closed and no operation is called. Event streams are exempt from the request timeout. `(not built)`
-- **API-65** **Limit:** shutdown completes within the drain deadline. Open event streams end without a payload when the drain begins; work still running at the deadline is abandoned, its outcome left to the owning package's recovery, and the process exits nonzero. `(not built)`
-- **API-66** **Limit:** each process holds at most a fixed number of open event streams, beyond the per-player limit Story Play enforces. A stream beyond it answers `429`. `(not built)`
+- **API-64** **Limit:** a connection that has not delivered its request headers within the headers timeout, or its whole request within the request timeout, is closed and no operation is called. Event streams are exempt from the request timeout.
+- **API-65** **Limit:** shutdown completes within the drain deadline. Open event streams end without a payload when the drain begins; work still running at the deadline is abandoned, its outcome left to the owning package's recovery, and the process exits nonzero.
+- **API-66** **Limit:** when [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) refuses a player stream at its per-process or per-user limit, the API answers `429` `rate_limited` with `Retry-After` before any stream byte.
 - **Policy:** body limits 64 KiB, and 256 KiB on the two launch routes: [`launch-body-parser.ts`](src/http/launch-body-parser.ts) and [`configure-http.ts`](src/bootstrap/configure-http.ts).
-- **Policy** `(not built)`: the rate limit values sit beside the limiter. Headers timeout 10 s, request timeout 30 s, keep-alive idle timeout 65 s (longer than the Gateway's idle timeout), shutdown propagation delay 5 s and drain deadline 20 s, all within a 30 s termination grace period.
+- **Policy:** request limits per minute (per route 300; story work 20 per account and 60 per address; each authentication operation 30 per address): `RATE_LIMITS` in [`rate-limit.ts`](src/http/rate-limit.ts). Server timeouts (headers 10 s, request 30 s, keep-alive 65 s): `SERVER_TIMEOUTS` in [`app.ts`](src/app.ts). Drain deadline 20 s within a 30 s termination grace period: `DRAIN_DEADLINE_MS` in [`process-lifecycle.ts`](src/bootstrap/process-lifecycle.ts). Trusted proxy hops: `API_TRUSTED_PROXY_HOPS`, 1 in release (the Gateway), 0 by default.
 
 ## Not required
 

@@ -23,7 +23,7 @@ import {
 
 type Problem = Readonly<{ status: number; code: RefusalCode }>;
 
-/** The form of the id `requestLogging` generates; any other value is not logged. */
+/** The form of the id `assignRequestId` generates; any other value is neither logged nor sent. */
 const REQUEST_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -120,7 +120,8 @@ export function sendProblem(
     return;
   }
   const retryAfter = RETRY_AFTER_SECONDS[problem.code];
-  if (retryAfter !== undefined) {
+  // A limiter that knows the exact wait has already set it.
+  if (retryAfter !== undefined && !response.hasHeader('Retry-After')) {
     response.setHeader('Retry-After', String(retryAfter));
   }
   response
@@ -132,6 +133,8 @@ export function sendProblem(
         title: STATUS_CODES[problem.status],
         status: problem.status,
         code: problem.code,
+        ...(typeof request.id === 'string' &&
+          REQUEST_ID.test(request.id) && { requestId: request.id }),
         ...(problem.code === 'launch_unknown' &&
           exception instanceof RefusalError && {
             certainAfter: exception.certainAfter,

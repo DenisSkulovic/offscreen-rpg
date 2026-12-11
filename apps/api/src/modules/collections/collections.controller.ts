@@ -22,7 +22,7 @@ import { DATABASE } from '../../database-token.js';
 import { omit } from '../../http/omit.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
-import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
 import {
   COLLECTION_OPERATIONS,
@@ -33,7 +33,7 @@ const PRIVATE = 'private, no-store';
 
 /** The ordinary catalogue and the exact-edition preview. */
 @Controller('collections')
-@UseGuards(AuthGuard, OwnerTagGuard)
+@UseGuards(OwnerTagGuard)
 export class CollectionsController {
   constructor(
     @Inject(DATABASE) private readonly database: Database,

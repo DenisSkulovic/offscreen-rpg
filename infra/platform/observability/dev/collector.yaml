@@ -56,7 +56,7 @@ processors:
       - log.attributes["offscreen.undeclared"] == true
       - not IsString(log.body)
       - resource.attributes["service.name"] == "game-web"
-      - resource.attributes["service.name"] == "game-api" and not IsMatch(log.body, "^(request completed|request failed|request aborted|request exception|api listening|database connection error outside a request|api startup failed|nest warning|nest error|redis connection error|story play attempt start failed; left to the reconciler)$")
+      - resource.attributes["service.name"] == "game-api" and not IsMatch(log.body, "^(request completed|request failed|request aborted|request exception|api listening|database connection error outside a request|api startup failed|api fatal error|api shutdown forced|nest warning|nest error|redis connection error|story play attempt start failed; left to the reconciler)$")
       - resource.attributes["service.name"] == "game-worker" and not IsMatch(log.body, "^(worker starting|worker stopped|worker failed|worker diagnostic|database connection error|redis error|redis connection error|story play opening start failed; left to the reconciler|story play reconciliation of a row failed|story play attempt start failed; left to the reconciler|activity started|activity completed|activity cancelled|activity failed)$")
     metric_conditions:
       - not IsString(resource.attributes["service.name"]) or not IsMatch(resource.attributes["service.name"], "^(game-api|game-web|game-worker)$")

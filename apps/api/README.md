@@ -38,8 +38,8 @@ Public package exports: `@offscreen/api/app` and `@offscreen/api/config`.
 
 `GET /api/stories/home` with a session cookie:
 
-1. Express middleware under `/api` (origin check on mutations, cache headers) — see `bootstrap/configure-http.ts`.
-2. Nest `AuthGuard` and `OwnerTagGuard` on `StoriesController`.
+1. Express middleware: a request id (`X-Request-Id`), telemetry, then under `/api` the origin check on mutations and cache headers — see `app.ts` and `bootstrap/configure-http.ts`.
+2. The global guards, in order: `AuthGuard` (every route not marked `@Public()`), then `RateLimitGuard` (`http/rate-limit.ts`); then the controller's `OwnerTagGuard`.
 3. `Query` / `Param` parsing via `VALIDATE` and package Zod schemas where applicable.
 4. Controller calls `STORY_OPERATIONS.readHome` from `@offscreen/story-play/reads` with `{ userId }`.
 5. Return value maps directly to JSON; errors become RFC 9457 Problem Details through `ProblemDetailsFilter`. The raw Better Auth mount, which Nest filters do not reach, keeps the SDK's typed responses and renders any other failure with the same `sendProblem`.
@@ -65,7 +65,7 @@ Held or synthetic capabilities (synthetic funding, unfunded writer routes, missi
 
 `server.ts` reports the runtime database pool as `runtime`, and `bootstrap/local-admin.ts` the Admin pool as `admin` once its login is accepted ([pool metrics](../../packages/foundation/observability/README.md)). Both stop with the pool's `close`. In `development` the process also records its query durations.
 
-`bootstrap/request-metrics.ts` records one duration and one server span for every request, and `bootstrap/request-logging.ts` one terminal log record; `bootstrap/request-outcome.ts` describes the request for all three. `bootstrap/operation-tracing.ts` adds child spans where a controller or guard wraps a call in `traceOperation`. `bootstrap/request-span-admission.ts` lets only those two kinds of span leave the process. Spans are made only when `DEPLOYMENT_ENVIRONMENT` is `development`; logs written inside a request then carry its trace ID. [API-47 to API-53](REQUIREMENTS.md#required-behavior) own what is exported.
+`bootstrap/request-metrics.ts` records one duration and one server span for every request, and `bootstrap/request-logging.ts` one terminal log record; `bootstrap/request-outcome.ts` describes the request for all three. `bootstrap/operation-tracing.ts` adds child spans where a controller or guard wraps a call in `traceOperation`. `bootstrap/request-span-admission.ts` lets only those two kinds of span leave the process. Spans are made only when `DEPLOYMENT_ENVIRONMENT` is `development`, joined to the request's `traceparent` when Web's server sent one; logs written inside a request then carry its trace ID. [API-47 to API-53](REQUIREMENTS.md#required-behavior) own what is exported.
 
 Two things a trace does not tell you. A child span marked `returned` only came back: a refusal is returned too, and `story.request_attempt_start` returns when a failed start has been left to the reconciler, so it is not proof that a Workflow started. And a known, nonblocking gap: an operation that begins after the request's span has ended gets no span, for example the start request when the client leaves during admission. The command itself runs as it would otherwise.
 
@@ -75,13 +75,14 @@ Two things a trace does not tell you. A child span marked `returned` only came b
 2. Reuse the canonical Zod schema and package operation from the owning package's `./schemas` and operation exports.
 3. Add the HTTP method on the appropriate controller; keep `stories/home` registered before `stories/:storyId`.
 4. Bind dependencies through the feature module: operation tables in `<capability>.providers.ts`, runtime bags from `bootstrap/` or `createApp({ story })`.
-5. Apply `AuthGuard`, `OwnerTagGuard` (or query-tag variant for SSE) and `VALIDATE` / `VALIDATE_SEMANTIC` as siblings do — see `quotes.controller.ts` and `collections.controller.ts`.
+5. Every route needs a session through the global `AuthGuard`; mark a route `@Public()` only if the requirements make it public. Add `OwnerTagGuard` (or the query-tag variant for SSE) for story state, `@StoryWork()` for a route that creates a story or starts Storyteller work, and `VALIDATE` / `VALIDATE_SEMANTIC` as siblings do — see `quotes.controller.ts` and `collections.controller.ts`.
 6. Add its method and route template to `ROUTES` in `bootstrap/request-outcome.ts`, to the three lists in the development Collector (`infra/platform/observability/dev/collector.yaml`: metrics, logs, traces) and to `test/request-route.test.mjs`. A route left out still works; its metrics, request logs and spans just carry no route.
 7. To see an operation of the route in its trace, wrap the call in `traceOperation`. A new span name also goes into `OPERATION_NAMES` and the Collector's list; without that it does not compile or is dropped.
 7. Add or extend focused tests under `apps/api/test/` (build first: tests import `dist/`).
 
 ## Known gaps
 
+- **Rate limits are per process (API-29).** A shared Redis count needs `incr`, `pexpire` and `pttl` granted to the `cache` Redis user in development (`infra/development/config.mjs`) and release, and existing checkouts' `users.acl` regenerated; until then each replica counts on its own.
 - **`first-story-http` integration test hangs.** It does not finish and is timed out ([Story Play](../../packages/domain/story-play/README.md)).
 
 ## Running and testing

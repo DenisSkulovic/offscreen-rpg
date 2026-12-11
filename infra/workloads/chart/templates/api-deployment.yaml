@@ -43,6 +43,9 @@ spec:
               value: 0.0.0.0
             - name: API_PORT
               value: "3001"
+            # The Gateway is the one proxy in front of the API.
+            - name: API_TRUSTED_PROXY_HOPS
+              value: "1"
             - name: APP_ORIGIN
               value: {{ $origin | quote }}
             - name: DB_POOL_MAX

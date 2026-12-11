@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { APIError, deriveOwnerTag, deriveOwnerTagKey } from '@offscreen/authn';
 import { AuthGuard } from '../dist/src/modules/auth/auth.guard.js';
 import { AuthOperations } from '../dist/src/modules/auth/auth-operations.js';
@@ -14,6 +15,7 @@ function guardFor(getSession) {
   return new AuthGuard(
     { api: { getSession }, ownerTagKey: KEY },
     new AuthOperations(),
+    new Reflector(),
   );
 }
 
@@ -21,7 +23,11 @@ function contextFor(headers) {
   const request = { headers };
   return {
     request,
-    context: { switchToHttp: () => ({ getRequest: () => request }) },
+    context: {
+      switchToHttp: () => ({ getRequest: () => request }),
+      getHandler: () => function handler() {},
+      getClass: () => class Controller {},
+    },
   };
 }
 

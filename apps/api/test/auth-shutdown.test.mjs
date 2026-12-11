@@ -95,7 +95,7 @@ test('API-58 close waits for a held session lookup behind the guard', async () =
   assert.deepEqual(events.slice(-2), ['session.settled', 'db.close']);
 });
 
-test('API-58 once admission closes, new auth work is refused with 503 and nothing is started', async () => {
+test('API-57 API-58 once admission closes, readiness and new auth work answer 503 and nothing is started', async () => {
   const { app, events, url } = await harness((auth, events) => {
     mock.method(auth, 'handler', async () => {
       events.push('handler.start');

@@ -21,7 +21,7 @@ import { DATABASE } from '../../database-token.js';
 import { omit } from '../../http/omit.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
-import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
 import {
   ARCHIVE_OPERATIONS,
@@ -32,7 +32,7 @@ const PRIVATE = 'private, no-store';
 
 /** Member-only archive reads; a denied membership is concealed by the error filter. */
 @Controller('stories/:storyId/archive')
-@UseGuards(AuthGuard, OwnerTagGuard)
+@UseGuards(OwnerTagGuard)
 export class StoryArchiveController {
   constructor(
     @Inject(DATABASE) private readonly database: Database,

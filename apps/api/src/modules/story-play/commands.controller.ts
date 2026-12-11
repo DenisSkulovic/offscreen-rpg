@@ -8,6 +8,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { StoryWork } from '../../http/rate-limit.js';
 import type { Database } from '@offscreen/db';
 import type { CommandResult } from '@offscreen/story-play/commands';
 import {
@@ -28,7 +29,7 @@ import {
   VALIDATE,
   VALIDATE_SEMANTIC,
 } from '../../http/validation.js';
-import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
 import { CommandDependencies } from './command-dependencies.js';
 import {
@@ -51,7 +52,7 @@ function acknowledged<T extends { status: string; code?: string }>(
 
 /** Paid commands: one composer call, then at most one start of the admitted attempt. */
 @Controller('stories')
-@UseGuards(AuthGuard, OwnerTagGuard)
+@UseGuards(OwnerTagGuard)
 export class CommandsController {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
@@ -60,6 +61,7 @@ export class CommandsController {
   ) {}
 
   @Put('launches/:launchId')
+  @StoryWork()
   @HttpCode(202)
   async launch(
     @Req() request: AuthenticatedRequest,
@@ -89,6 +91,7 @@ export class CommandsController {
   }
 
   @Put(':storyId/decisions/:operationId')
+  @StoryWork()
   @HttpCode(202)
   decision(
     @Req() request: AuthenticatedRequest,
@@ -114,6 +117,7 @@ export class CommandsController {
   }
 
   @Put(':storyId/opening-start/:operationId')
+  @StoryWork()
   @HttpCode(202)
   openingStart(
     @Req() request: AuthenticatedRequest,
@@ -139,6 +143,7 @@ export class CommandsController {
   }
 
   @Put(':storyId/retries/:operationId')
+  @StoryWork()
   @HttpCode(202)
   retry(
     @Req() request: AuthenticatedRequest,
