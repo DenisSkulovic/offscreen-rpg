@@ -1,16 +1,17 @@
 // Native Temporal host for one compiled workload. Not a shared transport interface.
-import { metrics, type ObservableResult } from '@opentelemetry/api';
 import {
   NativeConnection,
   Runtime,
   Worker,
   type WorkerOptions,
 } from '@temporalio/worker';
-// CommonJS: its namespaces are not visible as named imports.
-import proto from '@temporalio/proto';
 import type { WorkerConfig } from '../config/env.schema.js';
 import { listenHealth } from '../health.js';
-import { DURATION_BUCKETS, sourceLabels, WORKER_SCOPE } from '../units.js';
+import {
+  frontendServing,
+  sdkLogger,
+  sourceMetrics,
+} from './temporal-telemetry.js';
 import { activityUnits } from './temporal-units.js';
 
 export interface TemporalWorkload {
@@ -72,59 +73,11 @@ async function dependenciesReady(
   timeoutMs: number,
   role: TemporalWorkload,
 ) {
-  const { status } = await connection.withDeadline(Date.now() + timeoutMs, () =>
-    connection.healthService.check({
-      service: 'temporal.api.workflowservice.v1.WorkflowService',
-    }),
-  );
-  if (
-    status !== proto.grpc.health.v1.HealthCheckResponse.ServingStatus.SERVING
-  ) {
+  if (!(await frontendServing(connection, timeoutMs))) {
     return false;
   }
   await role.checkReady();
   return true;
-}
-
-/**
- * Reports the source's cap and state for the life of the process, so the last export shows how it
- * ended, and returns the recorder of its drain duration (WRK-39, WRK-40).
- */
-function sourceMetrics(worker: Worker, config: WorkerConfig) {
-  const labels = sourceLabels(
-    config.WORKER_ROLE,
-    'temporal',
-    config.TEMPORAL_TASK_QUEUE,
-  );
-  const meter = metrics.getMeter(WORKER_SCOPE);
-  const limit = meter.createObservableGauge('offscreen.worker.unit.limit', {
-    unit: '{unit}',
-    description: 'Units the source may run at once.',
-  });
-  const state = meter.createObservableGauge('offscreen.worker.source.state', {
-    unit: '1',
-    description: '1 for the state the source is in.',
-  });
-  const drain = meter.createHistogram('offscreen.worker.drain.duration', {
-    unit: 's',
-    description:
-      'From a shutdown signal until the source and its resources stopped.',
-    advice: { explicitBucketBoundaries: DURATION_BUCKETS },
-  });
-  const observeLimit = (result: ObservableResult) => {
-    result.observe(config.WORKER_ACTIVITY_SLOTS, labels);
-  };
-  const observeState = (result: ObservableResult) => {
-    result.observe(1, {
-      ...labels,
-      'offscreen.worker.source.state': worker.getState(),
-    });
-  };
-  limit.addCallback(observeLimit);
-  state.addCallback(observeState);
-  return (ms: number) => {
-    drain.record(ms / 1000, labels);
-  };
 }
 
 /**
@@ -200,7 +153,7 @@ export async function runTemporalWorker(
   role: TemporalWorkload,
   sdk: typeof temporalSdk = temporalSdk,
 ): Promise<void> {
-  sdk.Runtime.install({ shutdownSignals: [] });
+  sdk.Runtime.install({ shutdownSignals: [], logger: sdkLogger(config) });
   const connection = await sdk.NativeConnection.connect({
     address: config.TEMPORAL_ADDRESS,
   });
@@ -208,7 +161,7 @@ export async function runTemporalWorker(
   const stop = stopControl(
     worker,
     config.WORKER_SHUTDOWN_GRACE_MS + config.WORKER_SHUTDOWN_CANCEL_MS,
-    sourceMetrics(worker, config),
+    sourceMetrics(worker, connection, config),
   );
   let started = false;
   let ran = false;

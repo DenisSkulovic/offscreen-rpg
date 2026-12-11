@@ -65,9 +65,34 @@ function failureType(
   return error instanceof Error ? error.name : undefined;
 }
 
+/** Milliseconds, as the SDK decodes the policy's durations; the server's default otherwise. */
+const msOr = (value: unknown, fallback: number) =>
+  typeof value === 'number' && value > 0 ? value : fallback;
+
+/**
+ * Whether the next attempt could not start before the schedule-to-close deadline, which ends the
+ * retries as the server computes it: the backoff grows by the coefficient up to its maximum.
+ */
+function pastDeadline(info: ActivityInfo): boolean {
+  if (info.scheduleToCloseTimeoutMs <= 0) {
+    return false;
+  }
+  const policy = info.retryPolicy;
+  const initial = msOr(policy?.initialInterval, 1_000);
+  const backoff = Math.min(
+    initial * (policy?.backoffCoefficient ?? 2) ** (info.attempt - 1),
+    msOr(policy?.maximumInterval, 100 * initial),
+  );
+  return (
+    Date.now() + backoff >
+    info.scheduledTimestampMs + info.scheduleToCloseTimeoutMs
+  );
+}
+
 /**
  * Whether Temporal will not offer a failed Activity again: a non-retryable failure, a failure type
- * the retry policy lists, or the last attempt the policy allows.
+ * the retry policy lists, the last attempt the policy allows, or a next attempt that could not
+ * start before the schedule-to-close deadline.
  */
 function isTerminal(
   error: unknown,
@@ -81,8 +106,13 @@ function isTerminal(
   if (type !== undefined && policy?.nonRetryableErrorTypes?.includes(type)) {
     return true;
   }
-  const maximum = policy?.maximumAttempts ?? 0;
-  return maximum > 0 && info.attempt >= maximum;
+  return retriesExhausted(info);
+}
+
+/** The last attempt the policy allows, or no time left for another before the deadline. */
+function retriesExhausted(info: ActivityInfo): boolean {
+  const maximum = info.retryPolicy?.maximumAttempts ?? 0;
+  return (maximum > 0 && info.attempt >= maximum) || pastDeadline(info);
 }
 
 /** As the SDK decides: only a requested cancellation that the Activity honoured ends it cancelled. */

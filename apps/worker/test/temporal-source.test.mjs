@@ -1,7 +1,9 @@
 // The host's own lifecycle around a Temporal source. The host is given a fake SDK whose state
 // and run the test controls, so the host's handling of it runs unchanged and offline.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { test } from 'node:test';
 import { metrics } from '@opentelemetry/api';
@@ -365,6 +367,80 @@ test('WRK-39 WRK-40: the source reports its cap, its state and how long its drai
   assert.deepEqual(drain.attributes, labels);
   assert.equal(drain.value.count, 1);
   assert.ok(drain.value.min >= 0.045);
+});
+
+test('WRK-40: the source reports whether the Temporal frontend serves it, asked within the readiness bound', async () => {
+  const connected = async () =>
+    (await points('offscreen.worker.source.connected'))
+      .filter(
+        ({ attributes }) =>
+          attributes['messaging.destination.name'] === 'connected-queue',
+      )
+      .map(({ value }) => value);
+  const h = await host();
+  h.onShutdown(() => undefined);
+  const running = runTemporalWorker(
+    { ...h.config, TEMPORAL_TASK_QUEUE: 'connected-queue' },
+    h.role,
+    h.sdk,
+  );
+  h.release();
+  await eventually(async () => (await h.probe('/readyz')) === 200);
+  assert.deepEqual(await connected(), [1]);
+  h.setServing(2);
+  assert.deepEqual(await connected(), [0]);
+  h.setServing(1);
+  assert.deepEqual(await connected(), [1]);
+  assert.ok(h.deadlines.every((ms) => ms > 900 && ms <= 1000));
+  h.signal();
+  h.end();
+  await running;
+});
+
+test('WRK-13: an Activity the SDK could not start is counted by source, role and unit kind', async (t) => {
+  // The SDK reports such an Activity only through its logger, with this message.
+  const sdkSource = readFileSync(
+    createRequire(import.meta.url).resolve('@temporalio/worker/lib/worker.js'),
+    'utf8',
+  );
+  assert.ok(sdkSource.includes('Error while processing ActivityTask.start'));
+  const unstarted = async () =>
+    (await points('offscreen.worker.unit.unstarted'))
+      .filter(
+        ({ attributes }) =>
+          attributes['messaging.destination.name'] === 'unstarted-queue',
+      )
+      .map(({ attributes, value }) => [
+        attributes['offscreen.worker.unit.kind'],
+        value,
+      ]);
+  t.mock.method(process.stderr, 'write', () => true);
+  const h = await host();
+  h.onShutdown(() => undefined);
+  const running = runTemporalWorker(
+    { ...h.config, TEMPORAL_TASK_QUEUE: 'unstarted-queue' },
+    h.role,
+    h.sdk,
+  );
+  h.release();
+  await eventually(async () => (await h.probe('/readyz')) === 200);
+  const { logger } = h.installed();
+  logger.error(
+    'Error while processing ActivityTask.start: Failed to parse activity args for activity publish: x',
+    { activityType: 'publish', attempt: 1 },
+  );
+  logger.error('Error while processing ActivityTask.start: unknown', {});
+  logger.error('Some other failure', { activityType: 'publish' });
+  logger.warn('Error while processing ActivityTask.start', {
+    activityType: 'publish',
+  });
+  assert.deepEqual(await unstarted(), [
+    ['publish', 1],
+    ['unknown', 1],
+  ]);
+  h.signal();
+  h.end();
+  await running;
 });
 
 test('WRK-26: a source that stops without a shutdown having begun fails the host', async () => {

@@ -71,7 +71,7 @@ Statements under this heading hold for every role and every source. How each sou
 - **WRK-37** Each unit produces one record when it starts and one when it ends, as completed, cancelled or failed. A failed unit is recorded at error level and every other record at info, whatever outcome fields the handler adds.
 - **WRK-38** The start and end records of a unit carry its role, source, unit kind, unit identity and attempt number.
 - **WRK-39** For each source, metrics report the units in flight and the cap, the units ended by outcome (completed, cancelled, or failed and then either retried or dead-lettered), their execution duration and, where the transport exposes it, how long they waited before starting, labelled with role, source and unit kind. Metric names follow the OpenTelemetry messaging conventions where one exists.
-- **WRK-40** Metrics report the process lifecycle: the drain duration, units stopped at the end of a drain, and changes of each source's connection state. (not built)
+- **WRK-40** Metrics report the process lifecycle: the drain duration, units stopped at the end of a drain, and changes of each source's connection state.
 - **WRK-41** The process reports its database pool and, in development, the duration of its queries, when its role uses the database ([OBS-15](../../packages/foundation/observability/REQUIREMENTS.md#required-behavior), [OBS-18](../../packages/foundation/observability/REQUIREMENTS.md#required-behavior)). (inspection)
 - **WRK-42** When a unit carries trace context, the Worker continues that trace with one span for the unit, and the unit's log records carry the trace and span identity. A unit without trace context starts a new trace.
 

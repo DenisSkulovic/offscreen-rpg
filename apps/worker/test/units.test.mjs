@@ -53,6 +53,8 @@ function activity({
   waitedMs = 250,
   headers = {},
   cancellation,
+  scheduleToClose = 0,
+  scheduledAgoMs = waitedMs,
 } = {}) {
   const controller = new AbortController();
   const ctx = {
@@ -62,7 +64,14 @@ function activity({
       attempt,
       workflowExecution: { workflowId: 'wf-1', runId: 'run-1' },
       currentAttemptScheduledTimestampMs: Date.now() - waitedMs,
-      retryPolicy: { maximumAttempts },
+      scheduledTimestampMs: Date.now() - scheduledAgoMs,
+      scheduleToCloseTimeoutMs: scheduleToClose,
+      retryPolicy: {
+        maximumAttempts,
+        initialInterval: 1_000,
+        backoffCoefficient: 2,
+        maximumInterval: 100_000,
+      },
     },
     cancellationSignal: controller.signal,
     cancellationDetails: cancellation,
@@ -147,13 +156,33 @@ test('WRK-39 WRK-13: units are counted by outcome, a failure ending its retries 
       fail(new Error('unbounded')),
     ),
   );
+  // Schedule-to-close: 60 s, 55 s gone. After attempt 2 the backoff is 2 s, in time; after
+  // attempt 4 it is 8 s, past the deadline, so the retries end.
+  await assert.rejects(
+    activity({
+      kind: 'outcomes',
+      attempt: 2,
+      maximumAttempts: 0,
+      scheduleToClose: 60_000,
+      scheduledAgoMs: 55_000,
+    })(fail(new Error('in time'))),
+  );
+  await assert.rejects(
+    activity({
+      kind: 'outcomes',
+      attempt: 4,
+      maximumAttempts: 0,
+      scheduleToClose: 60_000,
+      scheduledAgoMs: 55_000,
+    })(fail(new Error('too late'))),
+  );
   const ended = (await points('messaging.process.duration')).filter(
     (point) => point.attributes['offscreen.worker.unit.kind'] === 'outcomes',
   );
   assert.deepEqual(countBy(ended, 'offscreen.worker.outcome'), {
     completed: 1,
-    retried: 2,
-    dead_lettered: 2,
+    retried: 3,
+    dead_lettered: 3,
   });
   for (const point of ended) {
     assert.equal(

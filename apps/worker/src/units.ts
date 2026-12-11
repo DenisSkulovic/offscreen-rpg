@@ -24,8 +24,7 @@ export interface UnitIdentity {
 }
 
 /** A failed unit is retried by its transport or ends in its terminal failed state. */
-export type UnitOutcome =
-  'completed' | 'cancelled' | 'retried' | 'dead_lettered';
+type UnitOutcome = 'completed' | 'cancelled' | 'retried' | 'dead_lettered';
 
 export interface UnitEnd {
   readonly outcome: Exclude<UnitOutcome, 'completed'>;
