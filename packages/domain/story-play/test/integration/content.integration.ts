@@ -235,11 +235,15 @@ test('chain policy under the base lock: at most K live dependents and depth 32, 
   let text = prose(150, 3);
   let digest = await put(storyId, text, 'authoritative');
   const depths = [0];
+  let deepest: { digest: string; text: string } | undefined;
   for (let i = 1; i <= CHAIN_POLICY.maxDepth + 1; i += 1) {
     const next = `${text}\nextra ${i}`;
     digest = await put(storyId, next, 'authoritative', text);
     const r = await row(storyId, digest);
     depths.push(r.depth);
+    if (r.depth === CHAIN_POLICY.maxDepth) {
+      deepest = { digest, text: next };
+    }
     assert.ok(
       r.chain_bytes <= CHAIN_POLICY.maxChainFactor * Buffer.byteLength(next),
     );
@@ -251,6 +255,8 @@ test('chain policy under the base lock: at most K live dependents and depth 32, 
   );
   assert.equal(depths[33], 0, 'depth 33 is refused: a full frame');
   assert.equal(await read(storyId, digest), text);
+  // A read follows the deepest chain a write was permitted.
+  assert.equal(await read(storyId, deepest!.digest), deepest!.text);
 });
 
 test('the class rule: an authoritative row never deltas on an optional base; an optional row may', async () => {

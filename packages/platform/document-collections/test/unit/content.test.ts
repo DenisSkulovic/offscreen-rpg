@@ -69,12 +69,14 @@ function fakeTx(
         };
       }
       if (sql.includes('with recursive')) {
+        // Follows bases as far as the statement's own level bound allows.
+        const maxLevel = params.find((p) => typeof p === 'number') as number;
         const rows = [];
         for (const target of digests) {
           let lvl = 0;
           for (
             let r = byDigest.get(target);
-            r && lvl <= 32;
+            r && lvl <= maxLevel;
             r = r.base ? byDigest.get(r.base) : undefined
           ) {
             rows.push({
@@ -153,6 +155,17 @@ test('readTexts decodes a chain root first and verifies every step', async () =>
     statements.filter((s) => s.includes('with recursive')).length,
     1,
   );
+});
+
+test('DC-94 readTexts follows a chain at the deepest depth the chain policy permits', async () => {
+  const texts = Array.from(
+    { length: CHAIN_POLICY.maxDepth + 1 },
+    (_, i) => `${body(5)}${'edit\n'.repeat(i)}`,
+  );
+  const { tx } = fakeTx(await storeChain(texts));
+  const deepest = texts[CHAIN_POLICY.maxDepth]!;
+  const got = await readTexts(tx, COLLECTION, [digestOf(deepest)]);
+  assert.equal(got.get(digestOf(deepest)), deepest);
 });
 
 test('readTexts serves an indexed text stored under its own digest without the chain query', async () => {

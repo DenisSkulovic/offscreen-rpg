@@ -10,15 +10,15 @@ Play a story: admit what a participant asked for, run the writer on that admitte
 
 Story Play owns story admission, writing execution, private working changes, publication, story history and its inspection contracts. It relies on, and does not restate:
 
-| Owner                                                                                                          | Responsibility Story Play consumes                                                              |
-| -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| [Stories](../stories/README.md)                                                                                | Story identity, membership, participant authority, immutable configuration revisions            |
-| [Storyteller](../storyteller/README.md)                                                                        | Reusable creative profiles and skills at exact versions                                         |
-| [Document Collections](../../platform/document-collections/REQUIREMENTS.md)                                          | Committed documents, immutable bodies, editions, adoption and managed publication               |
-| [Agents](../../ai/agents/README.md)                                                                            | Generic agent turn execution, effect keys and terminal outcomes                                 |
-| [Models](../../ai/models/README.md) and [requirements](../../ai/models/CONTRACT.md)                            | Guarded provider dispatch, transports and preview                                               |
+| Owner                                                                                                          | Responsibility Story Play consumes                                                                                       |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| [Stories](../stories/README.md)                                                                                | Story identity, membership, participant authority, immutable configuration revisions                                     |
+| [Storyteller](../storyteller/README.md)                                                                        | Reusable creative profiles and skills at exact versions                                                                  |
+| [Document Collections](../../platform/document-collections/REQUIREMENTS.md)                                    | Committed documents, immutable bodies, editions, adoption and managed publication                                        |
+| [Agents](../../ai/agents/README.md)                                                                            | Generic agent turn execution, effect keys and terminal outcomes                                                          |
+| [Models](../../ai/models/README.md) and [requirements](../../ai/models/CONTRACT.md)                            | Guarded provider dispatch, transports and preview                                                                        |
 | [Usage](../../commerce/usage/README.md) and [financial integrity](../../../docs/system/financial-integrity.md) | Financial custody: accounts, limits per mode, operations, reservations, one-send authorization, settlement, holds, flags |
-| [Identity and access](../../../docs/system/identity-and-access.md)                                             | Per-resource authorization, revocation, concealment and the participant data lifecycle          |
+| [Identity and access](../../../docs/system/identity-and-access.md)                                             | Per-resource authorization, revocation, concealment and the participant data lifecycle                                   |
 
 Apps remain composition roots: they parse configuration, authenticate, map refusals to HTTP and host the runtime; they hold no story logic.
 
@@ -158,6 +158,7 @@ Apps remain composition roots: they parse configuration, authenticate, map refus
 - Meaningful execution evidence (model outputs, tool inputs and results, served document versions, intermediate working revisions, retained and released drafts, failures and refusals) is kept for the story's lifetime, in production as well as development, independently of whether anyone inspects it.
 - Only optional evidence (model inputs not referenced by anything authoritative) may ever fall under a measured capacity limit, and only after it was captured, and its removal leaves a visible marker. Recovery evidence, finance records, sealed results, publications and checkpoint-referenced revisions are never removed by a limit.
 - Operational telemetry (traces, metrics, logs, engine history) is not product evidence and follows operational retention.
+- A content read follows every delta chain Story Play has written: the deepest chain it reads is never less than the deepest any write was permitted, under [Text Versioning's chain policy](../../foundation/text-versioning/CONTRACT.md#bounds) now or earlier. A longer chain reads as corrupt.
 - Missing, erased, corrupt, truncated and empty are distinct and reported as such; nothing is reconstructed to look complete.
 - Retention grants no access. Production raw evidence access is not authorized.
 
@@ -187,7 +188,7 @@ Values marked **policy** are selected to satisfy a requirement and change only t
 | Participant progress stream           | policy                                | 2 per user per story, 20 per process, 64 queued events, 15 s heartbeat                                                                                                        |
 | Developer stream                      | policy                                | 64 queued batches or 256 KiB, preview at most 5 batches/s of 4 KiB each, 15 s heartbeat, re-authorization at least every 15 s                                                 |
 | Writer step (`WRITER_EXECUTION`)      | policy                                | 1 MiB step input, 8 MiB execution-history cutoff, 65,536 output tokens per step, 5-minute step deadline, at most 2 physical tries per step                                    |
-| Funded throughput                     | policy (Usage)                        | one open live operation and one authorized, unsettled live attempt at a time; scripted unrestricted                                                                          |
+| Funded throughput                     | policy (Usage)                        | one open live operation and one authorized, unsettled live attempt at a time; scripted unrestricted                                                                           |
 
 No capacity or latency objective is selected yet: no admission latency, publication latency, concurrent stories per worker or evidence growth target. Measurement in scripted mode comes before any limit on optional evidence.
 
