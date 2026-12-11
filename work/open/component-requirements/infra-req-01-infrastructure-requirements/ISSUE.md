@@ -123,7 +123,7 @@ Each is the upstream chart or operator at a pinned version with environment valu
 ### OBR: release observability
 
 - The applications export OpenTelemetry to one Collector; metrics, logs and traces are stored and shown with dashboards provisioned from the repository. [current set, CONV]
-- Telemetry history survives the loss of the cluster: it is retained outside the cluster's failure domain. [REL] Settled 2026-12-11 by industry practice: the cluster only collects and exports; hosted environments use a managed backend or a stack in a separate cluster or account, and Kind uses a workstation Compose release instance of the observability group (OBG-30 to OBG-33).
+- Telemetry history survives the loss of the cluster: it is retained outside the cluster's failure domain. [REL] Settled 2026-12-11 by industry practice: the cluster only collects and exports; hosted environments use a managed backend or a stack in a separate cluster or account, and Kind uses a workstation Compose release instance of the observability group (OBG-33 to OBG-36).
 
 ### KND: the Kind cluster
 

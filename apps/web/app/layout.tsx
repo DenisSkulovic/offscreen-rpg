@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { BrowserReports } from '../src/telemetry/browser-reports';
 import './globals.css';
 
 // Every page renders per request, so each carries its own Content Security Policy nonce (proxy.ts).
@@ -13,7 +14,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <BrowserReports />
+      </body>
     </html>
   );
 }

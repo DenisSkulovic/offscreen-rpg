@@ -35,12 +35,13 @@ const pages = readdirSync(path.join(web, 'app'), {
 describe('host surface', () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it('WEB-2 has route handlers only for the probes and no Server Action', () => {
+  it('WEB-2 has route handlers only for the probes and the report endpoint, and no Server Action', () => {
     const handlers = readdirSync(path.join(web, 'app'), {
       recursive: true,
       encoding: 'utf8',
     }).filter((file) => /(^|\/)route\.(ts|tsx|js)$/.test(file));
     expect(handlers.sort()).toEqual([
+      'browser-reports/route.ts',
       'healthz/live/route.ts',
       'healthz/ready/route.ts',
     ]);

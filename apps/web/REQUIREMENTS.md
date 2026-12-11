@@ -57,7 +57,7 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 
 **Errors.** Constrained by [sanitized errors](../../docs/system/security-boundaries.md#trust-boundaries).
 
-- **WEB-28** When a page fails with an unexpected error, the person sees the error page with a retry action and nothing from the error's message, stack or input. For a failure while rendering on the server, the page shows the error's reference; for a failure in the browser, the reference its browser report records (WEB-54). (not built for failures in the browser)
+- **WEB-28** When a page fails with an unexpected error, the person sees the error page with a retry action and nothing from the error's message, stack or input. For a failure while rendering on the server, the page shows the error's reference; for a failure in the browser, the reference its browser report records (WEB-54).
 - **WEB-29** When the root layout itself fails, the person still sees an error page with a retry action.
 - **WEB-30** The retry action renders the failed segment again, once per activation.
 
@@ -90,9 +90,9 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 
 **Browser diagnostics.** Constrained by [telemetry](../../docs/system/observability-and-operability.md#telemetry) and [no private content in ordinary telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants); the metrics are the [Core Web Vitals](https://web.dev/articles/vitals).
 
-- **WEB-51** Each page reports from the browser its largest contentful paint, interaction to next paint and cumulative layout shift, and each unhandled error, with the route template and only the metric's value or the error's class and reference. (not built)
-- **WEB-52** Web accepts a browser report only at its report endpoint, as a JSON body within the size limit that matches the report schema exactly. Anything else is refused with a `4xx` status and records nothing. (not built)
-- **WEB-54** Each accepted report becomes one observation of its metric, by route template, or, for an error, one log record with the route template, the error's class and its reference. (not built)
+- **WEB-51** Each page reports from the browser its largest contentful paint, interaction to next paint and cumulative layout shift, and each unhandled error, with the route template and only the metric's value or the error's class and reference. A page load inside the sampling rate reports its vitals, once each, under the route it loaded at (client navigation does not start a new page load, as in the Chrome UX Report); every unhandled error is reported, under the route where it happened.
+- **WEB-52** Web accepts a browser report only at its report endpoint, as a JSON body within the size limit that matches the report schema exactly. Anything else is refused with a `4xx` status and records nothing.
+- **WEB-54** Each accepted report becomes one observation of its metric, by route template, or, for an error, one log record with the route template, the error's class and its reference.
 
 ## Invariants
 
@@ -105,9 +105,9 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 
 - **WEB-48** **Limit:** no API call Web makes while serving a request waits without a deadline. The session read is abandoned at its deadline and treated as unresolved (WEB-12).
 - **WEB-49** **Limit:** shutdown completes within the shutdown deadline, which is shorter than the orchestrator's termination grace period. Requests still running at the deadline are abandoned and the process exits with a nonzero status.
-- **WEB-53** **Limit:** the report endpoint records at most the report rate limit per process; a report beyond it is refused with `429` and records nothing. (not built)
+- **WEB-53** **Limit:** the report endpoint records at most the report rate limit per process; a report beyond it is refused with `429` and records nothing.
 - **WEB-56** **Objective:** at the 75th percentile of real-user reports per route template over seven days, largest contentful paint is at most 2.5 s, interaction to next paint at most 200 ms and cumulative layout shift at most 0.1, the Core Web Vitals "good" thresholds. (demonstration) (not built: nothing is measured)
-- **Policy:** the session read deadline: `REQUEST_TIMEOUT_MS` in [`src/server/session.ts`](src/server/session.ts). The report size limit (4 KiB), report rate limit (50 per second per process) and browser sampling rate are initial values for the conformance issue to place beside the endpoint. The shutdown deadline: `SHUTDOWN_DEADLINE_MS` (20 s; with the release chart's 5 s pre-stop delay it stays under the 30 s grace period, which counts both) in [`instrumentation-node.ts`](instrumentation-node.ts).
+- **Policy:** the session read deadline: `REQUEST_TIMEOUT_MS` in [`src/server/session.ts`](src/server/session.ts). The report size limit (4 KiB) and report rate limit (50 per second per process): `REPORT_LIMIT_BYTES` and `REPORTS_PER_SECOND` in [`src/server/browser-reports.ts`](src/server/browser-reports.ts); the vitals sampling rate: `VITALS_SAMPLE_RATE` in [`src/telemetry/browser-reports.tsx`](src/telemetry/browser-reports.tsx) (1, every page load, while traffic is small; errors are not sampled). The shutdown deadline: `SHUTDOWN_DEADLINE_MS` (20 s; with the release chart's 5 s pre-stop delay it stays under the 30 s grace period, which counts both) in [`instrumentation-node.ts`](instrumentation-node.ts).
 
 ## Best effort
 

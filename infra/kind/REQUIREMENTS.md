@@ -26,7 +26,7 @@ Give one workstation a disposable Kubernetes cluster that meets every [cluster r
 
 **Telemetry.**
 
-- **KND-9** The Kind environment exports its telemetry to the release instance of the workstation's [observability group](../platform/observability/dev/REQUIREMENTS.md) (OBG-30), outside the cluster (OBR-3). (not built) (demonstration)
+- **KND-9** The Kind environment exports its telemetry to the release instance of the workstation's [observability group](../platform/observability/dev/REQUIREMENTS.md) (OBG-33), outside the cluster (OBR-3). (not built) (demonstration)
 
 **Deletion.**
 

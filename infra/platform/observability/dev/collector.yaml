@@ -23,13 +23,14 @@ processors:
       # `service` is the logger's own name, on every record.
       - keep_keys(log.attributes, ["service", "requestId", "responseTime", "method", "status", "route"]) where resource.attributes["service.name"] == "game-api" and IsMatch(log.body, "^request (completed|failed|aborted)$")
       - keep_keys(log.attributes, ["service", "method", "status", "route", "errorClass", "reference"]) where resource.attributes["service.name"] == "game-web" and IsMatch(log.body, "^request (failed|aborted)$")
+      - keep_keys(log.attributes, ["service", "route", "errorClass", "reference"]) where resource.attributes["service.name"] == "game-web" and log.body == "browser error"
       - keep_keys(log.attributes, ["service", "requestId", "status", "code"]) where log.body == "request exception"
       - keep_keys(log.attributes, ["service", "port"]) where log.body == "api listening"
       - keep_keys(log.attributes, ["service", "activity", "role", "system", "source", "unitId", "attempt"]) where log.body == "activity started"
       - keep_keys(log.attributes, ["service", "activity", "role", "system", "source", "unitId", "attempt", "durationMs", "outcome", "reason", "started", "openingsAdmitted", "holdsResolved", "attemptsClosed", "sealsPublished", "executionsDeleted", "failed"]) where log.body == "activity completed"
       - keep_keys(log.attributes, ["service", "activity", "role", "system", "source", "unitId", "attempt", "durationMs"]) where log.body == "activity cancelled"
       - keep_keys(log.attributes, ["service", "activity", "role", "system", "source", "unitId", "attempt", "durationMs", "failureCode"]) where log.body == "activity failed"
-      - keep_keys(log.attributes, ["service"]) where not IsMatch(log.body, "^(request (completed|failed|aborted|exception)|api listening|activity (started|completed|cancelled|failed))$")
+      - keep_keys(log.attributes, ["service"]) where not IsMatch(log.body, "^(request (completed|failed|aborted|exception)|browser error|api listening|activity (started|completed|cancelled|failed))$")
       - set(log.attributes["offscreen.undeclared"], true) where Len(log.attributes) != log.cache["keys"]
     metric_statements:
       - set(datapoint.cache["keys"], Len(datapoint.attributes))
@@ -41,6 +42,7 @@ processors:
       - keep_keys(datapoint.attributes, ["messaging.system", "messaging.destination.name", "offscreen.worker.role", "offscreen.worker.unit.kind"]) where metric.name == "offscreen.worker.unit.wait.duration" or metric.name == "offscreen.worker.unit.active" or metric.name == "offscreen.worker.drain.units_stopped" or metric.name == "offscreen.worker.unit.unstarted"
       - keep_keys(datapoint.attributes, ["messaging.system", "messaging.destination.name", "offscreen.worker.role"]) where metric.name == "offscreen.worker.unit.limit" or metric.name == "offscreen.worker.drain.duration" or metric.name == "offscreen.worker.source.connected"
       - keep_keys(datapoint.attributes, ["messaging.system", "messaging.destination.name", "offscreen.worker.role", "offscreen.worker.source.state"]) where metric.name == "offscreen.worker.source.state"
+      - keep_keys(datapoint.attributes, ["http.route"]) where IsMatch(metric.name, "^offscreen[.]web[.]vitals[.]")
       - keep_keys(datapoint.attributes, ["nodejs.eventloop.state"]) where metric.name == "nodejs.eventloop.time"
       - keep_keys(datapoint.attributes, ["v8js.gc.type"]) where metric.name == "v8js.gc.duration"
       - keep_keys(datapoint.attributes, ["v8js.heap.space.name"]) where IsMatch(metric.name, "^v8js[.]memory[.]heap[.]")
@@ -63,7 +65,7 @@ processors:
       - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
       - log.attributes["offscreen.undeclared"] == true
       - not IsString(log.body)
-      - resource.attributes["service.name"] == "game-web" and not IsMatch(log.body, "^(request failed|request aborted)$")
+      - resource.attributes["service.name"] == "game-web" and not IsMatch(log.body, "^(request failed|request aborted|browser error)$")
       - resource.attributes["service.name"] == "game-api" and not IsMatch(log.body, "^(request completed|request failed|request aborted|request exception|api listening|database connection error outside a request|api startup failed|api fatal error|api shutdown forced|nest warning|nest error|redis connection error|story play attempt start failed; left to the reconciler)$")
       - resource.attributes["service.name"] == "game-worker" and not IsMatch(log.body, "^(worker starting|worker stopped|worker failed|worker diagnostic|database connection error|redis error|redis connection error|story play opening start failed; left to the reconciler|story play reconciliation of a row failed|story play attempt start failed; left to the reconciler|activity started|activity completed|activity cancelled|activity failed)$")
     metric_conditions:
@@ -71,7 +73,7 @@ processors:
       - resource.attributes["deployment.environment.name"] != "development"
       - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
       - datapoint.attributes["offscreen.undeclared"] == true
-      - resource.attributes["service.name"] == "game-web" and not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active|http[.]server[.]request[.]duration)$")
+      - resource.attributes["service.name"] == "game-web" and not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active|http[.]server[.]request[.]duration|offscreen[.]web[.]vitals[.](largest_contentful_paint|interaction_to_next_paint|cumulative_layout_shift))$")
       - resource.attributes["service.name"] == "game-api" and not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active|http[.]server[.]request[.]duration|db[.]client[.]connection[.]count|db[.]client[.]connection[.]limit|db[.]client[.]connection[.]pending_requests|db[.]client[.]operation[.]duration)$")
       - resource.attributes["service.name"] == "game-worker" and not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active|db[.]client[.]connection[.]count|db[.]client[.]connection[.]limit|db[.]client[.]connection[.]pending_requests|db[.]client[.]operation[.]duration|messaging[.]process[.]duration|offscreen[.]worker[.]unit[.](wait[.]duration|active|limit|unstarted)|offscreen[.]worker[.]drain[.](duration|units_stopped)|offscreen[.]worker[.]source[.](state|connected))$")
     trace_conditions:
