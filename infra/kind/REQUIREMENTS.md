@@ -24,13 +24,17 @@ Give one workstation a disposable Kubernetes cluster that meets every [cluster r
 - **KND-6** The Gateway is reachable from the workstation on one published port, mapped to the Gateway's NodePort named in the Kind environment values (KUB-10).
 - **KND-7** The cluster's name and kubeconfig context appear only in this unit and in the Kind environment values; nothing else in `infra/kubernetes/` refers to them.
 
+**Telemetry.**
+
+- **KND-9** The Kind environment exports its telemetry to the release instance of the workstation's [observability group](../platform/observability/dev/REQUIREMENTS.md) (OBG-30), outside the cluster (OBR-3). (not built) (demonstration)
+
 **Deletion.**
 
 - **KND-8** Deleting the cluster deletes every volume and database inside it, and nothing else: other Docker containers, volumes, networks and kubeconfig contexts are unchanged. The registry and its images survive. (demonstration)
 
 ## Bounds
 
-> **Needs clarification:** a memory objective for the cluster running the full composition on the workstation (the WSL virtual machine has frozen under heavy load). It is set from a measurement of the built composition; the owner decides the target.
+- **KND-10** **Objective:** with the full composition running and ordinary local traffic, the cluster's node uses at most 6 GiB of memory, measured as the node container's memory usage, so the workstation keeps headroom for development. (demonstration) (not built: never measured)
 
 ## Not required
 

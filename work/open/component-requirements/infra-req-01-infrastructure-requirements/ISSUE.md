@@ -60,7 +60,7 @@ IDs are assigned when each set is written. The bracket gives the source.
 
 **Cluster requirements** (what the definition needs from a cluster)
 
-- A supported Kubernetes minor version range, stated once. → Needs clarification on the range (convention: the three upstream-supported minors).
+- A supported Kubernetes minor version range, stated once. Each chart's range covers the upstream-supported minors (KUB-6).
 - A default StorageClass with dynamic provisioning, or one named in values.
 - Gateway API CRDs at a stated version, installed by the definition unless the environment declares them provided.
 - An image registry the nodes can pull from; images are referenced by digest. [CD: artifacts identified by content]
@@ -101,7 +101,7 @@ IDs are assigned when each set is written. The bracket gives the source.
 
 - The CloudNativePG operator at a pinned version and one PostgreSQL `Cluster` with an instance count set in values (one locally; three for a highly available environment). [CONV] → **D5**
 - Separate migration and runtime roles, plus one role and database pair per further consumer (Temporal history and visibility). [SEC, current section]
-- Continuous backup (base backups and WAL archiving) to object storage, with a stated retention, and a tested restore procedure. [CONV, DUR Needs clarification] → **D5**
+- Continuous backup (base backups and WAL archiving) to object storage, with a stated retention, and a tested restore procedure. [CONV, DUR] Objectives PG-13 and PG-14: 5-minute recovery point, 1-hour recovery time, daily base backups kept 30 days. → **D5**
 - Connection details reach consumers only through the Secrets the operator generates.
 - Topology changes (instance count) are a values change applied like any other; there is no separate topology tool. [CONV; replaces `topology/`]
 
@@ -123,7 +123,7 @@ Each is the upstream chart or operator at a pinned version with environment valu
 ### OBR: release observability
 
 - The applications export OpenTelemetry to one Collector; metrics, logs and traces are stored and shown with dashboards provisioned from the repository. [current set, CONV]
-- Telemetry history survives the loss of the cluster: it is retained outside the cluster's failure domain. [REL] → Needs clarification on where (REL open question 2).
+- Telemetry history survives the loss of the cluster: it is retained outside the cluster's failure domain. [REL] Settled 2026-12-11 by industry practice: the cluster only collects and exports; hosted environments use a managed backend or a stack in a separate cluster or account, and Kind uses a workstation Compose release instance of the observability group (OBG-30 to OBG-33).
 
 ### KND: the Kind cluster
 
@@ -143,7 +143,7 @@ The current [section](../../../../infra/development/README.md#requirements) is a
 
 ## Owner decisions
 
-All seven were approved as recommended by the owner on 2026-12-11, including the retirements in D3 and D7. The CONV statements above are therefore approved for the sets.
+All seven were approved as recommended by the owner on 2026-12-11, including the retirements in D3 and D7. The owner also delegated every remaining open question to industry practice; those are settled in the sets. The CONV statements above are therefore approved for the sets.
 
 - **D1 Lifecycle model (system requirement change).** The current [infrastructure lifecycle](../../../../docs/system/observability-and-operability.md#infrastructure-lifecycle) rule forbids overwriting and upgrading; it is why every installer is a fresh-only state machine. Kubernetes practice is declarative reconciliation: apply the desired state, converge, upgrade by changing a pin. **Recommendation:** rewrite the rule for both environments as: declarative and idempotent apply to an explicit target; never adopt or delete what the definition did not create; never delete persistent data except by an explicit teardown; an operator or migration with an unknown outcome is inspected before re-apply. Drop: fresh-only install, pending fences, custody locks, receipts.
 - **D2 Tool.** **Recommendation:** Helm charts (upstream where one exists) orchestrated by one Helmfile with one environment per target. Alternatives: an umbrella Helm chart (cannot order CRDs and operators cleanly), Kustomize (weak for third-party charts), Argo CD or Flux (needs an in-cluster controller; can be added later over the same charts and values).

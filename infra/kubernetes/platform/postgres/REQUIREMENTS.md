@@ -37,9 +37,9 @@ Provide PostgreSQL to the API, the Worker, the migration Job and Temporal throug
 
 ## Bounds
 
-- **Policy:** the connection limit, memory and storage size are values per environment.
-
-> **Needs clarification:** the recovery-point and recovery-time objectives and the backup retention, which the owner sets before production exposure ([durability and recovery](../../../../docs/system/durability-and-recovery.md#not-required)).
+- **PG-13** **Objective:** at most the last 5 minutes of committed transactions are lost when the cluster's volumes are lost, measured in the PG-10 rehearsal. (demonstration)
+- **PG-14** **Objective:** restoring into a new cluster (PG-10) makes the database available within 1 hour, measured in the rehearsal at its data size. (demonstration)
+- **Policy:** a base backup daily and backups kept for 30 days, set in values (PG-8, PG-9); the 5-minute objective is met by the write-ahead-log archive timeout. The connection limit, memory and storage size are values per environment.
 
 ## Not required
 

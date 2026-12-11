@@ -6,12 +6,12 @@ import { NOT_BUILT, ofRelease, render } from '../../../tests/render.mjs';
 
 // Every environment renders the same charts (KUB-2); the Kind environment is the one always present.
 const environment = 'kind';
-const collectorConfig = (values) =>
-  JSON.stringify(
-    ofRelease(render(environment, values), 'otel-collector').filter(
-      (d) => d.kind === 'ConfigMap',
-    ),
+const collectors = (values) =>
+  ['otel-collector', 'otel-collector-logs'].flatMap((r) =>
+    ofRelease(render(environment, values), r),
   );
+const collectorConfig = (values) =>
+  JSON.stringify(collectors(values).filter((d) => d.kind === 'ConfigMap'));
 
 test('OBR-1 one Collector receives OTLP', NOT_BUILT('OBR-1'), () => {
   assert.match(collectorConfig(), /otlp/);
@@ -29,62 +29,39 @@ test(
 );
 
 test(
-  'OBR-3 export goes in the cluster, outside it or both',
+  'OBR-3 every signal goes to the endpoint in values; nothing in the cluster stores telemetry',
   NOT_BUILT('OBR-3'),
   () => {
-    const external = collectorConfig({
-      'telemetry.external.endpoint': 'https://otlp.spec.example',
-    });
-    assert.match(external, /otlp\.spec\.example/);
-    const none = render(environment, { 'telemetry.inCluster': false });
-    assert.equal(ofRelease(none, 'prometheus').length, 0);
-  },
-);
-
-test(
-  'OBR-4 backends store on volumes with retention from values',
-  NOT_BUILT('OBR-4'),
-  () => {
-    const text = JSON.stringify(
-      render(environment, { 'telemetry.retention.metrics': '11d' }),
+    assert.match(
+      collectorConfig({ 'telemetry.endpoint': 'https://otlp.spec.example' }),
+      /otlp\.spec\.example/,
     );
-    assert.match(text, /11d/);
-  },
-);
-
-test(
-  'OBR-5 Grafana dashboards and data sources come from the repository',
-  NOT_BUILT('OBR-5'),
-  () => {
-    const maps = ofRelease(render(environment), 'grafana').filter(
-      (d) => d.kind === 'ConfigMap',
-    );
-    assert.ok(maps.some((m) => m.metadata.labels?.grafana_dashboard));
-    assert.ok(maps.some((m) => JSON.stringify(m).includes('datasources')));
-  },
-);
-
-test(
-  'OBR-6 Grafana and the backends are cluster-internal',
-  NOT_BUILT('OBR-6'),
-  () => {
-    for (const release of ['grafana', 'prometheus', 'loki', 'tempo']) {
-      for (const s of ofRelease(render(environment), release).filter(
-        (d) => d.kind === 'Service',
-      )) {
-        assert.equal(
-          s.spec.type ?? 'ClusterIP',
-          'ClusterIP',
-          `${release} ${s.metadata.name}`,
-        );
-      }
+    const docs = render(environment);
+    for (const release of ['prometheus', 'loki', 'tempo', 'grafana']) {
+      assert.equal(ofRelease(docs, release).length, 0, release);
     }
   },
 );
 
-test('OBR-8 only the log collector uses host paths', NOT_BUILT('OBR-8'), () => {
-  const docs = render(environment);
-  const withHostPath = docs.filter((d) =>
+test(
+  'OBR-4 signals carry the environment name from values',
+  NOT_BUILT('OBR-4'),
+  () => {
+    const text = collectorConfig({ 'environment.name': 'spec-env' });
+    assert.match(text, /deployment\.environment\.name/);
+    assert.match(text, /spec-env/);
+  },
+);
+
+test('OBR-5 export uses a bounded in-memory queue', NOT_BUILT('OBR-5'), () => {
+  const text = collectorConfig();
+  assert.match(text, /sending_queue/);
+  assert.match(text, /queue_size/);
+  assert.doesNotMatch(text, /file_storage/);
+});
+
+test('OBR-6 only the log collector uses host paths', NOT_BUILT('OBR-6'), () => {
+  const withHostPath = render(environment).filter((d) =>
     d.spec?.template?.spec?.volumes?.some((v) => v.hostPath),
   );
   assert.ok(
