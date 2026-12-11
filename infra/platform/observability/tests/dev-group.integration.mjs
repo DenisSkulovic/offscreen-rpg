@@ -471,9 +471,64 @@ test('OBG-14 OBG-15 OBG-17 every dashboard query runs without error, and none tu
   ]);
 });
 
-test.todo(
-  'OBG-32 the Overview dashboard shows each Worker source: in flight against cap, outcomes, duration, wait and drain',
-);
+test('OBG-32 the Overview dashboard shows each Worker source: in flight against cap, outcomes, duration, wait and drain', () => {
+  const overview = JSON.parse(
+    readFileSync(
+      join(
+        ROOT,
+        'infra/platform/observability/dashboards/shared/overview.json',
+      ),
+      'utf8',
+    ),
+  );
+  const worker = overview.panels
+    .flatMap((panel) => panel.targets ?? [])
+    .map(({ expr }) => expr ?? '')
+    .filter((expr) => expr.includes('service_name="game-worker"'));
+  // Every series is told apart by role and source.
+  const bySource = (pattern) =>
+    worker.some(
+      (expr) =>
+        pattern.test(expr) &&
+        /offscreen_worker_role/.test(expr) &&
+        /messaging_destination_name/.test(expr),
+    );
+  assert.ok(bySource(/offscreen_worker_unit_active/), 'no units in flight');
+  assert.ok(bySource(/offscreen_worker_unit_limit/), 'no cap');
+  assert.ok(
+    bySource(
+      /offscreen_worker_outcome\) \(rate\(messaging_process_duration_seconds_count/,
+    ),
+    'no units ended by outcome, dead-lettered included',
+  );
+  assert.ok(
+    bySource(
+      /histogram_quantile\(0\.95, sum by \(le, .*messaging_process_duration_seconds_bucket/,
+    ),
+    'no unit duration',
+  );
+  assert.ok(
+    bySource(
+      /histogram_quantile\(0\.95, sum by \(le, .*offscreen_worker_unit_wait_duration_seconds_bucket/,
+    ),
+    'no wait before starting',
+  );
+  // A drain is recorded once, as the process stops: one sample, read directly, never by increase().
+  const direct = (pattern) =>
+    worker.some(
+      (expr) => pattern.test(expr) && !/increase\(|rate\(/.test(expr),
+    );
+  assert.ok(
+    bySource(/offscreen_worker_drain_duration_seconds_sum/) &&
+      direct(/offscreen_worker_drain_duration_seconds_sum/),
+    'no drain duration',
+  );
+  assert.ok(
+    bySource(/offscreen_worker_drain_units_stopped_total/) &&
+      direct(/offscreen_worker_drain_units_stopped_total/),
+    'no units stopped by a drain',
+  );
+});
 
 test('OBG-26 with Loki stopped, the Collector keeps accepting and metrics keep arriving', async () => {
   // Each producer run is a new instance, so a new series: count instances before and after.
