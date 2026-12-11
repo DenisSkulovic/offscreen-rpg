@@ -24,11 +24,11 @@ A person who has not signed in, including someone arriving from the makers' port
 A member of the team that runs Storyhand: support, engineering, Storyteller and world operations, product, finance, growth, trust and safety, security and access administration, leadership. One person may do several of these jobs. A developer is an operator who needs to see everything the Storyteller does, including its workspace and Library, to understand why a story turned out as it did.
 
 - **Goals:** understand, support, govern and protect Storyhand and the business behind it, without a shadow database or ad-hoc queries against live data.
-- **Constraints:** one person may do several jobs, and today the makers do all of them. A job says what the operator surfaces must make possible; it grants nothing ([operator authority](../policies/operator-authority.md)).
+- **Constraints:** one person may do several jobs, and today the makers do all of them. A job is a goal; the operator experience pages specify what serves it, and a job grants nothing ([operator authority](../policies/operator-authority.md)).
 
 **Jobs.**
 
-| Job                      | An operator must be able to                                                                                                           |
+| Job                      | What the operator is trying to do                                                                                                     |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Locate a subject         | Find an account, story, operation, case or incident and follow grounded links                                                         |
 | Explain an outcome       | Tell apart an account restriction, an exhausted allowance, a delayed operation, a model failure, a rules decision and a display fault |

@@ -82,4 +82,4 @@ Opening the product should feel like returning to a story. The screen centers th
 - **Not a fixed genre or mode.** There is no mandatory setup taxonomy; D&D is one optional rules family, not the product's ontology.
 - **Not organized in chapters.** A story changes tone, pace and focus without passing through a fixed literary container.
 - **Not a house style.** The engine never installs one idea of good storytelling as a hidden director.
-- **Not a back office for everything.** The operator product does not replace specialized services for payments, email, monitoring or analytics. It integrates them and shows their failed or stale states.
+- **Not a back office for everything.** The operator product does not replace specialized services for payments, email, monitoring or analytics; it relies on them ([operator service health](../experience/operator-service-health.md)).

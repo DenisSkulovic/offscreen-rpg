@@ -74,7 +74,6 @@ Moved, not dropped: the rules keep the boundary tests, the "belongs elsewhere" t
 ## Handoff
 
 - **Not built:** decision records 0001 and 0002 (DOC-10, DOC-37, DOC-38, DOC-41, DOC-46). The [retrospective decision records proposal](../../architecture-decisions/PROPOSAL.md) supersedes them with 0004 and 0005 once the owner accepts its batch.
-- **Misplaced requirement, kept verbatim:** "the operator product … shows their failed or stale states" came from the admin stakeholders page's Not required section and now sits in the vision's non-goals. It is an operator-surface requirement and needs an experience page to own it.
-- **Requirement language in the stakeholders page:** the operator Jobs table reads "An operator must be able to". The stakeholders type contains no requirements (DOC-11); each job's requirement belongs to an operator experience page.
+- **Resolved after the merge:** the operator Jobs table states goals, not requirements; the vision's "shows their failed or stale states" clause moved to a new [operator service health](../../../../docs/product/experience/operator-service-health.md) page as a not-built statement (owner decision, 2026-12-11).
 - **Outside D4 scope, same kind of irregularity:** component requirement sets open with "Component requirements of X, ID prefix Y. **Owns:** …", while every `docs/` page opens with `**Type:**`. One opening form across the repository would take a change to the requirement-set template and every set.
 - **Inspection-only statements:** 37 of 67; 30 are tested. Each rule's audit checks the inspection statements by ID.
