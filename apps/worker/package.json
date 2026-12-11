@@ -28,7 +28,7 @@
     "@offscreen/observability": "workspace:*",
     "@offscreen/story-play": "workspace:*",
     "@offscreen/temporal-payloads": "workspace:*",
-    "@opentelemetry/api": "1.9.1",
+    "@opentelemetry/api": "1.10.0",
     "@temporalio/client": "1.24.0",
     "@temporalio/common": "1.24.0",
     "@temporalio/proto": "1.24.0",

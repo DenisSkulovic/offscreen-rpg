@@ -355,7 +355,7 @@ test('API-7 story settings are all absent or all valid', () => {
   });
   const full = {
     STORY_QUOTE_KEYS: JSON.stringify(ring('kid')),
-    REDIS_URL: 'redis://127.0.0.1:6379',
+    REDIS_URL: 'redis://cache:x@127.0.0.1:6379',
     STARTER_CONTENT_DIR: '/content',
     TEMPORAL_ADDRESS: '127.0.0.1:7233',
     TEMPORAL_NAMESPACE: 'default',
@@ -392,7 +392,15 @@ test('API-7 story settings are all absent or all valid', () => {
       () => readStoryConfig({ ...full, [name]: undefined }),
       new RegExp(name),
     );
-    assert.throws(() => readStoryConfig({ [name]: full[name] }), /Invalid API/);
+    if (name === 'REDIS_URL') {
+      // Redis alone is its own capability: the shared rate-limit counts (API-29).
+      assert.equal(readStoryConfig({ [name]: full[name] }), undefined);
+    } else {
+      assert.throws(
+        () => readStoryConfig({ [name]: full[name] }),
+        /Invalid API/,
+      );
+    }
   }
 });
 
@@ -403,7 +411,7 @@ test('API-3 API-5 scripted routes refuse outside development-poc', () => {
   });
   const base = {
     STORY_QUOTE_KEYS: JSON.stringify(ring('kid')),
-    REDIS_URL: 'redis://127.0.0.1:6379',
+    REDIS_URL: 'redis://cache:x@127.0.0.1:6379',
     STARTER_CONTENT_DIR: '/content',
     TEMPORAL_ADDRESS: '127.0.0.1:7233',
     TEMPORAL_NAMESPACE: 'default',

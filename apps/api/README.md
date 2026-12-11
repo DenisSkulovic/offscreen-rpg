@@ -82,7 +82,6 @@ Two things a trace does not tell you. A child span marked `returned` only came b
 
 ## Known gaps
 
-- **Rate limits are per process (API-29).** A shared Redis count needs `incr`, `pexpire` and `pttl` granted to the `cache` Redis user in development (`infra/development/config.mjs`) and release, and existing checkouts' `users.acl` regenerated; until then each replica counts on its own.
 - **`first-story-http` integration test hangs.** It does not finish and is timed out ([Story Play](../../packages/domain/story-play/README.md)).
 
 ## Running and testing

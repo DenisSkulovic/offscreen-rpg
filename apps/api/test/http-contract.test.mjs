@@ -219,15 +219,105 @@ test('API-28 an ordinary authenticated route is limited per account', async () =
   });
 });
 
-test(
-  'API-29 limits hold across processes and fall back to per-process limits without the shared store',
-  { todo: 'API-29 is not built: no rate limit exists' },
-  () => {
-    assert.fail(
-      'API-29: the conformance issue writes this test with the limiter and its store',
-    );
-  },
-);
+/** A Redis client double holding one set of counts, as a shared Redis would. */
+function sharedRedis() {
+  const keys = new Map();
+  return {
+    isReady: true,
+    multi() {
+      const steps = [];
+      const chain = {
+        incr: (key) => {
+          steps.push(() => {
+            const entry = keys.get(key) ?? { hits: 0, ttl: -1 };
+            entry.hits += 1;
+            keys.set(key, entry);
+            return entry.hits;
+          });
+          return chain;
+        },
+        pExpire: (key, ms, mode) => {
+          assert.equal(mode, 'NX');
+          steps.push(() => {
+            const entry = keys.get(key);
+            if (entry.ttl >= 0) return 0;
+            entry.ttl = ms;
+            return 1;
+          });
+          return chain;
+        },
+        pTTL: (key) => {
+          steps.push(() => keys.get(key).ttl);
+          return chain;
+        },
+        exec: () => Promise.resolve(steps.map((step) => step())),
+      };
+      return chain;
+    },
+  };
+}
+
+/** Two API processes; `send` launches a quote through the one at `index`. */
+async function withTwoApis(redis, run) {
+  await withApi(
+    async (first) => {
+      await withApi(
+        async (second) => {
+          const apis = [first, second];
+          const quote = (index) =>
+            apis[index].call('/api/stories/launch-quotes', {
+              method: 'POST',
+              headers: {
+                ...apis[index].signedIn,
+                origin: ORIGIN,
+                'content-type': 'application/json',
+              },
+              body: JSON.stringify({ kind: 'prepared' }),
+            });
+          await run(quote);
+        },
+        { story: {}, redis },
+      );
+    },
+    { story: {}, redis },
+  );
+}
+
+test('API-29 a limit reached through one API process holds in the others', async () => {
+  await withTwoApis(sharedRedis(), async (quote) => {
+    assert.ok(await untilLimited(() => quote(0), 100), 'no 429 within 100');
+    const elsewhere = await quote(1);
+    assert.equal(elsewhere.status, 429);
+    assert.equal((await elsewhere.json()).code, 'rate_limited');
+    assert.match(elsewhere.headers.get('retry-after') ?? '', /^\d+$/);
+  });
+});
+
+test('API-29 while the shared store fails, each process enforces the same limits alone', async () => {
+  for (const redis of [
+    { isReady: false, multi: () => assert.fail('not connected') },
+    {
+      isReady: true,
+      multi() {
+        const chain = {
+          incr: () => chain,
+          pExpire: () => chain,
+          pTTL: () => chain,
+          exec: () => Promise.reject(new Error('deadline')),
+        };
+        return chain;
+      },
+    },
+  ]) {
+    await withTwoApis(redis, async (quote) => {
+      assert.ok(await untilLimited(() => quote(0), 100), 'no 429 within 100');
+      // The other process has its own count: unavailable, not limited.
+      const elsewhere = await quote(1);
+      await elsewhere.arrayBuffer();
+      assert.equal(elsewhere.status, 503);
+    });
+  }
+});
 
 test(
   'API-31 a story launch carries the launch id minted inside its signed quote',

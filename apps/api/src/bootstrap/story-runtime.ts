@@ -1,4 +1,8 @@
-import { createRedisClient, createSubscriber } from '@offscreen/cache';
+import {
+  createRedisClient,
+  createSubscriber,
+  type RedisClient,
+} from '@offscreen/cache';
 import { readStarterRelease } from '@offscreen/content-packages';
 import { createObjectStorage } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
@@ -27,6 +31,8 @@ import type { StoryRuntimeDependencies } from '../modules/story-play/story-play.
 export async function createStoryRuntime(
   env: Record<string, string | undefined>,
   logger: Logger,
+  /** The process's client, connected and closed by its owner; required with story settings. */
+  redis: RedisClient | undefined,
 ): Promise<StoryRuntimeDependencies> {
   // Parsed first: a refused inspection setting stops startup with or without story settings.
   const inspection = readInspectionConfig(env);
@@ -34,6 +40,9 @@ export async function createStoryRuntime(
   const config = readStoryConfig(env);
   if (!config) {
     return {};
+  }
+  if (!redis) {
+    throw new Error('story settings need the process Redis client');
   }
   const release = await readStarterRelease(config.starterContentDir);
   const { address, namespace, taskQueue, payloadKeys } = config.temporal;
@@ -64,23 +73,11 @@ export async function createStoryRuntime(
   // Connected before Redis, so a failure here leaves nothing open.
   const connection = await Connection.connect({ address });
   const client = new Client({ connection, namespace, dataConverter });
-  const report = (): undefined => {
-    logger.warn('redis connection error');
-  };
-  const redis = createRedisClient(config.redisUrl, report);
-  const subscriber = createSubscriber(redis, report);
-  void redis.connect().catch(report);
-  void subscriber.connect().catch(report);
-  const previewRedis =
-    previewUrl === undefined
-      ? undefined
-      : createRedisClient(previewUrl, report);
-  // `createSubscriber` duplicates it; the original is never connected.
-  const previewSubscriber =
-    previewRedis && createSubscriber(previewRedis, report);
-  if (previewSubscriber !== undefined) {
-    void previewSubscriber.connect().catch(report);
-  }
+  const { subscriber, previewSubscriber } = openHintSubscribers(
+    redis,
+    previewUrl,
+    logger,
+  );
   const publisher = createHintPublisher(redis);
   let closed: Promise<void> | undefined;
   return {
@@ -100,9 +97,33 @@ export async function createStoryRuntime(
       (closed ??= (async () => {
         subscriber.close();
         previewSubscriber?.close();
-        redis.destroy();
         objects.destroy();
         await connection.close();
       })()),
   };
+}
+
+/**
+ * The story hint subscribers, each on its own connection: one under the process's Redis user, and
+ * in development inspection one under the preview user. They connect in the background.
+ */
+function openHintSubscribers(
+  redis: RedisClient,
+  previewUrl: string | undefined,
+  logger: Logger,
+) {
+  const report = (): undefined => {
+    logger.warn('redis connection error');
+  };
+  const subscriber = createSubscriber(redis, report);
+  void subscriber.connect().catch(report);
+  // `createSubscriber` duplicates the preview client; the original is never connected.
+  const previewSubscriber =
+    previewUrl === undefined
+      ? undefined
+      : createSubscriber(createRedisClient(previewUrl, report), report);
+  if (previewSubscriber !== undefined) {
+    void previewSubscriber.connect().catch(report);
+  }
+  return { subscriber, previewSubscriber };
 }

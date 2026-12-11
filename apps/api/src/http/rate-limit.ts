@@ -6,14 +6,15 @@ import {
   type ThrottlerStorage,
 } from '@nestjs/throttler';
 import type { NextFunction, Request, Response } from 'express';
+import type { RedisClient } from '@offscreen/cache';
 import type { Logger } from '@offscreen/observability';
 import { sendProblem } from './problem-details.filter.js';
 import { RefusalError } from './refusal-codes.js';
+import { SharedRateLimitStorage } from './shared-rate-limit-storage.js';
 
 /**
- * Policy (API-27, API-28): requests per window. Counts are held in each process (API-29's
- * shared store is not built), so with several replicas a caller can reach up to this times
- * the replica count.
+ * Policy (API-27, API-28): requests per window, counted across all API processes through Redis
+ * and in each process while Redis is unavailable (API-29).
  */
 const RATE_LIMITS = {
   windowMs: 60_000,
@@ -46,37 +47,40 @@ const acrossRoutes = (
   name: string,
 ) => `${name}:${tracker}`;
 
-export const RateLimitModule = ThrottlerModule.forRoot({
-  // `Retry-After` is set once, by the guard below; no per-throttler header variants.
-  setHeaders: false,
-  getTracker: (request) => {
-    const { user } = request as TrackedRequest;
-    return user ? `account:${user.id}` : addressOf(request as Request);
-  },
-  throttlers: [
-    { name: 'route', ttl: RATE_LIMITS.windowMs, limit: RATE_LIMITS.perRoute },
-    {
-      name: 'story-account',
-      ttl: RATE_LIMITS.windowMs,
-      limit: RATE_LIMITS.storyWorkPerAccount,
-      // Story work is never public, so the global AuthGuard has set the user.
-      skipIf: (context) =>
-        !isStoryWork(context) ||
-        !context.switchToHttp().getRequest<TrackedRequest>().user,
-      getTracker: (request) =>
-        `account:${(request as TrackedRequest).user?.id ?? ''}`,
-      generateKey: acrossRoutes,
+/** Without a Redis client, every process counts on its own. */
+export const rateLimitModule = (redis: RedisClient | undefined) =>
+  ThrottlerModule.forRoot({
+    storage: new SharedRateLimitStorage(redis),
+    // `Retry-After` is set once, by the guard below; no per-throttler header variants.
+    setHeaders: false,
+    getTracker: (request) => {
+      const { user } = request as TrackedRequest;
+      return user ? `account:${user.id}` : addressOf(request as Request);
     },
-    {
-      name: 'story-address',
-      ttl: RATE_LIMITS.windowMs,
-      limit: RATE_LIMITS.storyWorkPerAddress,
-      skipIf: (context) => !isStoryWork(context),
-      getTracker: (request) => addressOf(request as Request),
-      generateKey: acrossRoutes,
-    },
-  ],
-});
+    throttlers: [
+      { name: 'route', ttl: RATE_LIMITS.windowMs, limit: RATE_LIMITS.perRoute },
+      {
+        name: 'story-account',
+        ttl: RATE_LIMITS.windowMs,
+        limit: RATE_LIMITS.storyWorkPerAccount,
+        // Story work is never public, so the global AuthGuard has set the user.
+        skipIf: (context) =>
+          !isStoryWork(context) ||
+          !context.switchToHttp().getRequest<TrackedRequest>().user,
+        getTracker: (request) =>
+          `account:${(request as TrackedRequest).user?.id ?? ''}`,
+        generateKey: acrossRoutes,
+      },
+      {
+        name: 'story-address',
+        ttl: RATE_LIMITS.windowMs,
+        limit: RATE_LIMITS.storyWorkPerAddress,
+        skipIf: (context) => !isStoryWork(context),
+        getTracker: (request) => addressOf(request as Request),
+        generateKey: acrossRoutes,
+      },
+    ],
+  });
 
 /** Runs after the global `AuthGuard`, so a signed-in caller is counted by account. */
 export class RateLimitGuard extends ThrottlerGuard {

@@ -52,7 +52,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 
 - **API-27** Story creation (launch quotes and launches) and every command that starts Storyteller work are limited per account and per client address. A request over a limit answers `429` `rate_limited` with `Retry-After` and starts no work.
 - **API-28** Every other authenticated route is limited per account and every public route per client address, so no route is unlimited.
-- **API-29** A limit holds across all API processes. While the shared store is unavailable, each process enforces the same limits on its own. `(not built)`
+- **API-29** A limit holds across all API processes that share the process Redis (`REDIS_URL`). Without `REDIS_URL`, and while Redis is unavailable or fails a count, each process enforces the same limits on its own. `REDIS_URL` alone is a complete setting (API-7); the story settings require it.
 - **API-30** The client address is the socket's, or the `X-Forwarded-For` address added by the configured number of trusted proxy hops. A forwarded address beyond those hops is ignored, and with no trusted hop configured the header is ignored.
 
 **Commands.** Constrained by [command identity](../../docs/system/data-integrity.md#required-behavior) and [unknown outcomes](../../docs/system/durability-and-recovery.md#required-behavior).

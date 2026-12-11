@@ -88,7 +88,6 @@ const storySchema = z
       .pipe(z.number().int().min(1).max(600))
       .prefault('600'),
     STORY_QUOTE_KEYS: json.pipe(quoteKeyRingSchema),
-    REDIS_URL: z.url({ protocol: /^rediss?$/ }),
     STARTER_CONTENT_DIR: z.string().min(1),
     TEMPORAL_ADDRESS: z.string().min(1),
     TEMPORAL_NAMESPACE: z.string().min(1),
@@ -160,6 +159,10 @@ export function readStoryConfig(env: Record<string, string | undefined>) {
     return undefined;
   }
   const data = parseEnv(storySchema, env);
+  // The story routes publish and subscribe to hints on the process's Redis (`readConfig`).
+  if (readRedisConfig(env) === undefined) {
+    throw new Error('Invalid API configuration: REDIS_URL');
+  }
   let objectStorage;
   try {
     objectStorage = readObjectStorageConfig(env);
@@ -171,7 +174,6 @@ export function readStoryConfig(env: Record<string, string | undefined>) {
   return {
     quoteTtlSeconds: data.STORY_QUOTE_TTL,
     quoteKeys: data.STORY_QUOTE_KEYS,
-    redisUrl: data.REDIS_URL,
     starterContentDir: data.STARTER_CONTENT_DIR,
     temporal: {
       address: data.TEMPORAL_ADDRESS,
@@ -241,5 +243,7 @@ export function readConfig(env: Record<string, string | undefined>) {
     host: data.API_HOST,
     port: data.API_PORT,
     trustedProxyHops: data.API_TRUSTED_PROXY_HOPS,
+    /** The process's one Redis: shared rate-limit counts and the story hints. Unset runs without. */
+    redisUrl: readRedisConfig(env)?.url,
   };
 }

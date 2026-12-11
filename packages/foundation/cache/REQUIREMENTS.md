@@ -4,7 +4,7 @@ Component requirements of `@offscreen/cache`, ID prefix `CA`. **Owns:** the Redi
 
 ## Purpose
 
-Give each process that uses Redis, for optional cache-aside reads and for publish and subscribe, a validated connection setting, a command client that fails fast instead of waiting on Redis, and one long-lived subscriber connection. Redis is never authority: losing it loses no truth ([data integrity](../../../docs/system/data-integrity.md#invariants)). Consumers: the API and Worker composition roots (setting, client and subscriber), Story Play's progress hints (it publishes on the client and subscribes through the subscriber, [0009](../../../work/open/architecture-decisions/drafts/0009-redis-progress-hints.md)) and the API's story integration fixture.
+Give each process that uses Redis, for optional cache-aside reads, shared counters such as the API's rate limits and publish and subscribe, a validated connection setting, a command client that fails fast instead of waiting on Redis, and one long-lived subscriber connection. Redis is never authority: losing it loses no truth ([data integrity](../../../docs/system/data-integrity.md#invariants)). Consumers: the API and Worker composition roots (setting, client and subscriber), Story Play's progress hints (it publishes on the client and subscribes through the subscriber, [0009](../../../work/open/architecture-decisions/drafts/0009-redis-progress-hints.md)) and the API's story integration fixture.
 
 ## Required behavior
 

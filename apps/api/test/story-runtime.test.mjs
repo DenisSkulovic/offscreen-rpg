@@ -5,7 +5,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createLogger } from '@offscreen/observability';
 import { Connection } from '@temporalio/client';
+import {
+  closeProcessRedis,
+  openProcessRedis,
+} from '../dist/src/bootstrap/process-redis.js';
 import { createStoryRuntime } from '../dist/src/bootstrap/story-runtime.js';
+import { readConfig } from '../dist/src/config/env.schema.js';
 
 const starterContentDir = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -27,22 +32,22 @@ const STORY_ENV = {
   }),
   WRITER_ROUTES: JSON.stringify({
     scripted: {
-    transport: 'scripted',
-    routeId: 'r',
-    routeVersion: '1',
-    providerId: 'p',
-    modelId: 'm',
-    issuer: 'i',
-    billingNamespace: 'b',
-    endpoint: 'https://provider.invalid/v1/chat/completions',
-    priceVersion: '1',
-    unitPrices: {
-      inputMicrousdPerMillionTokens: '1',
-      outputMicrousdPerMillionTokens: '1',
-    },
-    maxPhysicalDispatches: 1,
-    maxOutputTokensPerStep: 65536,
-    capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
+      transport: 'scripted',
+      routeId: 'r',
+      routeVersion: '1',
+      providerId: 'p',
+      modelId: 'm',
+      issuer: 'i',
+      billingNamespace: 'b',
+      endpoint: 'https://provider.invalid/v1/chat/completions',
+      priceVersion: '1',
+      unitPrices: {
+        inputMicrousdPerMillionTokens: '1',
+        outputMicrousdPerMillionTokens: '1',
+      },
+      maxPhysicalDispatches: 1,
+      maxOutputTokensPerStep: 65536,
+      capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
     },
   }),
   OBJECT_STORAGE_BUCKET: 'bucket',
@@ -70,7 +75,7 @@ const LIVE_WRITER_ROUTE = {
 };
 
 test('without story settings the runtime is empty', async () => {
-  assert.deepEqual(await createStoryRuntime({}, {}), {});
+  assert.deepEqual(await createStoryRuntime({}, {}, undefined), {});
 });
 
 test('live story settings fail on the unreachable Temporal, not on funding configuration', async () => {
@@ -80,12 +85,13 @@ test('live story settings fail on the unreachable Temporal, not on funding confi
     WRITER_ROUTES: JSON.stringify({ live: LIVE_WRITER_ROUTE }),
   };
   await assert.rejects(
-    createStoryRuntime(live, {}),
+    // Temporal is reached before the Redis client is used.
+    createStoryRuntime(live, {}, {}),
     (error) => error instanceof Error && !/secret-canary/.test(error.message),
   );
 });
 test('API-62 an unreachable Redis writes a fixed warning and nothing from the error', async (t) => {
-  // Only Temporal is replaced; the Redis clients are real and find nothing listening.
+  // Only Temporal is replaced; the Redis connections are real and find nothing listening.
   t.mock.method(Connection, 'connect', async () => ({
     close: async () => {},
     plugins: [],
@@ -103,14 +109,17 @@ test('API-62 an unreachable Redis writes a fixed warning and nothing from the er
       },
     },
   );
-  const runtime = await createStoryRuntime(
-    { ...STORY_ENV, REDIS_URL: 'redis://user:secret-canary@127.0.0.1:1' },
-    logger,
-  );
+  const env = {
+    ...STORY_ENV,
+    REDIS_URL: 'redis://user:secret-canary@127.0.0.1:1',
+  };
+  const redis = openProcessRedis(readConfig(env).redisUrl, logger);
+  const runtime = await createStoryRuntime(env, logger, redis);
   try {
     await first;
   } finally {
     await runtime.close();
+    closeProcessRedis(redis);
   }
   for (const line of lines) {
     assert.equal(line.level, 'warn');

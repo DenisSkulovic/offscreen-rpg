@@ -46,6 +46,8 @@ export type CreateAppOptions = Readonly<{
   localInspection?: BuildAppModuleInput['localInspection'];
   /** Proxies in front of the API whose `X-Forwarded-For` entry is trusted; 0 trusts none. */
   trustedProxyHops?: number;
+  /** Shares the rate-limit counts with the other API processes; absent counts in this process. */
+  redis?: BuildAppModuleInput['redis'];
 }>;
 
 export async function createApp(
@@ -78,6 +80,7 @@ export async function createApp(
         collectionOperations: options.collectionOperations,
         localInspection: options.localInspection,
         admin: options.admin,
+        redis: options.redis,
       }),
       new ExpressAdapter(server),
       {
