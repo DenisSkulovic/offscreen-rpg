@@ -16,6 +16,8 @@ Run the Storyhand applications in the release environment from their immutable i
 - **WL-4** Liveness and readiness are separate probes; liveness checks only the process ([health](../../../../docs/system/observability-and-operability.md#health)).
 - **WL-5** No application Pod mounts a Kubernetes service account token; the applications never call the Kubernetes API.
 - **WL-16** Each application Pod is taken out of routing before its process receives `SIGTERM`: a pre-stop delay longer than endpoint propagation runs inside the termination grace period, and the grace period minus the delay still holds the application's own drain deadline ([Web shutdown](../../../../apps/web/REQUIREMENTS.md)). Policy: a 5 s delay inside a 30 s grace period. (not built)
+- **WL-17** The Worker's termination grace period exceeds its drain deadline, its cancellation time and its cleanup together, and the chart sets the first two in the Worker's environment, so the kubelet never kills the Worker before it exits ([Worker WRK-21, WRK-58](../../../../apps/worker/REQUIREMENTS.md)). Policy: a 420 s grace period with `WORKER_SHUTDOWN_GRACE_MS` 360000 and `WORKER_SHUTDOWN_CANCEL_MS` 30000, leaving 30 s for cleanup. (not built)
+- **WL-18** The Worker's startup, liveness and readiness probes call its `/startupz`, `/livez` and `/readyz`, and the chart sets `HEALTH_HOST` so that its health listens on the Pod's address, where the kubelet reaches it ([Worker WRK-27 to WRK-29](../../../../apps/worker/REQUIREMENTS.md)). (not built)
 
 **Routing.**
 

@@ -268,3 +268,37 @@ test(
     }
   },
 );
+
+const workerEnv = () =>
+  Object.fromEntries(
+    pod(apps(), 'worker').containers[0].env.map(({ name, value }) => [
+      name,
+      value,
+    ]),
+  );
+
+test(
+  'WL-17 the Worker is given longer to stop than its drain, cancellation and cleanup',
+  NOT_BUILT('WL-17'),
+  () => {
+    const env = workerEnv();
+    const drainMs = Number(env.WORKER_SHUTDOWN_GRACE_MS);
+    const cancelMs = Number(env.WORKER_SHUTDOWN_CANCEL_MS);
+    assert.equal(drainMs, 360_000);
+    assert.equal(cancelMs, 30_000);
+    const graceMs = pod(apps(), 'worker').terminationGracePeriodSeconds * 1000;
+    assert.ok(graceMs - drainMs - cancelMs >= 30_000);
+  },
+);
+
+test(
+  'WL-18 the Worker is probed on its startup, liveness and readiness paths',
+  NOT_BUILT('WL-18'),
+  () => {
+    const [container] = pod(apps(), 'worker').containers;
+    assert.equal(container.startupProbe.httpGet.path, '/startupz');
+    assert.equal(container.livenessProbe.httpGet.path, '/livez');
+    assert.equal(container.readinessProbe.httpGet.path, '/readyz');
+    assert.equal(workerEnv().HEALTH_HOST, '0.0.0.0');
+  },
+);
