@@ -17,11 +17,11 @@ Show a Storyteller-written document so a reader can read it comfortably and noth
 
 **Reading.** Constrained by [accessibility](../../../docs/product/policies/accessibility.md#required-behavior) (WCAG 2.2 AA) and the [stack's accessibility rule](../../../.agents/rules/stack-web.md#components).
 
-- **DV-5** A link is a native link: announced as a link, reachable and activated by keyboard, with visible focus. (not built: a scripted `role="link"` element until first activation)
-- **DV-6** The document's headings start one level below the heading level the caller names, and never above it, so the page keeps one heading outline. (not built)
-- **DV-7** A fragment link reaches the heading it names. Heading identifiers derived from the document are prefixed so they never collide with the host page's identifiers. (not built)
+- **DV-5** A link is a native link: announced as a link, reachable and activated by keyboard, with visible focus.
+- **DV-6** The document's headings start one level below the heading level the caller names, and never above it, so the page keeps one heading outline.
+- **DV-7** A fragment link reaches the heading it names. Heading identifiers derived from the document are prefixed so they never collide with the host page's identifiers.
 - **DV-8** At a 320 CSS pixel wide viewport and at 200 % text size, prose wraps without horizontal scrolling; only a preformatted block or plain-text body may scroll, inside its own region, which is reachable by keyboard. (not built)
-- **DV-9** The viewer is styled only with the design system's semantic tokens and typography, so it follows the reader's display settings. (inspection) (not built: unstyled class names)
+- **DV-9** The viewer is styled only with the design system's semantic tokens and typography, so it follows the reader's display settings. (inspection)
 
 **Fragments and states.** Constrained by the [stack's four states](../../../.agents/rules/stack-web.md#components).
 
@@ -32,7 +32,7 @@ Show a Storyteller-written document so a reader can read it comfortably and noth
 ## Invariants
 
 - **DV-13** The viewer fetches nothing, stores nothing in the browser and depends on no other `@offscreen` package. (inspection)
-- **DV-14** The viewer renders in a Server Component as well as in a Client Component; it holds no state of its own. (not built: the link holds state)
+- **DV-14** The viewer renders in a Server Component as well as in a Client Component; it holds no state of its own.
 
 ## Not required
 

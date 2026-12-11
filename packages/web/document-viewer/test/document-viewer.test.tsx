@@ -9,6 +9,7 @@ function view(body: string, extra: Partial<DocumentViewerProps> = {}) {
       body={body}
       label="Test document"
       mode="markdown"
+      headingLevel={1}
       state="ready"
       {...extra}
     />,
@@ -63,7 +64,7 @@ describe('untrusted content', () => {
       'metadata',
     ],
     ['file', '[file](file:///etc/passwd)', 'file'],
-  ])('DV-3 a %s target renders as plain text', (_kind, body, text) => {
+  ])('DV-3 a %s target renders as plain text', (...[, body, text]) => {
     view(body);
     expectNothingLoaded();
     expect(screen.getByText(text)).toBeInTheDocument();
@@ -72,44 +73,33 @@ describe('untrusted content', () => {
 });
 
 describe('reading', () => {
-  it.fails(
-    'DV-4 DV-5 an https link is a native link with no referrer or opener',
-    () => {
-      view('[safe](https://example.com/doc)');
-      const link = screen.getByRole('link', { name: 'safe' });
-      expect(link.tagName).toBe('A');
-      expect(link).toHaveAttribute('href', 'https://example.com/doc');
-      expect(link).toHaveAttribute('target', '_blank');
-      expect(link.getAttribute('rel')).toMatch(/noopener/);
-      expect(link.getAttribute('rel')).toMatch(/noreferrer/);
-      expectNothingLoaded();
-    },
-  );
+  it('DV-4 DV-5 an https link is a native link with no referrer or opener', () => {
+    view('[safe](https://example.com/doc)');
+    const link = screen.getByRole('link', { name: 'safe' });
+    expect(link.tagName).toBe('A');
+    expect(link).toHaveAttribute('href', 'https://example.com/doc');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link.getAttribute('rel')).toMatch(/noopener/);
+    expect(link.getAttribute('rel')).toMatch(/noreferrer/);
+    expectNothingLoaded();
+  });
 
-  it.fails(
-    'DV-6 document headings start below the caller heading level',
-    () => {
-      view('# Title\n\n## Part', {
-        headingLevel: 2,
-      } as Partial<DocumentViewerProps>);
-      expect(screen.getByRole('heading', { name: 'Title' }).tagName).toBe('H3');
-      expect(screen.getByRole('heading', { name: 'Part' }).tagName).toBe('H4');
-    },
-  );
+  it('DV-6 document headings start below the caller heading level', () => {
+    view('# Title\n\n## Part', { headingLevel: 2 });
+    expect(screen.getByRole('heading', { name: 'Title' }).tagName).toBe('H3');
+    expect(screen.getByRole('heading', { name: 'Part' }).tagName).toBe('H4');
+  });
 
-  it.fails(
-    'DV-7 a fragment link reaches its heading through a prefixed identifier',
-    () => {
-      view('[Go](#part)\n\n## Part');
-      const heading = screen.getByRole('heading', { name: 'Part' });
-      expect(heading.id).not.toBe('part');
-      expect(heading.id).toMatch(/part$/);
-      expect(screen.getByRole('link', { name: 'Go' })).toHaveAttribute(
-        'href',
-        `#${heading.id}`,
-      );
-    },
-  );
+  it('DV-7 a fragment link reaches its heading through a prefixed identifier', () => {
+    view('[Go](#part)\n\n## Part');
+    const heading = screen.getByRole('heading', { name: 'Part' });
+    expect(heading.id).not.toBe('part');
+    expect(heading.id).toMatch(/part$/);
+    expect(screen.getByRole('link', { name: 'Go' })).toHaveAttribute(
+      'href',
+      `#${heading.id}`,
+    );
+  });
 
   it.todo('DV-8 prose reflows at 320 px and 200 % text (browser suite)');
 });
@@ -135,13 +125,22 @@ describe('fragments and states', () => {
   it('DV-12 failure is an alert; empty and unavailable say so', () => {
     const { rerender } = view('', { state: 'error' });
     expect(screen.getByRole('alert')).toBeInTheDocument();
-    rerender(<DocumentViewer body="" label="Doc" mode="text" state="empty" />);
+    rerender(
+      <DocumentViewer
+        body=""
+        label="Doc"
+        mode="text"
+        headingLevel={1}
+        state="empty"
+      />,
+    );
     expect(screen.getByText(/no content/i)).toBeInTheDocument();
     rerender(
       <DocumentViewer
         body=""
         label="Doc"
         mode="text"
+        headingLevel={1}
         state="unavailable"
         unavailableReason="Withheld"
       />,
@@ -152,12 +151,13 @@ describe('fragments and states', () => {
 });
 
 describe('rendering', () => {
-  it.fails('DV-14 renders as server markup with its links', () => {
+  it('DV-14 renders as server markup with its links', () => {
     const html = renderToStaticMarkup(
       <DocumentViewer
         body="[safe](https://example.com/doc)"
         label="Doc"
         mode="markdown"
+        headingLevel={2}
         state="ready"
       />,
     );

@@ -1,6 +1,1 @@
-export {
-  DocumentViewer,
-  type DocumentViewerProps,
-  type DocumentViewerRange,
-} from './document-viewer';
-export { MarkdownBody, sanitizeMarkdownUrl } from './markdown-mode';
+export { DocumentViewer, type DocumentViewerProps } from './document-viewer';
