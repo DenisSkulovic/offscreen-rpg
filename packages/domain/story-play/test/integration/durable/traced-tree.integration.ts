@@ -40,14 +40,12 @@ import {
 import {
   createDataConverter,
   KeyRing,
-  POLICY,
   script,
+  requireTemporalCli,
   TASK_QUEUE,
   TestWorkflowEnvironment,
   Worker,
 } from './setup.js';
-
-/* eslint-disable @typescript-eslint/no-explicit-any -- traced workflow tree tests use untyped worker APIs */
 
 /** Refuses to run where a real service or credential could be reached. */
 function requireIsolation(): void {
@@ -108,14 +106,16 @@ function lineage(
 ): ReadableSpan[] {
   const line = [span];
   for (;;) {
-    const parentId = line.at(-1)!.parentSpanContext?.spanId;
+    const current = line.at(-1);
+    assert.ok(current, 'lineage is empty');
+    const parentId = current.parentSpanContext?.spanId;
     if (parentId === undefined) {
       return line;
     }
     const parent = byId.get(parentId);
     assert.ok(
       parent,
-      `${line.at(-1)!.name} has a parent that was not recorded`,
+      `${current.name} has a parent that was not recorded`,
     );
     line.push(parent);
   }
@@ -125,11 +125,14 @@ function lineage(
 async function runTracedLaunch() {
   const tracing = await startTracing();
   const h = await createHarness();
-  let env: any;
+  let env: TestWorkflowEnvironment | undefined;
   try {
     env = await TestWorkflowEnvironment.createLocal({
       server: {
-        executable: { type: 'existing-path', path: process.env.TEMPORAL_CLI },
+        executable: {
+          type: 'existing-path',
+          path: requireTemporalCli(),
+        },
         ip: '127.0.0.1',
         ui: false,
       },
@@ -142,15 +145,17 @@ async function runTracedLaunch() {
         namespace,
         thresholdBytes: 2_048,
         storage: {
-          async putIfAbsent(key: string, bytes: Uint8Array) {
+          putIfAbsent(key: string, bytes: Uint8Array, _contentType: string) {
             if (blobs.has(key)) {
-              return 'already-exists';
+              return Promise.resolve('already-exists' as const);
             }
             blobs.set(key, bytes.slice());
-            return 'created';
+            return Promise.resolve('written' as const);
           },
-          async get(key: string) {
-            return blobs.get(key)!;
+          get(key: string) {
+            const stored = blobs.get(key);
+            assert.ok(stored, `missing claim-check blob ${key}`);
+            return Promise.resolve(stored);
           },
         },
       },
@@ -227,6 +232,8 @@ async function runTracedLaunch() {
       quoteToken: quoted.quoteToken,
     });
     assert.ok(launched.status === 'admitted', JSON.stringify(launched));
+    assert.ok(launched.attemptId, 'launch admitted without attempt id');
+    const selectedAttemptId = launched.attemptId;
     const attempts = () =>
       h.rows<{ id: string; purpose: string; status: string }>(
         `select a.id, m.purpose, a.status
@@ -239,7 +246,7 @@ async function runTracedLaunch() {
       assert.ok(launched.attemptId);
       const result = (id: string) =>
         client.workflow.getHandle(attemptWorkflowId(id)).result();
-      await result(launched.attemptId);
+      await result(selectedAttemptId);
       for (const attempt of await attempts()) {
         await result(attempt.id);
       }
@@ -250,7 +257,7 @@ async function runTracedLaunch() {
     env = undefined;
     await tracing.provider.forceFlush();
     const spans = tracing.exporter.getFinishedSpans();
-    return { finished, spans, selected: launched.attemptId! };
+    return { finished, spans, selected: selectedAttemptId };
   } finally {
     await env?.teardown();
     await tracing.provider.shutdown();
@@ -297,7 +304,13 @@ test('one attempt is one connected trace with its model call under generateStep'
     trace.some((span) => span.name.startsWith('RunWorkflow:')),
     'no workflow span in the trace',
   );
-  const roots = new Set(trace.map((span) => lineage(span, byId).at(-1)!));
+  const roots = new Set(
+    trace.map((span) => {
+      const root = lineage(span, byId).at(-1);
+      assert.ok(root, 'trace span has no root');
+      return root;
+    }),
+  );
   assert.equal(roots.size, 1, 'the trace has more than one root');
 
   const reasoning = spans.flatMap((span) =>
@@ -309,5 +322,3 @@ test('one attempt is one connected trace with its model call under generateStep'
   );
   assert.deepEqual(reasoning, []);
 });
-
-/* eslint-enable @typescript-eslint/no-explicit-any -- end Temporal harness any allowance */

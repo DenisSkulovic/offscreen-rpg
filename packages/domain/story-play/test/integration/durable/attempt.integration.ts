@@ -32,33 +32,45 @@ import {
   KeyRing,
   logged,
   PASSAGE,
-  POLICY,
   script,
   sent,
   TASK_QUEUE,
+  requireTemporalCli,
   TestWorkflowEnvironment,
   Worker,
 } from './setup.js';
 
-/* eslint-disable @typescript-eslint/no-explicit-any -- Temporal test harness uses untyped worker APIs */
+interface FailedTaskMarkers {
+  readonly workflowTaskFailedEventAttributes?: unknown;
+  readonly workflowTaskTimedOutEventAttributes?: unknown;
+  readonly activityTaskFailedEventAttributes?: unknown;
+  readonly activityTaskTimedOutEventAttributes?: unknown;
+}
+
+function isFailedHistoryEvent(event: FailedTaskMarkers): boolean {
+  return Boolean(
+    event.workflowTaskFailedEventAttributes ??
+      event.workflowTaskTimedOutEventAttributes ??
+      event.activityTaskFailedEventAttributes ??
+      event.activityTaskTimedOutEventAttributes,
+  );
+}
 
 let h: Harness;
-let env: any;
+let env: TestWorkflowEnvironment;
 before(async () => {
-  const cli = process.env.TEMPORAL_CLI;
-  assert.ok(cli?.startsWith('/'), 'TEMPORAL_CLI is required');
   h = await createHarness();
   env = await TestWorkflowEnvironment.createLocal({
     server: {
-      executable: { type: 'existing-path', path: cli },
+      executable: { type: 'existing-path', path: requireTemporalCli() },
       ip: '127.0.0.1',
       ui: false,
     },
   });
 });
 after(async () => {
-  await env?.teardown();
-  await h?.close();
+  await env.teardown();
+  await h.close();
 });
 
 test('funded launch runs to a published opening on Temporal', async () => {
@@ -71,15 +83,17 @@ test('funded launch runs to a published opening on Temporal', async () => {
       // Low, so step requests really travel through the claim check.
       thresholdBytes: 2_048,
       storage: {
-        async putIfAbsent(key: string, bytes: Uint8Array) {
+        putIfAbsent(key: string, bytes: Uint8Array, _contentType: string) {
           if (blobs.has(key)) {
-            return 'already-exists';
+            return Promise.resolve('already-exists' as const);
           }
           blobs.set(key, bytes.slice());
-          return 'created';
+          return Promise.resolve('written' as const);
         },
-        async get(key: string) {
-          return blobs.get(key)!;
+        get(key: string) {
+          const stored = blobs.get(key);
+          assert.ok(stored, `missing claim-check blob ${key}`);
+          return Promise.resolve(stored);
         },
       },
     },
@@ -115,7 +129,9 @@ test('funded launch runs to a published opening on Temporal', async () => {
     },
   });
   const log = (message: string, error?: unknown) => {
-    logged.push(`${message} ${(error as Error | undefined)?.stack ?? ''}`);
+    const detail =
+      error instanceof Error ? (error.stack ?? error.message) : '';
+    logged.push(`${message} ${detail}`);
   };
   const deps = {
     db: h.db,
@@ -125,24 +141,26 @@ test('funded launch runs to a published opening on Temporal', async () => {
     authority: h.deps().authority,
     invokers: { scripted: invoker },
   };
-  const activities: Record<string, (input: unknown) => Promise<unknown>> =
-    createActivities(deps) as never;
-  // Activities fail with a sanitized type; keep which one failed for the report.
+  const activities = createActivities(deps);
   const traced = Object.fromEntries(
     Object.entries(activities).map(([name, run]) => [
       name,
       async (input: unknown) => {
         try {
-          const value = await run(input);
-          logged.push(`${name} -> ${JSON.stringify(value)?.slice(0, 300)}`);
+          const value = await (run as (value: unknown) => Promise<unknown>)(
+            input,
+          );
+          logged.push(`${name} -> ${JSON.stringify(value).slice(0, 300)}`);
           return value;
         } catch (error) {
-          logged.push(`${name} !! ${(error as Error).message}`);
+          const message =
+            error instanceof Error ? error.message : String(error);
+          logged.push(`${name} !! ${message}`);
           throw error;
         }
       },
     ]),
-  );
+  ) as never;
 
   const worker = await Worker.create({
     connection: env.nativeConnection,
@@ -215,18 +233,14 @@ test('funded launch runs to a published opening on Temporal', async () => {
       const history = await client.workflow
         .getHandle(workflowId)
         .fetchHistory();
-      const failed = history.events!.filter(
-        (event: any) =>
-          event.workflowTaskFailedEventAttributes ||
-          event.workflowTaskTimedOutEventAttributes ||
-          event.activityTaskFailedEventAttributes ||
-          event.activityTaskTimedOutEventAttributes,
-      );
+      const failed = (history.events ?? []).filter(isFailedHistoryEvent);
       assert.equal(failed.length, 0, `${attempt.purpose} has failed events`);
       // The stored, encrypted size, kept as evidence beside the Workflow's own budget.
       const { raw } = await client.workflow.getHandle(workflowId).describe();
       const bytes = Number(raw.workflowExecutionInfo?.historySizeBytes);
-      console.log(`history ${attempt.purpose} bytes=${bytes}`);
+      console.log(
+        `history ${attempt.purpose} bytes=${String(bytes)}`,
+      );
       assert.ok(bytes > 0 && bytes < WRITER_EXECUTION.maxHistoryBytes);
       await Worker.runReplayHistory(
         {
@@ -279,5 +293,3 @@ test('funded launch runs to a published opening on Temporal', async () => {
     throw error;
   }
 });
-
-/* eslint-enable @typescript-eslint/no-explicit-any -- end Temporal harness any allowance */

@@ -20,7 +20,10 @@ import {
 import { reconcile } from '../../../src/execution/recovery/reconcile.js';
 import { deleteStoryExecutions } from '../../../src/execution/recovery/erasure.js';
 import { STEP_CUSTODY } from '../../../src/writing/steps/generate-step.js';
-import { createActivities } from '../../../src/activities/index.js';
+import {
+  createActivities,
+  type StoryPlayActivityDeps,
+} from '../../../src/activities/index.js';
 import type { StoryPlayActivities } from '../../../src/activities/types.js';
 import { eraseContent } from '../../../src/content/erase.js';
 import {
@@ -30,32 +33,40 @@ import {
   SCRIPTED_DEV_AUTHORITY,
   SCRIPTED_DEV_RUNTIME,
 } from '../launch-admission.harness.js';
+import { headRow } from '../../fixtures/rows.js';
 import {
   completion,
   createDataConverter,
   KeyRing,
-  POLICY,
   script,
   sent,
+  requireTemporalCli,
   TestWorkflowEnvironment,
   Worker,
 } from './setup.js';
 
-/* eslint-disable @typescript-eslint/no-explicit-any -- Temporal recovery harness uses untyped worker APIs */
-let env: any;
+interface AttemptStateRow {
+  readonly status: string;
+  readonly held: string | null;
+  readonly failure: string | null;
+  readonly closed: boolean;
+  readonly money: string[];
+  readonly steps: string[];
+  readonly published: number;
+}
+
+let env: TestWorkflowEnvironment;
 before(async () => {
-  const cli = process.env.TEMPORAL_CLI;
-  assert.ok(cli?.startsWith('/'), 'TEMPORAL_CLI is required');
   env = await TestWorkflowEnvironment.createLocal({
     server: {
-      executable: { type: 'existing-path', path: cli },
+      executable: { type: 'existing-path', path: requireTemporalCli() },
       ip: '127.0.0.1',
       ui: false,
     },
   });
 });
 after(async () => {
-  await env?.teardown();
+  await env.teardown();
 });
 
 const dead = new WeakSet<Context>();
@@ -72,8 +83,8 @@ function die(): Promise<never> {
 
 interface Fault {
   readonly script?: (wire: Uint8Array) => Response | Promise<Response>;
-  readonly custody?: Record<string, unknown>;
-  readonly operations?: Record<string, unknown>;
+  readonly custody?: StoryPlayActivityDeps['custody'];
+  readonly operations?: StoryPlayActivityDeps['operations'];
   /** Wraps the Activities; `fresh` builds a set with nothing cached, as another Worker has. */
   readonly activities?: (
     first: StoryPlayActivities,
@@ -99,12 +110,14 @@ async function rig(fault: Fault = {}) {
       namespace,
       thresholdBytes: 2_048,
       storage: {
-        async putIfAbsent(key: string, bytes: Uint8Array) {
+        putIfAbsent(key: string, bytes: Uint8Array, _contentType: string) {
           blobs.set(key, bytes.slice());
-          return 'created';
+          return Promise.resolve('written' as const);
         },
-        async get(key: string) {
-          return blobs.get(key)!;
+        get(key: string) {
+          const stored = blobs.get(key);
+          assert.ok(stored, `missing claim-check blob ${key}`);
+          return Promise.resolve(stored);
         },
       },
     },
@@ -150,16 +163,25 @@ async function rig(fault: Fault = {}) {
     db: h.db,
     client,
     taskQueue: queue,
-    log: (message: string, error?: unknown) =>
-      void logged.push(`${message} ${(error as Error | undefined)?.message}`),
+    log: (message: string, error?: unknown) => {
+      let detail = '';
+      if (error instanceof Error) {
+        detail = error.message;
+      } else if (typeof error === 'string') {
+        detail = error;
+      } else if (error !== undefined) {
+        detail = JSON.stringify(error);
+      }
+      logged.push(`${message} ${detail}`);
+    },
     authority: h.deps().authority,
     invokers: { scripted: invoker },
   };
   const fresh = (): StoryPlayActivities =>
     createActivities({
       ...deps,
-      custody: fault.custody as never,
-      operations: fault.operations as never,
+      ...(fault.custody === undefined ? {} : { custody: fault.custody }),
+      ...(fault.operations === undefined ? {} : { operations: fault.operations }),
       runtime: () => {
         const context = Context.current();
         const {
@@ -170,12 +192,13 @@ async function rig(fault: Fault = {}) {
           scheduledTimestampMs,
           scheduleToCloseTimeoutMs,
         } = context.info;
+        assert.ok(workflowExecution, 'activity is not bound to a workflow');
         fault.signal?.(activityType, context.cancellationSignal);
         return {
           run: {
             namespace: ns,
-            workflowId: workflowExecution!.workflowId,
-            runId: workflowExecution!.runId,
+            workflowId: workflowExecution.workflowId,
+            runId: workflowExecution.runId,
           },
           signal: context.cancellationSignal,
           startToCloseTimeoutMs,
@@ -225,13 +248,15 @@ async function rig(fault: Fault = {}) {
     quoteToken: quoted.quoteToken,
   });
   assert.ok(launched.status === 'admitted', JSON.stringify(launched));
-  const attemptId = launched.attemptId!;
+  assert.ok(launched.attemptId, 'launch admitted without attempt id');
+  const attemptId = launched.attemptId;
   const handle = client.workflow.getHandle(attemptWorkflowId(attemptId));
 
   /** The first attempt, its money and steps, as stored. */
-  const state = async () => {
-    const [row] = await h.rows(
-      `select a.status, a.held_reason as held, a.failure_code as failure,
+  const state = async (): Promise<AttemptStateRow> => {
+    return headRow(
+      await h.rows<AttemptStateRow>(
+        `select a.status, a.held_reason as held, a.failure_code as failure,
          (o.closed_to_new_at is not null) as closed,
          (select coalesce(json_agg(u.state || ':' || coalesce(u.actual_usd::text, '-')), '[]')
             from usage_attempt u where u.operation_id = o.id) as money,
@@ -240,9 +265,10 @@ async function rig(fault: Fault = {}) {
          (select count(*)::int from story_publication p where p.admission_id = a.admission_id) as published
        from story_play_attempt a join usage_operation o on o.id = a.usage_operation_id
        where a.id = $1`,
-      [attemptId],
+        [attemptId],
+      ),
+      'attempt state',
     );
-    return row!;
   };
   const run = async (body: () => Promise<void>) => {
     try {
@@ -278,7 +304,7 @@ async function rig(fault: Fault = {}) {
 }
 
 const report = (name: string, value: unknown) => {
-  console.log(name, JSON.stringify(value), `sends=${sent.length}`);
+  console.log(name, JSON.stringify(value), `sends=${String(sent.length)}`);
 };
 
 test('1: Worker dies after the send, before settlement', async () => {
@@ -317,10 +343,9 @@ test('11: an unconfirmed cleanup is charged and recovered as failed after a lost
     const found = await r.state();
     report('case11', found);
     assert.equal(sent.length, 1, 'no resend');
-    const steps = found.steps as string[];
-    assert.deepEqual(steps[0], 'failed:cleanup-unconfirmed');
+    assert.deepEqual(found.steps[0], 'failed:cleanup-unconfirmed');
     assert.ok(
-      (found.money as string[]).some(
+      found.money.some(
         (m) => m.startsWith('settled:') && m !== 'settled:-',
       ),
       `the charge is settled: ${JSON.stringify(found.money)}`,
@@ -350,11 +375,11 @@ test('2: Worker dies after the reservation, before dispatch', async () => {
     const found = await r.state();
     report('case2', found);
     assert.equal(found.status, 'published');
-    assert.deepEqual((found.money as string[]).sort(), [
+    assert.deepEqual(found.money.sort(), [
       'released:-',
       'settled:0.000001',
     ]);
-    assert.deepEqual((found.steps as string[])[0], 'failed:released_unsent');
+    assert.deepEqual(found.steps[0], 'failed:released_unsent');
     // The initialization sent once; the opening it admits is its own attempt.
     assert.equal(sent.filter((s) => s === 'initialization').length, 1);
   });
@@ -396,10 +421,9 @@ for (const [name, lost] of [
         [found.status, found.closed, found.published],
         ['held', true, 0],
       );
-      assert.match(
-        (found.money as string[])[0]!,
-        /^(uncertain|dispatch_committed):-$/,
-      );
+      const firstMoney = found.money[0];
+      assert.ok(firstMoney !== undefined, 'expected usage money row');
+      assert.match(firstMoney, /^(uncertain|dispatch_committed):-$/);
       assert.equal((await reconcile(r.deps)).holdsResolved, 0);
       assert.equal(sent.length, 1);
     });
@@ -484,8 +508,10 @@ test('5: a lost start is started once by competing reconcilers', async () => {
 
 for (const how of ['cancel', 'erasure'] as const) {
   test(`6: ${how} while the send is in flight`, async () => {
-    let inFlight!: () => void;
-    const sending = new Promise<void>((resolve) => (inFlight = resolve));
+    let inFlight: (() => void) | undefined;
+    const sending = new Promise<void>((resolve) => {
+      inFlight = resolve;
+    });
     let end: (() => void) | undefined;
     const r = await rig({
       script: () =>
@@ -494,6 +520,7 @@ for (const how of ['cancel', 'erasure'] as const) {
           end = () => {
             reject(new TypeError('aborted'));
           };
+          assert.ok(inFlight);
           inFlight();
         }),
     });
@@ -511,17 +538,17 @@ for (const how of ['cancel', 'erasure'] as const) {
         );
       }
       await r.handle.result().catch(() => undefined);
-      end?.();
+      assert.ok(end);
+      end();
       const found = await r.state();
       report(`case6 ${how}`, found);
       assert.equal(sent.length, 1);
       assert.equal(found.closed, true);
       assert.equal(found.status, 'held');
       assert.equal(found.published, 0);
-      assert.match(
-        (found.money as string[])[0]!,
-        /^(uncertain|dispatch_committed):-$/,
-      );
+      const firstMoney = found.money[0];
+      assert.ok(firstMoney !== undefined, 'expected usage money row');
+      assert.match(firstMoney, /^(uncertain|dispatch_committed):-$/);
       if (how === 'erasure') {
         const pass = await reconcile(r.deps);
         assert.equal(pass.executionsDeleted, 1);
@@ -536,10 +563,9 @@ for (const how of ['cancel', 'erasure'] as const) {
             await new Promise((resolve) => setTimeout(resolve, 100));
           }
         }
-        assert.ok(
-          gone,
-          `still described: ${(await r.handle.describe().catch(() => null))?.status.name}`,
-        );
+        const described = await r.handle.describe().catch(() => null);
+        const statusName = described?.status.name ?? 'missing';
+        assert.ok(gone, `still described: ${statusName}`);
       }
     });
   });
@@ -572,21 +598,29 @@ test('4: the close keeps failing with no seal: reconcile holds it', async () => 
       ['held', 'unsettled_attempt', true, ['uncertain:-'], 0],
     );
     assert.equal(sent.length, 1);
-    const [count] = await r.h.rows<{ n: number }>(
-      'select count(*)::int as n from story_play_attempt',
+    const count = headRow(
+      await r.h.rows<{ n: number }>(
+        'select count(*)::int as n from story_play_attempt',
+      ),
+      'attempt count',
     );
-    assert.equal(count!.n, 1, 'no new attempt');
+    assert.equal(count.n, 1, 'no new attempt');
   });
 });
 
 test('4: an open execution is left alone', async () => {
-  let release!: () => void;
-  let inFlight!: () => void;
-  const sending = new Promise<void>((resolve) => (inFlight = resolve));
+  let release: (() => void) | undefined;
+  let inFlight: (() => void) | undefined;
+  const sending = new Promise<void>((resolve) => {
+    inFlight = resolve;
+  });
   const r = await rig({
     script: async (wire) => {
+      assert.ok(inFlight);
       inFlight();
-      await new Promise<void>((resolve) => (release = resolve));
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
       return script(wire);
     },
   });
@@ -602,6 +636,7 @@ test('4: an open execution is left alone', async () => {
     );
     assert.deepEqual(await r.state(), during);
     assert.equal(during.closed, false);
+    assert.ok(release, 'script never reached release');
     release();
     await r.handle.result();
     assert.equal((await r.state()).status, 'published');
@@ -712,13 +747,18 @@ test('8: a read whose answer is lost fails the turn with no effect left open', a
 });
 
 test('9: an erasure elsewhere while the send is in flight: charged, nothing kept', async () => {
-  let inFlight!: () => void;
-  const sending = new Promise<void>((resolve) => (inFlight = resolve));
-  let answer!: () => void;
+  let inFlight: (() => void) | undefined;
+  const sending = new Promise<void>((resolve) => {
+    inFlight = resolve;
+  });
+  let answer: (() => void) | undefined;
   const r = await rig({
     script: async (wire) => {
+      assert.ok(inFlight);
       inFlight();
-      await new Promise<void>((resolve) => (answer = resolve));
+      await new Promise<void>((resolve) => {
+        answer = resolve;
+      });
       return script(wire);
     },
   });
@@ -726,12 +766,16 @@ test('9: an erasure elsewhere while the send is in flight: charged, nothing kept
     await r.start();
     await sending;
     // A body the working set does not hold: only the marker stops the attempt.
-    const [content] = await r.h.rows<{ digest: string }>(
-      `select digest from story_play_content
+    const content = headRow(
+      await r.h.rows<{ digest: string }>(
+        `select digest from story_play_content
         where story_id = $1 and erased_at is null limit 1`,
-      [r.launched.storyId],
+        [r.launched.storyId],
+      ),
+      'story content digest',
     );
-    await eraseContent(r.h.db, r.launched.storyId, content!.digest);
+    await eraseContent(r.h.db, r.launched.storyId, content.digest);
+    assert.ok(answer, 'script never reached answer release');
     answer();
     await r.handle.result();
     const found = await r.state();
@@ -748,16 +792,22 @@ test('9: an erasure elsewhere while the send is in flight: charged, nothing kept
 });
 
 test('10: cancelled while the seal waits for a lock: nothing is sealed or published', async () => {
-  let started!: () => void;
-  const sealing = new Promise<void>((resolve) => (started = resolve));
-  let cancelled!: () => void;
-  const signalled = new Promise<void>((resolve) => (cancelled = resolve));
+  let started: (() => void) | undefined;
+  const sealing = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  let cancelled: (() => void) | undefined;
+  const signalled = new Promise<void>((resolve) => {
+    cancelled = resolve;
+  });
   let unlock: (() => Promise<void>) | undefined;
   const r = await rig({
     signal: (activity, signal) => {
       if (activity === 'seal') {
         signal.addEventListener('abort', () => {
-          cancelled();
+          if (cancelled !== undefined) {
+            cancelled();
+          }
         });
       }
     },
@@ -776,6 +826,7 @@ test('10: cancelled while the seal waits for a lock: nothing is sealed or publis
           await db.end();
         };
         const running = first.seal(input);
+        assert.ok(started);
         started();
         return running;
       },
@@ -799,14 +850,15 @@ test('10: cancelled while the seal waits for a lock: nothing is sealed or publis
       ['failed_known', true, 0],
     );
     assert.deepEqual(found.money, ['settled:0.000001']);
-    const [receipts] = await r.h.rows<{ n: number }>(
-      `select count(*)::int as n from working_receipt w
+    const receipts = headRow(
+      await r.h.rows<{ n: number }>(
+        `select count(*)::int as n from working_receipt w
          join working_set s on s.id = w.working_set_id where s.attempt_id = $1`,
-      [r.attemptId],
+        [r.attemptId],
+      ),
+      'working receipts',
     );
-    assert.equal(receipts!.n, 0);
+    assert.equal(receipts.n, 0);
     assert.equal(sent.length, 1);
   });
 });
-
-/* eslint-enable @typescript-eslint/no-explicit-any -- end Temporal harness any allowance */
