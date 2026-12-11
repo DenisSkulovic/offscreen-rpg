@@ -961,11 +961,6 @@
       "count": 1
     }
   },
-  "packages/web/story-play/src/screens/publication-screen.tsx": {
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
   "packages/web/story-play/src/use-command.ts": {
     "complexity": {
       "count": 2

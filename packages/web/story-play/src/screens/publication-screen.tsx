@@ -2,9 +2,8 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { Button, Skeleton } from '@offscreen/design-system';
 import { publicationSequenceSchema } from '@offscreen/story-play/schemas';
-import { PastPassage } from '../components/past-passage';
+import { PublicationPassageContent } from '../components/publication-passage-content';
 import { publicationOptions, storyViewOptions } from '../queries';
 
 /** The journal entry a passage was opened from, so the journal keeps its place. */
@@ -51,27 +50,14 @@ export function PublicationScreen({
           Back to the current passage
         </Link>
       </nav>
-      {refused ? (
-        <p>This passage is not available.</p>
-      ) : read.data?.kind === 'publication' ? (
-        <PastPassage publication={read.data.publication} />
-      ) : read.isError ? (
-        <div>
-          <p>The passage is unavailable right now.</p>
-          <Button
-            onClick={() => {
-              read.refetch({ cancelRefetch: false }).catch(() => undefined);
-            }}
-          >
-            Try again
-          </Button>
-        </div>
-      ) : (
-        <div role="status" aria-label="Loading the passage">
-          <span className="sr-only">Loading the passage</span>
-          <Skeleton className="h-40 w-full" />
-        </div>
-      )}
+      <PublicationPassageContent
+        refused={refused}
+        data={read.data}
+        isError={read.isError}
+        onRetry={() => {
+          read.refetch({ cancelRefetch: false }).catch(() => undefined);
+        }}
+      />
     </main>
   );
 }
