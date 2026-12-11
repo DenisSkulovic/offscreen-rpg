@@ -16,7 +16,7 @@ Columns: `workspace`, `file`, `line`, `column`, `rule`, `group`, `severity`, `me
 
 `packages/web/admin`, `packages/web/document-viewer`, `packages/web/http`, `packages/web/library`, `packages/foundation/object-storage`, `packages/web/story-workbench`, `packages/web/stories`, `packages/web/story-play`, `tools/verification`. Their lint exits 0. They have no rows.
 
-## Lint | 3,743 rows | evidence/lint.tsv
+## Lint | 3,719 rows | evidence/lint.tsv
 
 Re-recorded 2026-12-11 after the naming and program-entry rules. The first snapshot had 5,616 rows. Copied keys, unused `_` bindings, class and story names, program shebangs and `process.exit`, and everything under `work/archive/` are no longer rows. What remains is a real miss against the current rules. Ten of the rows are warnings; `--max-warnings 0` still fails the script.
 
@@ -45,11 +45,11 @@ Re-recorded 2026-12-11 after the naming and program-entry rules. The first snaps
 | packages/commerce/usage | open | careful | 86 | 5 | 81 |
 | packages/domain/storyteller | open | careful | 80 | 10 | 70 |
 | packages/foundation/temporal-payloads | open | careful | 79 | 12 | 67 |
-| packages/web/story-play | open | split | 72 | 45 | 27 |
+| packages/web/story-play | clear | split | 0 | 0 | 0 |
 | packages/foundation/db | open | split | 59 | 25 | 34 |
 | packages/web/design-system | open | careful | 59 | 10 | 49 |
 | packages/platform/authn | open | split | 56 | 28 | 28 |
-| packages/web/stories | open | split | 53 | 39 | 14 |
+| packages/web/stories | clear | split | 0 | 0 | 0 |
 | packages/web/authn | open | split | 42 | 19 | 23 |
 | packages/foundation/cache | open | careful | 38 | 14 | 24 |
 | tools/storyteller-publish | open | careful | 35 | 8 | 27 |

@@ -26,12 +26,12 @@ const ALLOWED_URL_PARAMS = new Set([
   'application_name',
 ]);
 
-export type MigrationTarget = {
+export interface MigrationTarget {
   /** Migrator login URL. Never the runtime or owner credential. */
   connectionString: string;
   expectedDatabase: string;
   expectedRole: string;
-};
+}
 
 function checkUrl(connectionString: string): void {
   let url: URL;
@@ -78,7 +78,7 @@ async function checkIdentity(client: Client, target: MigrationTarget) {
     who?.session_user !== target.expectedRole ||
     who.current_user !== target.expectedRole ||
     who.db !== target.expectedDatabase ||
-    who.recovery !== false
+    who.recovery
   ) {
     throw new MigrationRefusedError('identity');
   }
@@ -143,7 +143,7 @@ export async function applyMigrations(
     ...MIGRATION_SETTINGS,
   });
   // A broken connection rejects the next query; an unhandled 'error' event would crash the process.
-  client.on('error', () => {});
+  client.on('error', () => { void 0; });
   try {
     await client.connect();
 
@@ -186,6 +186,6 @@ export async function applyMigrations(
     }
   } finally {
     // Ending the session releases the advisory lock. The outcome is already settled above.
-    await client.end().catch(() => {});
+    await client.end().catch(() => { void 0; });
   }
 }

@@ -165,7 +165,7 @@ test('AN-42 on an HTTPS origin the session cookie is Secure and carries the conf
     id: 114,
     email: 'a114@example.test',
   });
-  const cookie = setCookies.find((line) => /session_token=/.test(line));
+  const cookie = setCookies.find((line) => line.includes('session_token='));
   assert.ok(cookie);
   assert.match(cookie, /^__Secure-offscreen-dev-1\.session_token=/);
   assert.match(cookie, /;\s*Secure/i);
@@ -272,7 +272,7 @@ test('AN-14 a failure while provisioning leaves no user, no association and no s
         (value) => value.response,
         () => 'rejected' as const,
       );
-    if (outcome !== 'rejected') assertErrorRedirect(outcome);
+    if (outcome !== 'rejected') {assertErrorRedirect(outcome);}
   } finally {
     await sql('DROP TRIGGER fail_account ON account');
   }
@@ -368,7 +368,7 @@ test('AN-38 concurrent first sign-ins of one GitHub identity leave one user and 
   const ids = new Set<string>();
   for (const { jar } of flows) {
     const id = await userIdOf(jar);
-    if (id !== 'unauthenticated') ids.add(id);
+    if (id !== 'unauthenticated') {ids.add(id);}
   }
   assert.equal(ids.size, 1);
 });

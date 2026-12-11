@@ -12,7 +12,7 @@ import { createDatabase } from '../../src/database';
 import { readDatabaseConfig } from '../../src/config';
 import type { Db } from '../../src/database';
 
-type Script = {
+interface Script {
   failBegin?: boolean;
   failRollback?: boolean;
   failCommit?: boolean;
@@ -21,7 +21,7 @@ type Script = {
   throws?: unknown;
   connectionErrorDuringCallback?: boolean;
   config?: Parameters<Db['transaction']>[1];
-};
+}
 
 async function transact(script: Script = {}) {
   const statements: string[] = [];
@@ -51,7 +51,7 @@ async function transact(script: Script = {}) {
 
   const database = createDatabase(
     readDatabaseConfig({ DATABASE_URL: 'postgresql://u:p@127.0.0.1:1/x' }),
-    () => {},
+    () => { void 0; },
   );
   database.db.$client.connect = (async () => connection) as never;
   let outcome: { value?: string; error?: unknown };

@@ -39,13 +39,13 @@ function urlFor(user: string, password: string, database: string): string {
   return url.toString();
 }
 
-type Fixture = {
+interface Fixture {
   db: string;
   migrator: string;
   runtime: string;
   target: MigrationTarget;
   runtimeUrl: string;
-};
+}
 
 /**
  * A database owned by a fresh migration role, with a runtime role allowed to connect.
@@ -320,7 +320,7 @@ test('DB-20 DB-24 a role holding any forbidden attribute, directly or through me
 
 test('DB-20 DB-28 a foreign-owned schema or relation and an invalid index are refused', async () => {
   const asSuperuser = (db: string, statement: string) =>
-    withClient(urlFor('postgres', new URL(ADMIN_URL!).password, db), (c) =>
+    withClient(urlFor('postgres', new URL(ADMIN_URL).password, db), (c) =>
       c.query(statement),
     );
 
@@ -446,7 +446,7 @@ test('DB-11 DB-12 DB-14 commit, rollback, savepoints and the thrown error on Pos
   await applyMigrations(f.target, FIXTURE);
   const database = createDatabase(
     readDatabaseConfig({ DATABASE_URL: f.target.connectionString }),
-    () => {},
+    () => { void 0; },
   );
   const { db } = database;
   const count = async () =>
@@ -508,7 +508,7 @@ test('DB-6 DB-8 DB-39 DB-40 the check succeeds, fails within its bound when satu
       DB_POOL_MAX: '1',
       DB_CONNECT_TIMEOUT_MS: '500',
     }),
-    () => {},
+    () => { void 0; },
   );
   await database.checkConnection();
   const held = await database.db.$client.connect(); // the single connection
@@ -530,7 +530,7 @@ test('DB-4 a statement over the timeout is cancelled and the pool keeps serving'
       DB_STATEMENT_TIMEOUT_MS: '300',
       DB_POOL_MAX: '1',
     }),
-    () => {},
+    () => { void 0; },
   );
   const started = Date.now();
   await assert.rejects(
@@ -553,7 +553,7 @@ test('DB-4 a transaction idle beyond its timeout is ended by the server and the 
       DB_IDLE_TRANSACTION_TIMEOUT_MS: '300',
       DB_POOL_MAX: '1',
     }),
-    () => {},
+    () => { void 0; },
   );
   try {
     await assert.rejects(
@@ -576,7 +576,7 @@ test('DB-42 each connection reports the host-given application name to the serve
   const f = await provision();
   const database = createDatabase(
     readDatabaseConfig({ DATABASE_URL: f.target.connectionString }, 'db-spec'),
-    () => {},
+    () => { void 0; },
   );
   try {
     const rows = await database.db.execute(
@@ -598,7 +598,7 @@ test('DB-43 a connection past its lifetime finishes its transaction, then is rep
       }),
       maxLifetimeSeconds: 1,
     },
-    () => {},
+    () => { void 0; },
   );
   const pid = async (executor: { execute: Db['execute'] }) =>
     Number(
@@ -624,7 +624,7 @@ test('DB-7 a connection that stops answering the check is discarded, and the nex
   const proxy = await stallableProxy(f.target.connectionString);
   const database = createDatabase(
     readDatabaseConfig({ DATABASE_URL: proxy.url, DB_POOL_MAX: '1' }),
-    () => {},
+    () => { void 0; },
   );
   try {
     await database.checkConnection();
@@ -652,7 +652,7 @@ test('DB-10 a query on a connection that stops answering rejects within the stat
       DB_POOL_MAX: '1',
       DB_STATEMENT_TIMEOUT_MS: '500',
     }),
-    () => {},
+    () => { void 0; },
   );
   try {
     await database.db.execute(sql`SELECT 1`);
@@ -663,7 +663,7 @@ test('DB-10 a query on a connection that stops answering rejects within the stat
         () => 'answered',
         () => 'rejected',
       ),
-      new Promise((r) => setTimeout(() => r('still waiting'), 3000)),
+      new Promise((r) => setTimeout(() => { r('still waiting'); }, 3000)),
     ]);
     assert.equal(outcome, 'rejected');
     assert.equal(database.db.$client.totalCount, 0);

@@ -152,7 +152,7 @@ async function revokeCurrentSession(
       headers,
       body: { token: current.session.token },
     });
-    if (revoked.status === true) {
+    if (revoked.status) {
       return;
     }
   } catch {

@@ -1,7 +1,7 @@
 // Session reads and sign-out through the instance, over real PostgreSQL.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resolveSession } from '../../src/index.js';
+import { createAuth, resolveSession } from '../../src/index.js';
 import {
   Jar,
   SESSION_COOKIE,
@@ -18,7 +18,6 @@ import {
   type Client,
   type Instance,
 } from './fixture.js';
-import { createAuth } from '../../src/index.js';
 
 let auth: Instance;
 let github: Client;
@@ -221,7 +220,7 @@ test('AN-29 repeated and concurrent sign-outs revoke only their own session', as
   );
   for (const response of responses) {
     assert.ok([200, 503].includes(response.status), String(response.status));
-    if (response.status === 503) assert.ok(!sessionCookieSet(response));
+    if (response.status === 503) {assert.ok(!sessionCookieSet(response));}
   }
   assert.ok(responses.some((response) => response.status === 200));
   assert.equal(await sessions(tokenOf(current.jar)), 0);

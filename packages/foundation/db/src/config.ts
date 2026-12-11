@@ -33,7 +33,7 @@ const schema = z.object({
   DB_IDLE_TRANSACTION_TIMEOUT_MS: positiveInteger('10000', 300000),
 });
 
-export type DatabaseConfig = {
+export interface DatabaseConfig {
   connectionString: string;
   max: number;
   connectionTimeoutMillis: number;
@@ -43,7 +43,7 @@ export type DatabaseConfig = {
   idleTimeoutMillis: number;
   maxLifetimeSeconds: number;
   application_name?: string;
-};
+}
 
 export function readDatabaseConfig(
   env: Record<string, string | undefined>,

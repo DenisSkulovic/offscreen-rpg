@@ -2,7 +2,10 @@ import { readMigrationFiles, type MigrationMeta } from 'drizzle-orm/migrator';
 import { MigrationRefusedError } from './errors';
 
 /** One row of `drizzle.__drizzle_migrations`; `created_at` is a bigint, so it arrives as text. */
-export type LedgerRow = { hash: unknown; created_at: unknown };
+export interface LedgerRow {
+  hash: unknown;
+  created_at: unknown;
+}
 
 /**
  * Reads the reviewed history with Drizzle's own reader. The native migrator applies an

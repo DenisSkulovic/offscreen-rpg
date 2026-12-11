@@ -2729,16 +2729,10 @@ packages/foundation/cache	packages/foundation/cache/test/unit/client.test.ts	154
 packages/foundation/cache	packages/foundation/cache/test/unit/client.test.ts	160	12	@typescript-eslint/use-unknown-in-catch-callback-variable	typescript	error	Prefer the safe `: unknown` for a `then` rejection callback variable.
 packages/foundation/cache	packages/foundation/cache/test/unit/client.test.ts	163	30	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
 packages/foundation/cache	packages/foundation/cache/test/unit/config.test.ts	5	15	@typescript-eslint/naming-convention	naming-snake-key	error	Parameter name `REDIS_URL` must match one of the following formats: strictCamelCase
-packages/foundation/db	packages/foundation/db/src/config.ts	36	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
 packages/foundation/db	packages/foundation/db/src/migrations/cli.ts	36	1	@typescript-eslint/no-floating-promises	typescript	error	Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.
 packages/foundation/db	packages/foundation/db/src/migrations/errors.ts	21	86	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
-packages/foundation/db	packages/foundation/db/src/migrations/history.ts	5	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/foundation/db	packages/foundation/db/src/migrations/migrate.ts	29	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
 packages/foundation/db	packages/foundation/db/src/migrations/migrate.ts	81	5	@typescript-eslint/no-unnecessary-boolean-literal-compare	typescript	error	This expression unnecessarily compares a boolean value to a boolean instead of negating it.
-packages/foundation/db	packages/foundation/db/src/migrations/migrate.ts	146	28	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-packages/foundation/db	packages/foundation/db/src/migrations/migrate.ts	189	36	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	35	23	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	42	6	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
 packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	73	50	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	101	7	@typescript-eslint/no-unsafe-return	typescript	error	Unsafe return of a value of type `any`.
 packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	105	17	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .n on an `any` value.
@@ -2752,23 +2746,12 @@ packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts
 packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	404	17	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .n on an `any` value.
 packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	410	20	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .t on an `any` value.
 packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	416	18	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .ok on an `any` value.
-packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	449	11	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	454	7	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	511	11	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	533	11	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	542	12	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	556	11	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	567	14	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	579	11	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	585	18	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	601	11	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	605	7	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	627	11	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	655	11	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/foundation/db	packages/foundation/db/test/integration/db.integration.ts	666	43	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-packages/foundation/db	packages/foundation/db/test/unit/database.test.ts	13	49	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-packages/foundation/db	packages/foundation/db/test/unit/database.test.ts	34	49	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-packages/foundation/db	packages/foundation/db/test/unit/database.test.ts	42	49	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/foundation/db	packages/foundation/db/test/unit/migration.test.ts	39	9	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
 packages/foundation/db	packages/foundation/db/test/unit/migration.test.ts	40	3	@typescript-eslint/no-unsafe-call	typescript	error	Unsafe call of an `any` typed value.
 packages/foundation/db	packages/foundation/db/test/unit/migration.test.ts	40	11	@typescript-eslint/no-unsafe-member-access	typescript	error	Unsafe member access .entries on an `any` value.
@@ -2781,10 +2764,8 @@ packages/foundation/db	packages/foundation/db/test/unit/migration.test.ts	121	9	
 packages/foundation/db	packages/foundation/db/test/unit/migration.test.ts	122	14	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/foundation/db	packages/foundation/db/test/unit/migration.test.ts	127	11	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
 packages/foundation/db	packages/foundation/db/test/unit/migration.test.ts	127	40	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/foundation/db	packages/foundation/db/test/unit/transaction.test.ts	15	6	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
 packages/foundation/db	packages/foundation/db/test/unit/transaction.test.ts	33	63	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
 packages/foundation/db	packages/foundation/db/test/unit/transaction.test.ts	36	21	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
-packages/foundation/db	packages/foundation/db/test/unit/transaction.test.ts	54	11	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/foundation/db	packages/foundation/db/test/unit/transaction.test.ts	56	43	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
 packages/foundation/db	packages/foundation/db/test/unit/transaction.test.ts	76	42	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/foundation/db	packages/foundation/db/test/unit/transaction.test.ts	92	5	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
@@ -2912,18 +2893,15 @@ packages/platform/authn	packages/platform/authn/src/auth.ts	155	9	@typescript-es
 packages/platform/authn	packages/platform/authn/test/config.test.ts	49	32	curly	local-style	error	Expected { after 'if' condition.
 packages/platform/authn	packages/platform/authn/test/config.test.ts	50	10	curly	local-style	error	Expected { after 'else'.
 packages/platform/authn	packages/platform/authn/test/github-deadline.test.ts	25	6	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
-packages/platform/authn	packages/platform/authn/test/github-deadline.test.ts	61	35	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/platform/authn	packages/platform/authn/test/github-deadline.test.ts	75	30	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/platform/authn	packages/platform/authn/test/github-deadline.test.ts	80	45	@typescript-eslint/no-base-to-string	typescript	error	'init?.body ?? ''' may use Object's default stringification format ('[object Object]') when stringified.
 packages/platform/authn	packages/platform/authn/test/github-deadline.test.ts	81	15	curly	local-style	error	Expected { after 'if' condition.
 packages/platform/authn	packages/platform/authn/test/github-deadline.test.ts	88	32	curly	local-style	error	Expected { after 'for-of'.
 packages/platform/authn	packages/platform/authn/test/github-deadline.test.ts	89	59	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-packages/platform/authn	packages/platform/authn/test/github-deadline.test.ts	96	26	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/platform/authn	packages/platform/authn/test/github-deadline.test.ts	117	22	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
 packages/platform/authn	packages/platform/authn/test/github-deadline.test.ts	130	14	@typescript-eslint/array-type	typescript	error	Array type using 'Array<T>' is forbidden. Use 'T[]' instead.
 packages/platform/authn	packages/platform/authn/test/github-deadline.test.ts	145	65	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/platform/authn	packages/platform/authn/test/github-deadline.test.ts	155	26	@typescript-eslint/no-confusing-void-expression	typescript	error	Returning a void expression from an arrow function shorthand is forbidden. Please add braces to the arrow function.
-packages/platform/authn	packages/platform/authn/test/native/fixture.ts	37	67	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 packages/platform/authn	packages/platform/authn/test/native/fixture.ts	42	13	@typescript-eslint/consistent-type-definitions	typescript	error	Use an `interface` instead of a `type`.
 packages/platform/authn	packages/platform/authn/test/native/fixture.ts	59	35	@typescript-eslint/no-base-to-string	typescript	error	'init?.body ?? ''' may use Object's default stringification format ('[object Object]') when stringified.
 packages/platform/authn	packages/platform/authn/test/native/fixture.ts	66	18	curly	local-style	error	Expected { after 'if' condition.
@@ -2937,8 +2915,6 @@ packages/platform/authn	packages/platform/authn/test/native/fixture.ts	247	20	@t
 packages/platform/authn	packages/platform/authn/test/native/fixture.ts	249	14	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/platform/authn	packages/platform/authn/test/native/fixture.ts	255	52	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 packages/platform/authn	packages/platform/authn/test/native/fixture.ts	344	43	curly	local-style	error	Expected { after 'for-of'.
-packages/platform/authn	packages/platform/authn/test/native/session.native.ts	4	32	import-x/no-duplicates	imports	error	'../../src/index.js' imported multiple times.
-packages/platform/authn	packages/platform/authn/test/native/session.native.ts	21	28	import-x/no-duplicates	imports	error	'../../src/index.js' imported multiple times.
 packages/platform/authn	packages/platform/authn/test/native/session.native.ts	224	34	curly	local-style	error	Expected { after 'if' condition.
 packages/platform/authn	packages/platform/authn/test/native/sign-in.native.ts	33	91	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 packages/platform/authn	packages/platform/authn/test/native/sign-in.native.ts	169	44	@typescript-eslint/prefer-includes	typescript	error	Use `String#includes()` method with a string instead.
