@@ -56,8 +56,10 @@ export function useLaunchStatus({
         : false,
   });
 
-  const error = query.error instanceof ApiError ? query.error : undefined;
-  const notAdmitted = error?.code === 'launch_not_admitted';
+  // Any failure, including an address the transport refuses, leaves the outcome unknown.
+  const error = query.error ?? undefined;
+  const notAdmitted =
+    error instanceof ApiError && error.code === 'launch_not_admitted';
   const received = query.data !== undefined;
   useEffect(() => {
     if (received || notAdmitted) {
@@ -78,7 +80,8 @@ export function useLaunchStatus({
 }
 
 /** When absence of an unknown launch can be proven; Story Play's problem schema allows it only on `launch_unknown`. */
-function certainAfterOf(error: ApiError | undefined): string | undefined {
-  const value = error?.problem?.certainAfter;
+function certainAfterOf(error: Error | undefined): string | undefined {
+  const value =
+    error instanceof ApiError ? error.problem?.certainAfter : undefined;
   return typeof value === 'string' ? value : undefined;
 }

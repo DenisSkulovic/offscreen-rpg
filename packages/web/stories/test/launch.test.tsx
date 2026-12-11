@@ -460,6 +460,16 @@ describe('launch status', () => {
     expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
   });
 
+  it('STW-25 shows an address the transport refuses as uncertain, with a check', async () => {
+    renderScoped(
+      <LaunchStatusScreen launchId=".." userId="user" ownerTag={OWNER_TAG} />,
+    );
+    expect(
+      await screen.findByText(/Do not begin it again/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /check/i })).toBeInTheDocument();
+  });
+
   it('STW-25 clears the record only once absence is proven', async () => {
     pointer();
     server.use(

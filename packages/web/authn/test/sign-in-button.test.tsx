@@ -60,6 +60,8 @@ describe('SignInButton', () => {
     'https://evil.example/home',
     '/home/../account',
     '/./home',
+    '/a\\..\\..\\\\evil',
+    '/a%5C..%5C..%5C%5Cevil',
     '/home%0A',
     '',
   ])('AW-5 drops the return value %s', async (value) => {

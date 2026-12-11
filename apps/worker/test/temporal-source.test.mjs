@@ -52,10 +52,10 @@ const status = (port, path) =>
       .on('error', () => resolve('refused'));
   });
 
-const eventually = async (check) => {
+const eventually = async (check, limit = 100) => {
   for (let tries = 0; ; tries += 1) {
     if (await check()) return;
-    if (tries === 100) assert.fail('condition not reached');
+    if (tries === limit) assert.fail('condition not reached');
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 };
@@ -404,7 +404,6 @@ test('WRK-13: a unit the SDK could not run is counted by source, role and unit k
     'utf8',
   );
   assert.ok(sdkSource.includes('Error while processing ActivityTask.start'));
-  assert.ok(sdkSource.includes('Failed to process Workflow Activation'));
   const unstarted = async () =>
     (await points('offscreen.worker.unit.unstarted'))
       .filter(
@@ -431,9 +430,6 @@ test('WRK-13: a unit the SDK could not run is counted by source, role and unit k
     { activityType: 'publish', attempt: 1 },
   );
   logger.error('Error while processing ActivityTask.start: unknown', {});
-  logger.error('Failed to process Workflow Activation', {
-    workflowType: 'attemptWorkflow',
-  });
   logger.error('Some other failure', { activityType: 'publish' });
   logger.warn('Error while processing ActivityTask.start', {
     activityType: 'publish',
@@ -441,8 +437,70 @@ test('WRK-13: a unit the SDK could not run is counted by source, role and unit k
   assert.deepEqual(await unstarted(), [
     ['publish', 1],
     ['unknown', 1],
-    ['attemptWorkflow', 1],
   ]);
+  h.signal();
+  h.end();
+  await running;
+});
+
+test('WRK-13: a failed Workflow task, as Temporal Core counts it, is counted by source, role and Workflow type', async () => {
+  const unstarted = async () =>
+    (await points('offscreen.worker.unit.unstarted'))
+      .filter(
+        ({ attributes }) =>
+          attributes['messaging.destination.name'] === 'workflow-task-queue',
+      )
+      .map(({ attributes, value }) => [
+        attributes['offscreen.worker.unit.kind'],
+        value,
+      ]);
+  const h = await host();
+  h.onShutdown(() => undefined);
+  const running = runTemporalWorker(
+    { ...h.config, TEMPORAL_TASK_QUEUE: 'workflow-task-queue' },
+    h.role,
+    h.sdk,
+  );
+  h.release();
+  await eventually(async () => (await h.probe('/readyz')) === 200);
+  const { metrics } = h.installed().telemetryOptions;
+  assert.equal(metrics.metricPrefix, '');
+  const failed = { name: 'workflow_task_execution_failed' };
+  // Core's attribute name.
+  const attempt = Object.fromEntries([['workflow_type', 'attemptWorkflow']]);
+  let updates = [
+    {
+      metric: failed,
+      value: 1,
+      attributes: attempt,
+    },
+    {
+      metric: failed,
+      value: 1,
+      attributes: attempt,
+    },
+    { metric: failed, value: 1, attributes: {} },
+    {
+      metric: { name: 'workflow_task_queue_poll_succeed' },
+      value: 5,
+      attributes: {},
+    },
+  ];
+  metrics.buffer.retrieveUpdates = () => {
+    const drained = updates;
+    updates = [];
+    return drained.values();
+  };
+  await eventually(
+    async () =>
+      JSON.stringify(await unstarted()) ===
+      JSON.stringify([
+        ['attemptWorkflow', 2],
+        ['unknown', 1],
+      ]),
+    // Core's buffer is read once a second.
+    300,
+  );
   h.signal();
   h.end();
   await running;

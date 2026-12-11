@@ -113,6 +113,19 @@ describe('Home', () => {
     ],
     ['a transport failure', () => HttpResponse.error(), 2],
     ['a refusal', () => new HttpResponse(null, { status: 404 }), 1],
+    [
+      'a refusal whose body breaks',
+      () =>
+        new HttpResponse(
+          new ReadableStream({
+            start(controller) {
+              controller.error(new TypeError('incomplete'));
+            },
+          }),
+          { status: 404 },
+        ),
+      1,
+    ],
     ['a malformed body', () => HttpResponse.json({ view: 'begin' }), 1],
   ])(
     'STW-5 shows %s as unavailable, never as empty, and retries on request',

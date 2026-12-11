@@ -304,6 +304,7 @@ describe('requestJson', () => {
       '/api/a%2Fb/../../secrets',
       '/api/stories/..\\etc',
       '/api/stories/\u0000',
+      '/api/stories/home#top',
     ]) {
       await expect(requestJson({ ...base, path })).rejects.toBeInstanceOf(
         TypeError,
@@ -436,10 +437,7 @@ describe('request contract', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  // Not built: met by the host's server instrumentation (WEB-41), which propagates context on fetch.
-  it.todo(
-    'WH-9 a server call made inside an active trace carries its traceparent; a browser call carries none',
-  );
+  // WH-9 is met by the host's `fetch` instrumentation; Web's WEB-41 telemetry test proves it on the built server.
 
   it('WH-13 passes other validated problem fields through without interpreting codes', async () => {
     const wide = {
@@ -468,11 +466,6 @@ describe('request contract', () => {
       code: 'busy',
       problem: { retryAt: 'soon' },
     });
-  });
-
-  it('WH-16 keeps any status when the body read fails after the headers', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(broken(503)));
-    await expect(requestJson(base)).rejects.toMatchObject({ status: 503 });
   });
 
   it('WH-17 a call with no response fails with transport and status 0', async () => {

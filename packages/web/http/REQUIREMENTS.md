@@ -21,7 +21,7 @@ One small, native Fetch transport, so that no web package writes its own request
 - **WH-6** Only the server entry sends a cookie: exactly the cookie header its caller passes, to exactly the origin its caller passes. It reads no environment, session or ambient request state.
 - **WH-7** The server entry refuses an origin that is not `http` or `https`, or that carries user information, a path, a query or a fragment.
 - **WH-8** The browser entry never sets a cookie header and sends credentials only to its own origin.
-- **WH-9** A server-entry call made while a trace is active carries that trace's W3C trace context to the API, so a page and its API calls are one trace ([WEB-41](../../../apps/web/REQUIREMENTS.md)). The browser entry sends no trace context ([WEB-55](../../../apps/web/REQUIREMENTS.md)). (not built: met by the host's server instrumentation, which propagates the active context on `fetch`; the transport adds no tracing of its own)
+- **WH-9** A server-entry call made while a trace is active carries that trace's W3C trace context to the API, so a page and its API calls are one trace ([WEB-41](../../../apps/web/REQUIREMENTS.md)). The browser entry sends no trace context ([WEB-55](../../../apps/web/REQUIREMENTS.md)). Met by the host's `fetch` instrumentation, not by the transport; proven by Web's WEB-41 telemetry test (the server side) and WEB-55 proxy test (the browser side).
 
 **Acknowledgement.** Constrained by the [transport rule](../../../.agents/rules/stack-web.md#state-and-data): a result is acknowledged only when the expected status and the caller's schema both match.
 

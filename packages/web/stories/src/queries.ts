@@ -95,12 +95,15 @@ function retryTransientOnce(failureCount: number, error: Error): boolean {
 }
 
 function isTransient(error: unknown): boolean {
-  return (
-    error instanceof ApiError &&
-    (error.code === 'transport' ||
-      error.code === 'timeout' ||
-      (error.status >= 500 && error.code !== 'invalid_problem'))
-  );
+  if (!(error instanceof ApiError)) {
+    return false;
+  }
+  // A lost connection or deadline, unless the server had already refused (4xx).
+  const refused = error.status >= 400 && error.status < 500;
+  const lost =
+    (error.code === 'transport' || error.code === 'timeout') && !refused;
+  const serverFailure = error.status >= 500 && error.code !== 'invalid_problem';
+  return lost || serverFailure;
 }
 
 const STALE_TIME_MS = 30_000;

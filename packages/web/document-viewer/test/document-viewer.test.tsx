@@ -101,6 +101,32 @@ describe('reading', () => {
     );
   });
 
+  it('DV-7 a fragment written with other casing reaches its heading', () => {
+    view('[Go](#Part)\n\n## Part');
+    const heading = screen.getByRole('heading', { name: 'Part' });
+    expect(screen.getByRole('link', { name: 'Go' })).toHaveAttribute(
+      'href',
+      `#${heading.id}`,
+    );
+  });
+
+  it('DV-5 a focused link keeps focus when the viewer re-renders', () => {
+    const { rerender } = view('[safe](https://example.com/doc)');
+    const link = screen.getByRole('link', { name: 'safe' });
+    link.focus();
+    rerender(
+      <DocumentViewer
+        body="[safe](https://example.com/doc)"
+        label="Test document"
+        mode="markdown"
+        headingLevel={1}
+        state="ready"
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'safe' })).toBe(link);
+    expect(document.activeElement).toBe(link);
+  });
+
   it.todo('DV-8 prose reflows at 320 px and 200 % text (browser suite)');
 });
 
