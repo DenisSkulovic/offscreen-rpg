@@ -1,6 +1,6 @@
 # Deploy a version
 
-**Runbook.** Environment: [release](../../architecture/deployment.md#release). Trigger: a reviewed source revision must be deployed as the running Web and API version.
+**Type:** runbook. **Environment:** [release](../../architecture/deployment.md#release). **Trigger:** a reviewed source revision must be deployed as the running Web and API version.
 
 ## Trigger
 

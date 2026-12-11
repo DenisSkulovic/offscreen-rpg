@@ -1,6 +1,6 @@
 # Identity and authorization
 
-**View:** cross-cutting concept. **Concern:** how does every request establish who is acting, and how is access to each resource decided?
+**Type:** cross-cutting concept view. **Concern:** how does every request establish who is acting, and how is access to each resource decided?
 
 **Requirements it satisfies:** [authentication](../../system/identity-and-access.md#authentication) and [authorization](../../system/identity-and-access.md#authorization) (identity and access).
 

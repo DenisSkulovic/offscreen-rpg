@@ -1,6 +1,6 @@
 # Financial integrity
 
-System requirements. **Owns:** the guarantees every unit must keep about provider spending: who pays, admission before a send, one send per authorization, exact settlement, uncertain expense and liability. **Does not own:** Usage's own accounting, windows, flags and administration ([Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md)), what participants are promised ([charges and spending](../product/policies/charges-and-spending.md)), or resource authorization ([identity and access](identity-and-access.md)).
+**Type:** system requirements. **Owns:** the guarantees every unit must keep about provider spending: who pays, admission before a send, one send per authorization, exact settlement, uncertain expense and liability. **Does not own:** Usage's own accounting, windows, flags and administration ([Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md)), what participants are promised ([charges and spending](../product/policies/charges-and-spending.md)), or resource authorization ([identity and access](identity-and-access.md)).
 
 ## Purpose
 
@@ -14,7 +14,7 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 - The server resolves the payer as the actor's single enabled payer account. None, several or a disabled one refuses.
 - Nothing the Storyteller writes, no prompt, model output, tool result, profile, Story Prompt, setting or client field selects the payer, the amount or the limit, or widens what may be spent ([only accounts decide spending](../product/policies/charges-and-spending.md#invariants)).
 - Platform safety ceilings apply independently of any account's allowance; both apply to every admission.
-- Scripted and live spending have separate limits. Neither reads, consumes or stands in for the other, and scripted spending never spends real money ([reading spending](../product/admin/accounts-and-spending.md#reading-spending)).
+- Scripted and live spending have separate limits. Neither reads, consumes or stands in for the other, and scripted spending never spends real money ([reading spending](../product/experience/operator-accounts-and-spending.md#reading-spending)).
 
 **Admission.**
 

@@ -40,7 +40,7 @@ The repository treats its development process as inspectable engineering, not a 
 | [Agent entry](AGENTS.md) · [ChatGPT](CHATGPT.md) · [Claude Code](CLAUDE.md) | How coding agents load the shared rules |
 | [Work selection](work/QUEUE.md) · [Open work](work/README.md) | What is selected and proposed |
 
-`pnpm docs:check` checks documentation links and finds unreachable pages; `pnpm check:structure` runs the structure gate. `pnpm repo:snapshot` writes `out/offscreen-snapshot.zip` from the committed HEAD, without archived work and session notes.
+`pnpm docs:check` checks documentation links and the documentation requirements; `pnpm check:structure` runs the structure gate. `pnpm repo:snapshot` writes `out/offscreen-snapshot.zip` from the committed HEAD, without archived work and session notes.
 
 ## Browse by role
 

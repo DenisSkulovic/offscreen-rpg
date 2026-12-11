@@ -1,6 +1,6 @@
 # Create the cluster
 
-**Runbook.** Environment: [release](../../architecture/deployment.md#release). Trigger: the release cluster does not exist and must be provisioned.
+**Type:** runbook. **Environment:** [release](../../architecture/deployment.md#release). **Trigger:** the release cluster does not exist and must be provisioned.
 
 ## Trigger
 

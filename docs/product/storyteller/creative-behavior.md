@@ -1,6 +1,6 @@
 # Creative behavior
 
-**Type:** Storyteller specification. **Owns:** the Storyteller's creative freedoms, its initiative, quiet and ordinary stretches, and the quality criteria its writing is judged by. **Does not own:** what it may and may not decide (`role-and-authority.md`), its profiles and their settings (`profiles-and-settings.md`), how it researches and what it remembers (`memory-and-research.md`), or the story's body of knowledge itself (`library-and-workbench.md`).
+**Type:** Storyteller specification. **Owns:** the Storyteller's creative freedoms, its initiative, quiet and ordinary stretches, and the quality criteria its writing is judged by. **Does not own:** what it may and may not decide ([role and authority](role-and-authority.md)), its profiles and their settings ([profiles and settings](profiles-and-settings.md)), how it researches and what it remembers ([memory and research](memory-and-research.md)), or the story's body of knowledge itself ([library and workbench](library-and-workbench.md)).
 
 ## Purpose
 

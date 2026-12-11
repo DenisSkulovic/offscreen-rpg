@@ -1,6 +1,6 @@
 # Settings
 
-**Type:** experience specification. **Owns:** a participant's personal settings and where they reach a story's adjustments. **Does not own:** what a story may adjust and what a prepared experience may restrict (`../storyteller/profiles-and-settings.md`), the accessibility conformance the product owes (`../policies/accessibility.md`), or account and data controls (`../policies/privacy-and-data.md`).
+**Type:** experience specification. **Owns:** a participant's personal settings and where they reach a story's adjustments. **Does not own:** what a story may adjust and what a prepared experience may restrict ([profiles and settings](../storyteller/profiles-and-settings.md)), the accessibility conformance the product owes ([accessibility](../policies/accessibility.md)), or account and data controls ([privacy and data](../policies/privacy-and-data.md)).
 
 ## Purpose
 
@@ -17,7 +17,7 @@ Some preferences belong to the person, not to any story: how text looks, motion,
 
 ### A story's adjustments
 
-- Inside a story, the adjustments that story allows, such as switching the Storyteller profile or giving a guidance note (`../storyteller/profiles-and-settings.md#adjusting-a-story`), are reached from a menu outside the fiction.
+- Inside a story, the adjustments that story allows, such as switching the Storyteller profile or giving a guidance note ([profiles and settings](../storyteller/profiles-and-settings.md#adjusting-a-story)), are reached from a menu outside the fiction.
 - The menu shows which adjustments the story allows, and says when an adjustment takes effect: for passages written after it, never for what is already published.
 
 ### Accessibility
@@ -27,7 +27,7 @@ Some preferences belong to the person, not to any story: how text looks, motion,
 ## Invariants
 
 - **Settings never rewrite the story.** No setting changes a published passage or anything the story has established.
-- **Settings never enlarge spending.** No setting widens what a participant may be charged without their explicit agreement (`../policies/charges-and-spending.md`).
+- **Settings never enlarge spending.** No setting widens what a participant may be charged without their explicit agreement ([charges and spending](../policies/charges-and-spending.md)).
 - **Accessibility is never locked.** No story, prepared experience or styling removes or blocks an accessibility setting.
 
 ## Not required

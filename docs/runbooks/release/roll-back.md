@@ -1,6 +1,6 @@
 # Roll back a version
 
-**Runbook.** Environment: [release](../../architecture/deployment.md#release). Trigger: the running Web and API version must be replaced by the previous one.
+**Type:** runbook. **Environment:** [release](../../architecture/deployment.md#release). **Trigger:** the running Web and API version must be replaced by the previous one.
 
 ## Trigger
 

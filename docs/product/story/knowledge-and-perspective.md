@@ -1,6 +1,6 @@
 # Knowledge and perspective
 
-**Type:** story specification. **Owns:** the difference between what is established in a story, what each character knows, and what participants have been shown; how claims and rumors are treated; and what a participant's options may draw on. **Does not own:** how the story records established facts and history (`continuity-and-history.md`), how the Storyteller researches and remembers (`../storyteller/memory-and-research.md`), or from where a participant steers ([participation](participation.md)).
+**Type:** story specification. **Owns:** the difference between what is established in a story, what each character knows, and what participants have been shown; how claims and rumors are treated; and what a participant's options may draw on. **Does not own:** how the story records established facts and history ([continuity and history](continuity-and-history.md)), how the Storyteller researches and remembers ([memory and research](../storyteller/memory-and-research.md)), or from where a participant steers ([participation](participation.md)).
 
 ## Purpose
 
@@ -29,7 +29,7 @@ _Example (not normative):_ the reader has seen the ambush being prepared at the 
 ### Claims are not facts
 
 - A claim a character hears, such as a rumor, a boast or a lie, is known as a claim made by its source. It is not established by being heard, however confident it sounds, until the story establishes it.
-- What the Storyteller has planned but not yet published, such as a hidden betrayal or an arrival still to come, is not established and is not known to any character (`continuity-and-history.md`).
+- What the Storyteller has planned but not yet published, such as a hidden betrayal or an arrival still to come, is not established and is not known to any character ([continuity and history](continuity-and-history.md)).
 
 ## Invariants
 
@@ -40,4 +40,4 @@ _Example (not normative):_ the reader has seen the ambush being prepared at the 
 ## Not required
 
 - Characters with perfect recall. A character may plausibly forget, as long as the story's established facts are not changed by it.
-- How the Storyteller finds what a character knows, and what that costs: `../storyteller/memory-and-research.md` and the system requirements.
+- How the Storyteller finds what a character knows, and what that costs: [memory and research](../storyteller/memory-and-research.md) and the system requirements.

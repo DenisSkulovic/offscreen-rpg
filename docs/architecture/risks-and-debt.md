@@ -1,6 +1,6 @@
 # Risks and debt
 
-**View:** risks and debt. **Concern:** what is known to be weak in the architecture, what it costs, and who owns it? Defects inside one unit are in that unit's README.
+**Type:** risks and debt view. **Concern:** what is known to be weak in the architecture, what it costs, and who owns it? Defects inside one unit are in that unit's README.
 
 | Risk or debt | Consequence | Owner | Addressed by |
 | --- | --- | --- | --- |
@@ -9,3 +9,4 @@
 | Deleting an account, a story or a single passage is not designed | Personal data cannot yet be erased on request; story-play can erase content, but nothing calls it | Owner | Needs clarification in [privacy and data](../product/policies/privacy-and-data.md) and the [Stories requirements](../../packages/domain/stories/REQUIREMENTS.md) |
 | The development preview stream's Redis access isolation is not proven | In-progress story text could be readable by another Redis user in development | Story Play | Held in the [story-play README](../../packages/domain/story-play/README.md) |
 | Entitlements has no runtime consumer | Live writing and the daily step limit are specified and built but enforced nowhere; Usage's `enabled` flag still decides permission | Commerce | [ENT-PRD-01](../../work/open/entitlements/PROPOSAL.md) |
+| No view shows how the [performance and capacity](../system/performance-and-capacity.md) bounds are met | A design change can break a rate, size or work bound without a view to review it against | Owner | None yet |

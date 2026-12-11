@@ -1,6 +1,6 @@
 # Cost control
 
-**View:** cross-cutting concept. **Concern:** how is money spent on model providers kept within every limit, charged once, and never lost track of when something fails?
+**Type:** cross-cutting concept view. **Concern:** how is money spent on model providers kept within every limit, charged once, and never lost track of when something fails?
 
 **Requirements it satisfies:** [financial integrity: required behavior](../../system/financial-integrity.md#required-behavior) and [invariants](../../system/financial-integrity.md#invariants), and the [Usage invariants](../../../packages/commerce/usage/REQUIREMENTS.md#invariants).
 

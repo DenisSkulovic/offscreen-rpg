@@ -1,6 +1,6 @@
 # Durability and recovery
 
-System requirements. **Owns:** what survives the loss of a process, connection or message, how retries are limited, how an unknown outcome is resolved, and what restore and environment operations must preserve. **Does not own:** command identity and atomic commits ([data integrity](data-integrity.md)), holding uncertain expense ([financial integrity](financial-integrity.md)), or how operations report progress ([observability and operability](observability-and-operability.md)).
+**Type:** system requirements. **Owns:** what survives the loss of a process, connection or message, how retries are limited, how an unknown outcome is resolved, and what restore and environment operations must preserve. **Does not own:** command identity and atomic commits ([data integrity](data-integrity.md)), holding uncertain expense ([financial integrity](financial-integrity.md)), or how operations report progress ([observability and operability](observability-and-operability.md)).
 
 ## Purpose
 

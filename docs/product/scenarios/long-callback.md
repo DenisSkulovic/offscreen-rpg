@@ -1,6 +1,6 @@
 # A promise two hundred passages back
 
-**Type:** acceptance scenario. **Checks:** that the Storyteller recalls exact history from the story's own sources, however long the story.
+**Type:** acceptance scenario. **Owns:** the journey that checks that the Storyteller recalls exact history from the story's own sources, however long the story. **Does not own:** the requirements it checks; each expected outcome links its owner.
 
 ## Setup
 

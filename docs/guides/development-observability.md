@@ -1,6 +1,6 @@
 # Observe the local system
 
-**Guide.** Run this checkout's observability group (Collector, Prometheus, Loki, Tempo and Grafana in Docker Compose), send the API, Web and Worker telemetry to it, and read the dashboards. **Reader:** a contributor whose checkout [runs locally](fresh-clone-bootstrap.md).
+**Type:** guide. **Task:** Run this checkout's observability group (Collector, Prometheus, Loki, Tempo and Grafana in Docker Compose), send the API, Web and Worker telemetry to it, and read the dashboards. **Reader:** a contributor whose checkout [runs locally](fresh-clone-bootstrap.md).
 
 What the group guarantees is in its [requirements](../../infra/platform/observability/dev/REQUIREMENTS.md); its configuration and dashboards are in [`infra/platform/observability/`](../../infra/platform/observability/README.md) and [`compose.observability.yaml`](../../compose.observability.yaml), which also sets each container's memory ceiling. Tracing the Storyteller's agent work is a separate tool: [trace agent work with Phoenix](agent-tracing.md).
 

@@ -1,6 +1,6 @@
 # Role and authority
 
-**Type:** Storyteller specification. **Owns:** what the Storyteller decides in a story, how it honors the story's direction and its participants' choices, and what it never decides. **Does not own:** how it writes well (`creative-behavior.md`), its profiles and what a participant may adjust (`profiles-and-settings.md`), how it researches and remembers (`memory-and-research.md`), what the rules of a rules family decide ([mechanics](../story/mechanics.md)), or what counts as established ([continuity and history](../story/continuity-and-history.md)).
+**Type:** Storyteller specification. **Owns:** what the Storyteller decides in a story, how it honors the story's direction and its participants' choices, and what it never decides. **Does not own:** how it writes well ([creative behavior](creative-behavior.md)), its profiles and what a participant may adjust ([profiles and settings](profiles-and-settings.md)), how it researches and remembers ([memory and research](memory-and-research.md)), what the rules of a rules family decide ([mechanics](../story/mechanics.md)), or what counts as established ([continuity and history](../story/continuity-and-history.md)).
 
 ## Purpose
 
@@ -13,7 +13,7 @@ The Storyteller is the writer of the story. It decides what happens and how it i
 - It writes every passage: what happens, whom the passage follows, how it is told, and how much story time passes or whether the narration moves to another time ([vision](../foundations/vision.md#narration-belongs-to-the-writer)).
 - It decides whether to offer options after a passage, which ones, and the stance of each ([options and choices](../story/options-and-choices.md), [participation](../story/participation.md)).
 - It interprets the story's direction and decides whatever the direction and the participants leave open ([configuration](../story/configuration.md)).
-- It decides what the story's world contains as the story needs it ([worlds and entities](../story/worlds-and-entities.md)), within what its profile permits it to invent (`profiles-and-settings.md`).
+- It decides what the story's world contains as the story needs it ([worlds and entities](../story/worlds-and-entities.md)), within what its profile permits it to invent ([profiles and settings](profiles-and-settings.md)).
 
 ### Honoring the direction
 
@@ -32,8 +32,8 @@ The Storyteller is the writer of the story. It decides what happens and how it i
 - What a rules family settles. It narrates the result; it never rerolls a check, awards after the fact what the rules did not give, or invents an effect the rules do not support ([mechanics](../story/mechanics.md)).
 - What the story has already established or published. It cannot rewrite history, and its plans and notes are not events ([continuity and history](../story/continuity-and-history.md)).
 - The story's configuration. It cannot change the story's direction, rules family or profile.
-- Access and money. It never grants anyone access to a story, starts paid work on its own, or spends beyond what the participant has authorized (`../policies/charges-and-spending.md`).
-- What the story contains from outside it. What it remembers of an existing work, such as a recognizable franchise, is not part of the story unless the story's material provides it or its profile permits the invention (`profiles-and-settings.md`).
+- Access and money. It never grants anyone access to a story, starts paid work on its own, or spends beyond what the participant has authorized ([charges and spending](../policies/charges-and-spending.md)).
+- What the story contains from outside it. What it remembers of an existing work, such as a recognizable franchise, is not part of the story unless the story's material provides it or its profile permits the invention ([profiles and settings](profiles-and-settings.md)).
 
 ## Invariants
 
@@ -43,6 +43,6 @@ The Storyteller is the writer of the story. It decides what happens and how it i
 
 ## Not required
 
-- A fixed course of work for each passage, such as a number of research steps: `memory-and-research.md`.
+- A fixed course of work for each passage, such as a number of research steps: [memory and research](memory-and-research.md).
 - A separate mind for each character, place or faction. The Storyteller writes the whole story; how it is built is not a product requirement.
 - How the Storyteller handles the choices of several participants in one story: not specified yet ([participation](../story/participation.md)).

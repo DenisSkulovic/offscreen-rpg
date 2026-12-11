@@ -1,6 +1,6 @@
 # A fork from an earlier passage
 
-**Type:** acceptance scenario. **Checks:** that a fork starts exactly from its passage and then lives independently. `(not built)`
+**Type:** acceptance scenario. **Owns:** the journey that checks that a fork starts exactly from its passage and then lives independently. **Does not own:** the requirements it checks; each expected outcome links its owner. `(not built)`
 
 ## Setup
 

@@ -1,6 +1,6 @@
 # Migrate the schema
 
-**Runbook.** Environment: [release](../../architecture/deployment.md#release). Trigger: a build that is being deployed must have its schema migrations applied to the database `lab`.
+**Type:** runbook. **Environment:** [release](../../architecture/deployment.md#release). **Trigger:** a build that is being deployed must have its schema migrations applied to the database `lab`.
 
 ## Trigger
 

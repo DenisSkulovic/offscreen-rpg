@@ -1,6 +1,6 @@
 # Write stories locally
 
-**Guide.** Set up story writing in your checkout, with the scripted model and optionally a live OpenRouter model, and inspect what the Storyteller did. **Reader:** a contributor whose checkout already [runs locally](fresh-clone-bootstrap.md).
+**Type:** guide. **Task:** Set up story writing in your checkout, with the scripted model and optionally a live OpenRouter model, and inspect what the Storyteller did. **Reader:** a contributor whose checkout already [runs locally](fresh-clone-bootstrap.md).
 
 Story writing adds three services to the checkout (Redis, a Temporal dev server and SeaweedFS object storage) and runs the Worker with the Story Play role beside the API and Web. The Worker writes through Temporal; the API and Worker exchange progress hints through Redis; documents go to object storage ([deployment view](../architecture/deployment.md#development)). What each service guarantees is in [`infra/development/`](../../infra/development/REQUIREMENTS.md).
 

@@ -1,6 +1,6 @@
 # Durable execution
 
-**View:** cross-cutting concept. **Concern:** how does long-running work, such as writing a passage, survive crashes, restarts and lost messages without doing anything twice?
+**Type:** cross-cutting concept view. **Concern:** how does long-running work, such as writing a passage, survive crashes, restarts and lost messages without doing anything twice?
 
 **Requirements it satisfies:** [writing execution](../../../packages/domain/story-play/REQUIREMENTS.md#writing-execution) (Story Play), [durability and recovery](../../system/durability-and-recovery.md#required-behavior), [durable execution compatibility](../../system/compatibility-and-delivery.md#durable-execution).
 

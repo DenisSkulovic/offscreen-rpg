@@ -1,6 +1,6 @@
 # Prepared Play without ceremony
 
-**Type:** acceptance scenario. **Checks:** that a prepared experience opens directly, with nothing to fill in.
+**Type:** acceptance scenario. **Owns:** the journey that checks that a prepared experience opens directly, with nothing to fill in. **Does not own:** the requirements it checks; each expected outcome links its owner.
 
 ## Setup
 

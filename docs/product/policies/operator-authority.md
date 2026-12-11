@@ -1,6 +1,6 @@
 # Operator authority
 
-**Type:** product policy. **Owns:** what holds for every operator action: how authority is granted, what an operator may see, and how actions are recorded. **Does not own:** participants' privacy promises (`../policies/privacy-and-data.md`), or the operator surfaces (`accounts-and-spending.md`, `investigation.md`).
+**Type:** product policy. **Owns:** what holds for every operator action: how authority is granted, what an operator may see, and how actions are recorded. **Does not own:** participants' privacy promises ([privacy and data](../policies/privacy-and-data.md)), or the operator surfaces ([operator accounts and spending](../experience/operator-accounts-and-spending.md), [operator investigation](../experience/operator-investigation.md)).
 
 ## Purpose
 

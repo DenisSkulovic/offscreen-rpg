@@ -1,8 +1,8 @@
 # Operations documentation
 
-**Owns:** what runbooks and contributor guides are, the boundary between them and every other document type, their required structure, their content standards, how they are kept executable, and the compliance audit. [Documentation](documentation.md) owns current-state editing and page structure. [Technical documentation](technical-documentation.md) owns requirement sets and component READMEs, including the operating section of an infrastructure unit's README. [Architecture documentation](architecture-documentation.md) owns the deployment view, which names the environments. [Decision rights](decision-rights.md#resource-authority-and-live-operations) owns who may authorize an operation.
+**Owns:** what runbooks and contributor guides are for, the boundary between them and every other document type, what each runbook section holds, how procedures are kept executable, and how to audit them. What `docs/runbooks/` and `docs/guides/` must hold (placement, opening lines, sections, the Exercised line, commands, secrets and routers) is stated by the [documentation requirements](../../docs/REQUIREMENTS.md#required-behavior), statements DOC-47 to DOC-62. [Documentation](documentation.md) owns current-state editing and page structure. [Technical documentation](technical-documentation.md) owns requirement sets and component READMEs, including the operating section of an infrastructure unit's README. [Architecture documentation](architecture-documentation.md) owns the deployment view, which names the environments. [Decision rights](decision-rights.md#resource-authority-and-live-operations) owns who may authorize an operation.
 
-Read this before you write, restructure or review a runbook or a guide, and before you audit `docs/runbooks/` or `docs/guides/` for compliance. An audit applies the rules below. The auditor's own idea of good operating documentation does not replace them. What these folders hold today is not evidence of what they should hold.
+Read this before you write, restructure or review a runbook or a guide, and before you audit `docs/runbooks/` or `docs/guides/` for compliance. An audit applies the requirements and the practice below. The auditor's own idea of good operating documentation does not replace them. What these folders hold today is not evidence of what they should hold.
 
 ## What operations documentation is
 
@@ -28,27 +28,15 @@ A fault experiment, such as "what survives a Pod deletion", is verification. It 
 
 ## Document types
 
-The two types below make up the complete set. A document that fits neither is misplaced content, or a proposal to change this rule, which the owner decides.
-
-| Type        | Answers                                                       | Contains                                                                                                                                 | Must not contain                                                                                                                                   | Location                                   |
-| ----------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| **Runbook** | Event X happened, or is due, in environment E: what do I do?  | One trigger in one environment: the sections listed under [runbook structure](#runbook-structure), with exact commands and their results | Requirements, design, history, standing, change IDs, configuration copies, steps for one unit that its README already holds, more than one trigger | `docs/runbooks/<environment>/<trigger>.md` |
-| **Guide**   | How do I accomplish task T in my own checkout or workstation? | One contributor task, in the sections listed under [guide structure](#guide-structure)                                                   | Requirements, design, history, standing, operations on a shared or non-disposable environment                                                      | `docs/guides/<task>.md`                    |
-
-The routers `docs/runbooks/README.md` and `docs/guides/README.md` only route, as described in [routers](#routers).
+Runbooks and guides are the complete set; their placement is [DOC-47 and DOC-56] and their opening line DOC-7(../../docs/REQUIREMENTS.md#required-behavior). A document that fits neither is misplaced content, or a proposal to change the documentation requirements, which the owner decides. A runbook answers "event X happened, or is due, in environment E: what do I do?"; a guide answers "how do I accomplish task T in my own checkout or workstation?".
 
 ### Environments
 
-The [deployment view](architecture-documentation.md#views) names each environment, and the environment's source lives under `infra/`. A runbook exists only for one of these:
-
-- an environment that exists in the current source, or
-- an environment that the [ROADMAP](../../ROADMAP.md) or an accepted epic plan is bringing up, with a named owner.
-
-A runbook may not exist for a retired environment or a retired component. That includes "do not run this" pages and recovery notes for a deleted fixture: Git is the history. A personal development environment that each contributor owns and can rebuild gets guides, not runbooks.
+The [deployment view](architecture-documentation.md#views) names each environment, and the environment's source lives under `infra/`. Which environments may have runbooks is [DOC-48](../../docs/REQUIREMENTS.md#required-behavior). Git is the history of a retired one: no "do not run this" pages or recovery notes for a deleted fixture. A personal development environment that each contributor owns and can rebuild gets guides, not runbooks.
 
 ### Runbook triggers
 
-A runbook answers exactly one trigger. These are the trigger classes, with the folder name that each class uses:
+A runbook answers exactly one trigger of one class ([DOC-49](../../docs/REQUIREMENTS.md#required-behavior)). The classes, with an example file for each:
 
 | Class          | Trigger                                                                          | Example file                         |
 | -------------- | -------------------------------------------------------------------------------- | ------------------------------------ |
@@ -61,7 +49,7 @@ A "reference" or "notes" page that collects several triggers is a finding. Split
 
 ## Runbook structure
 
-Every runbook opens with one line that names its type, its environment and its trigger. Its sections then follow in this order:
+The opening line, the section order and the Exercised line are [DOC-7, DOC-50 and DOC-51](../../docs/REQUIREMENTS.md#required-behavior). What each section holds:
 
 1. **Trigger.** When to use this runbook: the alert name, the schedule or the request. Also say when not to use it, and which runbook to use instead.
 2. **Authority.** Who may run it, and which authorization it needs, linked to [decision rights](decision-rights.md#resource-authority-and-live-operations). State this once. The runbook never grants authority itself, and repeated "this page authorizes nothing" disclaimers are noise.
@@ -75,34 +63,27 @@ Every runbook opens with one line that names its type, its environment and its t
 
 ## Guide structure
 
-Every guide opens with one line that names the task and its reader. Its sections then follow in this order: **Prerequisites**, **Steps** (exact commands with expected results), **Result** (how to know the task succeeded) and an optional **Troubleshooting** section (symptom, cause, fix). One guide, linked first from the router, is the starting point for a new contributor. It takes them from a fresh clone to a running local system.
+The opening line and sections are [DOC-7 and DOC-57](../../docs/REQUIREMENTS.md#required-behavior). Troubleshooting lists symptom, cause and fix. The starting guide, linked first from the router, takes a new contributor from a fresh clone to a running local system ([DOC-59](../../docs/REQUIREMENTS.md#required-behavior)).
 
 ## Content standards
 
-These apply to both types.
+The obligations on every command, entrypoint, configuration copy and secret are [DOC-52, DOC-53 and DOC-60 to DOC-62](../../docs/REQUIREMENTS.md#required-behavior). The reasons behind them:
 
-- **Exact and executable.** Every command can be copied and run as written. Placeholders use the form `<name>` and are defined before first use. Every command names its target explicitly, such as the cluster context, namespace, database or environment file. A procedure never relies on a default target.
-- **Entrypoints over prose scripts.** Where the repository has an entrypoint, such as a `pnpm` script or a CLI under `infra/` or `scripts/`, the procedure calls it. It does not re-implement the entrypoint as a sequence of shell commands. A sequence that people run repeatedly is toil: automate it into an entrypoint, and the procedure shrinks to call it.
-- **Generation rule.** No configuration value, resource name list, chart content or command-flag reference is restated in a procedure. Link the source, or the command's `--help` ([generation rule](technical-documentation.md#three-layers-one-fact-each)).
-- **One owner.** The steps for one infrastructure unit live in that unit's README, and runbooks link them. No two runbooks cover the same trigger in the same environment.
-- **No secrets.** A procedure names where a secret comes from. It never shows the secret's value, and its commands never put a secret in argv, logs or shell history.
-- **Safety belongs in the procedure.** Stop conditions, the point of no return and explicit targets make an operation safe. A requirement about what the system must never do belongs to its requirement set and is linked. It is not restated as a warning.
-- **Rerun behavior.** Each step either can be safely run again or says what happens if it is run again.
-- **Current state only.** A procedure contains no history, no retired commands, no change or epic IDs, and no "previous version" links. The only standing allowed is the runbook's Exercised line.
+- **No default target.** A command that relies on the current context or environment acts on whatever the reader happens to have selected; naming the target makes the procedure safe to copy.
+- **Entrypoints over prose scripts.** A sequence of shell commands that people run repeatedly is toil: automate it into a `pnpm` script or a CLI under `infra/` or `scripts/`, and the procedure shrinks to call it.
+- **Safety belongs in the procedure.** Stop conditions, the point of no return and explicit targets make an operation safe. A requirement about what the system must never do belongs to its requirement set and is linked, not restated as a warning.
+- **Current state only.** A procedure contains no history, no retired commands, no change or epic IDs and no "previous version" links ([DOC-65](../../docs/REQUIREMENTS.md#required-behavior)). The only standing allowed is the runbook's Exercised line.
 
 ## Keeping it executable
 
 - **Same change.** A change that renames, removes or alters an entrypoint, environment, resource or alert updates every procedure that uses it, in the same change.
 - **Exercised by running.** A runbook is verified only by running it against its environment and recording the result. Reading it or rendering its commands does not count. When a run finds a wrong step, fix the runbook in the same issue that recorded the run.
-- **Alert linkage.** Every alert rule that notifies an operator links its alert-response runbook from the rule definition. Every alert-response runbook names an alert rule that exists.
+- **Alert linkage** ([DOC-54](../../docs/REQUIREMENTS.md#required-behavior)). Link the runbook from the alert rule definition itself, so the operator reaches it from the notification.
 - **Retirement.** When an environment, unit or alert is retired, its runbooks are deleted in the same change. They do not become tombstones.
 
 ## Routers
 
-- **`docs/runbooks/README.md`** states what a runbook is, in one paragraph, and links this rule. It then lists each environment, linked to the deployment view and its `infra/` source, and under each environment its runbooks by trigger.
-- **`docs/guides/README.md`** states what a guide is, in one paragraph, and links this rule. It names the starting guide, then lists the guides by task.
-
-A router holds no standing, warnings, history or procedure content.
+The runbook router is [DOC-55](../../docs/REQUIREMENTS.md#required-behavior), the guide router DOC-59, and both route only (DOC-6).
 
 ## Content that belongs elsewhere
 
@@ -120,21 +101,9 @@ A router holds no standing, warnings, history or procedure content.
 
 ## Compliance audit
 
-An audit of operations documentation, or of one runbook or guide, checks every item below. Report each failure as a finding: the file, the heading, the item number, the offending text and its target home under this rule. Material content may never be deleted to pass the audit; it moves to its home. Content that this rule says to delete (item 3) is the exception.
+An audit of operations documentation, or of one runbook or guide, checks statements DOC-7 to DOC-10 and DOC-47 to DOC-62 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md). Report each failure as a finding: the file, the heading, the statement ID, the offending text and its target home under this rule. `pnpm docs:check` proves the tested statements; the auditor checks those marked `(inspection)`, spot-checking every entrypoint a procedure calls. Material content may never be deleted to pass the audit; it moves to its home. Content about a retired environment, unit, fixture or command (DOC-48) is the exception: delete it.
 
-1. **Typed and placed.** Every file in `docs/runbooks/` is a runbook at `<environment>/<trigger>.md` or the router. Every file in `docs/guides/` is a guide or the router. Each opens with its type line.
-2. **Environment.** Every runbook's environment is named in the deployment view and exists in `infra/` source, or is being brought up under a ROADMAP item or epic plan with an owner.
-3. **Single trigger, nothing retired.** Every runbook has exactly one trigger, in a listed class. A page about a retired environment, unit, fixture or command is a finding, and the fix is deletion.
-4. **Structure.** Runbooks have the nine sections in order. Guides have their sections in order.
-5. **Executable.** Every command names its target, defines its placeholders and states its expected result. Spot-check every entrypoint a procedure calls: the `pnpm` script exists in a `package.json`, and the file path exists.
-6. **Type fit.** No content that the [boundary test](#boundary-test) sends elsewhere, and none of the content listed under [belongs elsewhere](#content-that-belongs-elsewhere).
-7. **One owner.** No step for a single unit is repeated from that unit's README. No two runbooks cover the same trigger in the same environment.
-8. **Exercised line.** Every runbook ends with exactly one Exercised line, either a link or `Not exercised`.
-9. **Alert linkage.** Every operator-facing alert rule in the source links a runbook that exists. Every alert-response runbook names an alert rule that exists.
-10. **Guide boundary.** No guide acts on a shared or non-disposable environment, or needs authorization beyond working in your own checkout.
-11. **Routers.** Both READMEs match [routers](#routers), and every runbook and guide is reachable from its router.
-
-**Search leads** for items 3, 5, 6 and 8. Dispose of each hit, either as a finding or with the reason it is legitimate. A hit is not a verdict by itself, and the absence of hits does not prove compliance:
+**Search leads** for DOC-48, DOC-51, DOC-52 and DOC-65. Dispose of each hit, either as a finding or with the reason it is legitimate. A hit is not a verdict by itself, and the absence of hits does not prove compliance:
 
 ```bash
 rg -n -i '\b(retired|historical|former|previous version|legacy|do not run|not authorized|no .* is authorized)\b' docs/runbooks docs/guides
@@ -145,4 +114,4 @@ rg -n -i '\b(must|shall|never|guarantee)\b' docs/runbooks docs/guides
 rg --files-without-match '^\*\*Exercised:\*\*' docs/runbooks --glob '!README.md'
 ```
 
-**Result.** A runbook or guide is compliant when it has no open finding. The operations documentation is compliant when every document is, every alert is linked, and both routers route only.
+**Result.** The operations documentation is compliant when it has no open finding.

@@ -54,7 +54,7 @@ The interface specification is the schema in [`src/db/tables.ts`](src/db/tables.
 
 ## Not required
 
-- Deciding which operators may change an account: [Admin](../../domain/admin/README.md) and [operator authority](../../../docs/product/admin/authority.md).
+- Deciding which operators may change an account: [Admin](../../domain/admin/README.md) and [operator authority](../../../docs/product/policies/operator-authority.md).
 - Money, allowances, spending limits and counting what was spent: [Usage](../usage/REQUIREMENTS.md).
 - Access to stories and other resources: the owning domain.
 - Plans, tiers, purchases, rollout flags, a model per account, and stopping sign-in ([access and entitlements](../../../docs/product/policies/access-and-entitlements.md#not-required)).

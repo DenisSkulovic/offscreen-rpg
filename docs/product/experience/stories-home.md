@@ -1,6 +1,6 @@
 # Stories home
 
-**Type:** experience specification. **Owns:** where a signed-in participant chooses which story to return to: the home view, their list of stories, drafts and stories still being started. **Does not own:** beginning a story (`story-creation.md`), reading a story (`reading-and-choosing.md`), or returning after a break inside a story (`journal-and-return.md`).
+**Type:** experience specification. **Owns:** where a signed-in participant chooses which story to return to: the home view, their list of stories, drafts and stories still being started. **Does not own:** beginning a story ([story creation](story-creation.md)), reading a story ([reading and choosing](reading-and-choosing.md)), or returning after a break inside a story ([journal and return](journal-and-return.md)).
 
 ## Purpose
 

@@ -1,6 +1,6 @@
 # Memory and research
 
-**Type:** Storyteller specification. **Owns:** how the Storyteller researches before it writes, how it tells what is true now from what is history, how it records what the story comes to depend on, and what holds across forks. **Does not own:** what the Library and workspace are (`library-and-workbench.md`), what a story treats as established ([continuity and history](../story/continuity-and-history.md)), what characters know ([knowledge and perspective](../story/knowledge-and-perspective.md)), or what research may cost (`../policies/charges-and-spending.md`).
+**Type:** Storyteller specification. **Owns:** how the Storyteller researches before it writes, how it tells what is true now from what is history, how it records what the story comes to depend on, and what holds across forks. **Does not own:** what the Library and workspace are ([library and workbench](library-and-workbench.md)), what a story treats as established ([continuity and history](../story/continuity-and-history.md)), what characters know ([knowledge and perspective](../story/knowledge-and-perspective.md)), or what research may cost ([charges and spending](../policies/charges-and-spending.md)).
 
 ## Purpose
 
@@ -10,7 +10,7 @@ The Storyteller stays true to a long story by working from the story's own durab
 
 ### Working from the story's sources
 
-- The Storyteller writes each passage from the story's Library (`library-and-workbench.md`). Nothing that exists only in a model's conversation counts as part of the story, and a story continues correctly after any restart.
+- The Storyteller writes each passage from the story's Library ([library and workbench](library-and-workbench.md)). Nothing that exists only in a model's conversation counts as part of the story, and a story continues correctly after any restart.
 - It begins from a small orientation and investigates as the passage needs: it browses and searches the Library, reads exact sources, compares versions and consults the history. It may hand a separable question, such as reconciling an old promise or checking a draft for continuity, to a research assistant, which returns evidence and drafts, never canon; the Storyteller decides what to keep.
 - How much to research is the Storyteller's choice. A simple continuation may need almost none; a callback across a long history may need a deep look.
 - It never pours the whole Library into a passage's work.
@@ -50,4 +50,4 @@ The Storyteller stays true to a long story by working from the story's own durab
 - A fixed number of research steps, model calls or assistants per passage, or a standing assistant for each character.
 - Storing the Storyteller's private reasoning.
 - Search that understands meaning rather than words, and how search works at all: the system requirements.
-- What research may cost: `../policies/charges-and-spending.md`.
+- What research may cost: [charges and spending](../policies/charges-and-spending.md).

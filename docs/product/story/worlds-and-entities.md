@@ -1,6 +1,6 @@
 # Worlds and entities
 
-**Type:** story specification. **Owns:** what a story's world may be, which people, beings, places and things the story keeps a record of, and what holds for them once it does. **Does not own:** how the Storyteller keeps and finds those records (`../storyteller/memory-and-research.md`), what rules decide about abilities and possessions when a rules family is enabled (`mechanics.md`), or the material a prepared experience starts from (`configuration.md`).
+**Type:** story specification. **Owns:** what a story's world may be, which people, beings, places and things the story keeps a record of, and what holds for them once it does. **Does not own:** how the Storyteller keeps and finds those records ([memory and research](../storyteller/memory-and-research.md)), what rules decide about abilities and possessions when a rules family is enabled ([mechanics](mechanics.md)), or the material a prepared experience starts from ([configuration](configuration.md)).
 
 ## Purpose
 

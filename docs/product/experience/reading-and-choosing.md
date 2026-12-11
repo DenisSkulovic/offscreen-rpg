@@ -1,6 +1,6 @@
 # Reading and choosing
 
-**Type:** experience specification. **Owns:** the screen inside a story: the current passage, its options, what the participant sees while the Storyteller works, and every state of continuing the story. **Does not own:** what holds when a story continues ([options and choices](../story/options-and-choices.md)), what rules decide ([mechanics](../story/mechanics.md)), people, places and threads shown for context (`story-context.md`), history (`journal-and-return.md`), or the visual language (`packages/web/design-system/`).
+**Type:** experience specification. **Owns:** the screen inside a story: the current passage, its options, what the participant sees while the Storyteller works, and every state of continuing the story. **Does not own:** what holds when a story continues ([options and choices](../story/options-and-choices.md)), what rules decide ([mechanics](../story/mechanics.md)), people, places and threads shown for context ([story context](story-context.md)), history ([journal and return](journal-and-return.md)), or the visual language (`packages/web/design-system/`).
 
 ## Purpose
 
@@ -44,9 +44,9 @@ These stay distinct, each with its own wording:
 | Failed                      | Writing the next passage failed. The story is unchanged, and the participant can try the same choice again.                                                                                                                             |
 | Taking longer than expected | Writing is still under way past the usual time. It is not presented as failure or success.                                                                                                                                              |
 | Charge uncertain            | Whether the step was charged is not yet known. The participant is never charged twice for finding out.                                                                                                                                  |
-| Allowance used up           | The participant's allowance, shared across all their stories, cannot pay for the next passage. The choice is not shown as accepted; a one-time allowance is never presented as one that renews (`../policies/charges-and-spending.md`). |
-| Live writing not available  | The participant's account does not hold live writing, so the next passage cannot be written. The choice is not shown as accepted (`../policies/access-and-entitlements.md`). |
-| Daily steps used up         | The account has started all the steps it may start today. The choice is not shown as accepted, and the participant is told when they can continue (`../policies/access-and-entitlements.md`). |
+| Allowance used up           | The participant's allowance, shared across all their stories, cannot pay for the next passage. The choice is not shown as accepted; a one-time allowance is never presented as one that renews ([charges and spending](../policies/charges-and-spending.md)). |
+| Live writing not available  | The participant's account does not hold live writing, so the next passage cannot be written. The choice is not shown as accepted ([access and entitlements](../policies/access-and-entitlements.md)). |
+| Daily steps used up         | The account has started all the steps it may start today. The choice is not shown as accepted, and the participant is told when they can continue ([access and entitlements](../policies/access-and-entitlements.md)). |
 | Offline                     | The connection is lost. It is not a new outcome in the story.                                                                                                                                                                           |
 | Out of date                 | The options shown belong to a passage the story has already moved past. Choosing one does nothing; the participant is shown the current passage.                                                                                        |
 
@@ -57,7 +57,7 @@ These stay distinct, each with its own wording:
 - Illustration, ambience and scene styling may give the story atmosphere, but never block reading or choosing. A story with no art is complete and readable.
 - Media arriving late or failing never blocks the story. A late image attaches only to the passage it was made for. Media from a private story is never exposed at a public address.
 - Scene styling never changes how system status, focus or options look or what they mean. System status is never disguised as part of the fiction.
-- The participant's own display and accessibility preferences outrank any styling a story suggests (`settings.md`).
+- The participant's own display and accessibility preferences outrank any styling a story suggests ([settings](settings.md)).
 
 ### Accessibility
 

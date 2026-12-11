@@ -1,6 +1,6 @@
 # Continuity and history
 
-**Type:** story specification. **Owns:** what a story has established and how that stays true, the difference between what happened, what is true now and what might happen, the story's published history, revisiting the past, and forks. **Does not own:** which people, places and things are recorded ([worlds and entities](worlds-and-entities.md)), what characters know ([knowledge and perspective](knowledge-and-perspective.md)), or how history is read on screen (`../experience/journal-and-return.md`).
+**Type:** story specification. **Owns:** what a story has established and how that stays true, the difference between what happened, what is true now and what might happen, the story's published history, revisiting the past, and forks. **Does not own:** which people, places and things are recorded ([worlds and entities](worlds-and-entities.md)), what characters know ([knowledge and perspective](knowledge-and-perspective.md)), or how history is read on screen ([journal and return](../experience/journal-and-return.md)).
 
 ## Purpose
 
@@ -33,7 +33,7 @@ _Example (not normative):_ the Storyteller planned for a wizard to arrive at the
 
 - **Established is established.** Something the story has established changes only when a later passage establishes a change. A recap, a summary or the Storyteller's convenience never changes it.
 - **Plans are not history.** Something planned, expected, rumored or abandoned is never treated as having happened.
-- **History is immutable.** A published passage is never edited, replaced or removed from its story's history while the story exists. Deleting a whole story is a privacy matter (`../policies/privacy-and-data.md`).
+- **History is immutable.** A published passage is never edited, replaced or removed from its story's history while the story exists. Deleting a whole story is a privacy matter ([privacy and data](../policies/privacy-and-data.md)).
 - **Revisiting changes nothing.** Reading a past passage never continues the story, changes what is true now, rolls dice or spends anything. A past passage is shown with what was true then, not with what is true today.
 - **A fork is exact.** A fork never mixes the state at its starting passage with anything established later in the story it came from.
 

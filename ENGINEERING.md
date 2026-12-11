@@ -54,7 +54,7 @@ rg -n "^#+ .*Storyteller" docs/
 pnpm docs:check
 ```
 
-`docs:check` runs `remark-validate-links` for broken paths and anchors, then confirms every `docs/` page can be reached from `docs/README.md`.
+`docs:check` runs `remark-validate-links` for broken paths and anchors across the repository, then the specification tests of the [documentation requirements](docs/REQUIREMENTS.md).
 
 Read the [wiki operating design](https://github.com/DenisSkulovic/offscreen-rpg/blob/34e2b4fd8d9d9967e13311da3a938460b1a02244/work/designs/open/wiki-operating-model/README.md) and [agent navigation standard](.agents/rules/documentation.md). The objective is _correct source discovery with bounded context_, not keeping an agent busy reading.
 

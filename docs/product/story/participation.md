@@ -1,6 +1,6 @@
 # Participation
 
-**Type:** story specification. **Owns:** who takes part in a story, from where they steer it, and how the story continues as its cast and focus change. **Does not own:** the options offered and how a choice continues the story (options and choices (`options-and-choices.md`)), what characters and participants know (knowledge and perspective (`knowledge-and-perspective.md`)), which people, places and things the story records (worlds and entities (`worlds-and-entities.md`)), or how a story is set up (configuration (`configuration.md`)).
+**Type:** story specification. **Owns:** who takes part in a story, from where they steer it, and how the story continues as its cast and focus change. **Does not own:** the options offered and how a choice continues the story ([options and choices](options-and-choices.md)), what characters and participants know ([knowledge and perspective](knowledge-and-perspective.md)), which people, places and things the story records ([worlds and entities](worlds-and-entities.md)), or how a story is set up ([configuration](configuration.md)).
 
 ## Purpose
 
@@ -18,7 +18,7 @@ How several participants share one story is not specified yet.
 ### Where a participant steers from
 
 - A participant steers from a **stance**: through one character, through several characters, through a group or an institution, or from above the story as the hand of god. Stance belongs to each option, not to the whole story: one passage may offer an option for one character, another for the fellowship and another from above, and the next passage may offer different stances again.
-- Which stances a story's options use is a matter of the participant's wishes, expressed in the Story Prompt or a prepared experience, and of the Storyteller's interpretation of them. It is not a fixed setting (configuration (`configuration.md`)).
+- Which stances a story's options use is a matter of the participant's wishes, expressed in the Story Prompt or a prepared experience, and of the Storyteller's interpretation of them. It is not a fixed setting ([configuration](configuration.md)).
 - A participant can ask for a different kind of steering at any point, and the Storyteller adapts within what the story's configuration allows.
 
 _Example (not normative):_ a story follows a fellowship. The participant steers the group's decisions; later the fellowship splits, and the participant follows one half while the Storyteller narrates the other.
@@ -42,5 +42,5 @@ _Example (not normative):_ a story follows a fellowship. The participant steers 
 - A permanent protagonist, or any conventional character at all.
 - A fixed mode of taking part, such as a separate role-playing, strategy or co-writing mode, or a setup step that asks the participant to classify their story.
 - A stance chosen explicitly at creation, or one stance for a whole story.
-- What a stance lets a participant know: knowledge and perspective (`knowledge-and-perspective.md`).
+- What a stance lets a participant know: [knowledge and perspective](knowledge-and-perspective.md).
 - How the screen presents a stance or a change of stance: the experience specification.

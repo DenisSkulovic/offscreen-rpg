@@ -1,6 +1,6 @@
 # Options and choices
 
-**Type:** story specification. **Owns:** how a story continues from one passage to the next: the options the Storyteller offers, what a participant's choice means, and what holds when a continuation is repeated, interrupted or out of date. **Does not own:** who may choose in a shared story ([participation](participation.md)), how the Storyteller decides what to offer and write (`../storyteller/creative-behavior.md`), what rules decide when a story enables a rules family (`mechanics.md`), or how choosing and waiting look on screen (`../experience/reading-and-choosing.md`).
+**Type:** story specification. **Owns:** how a story continues from one passage to the next: the options the Storyteller offers, what a participant's choice means, and what holds when a continuation is repeated, interrupted or out of date. **Does not own:** who may choose in a shared story ([participation](participation.md)), how the Storyteller decides what to offer and write ([creative behavior](../storyteller/creative-behavior.md)), what rules decide when a story enables a rules family ([mechanics](mechanics.md)), or how choosing and waiting look on screen ([reading and choosing](../experience/reading-and-choosing.md)).
 
 ## Purpose
 
@@ -11,7 +11,7 @@ A story moves forward one passage at a time. After each passage the Storyteller 
 ### Continuing a story
 
 - After a passage, a participant can continue the story by choosing one of the options offered or, when the passage offers none, by reading on.
-- The Storyteller writes the next passage in response. A choice expresses what the participant wants to attempt; the next passage tells what came of it. Where the story enables a rules family, those rules decide what they govern (`mechanics.md`).
+- The Storyteller writes the next passage in response. A choice expresses what the participant wants to attempt; the next passage tells what came of it. Where the story enables a rules family, those rules decide what they govern ([mechanics](mechanics.md)).
 - When a continuation fails before its passage is published, the story stays as it was, and the participant can try the same choice again.
 - When a story's first passage fails before it is published, the participant can try again. The Storyteller continues from the preparation it already made for the story rather than starting over.
 

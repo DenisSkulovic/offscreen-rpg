@@ -1,8 +1,8 @@
 # Deployment
 
-**View:** deployment. **Concern:** what runs where? Commands are in the [local development guide](../guides/fresh-clone-bootstrap.md) and the [release runbooks](../runbooks/README.md); the infrastructure source is mapped in [infrastructure](../../infra/README.md).
+**Type:** deployment view. **Concern:** what runs where? Commands are in the [local development guide](../guides/fresh-clone-bootstrap.md) and the [release runbooks](../runbooks/README.md); the infrastructure source is mapped in [infrastructure](../../infra/README.md).
 
-There are two environments. Development runs the applications on the host beside Docker Compose. Release runs the built images on Kubernetes. The chart and installers target any conforming cluster, hosted or local; today the release environment is a one-node Kind cluster on a workstation.
+There are two environments. Development runs the applications on the host beside Docker Compose, meeting the local-environment obligations of the [engineering environment](../system/engineering-environment.md). Release runs the built images on Kubernetes. The chart and installers target any conforming cluster, hosted or local; today the release environment is a one-node Kind cluster on a workstation.
 
 ## Development
 
@@ -74,4 +74,4 @@ flowchart LR
 
 The release environment runs Web, API, migrations and PostgreSQL only. It has no Worker, Temporal, object storage, Redis or telemetry yet, so story writing cannot run in it ([risks and debt](risks-and-debt.md)).
 
-The infrastructure toolkit in `infra/platform/` (mapped in [infrastructure](../../infra/README.md)) also holds installers for Temporal (the upstream Helm chart on CloudNativePG), Redis, RabbitMQ, object storage and an observability stack. They target a separate local cluster today and are not part of the release composition above; bringing them into one release composition is the [release environment](../../work/backlog/release-environment/PROPOSAL.md) backlog item. No application uses RabbitMQ yet; it is kept in the toolkit for a later consumer.
+The infrastructure toolkit in `infra/platform/` (mapped in [infrastructure](../../infra/README.md)) also holds installers for Temporal (the upstream Helm chart on CloudNativePG), Redis, RabbitMQ, object storage and an observability stack. They target a separate local cluster today and are not part of the release composition above; bringing them into one release composition is listed in [risks and debt](risks-and-debt.md). No application uses RabbitMQ yet; it is kept in the toolkit for a later consumer.

@@ -16,7 +16,7 @@ Let developers and operators see what the applications, their dependencies and t
 - **Navigable operator view.** Logs, metrics and traces can be queried and navigated, including from a log record to its trace, through views that distinguish fresh, stale, absent and zero.
 - **Storyteller attempts are observable in development.** An authorized developer can follow a content-free trajectory of each actual Storyteller attempt, grouped by attempt: its identities, step outcomes, timings, step and try, tool names, stop or hold reason, model, dispatch, settlement, tokens, known cost and coverage. Failed and held attempts are as visible as successful ones. Full content is inspectable only for synthetic, provider-free executions in an isolated fixture.
 - **Imported history is labelled.** A trace imported or reconstructed after the fact keeps original times only where evidenced, is visibly labelled as imported or reconstructed, and leaves missing content unknown. Recovering traces never reruns or synthesizes a generation.
-- **Sensitive reads are audited first.** Every disclosure of private story content to a developer or operator is recorded before it is disclosed, and if the record cannot be written nothing is disclosed ([operator authority](../product/admin/authority.md#invariants)).
+- **Sensitive reads are audited first.** Every disclosure of private story content to a developer or operator is recorded before it is disclosed, and if the record cannot be written nothing is disclosed ([operator authority](../product/policies/operator-authority.md#invariants)).
 
 ### Health
 
@@ -59,4 +59,4 @@ Delivery of every signal: bounded queues and timeouts, with loss possible on out
 
 - A durable telemetry queue, lossless traces or exact totals.
 - Isolation between hostile users of one workstation.
-- Staff investigation of a story: a [product capability](../product/admin/investigation.md) owned by Admin, not by telemetry.
+- Staff investigation of a story: a [product capability](../product/experience/operator-investigation.md) owned by Admin, not by telemetry.

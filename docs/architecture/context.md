@@ -1,6 +1,6 @@
 # Context
 
-**View:** system context (C4 level 1). **Concern:** what surrounds Storyhand, and what crosses each boundary? The parts inside are in [building blocks](building-blocks.md).
+**Type:** system context view (C4 level 1). **Concern:** what surrounds Storyhand, and what crosses each boundary? The parts inside are in [building blocks](building-blocks.md).
 
 ```mermaid
 ---
@@ -30,7 +30,7 @@ flowchart LR
 | --- | --- | --- |
 | Visitor | Reads the welcome page without an account | [stakeholders](../product/foundations/stakeholders.md) |
 | Participant | Signs in, creates stories, reads passages and chooses options | [stakeholders](../product/foundations/stakeholders.md) |
-| Operator | Reads accounts and spending and sets allowances, in a separate area of the same web application | [operator stakeholders](../product/admin/stakeholders.md) |
+| Operator | Reads accounts and spending and sets allowances, in a separate area of the same web application | [operator stakeholders](../product/foundations/stakeholders.md#operator) |
 
 ## External systems
 

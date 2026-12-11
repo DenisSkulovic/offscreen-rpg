@@ -1,6 +1,6 @@
 # Author starter content
 
-**Guide.** Add or change a prompt template or a prepared experience in the starter release under `content/starter`, and check it. **Reader:** a contributor writing starter content.
+**Type:** guide. **Task:** Add or change a prompt template or a prepared experience in the starter release under `content/starter`, and check it. **Reader:** a contributor writing starter content.
 
 The [`@offscreen/content-packages` README](../../packages/domain/content-packages/README.md#requirements) owns the formats, limits, digests and the inventory rule; read it before you edit. Product intent is in the [product documentation](../product/README.md).
 

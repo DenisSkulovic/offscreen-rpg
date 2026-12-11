@@ -70,5 +70,5 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 
 - `pnpm check:structure`: the structure gate. Run it while building and before handoff; `--prune` after fixing inherited debt; merges run the target's copy ([Git lifecycle](rules/git-lifecycle.md#structure-gate-at-merge)).
 - `pnpm repo:footprint --base <ref>`: lines added and removed per package and kind of file.
-- `pnpm docs:check`: broken Markdown links and heading anchors, then `docs/` pages with no route from `docs/README.md`. Passing it does not make a page true.
+- `pnpm docs:check`: broken Markdown links and heading anchors, then the specification tests of the [documentation requirements](../docs/REQUIREMENTS.md). Passing it does not make a page true.
 - `pnpm repo:snapshot`: writes `out/offscreen-snapshot.zip` from committed HEAD, without closed work records and session notes.

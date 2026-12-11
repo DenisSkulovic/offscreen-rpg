@@ -1,6 +1,6 @@
 # Find what used your workstation's resources
 
-**Guide.** Read what the workstation monitor recorded over a time range: memory, processes, and containers or Pods. **Reader:** a contributor investigating slowness, memory pressure or a crash on their own workstation.
+**Type:** guide. **Task:** Read what the workstation monitor recorded over a time range: memory, processes, and containers or Pods. **Reader:** a contributor investigating slowness, memory pressure or a crash on their own workstation.
 
 What the monitor records, and how it measures, is in its [requirements](../../infra/monitoring/REQUIREMENTS.md).
 

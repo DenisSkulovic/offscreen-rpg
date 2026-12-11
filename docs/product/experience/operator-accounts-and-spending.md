@@ -1,6 +1,6 @@
-# Accounts and spending
+# Operator accounts and spending
 
-**Type:** experience specification. **Owns:** the operator surface for finding a participant's account, reading its allowance and spending, setting its spending limit, and changing its features. **Does not own:** the spending promises made to participants (`../policies/charges-and-spending.md`), or operator authority (`authority.md`).
+**Type:** experience specification. **Owns:** the operator surface for finding a participant's account, reading its allowance and spending, setting its spending limit, and changing its features. **Does not own:** the spending promises made to participants ([charges and spending](../policies/charges-and-spending.md)), or [operator authority](../policies/operator-authority.md).
 
 ## Purpose
 
@@ -26,7 +26,7 @@ An operator must be able to answer "why can't this participant continue?" and co
 
 ### Features
 
-- For an account, the operator sees each feature, whether the account holds it, its limit and today's use, and who last changed it, when and why (`../policies/access-and-entitlements.md`).
+- For an account, the operator sees each feature, whether the account holds it, its limit and today's use, and who last changed it, when and why ([access and entitlements](../policies/access-and-entitlements.md)).
 - An operator can grant or revoke a feature for an account, or set its limit, as a recorded change with its reason. The change shows its outcome as it actually is: saved, refused or unknown.
 
 ## Invariants

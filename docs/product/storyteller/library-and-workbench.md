@@ -1,6 +1,6 @@
 # Library and workbench
 
-**Type:** Storyteller specification. **Owns:** what a story's Library holds, the Storyteller's private workspace, writing skills and research assistants, how the Storyteller's work becomes part of the story, and who can see the Library. **Does not own:** how the Storyteller researches and records (`memory-and-research.md`), what a story treats as established ([continuity and history](../story/continuity-and-history.md)), how the Storyteller's activity is shown while it works (`../experience/reading-and-choosing.md`), or what operators can inspect (`../admin/investigation.md`).
+**Type:** Storyteller specification. **Owns:** what a story's Library holds, the Storyteller's private workspace, writing skills and research assistants, how the Storyteller's work becomes part of the story, and who can see the Library. **Does not own:** how the Storyteller researches and records ([memory and research](memory-and-research.md)), what a story treats as established ([continuity and history](../story/continuity-and-history.md)), how the Storyteller's activity is shown while it works ([reading and choosing](../experience/reading-and-choosing.md)), or what operators can inspect ([operator investigation](../experience/operator-investigation.md)).
 
 ## Purpose
 
@@ -20,7 +20,7 @@ The manuscript tells the story; the Library holds the world from which the story
 
 - A story may draw on reference material it does not own, such as a prepared experience's world or a rules family. Reading it is not adding to the story: the story's own developments stay its own, and nothing a story does changes the reference material.
 - Material imported into the product, such as a world or rules from outside, must be licensed for this use or supplied by someone authorized to supply it, and keeps a record of where it came from. `(not built)`
-- What a model remembers of an existing work is never a substitute for supplied material (`role-and-authority.md`).
+- What a model remembers of an existing work is never a substitute for supplied material ([role and authority](role-and-authority.md)).
 
 ### The workspace
 
@@ -35,11 +35,11 @@ The manuscript tells the story; the Library holds the world from which the story
 ### Writing skills and research assistants
 
 - A **writing skill** is versioned craft guidance, such as rhythm, tone examples or how to approach a kind of passage, that the Storyteller may load when useful.
-- A **research assistant** is a bounded helper for one separable question (`memory-and-research.md`). It returns evidence or a draft; it never publishes.
+- A **research assistant** is a bounded helper for one separable question ([memory and research](memory-and-research.md)). It returns evidence or a draft; it never publishes.
 
 ### What participants see
 
-- Participants see the published passages and what the Storyteller is doing while it works (`../experience/reading-and-choosing.md`). They never see the workspace.
+- Participants see the published passages and what the Storyteller is doing while it works ([reading and choosing](../experience/reading-and-choosing.md)). They never see the workspace.
 - A participant can explore the story's committed supporting documents in a story archive. `(not built)`
   - Each document version is either ordinary or spoiler-sensitive. A new document is spoiler-sensitive unless the Storyteller decides otherwise, and a revised document keeps its classification.
   - Spoiler-sensitive documents stay hidden until the participant deliberately chooses to reveal them for that story.
