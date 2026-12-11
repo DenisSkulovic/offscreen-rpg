@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { constants as Z, zstdCompress, zstdDecompress } from 'node:zlib';
@@ -89,15 +90,15 @@ export async function encodeFull(text: string): Promise<Frame> {
   });
 }
 
+/** Hash and chain table size cap for deltas (2^22 entries each, about 25 MB of encoder state). */
+const MAX_MATCH_TABLE_LOG = 22;
+
 /**
  * Compresses the text against `baseText` as a zstd dictionary. The window must cover base plus
  * target, and the match tables must be large enough to index a multi-MB dictionary: at level 9
  * defaults a high-entropy 8 MiB base degenerates to a near-full frame (2.25 MB measured for one
  * small edit), while hash and chain logs of 22 give about 2 KB for about 25 MB of encoder state.
  */
-/** Hash and chain table size cap for deltas (2^22 entries each, about 25 MB of encoder state). */
-const MAX_MATCH_TABLE_LOG = 22;
-
 export async function encodeDelta(
   text: string,
   baseText: string,
@@ -212,6 +213,9 @@ async function replay(
   if (sha256Hex(current) !== expectedDigest) {
     throw new CorruptContentError('digest mismatch');
   }
+  if (!isUtf8(current)) {
+    throw new CorruptContentError('decoded bytes are not UTF-8');
+  }
   return current.toString('utf8');
 }
 
@@ -239,9 +243,6 @@ export async function decodeChain(
   framesRootFirst: readonly Frame[],
   expectedDigest: string,
 ): Promise<string> {
-  if (framesRootFirst[0]?.encoding === 'zstd-delta') {
-    throw new CorruptContentError('chain starts with a delta');
-  }
   return admitReconstruction(framesRootFirst, 0, () =>
     replay(undefined, framesRootFirst, expectedDigest),
   );
