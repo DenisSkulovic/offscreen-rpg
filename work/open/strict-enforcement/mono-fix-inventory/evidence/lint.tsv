@@ -51,7 +51,6 @@ apps/web	apps/web/e2e/fixtures/seed.ts	67	29	@typescript-eslint/restrict-templat
 apps/web	apps/web/e2e/fixtures/seed.ts	69	30	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.
 apps/web	apps/web/e2e/fixtures/seed.ts	75	15	@typescript-eslint/no-non-null-assertion	typescript	error	Forbidden non-null assertion.
 apps/web	apps/web/e2e/fixtures/test.ts	26	7	@typescript-eslint/no-floating-promises	typescript	error	Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.
-apps/web	apps/web/e2e/fixtures/test.ts	36	0	@eslint-community/eslint-comments/require-description	other	error	Unexpected undescribed directive comment. Include descriptions to explain why the comment is necessary.
 apps/web	apps/web/e2e/library/archive.spec.ts	143	101	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
 apps/web	apps/web/e2e/library/archive.spec.ts	144	142	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
 apps/web	apps/web/e2e/library/archive.spec.ts	146	130	@typescript-eslint/require-await	typescript	error	Async arrow function has no 'await' expression.
@@ -199,8 +198,6 @@ packages/ai/models	packages/ai/models/src/execution/stream-guard.ts	120	27	@type
 packages/ai/models	packages/ai/models/src/execution/stream-guard.ts	234	11	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, comparison is always false, since `undefined !== undefined` is false.
 packages/ai/models	packages/ai/models/src/execution/transport.ts	71	5	@typescript-eslint/no-unnecessary-condition	typescript	error	Unnecessary conditional, comparison is always false, since `"/chat/completions" !== "/chat/completions"` is false.
 packages/ai/models	packages/ai/models/src/execution/transport.ts	82	8	@typescript-eslint/require-await	typescript	error	Async function 'createTransport' has no 'await' expression.
-packages/ai/models	packages/ai/models/test/fixtures/provider.ts	86	0	@eslint-community/eslint-comments/require-description	other	error	Unexpected undescribed directive comment. Include descriptions to explain why the comment is necessary.
-packages/ai/models	packages/ai/models/test/fixtures/sse.ts	3	0	@eslint-community/eslint-comments/require-description	other	error	Unexpected undescribed directive comment. Include descriptions to explain why the comment is necessary.
 packages/ai/models	packages/ai/models/test/fixtures/sse.ts	9	5	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
 packages/ai/models	packages/ai/models/test/fixtures/sse.ts	11	5	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
 packages/ai/models	packages/ai/models/test/fixtures/sse.ts	12	5	@typescript-eslint/no-unsafe-assignment	typescript	error	Unsafe assignment of an `any` value.
@@ -3102,7 +3099,6 @@ root	infra/verification/chaos/test/scripted-driver.test.mjs	100	55	@typescript-e
 root	infra/verification/diagnostic-engine.mjs	10	38	no-control-regex	other	error	Unexpected control character(s) in regular expression: \x1b.
 root	infra/verification/diagnostic-engine.mjs	11	14	no-control-regex	other	error	Unexpected control character(s) in regular expression: \x00, \x08, \x0b, \x1f.
 root	infra/verification/release-acceptance/turn03/live-http.mjs	141	32	no-control-regex	other	error	Unexpected control character(s) in regular expression: \x00, \x1f.
-root	infra/verification/release-acceptance/turn03/run.mjs	170	7	no-useless-assignment	other	error	The value assigned to 'forkProofPresent' is not used in subsequent statements.
 tools/api-integration	tools/api-integration/test/auth-native.integration.ts	76	35	@typescript-eslint/no-base-to-string	typescript	error	'init?.body ?? ''' may use Object's default stringification format ('[object Object]') when stringified.
 tools/api-integration	tools/api-integration/test/auth-native.integration.ts	88	57	@typescript-eslint/prefer-promise-reject-errors	typescript	error	Expected the Promise rejection reason to be an Error.
 tools/api-integration	tools/api-integration/test/auth-native.integration.ts	100	22	@typescript-eslint/restrict-template-expressions	typescript	error	Invalid type "number" of template literal expression.

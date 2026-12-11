@@ -37,13 +37,13 @@
 
 **Standing:**
 
-| Change | Standing |
-| --- | --- |
-| AGF-02 | READY |
-| AGF-03, AGF-04 | READY, gated on AGF-02 |
-| AGF-05 | READY, gated on AGF-01, AGF-03, AGF-04 |
-| AGF-01 | PROPOSED, gated on EG-1 (LLM-D01-01 streaming ratification and commission still pending) |
-| AGF-06 | PROPOSED, gated on AGF-05, `stepOperation` and an execution commission |
+| Change         | Standing                                                                                 |
+| -------------- | ---------------------------------------------------------------------------------------- |
+| AGF-02         | READY                                                                                    |
+| AGF-03, AGF-04 | READY, gated on AGF-02                                                                   |
+| AGF-05         | READY, gated on AGF-01, AGF-03, AGF-04                                                   |
+| AGF-01         | PROPOSED, gated on EG-1 (LLM-D01-01 streaming ratification and commission still pending) |
+| AGF-06         | PROPOSED, gated on AGF-05, `stepOperation` and an execution commission                   |
 
 **Evidence and limits:** no AGF source, test, bundle or server run. The baseline `module-graph` failure on `main` (unresolved `scripts/repo-tools` imports) is pre-existing and unowned here.
 

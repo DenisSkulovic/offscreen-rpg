@@ -170,14 +170,10 @@ test(
 
     await admin.sendCommand(['CLIENT', 'KILL', 'USER', name]);
     // `null` is the reconnect notice, given after the server has the subscriptions again.
-    await until(
-      () => seen.hint!.includes(null) && seen.dev!.includes(null),
-    );
+    await until(() => seen.hint!.includes(null) && seen.dev!.includes(null));
     await until(() => hints.isReady && preview.isReady);
     await hints.publish(hint, '2');
     await preview.publish(dev, 'b');
-    await until(
-      () => seen.hint!.includes('2') && seen.dev!.includes('b'),
-    );
+    await until(() => seen.hint!.includes('2') && seen.dev!.includes('b'));
   },
 );

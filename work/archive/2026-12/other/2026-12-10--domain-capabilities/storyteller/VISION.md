@@ -10,14 +10,14 @@ The Storyteller is the creative intelligence of Offscreen RPG: an AI-powered wri
 
 ## Responsibilities
 
-| Responsibility | What it means |
-| --- | --- |
-| Missions | Define a writing assignment and its expected result. |
-| Context | Assemble a small, relevant starting orientation from captured campaign state, player intent, exact knowledge views and creative settings. |
-| Agent configuration | Define writer and optional assistant roles, instructions, tools and expected outputs using generic agent execution. |
-| Tools | Expose meaningful storytelling capabilities by delegating to the domain that owns each operation. |
-| Creative direction | Interpret voice, themes, rhythm, initiative, storytelling form, world material and effective invention permissions. |
-| Proposals | Interpret and validate model output into a structured narrative proposal for Campaign admission. |
+| Responsibility      | What it means                                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Missions            | Define a writing assignment and its expected result.                                                                                      |
+| Context             | Assemble a small, relevant starting orientation from captured campaign state, player intent, exact knowledge views and creative settings. |
+| Agent configuration | Define writer and optional assistant roles, instructions, tools and expected outputs using generic agent execution.                       |
+| Tools               | Expose meaningful storytelling capabilities by delegating to the domain that owns each operation.                                         |
+| Creative direction  | Interpret voice, themes, rhythm, initiative, storytelling form, world material and effective invention permissions.                       |
+| Proposals           | Interpret and validate model output into a structured narrative proposal for Campaign admission.                                          |
 
 A mission may open a story, continue an admitted choice or resolved event, report an already committed outcome, or later maintain memory. Opening and continuation are the recommended initial replacement scope; other missions are future capabilities, not mandatory new pipelines. Reported outcomes cannot be rewritten by narration.
 
@@ -43,15 +43,15 @@ Memory comes from exact current campaign facts, persistent Library documents and
 
 ## Ownership and dependencies
 
-| Owner | Responsibility |
-| --- | --- |
-| Storyteller | Domain mission definitions, context selection, prompts/skills, tool adapters and proposal interpretation |
-| Library / Workbench | Authorized versioned knowledge and durable private document staging |
-| Agents (`@offscreen/agents`) | Generic agent iteration, tool execution and execution limits |
-| Models (`@offscreen/models`) | Authorized model calls, provider adapters, normalized usage and provider recovery |
-| Commerce | Entitlements, spend authorization and financial settlement |
-| Campaign | Authoritative game information, mechanics, progression, admission and canonical publication |
-| Application / worker and workflow infrastructure | Durable execution and composition across owners |
+| Owner                                            | Responsibility                                                                                           |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Storyteller                                      | Domain mission definitions, context selection, prompts/skills, tool adapters and proposal interpretation |
+| Library / Workbench                              | Authorized versioned knowledge and durable private document staging                                      |
+| Agents (`@offscreen/agents`)                     | Generic agent iteration, tool execution and execution limits                                             |
+| Models (`@offscreen/models`)                     | Authorized model calls, provider adapters, normalized usage and provider recovery                        |
+| Commerce                                         | Entitlements, spend authorization and financial settlement                                               |
+| Campaign                                         | Authoritative game information, mechanics, progression, admission and canonical publication              |
+| Application / worker and workflow infrastructure | Durable execution and composition across owners                                                          |
 
 Storyteller proposes; Campaign decides what becomes authoritative. A choice represents a distinct intention, not a disguised predetermined outcome. Prose cannot award resources, settle checks, advance time, act for a player without admitted permission or establish a private plan as fact. Honor the effective canon-invention ceiling and selected creative profile independently of model tier or spend limits. The writer may propose developments when permitted, but cannot force the player or guarantee an arc. Publish selected descriptive changes and the corresponding scene coherently through Campaign; failed or uncertain publication cannot be treated as success.
 

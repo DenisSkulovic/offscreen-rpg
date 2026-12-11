@@ -26,7 +26,11 @@ function makeAllPresentRun() {
 
   const run = (cmd, args) => {
     invocations.push({ cmd, args });
-    if (cmd === 'kubectl' && args[0] === 'config' && args[1] === 'get-contexts') {
+    if (
+      cmd === 'kubectl' &&
+      args[0] === 'config' &&
+      args[1] === 'get-contexts'
+    ) {
       return { status: 0, stdout: `${CONTEXT_NAME}\n`, stderr: '' };
     }
     if (cmd === 'kind' && args[0] === 'get' && args[1] === 'clusters') {
@@ -36,7 +40,11 @@ function makeAllPresentRun() {
       return { status: 0, stdout: 'ok\n', stderr: '' };
     }
     if (cmd === 'git' && args[0] === 'rev-parse') {
-      return { status: 0, stdout: 'bc562b77663472c8cccdd1bb68f79a00bddb619a\n', stderr: '' };
+      return {
+        status: 0,
+        stdout: 'bc562b77663472c8cccdd1bb68f79a00bddb619a\n',
+        stderr: '',
+      };
     }
     if (cmd === 'docker' && args[0] === 'image' && args[1] === 'inspect') {
       return { status: 0, stdout: '[]\n', stderr: '' };
@@ -86,10 +94,19 @@ describe('TURN03 T01 preflight and blocked report', () => {
         return {
           id: gate.id,
           status: 'PASS',
-          evidence: { tier: 'pure', mocked: true, incomplete: false, summary: 'fake' },
+          evidence: {
+            tier: 'pure',
+            mocked: true,
+            incomplete: false,
+            summary: 'fake',
+          },
         };
       }
-      return { ...gate, status: 'PASS', evidence: { tier: 'kind-cross-pod', mocked: false } };
+      return {
+        ...gate,
+        status: 'PASS',
+        evidence: { tier: 'kind-cross-pod', mocked: false },
+      };
     });
 
     assert.throws(() => assertNoFakePass(report), /Inadmissible PASS/);
@@ -103,7 +120,11 @@ describe('TURN03 T01 preflight and blocked report', () => {
 
     const run = (cmd, args) => {
       invocations.push({ cmd, args });
-      if (cmd === 'kubectl' && args[0] === 'config' && args[1] === 'get-contexts') {
+      if (
+        cmd === 'kubectl' &&
+        args[0] === 'config' &&
+        args[1] === 'get-contexts'
+      ) {
         return { status: 0, stdout: 'other-context\n', stderr: '' };
       }
       if (cmd === 'kind' && args[0] === 'get' && args[1] === 'clusters') {

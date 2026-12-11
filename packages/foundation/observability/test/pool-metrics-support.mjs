@@ -6,8 +6,12 @@ import pg from 'pg';
 export const SECRET = 'SECRET-CANARY';
 
 class CollectingReader extends MetricReader {
-  async onForceFlush() { void 0; }
-  async onShutdown() { void 0; }
+  async onForceFlush() {
+    void 0;
+  }
+  async onShutdown() {
+    void 0;
+  }
 }
 
 /** A fresh global meter provider; returns a function that reads what it would export. */

@@ -5,6 +5,7 @@
 **Temporal test server:** Temporal CLI 1.10.1 / Server **1.32.2** via `TestWorkflowEnvironment.createLocal()` (`@temporalio/testing` 1.24.0).
 
 **Proof:**
+
 - `pnpm --filter @offscreen/temporal-runtime build` PASS
 - `pnpm --filter @offscreen/worker typecheck` PASS
 - `pnpm --filter @offscreen/worker test` PASS (45 unit)

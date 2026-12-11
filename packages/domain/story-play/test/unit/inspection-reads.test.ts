@@ -792,18 +792,10 @@ test('expense page shows an authorized call as possibly sent and an unknown outc
 
 test('expense page pages by Usage ordinal and is corrupt for a mismatched step or an unknown state', () => {
   const many = Array.from({ length: 51 }, (_, i) => usageAttempt(i + 1));
-  const first = expensePageOf(
-    expenseScope,
-    usageOperation(many),
-    0,
-    new Map(),
-  );
+  const first = expensePageOf(expenseScope, usageOperation(many), 0, new Map());
   assert.ok(first.state === 'available');
   assert.equal(first.rows.length, 50);
-  assert.equal(
-    decodeExpenseCursor(STORY, ATTEMPT, first.nextCursor ?? ''),
-    50,
-  );
+  assert.equal(decodeExpenseCursor(STORY, ATTEMPT, first.nextCursor ?? ''), 50);
   const second = expensePageOf(
     expenseScope,
     usageOperation(many),
@@ -845,7 +837,10 @@ test('expense page keeps a wide exact decimal and refuses invalid decimal syntax
   const wide = `${'9'.repeat(53)}.${'1'.repeat(50)}`;
   const page = expensePageOf(
     expenseScope,
-    usageOperation([], { settledUsd: wide, capMicrousd: BigInt('7'.repeat(60)) }),
+    usageOperation([], {
+      settledUsd: wide,
+      capMicrousd: BigInt('7'.repeat(60)),
+    }),
     0,
     new Map(),
   );

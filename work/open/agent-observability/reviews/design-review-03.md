@@ -15,12 +15,12 @@
 
 §8.2–8.4 and §8.6 now decide the seam pass 02 left open.
 
-| Required | Selected in the candidate |
-| --- | --- |
-| Two mutually exclusive compositions | The ordinary launch, including `MODELS_TRANSPORT=scripted`, can enable only the metadata tracer. The fixture entry is separate from application startup, with its own inputs, state, Phoenix store and key, no provider credentials and no egress. No request, transport, project name or flag switches content on. |
-| Closed admission before the queue | A drop-only check in front of a standard `BatchSpanProcessor`. Fixed names and kinds, enumerated keys, bounded typed values; no events, links or free text. Anything unknown drops the whole span. |
-| Native producer qualification | An AI SDK or Temporal producer is registered in ordinary mode only after its whole emitted surface is shown safe at source. Until then AI SDK registration is absent and domain-owned spans are used. |
-| Fail closed for capture, open for the game | Mixed or foreign configuration refuses telemetry; export or policy failure loses telemetry and never retries a provider call, blocks settlement or changes gameplay. |
+| Required                                   | Selected in the candidate                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two mutually exclusive compositions        | The ordinary launch, including `MODELS_TRANSPORT=scripted`, can enable only the metadata tracer. The fixture entry is separate from application startup, with its own inputs, state, Phoenix store and key, no provider credentials and no egress. No request, transport, project name or flag switches content on. |
+| Closed admission before the queue          | A drop-only check in front of a standard `BatchSpanProcessor`. Fixed names and kinds, enumerated keys, bounded typed values; no events, links or free text. Anything unknown drops the whole span.                                                                                                                  |
+| Native producer qualification              | An AI SDK or Temporal producer is registered in ordinary mode only after its whole emitted surface is shown safe at source. Until then AI SDK registration is absent and domain-owned spans are used.                                                                                                               |
+| Fail closed for capture, open for the game | Mixed or foreign configuration refuses telemetry; export or policy failure loses telemetry and never retries a provider call, blocks settlement or changes gameplay.                                                                                                                                                |
 
 The specimen shows why each rule is needed: status descriptions carried free error text (`wire captured`, `transport refused: permit`); a provider-supplied tool-call ID was exported; one LLM span carried every fixture string across both the `gen_ai.*` and OpenInference namespaces; Temporal workflow spans routed to the general pipeline carried `memo` and `searchAttributes` keys.
 
@@ -39,16 +39,16 @@ The original specimen at `/home/dskul/offscreen-eval-specimens/obs-native-1/` wa
 
 **Pins and baseline.** The lockfiles resolve the versions §8.2 names, and `@ai-sdk/otel@1.0.183` depends on exactly `ai@7.0.183`. Between specimen baseline `e534f856e` and the candidate, `src` of Models, Worker and Observability is unchanged; `ai`, OpenTelemetry trace SDK and Temporal pins are unchanged.
 
-| Claim | Retained witness | Result |
-| --- | --- | --- |
-| Low-memory `invokeStepOnModel` reaches Phoenix as AGENT > CHAIN > LLM | `main.json`, screenshots | Confirmed; result and pull order identical to untraced, one `doStream`, SDK request retention absent |
-| Separate unregistered provider keeps AI content out of the general pipeline | `main.json` | Confirmed for traces; one content-free duration metric reaches the global meter |
-| `prepareWire` emits a false generation unless suppressed | `main.json` | Confirmed: three ERROR spans, then zero with `suppressTracing`, same 887 bytes, no sends |
-| Refused permit still emits spans | `permit-refused.json` | Confirmed, zero sends |
-| Cancellation and provider error | `main.json`, `abort-compare.json` | Confirmed: cancelled spans read `OK`; error spans have no message; traced and untraced behavior identical |
-| Refused and hung exporter | `failure-*.json` | Confirmed: 600/600 calls succeed, `forceFlush` rejects, no unhandled rejection; `AlwaysOnSampler` is needed |
-| Temporal 1.24.0 propagation | `temporal-*.json`, screenshots | Confirmed: one connected tree on the agent provider; missing parents when routed to general |
-| Auth, token roll-up, output size, deletion residue | `auth.json`, `caps.json`, `delete.json` | Confirmed |
+| Claim                                                                       | Retained witness                        | Result                                                                                                      |
+| --------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Low-memory `invokeStepOnModel` reaches Phoenix as AGENT > CHAIN > LLM       | `main.json`, screenshots                | Confirmed; result and pull order identical to untraced, one `doStream`, SDK request retention absent        |
+| Separate unregistered provider keeps AI content out of the general pipeline | `main.json`                             | Confirmed for traces; one content-free duration metric reaches the global meter                             |
+| `prepareWire` emits a false generation unless suppressed                    | `main.json`                             | Confirmed: three ERROR spans, then zero with `suppressTracing`, same 887 bytes, no sends                    |
+| Refused permit still emits spans                                            | `permit-refused.json`                   | Confirmed, zero sends                                                                                       |
+| Cancellation and provider error                                             | `main.json`, `abort-compare.json`       | Confirmed: cancelled spans read `OK`; error spans have no message; traced and untraced behavior identical   |
+| Refused and hung exporter                                                   | `failure-*.json`                        | Confirmed: 600/600 calls succeed, `forceFlush` rejects, no unhandled rejection; `AlwaysOnSampler` is needed |
+| Temporal 1.24.0 propagation                                                 | `temporal-*.json`, screenshots          | Confirmed: one connected tree on the agent provider; missing parents when routed to general                 |
+| Auth, token roll-up, output size, deletion residue                          | `auth.json`, `caps.json`, `delete.json` | Confirmed                                                                                                   |
 
 **Saturation.** No retained file witnesses `677/1800`. The reviewer ran one provider-free, in-memory discriminator with the repository's installed `@opentelemetry/sdk-trace-base@2.12.1` (queue 512, batch 128, 1,800 spans ended in a burst, exporter acknowledging after 20 ms): 640 exported, 1,160 lost, no message at `WARN`, `maxQueueSize reached, dropping spans` only at `DEBUG`. This confirms silent loss. It does not reproduce the specimen's count.
 
@@ -67,13 +67,13 @@ None of these is indispensable to Boundary A: §8 already calls the resource num
 
 M01–M04 and L01 keep their IDs, severity and owners; §8.6 names them. The named files exist but do not yet record these items, so the transfer is still owed by the Changes that touch them, before the dossier is retired. None blocks.
 
-| ID | Owner | Added by this pass |
-| --- | --- | --- |
-| W8-OBS-M01 | `packages/foundation/observability/README.md`, `docs/guides/development-observability.md`; OBS-01/02/06 | Queue overflow is invisible at `WARN`, and the admission check cannot see it. Drop diagnostics need their own source. |
-| W8-OBS-M02 | `apps/worker/README.md` and execution owner; OBS-03 | Dropping a native parent span orphans its children. Expect this where a Temporal producer is omitted, and label it. |
-| W8-OBS-M03 | `infra/development/README.md`, `scripts/dev-actions.sh`; OBS-01 | None. |
-| W8-OBS-M04 | Models and Story Play READMEs; OBS-03/06 | A span check does not cover metrics. A producer that emits metrics needs them qualified too, including provider-supplied labels. |
-| W8-OBS-L01 | Owner README and packet | None. |
+| ID         | Owner                                                                                                   | Added by this pass                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| W8-OBS-M01 | `packages/foundation/observability/README.md`, `docs/guides/development-observability.md`; OBS-01/02/06 | Queue overflow is invisible at `WARN`, and the admission check cannot see it. Drop diagnostics need their own source.            |
+| W8-OBS-M02 | `apps/worker/README.md` and execution owner; OBS-03                                                     | Dropping a native parent span orphans its children. Expect this where a Temporal producer is omitted, and label it.              |
+| W8-OBS-M03 | `infra/development/README.md`, `scripts/dev-actions.sh`; OBS-01                                         | None.                                                                                                                            |
+| W8-OBS-M04 | Models and Story Play READMEs; OBS-03/06                                                                | A span check does not cover metrics. A producer that emits metrics needs them qualified too, including provider-supplied labels. |
+| W8-OBS-L01 | Owner README and packet                                                                                 | None.                                                                                                                            |
 
 ## Closure
 

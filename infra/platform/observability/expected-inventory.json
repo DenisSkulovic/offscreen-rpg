@@ -36,13 +36,7 @@
         "obs-tempo",
         "obs-tempo"
       ],
-      [
-        "v1",
-        "ConfigMap",
-        "offscreen-observability",
-        "loki",
-        "obs-loki"
-      ],
+      ["v1", "ConfigMap", "offscreen-observability", "loki", "obs-loki"],
       [
         "v1",
         "ConfigMap",
@@ -71,13 +65,7 @@
         "obs-prometheus",
         "obs-prometheus"
       ],
-      [
-        "v1",
-        "ConfigMap",
-        "offscreen-observability",
-        "tempo",
-        "obs-tempo"
-      ],
+      ["v1", "ConfigMap", "offscreen-observability", "tempo", "obs-tempo"],
       [
         "v1",
         "PersistentVolumeClaim",
@@ -99,13 +87,7 @@
         "obs-grafana",
         "obs-grafana"
       ],
-      [
-        "v1",
-        "Service",
-        "offscreen-observability",
-        "obs-loki",
-        "obs-loki"
-      ],
+      ["v1", "Service", "offscreen-observability", "obs-loki", "obs-loki"],
       [
         "v1",
         "Service",
@@ -127,13 +109,7 @@
         "obs-prometheus",
         "obs-prometheus"
       ],
-      [
-        "v1",
-        "Service",
-        "offscreen-observability",
-        "obs-tempo",
-        "obs-tempo"
-      ],
+      ["v1", "Service", "offscreen-observability", "obs-tempo", "obs-tempo"],
       [
         "v1",
         "Service",

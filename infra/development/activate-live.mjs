@@ -24,14 +24,18 @@ async function main() {
   try {
     const existing = await readLivePlatformLimits(db);
     for (const [window, amount] of Object.entries(existing)) {
-      console.log(`Live platform ${window} limit is already ${usd(amount)}; kept.`);
+      console.log(
+        `Live platform ${window} limit is already ${usd(amount)}; kept.`,
+      );
     }
     const amounts = missingLivePlatformLimits(existing);
     if (Object.keys(amounts).length === 0) {
       console.log('Live is already active; nothing changed.');
       return;
     }
-    console.log(`Database: ${target.database} (${target.project}, ${target.role})`);
+    console.log(
+      `Database: ${target.database} (${target.project}, ${target.role})`,
+    );
     console.log(`Route: ${route.routeId}@${route.routeVersion}`);
     for (const [window, amount] of Object.entries(amounts)) {
       console.log(`Set live platform ${window} limit: ${usd(amount)}`);
@@ -42,7 +46,8 @@ async function main() {
     const approved =
       process.env.OFFSCREEN_LIVE_ACTIVATE_APPROVE === digest ||
       (await confirmTyped('Type the activation digest to approve: ', digest));
-    if (!approved) throw new Error('operator did not approve the activation digest');
+    if (!approved)
+      throw new Error('operator did not approve the activation digest');
     const set = await activateLive(usage, db);
     console.log(
       set.length === 0

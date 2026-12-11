@@ -6,13 +6,13 @@ Date: 2026-12-04. Reviewer: independent ChatGPT review, read-only. Repository: `
 
 **PASS for bounded design ratification, with mandatory downstream source and qualification gates.** No new Critical/High design defect requiring redesign was established within A/B. The High findings below are existing implementation defects or explicit downstream integration stop conditions, not claims that the candidate already repairs them. The design is sufficiently determinate to ratify; the proof obligations below must be included in construction packets, not waived by this verdict.
 
-| Scope | Verdict | Boundary |
-|---|---|---|
-| A1 | PASS | Repair truthful CI and retire six obsolete aliases with exact executable/caller custody. Keep DB and recovery safeguards. |
-| A2 | PASS | Restore real direct-import lint enforcement using the production rules; no claim of transitive graph closure. |
-| B1 | PASS, qualification-gated | Same-version catalog migration only; actual pinned pruned artifact install proof required before integration. |
-| B2 | PASS, qualification-gated | Conventional task dependencies; remove duplicate aliases and compiles only after actual cold/warm, coverage, cache-output and caller proof. |
-| C, D | NOT REVIEWED / HELD | No graph-analyzer selection, recovery retirement, wiki tooling edits or expanded architecture approval. |
+| Scope | Verdict                   | Boundary                                                                                                                                    |
+| ----- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| A1    | PASS                      | Repair truthful CI and retire six obsolete aliases with exact executable/caller custody. Keep DB and recovery safeguards.                   |
+| A2    | PASS                      | Restore real direct-import lint enforcement using the production rules; no claim of transitive graph closure.                               |
+| B1    | PASS, qualification-gated | Same-version catalog migration only; actual pinned pruned artifact install proof required before integration.                               |
+| B2    | PASS, qualification-gated | Conventional task dependencies; remove duplicate aliases and compiles only after actual cold/warm, coverage, cache-output and caller proof. |
+| C, D  | NOT REVIEWED / HELD       | No graph-analyzer selection, recovery retirement, wiki tooling edits or expanded architecture approval.                                     |
 
 ## Evidence and independent method
 
@@ -30,7 +30,7 @@ Professional baseline: pnpm workspaces/catalogs, Turborepo native dependency tas
 
 ## A2 — actual lint enforcement
 
-**H03 (High, existing false/unavailable gate; A2):** `eslint.config.mjs`, `eslint.web-negatives.config.mjs`, `scripts/repo-tools/web-lint-negatives.mjs`: all old fixture paths absent; special config overrides production no-restricted-imports and batch runner separately matches substrings, so it can misattribute diagnostics. Existing app-only blocks omit grouped Web library source. Existing prefix rule requires `/api/web/v1` despite actual accepted single `/api` route (`apps/web/next.config.ts`). Repair in lockstep, no runtime routing change. Required acceptance: fixtures exercise the *same* production rule sets (fixture overlay only enables fixture paths or shares exact rule objects); per-file JSON diagnostic association and exact intended rule IDs, negative exit 1, positive exit 0, reject tool/config/parse/missing-file errors. Prove allowed schema/type/runtime imports as applicable, denied server root and DB import, existing client/server and Node restrictions, React hook and query no-rest checks. Apply library-appropriate rules to `packages/web/authn` without Next page/route rules. Remove obsolete prefix rule only. Preserve existing protection and don't blanket-disable lint or claim transitive closure. The Vitest server-only stub is test infrastructure, not proof of runtime isolation. C owns broader graph/native client/server qualification. Global lint becomes CI only with a clean scoped baseline, not through suppression.
+**H03 (High, existing false/unavailable gate; A2):** `eslint.config.mjs`, `eslint.web-negatives.config.mjs`, `scripts/repo-tools/web-lint-negatives.mjs`: all old fixture paths absent; special config overrides production no-restricted-imports and batch runner separately matches substrings, so it can misattribute diagnostics. Existing app-only blocks omit grouped Web library source. Existing prefix rule requires `/api/web/v1` despite actual accepted single `/api` route (`apps/web/next.config.ts`). Repair in lockstep, no runtime routing change. Required acceptance: fixtures exercise the _same_ production rule sets (fixture overlay only enables fixture paths or shares exact rule objects); per-file JSON diagnostic association and exact intended rule IDs, negative exit 1, positive exit 0, reject tool/config/parse/missing-file errors. Prove allowed schema/type/runtime imports as applicable, denied server root and DB import, existing client/server and Node restrictions, React hook and query no-rest checks. Apply library-appropriate rules to `packages/web/authn` without Next page/route rules. Remove obsolete prefix rule only. Preserve existing protection and don't blanket-disable lint or claim transitive closure. The Vitest server-only stub is test infrastructure, not proof of runtime isolation. C owns broader graph/native client/server qualification. Global lint becomes CI only with a clean scoped baseline, not through suppression.
 
 ## B1 — catalog normalization
 
@@ -48,11 +48,11 @@ Existing graph: `build` depends on `^build`; compiled tests need own build. Targ
 
 Reviewed exact `specimens/native-proof-v1.py` and `specimens/native-receipt-v1.json`. Raw receipt: 12 PASS, 3 FAIL, 9 observations, one BLOCKED (missing base). The three FAIL labels are an assertion-cardinality bug: predicate expected exactly three matching keys, but candidate dry plan includes fourth `@specimen/web#transit` key. The three required task hashes (build/test/typecheck) all changed for each mutation; extra key is not a failed hash. Correct semantic count is **15 passes, 9 observations, one expected missing-ref rejection**; preserve raw receipt unchanged. This is not a rerun or new experiment execution.
 
-| Mutation | Original graph: required hashes changed | Candidate with transit |
-|---|---:|---:|
-| Buildless JIT source edit | 3/3 | 3/3 |
-| Shared config edit | 3/3 | 3/3 |
-| .node-version file content edit | 0/3 | 3/3 |
+| Mutation                        | Original graph: required hashes changed | Candidate with transit |
+| ------------------------------- | --------------------------------------: | ---------------------: |
+| Buildless JIT source edit       |                                     3/3 |                    3/3 |
+| Shared config edit              |                                     3/3 |                    3/3 |
+| .node-version file content edit |                                     0/3 |                    3/3 |
 
 Actual candidate fixture cold Web test schedules compiled authn prerequisite, not Web build; warm build restores removed output; JIT/config changes invalidate output. This supports native task mechanisms, but the executed candidate had transit. The **trimmed proposed graph was not executed**. `.node-version` mutation is file content, not a real Node binary change. Clean affected selects none; staged/unstaged/committed/untracked/deleted JIT cases select intended dependent tests/build and exclude unrelated fixture. Missing base exits 1: the wrapper must fall back, not claim native handles it. Evidence is synthetic/fixture-scale, no production dependency graph, actual Next build, pruned install, real compiled output parity, release qualification or DB execution follows from it.
 

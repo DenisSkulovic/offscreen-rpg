@@ -21,7 +21,10 @@ const RECONCILE_TIMEOUT_MS = 180_000;
 const POLL_MS = 1_000;
 
 function readResources(profile) {
-  const source = readFileSync(new URL('./resources.yaml', import.meta.url), 'utf8');
+  const source = readFileSync(
+    new URL('./resources.yaml', import.meta.url),
+    'utf8',
+  );
   const documents = parseAllDocuments(source);
   if (documents.length !== 3 || documents.some((doc) => doc.errors.length)) {
     throw new Error('invalid Temporal persistence declarations');
@@ -46,12 +49,23 @@ function readResources(profile) {
     if (
       spec.ensure !== 'present' ||
       (kind === 'DatabaseRole' &&
-        (spec.login !== false || spec.inherit !== false ||
-          ['superuser', 'createdb', 'createrole', 'replication', 'bypassrls'].some((key) => spec[key] !== false) ||
-          !Array.isArray(spec.inRoles) || spec.inRoles.length !== 0 ||
-          spec.databaseRoleReclaimPolicy !== 'retain' || spec.passwordSecret?.name !== SECRET)) ||
+        (spec.login !== false ||
+          spec.inherit !== false ||
+          [
+            'superuser',
+            'createdb',
+            'createrole',
+            'replication',
+            'bypassrls',
+          ].some((key) => spec[key] !== false) ||
+          !Array.isArray(spec.inRoles) ||
+          spec.inRoles.length !== 0 ||
+          spec.databaseRoleReclaimPolicy !== 'retain' ||
+          spec.passwordSecret?.name !== SECRET)) ||
       (kind === 'Database' &&
-        (spec.owner !== ROLE || spec.allowConnections !== false || spec.databaseReclaimPolicy !== 'retain'))
+        (spec.owner !== ROLE ||
+          spec.allowConnections !== false ||
+          spec.databaseReclaimPolicy !== 'retain'))
     ) {
       throw new Error('unsafe Temporal persistence declaration');
     }
@@ -82,7 +96,9 @@ function createAccess(profile, run) {
   function requireObject(resource, name, clusterScoped = false) {
     const observation = read(resource, name, clusterScoped);
     if (observation.state !== 'present') {
-      throw new Error(`Temporal prerequisite ${resource}/${name} is not readable and present`);
+      throw new Error(
+        `Temporal prerequisite ${resource}/${name} is not readable and present`,
+      );
     }
     return observation.object;
   }
@@ -95,7 +111,8 @@ function createAccess(profile, run) {
     );
     // Never forward raw subprocess output: Secret creation and authentication
     // errors can contain credentials or input manifests.
-    if (!result.ok) throw new Error(`Temporal persistence kubectl ${args[0]} failed`);
+    if (!result.ok)
+      throw new Error(`Temporal persistence kubectl ${args[0]} failed`);
     return result.stdout ?? '';
   }
 
@@ -111,7 +128,9 @@ function createAccess(profile, run) {
   const namespaceUid = namespaceObject.metadata.uid;
   const cluster = requireObject(CLUSTER_RESOURCE, clusterName);
   const clusterUid = cluster.metadata?.uid;
-  const pin = parseCnpgPin(readFileSync(new URL('../operator.pin', import.meta.url), 'utf8'));
+  const pin = parseCnpgPin(
+    readFileSync(new URL('../operator.pin', import.meta.url), 'utf8'),
+  );
   const bootstrap = 'lab';
   if (
     !clusterUid ||
@@ -136,10 +155,16 @@ function createAccess(profile, run) {
   function primary() {
     assertNamespace();
     const current = requireObject(CLUSTER_RESOURCE, clusterName);
-    if (current.metadata?.uid !== clusterUid || current.metadata?.deletionTimestamp) {
+    if (
+      current.metadata?.uid !== clusterUid ||
+      current.metadata?.deletionTimestamp
+    ) {
       throw new Error('PostgreSQL cluster identity changed');
     }
-    const readiness = assessCnpgClusterTopologyReadiness(current, current.spec?.instances);
+    const readiness = assessCnpgClusterTopologyReadiness(
+      current,
+      current.spec?.instances,
+    );
     if (!readiness.ok) throw new Error('PostgreSQL cluster is not healthy');
     const pod = requireObject('pod', readiness.currentPrimary);
     if (
@@ -154,27 +179,63 @@ function createAccess(profile, run) {
 
   function sql(statement, database = 'postgres') {
     return kubectl([
-      'exec', primary(), '-c', 'postgres', '--',
-      'psql', '-X', '-w', '-U', 'postgres', '-d', database,
-      '-v', 'ON_ERROR_STOP=1', '-Atc', statement,
+      'exec',
+      primary(),
+      '-c',
+      'postgres',
+      '--',
+      'psql',
+      '-X',
+      '-w',
+      '-U',
+      'postgres',
+      '-d',
+      database,
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-Atc',
+      statement,
     ]).trim();
   }
 
   function authenticate(database, password, statement) {
     // Password travels only on stdin, not in argv or a temporary file.
-    return kubectl([
-      'exec', '-i', primary(), '-c', 'postgres', '--', 'sh', '-c',
-      'IFS= read -r PGPASSWORD || exit 1; export PGPASSWORD; export PGCONNECT_TIMEOUT=5; exec psql "$@"',
-      'sh', '-X', '-w', '-h', `${clusterName}-rw.${namespace}.svc`,
-      '-U', ROLE, '-d', database, '-v', 'ON_ERROR_STOP=1', '-Atc', statement,
-    ], { input: password + '\n' }).trim();
+    return kubectl(
+      [
+        'exec',
+        '-i',
+        primary(),
+        '-c',
+        'postgres',
+        '--',
+        'sh',
+        '-c',
+        'IFS= read -r PGPASSWORD || exit 1; export PGPASSWORD; export PGCONNECT_TIMEOUT=5; exec psql "$@"',
+        'sh',
+        '-X',
+        '-w',
+        '-h',
+        `${clusterName}-rw.${namespace}.svc`,
+        '-U',
+        ROLE,
+        '-d',
+        database,
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-Atc',
+        statement,
+      ],
+      { input: password + '\n' },
+    ).trim();
   }
 
   function create(resource) {
     primary();
-    const created = JSON.parse(kubectl(['create', '-f', '-', '-o', 'json'], {
-      input: JSON.stringify(resource),
-    }));
+    const created = JSON.parse(
+      kubectl(['create', '-f', '-', '-o', 'json'], {
+        input: JSON.stringify(resource),
+      }),
+    );
     if (
       created.kind !== resource.kind ||
       created.metadata?.name !== resource.metadata.name ||
@@ -190,16 +251,28 @@ function createAccess(profile, run) {
   function patch(type, name, object, spec) {
     primary();
     const latest = requireObject(type, name);
-    if (latest.metadata.uid !== object.metadata.uid || latest.metadata.deletionTimestamp ||
-        !sameDeclaration(type, object, latest)) {
+    if (
+      latest.metadata.uid !== object.metadata.uid ||
+      latest.metadata.deletionTimestamp ||
+      !sameDeclaration(type, object, latest)
+    ) {
       throw new Error('Temporal declaration changed before patch');
     }
-    const updated = JSON.parse(kubectl([
-      'patch', type, name, '--type=merge', '-p', JSON.stringify({
-        metadata: { resourceVersion: latest.metadata.resourceVersion },
-        spec,
-      }), '-o', 'json',
-    ]));
+    const updated = JSON.parse(
+      kubectl([
+        'patch',
+        type,
+        name,
+        '--type=merge',
+        '-p',
+        JSON.stringify({
+          metadata: { resourceVersion: latest.metadata.resourceVersion },
+          spec,
+        }),
+        '-o',
+        'json',
+      ]),
+    );
     if (
       updated.metadata?.uid !== object.metadata?.uid ||
       updated.metadata?.name !== name ||
@@ -216,37 +289,54 @@ function createAccess(profile, run) {
 
 function assertFresh(access) {
   if (access.read('secret', SECRET).state !== 'absent') {
-    throw new Error('Temporal source Secret already exists or is unreadable; manual review required');
+    throw new Error(
+      'Temporal source Secret already exists or is unreadable; manual review required',
+    );
   }
   for (const [type, names] of [
     [ROLE_RESOURCE, [ROLE]],
     [DATABASE_RESOURCE, ['temporal', 'temporal-visibility']],
   ]) {
     const body = JSON.parse(access.kubectl(['get', type, '-o', 'json']));
-    if (!Array.isArray(body.items)) throw new Error('unreadable CNPG resource inventory');
-    if (body.items.some((item) =>
-      names.includes(item.metadata?.name) ||
-      [ROLE, ...DATABASES].includes(item.spec?.name))) {
-      throw new Error('Temporal CNPG declarations already exist; manual review required');
+    if (!Array.isArray(body.items))
+      throw new Error('unreadable CNPG resource inventory');
+    if (
+      body.items.some(
+        (item) =>
+          names.includes(item.metadata?.name) ||
+          [ROLE, ...DATABASES].includes(item.spec?.name),
+      )
+    ) {
+      throw new Error(
+        'Temporal CNPG declarations already exist; manual review required',
+      );
     }
   }
-  if (access.sql(`SELECT NOT EXISTS (
+  if (
+    access.sql(`SELECT NOT EXISTS (
     SELECT FROM pg_roles WHERE rolname = 'temporal'
   ) AND NOT EXISTS (
     SELECT FROM pg_database WHERE datname IN ('temporal', 'temporal_visibility')
-  )`) !== 't') {
-    throw new Error('Temporal SQL identities already exist or could not be verified');
+  )`) !== 't'
+  ) {
+    throw new Error(
+      'Temporal SQL identities already exist or could not be verified',
+    );
   }
 
   // Do not silently grant an additional login access to unrelated application DBs.
   // In particular, the observed release baseline has default PUBLIC grants.
-  if (access.sql(`SELECT NOT EXISTS (
+  if (
+    access.sql(`SELECT NOT EXISTS (
     SELECT FROM pg_database d,
       LATERAL aclexplode(COALESCE(d.datacl, acldefault('d', d.datdba))) a
     WHERE NOT d.datistemplate AND d.datallowconn
       AND a.grantee = 0 AND a.privilege_type = 'CONNECT'
-  )`) !== 't') {
-    throw new Error('unrelated databases permit PUBLIC CONNECT; resolve PostgreSQL isolation before Temporal provisioning');
+  )`) !== 't'
+  ) {
+    throw new Error(
+      'unrelated databases permit PUBLIC CONNECT; resolve PostgreSQL isolation before Temporal provisioning',
+    );
   }
 }
 
@@ -255,18 +345,33 @@ function assertFresh(access) {
 function canonicalSpec(type, spec) {
   const normalized = { ...spec };
   if (type === ROLE_RESOURCE) {
-    for (const key of ['login', 'superuser', 'createdb', 'createrole', 'replication', 'bypassrls']) {
+    for (const key of [
+      'login',
+      'superuser',
+      'createdb',
+      'createrole',
+      'replication',
+      'bypassrls',
+    ]) {
       if (normalized[key] === false) delete normalized[key];
     }
-    if (Array.isArray(normalized.inRoles) && normalized.inRoles.length === 0) delete normalized.inRoles;
+    if (Array.isArray(normalized.inRoles) && normalized.inRoles.length === 0)
+      delete normalized.inRoles;
     if (normalized.connectionLimit === -1) delete normalized.connectionLimit;
   }
   return normalized;
 }
 
 function sameDeclaration(type, expected, actual) {
-  return isDeepStrictEqual(canonicalSpec(type, expected.spec), canonicalSpec(type, actual.spec)) &&
-    Object.entries(expected.metadata.labels ?? {}).every(([key, value]) => actual.metadata.labels?.[key] === value);
+  return (
+    isDeepStrictEqual(
+      canonicalSpec(type, expected.spec),
+      canonicalSpec(type, actual.spec),
+    ) &&
+    Object.entries(expected.metadata.labels ?? {}).every(
+      ([key, value]) => actual.metadata.labels?.[key] === value,
+    )
+  );
 }
 
 function waitApplied(access, type, created, deadline, secretVersion) {
@@ -287,7 +392,8 @@ function waitApplied(access, type, created, deadline, secretVersion) {
     if (
       current.status?.applied === true &&
       current.status?.observedGeneration === current.metadata.generation &&
-      (secretVersion === undefined || current.status?.secretResourceVersion === secretVersion)
+      (secretVersion === undefined ||
+        current.status?.secretResourceVersion === secretVersion)
     ) {
       return current;
     }
@@ -298,9 +404,11 @@ function waitApplied(access, type, created, deadline, secretVersion) {
 
 export function verifyDatabase(access, database, open, profileId) {
   // Release stores are owner-only; any other profile is a caller error.
-  if (profileId !== 'release') throw new Error('unknown Temporal persistence profile');
+  if (profileId !== 'release')
+    throw new Error('unknown Temporal persistence profile');
   const expectedConnections = open ? 'true' : 'false';
-  if (access.sql(`SELECT EXISTS (
+  if (
+    access.sql(`SELECT EXISTS (
     SELECT FROM pg_database d
     WHERE d.datname = '${database}' AND pg_get_userbyid(d.datdba) = 'temporal'
       AND d.datallowconn = ${expectedConnections}
@@ -308,7 +416,8 @@ export function verifyDatabase(access, database, open, profileId) {
         SELECT FROM aclexplode(COALESCE(d.datacl, acldefault('d', d.datdba))) a
         WHERE a.grantee <> d.datdba
       )
-  )`) !== 't') {
+  )`) !== 't'
+  ) {
     throw new Error(`Temporal database ownership or ACL mismatch: ${database}`);
   }
 }
@@ -363,18 +472,32 @@ export function prepareFreshTemporalPersistence(
   }
 
   // CNPG owns role/database creation. Keep the login disabled and stores closed.
-  let role = waitApplied(access, ROLE_RESOURCE, access.create(resources[0]), deadline);
+  let role = waitApplied(
+    access,
+    ROLE_RESOURCE,
+    access.create(resources[0]),
+    deadline,
+  );
   for (const declaration of resources.slice(1)) {
     const database = declaration.spec.name;
     let created = waitApplied(
-      access, DATABASE_RESOURCE, access.create(declaration), deadline,
+      access,
+      DATABASE_RESOURCE,
+      access.create(declaration),
+      deadline,
     );
-    if (access.sql(`SELECT EXISTS (SELECT FROM pg_database
+    if (
+      access.sql(`SELECT EXISTS (SELECT FROM pg_database
       WHERE datname = '${database}' AND NOT datallowconn
-        AND pg_get_userbyid(datdba) = 'temporal')`) !== 't') {
-      throw new Error(`Temporal database did not reconcile closed: ${database}`);
+        AND pg_get_userbyid(datdba) = 'temporal')`) !== 't'
+    ) {
+      throw new Error(
+        `Temporal database did not reconcile closed: ${database}`,
+      );
     }
-    access.sql(`REVOKE CONNECT, TEMPORARY ON DATABASE "${database}" FROM PUBLIC`);
+    access.sql(
+      `REVOKE CONNECT, TEMPORARY ON DATABASE "${database}" FROM PUBLIC`,
+    );
     verifyDatabase(access, database, false, profile.id);
     created = access.patch(DATABASE_RESOURCE, created.metadata.name, created, {
       allowConnections: true,
@@ -382,47 +505,61 @@ export function prepareFreshTemporalPersistence(
     waitApplied(access, DATABASE_RESOURCE, created, deadline);
     verifyDatabase(access, database, true, profile.id);
     if (access.sql(FRESH_SCHEMA_CHECK, database) !== 't') {
-      throw new Error(`Temporal database is not an empty owner-writable store: ${database}`);
+      throw new Error(
+        `Temporal database is not an empty owner-writable store: ${database}`,
+      );
     }
   }
 
   // Verify the login cannot reach unrelated non-template stores before enabling it.
-  if (access.sql(`SELECT NOT EXISTS (
+  if (
+    access.sql(`SELECT NOT EXISTS (
     SELECT FROM pg_database WHERE NOT datistemplate AND datallowconn
       AND datname NOT IN ('temporal', 'temporal_visibility')
       AND has_database_privilege('temporal', oid, 'CONNECT')
-  )`) !== 't') {
+  )`) !== 't'
+  ) {
     throw new Error('Temporal role can connect to unrelated databases');
   }
-  if (access.sql(`SELECT EXISTS (
+  if (
+    access.sql(`SELECT EXISTS (
     SELECT FROM pg_roles WHERE rolname = 'temporal' AND NOT rolcanlogin
       AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls OR rolinherit)
       AND NOT EXISTS (SELECT FROM pg_auth_members WHERE member = pg_roles.oid)
-  )`) !== 't') {
+  )`) !== 't'
+  ) {
     throw new Error('Temporal non-login role privilege mismatch');
   }
   const beforeLogin = access.requireObject('secret', SECRET);
-  if (beforeLogin.metadata?.uid !== secret.metadata.uid ||
-      beforeLogin.metadata?.resourceVersion !== secretVersion) {
+  if (
+    beforeLogin.metadata?.uid !== secret.metadata.uid ||
+    beforeLogin.metadata?.resourceVersion !== secretVersion
+  ) {
     throw new Error('Temporal source credential changed before enabling login');
   }
   role = access.patch(ROLE_RESOURCE, ROLE, role, { login: true });
   waitApplied(access, ROLE_RESOURCE, role, deadline, secretVersion);
-  if (access.sql(`SELECT EXISTS (
+  if (
+    access.sql(`SELECT EXISTS (
     SELECT FROM pg_roles WHERE rolname = 'temporal' AND rolcanlogin
       AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls OR rolinherit)
       AND NOT EXISTS (SELECT FROM pg_auth_members WHERE member = pg_roles.oid)
-  )`) !== 't') {
+  )`) !== 't'
+  ) {
     throw new Error('Temporal role privilege mismatch');
   }
   for (const database of DATABASES) {
     if (access.authenticate(database, password, FRESH_SCHEMA_CHECK) !== 't') {
-      throw new Error(`Temporal credential or schema verification failed: ${database}`);
+      throw new Error(
+        `Temporal credential or schema verification failed: ${database}`,
+      );
     }
   }
   const currentSecret = access.requireObject('secret', SECRET);
-  if (currentSecret.metadata?.uid !== secret.metadata.uid ||
-      currentSecret.metadata?.resourceVersion !== secretVersion) {
+  if (
+    currentSecret.metadata?.uid !== secret.metadata.uid ||
+    currentSecret.metadata?.resourceVersion !== secretVersion
+  ) {
     throw new Error('Temporal source credential changed during provisioning');
   }
 
@@ -436,42 +573,59 @@ export function prepareFreshTemporalPersistence(
   };
 }
 
-
 /** Read-only admission of an already provisioned Temporal persistence pair.
  * No adoption, authentication, repair or credential projection.
  */
-export function verifyExistingTemporalPersistence(profileId, { run = runPlatformCommand } = {}) {
+export function verifyExistingTemporalPersistence(
+  profileId,
+  { run = runPlatformCommand } = {},
+) {
   try {
     const profile = readPlatformProfile(profileId);
     assertPlatformTarget(profileId, { run });
     const access = createAccess(profile, run);
     const declarations = readResources(profile);
     const secret = access.requireObject('secret', SECRET);
-    if (!secret.metadata?.uid || !secret.metadata?.resourceVersion ||
-        secret.metadata?.deletionTimestamp ||
-        secret.type !== 'kubernetes.io/basic-auth' ||
-        secret.metadata?.labels?.['cnpg.io/reload'] !== 'true' ||
-        !Object.entries(declarations[0].metadata.labels).every(
-          ([key, value]) => secret.metadata?.labels?.[key] === value,
-        )) return { ok: false, reason: 'temporal-credential-identity' };
+    if (
+      !secret.metadata?.uid ||
+      !secret.metadata?.resourceVersion ||
+      secret.metadata?.deletionTimestamp ||
+      secret.type !== 'kubernetes.io/basic-auth' ||
+      secret.metadata?.labels?.['cnpg.io/reload'] !== 'true' ||
+      !Object.entries(declarations[0].metadata.labels).every(
+        ([key, value]) => secret.metadata?.labels?.[key] === value,
+      )
+    )
+      return { ok: false, reason: 'temporal-credential-identity' };
     for (const declaration of declarations) {
       const role = declaration.kind === 'DatabaseRole';
       const type = role ? ROLE_RESOURCE : DATABASE_RESOURCE;
-      const expected = { ...declaration, spec: {
-        ...declaration.spec, ...(role ? { login: true } : { allowConnections: true }),
-      } };
+      const expected = {
+        ...declaration,
+        spec: {
+          ...declaration.spec,
+          ...(role ? { login: true } : { allowConnections: true }),
+        },
+      };
       const actual = access.requireObject(type, expected.metadata.name);
-      if (!actual.metadata?.uid || actual.metadata?.deletionTimestamp ||
-          !Number.isInteger(actual.metadata?.generation) ||
-          !sameDeclaration(type, expected, actual) ||
-          actual.status?.applied !== true ||
-          actual.status?.observedGeneration !== actual.metadata.generation ||
-          (role && actual.status?.secretResourceVersion !== secret.metadata.resourceVersion)) {
+      if (
+        !actual.metadata?.uid ||
+        actual.metadata?.deletionTimestamp ||
+        !Number.isInteger(actual.metadata?.generation) ||
+        !sameDeclaration(type, expected, actual) ||
+        actual.status?.applied !== true ||
+        actual.status?.observedGeneration !== actual.metadata.generation ||
+        (role &&
+          actual.status?.secretResourceVersion !==
+            secret.metadata.resourceVersion)
+      ) {
         return { ok: false, reason: 'temporal-declaration-identity' };
       }
     }
-    for (const database of DATABASES) verifyDatabase(access, database, true, profile.id);
-    if (access.sql(`SELECT EXISTS (
+    for (const database of DATABASES)
+      verifyDatabase(access, database, true, profile.id);
+    if (
+      access.sql(`SELECT EXISTS (
       SELECT FROM pg_roles WHERE rolname = 'temporal' AND rolcanlogin
       AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls OR rolinherit)
       AND NOT EXISTS (SELECT FROM pg_auth_members WHERE member = pg_roles.oid OR roleid = pg_roles.oid)
@@ -479,7 +633,9 @@ export function verifyExistingTemporalPersistence(profileId, { run = runPlatform
       SELECT FROM pg_database WHERE NOT datistemplate AND datallowconn
       AND datname NOT IN ('temporal', 'temporal_visibility')
       AND has_database_privilege('temporal', oid, 'CONNECT')
-    )`) !== 't') return { ok: false, reason: 'temporal-role-isolation' };
+    )`) !== 't'
+    )
+      return { ok: false, reason: 'temporal-role-isolation' };
     return { ok: true };
   } catch {
     return { ok: false, reason: 'temporal-persistence-unverified' };

@@ -9,9 +9,7 @@
     "from": "now-1h",
     "to": "now"
   },
-  "tags": [
-    "offscreen"
-  ],
+  "tags": ["offscreen"],
   "links": [
     {
       "type": "link",

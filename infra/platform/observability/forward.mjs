@@ -95,7 +95,9 @@ function settledHandle(result) {
     stop() {
       return done;
     },
-    onOutput() { void 0; },
+    onOutput() {
+      void 0;
+    },
   };
 }
 
@@ -233,9 +235,13 @@ export function startOwnedChild(command, args, options = {}) {
   const listeners = [];
 
   /** @type {(value: object) => void} */
-  let resolveOutcome = () => { void 0; };
+  let resolveOutcome = () => {
+    void 0;
+  };
   /** @type {(value: object) => void} */
-  let resolveClosed = () => { void 0; };
+  let resolveClosed = () => {
+    void 0;
+  };
   const outcome = new Promise((resolve) => {
     resolveOutcome = resolve;
   });
@@ -348,24 +354,24 @@ export function startOwnedChild(command, args, options = {}) {
     const current = which === 'stdout' ? stdoutBuf : stderrBuf;
     const room = Math.max(0, limit - current.length);
     const next = Buffer.concat([current, bytes.subarray(0, room)]);
-      if (which === 'stdout') {
-        partial += bytes.subarray(0, room).toString('utf8');
-        const lines = partial.split('\n');
-        partial = lines.pop() ?? '';
-        // A foreground port-forward prints one line per connection for as long
-        // as the session lives. Keep the announcement for a late listener and
-        // the unfinished tail; do not retain every subsequent notice.
-        stdoutBuf = foreground ? Buffer.from(partial) : next;
-        for (const line of lines) {
-          const text = `${line}\n`;
-          if (!foreground || replay.length === 0) {
-            replay += text;
-          }
-          for (const listener of listeners) {
-            deliver(listener, text);
-          }
+    if (which === 'stdout') {
+      partial += bytes.subarray(0, room).toString('utf8');
+      const lines = partial.split('\n');
+      partial = lines.pop() ?? '';
+      // A foreground port-forward prints one line per connection for as long
+      // as the session lives. Keep the announcement for a late listener and
+      // the unfinished tail; do not retain every subsequent notice.
+      stdoutBuf = foreground ? Buffer.from(partial) : next;
+      for (const line of lines) {
+        const text = `${line}\n`;
+        if (!foreground || replay.length === 0) {
+          replay += text;
         }
-      } else {
+        for (const listener of listeners) {
+          deliver(listener, text);
+        }
+      }
+    } else {
       stderrBuf = next;
     }
     if (current.length + bytes.length > limit) {
@@ -404,7 +410,9 @@ export function startOwnedChild(command, args, options = {}) {
       stop() {
         return outcome;
       },
-      onOutput() { void 0; },
+      onOutput() {
+        void 0;
+      },
     };
   }
 

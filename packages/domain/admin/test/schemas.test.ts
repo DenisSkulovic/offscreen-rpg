@@ -205,7 +205,10 @@ test('usage totals may exceed bigint and remaining may be negative', () => {
     );
   }
   assert.ok(
-    !accepts(accountUsageSchema, withLiveLimit({ settledMicrousd: '1'.repeat(101) })),
+    !accepts(
+      accountUsageSchema,
+      withLiveLimit({ settledMicrousd: '1'.repeat(101) }),
+    ),
   );
 });
 

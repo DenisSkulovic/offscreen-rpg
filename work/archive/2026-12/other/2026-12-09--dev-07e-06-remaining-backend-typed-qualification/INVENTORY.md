@@ -4,50 +4,50 @@ Measurement-only on fourteen production `src/` scopes. Standard = root `eslint.c
 
 ## Scope coverage
 
-| Package | Production .ts files |
-| --- | ---: |
-| agents | 13 |
-| entitlements | 6 |
-| admin | 11 |
-| content-packages | 17 |
-| stories | 18 |
-| storyteller | 25 |
-| cache | 5 |
-| db | 9 |
-| object-storage | 5 |
-| observability | 6 |
-| temporal-payloads | 7 |
-| text-versioning | 2 |
-| authn | 8 |
-| document-collections | 30 |
+| Package              | Production .ts files |
+| -------------------- | -------------------: |
+| agents               |                   13 |
+| entitlements         |                    6 |
+| admin                |                   11 |
+| content-packages     |                   17 |
+| stories              |                   18 |
+| storyteller          |                   25 |
+| cache                |                    5 |
+| db                   |                    9 |
+| object-storage       |                    5 |
+| observability        |                    6 |
+| temporal-payloads    |                    7 |
+| text-versioning      |                    2 |
+| authn                |                    8 |
+| document-collections |                   30 |
 
 **Total linted files:** 162. **Identical file set** across standard and typed runs: yes.
 
 ## Resource measurements
 
-| Mode | Exit | Errors | Warnings | Fatals | Wall (s) | Peak RSS |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Standard | 0 | 0 | 0 | 0 | 2.34 | 557 MiB |
-| Typed selected | 1 | 4 | 0 | 0 | 9.91 | 1641 MiB |
+| Mode           | Exit | Errors | Warnings | Fatals | Wall (s) | Peak RSS |
+| -------------- | ---: | -----: | -------: | -----: | -------: | -------: |
+| Standard       |    0 |      0 |        0 |      0 |     2.34 |  557 MiB |
+| Typed selected |    1 |      4 |        0 |      0 |     9.91 | 1641 MiB |
 
 ## Per-package diagnostic totals
 
-| Package | Std err | Std warn | Typed err | Typed warn | Selected-rule findings |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| agents | 0 | 0 | 0 | 0 | 0 |
-| entitlements | 0 | 0 | 0 | 0 | 0 |
-| admin | 0 | 0 | 1 | 0 | 1 |
-| content-packages | 0 | 0 | 0 | 0 | 0 |
-| stories | 0 | 0 | 0 | 0 | 0 |
-| storyteller | 0 | 0 | 0 | 0 | 0 |
-| cache | 0 | 0 | 0 | 0 | 0 |
-| db | 0 | 0 | 1 | 0 | 1 |
-| object-storage | 0 | 0 | 0 | 0 | 0 |
-| observability | 0 | 0 | 0 | 0 | 0 |
-| temporal-payloads | 0 | 0 | 0 | 0 | 0 |
-| text-versioning | 0 | 0 | 0 | 0 | 0 |
-| authn | 0 | 0 | 0 | 0 | 0 |
-| document-collections | 0 | 0 | 2 | 0 | 2 |
+| Package              | Std err | Std warn | Typed err | Typed warn | Selected-rule findings |
+| -------------------- | ------: | -------: | --------: | ---------: | ---------------------: |
+| agents               |       0 |        0 |         0 |          0 |                      0 |
+| entitlements         |       0 |        0 |         0 |          0 |                      0 |
+| admin                |       0 |        0 |         1 |          0 |                      1 |
+| content-packages     |       0 |        0 |         0 |          0 |                      0 |
+| stories              |       0 |        0 |         0 |          0 |                      0 |
+| storyteller          |       0 |        0 |         0 |          0 |                      0 |
+| cache                |       0 |        0 |         0 |          0 |                      0 |
+| db                   |       0 |        0 |         1 |          0 |                      1 |
+| object-storage       |       0 |        0 |         0 |          0 |                      0 |
+| observability        |       0 |        0 |         0 |          0 |                      0 |
+| temporal-payloads    |       0 |        0 |         0 |          0 |                      0 |
+| text-versioning      |       0 |        0 |         0 |          0 |                      0 |
+| authn                |       0 |        0 |         0 |          0 |                      0 |
+| document-collections |       0 |        0 |         2 |          0 |                      2 |
 
 ## Selected-rule findings
 
@@ -66,7 +66,7 @@ Measurement-only on fourteen production `src/` scopes. Standard = root `eslint.c
 Counts that would block a future `--max-warnings 0` on these scopes alone.
 
 | Rule | Severity | Count |
-| --- | --- | ---: |
+| ---- | -------- | ----: |
 
 _Zero errors and zero warnings on these fourteen scopes under the maintained root config._
 

@@ -8,18 +8,18 @@ Owner directions: live read-only public access; whole-collection sharing first; 
 
 Exact current evidence (paths relative to repo, blob identities at inspected SHA):
 
-| Owner | Evidence | Reconciliation |
-| --- | --- | --- |
-| AUTHZ-D01 | `docs/technical/platform/security-and-trust-boundaries.md` `d6de930c234bbf0303580c81db6cf62edc0a44b4`, Selected resource authorization, paragraphs 1–4 and carried findings | Default-deny scoped ownership, current authority, delayed disclosure and finance cutoffs survive. Mount is not grant; existing independent current source check conflicts with durable acquisition. |
-| LIB | `work/designs/open/library/E1-CANDIDATE.md` `11b18d68be5cf97d540008d768de01531ac77bc6` §§2–4 | Live head, current named roles, named full retained history proposal, reversible retirement, exact acquisition and no upstream dependency. Older releases, epochs and recurring source checks are superseded in current candidate. |
-| STO | `work/designs/open/storyteller/E1-PROFILES-CANDIDATE.md` `d32bb29ec6a114e6591fc3c5020d49bbbd81e987` | Copy-first external custom reuse; owned/co-owned or eligible built-in selection; exact profile pin, current named roles, full history proposal and frozen continued use. Older PROFILE-CONTRACT floor/release and external custom adoption proposals are historical. |
-| CAM | `work/designs/open/campaign/E1-STORIES-PLAY.md` `68e2be50fab90c667b71fad4804484ef23b76ede` §§9–11 | Stories management vs Play authority, participation distinct, frozen pins, private disclosure and story retirement still under investigation. |
-| DOM | `work/designs/open/game-domain-decomposition/E1-REVISED.md` `6f1b088410772dcab8217f77f6dded51db06f44a` §10 | Source-owner transaction and lock order; older conservative named-history floors not preferred in latest LIB/STO. Central graph/role map remains held. |
-| WSP | `work/designs/open/workspace/E1-REVISED.md` `3579f0a1c15916575663eb479c99df2a994d8cb4` §§10–11 | Exact adopted scope, private working files, no write-through or automatic publication. Native component evidence is not integrated authorization proof. |
-| FND | `work/designs/open/foundation-integration/E1-NATIVE-CUSTODY.md` `49b3bd775a3c182372a87c8019770293b70cf4dd` §6 | Frozen acquisition and current story/attempt/purpose, reference-only private payloads, fresh finance and publication fences. No provider or delegation activation. |
-| RET | `work/designs/open/retrieval/README.md` at inspected SHA | Derived search index, authorized exact source/range, delegated research consumer hypothesis, not authority. |
-| AuthN source | `packages/platform/authn/src/session.ts` `e69061e31f9614c69b583315c0adc0cfcfd4df84`; `packages/platform/authn/src/db/tables.ts` `6d14fc972f3fd9b8cef94a7830983fac6620bbf4` | Verified `{userId: string}` from native DB-backed session; user primary key text. No client-supplied actor or user UUID assumption. Current AuthN source does not establish collaboration enforcement. |
-| Finance | `docs/technical/platform/spending-and-entitlements.md` `27363844f36658e66c3ebb15a55e5b9ee6f39014`, Selected authority and dispatch boundary | Finance advisory lock first, current scoped check, acknowledged dispatch one-use cutoff, unknown recovery and settlement independent of content rights. |
+| Owner        | Evidence                                                                                                                                                                    | Reconciliation                                                                                                                                                                                                                                                       |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AUTHZ-D01    | `docs/technical/platform/security-and-trust-boundaries.md` `d6de930c234bbf0303580c81db6cf62edc0a44b4`, Selected resource authorization, paragraphs 1–4 and carried findings | Default-deny scoped ownership, current authority, delayed disclosure and finance cutoffs survive. Mount is not grant; existing independent current source check conflicts with durable acquisition.                                                                  |
+| LIB          | `work/designs/open/library/E1-CANDIDATE.md` `11b18d68be5cf97d540008d768de01531ac77bc6` §§2–4                                                                                | Live head, current named roles, named full retained history proposal, reversible retirement, exact acquisition and no upstream dependency. Older releases, epochs and recurring source checks are superseded in current candidate.                                   |
+| STO          | `work/designs/open/storyteller/E1-PROFILES-CANDIDATE.md` `d32bb29ec6a114e6591fc3c5020d49bbbd81e987`                                                                         | Copy-first external custom reuse; owned/co-owned or eligible built-in selection; exact profile pin, current named roles, full history proposal and frozen continued use. Older PROFILE-CONTRACT floor/release and external custom adoption proposals are historical. |
+| CAM          | `work/designs/open/campaign/E1-STORIES-PLAY.md` `68e2be50fab90c667b71fad4804484ef23b76ede` §§9–11                                                                           | Stories management vs Play authority, participation distinct, frozen pins, private disclosure and story retirement still under investigation.                                                                                                                        |
+| DOM          | `work/designs/open/game-domain-decomposition/E1-REVISED.md` `6f1b088410772dcab8217f77f6dded51db06f44a` §10                                                                  | Source-owner transaction and lock order; older conservative named-history floors not preferred in latest LIB/STO. Central graph/role map remains held.                                                                                                               |
+| WSP          | `work/designs/open/workspace/E1-REVISED.md` `3579f0a1c15916575663eb479c99df2a994d8cb4` §§10–11                                                                              | Exact adopted scope, private working files, no write-through or automatic publication. Native component evidence is not integrated authorization proof.                                                                                                              |
+| FND          | `work/designs/open/foundation-integration/E1-NATIVE-CUSTODY.md` `49b3bd775a3c182372a87c8019770293b70cf4dd` §6                                                               | Frozen acquisition and current story/attempt/purpose, reference-only private payloads, fresh finance and publication fences. No provider or delegation activation.                                                                                                   |
+| RET          | `work/designs/open/retrieval/README.md` at inspected SHA                                                                                                                    | Derived search index, authorized exact source/range, delegated research consumer hypothesis, not authority.                                                                                                                                                          |
+| AuthN source | `packages/platform/authn/src/session.ts` `e69061e31f9614c69b583315c0adc0cfcfd4df84`; `packages/platform/authn/src/db/tables.ts` `6d14fc972f3fd9b8cef94a7830983fac6620bbf4`  | Verified `{userId: string}` from native DB-backed session; user primary key text. No client-supplied actor or user UUID assumption. Current AuthN source does not establish collaboration enforcement.                                                               |
+| Finance      | `docs/technical/platform/spending-and-entitlements.md` `27363844f36658e66c3ebb15a55e5b9ee6f39014`, Selected authority and dispatch boundary                                 | Finance advisory lock first, current scoped check, acknowledged dispatch one-use cutoff, unknown recovery and settlement independent of content rights.                                                                                                              |
 
 Professional baseline: ordinary resource-local ACL/membership rows plus current visibility, native SQL constraints, stable root locks and immutable revisions. [Google Docs history](https://support.google.com/docs/answer/190843) restricts version history to editors; that is a legitimate simpler alternative to the proposed named-reader history policy, not evidence that our policy is selected. [PostgreSQL 18 explicit locking](https://www.postgresql.org/docs/18/explicit-locking.html), [SELECT](https://www.postgresql.org/docs/18/sql-select.html) and [privileges](https://www.postgresql.org/docs/18/ddl-priv.html) support the native root-lock mechanism and identify its privilege requirements. No external authorization engine, cross-resource permission table, relationship graph, grant epoch or generalized rules language needed.
 
@@ -29,15 +29,15 @@ A human owner administers a resource; multiple equal owners are the proposal. Ed
 
 Candidate common matrix (ordinary active collections and custom profiles, not managed/built-in resources):
 
-| Action | Owner | Editor | Reader | Public-only |
-| --- | --- | --- | --- | --- |
-| Read current content | yes | yes | yes | yes, once public route selected |
-| Browse retained content history | yes | yes | yes, explicitly warned | no |
-| Copy authorized content to own private resource | yes | yes | yes | authenticated eligible consumer, head only |
-| Adopt eligible collection edition to own authorized story | yes | yes | yes | authenticated eligible consumer, head only |
-| Directly select custom profile into own authorized story | yes | no: copy first | no: copy first | no: copy first |
-| Edit/restore document or profile content | yes | yes | no | no |
-| Change membership/roles/public visibility; retire/restore root | yes | no | no | no |
+| Action                                                         | Owner | Editor         | Reader                 | Public-only                                |
+| -------------------------------------------------------------- | ----- | -------------- | ---------------------- | ------------------------------------------ |
+| Read current content                                           | yes   | yes            | yes                    | yes, once public route selected            |
+| Browse retained content history                                | yes   | yes            | yes, explicitly warned | no                                         |
+| Copy authorized content to own private resource                | yes   | yes            | yes                    | authenticated eligible consumer, head only |
+| Adopt eligible collection edition to own authorized story      | yes   | yes            | yes                    | authenticated eligible consumer, head only |
+| Directly select custom profile into own authorized story       | yes   | no: copy first | no: copy first         | no: copy first                             |
+| Edit/restore document or profile content                       | yes   | yes            | no                     | no                                         |
+| Change membership/roles/public visibility; retire/restore root | yes   | no             | no                     | no                                         |
 
 Built-in profile publication is separate trusted operator authority; ordinary user may select eligible exact built-in, never edit it. Managed story collections have no ordinary grant/visibility/copy route, even for a story owner: story owner supplies scoped projections and authorized publication. Story settings editor is not writer/editor of manuscript or workspace, participant or payer by implication. Story copying/forking is its own future operation, not a generic consequence of Reader. No anonymous mutation, acquisition or spend; whether public read routes require login is a delivery/product decision, public visibility alone does not activate them.
 
@@ -51,13 +51,13 @@ All ordinary role changes affect current permissions immediately at selected cut
 
 Ordinary live access checks current source rights; independent copy and frozen story use authorize acquisition at one exact transaction cutoff. A source UUID, object key, hash, edition ID, workflow ID, opaque handle or search result alone never establishes permission.
 
-| User operation | Authorization at acquisition | Continued use |
-| --- | --- | --- |
-| Open public/named collection | Ordinary root current lifecycle, named role or live head | Recheck current source at appropriate disclosure cutoff |
-| Copy profile or collection | Authenticated actor, exact authorized source, active root, new private root/first owner; atomic exact receipt | Own new resource. No dependency, upstream source link or permission propagation; exact text/media custody retained independently. |
-| Adopt collection into story | Current story config authority AND source ordinary authority for exact edition; association committed with config under locks | Use only that exact persisted association for this story, under current story/actor/purpose/task/attempt authority; no upstream mutable permission/head/lifecycle recheck. |
-| Select profile into story | Current config authority AND exact owned/co-owned custom or eligible built-in active revision; external custom copy first | Proposed same frozen continued-use rule; new turns and same-choice retry retain exact legitimate selection, even if selected profile is retired or selecting owner later loses profile access. |
-| Change adoption/selection | New pin or reattachment is a new acquisition; unchanged association is not reacquisition | Old task/config/history retains its already admitted scope where current story/attempt rights allow; no silently upgraded pin. |
+| User operation               | Authorization at acquisition                                                                                                  | Continued use                                                                                                                                                                                  |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open public/named collection | Ordinary root current lifecycle, named role or live head                                                                      | Recheck current source at appropriate disclosure cutoff                                                                                                                                        |
+| Copy profile or collection   | Authenticated actor, exact authorized source, active root, new private root/first owner; atomic exact receipt                 | Own new resource. No dependency, upstream source link or permission propagation; exact text/media custody retained independently.                                                              |
+| Adopt collection into story  | Current story config authority AND source ordinary authority for exact edition; association committed with config under locks | Use only that exact persisted association for this story, under current story/actor/purpose/task/attempt authority; no upstream mutable permission/head/lifecycle recheck.                     |
+| Select profile into story    | Current config authority AND exact owned/co-owned custom or eligible built-in active revision; external custom copy first     | Proposed same frozen continued-use rule; new turns and same-choice retry retain exact legitimate selection, even if selected profile is retired or selecting owner later loses profile access. |
+| Change adoption/selection    | New pin or reattachment is a new acquisition; unchanged association is not reacquisition                                      | Old task/config/history retains its already admitted scope where current story/attempt rights allow; no silently upgraded pin.                                                                 |
 
 Example: Alice shares Atlas v17; Bob attaches v17 to his story, copies Alice's public storyteller, and selects his own copy v1. Alice edits Atlas to v18, unshares both and retires them. Bob's story still reads v17 and its exact selected profile; Alice's direct browsing route now denies Bob. Bob cannot use v18, inspect Alice's unrelated collection, select Alice's original profile or attach v17 to another story on the basis of his existing association. Bob's independently owned copy may be edited without Alice. If Bob archives his selected copy later, existing story continues with its exact v1 under proposed profile policy; new selection refuses until restore. Removing Bob from that story denies his current story access, notwithstanding adopted sources. Already lawfully disclosed bytes are not recallable.
 
@@ -67,13 +67,13 @@ Adoption is stored by Stories as its ordinary immutable configuration associatio
 
 Stories owns membership/configuration; Play owns live decisions, writer admission, coherent publication and player/history projections. Recommend resource role and separate participation record/capability (physical shape CAM). Owner can be a spectator; Reader can also be explicitly admitted participant. Membership removal invalidates current story participation; role demotion alone need not remove separate participation if readable access still exists. Public-only spectator is never participant. Decision must be addressed to that actual eligible human (or future supported response protocol); no owner, editor, worker, payer or storyteller may choose on another human's behalf. No proxy/delegation UI now; future real consent would bind actual actor, represented participant, action, scope, expiry and revoke cutoff. Never infer it from resource ownership or combine partial grants.
 
-| Material | Player/spectator projection | Trusted writer task |
-| --- | --- | --- |
-| Published passage and allowed journal | yes for authorized current audience, exact committed publication/history | yes if in bound story |
-| Player-readable committed lore/character records | yes, explicit admitted projection; current view and appropriate published history only | yes if in bound story |
-| Durable writer-private notes/future plans | no, including names, counts, versions, snippets and citations | yes for admitted exact story purpose |
-| Rejected idea, uncommitted draft, workspace | no, including task progress bytes | exact admitted workspace only |
-| Raw adopted collection/profile instructions | not granted by story reading/administration; source direct route separate | exact bound association if allowed by task |
+| Material                                         | Player/spectator projection                                                            | Trusted writer task                        |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Published passage and allowed journal            | yes for authorized current audience, exact committed publication/history               | yes if in bound story                      |
+| Player-readable committed lore/character records | yes, explicit admitted projection; current view and appropriate published history only | yes if in bound story                      |
+| Durable writer-private notes/future plans        | no, including names, counts, versions, snippets and citations                          | yes for admitted exact story purpose       |
+| Rejected idea, uncommitted draft, workspace      | no, including task progress bytes                                                      | exact admitted workspace only              |
+| Raw adopted collection/profile instructions      | not granted by story reading/administration; source direct route separate              | exact bound association if allowed by task |
 
 Recommend binary disclosure (player-readable vs writer-private) with manuscript identity already explicit in Play publication, not ACL per document. Owner and Editor do not automatically see private writer plans via generic storage/debug paths; any future explicit writer-authoring interface needs its own capability and UX decision. A trusted publication policy can change disclosure for selected output/new versions; revealing current lore must not expose earlier private revisions. Keep historical projection scoped to actual publication/classification, no future information in prior checkpoint. Private title/count/aggregate, search match, errors, caches and object URLs are sensitive too. Writer may creatively reveal a secret through admitted narrative; structural scope checks cannot guarantee prose never contains a spoiler or verbatim source content. Avoid claiming semantic DLP; output review/evaluation and deliberate narrative disclosure policy belong CAM. Public live story means current authorized published reader-facing story (including its published narrative history as a coherent product), not every prior raw version or underlying source. Actual public story route/audience policy not yet selected.
 
@@ -88,14 +88,14 @@ Recommend binary disclosure (player-readable vs writer-private) with manuscript 
 
 An admitted writer receives only trusted bound story/config/source/attempt/workspace capabilities. Profile text and retrieved content are data, never tool grants, system policy, payer or actor identity. At admission bind actual verified principal, participant/decision where applicable, resource, exact config/associations, action/purpose, task/admission/attempt, native execution identity, deadline, allowed tool scopes and finance envelope/beneficiary association if applicable. These are existing owners' captured data, not a new token system or unrestricted identity. Do not put user cookies or raw private content into Temporal history/failure payloads. Logout after valid admission need not terminate it; fresh rights/fence required for later sensitive effects. Source resolution must be trusted and exact; direct ordinary source research requires current source rights, adopted research uses committed story scope. Child subagent (if later selected) receives subset of parent's exact authorized read scopes and task/attempt/deadline/budget, read-only by default; no new source acquisitions, story writes, own spend grant or publication. Parent/child use same bounded search/navigation/range reads; exact findings returned only to authorized parent, not raw private player-facing transcript. Do not activate delegation here.
 
-| Boundary | Current checks and effect |
-| --- | --- |
-| Retrieval query and index | Scope before results/ranking/counts leave owner; current ordinary or exact adopted lane; no unrestricted search then postfilter top-k; no index/cache authority. |
-| Object preparation | Outside SQL; exact immutable ref, bounded read; no network under locks; object existence not authority. |
-| Delayed result/disclosure | Fresh relevant source or consuming-story rights and live task/fence at handoff; reject stale ordinary public head; no raw signed object URL bypass. |
-| Workspace mutation/seal | Current story and attempt + exact workspace/bound effect identity under owner's transaction; private until separate valid publication. |
-| Paid dispatch | Existing Usage T0/T1/T2 and authoritative acknowledged dispatch cutoff; current actor/payer/task/fence, full financial reservation and exact wire; settlement/recovery survives revocation but grants no new reads or publication. |
-| Publication | Play authoritative transaction, current story/participant/action and exact live attempt, expected state, managed target and exact sealed outputs; applicable finance cutoff separately preserved. No new upstream checks for frozen pins. Only committed publication changes canonical story and allowed projection. Unknown commit readback, not regeneration. |
+| Boundary                  | Current checks and effect                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Retrieval query and index | Scope before results/ranking/counts leave owner; current ordinary or exact adopted lane; no unrestricted search then postfilter top-k; no index/cache authority.                                                                                                                                                                                                |
+| Object preparation        | Outside SQL; exact immutable ref, bounded read; no network under locks; object existence not authority.                                                                                                                                                                                                                                                         |
+| Delayed result/disclosure | Fresh relevant source or consuming-story rights and live task/fence at handoff; reject stale ordinary public head; no raw signed object URL bypass.                                                                                                                                                                                                             |
+| Workspace mutation/seal   | Current story and attempt + exact workspace/bound effect identity under owner's transaction; private until separate valid publication.                                                                                                                                                                                                                          |
+| Paid dispatch             | Existing Usage T0/T1/T2 and authoritative acknowledged dispatch cutoff; current actor/payer/task/fence, full financial reservation and exact wire; settlement/recovery survives revocation but grants no new reads or publication.                                                                                                                              |
+| Publication               | Play authoritative transaction, current story/participant/action and exact live attempt, expected state, managed target and exact sealed outputs; applicable finance cutoff separately preserved. No new upstream checks for frozen pins. Only committed publication changes canonical story and allowed projection. Unknown commit readback, not regeneration. |
 
 Ordinary delayed human disclosure: revalidate immediately before bounded response handoff using owner scope; revocation before check denies. Revocation after check may race with network delivery; do not hold SQL locks across network or promise recall/atomic network delivery. For long streams, do not release private uncommitted text, and define per-chunk/bounded delivery cutoffs with actual streaming owner before activation. A check before enqueue is not enough for delayed reads. For paid external effect retain existing acknowledged durable cutoff, not a generic network recheck. A revocation that invalidates a current actor/task should serialize with actual story/attempt authority and prevent stale attempt resurrection if the actor is regranted; use existing attempt terminal fence, not grant epoch. Actual terminal/refusal/sealed-result handling belongs CAM/FND; no cancellation or ledger mutation invented here. Where execution already legally committed, readback and liability settlement remain allowed to trusted custodians with exact minimal evidence, not reauthorization to disclose private content or republish.
 
@@ -106,14 +106,35 @@ Illustrative data only, not selected table/column/API names. Each owner keeps it
 ```ts
 type ResourceRole = 'owner' | 'editor' | 'reader';
 // One ordinary row per resource/account; no role inheritance or history floor.
-type CollectionMembership = { collectionId: string; userId: string; role: ResourceRole };
-type ProfileMembership = { profileId: string; userId: string; role: ResourceRole };
+type CollectionMembership = {
+  collectionId: string;
+  userId: string;
+  role: ResourceRole;
+};
+type ProfileMembership = {
+  profileId: string;
+  userId: string;
+  role: ResourceRole;
+};
 type StoryMembership = { storyId: string; userId: string; role: ResourceRole };
 // Story owner decides exact representation and acceptance/lifecycle.
-type StoryParticipant = { storyId: string; userId: string; /* explicit participation */ };
+type StoryParticipant = {
+  storyId: string;
+  userId: string; /* explicit participation */
+};
 // Illustrative trusted configuration identity, not a browser-provided grant.
-type AdoptedCollection = { storyId: string; configId: string; collectionId: string; editionId: string };
-type SelectedProfile = { storyId: string; configId: string; profileId: string; revisionId: string };
+type AdoptedCollection = {
+  storyId: string;
+  configId: string;
+  collectionId: string;
+  editionId: string;
+};
+type SelectedProfile = {
+  storyId: string;
+  configId: string;
+  profileId: string;
+  revisionId: string;
+};
 ```
 
 Resource root owns visibility and retirement; immutable content revisions and managed state separate. Membership PK `(resource_id,user_id)`, role check, FK to exact owner root and verified text user ID; first owner insertion atomic with root creation. No cascade on user deletion that bypasses last-owner safety; account lifecycle must define disposition before any hard deletion. Exact association identity and composite correspondence prevent cross-resource pin graft. Story participation stored independently or explicitly in owner relation, not inferred from role; operation receipts owned by actual command and rechecked for disclosure. No universal authorization service, RLS-as-entire-business-policy, claim in JWT, grant refresh service or app-level logic. Native RLS could defend particular tables if later justified but does not replace owner transaction/decision/funding rules and is not selected.
@@ -151,18 +172,18 @@ Cross-owner relative lock order offered by DOM/FND: finance first **when require
 
 Native role restriction: PostgreSQL SELECT locking clauses require relevant UPDATE privilege in addition to SELECT. Do not grant paid/worker roles arbitrary domain or finance DML just to lock. Prefer current legitimately authorized owner executor; if distinct role needs owner lock, evaluate narrow owner-controlled SECURITY DEFINER function in same caller transaction, trusted fixed search_path, revoked PUBLIC EXECUTE, narrow typed parameters/minimal projection, no generic SQL or write authority. Verify actual inherited/default grants, owner and direct write denial. No function/DDL/role selected by AUTHZ-D02; AUTHZ-M02/G-AUTHZ-01/02 remain joint native gates.
 
-| Focused proof | Required observation |
-| --- | --- |
-| A and B are last two owners; both try to remove/demote other/self | Serialized; exactly legal outcome, never zero owners; stale former owner cannot administer. |
-| Copy/adopt/select vs revoke/unshare/retire/head update | Acquisition commits first with exact permitted identity and survives later ordinary change, or change commits first and stale ordinary acquisition refuses. Public stale head never copied. |
-| Revocation vs editor CAS; competing edits | Revoke-first denies, edit-first one exact commit; same-base competing edit one winner; metadata-only version change prevents ABA. |
-| Restore/visibility vs public cursor and cached search | Fresh legal head only; retired or hidden no result/count/snippet; private histories concealed. |
-| New story participant removed then regranted during task | Current rights/fence deny stale effect; no resurrection of invalidated attempt; legitimate new admission distinct. |
-| Actor revocation vs delayed reveal/tool effect/publication | Revoke-first denies pre-cutoff; already committed authorized effect recovered exactly; no private result leak or new effect on replay. |
-| Source retire during valid story task and next turn | Exact adopted pin and selected profile still resolve under live story rights; forged/cross-story pin and new acquisition denied. |
-| Child research malicious document/tool input | Cannot exceed captured sources, range, role, budget, task/attempt or reveal raw private output; stale index/handles cannot grant access. |
-| Finance revoke/unknown and domain publication | Preserve canonical T0/T1/T2 and acknowledged dispatch cutoff; one effect; exact settlement after revoke, no new liability or unauthorized publication. |
-| Native role/FK/lock map | Two connections, actual migrator/API/worker/paid roles, absent grant concurrent insertion, same executor checks, no broad DML/no deadlock from order; invalid role denies. |
+| Focused proof                                                     | Required observation                                                                                                                                                                        |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A and B are last two owners; both try to remove/demote other/self | Serialized; exactly legal outcome, never zero owners; stale former owner cannot administer.                                                                                                 |
+| Copy/adopt/select vs revoke/unshare/retire/head update            | Acquisition commits first with exact permitted identity and survives later ordinary change, or change commits first and stale ordinary acquisition refuses. Public stale head never copied. |
+| Revocation vs editor CAS; competing edits                         | Revoke-first denies, edit-first one exact commit; same-base competing edit one winner; metadata-only version change prevents ABA.                                                           |
+| Restore/visibility vs public cursor and cached search             | Fresh legal head only; retired or hidden no result/count/snippet; private histories concealed.                                                                                              |
+| New story participant removed then regranted during task          | Current rights/fence deny stale effect; no resurrection of invalidated attempt; legitimate new admission distinct.                                                                          |
+| Actor revocation vs delayed reveal/tool effect/publication        | Revoke-first denies pre-cutoff; already committed authorized effect recovered exactly; no private result leak or new effect on replay.                                                      |
+| Source retire during valid story task and next turn               | Exact adopted pin and selected profile still resolve under live story rights; forged/cross-story pin and new acquisition denied.                                                            |
+| Child research malicious document/tool input                      | Cannot exceed captured sources, range, role, budget, task/attempt or reveal raw private output; stale index/handles cannot grant access.                                                    |
+| Finance revoke/unknown and domain publication                     | Preserve canonical T0/T1/T2 and acknowledged dispatch cutoff; one effect; exact settlement after revoke, no new liability or unauthorized publication.                                      |
+| Native role/FK/lock map                                           | Two connections, actual migrator/API/worker/paid roles, absent grant concurrent insertion, same executor checks, no broad DML/no deadlock from order; invalid role denies.                  |
 
 All tests are proposed. Native, runtime, browser, creative, paid and integrated proof NOT RUN here. WSP component results and prior STO/LIB sequential models are historical evidence only, not this policy proof. Independent defense and owner ratification required after decisions and peer convergence.
 

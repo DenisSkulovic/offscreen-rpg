@@ -6,12 +6,25 @@ import { observeTemporalReady, observeTemporalRelease } from '../readiness.mjs';
 
 const context = 'kind-offscreen-release';
 const namespace = 'lab-temporal';
-const values = parse(readFileSync(new URL('../values.yaml', import.meta.url), 'utf8'));
+const values = parse(
+  readFileSync(new URL('../values.yaml', import.meta.url), 'utf8'),
+);
 
-function fixture({ releaseStatus = 'deployed', absent = false, unreadable = false, stale = false, foreign = false, health = 'SERVING', ui = true, driftedImage = false } = {}) {
+function fixture({
+  releaseStatus = 'deployed',
+  absent = false,
+  unreadable = false,
+  stale = false,
+  foreign = false,
+  health = 'SERVING',
+  ui = true,
+  driftedImage = false,
+} = {}) {
   const calls = [];
   const ok = (value) => ({
-    ok: true, status: 0, stdout: typeof value === 'string' ? value : JSON.stringify(value),
+    ok: true,
+    status: 0,
+    stdout: typeof value === 'string' ? value : JSON.stringify(value),
   });
   const run = (command, args) => {
     calls.push({ command, args });
@@ -21,17 +34,29 @@ function fixture({ releaseStatus = 'deployed', absent = false, unreadable = fals
       assert.ok(args.includes(context));
       assert.ok(args.includes(namespace));
       if (unreadable) return { ok: false, stdout: '' };
-      return ok(absent ? [] : [{
-        name: 'temporal', namespace, chart: 'temporal-1.8.0',
-        app_version: '1.32.2', revision: '1', status: releaseStatus,
-      }]);
+      return ok(
+        absent
+          ? []
+          : [
+              {
+                name: 'temporal',
+                namespace,
+                chart: 'temporal-1.8.0',
+                app_version: '1.32.2',
+                revision: '1',
+                status: releaseStatus,
+              },
+            ],
+      );
     }
     assert.equal(command, 'kubectl');
     assert.equal(args[1], context);
     if (args.includes('config')) {
       return ok({
         contexts: [{ name: context, context: { cluster: context } }],
-        clusters: [{ name: context, cluster: { server: 'https://127.0.0.1:6443' } }],
+        clusters: [
+          { name: context, cluster: { server: 'https://127.0.0.1:6443' } },
+        ],
       });
     }
     if (args.includes('exec')) return ok(health);
@@ -40,26 +65,63 @@ function fixture({ releaseStatus = 'deployed', absent = false, unreadable = fals
     const type = args[get + 1];
     const name = args[get + 2] === '-n' ? args[get + 4] : args[get + 2];
     if (type === 'namespace') {
-      return ok({ metadata: { name, uid: 'baseline-uid', labels: { 'offscreen.rpg/lab': 'disposable', 'app.kubernetes.io/part-of': 'temporal' } } });
+      return ok({
+        metadata: {
+          name,
+          uid: 'baseline-uid',
+          labels: {
+            'offscreen.rpg/lab': 'disposable',
+            'app.kubernetes.io/part-of': 'temporal',
+          },
+        },
+      });
     }
     const metadata = {
-      name, namespace, generation: 2,
+      name,
+      namespace,
+      generation: 2,
       labels: {
         'app.kubernetes.io/instance': 'temporal',
         'app.kubernetes.io/managed-by': 'Helm',
       },
       annotations: {
-        'meta.helm.sh/release-name': foreign && name === 'temporal-frontend' ? 'foreign' : 'temporal',
+        'meta.helm.sh/release-name':
+          foreign && name === 'temporal-frontend' ? 'foreign' : 'temporal',
         'meta.helm.sh/release-namespace': namespace,
       },
     };
     if (type === 'deployment') {
       if (!ui && name === 'temporal-web') return ok('');
       return ok({
-        metadata, spec: { replicas: 1, template: { spec: { containers: [{ image: driftedImage && name === 'temporal-history' ? 'temporalio/server:wrong' : 'temporalio/image:' + values[name === 'temporal-web' ? 'web' : name === 'temporal-admintools' ? 'admintools' : 'server'].image.tag }] } } },
+        metadata,
+        spec: {
+          replicas: 1,
+          template: {
+            spec: {
+              containers: [
+                {
+                  image:
+                    driftedImage && name === 'temporal-history'
+                      ? 'temporalio/server:wrong'
+                      : 'temporalio/image:' +
+                        values[
+                          name === 'temporal-web'
+                            ? 'web'
+                            : name === 'temporal-admintools'
+                              ? 'admintools'
+                              : 'server'
+                        ].image.tag,
+                },
+              ],
+            },
+          },
+        },
         status: {
           observedGeneration: stale && name === 'temporal-history' ? 1 : 2,
-          replicas: 1, readyReplicas: 1, updatedReplicas: 1, availableReplicas: 1,
+          replicas: 1,
+          readyReplicas: 1,
+          updatedReplicas: 1,
+          availableReplicas: 1,
         },
       });
     }
@@ -67,7 +129,8 @@ function fixture({ releaseStatus = 'deployed', absent = false, unreadable = fals
       return ok({
         metadata,
         spec: {
-          type: 'ClusterIP', clusterIP: '10.96.0.23',
+          type: 'ClusterIP',
+          clusterIP: '10.96.0.23',
           selector: {
             'app.kubernetes.io/instance': 'temporal',
             'app.kubernetes.io/name': 'temporal',
@@ -83,8 +146,14 @@ function fixture({ releaseStatus = 'deployed', absent = false, unreadable = fals
 }
 
 test('absent and unreadable release are distinct', () => {
-  assert.equal(observeTemporalRelease('release', fixture({ absent: true })).state, 'absent');
-  assert.equal(observeTemporalRelease('release', fixture({ unreadable: true })).state, 'unreadable');
+  assert.equal(
+    observeTemporalRelease('release', fixture({ absent: true })).state,
+    'absent',
+  );
+  assert.equal(
+    observeTemporalRelease('release', fixture({ unreadable: true })).state,
+    'unreadable',
+  );
 });
 
 test('pending release is not ready and does not invoke the health command', () => {
@@ -96,14 +165,23 @@ test('pending release is not ready and does not invoke the health command', () =
 test('owned current deployments and serving frontend establish readiness', () => {
   const f = fixture();
   assert.deepEqual(observeTemporalReady('release', f), {
-    ok: true, detail: 'Temporal core and UI ready',
-    coreReady: true, adminReady: true, webReady: true,
+    ok: true,
+    detail: 'Temporal core and UI ready',
+    coreReady: true,
+    adminReady: true,
+    webReady: true,
   });
   assert.ok(f.calls.some(({ args }) => args.includes('exec')));
 });
 
 test('foreign, stale, or non-serving core refuses readiness', () => {
-  for (const options of [{ foreign: true }, { stale: true }, { driftedImage: true }, { health: 'NOT_SERVING' }, { health: 'unexpected SERVING text' }]) {
+  for (const options of [
+    { foreign: true },
+    { stale: true },
+    { driftedImage: true },
+    { health: 'NOT_SERVING' },
+    { health: 'unexpected SERVING text' },
+  ]) {
     assert.equal(observeTemporalReady('release', fixture(options)).ok, false);
   }
 });

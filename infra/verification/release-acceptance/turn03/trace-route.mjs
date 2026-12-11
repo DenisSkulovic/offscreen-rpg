@@ -142,13 +142,17 @@ export function readStorySnapshot(body) {
     ? body.current.interaction
     : null;
   const interactionId = interaction == null ? null : pickString(interaction.id);
-  const specification = interaction && isRecord(interaction.specification)
-    ? interaction.specification
-    : null;
-  const options = specification && Array.isArray(specification.options)
-    ? specification.options
-    : [];
-  const first = options.find((option) => isRecord(option) && pickString(option.id));
+  const specification =
+    interaction && isRecord(interaction.specification)
+      ? interaction.specification
+      : null;
+  const options =
+    specification && Array.isArray(specification.options)
+      ? specification.options
+      : [];
+  const first = options.find(
+    (option) => isRecord(option) && pickString(option.id),
+  );
   const optionId = first && isRecord(first) ? pickString(first.id) : null;
   const lineage = isRecord(body.lineage) ? body.lineage : null;
   return {
@@ -248,7 +252,10 @@ export async function runPublicRouteTrace(args) {
     },
   );
   if (opening.status !== 202) {
-    throw new TraceAbort('FAIL', `Opening admission returned ${opening.status}`);
+    throw new TraceAbort(
+      'FAIL',
+      `Opening admission returned ${opening.status}`,
+    );
   }
 
   let openingReady = false;
@@ -331,7 +338,10 @@ export async function runPublicRouteTrace(args) {
     },
   });
   if (admitted.status !== 202) {
-    throw new TraceAbort('FAIL', `Resolution admission returned ${admitted.status}`);
+    throw new TraceAbort(
+      'FAIL',
+      `Resolution admission returned ${admitted.status}`,
+    );
   }
 
   let scene2 = null;

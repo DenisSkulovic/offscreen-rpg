@@ -2,11 +2,11 @@
 
 Base SHA `0822bd20fe1022a635a397c7f6e84bd9a0838d1f`; actual branch/HEAD must be refreshed. State: draft; selected task: none. Shared path custody and cross-Change dependencies: [group register](../EPIC.md). Cards use current paths; final structural integration is 06. No child staging/commit, no unassigned tests or independent architecture research. Contract anchors: [source map](SOURCE-MAP.md), [proof](VERIFICATION.md).
 
-| Task | Result | Source prerequisites (not a blanket Change wait) |
-| --- | --- | --- |
-| T01 | Share the actual edit transaction | none |
-| T02 | Make snapshot authority marker-aware | none; uses existing attempt column, 03 owns locked fences |
-| T03 | Retire unused wrapper and keep real mounted witnesses | T02; DOM-E3-00 T01 runGrep refit source |
+| Task | Result                                                | Source prerequisites (not a blanket Change wait)          |
+| ---- | ----------------------------------------------------- | --------------------------------------------------------- |
+| T01  | Share the actual edit transaction                     | none                                                      |
+| T02  | Make snapshot authority marker-aware                  | none; uses existing attempt column, 03 owns locked fences |
+| T03  | Retire unused wrapper and keep real mounted witnesses | T02; DOM-E3-00 T01 runGrep refit source                   |
 
 ## T01 | Share the actual edit transaction | DRAFT (design and plan gate)
 

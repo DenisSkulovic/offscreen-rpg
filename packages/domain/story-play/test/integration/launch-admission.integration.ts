@@ -400,11 +400,12 @@ test('an unacknowledged commit is commitUnknown and the status answers from dura
     );
     return { status: 'commitUnknown' };
   };
-  await writesNothing(async () => { assert.deepEqual(
+  await writesNothing(async () => {
+    assert.deepEqual(
       await h.launch(p, rolledBack, { financeTransaction: aborted }),
       { status: 'commitUnknown' },
-    ); },
-  );
+    );
+  });
   assert.deepEqual(await status(p, rolledBack, rolledBack.quoteToken), {
     status: 'launch_unknown',
     certainAfter: rolledBack.expiresAt,

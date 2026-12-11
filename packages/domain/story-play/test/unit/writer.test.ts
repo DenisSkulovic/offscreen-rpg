@@ -437,7 +437,15 @@ test('an unidentified, failed or cancelled read records nothing', async () => {
       undefined,
       'recoverable',
     ],
-    [{ afterRead: () => { controller.abort(); } }, controller.signal, 'cancelled'],
+    [
+      {
+        afterRead: () => {
+          controller.abort();
+        },
+      },
+      controller.signal,
+      'cancelled',
+    ],
   ];
   for (const [over, signal, kind] of cases) {
     const state = world(over);
@@ -555,14 +563,16 @@ const draftMounts: WriterParts['readOnlyMounts'] = (disclose) => ({
       },
     ],
     ...(disclose && {
-      onRead: (draft) => { disclose({
+      onRead: (draft) => {
+        disclose({
           observation: {
             scope: 'draft',
             document_id: draft.id,
             revision: draft.createdAtSequence,
           },
           source: draft.digest,
-        }); },
+        });
+      },
     }),
   }),
 });

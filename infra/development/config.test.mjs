@@ -1428,7 +1428,9 @@ function fakeDatabase({ roleExists = false, userId = ADMIN_USER, fail } = {}) {
     calls: [],
     roleExists,
     passwords: [],
-    async checkMigrated() { void 0; },
+    async checkMigrated() {
+      void 0;
+    },
     findUserIdByEmail: async () => userId,
     adminRoleExists: async () => database.roleExists,
     async createAdminRole(password) {

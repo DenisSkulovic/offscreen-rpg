@@ -88,8 +88,6 @@ test('a cursor of another actor or a malformed one is refused before any query',
 
 test('limit is bounded and unknown input keys are refused', async () => {
   for (const input of [{ limit: 51 }, { limit: 0 }, { userId: 'x' }]) {
-    await assert.rejects(
-      listMemberStories({} as Db, { userId: 'u' }, input),
-    );
+    await assert.rejects(listMemberStories({} as Db, { userId: 'u' }, input));
   }
 });

@@ -499,7 +499,12 @@ test(
     const run = recordingHelmRun(calls);
     const namespace = readPlatformProfile('release').namespaces.redis;
     const rendered = renderRedisChart('release', { run });
-    assertRenderedObjects(rendered, namespace, 'offscreen.rpg/lab', 'disposable');
+    assertRenderedObjects(
+      rendered,
+      namespace,
+      'offscreen.rpg/lab',
+      'disposable',
+    );
     assert.equal(calls.length, 3);
     assert.deepEqual(calls[0], ['version', '--short']);
     assertHelmLintArgv(calls[1], namespace);
@@ -586,12 +591,30 @@ test('negative: lintRedisChart refuses HELM_DRIVER override in runner env', () =
 
 test('real Helm validates isolated fault chart while production rejects zero digest', () => {
   const namespace = 'offscreen-redis-proof-0123456789abcdef0123456789abcdef';
-  const fault = prepareFaultValidatedChartCopy(runPlatformCommand, 'release', namespace);
+  const fault = prepareFaultValidatedChartCopy(
+    runPlatformCommand,
+    'release',
+    namespace,
+  );
   try {
-    const result = helm(['template', 'redis', fault.chartRoot, '--namespace', namespace,
-      '-f', join(fault.chartRoot, 'values.yaml'), '-f', join(fault.chartRoot, 'profiles', 'release.yaml')]);
+    const result = helm([
+      'template',
+      'redis',
+      fault.chartRoot,
+      '--namespace',
+      namespace,
+      '-f',
+      join(fault.chartRoot, 'values.yaml'),
+      '-f',
+      join(fault.chartRoot, 'profiles', 'release.yaml'),
+    ]);
     assert.equal(result.ok, true, result.stderr || result.stdout);
     assert.ok(result.stdout.includes(FAULT_ONLY_REDIS_IMAGE));
-  } finally { fault.dispose(); }
-  assert.equal(renderWithValuesOverlay('image: ' + FAULT_ONLY_REDIS_IMAGE + '\n').ok, false);
+  } finally {
+    fault.dispose();
+  }
+  assert.equal(
+    renderWithValuesOverlay('image: ' + FAULT_ONLY_REDIS_IMAGE + '\n').ok,
+    false,
+  );
 });

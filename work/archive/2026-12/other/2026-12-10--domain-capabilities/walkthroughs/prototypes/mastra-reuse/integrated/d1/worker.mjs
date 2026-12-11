@@ -10,13 +10,23 @@ const [address, taskQueue, codePath] = process.argv.slice(2);
 const activities = {
   async runMissionActivity(args) {
     const beat = setInterval(() => Context.current().heartbeat(), 300);
-    try { return await runMission(args); } finally { clearInterval(beat); }
+    try {
+      return await runMission(args);
+    } finally {
+      clearInterval(beat);
+    }
   },
   async inspectMission({ dir, mission }) {
-    const db = openDb(join(dir, 'app.db')); openJournal(db);
+    const db = openDb(join(dir, 'app.db'));
+    openJournal(db);
     return assess(db, mission);
   },
 };
-const worker = await Worker.create({ connection: await NativeConnection.connect({ address }), taskQueue, workflowBundle: { codePath }, activities });
+const worker = await Worker.create({
+  connection: await NativeConnection.connect({ address }),
+  taskQueue,
+  workflowBundle: { codePath },
+  activities,
+});
 console.log('worker-ready');
 await worker.run();

@@ -9,7 +9,6 @@
 - Accepted scope is promoted to [Agents](../../../../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04).
 - Construction is planned in the [agent-foundation Change group](../implementation/EPIC.md). It is not commissioned.
 
-
 [Current E1 draft](E1-DRAFT.md) | [Two portable skill specimens](prototypes/skills/). All five candidate dossiers inspected at `016a980c185f7a84a62367b5c7f1b77e99a86844`; proposed common native SDK, shared four-step/four-attempt fixture, exact artifact loading and authority separation. Central freeze/independent portfolio defense pending; no individual SKL review cycle. LLM/Models additive tool-proposal policy and exact shared fixture/source proof remain the joint dependency; see E1 draft §9. No source construction, installation, provider calls, script execution or live operations authorized.
 
 ## Owner intent and investigation scope

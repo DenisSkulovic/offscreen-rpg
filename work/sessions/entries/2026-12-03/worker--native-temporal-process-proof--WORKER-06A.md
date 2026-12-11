@@ -3,6 +3,7 @@
 **Baseline:** `f7685b2272105d27f33b00b0b8e8a81573d2da07`
 
 **Proof:**
+
 - `pnpm --filter @offscreen/temporal-runtime build` PASS
 - `pnpm --filter @offscreen/worker typecheck` PASS
 - `pnpm --filter @offscreen/worker test` PASS (45 unit tests)

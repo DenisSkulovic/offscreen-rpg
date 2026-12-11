@@ -34,9 +34,9 @@ A reader of the dossier and group index infers: ratified at the defended candida
 
 ## planned-impact.v1
 
-| Plane | Change |
-| --- | --- |
-| Product | unchanged; ratification binds internal execution architecture only |
-| Technical | dossier standing records ratified generation-step simplification intent |
-| Code | unchanged |
-| Operations | unchanged; no decoder or spending authority added |
+| Plane      | Change                                                                  |
+| ---------- | ----------------------------------------------------------------------- |
+| Product    | unchanged; ratification binds internal execution architecture only      |
+| Technical  | dossier standing records ratified generation-step simplification intent |
+| Code       | unchanged                                                               |
+| Operations | unchanged; no decoder or spending authority added                       |

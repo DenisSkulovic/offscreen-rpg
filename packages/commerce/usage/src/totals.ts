@@ -47,12 +47,18 @@ export async function moveTotals(
 ): Promise<void> {
   const held = heldOf(after) - (before ? heldOf(before) : 0n);
   const platform = after.settledMicrousd - (before?.settledMicrousd ?? 0n);
-  const account = accountSettled(after) - (before ? accountSettled(before) : 0n);
+  const account =
+    accountSettled(after) - (before ? accountSettled(before) : 0n);
   const rows = [
     { accountId: null, day: null, settled: platform, held },
     { accountId: null, day: after.openedDay, settled: platform, held: 0n },
     { accountId: after.accountId, day: null, settled: account, held },
-    { accountId: after.accountId, day: after.openedDay, settled: account, held: 0n },
+    {
+      accountId: after.accountId,
+      day: after.openedDay,
+      settled: account,
+      held: 0n,
+    },
   ].filter((row) => row.settled !== 0n || row.held !== 0n);
   if (rows.length === 0) {
     return;
@@ -163,7 +169,8 @@ export async function headroomRefusal(
   const usage = await limitUsage(tx, mode, accountId);
   const has = (account: boolean, window: LimitUsage['window']) =>
     usage.some(
-      (limit) => (limit.accountId !== null) === account && limit.window === window,
+      (limit) =>
+        (limit.accountId !== null) === account && limit.window === window,
     );
   if (!has(false, 'lifetime') || !has(false, 'day') || !has(true, 'lifetime')) {
     return 'limit_missing';
@@ -171,7 +178,8 @@ export async function headroomRefusal(
   const over = (account: boolean) =>
     usage.some(
       (limit) =>
-        (limit.accountId !== null) === account && limit.remainingMicrousd < amount,
+        (limit.accountId !== null) === account &&
+        limit.remainingMicrousd < amount,
     );
   if (over(true)) {
     return 'account_limit_exceeded';

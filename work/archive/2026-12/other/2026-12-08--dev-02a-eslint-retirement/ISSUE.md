@@ -8,12 +8,12 @@ Removed retired workspace package identities from `eslint.config.mjs` restrictio
 
 ## Evidence
 
-| Check | Result |
-| --- | --- |
-| Five retired identities absent from package.json manifests | PASS (coordinator receipt on branch) |
-| `eslint.config.mjs` import | PASS |
-| ESLint `--print-config` samples (API, story-play, web, design-system) | PASS |
-| `pnpm lint:web` | PASS |
+| Check                                                                 | Result                               |
+| --------------------------------------------------------------------- | ------------------------------------ |
+| Five retired identities absent from package.json manifests            | PASS (coordinator receipt on branch) |
+| `eslint.config.mjs` import                                            | PASS                                 |
+| ESLint `--print-config` samples (API, story-play, web, design-system) | PASS                                 |
+| `pnpm lint:web`                                                       | PASS                                 |
 
 ## Changed paths
 

@@ -56,7 +56,7 @@ export function answer(
   generation = onGeneration;
 }
 
-globalThis.fetch = (async (
+globalThis.fetch = async (
   input: string | URL | Request,
   init?: RequestInit,
 ) => {
@@ -81,9 +81,9 @@ globalThis.fetch = (async (
     return generation(exchange);
   }
   throw new Error(`UNEXPECTED_NETWORK ${request.method} ${request.url}`);
-});
+};
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- synthetic OpenRouter JSON fixture shape
 type Json = Record<string, any>;
 export const USAGE = {
   prompt_tokens: 4,

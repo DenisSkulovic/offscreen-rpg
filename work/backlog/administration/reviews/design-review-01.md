@@ -91,30 +91,30 @@ All repository references are bound to `fb2ad98da8d6cb3b0db86954ac62adcf0fb090bd
 
 Source inspection anchors:
 
-| Path | Observed Git blob where captured |
-| --- | --- |
-| `packages/commerce/usage/src/admin.ts` | `887bdfc532a7abbb85ca8fee9057a52f78e276c5` |
-| `packages/commerce/usage/src/budgets.ts` | `49f0069b68589db934c228b36e0b3553710008bc` |
-| `packages/commerce/usage/src/db/queries.ts` | `7fbad2baa419aa85692d0de02a23b37e06a321cb` |
-| `packages/commerce/usage/src/db/tables.ts` | `36a4700a13d7b2afbd734e61d27bd2b104145c6b` |
-| `packages/commerce/usage/src/composition/finance.ts` | `023347563907831c187d7135c66fc3db5c6356dc` |
-| `packages/commerce/usage/src/composition/admission.ts`, `schemas.ts`, `settlement.ts` | focused relevant source sections inspected |
-| `packages/commerce/entitlements/src/sponsorship.ts` | `d5ca8beb928c78737d8b0689610e1181e24275d9` |
-| `packages/platform/authn/src/session.ts` | `6a84a9a3722fd0455dea57d17bf55746895f8f4f` |
-| `packages/platform/authn/src/db/tables.ts` | `6d14fc972f3fd9b8cef94a7830983fac6620bbf4` |
-| `apps/api/src/modules/auth/{auth.guard,auth.module,owner-tag.guard}.ts` | inspected |
-| `apps/api/src/{app,app.module,server,main}.ts`, `bootstrap/{configure-http,database-lifecycle,story-runtime}.ts` | inspected |
-| `packages/domain/story-play/src/execution/synthetic-funding.ts` | `5feb9c0a38ae00935712c2ca51ae2cf1f930f4e4` |
-| `infra/development/config.mjs` | `f24a4cedacefbda6da322e8f221694bed49086a6` |
-| `scripts/dev-actions.sh` | `38c693b7aa1be33eb294cb7c38066c4690b9b527` |
-| `scripts/dev.sh` | `0a8e7bc0be9b8e232591a893baefaacb873bf961` |
-| `infra/development/postgres-init.sh` | `32d07faf0585fd94cef0d9f3a46a3e77264d3d04` |
-| `infra/development/usage-custody-grants.sql` | `c55aa04031da63730b29a35211a4c1f1a1c54b0d` |
-| `packages/foundation/db/migrations/0001_provider_expense_custody.sql` | `11e86bf9ddf212bd9870703b9d4539d12b04d99d` |
-| `packages/foundation/db/src/config.ts` | `49df1ca79cf0dd81b96417b278d82fe3dd8dd4cc` |
-| `packages/foundation/db/src/database.ts` | `8f7daab8c36cc4dcea976682fb3dd485d7e7be7f` |
-| `work/changes/archive/2026-12/other/2026-12-08--dev-live-01-configurable-runtime/CHANGE.md` | `67c1ce8cdc60df65556c14d481234d1a85854a40` |
-| `work/designs/open/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md` | `ae89876633b818ebf5f869c22e5c6ec9d8996de8` |
+| Path                                                                                                             | Observed Git blob where captured           |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `packages/commerce/usage/src/admin.ts`                                                                           | `887bdfc532a7abbb85ca8fee9057a52f78e276c5` |
+| `packages/commerce/usage/src/budgets.ts`                                                                         | `49f0069b68589db934c228b36e0b3553710008bc` |
+| `packages/commerce/usage/src/db/queries.ts`                                                                      | `7fbad2baa419aa85692d0de02a23b37e06a321cb` |
+| `packages/commerce/usage/src/db/tables.ts`                                                                       | `36a4700a13d7b2afbd734e61d27bd2b104145c6b` |
+| `packages/commerce/usage/src/composition/finance.ts`                                                             | `023347563907831c187d7135c66fc3db5c6356dc` |
+| `packages/commerce/usage/src/composition/admission.ts`, `schemas.ts`, `settlement.ts`                            | focused relevant source sections inspected |
+| `packages/commerce/entitlements/src/sponsorship.ts`                                                              | `d5ca8beb928c78737d8b0689610e1181e24275d9` |
+| `packages/platform/authn/src/session.ts`                                                                         | `6a84a9a3722fd0455dea57d17bf55746895f8f4f` |
+| `packages/platform/authn/src/db/tables.ts`                                                                       | `6d14fc972f3fd9b8cef94a7830983fac6620bbf4` |
+| `apps/api/src/modules/auth/{auth.guard,auth.module,owner-tag.guard}.ts`                                          | inspected                                  |
+| `apps/api/src/{app,app.module,server,main}.ts`, `bootstrap/{configure-http,database-lifecycle,story-runtime}.ts` | inspected                                  |
+| `packages/domain/story-play/src/execution/synthetic-funding.ts`                                                  | `5feb9c0a38ae00935712c2ca51ae2cf1f930f4e4` |
+| `infra/development/config.mjs`                                                                                   | `f24a4cedacefbda6da322e8f221694bed49086a6` |
+| `scripts/dev-actions.sh`                                                                                         | `38c693b7aa1be33eb294cb7c38066c4690b9b527` |
+| `scripts/dev.sh`                                                                                                 | `0a8e7bc0be9b8e232591a893baefaacb873bf961` |
+| `infra/development/postgres-init.sh`                                                                             | `32d07faf0585fd94cef0d9f3a46a3e77264d3d04` |
+| `infra/development/usage-custody-grants.sql`                                                                     | `c55aa04031da63730b29a35211a4c1f1a1c54b0d` |
+| `packages/foundation/db/migrations/0001_provider_expense_custody.sql`                                            | `11e86bf9ddf212bd9870703b9d4539d12b04d99d` |
+| `packages/foundation/db/src/config.ts`                                                                           | `49df1ca79cf0dd81b96417b278d82fe3dd8dd4cc` |
+| `packages/foundation/db/src/database.ts`                                                                         | `8f7daab8c36cc4dcea976682fb3dd485d7e7be7f` |
+| `work/changes/archive/2026-12/other/2026-12-08--dev-live-01-configurable-runtime/CHANGE.md`                      | `67c1ce8cdc60df65556c14d481234d1a85854a40` |
+| `work/designs/open/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md`                                              | `ae89876633b818ebf5f869c22e5c6ec9d8996de8` |
 
 External primary documentation consulted 2026-12-08: [PostgreSQL 18 privileges](https://www.postgresql.org/docs/18/ddl-priv.html), [GRANT](https://www.postgresql.org/docs/18/sql-grant.html), [INSERT](https://www.postgresql.org/docs/18/sql-insert.html), [row security](https://www.postgresql.org/docs/18/ddl-rowsecurity.html), [SET TRANSACTION](https://www.postgresql.org/docs/18/sql-set-transaction.html), [client defaults/timeouts](https://www.postgresql.org/docs/current/runtime-config-client.html), [Nest dynamic modules](https://docs.nestjs.com/fundamentals/dynamic-modules), [Better Auth Admin plugin](https://better-auth.com/docs/plugins/admin). Native version-matched tests remain required; documentation does not prove emitted ORM SQL or actual role installation.
 

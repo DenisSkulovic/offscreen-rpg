@@ -4,12 +4,12 @@ Date: 2026-12-07 (Europe/Vilnius). Repository: `DenisSkulovic/offscreen-rpg`. In
 
 ## Disposition
 
-| Change | Verdict | Blocking or predecessor condition |
-| --- | --- | --- |
-| GRAF-D01-01 SDK and safe producers | READY | Independent root; refresh/guard and explicit commission before dispatch. |
-| GRAF-D01-02 native assets | PLANNER-BLOCKED | H01: the new directory deterministically breaks retained legacy dashboard loading. |
-| GRAF-D01-03 DEV binding | READY (dependency-gated) | Corrected and integrated 02 asset/custody postcondition; 01 safe signal postcondition before composed application proof and final join; DEV shared-file custody. |
-| GRAF-D01-04 qualification | PLANNER-BLOCKED | H02 fixture authority/identity creation and H03 actual G1 execution seam. Real proof also waits joined 01–03 and authorized available capacity. |
+| Change                             | Verdict                  | Blocking or predecessor condition                                                                                                                                |
+| ---------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GRAF-D01-01 SDK and safe producers | READY                    | Independent root; refresh/guard and explicit commission before dispatch.                                                                                         |
+| GRAF-D01-02 native assets          | PLANNER-BLOCKED          | H01: the new directory deterministically breaks retained legacy dashboard loading.                                                                               |
+| GRAF-D01-03 DEV binding            | READY (dependency-gated) | Corrected and integrated 02 asset/custody postcondition; 01 safe signal postcondition before composed application proof and final join; DEV shared-file custody. |
+| GRAF-D01-04 qualification          | PLANNER-BLOCKED          | H02 fixture authority/identity creation and H03 actual G1 execution seam. Real proof also waits joined 01–03 and authorized available capacity.                  |
 
 **Batch: PARTIALLY READY. 0 Critical, 3 High.** Do not hold 01 behind 02 or 04. Do not commission blocked scope. 03 has no independent planner blocker found; its unavailable predecessor is a dependency gate, not evidence that the DEV algorithm is defective. D1 remains owner-ratified; do not reopen technology selection. All G1–G4 joint evidence remains NOT RUN. The two High findings in 04 concern proof planning, not observed runtime failures. Corrections can remain within the selected D1 design.
 
@@ -23,19 +23,19 @@ Read-only GitHub source inspection and remote comparisons. Actual local worktree
 
 ### Evidence map
 
-| Inspected owner | Candidate blob / material observation |
-| --- | --- |
-| Group README | `9be9f185454d4c8b70110311a6514a9242d3760e` |
-| SOURCE-MAP | `0ad050622c20bf5d3f1fbbda1884ba38f7934d53` |
-| 01 CHANGE / TASKS / PROOF | `f027da099df1341a085d2c244d6335e205b4f7f6` / `117425354618af5b74b431f971bc06b59cb3ad5a` / `351984849e05d8a1a2a03c5575d8464240866f3e` |
-| 02 CHANGE / TASKS / PROOF | `31756ec5192c9470bdee5ff9abdc14b2e6ce744b` / `c784b16b8701f510d7e91e7a4069cce44fb3083b` / `b726bb1b800dd9308345363441ab517790432447` |
-| 03 CHANGE / TASKS / PROOF | `f573b940e8378a8807456bb6be797067ef61ab8e` / `e050dfa0b003d57127bb05664943b00214c9ac07` / `1f9821976f3dd49caf3ceda8950b70031d1224fc` |
-| 04 CHANGE / TASKS / PROOF | `4d21407b0fa88d25bca526903bda3af1caf263bf` / `06d513248e1ba05e90b3dc573a8063e701027b70` / `bfc9c5b348e265ef8596402278f16808dddc49f7` |
-| Observability canonical | `bbeaed326acd16de708b1cea79979b128092d745` |
-| Verification canonical | `c7ecba9616fbb384bfa990a26f3464e1d7064437` |
-| DEV canonical | `dd9f3cd337e5c2d4151003cbe5c4d04a3c06b75d` |
-| Native SDK startup | `dd4be11198b110076470ddcd0c56a96baad8a56f`; existing NodeSDK composition, no explicit instance ID, native exporter options. |
-| Legacy observability loader | `9bb2de97d74a25a2b3d2d7c8828314f3b6de9666`; `readDashboardAssets` exact directory inventory. |
+| Inspected owner             | Candidate blob / material observation                                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Group README                | `9be9f185454d4c8b70110311a6514a9242d3760e`                                                                                           |
+| SOURCE-MAP                  | `0ad050622c20bf5d3f1fbbda1884ba38f7934d53`                                                                                           |
+| 01 CHANGE / TASKS / PROOF   | `f027da099df1341a085d2c244d6335e205b4f7f6` / `117425354618af5b74b431f971bc06b59cb3ad5a` / `351984849e05d8a1a2a03c5575d8464240866f3e` |
+| 02 CHANGE / TASKS / PROOF   | `31756ec5192c9470bdee5ff9abdc14b2e6ce744b` / `c784b16b8701f510d7e91e7a4069cce44fb3083b` / `b726bb1b800dd9308345363441ab517790432447` |
+| 03 CHANGE / TASKS / PROOF   | `f573b940e8378a8807456bb6be797067ef61ab8e` / `e050dfa0b003d57127bb05664943b00214c9ac07` / `1f9821976f3dd49caf3ceda8950b70031d1224fc` |
+| 04 CHANGE / TASKS / PROOF   | `4d21407b0fa88d25bca526903bda3af1caf263bf` / `06d513248e1ba05e90b3dc573a8063e701027b70` / `bfc9c5b348e265ef8596402278f16808dddc49f7` |
+| Observability canonical     | `bbeaed326acd16de708b1cea79979b128092d745`                                                                                           |
+| Verification canonical      | `c7ecba9616fbb384bfa990a26f3464e1d7064437`                                                                                           |
+| DEV canonical               | `dd9f3cd337e5c2d4151003cbe5c4d04a3c06b75d`                                                                                           |
+| Native SDK startup          | `dd4be11198b110076470ddcd0c56a96baad8a56f`; existing NodeSDK composition, no explicit instance ID, native exporter options.          |
+| Legacy observability loader | `9bb2de97d74a25a2b3d2d7c8828314f3b6de9666`; `readDashboardAssets` exact directory inventory.                                         |
 
 Source inspection includes observability package manifest/index/startup and startup tests; API main, server, telemetry config, app bootstrap, Nest adapter, request logging, their focused tests and auth shutdown tests; Web native register and telemetry config; authn config; DEV config role maps and readers, host identity, docker identity, launcher/action entrypoints, representative launcher/config/Compose tests, ignore paths; old artifact loader/render test conventions, image lock and all eleven selected native specimen files at the ratified SHA. Review actual incoming DEV06 packet grammar and available branch comparisons, MONO/UI group registers and current relevant CI invocation. No new upstream technology survey required because defended mechanism unchanged. Source truth and contract review are not native verification.
 
@@ -71,16 +71,16 @@ Owner: 04 planner, acceptance lead for real execution. Re-review T01/P0/G1/T03/T
 
 PASS below means the packet dimension was reviewed and acceptable at the stated source/contract boundary; it is never a runtime PASS. G0 includes confirmed remote identity and local dispatch recheck, not commission. A FAIL identifies the named blocking finding. NOT RUN applies to actual execution across all four Changes.
 
-| Dimension | 01 SDK | 02 assets | 03 DEV | 04 qualification |
-| --- | --- | --- | --- | --- |
-| G0 Repository/authority | PASS | PASS | PASS | PASS |
-| G1 Source truth | PASS | FAIL H01 | PASS (frozen predecessors) | PASS: actual setup/auth/source observation exposes H02/H03 |
-| G2 Decisions closed | PASS | FAIL H01 compatibility | PASS | FAIL H02/H03 execution seam |
-| G3 Child context | PASS | FAIL H01 incompatible edit boundary | PASS | FAIL H02/H03 |
-| G4 Parent dispatch | PASS after commission | FAIL until corrected | PASS dependency-gated | FAIL for affected tasks |
-| G5 Dependencies/concurrency | PASS | PASS root independently of 01; checkpoint blocked | PASS with optional scheduling improvement | PASS authorship/execution separated; corrections required |
-| G6 Assigned proof | PASS | FAIL H01 missing legacy regression | PASS | FAIL H02/H03 |
-| G7 Cost/closure | PASS | PASS bounded after correction | PASS | PASS bounded strategy after correction |
+| Dimension                   | 01 SDK                | 02 assets                                         | 03 DEV                                    | 04 qualification                                           |
+| --------------------------- | --------------------- | ------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------- |
+| G0 Repository/authority     | PASS                  | PASS                                              | PASS                                      | PASS                                                       |
+| G1 Source truth             | PASS                  | FAIL H01                                          | PASS (frozen predecessors)                | PASS: actual setup/auth/source observation exposes H02/H03 |
+| G2 Decisions closed         | PASS                  | FAIL H01 compatibility                            | PASS                                      | FAIL H02/H03 execution seam                                |
+| G3 Child context            | PASS                  | FAIL H01 incompatible edit boundary               | PASS                                      | FAIL H02/H03                                               |
+| G4 Parent dispatch          | PASS after commission | FAIL until corrected                              | PASS dependency-gated                     | FAIL for affected tasks                                    |
+| G5 Dependencies/concurrency | PASS                  | PASS root independently of 01; checkpoint blocked | PASS with optional scheduling improvement | PASS authorship/execution separated; corrections required  |
+| G6 Assigned proof           | PASS                  | FAIL H01 missing legacy regression                | PASS                                      | FAIL H02/H03                                               |
+| G7 Cost/closure             | PASS                  | PASS bounded after correction                     | PASS                                      | PASS bounded strategy after correction                     |
 
 ### 01 | SDK and safe producers | READY
 
@@ -88,11 +88,11 @@ Outcome: selected native SDK fixes and safe source fields without enabling telem
 
 Actual `apps/api/src/server.ts::run` emits arbitrary Error.name at startup failure; remove field, retain fixed message/exit/close ordering. `bootstrap/nest-logger.ts::NestLogger` currently permits identifier-like arbitrary context; omit it, preserve static warning/error and API signatures. `bootstrap/request-logging.ts::requestLogging` has server randomUUID and drops req/res/err serializers but raw method/status/timing in two completion callbacks. Shared local mapper is settled: canonical server UUID, seven admitted HTTP methods or OTHER, integer status 100..599 else omit, finite nonnegative ms else omit. No path, URL, user ID, header, body, stack or provider identifier. Preserve existing pino-http level/completion semantics, app middleware order, stdout bounds. Existing tests cover 200/404/403 and lifecycle mocks; extend focused negatives, use native request method such as PROPFIND if the Fetch fixture is restrictive. Startup failure fixture is optional as specified; arbitrary name is absent from emitted source, and native G1 remains owned. No fake SDK injection for convenience.
 
-| Task | Child boundary and acceptance |
-| --- | --- |
-| T01 | `startup.ts`, startup unit tests and package README only; explicit UUID, autoDetectResources:false and timeout on all three exporters; preserve off/invalid/disabled/shutdown paths. Test code is scoped, execution T03. |
-| T02 | API server, Nest logger, request logging and named focused tests; static messages and bounded typed fields, preserve failure/close/order. T01 disjoint source; shared build outputs serialized by parent. |
-| T03 | Existing scoped observability build/test, API dependency closure build via Turbo, named Node API tests including auth shutdown, Web telemetry-config Vitest, changed-path quality. No DB daemon/provider/whole repo format. Parent actual diff and exact receipt. |
+| Task | Child boundary and acceptance                                                                                                                                                                                                                                     |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T01  | `startup.ts`, startup unit tests and package README only; explicit UUID, autoDetectResources:false and timeout on all three exporters; preserve off/invalid/disabled/shutdown paths. Test code is scoped, execution T03.                                          |
+| T02  | API server, Nest logger, request logging and named focused tests; static messages and bounded typed fields, preserve failure/close/order. T01 disjoint source; shared build outputs serialized by parent.                                                         |
+| T03  | Existing scoped observability build/test, API dependency closure build via Turbo, named Node API tests including auth shutdown, Web telemetry-config Vitest, changed-path quality. No DB daemon/provider/whole repo format. Parent actual diff and exact receipt. |
 
 Join/checkpoint: after named focused gate, reviewed diff, preserved supported build paths, actual custody, explicit source integration authority. An independent 01 main checkpoint is coherent: default export still off, no new launcher or runtime dependency. G1 joint trust/lifecycle/privacy remains NOT RUN. Do not add a package install or broaden logging to solve an observed mismatch without planner disposition.
 
@@ -100,25 +100,25 @@ Join/checkpoint: after named focused gate, reviewed diff, preserved supported bu
 
 All eleven source blobs listed in T01 match the exact ratified SHA as returned by the repository. No regenerated YAML/JSON, no inference from S9b. The exact five pinned references in Compose match `locks/images.tsv`. The native contract has five services, only Collector OTLP and Grafana IPv4 loopback publication, one project-local network and four stores; Collector sole server key and native configured UID/GID; Grafana and Prometheus only metrics password read-only mounts and derived supplementary group; admin env file activation-only. Prometheus corrected Grafana self-scrape uses native password_file and follow_redirects:false; no credential value in source. Grafana native provisioning references the intended three dashboard/datasource paths, eight total panels and stable datasource UIDs. The PromQL fixture has nine assertions in two groups; distinguish genuine zero, stale and absent. Existing S9c supports unchanged collector/query mechanism, not the changed authenticated Prometheus config or actual image file access. No native validation was executed here.
 
-| Accepted asset | Verified blob at 8c8a79de |
-| --- | --- |
-| compose.observability.yaml | `f9820f9e9994748a4bca8704798820c337889a38` |
-| collector.yaml | `61232b18025592eab86aff26ddd99fb217fd6c21` |
-| prometheus.yaml | `5dc91642a8bf352a0315cd87cc1e06d6c4e17b4b` |
-| loki.yaml | `da72b03221cca7dd4e81c4ac94e63d3e0e51569c` |
-| tempo.yaml | `f00ce90ddf7d5a5bf2a6115b39f2d7dc30accdf7` |
+| Accepted asset                | Verified blob at 8c8a79de                  |
+| ----------------------------- | ------------------------------------------ |
+| compose.observability.yaml    | `f9820f9e9994748a4bca8704798820c337889a38` |
+| collector.yaml                | `61232b18025592eab86aff26ddd99fb217fd6c21` |
+| prometheus.yaml               | `5dc91642a8bf352a0315cd87cc1e06d6c4e17b4b` |
+| loki.yaml                     | `da72b03221cca7dd4e81c4ac94e63d3e0e51569c` |
+| tempo.yaml                    | `f00ce90ddf7d5a5bf2a6115b39f2d7dc30accdf7` |
 | provisioning/datasources.yaml | `b5c13642841f6fac0b599bb3a1877fbd50a38832` |
-| provisioning/dashboards.yaml | `49bcc63911da05571e8c5b47cf3bd2e569a88073` |
-| dashboards/overview.json | `cafdf4aecaedbd3fbd7de4d027d7ea0f4a5fe9b9` |
-| dashboards/runtime.json | `4fa8774d925155258b27a11ea2ae25989c226d76` |
-| dashboards/telemetry.json | `d3cc41f03f3d22e35c68c4027aed544d161112d3` |
-| promql-tests.json | `6bc97e03cfd0333ad56fc9001ae96fbf6b1d1f5c` |
+| provisioning/dashboards.yaml  | `49bcc63911da05571e8c5b47cf3bd2e569a88073` |
+| dashboards/overview.json      | `cafdf4aecaedbd3fbd7de4d027d7ea0f4a5fe9b9` |
+| dashboards/runtime.json       | `4fa8774d925155258b27a11ea2ae25989c226d76` |
+| dashboards/telemetry.json     | `d3cc41f03f3d22e35c68c4027aed544d161112d3` |
+| promql-tests.json             | `6bc97e03cfd0333ad56fc9001ae96fbf6b1d1f5c` |
 
-| Task | Child boundary and acceptance |
-| --- | --- |
-| T01 | Exact destinations and git hash-object comparison. H01 requires a narrow compatibility edit to old loader in this same coherent source boundary. No alteration of accepted asset bytes or legacy values/pins/dashboards. |
-| T02 | New source test renders two synthetic projects via explicit native Compose config, verifies full inventory, ports, bind pairs, credential scopes, group additions, links/selectors. Add H01 regression to assigned legacy test owner; no daemon for render. Copy ten runtime files; nine-assertion query fixture is separate native test input (eleventh promoted file). |
-| T03 | Source test + exact hash checks + H01 legacy compatibility test. Lead-only installed pinned Collector validate, promtool check config and nine query assertions in finite disposable network-none fixture; no pull, no app stack, no real secrets. |
+| Task | Child boundary and acceptance                                                                                                                                                                                                                                                                                                                                            |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| T01  | Exact destinations and git hash-object comparison. H01 requires a narrow compatibility edit to old loader in this same coherent source boundary. No alteration of accepted asset bytes or legacy values/pins/dashboards.                                                                                                                                                 |
+| T02  | New source test renders two synthetic projects via explicit native Compose config, verifies full inventory, ports, bind pairs, credential scopes, group additions, links/selectors. Add H01 regression to assigned legacy test owner; no daemon for render. Copy ten runtime files; nine-assertion query fixture is separate native test input (eleventh promoted file). |
+| T03  | Source test + exact hash checks + H01 legacy compatibility test. Lead-only installed pinned Collector validate, promtool check config and nine query assertions in finite disposable network-none fixture; no pull, no app stack, no real secrets.                                                                                                                       |
 
 Checkpoint: blocked today even if all D1-only tests would pass. After H01 corrected, require exact hash/render/legacy compatibility evidence before source release. For changed Prometheus config, recommend native validation of the corrected auth configuration before main checkpoint, because it is inexpensive, directly discriminating, and meaningful to 03. If unavailable, keep unqualified source on isolated target and explicitly retain assigned native proof; do not transfer historical S9c PASS. Source-only dependency release on isolated target after required source checks need not wait for full G2/G3/G4. Native image user/group auth, real app delivery, volumes and browser remain 04. Custodian removes redundant active specimens only after coherent promoted source and preserves immutable design SHA and original receipts. No duplicate runtime copies or deletion of historical evidence.
 
@@ -130,13 +130,13 @@ Read the exact ratified DEV integration contract and existing DEV source. `confi
 
 `scripts/dev.sh` actual allowlist PATH HOME USER LOGNAME LANG LC_ALL TERM TMPDIR PNPM_HOME. `scripts/dev-actions.sh::load_role` currently uses NUL/sentinel but process substitution masks exit status; do not reuse it for optional client admission. Actual api-start sequence after check_db before load_role api, Web after admit web/API readiness before load_role web, so proposed T04 positions are valid. Clean child must finish under 10s overall (9s TERM + 1s KILL), private scratch NUL output, bounded bytes, real exit status, terminal sentinel, exact six distinct canonical values and paths, no extra/duplicate/partial/malformed output. Validate and buffer entire projection before loading base role; only then attach and exec. Child must not inherit fake DB/auth/OAuth/Web trust; final base app has only six telemetry additions. Missing/off/foreign/stopped/invalid optional group leaves valid base launch and local logs intact; required base admission remains fatal. No Docker/identity/helper after loading app secrets, no global TLS/OFFSCREEN_DEPLOYMENT change. Extend actual launcher stub fixture copy-list and full-ID fixture only as needed; don't alter existing one-container expectations. G1/G3 actual proof remains downstream.
 
-| Task | Child boundary and acceptance |
-| --- | --- |
-| T01 | New observability-identity module/test only; exclusive creation, purpose/mode/key/expiry and safe partial failure; source Node test, no Docker. No actual 02 asset dependency for this task's algorithm. |
-| T02 | config.mjs/test; strict selected role keys, private admin file, distinct ports/credential checks, pure projections, DEV06 generation grammar compatibility, preserve DB-only; named source tests. |
-| T03 | dev-actions and new fixed custody module/test; exact asset specs from 02, native exact-ID structural vs activation algorithm, lock, bounded lifecycle and health; stub negatives, no daemon. |
-| T04 | Same launcher writer after T03; actual fake child-env and output-negative tests, full safe projection; 01 required for final composed proof. |
-| T05 | Parent Bash syntax and exact named config/identity/custody/launcher tests, synthetic Compose render with 02 test and changed-path quality. Source-only receipt, join isolated implementation branch, not main/exposure. |
+| Task | Child boundary and acceptance                                                                                                                                                                                           |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T01  | New observability-identity module/test only; exclusive creation, purpose/mode/key/expiry and safe partial failure; source Node test, no Docker. No actual 02 asset dependency for this task's algorithm.                |
+| T02  | config.mjs/test; strict selected role keys, private admin file, distinct ports/credential checks, pure projections, DEV06 generation grammar compatibility, preserve DB-only; named source tests.                       |
+| T03  | dev-actions and new fixed custody module/test; exact asset specs from 02, native exact-ID structural vs activation algorithm, lock, bounded lifecycle and health; stub negatives, no daemon.                            |
+| T04  | Same launcher writer after T03; actual fake child-env and output-negative tests, full safe projection; 01 required for final composed proof.                                                                            |
+| T05  | Parent Bash syntax and exact named config/identity/custody/launcher tests, synthetic Compose render with 02 test and changed-path quality. Source-only receipt, join isolated implementation branch, not main/exposure. |
 
 DEV06: current OPTIONAL_PORT_FILES `objects` keys are COMPOSE_PROJECT_NAME and OBJECT_STORAGE_PORT; current generic extraction iterates all keys after first. Accepted DEV06 successor adds OBJECTS_VOLUME_NAME. T02 explicitly permits exact accepted three-key grammar if landed and numeric extraction of OBJECT_STORAGE_PORT only; do not parse generation as a port or add unlanded DEV06 role. If DEV06 follows 03, its writer must reconcile new observability ports and keep structural recovery independent of unrelated optional files. Serialize config/launcher/tests/DEV runbook across active local writers. No artificial dependence on full DEV06 delivery or separate acknowledgement. DEV08 existing native partial evidence remains partial; reuse verifier, do not erase unresolved workstation-specific evidence. No new DB requirement, cluster, shared app role or product gate.
 
@@ -144,21 +144,21 @@ DEV06: current OPTIONAL_PORT_FILES `objects` keys are COMPOSE_PROJECT_NAME and O
 
 G1–G4 all present and assigned, explicit actual native/provider-free acceptance lead and owner. No fake runtime, general provisioner, automatic cleanup or broad lab. Current gaps are material execution/authority details of the proof route, not absent design obligations. Fixture helper T01 uses Node built-ins, no new dependency, read-only Grafana bounded query/session and exact-ID observations; P0/H02 must create the identity it requires. T01/T03 G1 needs concrete actual launch/wire and shutdown scenario (H03). T02 runbook draft may be authored independently of those proof gaps if explicitly scheduled and commissioned, but no ordinary use advertised. T04 can repair ordinary implementation/fixture defects with exact owner custody and affected reproof, material architecture contradiction returns to designer. No repeat whole heavy proof for irrelevant local fixture issue. Final review and owner acceptance remain separate.
 
-| Task | Child boundary and acceptance |
-| --- | --- |
-| T01 | New explicit `infra/platform/observability/tests/d1-qualification.mjs` (not default glob), bounded observer/sampler, offline mocked predicates; H02/H03 corrections must settle exact fixture identity/actual app proof route and tests. No real execution by coding child. |
-| T02 | New qualification-only `docs/guides/development-observability.md`; shared DEV README/runbook only after actual status/custody and 03; explain exact CLI, local creds, stale/off distinction, actual health, recovery, cost, limitations. |
-| T03 | Lead actual proof on immutable joined 01–03 source and two owned scratch fixtures; explicit capacity and authority, staged G3 early then G1/G2/G4, no provider/spend. H02/H03 required first. |
-| T04 | Actual source/evidence independent review, bounded owner-specific repair/retest, record measured outcomes and residuals, canonical/runbook reconciliation, propose final coherent integration, owner acceptance. |
+| Task | Child boundary and acceptance                                                                                                                                                                                                                                               |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T01  | New explicit `infra/platform/observability/tests/d1-qualification.mjs` (not default glob), bounded observer/sampler, offline mocked predicates; H02/H03 corrections must settle exact fixture identity/actual app proof route and tests. No real execution by coding child. |
+| T02  | New qualification-only `docs/guides/development-observability.md`; shared DEV README/runbook only after actual status/custody and 03; explain exact CLI, local creds, stale/off distinction, actual health, recovery, cost, limitations.                                    |
+| T03  | Lead actual proof on immutable joined 01–03 source and two owned scratch fixtures; explicit capacity and authority, staged G3 early then G1/G2/G4, no provider/spend. H02/H03 required first.                                                                               |
+| T04  | Actual source/evidence independent review, bounded owner-specific repair/retest, record measured outcomes and residuals, canonical/runbook reconciliation, propose final coherent integration, owner acceptance.                                                            |
 
 ## 4. Qualification conservation and execution boundary
 
-| Gate | Mandatory evidence retained | Status / execution owner |
-| --- | --- | --- |
-| G1 | Actual API watcher and native Next process, safe source/wire/stored signals, exact role projection/negative trust and ambient controls, correct CA/client and wrong/missing/expired/foreign peers, native SDK unique instance IDs/actual instrument shapes, bounded outage loss, in-flight auth/DB/telemetry shutdown ordering and actual Next exit measurement. No invented Next flush. | NOT RUN; 04 lead, H02/H03 first. |
-| G2 | Actual Grafana browser Overview/Runtime/Telemetry/Explore, authenticated datasource proxy and selectors/units/variables, eight instruments, process identity, genuine zero/stale/absent, fresh actual markers, static safe Loki body/structured ID and negative canaries, mixed valid/invalid input and bounded diagnostics. Native Grafana /metrics auth negative on host and cross-checkout, internal up=1, unchanged UI login/health; Tempo honest empty traces. | NOT RUN; 04 lead. 02 query fixtures and component validation are not G2 PASS. |
-| G3 | Two actual checkout identities, explicit context and disjoint ports/project/network/stores, actual pinned users/groups/read access, exact mount/holder inventory, native up/ps/logs/stop/restart and partial group, distinct credentials, missing nonmounted activation-only files, expired unchanged mounted cert, invalid unrelated metadata, foreign/ambiguous/missing mounted source refusals, exact-ID structural recovery and retained sibling. H01/H03 of design pass retained; no raw secrets. | NOT RUN; 04 lead, cheap source stubs 03. |
-| G4 | 5s observations through startup/5min idle/5min active/faults/recovery, actual memory and disk/headroom, exact prior and fresh metric/log markers across same four volumes and login/provisioning, independently 60s Prometheus then Loki outages with other backend/app usable and fresh marker within 120s after each recovery; no artificial spans; bounded loss and cleanup receipts. | NOT RUN; 04 lead. |
+| Gate | Mandatory evidence retained                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Status / execution owner                                                      |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| G1   | Actual API watcher and native Next process, safe source/wire/stored signals, exact role projection/negative trust and ambient controls, correct CA/client and wrong/missing/expired/foreign peers, native SDK unique instance IDs/actual instrument shapes, bounded outage loss, in-flight auth/DB/telemetry shutdown ordering and actual Next exit measurement. No invented Next flush.                                                                                                               | NOT RUN; 04 lead, H02/H03 first.                                              |
+| G2   | Actual Grafana browser Overview/Runtime/Telemetry/Explore, authenticated datasource proxy and selectors/units/variables, eight instruments, process identity, genuine zero/stale/absent, fresh actual markers, static safe Loki body/structured ID and negative canaries, mixed valid/invalid input and bounded diagnostics. Native Grafana /metrics auth negative on host and cross-checkout, internal up=1, unchanged UI login/health; Tempo honest empty traces.                                    | NOT RUN; 04 lead. 02 query fixtures and component validation are not G2 PASS. |
+| G3   | Two actual checkout identities, explicit context and disjoint ports/project/network/stores, actual pinned users/groups/read access, exact mount/holder inventory, native up/ps/logs/stop/restart and partial group, distinct credentials, missing nonmounted activation-only files, expired unchanged mounted cert, invalid unrelated metadata, foreign/ambiguous/missing mounted source refusals, exact-ID structural recovery and retained sibling. H01/H03 of design pass retained; no raw secrets. | NOT RUN; 04 lead, cheap source stubs 03.                                      |
+| G4   | 5s observations through startup/5min idle/5min active/faults/recovery, actual memory and disk/headroom, exact prior and fresh metric/log markers across same four volumes and login/provisioning, independently 60s Prometheus then Loki outages with other backend/app usable and fresh marker within 120s after each recovery; no artificial spans; bounded loss and cleanup receipts.                                                                                                               | NOT RUN; 04 lead.                                                             |
 
 Resource plan: core one group cap total 2304 MiB +1536 MiB overhead floor, plus actual DB/apps/fixtures. Two simultaneous groups need at least 6144 MiB core+overhead plus actual other work; never kill sibling jobs or assume free memory. 5 GiB Docker data and scratch preflight, 2 GiB floor, defer on insufficient capacity, measured steady core target <=1.25 GiB (not a promise), report peaks and actual per-store bytes. Keep sampler cadence through faults/recovery explicitly in corrected proof route, record native observation method/commands and primary/cleanup separately. Do not treat caps as measured consumption or a short run as production sizing. Existing proof supports independent outages and retained volumes, not a promise of lossless telemetry. No ordinary enabled use before all G1–G4 pass.
 
@@ -166,13 +166,13 @@ Construction vs proof: 01 scoped build/test only; 02 hash/structural Compose ren
 
 Design review residuals remain exactly as recorded in `work/designs/open/grafana-observability/committee/pass-02.md`; this report neither replaces nor reclassifies them.
 
-| Deferred design finding | Owner and trigger retained |
-| --- | --- |
-| C01-M01 Medium | GRAF G4 and D2 selection: inactive Tempo cost if actual idle/active economy misses target; preserve trace UID and D2/R obligations; owner simplification approval required for scope change. |
-| C01-M02 Medium | OBS/GRAF G1/G2 and API callsite owner: actual producer/wire/backend privacy, legitimate dimensions, mixed-batch rejection and safe diagnostics; hold affected activation on unsafe source/diagnostics; no exact loss ledger or registry. |
-| C01-M03 Medium | GRAF/DEV G4 and runbook: headroom/disk/continuous measurements, stop criteria, same-volume markers, independent backend faults and separate cleanup; no broad S7 repeat; material failure holds activation. |
-| C01-M04 Medium | OBS/GRAF G1 with DEV/API/Web: actual exclusive native SDK trust and lifecycle including Next/API watcher, all enabled exporters, wrong peer/root where feasible, off/down, complete API settlement and measured Next exit. No global trust override or invented flush; material mechanism failure returns to design. |
-| C01-L01 Low | GRAF dossier/R documentation: D1 wording improved, retain old release inventory/version terminology/navigation when R selected; preserve historical evidence, no forced historical cleanup. |
+| Deferred design finding | Owner and trigger retained                                                                                                                                                                                                                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C01-M01 Medium          | GRAF G4 and D2 selection: inactive Tempo cost if actual idle/active economy misses target; preserve trace UID and D2/R obligations; owner simplification approval required for scope change.                                                                                                                         |
+| C01-M02 Medium          | OBS/GRAF G1/G2 and API callsite owner: actual producer/wire/backend privacy, legitimate dimensions, mixed-batch rejection and safe diagnostics; hold affected activation on unsafe source/diagnostics; no exact loss ledger or registry.                                                                             |
+| C01-M03 Medium          | GRAF/DEV G4 and runbook: headroom/disk/continuous measurements, stop criteria, same-volume markers, independent backend faults and separate cleanup; no broad S7 repeat; material failure holds activation.                                                                                                          |
+| C01-M04 Medium          | OBS/GRAF G1 with DEV/API/Web: actual exclusive native SDK trust and lifecycle including Next/API watcher, all enabled exporters, wrong peer/root where feasible, off/down, complete API settlement and measured Next exit. No global trust override or invented flush; material mechanism failure returns to design. |
+| C01-L01 Low             | GRAF dossier/R documentation: D1 wording improved, retain old release inventory/version terminology/navigation when R selected; preserve historical evidence, no forced historical cleanup.                                                                                                                          |
 
 No unilateral retention reduction or feature removal. No reopening old S1–S9 unless affected defect warrants it. D2 broader signals and R legacy/release evolution remain separately authorized scope; no new placeholders, dummy spans, provider, RED implementation or release mutation. H01 here is a compatibility preservation repair only.
 

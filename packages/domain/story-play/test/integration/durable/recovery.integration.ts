@@ -64,7 +64,9 @@ const hung: (() => void)[] = [];
 function die(): Promise<never> {
   dead.add(Context.current());
   return new Promise((_, reject) =>
-    hung.push(() => { reject(new Error('killed')); }),
+    hung.push(() => {
+      reject(new Error('killed'));
+    }),
   );
 }
 
@@ -217,16 +219,11 @@ async function rig(fault: Fault = {}) {
     },
   );
   assert.ok(quoted.status === 'quoted', JSON.stringify(quoted));
-  const launched = await launchStory(
-    h.db,
-    h.deps(),
-    player.actor,
-    {
-      launchId: quoted.launchId,
-      selection: quoted.effectiveSelection,
-      quoteToken: quoted.quoteToken,
-    },
-  );
+  const launched = await launchStory(h.db, h.deps(), player.actor, {
+    launchId: quoted.launchId,
+    selection: quoted.effectiveSelection,
+    quoteToken: quoted.quoteToken,
+  });
   assert.ok(launched.status === 'admitted', JSON.stringify(launched));
   const attemptId = launched.attemptId!;
   const handle = client.workflow.getHandle(attemptWorkflowId(attemptId));
@@ -280,7 +277,9 @@ async function rig(fault: Fault = {}) {
   };
 }
 
-const report = (name: string, value: unknown) => { console.log(name, JSON.stringify(value), `sends=${sent.length}`); };
+const report = (name: string, value: unknown) => {
+  console.log(name, JSON.stringify(value), `sends=${sent.length}`);
+};
 
 test('1: Worker dies after the send, before settlement', async () => {
   const r = await rig({ custody: { storeResult: die } });
@@ -492,7 +491,9 @@ for (const how of ['cancel', 'erasure'] as const) {
       script: () =>
         new Promise<Response>((_, reject) => {
           sent.push('in-flight');
-          end = () => { reject(new TypeError('aborted')); };
+          end = () => {
+            reject(new TypeError('aborted'));
+          };
           inFlight();
         }),
     });
@@ -755,7 +756,9 @@ test('10: cancelled while the seal waits for a lock: nothing is sealed or publis
   const r = await rig({
     signal: (activity, signal) => {
       if (activity === 'seal') {
-        signal.addEventListener('abort', () => { cancelled(); });
+        signal.addEventListener('abort', () => {
+          cancelled();
+        });
       }
     },
     activities: (first) => ({

@@ -8,20 +8,20 @@ Remove the redundant `retired-identity` rule and its `RETIRED_WORKSPACES` / `RET
 
 ## Baseline
 
-| Ref | SHA |
-| --- | --- |
-| Integration target | `main` `3998f34e4` (post DEV-02C join) |
-| Branch | `change/DEV-03A-deps-blacklist-retirement` |
+| Ref                | SHA                                        |
+| ------------------ | ------------------------------------------ |
+| Integration target | `main` `3998f34e4` (post DEV-02C join)     |
+| Branch             | `change/DEV-03A-deps-blacklist-retirement` |
 
 ## Proof
 
-| Check | Result |
-| --- | --- |
-| `node -e "require('./.dependency-cruiser.cjs')"` | PASS |
-| `no-unresolvable` for `^@offscreen/` still `error`; `retired-identity` absent | PASS |
-| Temporary fixture: `import '@offscreen/application'` | PASS — `no-unresolvable`, exit 1 (recorded on branch) |
-| Temporary fixture: `import '@offscreen/db/schema'` | PASS — `no-unresolvable`, exit 1 (recorded on branch) |
-| `pnpm lint:deps` after `pnpm build` | PASS — 0 errors, 32 warnings (recorded on branch) |
+| Check                                                                         | Result                                                |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `node -e "require('./.dependency-cruiser.cjs')"`                              | PASS                                                  |
+| `no-unresolvable` for `^@offscreen/` still `error`; `retired-identity` absent | PASS                                                  |
+| Temporary fixture: `import '@offscreen/application'`                          | PASS — `no-unresolvable`, exit 1 (recorded on branch) |
+| Temporary fixture: `import '@offscreen/db/schema'`                            | PASS — `no-unresolvable`, exit 1 (recorded on branch) |
+| `pnpm lint:deps` after `pnpm build`                                           | PASS — 0 errors, 32 warnings (recorded on branch)     |
 
 NOT RUN: CI, rule-severity changes, application source edits, unrelated graph repairs.
 

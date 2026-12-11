@@ -9,7 +9,6 @@
 - Accepted scope is promoted to [Agents](../../../../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04).
 - Construction is planned in the [agent-foundation Change group](../implementation/EPIC.md). It is not commissioned.
 
-
 ## Current checkpoint
 
 [Author E1 proposal](E1-DRAFT.md): lean native `instructions` and `ModelMessage[]`, bounded authorized environment projections, on-demand TOOL results, optional whole completed-turn window, no durable memory service or new workspace. Two shared synthetic environments: read-only research and scoped editing. Preserve existing legacy mission/Workflow contracts and financial, authorization and native gates. AGT leads the shared framework decision; CAP, SKL and TOOL retain their respective seams. [Convergence checkpoint](E1-DRAFT.md#7-seam-convergence-and-forward-change-analysis) at `212a01eb54df46c77e1975d408297948d75617ab`: AGT/TOOL/SKL published proposals aligned on explicit native complete steps, success-only results, plain-text terminal output and turn-local skill activation. CAP detailed proposal not yet published at observation. One material common blocker is the additive LLM tool-proposal lane and original envelope closure ownership; central freeze must resolve it, without reopening unrelated Wave III. Refresh CAP and actual predecessor interfaces before shared freeze/readiness. No separate review cycle requested. No production implementation or provider calls.

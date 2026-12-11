@@ -33,7 +33,9 @@ const SENTINEL = 'sentinel-c4e1-do-not-print';
 
 type Sql = ReturnType<typeof createDatabase>;
 const connect = (url: string) =>
-  createDatabase(readDatabaseConfig({ DATABASE_URL: url }), () => { void 0; });
+  createDatabase(readDatabaseConfig({ DATABASE_URL: url }), () => {
+    void 0;
+  });
 const rows = async <T>(db: Sql, query: string): Promise<T[]> =>
   (await db.db.execute(query)).rows as T[];
 
@@ -58,7 +60,11 @@ let base = '';
 // ---- GitHub stand-in and outbound traffic ----------------------------------------------------
 
 type Failure = 'stall';
-interface Identity { id: number; email: string; fail?: Failure }
+interface Identity {
+  id: number;
+  email: string;
+  fail?: Failure;
+}
 const identities = new Map<string, Identity>(); // authorization code -> identity
 const providerCalls: { path: string; code: string; at: number }[] = [];
 const foreignCalls: string[] = []; // refused: anything that is neither GitHub nor loopback
@@ -80,13 +86,16 @@ function github(url: URL, init: RequestInit | undefined): Promise<Response> {
       );
   providerCalls.push({ path: url.pathname, code, at: performance.now() });
   const identity = identities.get(code);
-  if (!identity) {return Promise.resolve(new Response(null, { status: 401 }));}
+  if (!identity) {
+    return Promise.resolve(new Response(null, { status: 401 }));
+  }
   if (tokenCall) {
     if (identity.fail === 'stall') {
       // Never answers; only the provider's own deadline signal can settle it.
       return new Promise((_, reject) => {
-        init?.signal?.addEventListener('abort', () => { reject(init.signal?.reason); },
-        );
+        init?.signal?.addEventListener('abort', () => {
+          reject(init.signal?.reason);
+        });
       });
     }
     return Promise.resolve(
@@ -118,8 +127,11 @@ class Jar {
       const index = pair.indexOf('=');
       const name = pair.slice(0, index);
       const value = pair.slice(index + 1);
-      if (value === '' || /max-age=0/i.test(line)) {this.cookies.delete(name);}
-      else {this.cookies.set(name, value);}
+      if (value === '' || /max-age=0/i.test(line)) {
+        this.cookies.delete(name);
+      } else {
+        this.cookies.set(name, value);
+      }
     }
     return set;
   }
@@ -214,10 +226,10 @@ async function captureOutput<T>(run: () => Promise<T>) {
   const streams = [process.stdout, process.stderr];
   const originals = streams.map((stream) => stream.write.bind(stream));
   streams.forEach((stream, i) => {
-    stream.write = ((chunk: unknown, ...rest: never[]) => {
+    stream.write = (chunk: unknown, ...rest: never[]) => {
       written.push(String(chunk));
       return originals[i]!(chunk as string, ...rest);
-    });
+    };
   });
   try {
     return { result: await run(), output: written.join('') };

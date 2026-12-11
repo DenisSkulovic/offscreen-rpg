@@ -106,9 +106,7 @@ function usageExpenseStatus(props: UsageProps): ReactNode | undefined {
   return undefined;
 }
 
-function DispatchExpenseRows({
-  rows,
-}: Readonly<{ rows: Available['rows'] }>) {
+function DispatchExpenseRows({ rows }: Readonly<{ rows: Available['rows'] }>) {
   if (rows.length === 0) {
     return <p>No dispatch recorded.</p>;
   }
@@ -197,8 +195,7 @@ function AttemptExpenseDetails({
 export function UsageView(props: UsageProps) {
   const first = props.pages[0];
   const status = usageExpenseStatus(props);
-  const available =
-    first?.state === 'available' ? first : undefined;
+  const available = first?.state === 'available' ? first : undefined;
   return (
     <section aria-labelledby="attempt-usage" className="space-y-2">
       <h3 id="attempt-usage" className="font-medium">

@@ -91,7 +91,9 @@ async function readPlatformLimits(db, mode) {
      where account_id is null`,
   );
   return Object.fromEntries(
-    rows.filter((r) => r.mode === mode).map((r) => [r.window, BigInt(r.amount)]),
+    rows
+      .filter((r) => r.mode === mode)
+      .map((r) => [r.window, BigInt(r.amount)]),
   );
 }
 
@@ -109,14 +111,16 @@ export function provisionScripted(usage, db) {
         window,
         amountMicrousd: SCRIPTED.platform[window],
       };
-      if (await setLimitIfAbsent(usage, tx, fin, limit, SCRIPTED_ACTOR)) set += 1;
+      if (await setLimitIfAbsent(usage, tx, fin, limit, SCRIPTED_ACTOR))
+        set += 1;
     }
     const { rows } = await tx.execute(
       'select id::text as id from usage_account where enabled order by id',
     );
     for (const { id } of rows) {
       const limit = scriptedAccountLimit(id);
-      if (await setLimitIfAbsent(usage, tx, fin, limit, SCRIPTED_ACTOR)) set += 1;
+      if (await setLimitIfAbsent(usage, tx, fin, limit, SCRIPTED_ACTOR))
+        set += 1;
     }
     return set;
   });
@@ -126,8 +130,12 @@ export function provisionScripted(usage, db) {
 export function fundScriptedAccount(usage, db, userId) {
   return inTransaction(usage, db, async (tx, fin) => {
     const account = await usage.createAccount(tx, fin, userId);
-    if (account.status !== 'account') throw new Error(`Usage createAccount: ${account.reason}`);
-    await usage.setAccountEnabled(tx, fin, { accountId: account.accountId, enabled: true });
+    if (account.status !== 'account')
+      throw new Error(`Usage createAccount: ${account.reason}`);
+    await usage.setAccountEnabled(tx, fin, {
+      accountId: account.accountId,
+      enabled: true,
+    });
     const limit = scriptedAccountLimit(account.accountId);
     await setLimitIfAbsent(usage, tx, fin, limit, SCRIPTED_ACTOR);
     return account.accountId;
@@ -150,18 +158,22 @@ export async function provisionLive(usage, db, userId) {
   }
   return inTransaction(usage, db, async (tx, fin) => {
     const account = await usage.createAccount(tx, fin, userId);
-    if (account.status !== 'account') throw new Error(`Usage createAccount: ${account.reason}`);
+    if (account.status !== 'account')
+      throw new Error(`Usage createAccount: ${account.reason}`);
     const { accountId } = account;
     if (!account.enabled) {
       await usage.setAccountEnabled(tx, fin, { accountId, enabled: true });
     }
-    const limits = [{ mode: 'live', accountId, window: 'lifetime', amountMicrousd: 0n }];
+    const limits = [
+      { mode: 'live', accountId, window: 'lifetime', amountMicrousd: 0n },
+    ];
     if ((await readPlatformLimits(tx, 'scripted')).lifetime !== undefined) {
       limits.push(scriptedAccountLimit(accountId));
     }
     let limitsSet = 0;
     for (const limit of limits) {
-      if (await setLimitIfAbsent(usage, tx, fin, limit, LIVE_ACTOR)) limitsSet += 1;
+      if (await setLimitIfAbsent(usage, tx, fin, limit, LIVE_ACTOR))
+        limitsSet += 1;
     }
     return { accountId, created: before.status !== 'account', limitsSet };
   });
@@ -175,7 +187,10 @@ export function readLivePlatformLimits(db) {
 /** The approved live platform amounts for the windows that have no limit yet. */
 export function missingLivePlatformLimits(existing) {
   return Object.fromEntries(
-    WINDOWS.filter((w) => existing[w] === undefined).map((w) => [w, LIVE_PLATFORM[w]]),
+    WINDOWS.filter((w) => existing[w] === undefined).map((w) => [
+      w,
+      LIVE_PLATFORM[w],
+    ]),
   );
 }
 
@@ -183,7 +198,9 @@ export function missingLivePlatformLimits(existing) {
 export function activationDigest(target, amounts) {
   const body = {
     target,
-    amounts: Object.fromEntries(Object.entries(amounts).map(([w, a]) => [w, String(a)])),
+    amounts: Object.fromEntries(
+      Object.entries(amounts).map(([w, a]) => [w, String(a)]),
+    ),
   };
   return createHash('sha256').update(JSON.stringify(body)).digest('hex');
 }
@@ -202,7 +219,8 @@ export function activateLive(usage, db) {
         window,
         amountMicrousd: LIVE_PLATFORM[window],
       };
-      if (await setLimitIfAbsent(usage, tx, fin, limit, ACTIVATE_ACTOR)) set.push(window);
+      if (await setLimitIfAbsent(usage, tx, fin, limit, ACTIVATE_ACTOR))
+        set.push(window);
     }
     return set;
   });
@@ -222,9 +240,14 @@ export async function findHeldAttempt(usage, db, effectId) {
         : `several usage attempts have effect id ${effectId}; resolve them by hand`,
     );
   }
-  const operation = await usage.readOperation(db, { operationId: rows[0].operationId });
-  const attempt = operation?.attempts.find((a) => a.attemptId === rows[0].attemptId);
-  if (attempt === undefined) throw new Error('the usage attempt could not be read');
+  const operation = await usage.readOperation(db, {
+    operationId: rows[0].operationId,
+  });
+  const attempt = operation?.attempts.find(
+    (a) => a.attemptId === rows[0].attemptId,
+  );
+  if (attempt === undefined)
+    throw new Error('the usage attempt could not be read');
   if (operation.mode !== 'live') throw new Error('that is not a live attempt');
   if (attempt.state !== 'authorized') {
     throw new Error(`the attempt is ${attempt.state}, not held`);
@@ -236,7 +259,11 @@ export async function findHeldAttempt(usage, db, effectId) {
  * Settles a held attempt as charged with the supplier's authenticated record (USG-31): its
  * exact cost, its generation id and its token counts.
  */
-export async function resolveHeldAttempt(usage, db, { attempt, receipt, operatorId }) {
+export async function resolveHeldAttempt(
+  usage,
+  db,
+  { attempt, receipt, operatorId },
+) {
   if (receipt.generationId !== attempt.effectId) {
     throw new Error('the supplier record does not match the attempt effect id');
   }
@@ -256,9 +283,11 @@ export async function resolveHeldAttempt(usage, db, { attempt, receipt, operator
         measurements,
       },
       operatorId,
-      reason: 'held live OpenRouter generation settled from the authenticated supplier record',
+      reason:
+        'held live OpenRouter generation settled from the authenticated supplier record',
     });
-    if (result.status === 'denied') throw new Error(`Usage resolveAttempt: ${result.reason}`);
+    if (result.status === 'denied')
+      throw new Error(`Usage resolveAttempt: ${result.reason}`);
     return result;
   });
 }

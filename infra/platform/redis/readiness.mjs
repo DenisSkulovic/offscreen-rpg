@@ -2,10 +2,7 @@ import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { parseAllDocuments } from 'yaml';
 import { runPlatformCommand } from '../common/commands.mjs';
-import {
-  observeInventory,
-  redisTargetFromProfile,
-} from './inventory.mjs';
+import { observeInventory, redisTargetFromProfile } from './inventory.mjs';
 
 export const REDIS_CONFIG_HASH_ANNOTATION = 'offscreen.rpg/redis-config-sha256';
 const REDIS_CONFIG_KEY = 'redis.conf';
@@ -203,7 +200,8 @@ export function buildDesiredProjection(manifestDocs) {
   if (!configMap || !deployment || !service) {
     throw new Error('manifest missing reserved objects');
   }
-  const data = /** @type {{ data?: Record<string, string> }} */ (configMap).data;
+  const data = /** @type {{ data?: Record<string, string> }} */ (configMap)
+    .data;
   return {
     configMap,
     deployment,
@@ -278,7 +276,9 @@ function deploymentTemplateCompatible(deployment) {
   if (cSec?.allowPrivilegeEscalation !== false) {
     return { ok: false, detail: 'allowPrivilegeEscalation must be false' };
   }
-  const caps = /** @type {{ drop?: unknown[] } | undefined} */ (cSec?.capabilities);
+  const caps = /** @type {{ drop?: unknown[] } | undefined} */ (
+    cSec?.capabilities
+  );
   if (!Array.isArray(caps?.drop) || !caps.drop.includes('ALL')) {
     return { ok: false, detail: 'capabilities must drop ALL' };
   }
@@ -353,7 +353,8 @@ export function assessRedisReadyState(live, desired) {
   if (!serviceShapeCompatible(liveSvc.spec)) {
     return { ok: false, detail: 'service shape incompatible' };
   }
-  const desiredSvcSpec = /** @type {{ spec?: object }} */ (desired.service).spec;
+  const desiredSvcSpec = /** @type {{ spec?: object }} */ (desired.service)
+    .spec;
   if (
     !stableEqual(
       servicePortsWithDefaults(liveSvc.spec?.ports),
@@ -379,16 +380,20 @@ export function assessRedisReadyState(live, desired) {
   const desiredTemplate = /** @type {{ spec?: { template?: object } }} */ (
     desired.deployment
   ).spec?.template;
-  if (!stableEqual(
-    containersWithDefaults(liveTemplate?.spec?.containers),
-    containersWithDefaults(desiredTemplate?.spec?.containers),
-  )) {
+  if (
+    !stableEqual(
+      containersWithDefaults(liveTemplate?.spec?.containers),
+      containersWithDefaults(desiredTemplate?.spec?.containers),
+    )
+  ) {
     return { ok: false, detail: 'live deployment template mismatch' };
   }
-  if (!stableEqual(
-    volumesWithDefaults(liveTemplate?.spec?.volumes),
-    volumesWithDefaults(desiredTemplate?.spec?.volumes),
-  )) {
+  if (
+    !stableEqual(
+      volumesWithDefaults(liveTemplate?.spec?.volumes),
+      volumesWithDefaults(desiredTemplate?.spec?.volumes),
+    )
+  ) {
     return { ok: false, detail: 'live volume mismatch' };
   }
 
@@ -549,7 +554,13 @@ function execRedisCli(target, podName, host, redisCliArgs, run, timeoutMs) {
  * @param {typeof runPlatformCommand} run
  * @param {number} deadline
  */
-export function runReadinessProtocol(target, podName, namespace, run, deadline) {
+export function runReadinessProtocol(
+  target,
+  podName,
+  namespace,
+  run,
+  deadline,
+) {
   const serviceHost = `redis.${namespace}.svc`;
   /** @type {string | null} */
   let expectedRunId = null;
@@ -577,7 +588,7 @@ export function runReadinessProtocol(target, podName, namespace, run, deadline) 
       return { ok: false, state: 'unreadable', detail: 'observation-budget' };
     }
     const timeoutMs = Math.min(remaining, PROBE_TIMEOUT_MS);
-  const args =
+    const args =
       step.kind === 'ping'
         ? ['PING']
         : step.kind === 'config'
@@ -659,9 +670,11 @@ function extractPodIncarnation(pod) {
     imageID: container?.imageID ?? '',
     restartCount: container?.restartCount ?? null,
     startedAt: startedAt ?? null,
-    ready: container?.ready === true && status?.conditions?.some(
-      (c) => c.type === 'Ready' && c.status === 'True',
-    ),
+    ready:
+      container?.ready === true &&
+      status?.conditions?.some(
+        (c) => c.type === 'Ready' && c.status === 'True',
+      ),
   };
 }
 
@@ -695,7 +708,8 @@ function readJsonObject(result, label) {
  * @param {number} deadline
  */
 export function captureObservationSnapshot(target, run, deadline) {
-  const remainingBudget = () => Math.max(1, Math.min(deadline - Date.now(), KUBECTL_READ_TIMEOUT_MS));
+  const remainingBudget = () =>
+    Math.max(1, Math.min(deadline - Date.now(), KUBECTL_READ_TIMEOUT_MS));
 
   const ns = run(
     'kubectl',
@@ -765,7 +779,8 @@ export function captureObservationSnapshot(target, run, deadline) {
   if (!rsParsed.ok) {
     return rsParsed;
   }
-  const replicaSets = /** @type {{ items?: object[] }} */ (rsParsed.object).items ?? [];
+  const replicaSets =
+    /** @type {{ items?: object[] }} */ (rsParsed.object).items ?? [];
 
   const pods = run(
     'kubectl',
@@ -787,7 +802,8 @@ export function captureObservationSnapshot(target, run, deadline) {
   if (!podsParsed.ok) {
     return podsParsed;
   }
-  const podItems = /** @type {{ items?: object[] }} */ (podsParsed.object).items ?? [];
+  const podItems =
+    /** @type {{ items?: object[] }} */ (podsParsed.object).items ?? [];
 
   const endpointSlices = run(
     'kubectl',
@@ -852,10 +868,7 @@ export function assessReadyEndpoints(endpoints, service, pod) {
       const targetRef = endpoint?.targetRef;
       for (const address of addresses) {
         const portOk = epPorts.some(
-          (p) =>
-            p.name === 'redis' &&
-            p.protocol === 'TCP' &&
-            p.port === 6379,
+          (p) => p.name === 'redis' && p.protocol === 'TCP' && p.port === 6379,
         );
         if (
           conditions.ready === true &&
@@ -894,7 +907,11 @@ function selectSingletonPod(snap) {
   const pod = snap.pods[0];
   const incarnation = extractPodIncarnation(pod);
   if (!incarnation.containerID || !incarnation.startedAt) {
-    return { ok: false, state: 'unready', detail: 'pod incarnation incomplete' };
+    return {
+      ok: false,
+      state: 'unready',
+      detail: 'pod incarnation incomplete',
+    };
   }
   if (!incarnation.ready) {
     return { ok: false, state: 'unready', detail: 'pod not ready' };
@@ -923,33 +940,65 @@ export function compareObservationSnapshots(before, after) {
       return { ok: false, state: 'unstable', detail: `${label} uid churn` };
     }
     if (left.resourceVersion !== right.resourceVersion) {
-      return { ok: false, state: 'unstable', detail: `${label} resourceVersion churn` };
+      return {
+        ok: false,
+        state: 'unstable',
+        detail: `${label} resourceVersion churn`,
+      };
     }
     if (left.deletionTimestamp !== right.deletionTimestamp) {
-      return { ok: false, state: 'unstable', detail: `${label} deletion churn` };
+      return {
+        ok: false,
+        state: 'unstable',
+        detail: `${label} deletion churn`,
+      };
     }
   }
   const podIds = (pods) =>
-    pods.map((p) => metaIdentity(p?.metadata).uid).sort().join(',');
+    pods
+      .map((p) => metaIdentity(p?.metadata).uid)
+      .sort()
+      .join(',');
   const rsIds = (items) =>
-    items.map((r) => metaIdentity(r?.metadata).uid).sort().join(',');
+    items
+      .map((r) => metaIdentity(r?.metadata).uid)
+      .sort()
+      .join(',');
   const epIds = (items) =>
-    items.map((s) => metaIdentity(s?.metadata).uid).sort().join(',');
+    items
+      .map((s) => metaIdentity(s?.metadata).uid)
+      .sort()
+      .join(',');
 
   if (podIds(before.pods) !== podIds(after.pods)) {
     return { ok: false, state: 'unstable', detail: 'pod membership churn' };
   }
   if (rsIds(before.replicaSets) !== rsIds(after.replicaSets)) {
-    return { ok: false, state: 'unstable', detail: 'replicaset membership churn' };
+    return {
+      ok: false,
+      state: 'unstable',
+      detail: 'replicaset membership churn',
+    };
   }
   if (epIds(before.endpointSlices) !== epIds(after.endpointSlices)) {
-    return { ok: false, state: 'unstable', detail: 'endpointslice membership churn' };
+    return {
+      ok: false,
+      state: 'unstable',
+      detail: 'endpointslice membership churn',
+    };
   }
   for (let i = 0; i < before.pods.length; i += 1) {
     const left = metaIdentity(before.pods[i]?.metadata);
     const right = metaIdentity(after.pods[i]?.metadata);
-    if (left.uid === right.uid && left.resourceVersion !== right.resourceVersion) {
-      return { ok: false, state: 'unstable', detail: 'pod resourceVersion churn' };
+    if (
+      left.uid === right.uid &&
+      left.resourceVersion !== right.resourceVersion
+    ) {
+      return {
+        ok: false,
+        state: 'unstable',
+        detail: 'pod resourceVersion churn',
+      };
     }
   }
   return { ok: true };
@@ -966,7 +1015,10 @@ export function observeTargetReady(target, desired, deps = {}) {
 
   const before = captureObservationSnapshot(target, run, deadline);
   if (!before.ok) {
-    return { state: before.state ?? 'unreadable', detail: before.detail ?? 'snapshot' };
+    return {
+      state: before.state ?? 'unreadable',
+      detail: before.detail ?? 'snapshot',
+    };
   }
   const compat = assessRedisReadyState(
     {
@@ -983,7 +1035,10 @@ export function observeTargetReady(target, desired, deps = {}) {
 
   const podPick = selectSingletonPod(before);
   if (!podPick.ok) {
-    return { state: podPick.state ?? 'unready', detail: podPick.detail ?? 'pod' };
+    return {
+      state: podPick.state ?? 'unready',
+      detail: podPick.detail ?? 'pod',
+    };
   }
 
   const endpoint = assessReadyEndpoints(
@@ -1003,16 +1058,25 @@ export function observeTargetReady(target, desired, deps = {}) {
     deadline,
   );
   if (!protocol.ok) {
-    return { state: protocol.state ?? 'unready', detail: protocol.detail ?? 'protocol' };
+    return {
+      state: protocol.state ?? 'unready',
+      detail: protocol.detail ?? 'protocol',
+    };
   }
 
   const after = captureObservationSnapshot(target, run, deadline);
   if (!after.ok) {
-    return { state: after.state ?? 'unreadable', detail: after.detail ?? 'snapshot-after' };
+    return {
+      state: after.state ?? 'unreadable',
+      detail: after.detail ?? 'snapshot-after',
+    };
   }
   const stable = compareObservationSnapshots(before, after);
   if (!stable.ok) {
-    return { state: stable.state ?? 'unstable', detail: stable.detail ?? 'unstable' };
+    return {
+      state: stable.state ?? 'unstable',
+      detail: stable.detail ?? 'unstable',
+    };
   }
 
   const beforeInc = extractPodIncarnation(podPick.pod);
@@ -1054,7 +1118,11 @@ export function observeRedisReady(profileId, deps = {}) {
 
   const manifestText = inventory.snapshot?.fetchedManifest;
   if (typeof manifestText !== 'string' || manifestText.trim().length === 0) {
-    return { ok: false, state: 'unreadable', detail: 'missing-installed-manifest' };
+    return {
+      ok: false,
+      state: 'unreadable',
+      detail: 'missing-installed-manifest',
+    };
   }
 
   /** @type {ReturnType<typeof buildDesiredProjection>} */
@@ -1062,7 +1130,11 @@ export function observeRedisReady(profileId, deps = {}) {
   try {
     desired = buildDesiredProjection(parseManifestDocuments(manifestText));
   } catch {
-    return { ok: false, state: 'unreadable', detail: 'installed-manifest-parse' };
+    return {
+      ok: false,
+      state: 'unreadable',
+      detail: 'installed-manifest-parse',
+    };
   }
 
   const observed = observeTargetReady(target, desired, {

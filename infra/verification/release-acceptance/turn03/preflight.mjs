@@ -125,7 +125,11 @@ function defaultDockerInspect(image) {
       return null;
     }
     const digests = first.RepoDigests;
-    if (Array.isArray(digests) && digests.length > 0 && typeof digests[0] === 'string') {
+    if (
+      Array.isArray(digests) &&
+      digests.length > 0 &&
+      typeof digests[0] === 'string'
+    ) {
       return digests[0];
     }
     if (typeof first.Id === 'string') {
@@ -163,7 +167,8 @@ export async function runTurn03Preflight(options = {}) {
 
   const kindResult = run('kind', ['get', 'clusters']);
   const clusterPresent =
-    kindResult.status === 0 && lineListContains(kindResult.stdout, CLUSTER_NAME);
+    kindResult.status === 0 &&
+    lineListContains(kindResult.stdout, CLUSTER_NAME);
   if (!clusterPresent) {
     missing.push('cluster');
   }
@@ -185,19 +190,37 @@ export async function runTurn03Preflight(options = {}) {
   const kubectl = (args) =>
     run('kubectl', ['--context', CONTEXT_NAME, ...args]);
 
-  const gatewayResult = kubectl(['-n', 'lab-edge', 'get', 'gateway', 'lab-edge']);
+  const gatewayResult = kubectl([
+    '-n',
+    'lab-edge',
+    'get',
+    'gateway',
+    'lab-edge',
+  ]);
   const gatewayPresent = gatewayResult.status === 0;
   if (!gatewayPresent) {
     missing.push('gateway');
   }
 
-  const pgResult = kubectl(['-n', 'lab-postgres', 'get', 'secret', 'lab-pg-app']);
+  const pgResult = kubectl([
+    '-n',
+    'lab-postgres',
+    'get',
+    'secret',
+    'lab-pg-app',
+  ]);
   const postgresSecretPresent = pgResult.status === 0;
   if (!postgresSecretPresent) {
     missing.push('postgresSecret');
   }
 
-  const objResult = kubectl(['-n', 'lab-objects', 'get', 'service', 'object-store']);
+  const objResult = kubectl([
+    '-n',
+    'lab-objects',
+    'get',
+    'service',
+    'object-store',
+  ]);
   const objectStorePresent = objResult.status === 0;
   if (!objectStorePresent) {
     missing.push('objectStore');
@@ -234,7 +257,9 @@ export async function runTurn03Preflight(options = {}) {
     }
     const infraMissing = missing.filter((m) => m !== 'oauthEnv');
     if (infraMissing.length > 0) {
-      parts.push(`Lab release infrastructure checks failed: ${infraMissing.join(', ')}`);
+      parts.push(
+        `Lab release infrastructure checks failed: ${infraMissing.join(', ')}`,
+      );
     }
     blockedReason = parts.join('; ');
   }

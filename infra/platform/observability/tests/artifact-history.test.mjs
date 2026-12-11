@@ -49,7 +49,10 @@ test('structures are deeply frozen', () => {
 });
 
 test('final lookup returns the exact row for profile and id', () => {
-  assert.equal(lookupArtifactHistoryRow('release', R), ARTIFACT_HISTORY_ROWS[0]);
+  assert.equal(
+    lookupArtifactHistoryRow('release', R),
+    ARTIFACT_HISTORY_ROWS[0],
+  );
 });
 
 test('final lookup throws on wrong tuple, unknown profile or id, other profile', () => {

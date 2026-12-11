@@ -85,7 +85,10 @@ test('setup.sh --cleanup is the locked owned-fixture cleanup without cluster del
   assert.equal((text.match(/\bdelete\b(?= "\$okind")/g) ?? []).length, 1);
   assert.match(text, /Do not delete shared Gateway API\s+#\s*CRDs/);
   assert.doesNotMatch(text, /kind delete/);
-  assert.doesNotMatch(text, /delete (namespace|crd|gateway|httproute game-edge)/i);
+  assert.doesNotMatch(
+    text,
+    /delete (namespace|crd|gateway|httproute game-edge)/i,
+  );
   // Lock precedes the first cluster observation and every delete.
   const lock = text.indexOf('acquire_release_edge_lock || exit 1');
   assert.ok(lock > 0);

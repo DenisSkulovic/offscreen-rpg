@@ -170,16 +170,11 @@ test('funded launch runs to a published opening on Temporal', async () => {
     },
   );
   assert.ok(quoted.status === 'quoted', JSON.stringify(quoted));
-  const launched = await launchStory(
-    h.db,
-    h.deps(),
-    player.actor,
-    {
-      launchId: quoted.launchId,
-      selection: quoted.effectiveSelection,
-      quoteToken: quoted.quoteToken,
-    },
-  );
+  const launched = await launchStory(h.db, h.deps(), player.actor, {
+    launchId: quoted.launchId,
+    selection: quoted.effectiveSelection,
+    quoteToken: quoted.quoteToken,
+  });
   assert.ok(launched.status === 'admitted', JSON.stringify(launched));
 
   const attempts = () =>

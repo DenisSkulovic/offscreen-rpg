@@ -29,14 +29,14 @@ Evidence: `packages/domain/story-play/src/writing/steps/generate-step.ts` (guard
 
 Correction: use the following conservative projection, with no change to authoritative execution/recovery:
 
-| Evidence | Settlement projection | Cost |
-|---|---|---|
-| No settlement necessary/attempted, known unsent, or acknowledged unsent release | Omit; do not call it compatible | Omit |
-| Explicit committed refusal | refused | Omit |
-| Acknowledged held | held | Omit |
-| Acknowledged unresolved / authorized but not resolved | unresolved | Omit |
-| Unknown commit or thrown custody/settlement operation with unknown acknowledgement | unacknowledged | Omit |
-| Acknowledged compatible | compatible | Only when qualified final-charge evidence is known to correspond to the accepted settlement of this exchange; otherwise omit |
+| Evidence                                                                           | Settlement projection           | Cost                                                                                                                         |
+| ---------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| No settlement necessary/attempted, known unsent, or acknowledged unsent release    | Omit; do not call it compatible | Omit                                                                                                                         |
+| Explicit committed refusal                                                         | refused                         | Omit                                                                                                                         |
+| Acknowledged held                                                                  | held                            | Omit                                                                                                                         |
+| Acknowledged unresolved / authorized but not resolved                              | unresolved                      | Omit                                                                                                                         |
+| Unknown commit or thrown custody/settlement operation with unknown acknowledgement | unacknowledged                  | Omit                                                                                                                         |
+| Acknowledged compatible                                                            | compatible                      | Only when qualified final-charge evidence is known to correspond to the accepted settlement of this exchange; otherwise omit |
 
 Do not treat prior/replayed compatible state as proof that the current submitted amount was charged. Exact durable cost provenance beyond the reviewed Story Play classification is not independently established by this review; planner must bind it to a demonstrably authoritative result, or omit the cost for that case. No new Usage protocol or inferred charge. Use exact decimal string, never float conversion, no Phoenix rate estimate, no invented zero. For token counts use known `input_tokens`/`output_tokens` measurements, canonical nonnegative integer parsing and the admitted bound; absent/invalid/ambiguous count omitted rather than zero. Explicitly distinguish observed token counts from settled billed quantities. Do not silently treat contradictory evidence as authoritative metering. Emit the facts on early-return/throw paths as well as the normal settle callback. Observer failures must not enter the business guard and mark a real operation unacknowledged: use nonthrowing local fact recording or an independently caught observer. Test acknowledgement loss, refusal, release, qualified and unqualified live evidence, conflicting/missing counts, and observer exceptions in addition to the happy path. No new paid calls.
 
@@ -90,29 +90,29 @@ Correction: fix exhaustive closed mapping at source seam, without changing publi
 
 ## Task and dispatch disposition
 
-| Scope | Readiness | Condition |
-|---|---|---|
+| Scope                                  | Readiness                                | Condition                                                                                                                                                                                                                            |
+| -------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | T01 bounded record/admission core only | Eligible for explicit partial commission | Existing fixed enum/value validation, native span record, old token key removal and focused isolated tests. No exporter activation/ambient guard or coverage promotion until H03 corrected. No incomplete task accepted as complete. |
-| T01 remainder | Planner-blocked | H03 |
-| T02 | Planner-blocked | H01 H02 H03 H08; incoming-source reconciliation |
-| T03 | Planner-blocked | H04; final composition join follows T01/T02 interfaces |
-| T04 | Planner-blocked independently | H05; after correction can be built against frozen endpoint/key interface without waiting for T03 join. Coordinate launcher owners. |
-| T05 | Planner-blocked independently | H06 H07; after correction source can run independently of T01–T04, execution only in owned isolated fixture. No dependency on OBS-04. |
+| T01 remainder                          | Planner-blocked                          | H03                                                                                                                                                                                                                                  |
+| T02                                    | Planner-blocked                          | H01 H02 H03 H08; incoming-source reconciliation                                                                                                                                                                                      |
+| T03                                    | Planner-blocked                          | H04; final composition join follows T01/T02 interfaces                                                                                                                                                                               |
+| T04                                    | Planner-blocked independently            | H05; after correction can be built against frozen endpoint/key interface without waiting for T03 join. Coordinate launcher owners.                                                                                                   |
+| T05                                    | Planner-blocked independently            | H06 H07; after correction source can run independently of T01–T04, execution only in owned isolated fixture. No dependency on OBS-04.                                                                                                |
 
 No whole original T-ID is unconditionally released. The narrow T01 core is an explicitly identified eligible subset, not commission or permission to activate ordinary tracing. First legal work after named partial commission: verify exact worktree/ref/dirty state and select only this source/test subset. No other tasks start implicitly. Correct living packet in place, then one focused confirmation of H01–H08 and affected contracts, no further architecture review. OBS-06 remains assembled provider-free qualification, not an excuse for missing indispensable task-level safety evidence.
 
 ## Review worksheet
 
-| Gate | Result | Reason |
-|---|---|---|
-| G0 | PASS (repository identity); local guard UNVERIFIED | exact candidate/target/main and incoming refs established; actual local dirty state cannot be seen |
-| G1 | PASS | source mapping is generally accurate but dispatch/settlement/Activity contradictions identified H01 H02 H08 |
-| G2 | FAIL | material mapping/closed admission contracts not decided safely |
-| G3 | FAIL | lifecycle and launcher algorithm not executable fail-open as written |
-| G4 | FAIL | fixture custody, direct dependency/native proof contract incomplete |
-| G5 | FAIL | shared build/lock and ownership reconciliation not fully represented |
-| G6 | FAIL | proof negatives and isolated execution not yet sufficient; OBS-06 correctly remains separate |
-| G7 | FAIL | no full packet readiness while High findings open; partial independent source subset identified |
+| Gate | Result                                             | Reason                                                                                                      |
+| ---- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| G0   | PASS (repository identity); local guard UNVERIFIED | exact candidate/target/main and incoming refs established; actual local dirty state cannot be seen          |
+| G1   | PASS                                               | source mapping is generally accurate but dispatch/settlement/Activity contradictions identified H01 H02 H08 |
+| G2   | FAIL                                               | material mapping/closed admission contracts not decided safely                                              |
+| G3   | FAIL                                               | lifecycle and launcher algorithm not executable fail-open as written                                        |
+| G4   | FAIL                                               | fixture custody, direct dependency/native proof contract incomplete                                         |
+| G5   | FAIL                                               | shared build/lock and ownership reconciliation not fully represented                                        |
+| G6   | FAIL                                               | proof negatives and isolated execution not yet sufficient; OBS-06 correctly remains separate                |
+| G7   | FAIL                                               | no full packet readiness while High findings open; partial independent source subset identified             |
 
 Owner checks: professional necessity PASS for selected native architecture; no new custom queue/db/propagation; small domain-owned mapping and thin Worker adapter justified. Replacement scope only obsolete token keys, no second execution path. Placement broadly appropriate. Readability requires explicit exhaustive state projection rather than clever generic object copying. Tests require focused discriminating negatives above. Parallelism should avoid artificial T03→T04 source wait and preserve T05 independence. Documentation and archive ownership remain existing packet/group/OBS-06 boundaries. Estimated footprint not measured; no implementation conducted.
 

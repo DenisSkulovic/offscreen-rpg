@@ -4,27 +4,27 @@
 
 ## Custody
 
-| Field | Value |
-| --- | --- |
-| Integration target | `main` |
-| Planner baseline | `5fd486a40bcbe2a140008461529abe91991c193d` |
-| Independent review candidate | `3058cc7784e9458e3f416eca9b8431c58063407e` |
-| M01 evidence recovery commit | `93126bd6eb9342fadb8675a915cb4c4d9af8d96f` |
-| Accepted published candidate | `dc97429a55676e7b4691cd632e18b96943802f6b` |
-| Pre-join integration tree | `f5357838f` (includes `origin/main` refresh) |
-| Branch | `change/DEV-07E-03-permanent-native-type-aware-eslint` |
-| Worktree | `/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint` |
-| Primary checkout | Untouched (`change/ordinary-gameplay-usage-lane-coexistence`, unrelated dirty tree) |
-| `eslint.config.mjs` custody | Reviewed candidate bytes restored after M01 baseline substitution (`sha256` `8ad61ff5…`); see [evidence/BASELINE-RECOVERY-PROVENANCE.json](evidence/BASELINE-RECOVERY-PROVENANCE.json) |
+| Field                        | Value                                                                                                                                                                                  |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Integration target           | `main`                                                                                                                                                                                 |
+| Planner baseline             | `5fd486a40bcbe2a140008461529abe91991c193d`                                                                                                                                             |
+| Independent review candidate | `3058cc7784e9458e3f416eca9b8431c58063407e`                                                                                                                                             |
+| M01 evidence recovery commit | `93126bd6eb9342fadb8675a915cb4c4d9af8d96f`                                                                                                                                             |
+| Accepted published candidate | `dc97429a55676e7b4691cd632e18b96943802f6b`                                                                                                                                             |
+| Pre-join integration tree    | `f5357838f` (includes `origin/main` refresh)                                                                                                                                           |
+| Branch                       | `change/DEV-07E-03-permanent-native-type-aware-eslint`                                                                                                                                 |
+| Worktree                     | `/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint`                                                                                                                           |
+| Primary checkout             | Untouched (`change/ordinary-gameplay-usage-lane-coexistence`, unrelated dirty tree)                                                                                                    |
+| `eslint.config.mjs` custody  | Reviewed candidate bytes restored after M01 baseline substitution (`sha256` `8ad61ff5…`); see [evidence/BASELINE-RECOVERY-PROVENANCE.json](evidence/BASELINE-RECOVERY-PROVENANCE.json) |
 
 Prior DEV-07E-02A/B/C1/C2/C3 corrections are integrated on main; this Change assumes zero remaining five-rule production findings before activation.
 
 ## Maintained changes
 
-| Path | Change |
-| --- | --- |
+| Path                                                  | Change                                                                                                                                               |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [eslint.config.mjs](../../../../../eslint.config.mjs) | Named flat block `offscreen/backend-type-aware` immediately after mandatory `curly` braces; native `projectService` + five selected rules at `error` |
-| [package.json](../../../../../package.json) | New `lint:typed` script (scoped globs, maintained config, `--max-warnings 0`) |
+| [package.json](../../../../../package.json)           | New `lint:typed` script (scoped globs, maintained config, `--max-warnings 0`)                                                                        |
 
 No dependency or lockfile edits. No second ESLint config file.
 
@@ -46,11 +46,11 @@ Production `src/` only (244 linted files at qualification):
 
 ## Evidence provenance (M01 correction)
 
-| Issue | Truth |
-| --- | --- |
-| Earliest pre-activation JSON | **145** production files on planner baseline config |
-| First 244-file glob correction | Ran while **post-activation** `eslint.config.mjs` was still active |
-| Contaminated blobs | `pre-standard.json`, `pre-typed-selected.json`, and `post-standard.json` shared Git blob `8aad1b7c…` |
+| Issue                          | Truth                                                                                                |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Earliest pre-activation JSON   | **145** production files on planner baseline config                                                  |
+| First 244-file glob correction | Ran while **post-activation** `eslint.config.mjs` was still active                                   |
+| Contaminated blobs             | `pre-standard.json`, `pre-typed-selected.json`, and `post-standard.json` shared Git blob `8aad1b7c…` |
 
 **Recovery:** In the isolated worktree, [evidence/recover-baseline-evidence.mjs](evidence/recover-baseline-evidence.mjs) (historical evidence only; not a maintained verification command) substituted the exact baseline config from `5fd486a40`, captured fresh pre-activation JSON, verified baseline `--print-config` on `apps/api/src/main.ts` (no `projectService`, no five selected rules), then restored reviewed candidate `eslint.config.mjs` byte-for-byte.
 
@@ -60,10 +60,10 @@ Production `src/` only (244 linted files at qualification):
 
 Run on baseline `5fd486a4` before config edits. Build: `pnpm turbo run build --filter=@offscreen/api... --filter=@offscreen/worker... --filter=@offscreen/models... --filter=@offscreen/usage... --filter=@offscreen/story-play...` (PASS).
 
-| Mode | Config | Exit | Files | Errors | Warnings | Fatals | Five-rule findings | Peak RSS | Wall |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Standard | baseline `eslint.config.mjs` | 1 | 244 | **12** | **1** | 0 | **0** | ~0.66 GiB | ~3.5 s |
-| Typed selected | archived `eslint.qualify-selected.config.mjs` | 1 | 244 | **7** | **5** | 0 | **0** | ~1.8 GiB | ~11.5 s |
+| Mode           | Config                                        | Exit | Files | Errors | Warnings | Fatals | Five-rule findings |  Peak RSS |    Wall |
+| -------------- | --------------------------------------------- | ---: | ----: | -----: | -------: | -----: | -----------------: | --------: | ------: |
+| Standard       | baseline `eslint.config.mjs`                  |    1 |   244 | **12** |    **1** |      0 |              **0** | ~0.66 GiB |  ~3.5 s |
+| Typed selected | archived `eslint.qualify-selected.config.mjs` |    1 |   244 |  **7** |    **5** |      0 |              **0** |  ~1.8 GiB | ~11.5 s |
 
 **Stop condition:** PASS — zero selected-rule violations and zero project-service failures in typed qualification.
 
@@ -75,22 +75,22 @@ Machine detail: [evidence/BASELINE-RECEIPT.json](evidence/BASELINE-RECEIPT.json)
 
 ## Post-activation qualification
 
-| Check | Result |
-| --- | --- |
-| Five selected rules on scoped production `src/` | **0** findings (maintained config JSON + `lint:typed` human output) |
-| Project-service / parser fatals | **0** |
-| `pnpm lint:typed` | **exit 1** — residual **standard** debt (7 errors, 5 warnings); not five-rule violations |
-| `pnpm lint:web` before activation | **exit 0** (~617 MiB peak, ~2.7 s) |
-| `pnpm lint:web` after activation | **exit 0** (~1.0 GiB peak, ~5.6 s) |
-| Full repository `lint` / `lint:quality` / tests / live stack | **NOT RUN** or **outstanding** (configuration-only) |
+| Check                                                        | Result                                                                                   |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Five selected rules on scoped production `src/`              | **0** findings (maintained config JSON + `lint:typed` human output)                      |
+| Project-service / parser fatals                              | **0**                                                                                    |
+| `pnpm lint:typed`                                            | **exit 1** — residual **standard** debt (7 errors, 5 warnings); not five-rule violations |
+| `pnpm lint:web` before activation                            | **exit 0** (~617 MiB peak, ~2.7 s)                                                       |
+| `pnpm lint:web` after activation                             | **exit 0** (~1.0 GiB peak, ~5.6 s)                                                       |
+| Full repository `lint` / `lint:quality` / tests / live stack | **NOT RUN** or **outstanding** (configuration-only)                                      |
 
 ### Residual `lint:typed` debt (standard rules + unused disables)
 
-| Rule / kind | Count | Notes |
-| --- | ---: | --- |
-| `@typescript-eslint/no-unused-vars` | 6 | models `stream-guard.ts`; story-play `local-live-funding.ts`, `route-policy.ts`, `settle.ts` |
-| `preserve-caught-error` | 1 | `apps/api/src/bootstrap/story-runtime.ts` |
-| Unused `eslint-disable` (warnings) | 5 | Legacy `consistent-type-imports` / `no-non-null-assertion` directives that type-aware API modules no longer trigger |
+| Rule / kind                         | Count | Notes                                                                                                               |
+| ----------------------------------- | ----: | ------------------------------------------------------------------------------------------------------------------- |
+| `@typescript-eslint/no-unused-vars` |     6 | models `stream-guard.ts`; story-play `local-live-funding.ts`, `route-policy.ts`, `settle.ts`                        |
+| `preserve-caught-error`             |     1 | `apps/api/src/bootstrap/story-runtime.ts`                                                                           |
+| Unused `eslint-disable` (warnings)  |     5 | Legacy `consistent-type-imports` / `no-non-null-assertion` directives that type-aware API modules no longer trigger |
 
 `--max-warnings 0` treats the five unused-disable warnings as failing exit even though selected rules are clean.
 
@@ -104,27 +104,27 @@ Inline suppressions targeting the five selected rules in scoped production `src/
 
 Temporary specimens under `packages/ai/models/src/dev-07e-03-witness/` during proof only; removed before commit. Canonical sources preserved under [evidence/witness-sources/](evidence/witness-sources/).
 
-| Case | Expected | Rule |
-| --- | --- | --- |
-| Unhandled Promise | Fail | `no-floating-promises` |
-| `void` discarded Promise | Fail | `no-floating-promises` |
-| Unhandled structural thenable | Fail | `no-floating-promises` (`checkThenables`) |
-| Async callback in void slot | Fail | `no-misused-promises` |
-| `await` non-thenable | Fail | `await-thenable` |
-| Switch with default, missing union case | Fail | `switch-exhaustiveness-check` |
-| `throw` string | Fail | `only-throw-error` |
-| Awaited / caught promises, exhaustive switch, `throw new Error` | Pass | — |
+| Case                                                            | Expected | Rule                                      |
+| --------------------------------------------------------------- | -------- | ----------------------------------------- |
+| Unhandled Promise                                               | Fail     | `no-floating-promises`                    |
+| `void` discarded Promise                                        | Fail     | `no-floating-promises`                    |
+| Unhandled structural thenable                                   | Fail     | `no-floating-promises` (`checkThenables`) |
+| Async callback in void slot                                     | Fail     | `no-misused-promises`                     |
+| `await` non-thenable                                            | Fail     | `await-thenable`                          |
+| Switch with default, missing union case                         | Fail     | `switch-exhaustiveness-check`             |
+| `throw` string                                                  | Fail     | `only-throw-error`                        |
+| Awaited / caught promises, exhaustive switch, `throw new Error` | Pass     | —                                         |
 
 **PASS** — [evidence/WITNESS-PROOF.json](evidence/WITNESS-PROOF.json) (unchanged; native specimens still valid).
 
 ## Runtime cost (scoped production `src/`)
 
-| Phase | Approx. peak RSS | Approx. wall |
-| --- | ---: | ---: |
-| Pre standard (baseline config, no project service) | ~0.66 GiB | ~3.5 s |
-| Pre typed-overlay qualification | ~1.8 GiB | ~11.5 s |
-| Post `lint:typed` (maintained config + typed block) | ~1.8 GiB | ~11.0 s |
-| `lint:web` after activation | ~1.0 GiB | ~5.6 s |
+| Phase                                               | Approx. peak RSS | Approx. wall |
+| --------------------------------------------------- | ---------------: | -----------: |
+| Pre standard (baseline config, no project service)  |        ~0.66 GiB |       ~3.5 s |
+| Pre typed-overlay qualification                     |         ~1.8 GiB |      ~11.5 s |
+| Post `lint:typed` (maintained config + typed block) |         ~1.8 GiB |      ~11.0 s |
+| `lint:web` after activation                         |         ~1.0 GiB |       ~5.6 s |
 
 Sequential execution used for heavy ESLint runs.
 
@@ -132,13 +132,13 @@ Sequential execution used for heavy ESLint runs.
 
 Build: `pnpm turbo run build --filter=@offscreen/api... --filter=@offscreen/worker... --filter=@offscreen/models... --filter=@offscreen/usage... --filter=@offscreen/story-play...` — PASS.
 
-| Check | Result |
-| --- | --- |
-| ESLint JSON on five production `src/` globs (245 files) | **7** errors, **5** warnings, **0** fatals; **0** five-rule findings |
-| Residual standard rules (joined tree) | `no-unused-vars` **6**, `preserve-caught-error` **1**, unused `eslint-disable` warnings **5** |
-| `pnpm lint:typed` | **exit 1** (standard debt + `--max-warnings 0`; not five-rule violations) |
-| `pnpm lint:web` | **exit 0** (~1.0 GiB peak, ~5.9 s) |
-| Typed lint wall / peak RSS (joined tree) | ~11.0 s / ~1.79 GiB |
+| Check                                                   | Result                                                                                        |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| ESLint JSON on five production `src/` globs (245 files) | **7** errors, **5** warnings, **0** fatals; **0** five-rule findings                          |
+| Residual standard rules (joined tree)                   | `no-unused-vars` **6**, `preserve-caught-error` **1**, unused `eslint-disable` warnings **5** |
+| `pnpm lint:typed`                                       | **exit 1** (standard debt + `--max-warnings 0`; not five-rule violations)                     |
+| `pnpm lint:web`                                         | **exit 0** (~1.0 GiB peak, ~5.9 s)                                                            |
+| Typed lint wall / peak RSS (joined tree)                | ~11.0 s / ~1.79 GiB                                                                           |
 
 Concurrent Usage and Story Play `main` changes were preserved; no new selected-rule violations introduced.
 
@@ -148,13 +148,13 @@ CI gate for `lint:typed`; `strictTypeChecked` / `stylisticTypeChecked`; test-fil
 
 ## Proof summary
 
-| Check | Result |
-| --- | --- |
-| ChatGPT focused corrective confirmation | ACCEPT (`dc97429a5`) |
-| Genuine pre-activation five-rule / project-service gate | PASS (M01 recovered) |
+| Check                                                         | Result                                  |
+| ------------------------------------------------------------- | --------------------------------------- |
+| ChatGPT focused corrective confirmation                       | ACCEPT (`dc97429a5`)                    |
+| Genuine pre-activation five-rule / project-service gate       | PASS (M01 recovered)                    |
 | Permanent `offscreen/backend-type-aware` block + `lint:typed` | Implemented (accepted config unchanged) |
-| Join-tree five-rule / project-service gate | PASS |
-| `--print-config` representatives | PASS (paths corrected) |
-| Native witnesses | PASS ([evidence](evidence/)) |
-| Maintained production `src/` tree after witnesses | No temporary specimens |
-| Unrelated primary checkout | Untouched |
+| Join-tree five-rule / project-service gate                    | PASS                                    |
+| `--print-config` representatives                              | PASS (paths corrected)                  |
+| Native witnesses                                              | PASS ([evidence](evidence/))            |
+| Maintained production `src/` tree after witnesses             | No temporary specimens                  |
+| Unrelated primary checkout                                    | Untouched                               |

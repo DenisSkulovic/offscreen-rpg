@@ -232,7 +232,6 @@ export async function runBoundedLoad(options) {
 
   if (multiOwner === 'NOT-RUN') {
     for (const slot of slots) {
-       
       await runSlot(slot);
     }
   } else {
@@ -246,7 +245,6 @@ export async function runBoundedLoad(options) {
     await Promise.all(
       [...byIdentity.values()].map(async (group) => {
         for (const slot of group) {
-           
           await runSlot(slot);
         }
       }),

@@ -465,7 +465,12 @@ async function runLockedRedisInstall(
 
       const observeInstalledNoop = (observed) => {
         if (observed.state !== 'installed') {
-          return installReceipt(false, false, observed.reason ?? observed.state, observed.state);
+          return installReceipt(
+            false,
+            false,
+            observed.reason ?? observed.state,
+            observed.state,
+          );
         }
         const ready = observeReadyAtTarget(target, observed, profileId, {
           observeRedisReady: observeReadyFn,

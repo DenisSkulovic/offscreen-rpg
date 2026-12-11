@@ -2,6 +2,7 @@
 name: offer-intentions
 description: Design distinct meaningful offered intentions at a genuine narrative decision without forcing a character, promising outcomes or narrowing participation to generic RPG actions.
 ---
+
 # Offer meaningful intentions
 
 Find the decision actually available at this publication boundary. Ground each option in established circumstances and the supported participation. The addressed human is not necessarily a fictional character. An intention may concern an individual, a group, a direction of attention, a response, or a supported development. Do not manufacture a body or an unsupported control mechanism.

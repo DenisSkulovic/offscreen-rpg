@@ -10,14 +10,14 @@ A campaign is a persistent playable story with configuration, history, a current
 
 ## Responsibilities
 
-| Responsibility | What it means |
-| --- | --- |
-| Campaign management | Create, list, open, configure and finish stories; manage identity, ownership and lifecycle. |
-| Configuration | Effective creative settings, player participation, pinned world/rule references and enabled capabilities. |
-| Scenes and history | Current published situation and exact inspectable history of committed publications. |
-| Decisions | Offer distinct intentions, accept the authorized current choice and prevent stale or duplicate actions. |
-| Game state and mechanics | Maintain authoritative fictional state and resolve supported executable rules where enabled. |
-| Publication | Admit narrative proposals and selected Library changes as a coherent game outcome. |
+| Responsibility           | What it means                                                                                             |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Campaign management      | Create, list, open, configure and finish stories; manage identity, ownership and lifecycle.               |
+| Configuration            | Effective creative settings, player participation, pinned world/rule references and enabled capabilities. |
+| Scenes and history       | Current published situation and exact inspectable history of committed publications.                      |
+| Decisions                | Offer distinct intentions, accept the authorized current choice and prevent stale or duplicate actions.   |
+| Game state and mechanics | Maintain authoritative fictional state and resolve supported executable rules where enabled.              |
+| Publication              | Admit narrative proposals and selected Library changes as a coherent game outcome.                        |
 
 ## Core gameplay loop
 
@@ -48,14 +48,14 @@ Defer precise clock, dice, combat, typed inventory, economic simulation, autonom
 
 ## Ownership and dependencies
 
-| Owner | Responsibility |
-| --- | --- |
-| Campaign | Game meaning, ownership, configuration, decisions, state, history, admission and publication |
-| Storyteller | Creative assignments, context selection, domain tools and proposals |
-| Library / Workbench | Versioned knowledge, exact access and private provisional edits |
-| Application / worker / Temporal | Cross-owner orchestration and durable asynchronous execution |
-| Agents / Models / Commerce | Generic agent execution, provider calls, spend authorization and settlement |
-| Database / Documents / Storage | Generic persistence, versioning and transaction capabilities |
+| Owner                           | Responsibility                                                                               |
+| ------------------------------- | -------------------------------------------------------------------------------------------- |
+| Campaign                        | Game meaning, ownership, configuration, decisions, state, history, admission and publication |
+| Storyteller                     | Creative assignments, context selection, domain tools and proposals                          |
+| Library / Workbench             | Versioned knowledge, exact access and private provisional edits                              |
+| Application / worker / Temporal | Cross-owner orchestration and durable asynchronous execution                                 |
+| Agents / Models / Commerce      | Generic agent execution, provider calls, spend authorization and settlement                  |
+| Database / Documents / Storage  | Generic persistence, versioning and transaction capabilities                                 |
 
 Working package direction: one cohesive `packages/domain/campaign` for the core game domain, with ordinary modules for lifecycle, settings, scenes, decisions and publication; optional mechanics grow when justified. These are responsibilities, not mandated directories. Campaign should not become a generic workflow engine, job scheduler, provider recovery layer or second Library. The disposition of current story-execution and other domain packages remains an investigation, not an accepted removal list. Avoid circular package dependencies; application composition and exact imports are open.
 

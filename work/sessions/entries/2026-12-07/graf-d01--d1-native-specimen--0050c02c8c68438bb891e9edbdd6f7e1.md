@@ -1,2 +1,3 @@
 # GRAF-D01 | D1 native source specimen
+
 Reviewed main `367316e0159cd2614372a689cadfcaf1005885a0`, S8 published dossier blob `b527c57df79ecb625f3dc9be4923035dc180b762`. Prepared inactive native Collector, backend, Compose, Grafana and PromQL assets under the existing owning design; file-bind constraint from DEV Docker Desktop verifier (regular files only), native Grafana env-file bootstrap decision, no release modifications. Offline parse and structural tests PASS; native config/admission, installed schema, DEV counterpart and full local qualification NOT RUN. No construction or live authorization. Next: focused native validation and counterpart reconciliation, then formal independent review when evidence-sufficient.

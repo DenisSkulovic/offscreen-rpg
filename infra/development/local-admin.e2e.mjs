@@ -302,7 +302,9 @@ async function createUserAndUsageAccount() {
       DATABASE_URL: readRole(root, 'migrate').DATABASE_URL,
       DB_POOL_MAX: '1',
     }),
-    () => { void 0; },
+    () => {
+      void 0;
+    },
   );
   const laneId = randomUUID();
   const run = async (command) => {

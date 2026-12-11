@@ -377,22 +377,26 @@ function createInventoryHarness(scenario = {}) {
     }
 
     if (args.includes('endpointslices.discovery.k8s.io')) {
-      return ok(JSON.stringify({
+      return ok(
+        JSON.stringify({
           apiVersion: 'v1',
           kind: 'List',
           items: scenario.endpointsPresent
-            ? [{
-                apiVersion: 'discovery.k8s.io/v1',
-                kind: 'EndpointSlice',
-                metadata: {
-                  name: 'redis-fixture',
-                  namespace: args[args.indexOf('-n') + 1],
-                  labels: { 'kubernetes.io/service-name': 'redis' },
+            ? [
+                {
+                  apiVersion: 'discovery.k8s.io/v1',
+                  kind: 'EndpointSlice',
+                  metadata: {
+                    name: 'redis-fixture',
+                    namespace: args[args.indexOf('-n') + 1],
+                    labels: { 'kubernetes.io/service-name': 'redis' },
+                  },
+                  endpoints: [],
                 },
-                endpoints: [],
-              }]
+              ]
             : [],
-        }));
+        }),
+      );
     }
 
     const resource = args[getIdx + 1];

@@ -48,14 +48,14 @@ The read-only document viewer is the shared presentational component of [PLIB](.
 
 Dev projections are Story Play-owned and are separate DTOs, routes and query keys from the player API (no frontend filtering of a dev DTO). Caching is private and no-store, and sensitive client state is cleared on identity, designation or attempt change.
 
-| Route | Returns |
-| --- | --- |
-| `GET /api/dev/stories/:id/workbench?attempt=` | the manifest: phase, visible revision and cursor, coverage, available sections |
-| `GET /api/dev/stories/:id/attempts/:attemptId/events?after=` | evidence rows by ordinal, paged |
-| `GET /api/dev/stories/:id/attempts/:attemptId/steps/:stepId` | one step's input and output content |
-| `GET /api/dev/stories/:id/documents/:documentId?revision=&area=` | one exact revision |
-| `GET /api/dev/stories/:id/diff?from=&to=` | a diff computed server-side from two exact revisions |
-| `GET /api/dev/stories/:id/events` | the dev SSE stream (LWP) |
+| Route                                                            | Returns                                                                        |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `GET /api/dev/stories/:id/workbench?attempt=`                    | the manifest: phase, visible revision and cursor, coverage, available sections |
+| `GET /api/dev/stories/:id/attempts/:attemptId/events?after=`     | evidence rows by ordinal, paged                                                |
+| `GET /api/dev/stories/:id/attempts/:attemptId/steps/:stepId`     | one step's input and output content                                            |
+| `GET /api/dev/stories/:id/documents/:documentId?revision=&area=` | one exact revision                                                             |
+| `GET /api/dev/stories/:id/diff?from=&to=`                        | a diff computed server-side from two exact revisions                           |
+| `GET /api/dev/stories/:id/events`                                | the dev SSE stream (LWP)                                                       |
 
 - Every attempt and document association is validated server-side. No storage key, content hash or user-supplied scope is trusted, and there is no arbitrary hash lookup.
 - Lists and details are paginated and byte-bounded, and large revisions are fetched on selection. Cursors are opaque, bounded, scope-bound and carry no grant meaning.
@@ -63,26 +63,26 @@ Dev projections are Story Play-owned and are separate DTOs, routes and query key
 
 Where the facts come from (a missing fact is shown by its coverage label, never guessed):
 
-| Inspection | Read from |
-| --- | --- |
-| Phase, attempt identity, admitted or held status | Story Play attempt and admission. Never inferred from a quiet stream |
-| Tool name, input, result, refusal, order | `story_play_tool_effect` and `story_play_step` (CONVERGENCE §4.1) |
-| Exact served revision | `served_observations` plus the version owner. A current file never substitutes for the served bytes |
-| Intermediate and discarded revisions | `story_play_working_revision` (CONVERGENCE §3.2). There is no separate diagnostic copy |
-| Published edition, versions, retained drafts | publication, collection and draft rows, by exact reference |
-| Model and tool inputs, explicit plans, summaries | `story_play_content` (per story) |
-| Child research | the child step and effect rows. An unknown child state is shown as unknown |
-| Expense and allowance | authorized Usage and admission projections, with no financial authority |
+| Inspection                                       | Read from                                                                                           |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| Phase, attempt identity, admitted or held status | Story Play attempt and admission. Never inferred from a quiet stream                                |
+| Tool name, input, result, refusal, order         | `story_play_tool_effect` and `story_play_step` (CONVERGENCE §4.1)                                   |
+| Exact served revision                            | `served_observations` plus the version owner. A current file never substitutes for the served bytes |
+| Intermediate and discarded revisions             | `story_play_working_revision` (CONVERGENCE §3.2). There is no separate diagnostic copy              |
+| Published edition, versions, retained drafts     | publication, collection and draft rows, by exact reference                                          |
+| Model and tool inputs, explicit plans, summaries | `story_play_content` (per story)                                                                    |
+| Child research                                   | the child step and effect rows. An unknown child state is shown as unknown                          |
+| Expense and allowance                            | authorized Usage and admission projections, with no financial authority                             |
 
 ## 4. Authority (owner direction OD-W6-3)
 
 Context: existing `AuthGuard` only authenticates. Canonical [security and trust boundaries](../../../../../../docs/technical/platform/security-and-trust-boundaries.md) require current per-resource authorization, concealed 404 and no ordinary owner bypass. The admin product doc distinguishes aggregate, summary, sensitive (narrowly audited) and excluded-secret data ([AI engineering and investigation](../../../../../../docs/product/admin/ai-engineering-and-investigation.md)).
 
-| Option | Grant | Covers |
-| --- | --- | --- |
+| Option           | Grant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Covers                                                                                     |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | **A (selected)** | Non-production only: the dev routes, the `story:{id}:dev` channel and the preview sink exist only when `OFFSCREEN_DEPLOYMENT=development-poc`. API and Worker validate configuration through the same shared schema, and each refuses to boot if `DEV_INSPECTORS` is set under any other deployment value. T0 refuses an inspection opt-in outside that deployment. A failed designation check never publishes or discloses (the same allowlist as [PLIB §2.2](../product-library/E2-CANDIDATE.md#22-story-archive-secondary-to-play)); any other value or none leaves them unregistered and uninstalled. Server config `DEV_INSPECTORS` (verified user ids, fail-closed when unset, never browser-supplied). Plus a per-story row `story_diagnostic_designation(story_id, user_id, granted_by, purpose, created_at, expires_at NULL, revoked_at)`, created only at launch, in the T0 transaction, for the creator, when an allowlisted creator opts into inspection (a constraint enforces `user_id` = the story creator and `granted_by` = that user; there is no later creation path). It expires with the story unless revoked. The designation, **the current `DEV_INSPECTORS` membership and the current `can_read`** are all re-checked on every dev read and every sensitive SSE batch | The POC loop: a developer inspects stories they create. Simple, auditable, no IAM platform |
-| B (not selected) | A, plus explicit designation of an existing story by an allowlisted operator with the owner's consent | Inspecting other people's test stories |
-| C (not selected) | A persisted AUTHZ role | Not needed for the POC; future production administration stays with its own owner |
+| B (not selected) | A, plus explicit designation of an existing story by an allowlisted operator with the owner's consent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Inspecting other people's test stories                                                     |
+| C (not selected) | A persisted AUTHZ role                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Not needed for the POC; future production administration stays with its own owner          |
 
 - **Denied:** an ordinary owner or collaborator, a same-name account, a public link, another developer's story and a stale or revoked designation. Probes receive a concealed 404 where appropriate, and denials are audited as safe metadata.
 - **Grants:** a designation confers **no spend, Start, retry, publication, mutation, recovery or cancellation authority**.
@@ -121,15 +121,15 @@ Capacity limits may later apply only to optional diagnostic content, with a trun
 
 ## 8. Rejected alternatives
 
-| Alternative | Why not |
-| --- | --- |
-| Current live state only | No past scratch or diffs, so no retrospective inspection |
-| Keep every whole working set | Shows only the last state, not exact intermediate revisions, and contradicts post-settlement unmount (CONVERGENCE §3.3) |
-| Separate bounded diagnostic copies for designated attempts | A second private copy mechanism with its own caps, expiry and purge. Working revisions already hold the bytes. Dev-only, default-off capture also contradicts the owner direction |
-| A standalone tracing or debugger product, or a generic event or artifact store | Duplicates accounting and recovery, and adds a platform for a read surface |
-| Capture contingent on a viewer being connected or a story being designated | Loses the evidence that production forks and investigation need |
-| An ownership-implied or role-based grant | No ordinary owner bypass. A persisted role is beyond the POC (option C) |
-| A hidden-reasoning or "live thinking" pane | Not observed facts |
+| Alternative                                                                    | Why not                                                                                                                                                                           |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current live state only                                                        | No past scratch or diffs, so no retrospective inspection                                                                                                                          |
+| Keep every whole working set                                                   | Shows only the last state, not exact intermediate revisions, and contradicts post-settlement unmount (CONVERGENCE §3.3)                                                           |
+| Separate bounded diagnostic copies for designated attempts                     | A second private copy mechanism with its own caps, expiry and purge. Working revisions already hold the bytes. Dev-only, default-off capture also contradicts the owner direction |
+| A standalone tracing or debugger product, or a generic event or artifact store | Duplicates accounting and recovery, and adds a platform for a read surface                                                                                                        |
+| Capture contingent on a viewer being connected or a story being designated     | Loses the evidence that production forks and investigation need                                                                                                                   |
+| An ownership-implied or role-based grant                                       | No ordinary owner bypass. A persisted role is beyond the POC (option C)                                                                                                           |
+| A hidden-reasoning or "live thinking" pane                                     | Not observed facts                                                                                                                                                                |
 
 ## 9. Physical footprint (proposed, none exists)
 
@@ -155,6 +155,7 @@ It uses existing UI foundation primitives and adds no generic debugger package, 
 ## 11. Open gates
 
 Owner UX refinement before freeze. Counterpart agreement (DUR record placement, AUTHZ designation and audit placement, PLIB viewer contract). Measured volumes before any limit. A production investigator capability, if ever wanted, is a separate design.
+
 - Production body capture waits on the player-data-lifecycle reactivation gate before external onboarding (security canon).
 
 Provenance: E1 [workbench draft](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/story-workbench/E1-DRAFT.md) and [evidence convergence round 2](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/story-workbench/E1-EVIDENCE-CONVERGENCE.md) (peer-revision anchors, the checkpoint gap analysis and the capture table).

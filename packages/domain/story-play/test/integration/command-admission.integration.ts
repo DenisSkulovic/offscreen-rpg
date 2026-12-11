@@ -722,14 +722,16 @@ async function sealedOpening() {
       prepared,
     });
   /** No two publications of the story share a sequence, whoever won. */
-  const sequencesStayUnique = async () => { assert.deepEqual(
+  const sequencesStayUnique = async () => {
+    assert.deepEqual(
       await h.rows(
         `select sequence from story_publication where story_id = $1
           group by sequence having count(*) > 1`,
         [s.storyId],
       ),
       [],
-    ); };
+    );
+  };
   return { decision, publishIn, sequencesStayUnique };
 }
 

@@ -121,21 +121,30 @@ function unchangedFixtures() {
     blobs: {
       'basesha:packages/foundation/db/migrations/meta/_journal.json': j,
       'headsha:packages/foundation/db/migrations/meta/_journal.json': j,
-      'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-      'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-      'basesha:packages/foundation/db/migrations/0001_lumpy_menace.sql': baseSql1,
-      'headsha:packages/foundation/db/migrations/0001_lumpy_menace.sql': baseSql1,
+      'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+        baseSql0,
+      'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+        baseSql0,
+      'basesha:packages/foundation/db/migrations/0001_lumpy_menace.sql':
+        baseSql1,
+      'headsha:packages/foundation/db/migrations/0001_lumpy_menace.sql':
+        baseSql1,
       'headsha:packages/foundation/db/migrations/meta/0001_snapshot.json': '{}',
     },
     runGit: createFakeRunGit(
       {
         'basesha:packages/foundation/db/migrations/meta/_journal.json': j,
         'headsha:packages/foundation/db/migrations/meta/_journal.json': j,
-        'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-        'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-        'basesha:packages/foundation/db/migrations/0001_lumpy_menace.sql': baseSql1,
-        'headsha:packages/foundation/db/migrations/0001_lumpy_menace.sql': baseSql1,
-        'headsha:packages/foundation/db/migrations/meta/0001_snapshot.json': '{}',
+        'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+          baseSql0,
+        'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+          baseSql0,
+        'basesha:packages/foundation/db/migrations/0001_lumpy_menace.sql':
+          baseSql1,
+        'headsha:packages/foundation/db/migrations/0001_lumpy_menace.sql':
+          baseSql1,
+        'headsha:packages/foundation/db/migrations/meta/0001_snapshot.json':
+          '{}',
       },
       { refs: { basesha: 'basesha', headsha: 'headsha' } },
     ),
@@ -162,17 +171,26 @@ describe('reviewMigrationChange', () => {
     const newSql = baseSql2;
     const runGit = createFakeRunGit(
       {
-        'basesha:packages/foundation/db/migrations/meta/_journal.json': baseJournal,
-        'headsha:packages/foundation/db/migrations/meta/_journal.json': headJournal,
-        'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-        'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-        'basesha:packages/foundation/db/migrations/0001_lumpy_menace.sql': baseSql1,
-        'headsha:packages/foundation/db/migrations/0001_lumpy_menace.sql': baseSql1,
+        'basesha:packages/foundation/db/migrations/meta/_journal.json':
+          baseJournal,
+        'headsha:packages/foundation/db/migrations/meta/_journal.json':
+          headJournal,
+        'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+          baseSql0,
+        'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+          baseSql0,
+        'basesha:packages/foundation/db/migrations/0001_lumpy_menace.sql':
+          baseSql1,
+        'headsha:packages/foundation/db/migrations/0001_lumpy_menace.sql':
+          baseSql1,
         'headsha:packages/foundation/db/migrations/0002_fair_magus.sql': newSql,
-        'headsha:packages/foundation/db/migrations/meta/0002_snapshot.json': '{}',
+        'headsha:packages/foundation/db/migrations/meta/0002_snapshot.json':
+          '{}',
       },
       {
-        nameStatusLines: ['A\tpackages/foundation/db/migrations/0002_fair_magus.sql'],
+        nameStatusLines: [
+          'A\tpackages/foundation/db/migrations/0002_fair_magus.sql',
+        ],
       },
     );
     const result = reviewMigrationChange({
@@ -196,12 +214,18 @@ describe('reviewMigrationChange', () => {
     const mutated = { ...entry1, when: 99 };
     const headJournal = journal([entry0, mutated]);
     const runGit = createFakeRunGit({
-      'basesha:packages/foundation/db/migrations/meta/_journal.json': baseJournal,
-      'headsha:packages/foundation/db/migrations/meta/_journal.json': headJournal,
-      'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-      'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-      'basesha:packages/foundation/db/migrations/0001_lumpy_menace.sql': baseSql1,
-      'headsha:packages/foundation/db/migrations/0001_lumpy_menace.sql': baseSql1,
+      'basesha:packages/foundation/db/migrations/meta/_journal.json':
+        baseJournal,
+      'headsha:packages/foundation/db/migrations/meta/_journal.json':
+        headJournal,
+      'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+        baseSql0,
+      'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+        baseSql0,
+      'basesha:packages/foundation/db/migrations/0001_lumpy_menace.sql':
+        baseSql1,
+      'headsha:packages/foundation/db/migrations/0001_lumpy_menace.sql':
+        baseSql1,
     });
     const result = reviewMigrationChange({
       base: 'basesha',
@@ -219,9 +243,12 @@ describe('reviewMigrationChange', () => {
     const runGit = createFakeRunGit({
       'basesha:packages/foundation/db/migrations/meta/_journal.json': j,
       'headsha:packages/foundation/db/migrations/meta/_journal.json': j,
-      'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-      'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-      'basesha:packages/foundation/db/migrations/0001_lumpy_menace.sql': baseSql1,
+      'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+        baseSql0,
+      'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+        baseSql0,
+      'basesha:packages/foundation/db/migrations/0001_lumpy_menace.sql':
+        baseSql1,
       'headsha:packages/foundation/db/migrations/0001_lumpy_menace.sql': `${baseSql1}\n-- touched`,
     });
     const result = reviewMigrationChange({
@@ -240,10 +267,14 @@ describe('reviewMigrationChange', () => {
     const headJournal = journal([entry0, entry1]);
     const runGit = createFakeRunGit(
       {
-        'basesha:packages/foundation/db/migrations/meta/_journal.json': baseJournal,
-        'headsha:packages/foundation/db/migrations/meta/_journal.json': headJournal,
-        'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-        'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
+        'basesha:packages/foundation/db/migrations/meta/_journal.json':
+          baseJournal,
+        'headsha:packages/foundation/db/migrations/meta/_journal.json':
+          headJournal,
+        'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+          baseSql0,
+        'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+          baseSql0,
       },
       {
         nameStatusLines: [
@@ -272,19 +303,20 @@ describe('reviewMigrationChange', () => {
       head: 'headsha',
       runGit: createFakeRunGit(
         {
-          'basesha:packages/foundation/db/migrations/meta/_journal.json': journal([
-            entry0,
-            entry1,
-          ]),
-          'headsha:packages/foundation/db/migrations/meta/_journal.json': journal([
-            entry0,
-            entry1,
-          ]),
-          'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-          'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-          'basesha:packages/foundation/db/migrations/0001_lumpy_menace.sql': baseSql1,
-          'headsha:packages/foundation/db/migrations/0001_lumpy_menace.sql': baseSql1,
-          'headsha:packages/foundation/db/migrations/meta/0001_snapshot.json': '{}',
+          'basesha:packages/foundation/db/migrations/meta/_journal.json':
+            journal([entry0, entry1]),
+          'headsha:packages/foundation/db/migrations/meta/_journal.json':
+            journal([entry0, entry1]),
+          'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+            baseSql0,
+          'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+            baseSql0,
+          'basesha:packages/foundation/db/migrations/0001_lumpy_menace.sql':
+            baseSql1,
+          'headsha:packages/foundation/db/migrations/0001_lumpy_menace.sql':
+            baseSql1,
+          'headsha:packages/foundation/db/migrations/meta/0001_snapshot.json':
+            '{}',
         },
         { ancestor: false },
       ),
@@ -317,10 +349,14 @@ describe('reviewMigrationChange', () => {
     const runGit = createFakeRunGit({
       'basesha:packages/foundation/db/migrations/meta/_journal.json': j,
       'headsha:packages/foundation/db/migrations/meta/_journal.json': j,
-      'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-      'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-      'basesha:packages/foundation/db/migrations/0001_lumpy_menace.sql': baseSql1,
-      'headsha:packages/foundation/db/migrations/0001_lumpy_menace.sql': baseSql1,
+      'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+        baseSql0,
+      'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+        baseSql0,
+      'basesha:packages/foundation/db/migrations/0001_lumpy_menace.sql':
+        baseSql1,
+      'headsha:packages/foundation/db/migrations/0001_lumpy_menace.sql':
+        baseSql1,
     });
     const result = reviewMigrationChange({
       base: 'basesha',
@@ -388,10 +424,14 @@ describe('review output contract', () => {
     const runGit = createFakeRunGit({
       'basesha:packages/foundation/db/migrations/meta/_journal.json': j,
       'headsha:packages/foundation/db/migrations/meta/_journal.json': j,
-      'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-      'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql': baseSql0,
-      'basesha:packages/foundation/db/migrations/0001_lumpy_menace.sql': baseSql1,
-      'headsha:packages/foundation/db/migrations/0001_lumpy_menace.sql': baseSql1,
+      'basesha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+        baseSql0,
+      'headsha:packages/foundation/db/migrations/0000_tiny_pandemic.sql':
+        baseSql0,
+      'basesha:packages/foundation/db/migrations/0001_lumpy_menace.sql':
+        baseSql1,
+      'headsha:packages/foundation/db/migrations/0001_lumpy_menace.sql':
+        baseSql1,
     });
     const result = reviewMigrationChange({
       base: 'basesha',

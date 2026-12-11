@@ -222,4 +222,3 @@ export function expensePageOf(
     ? parsed.data
     : unavailable(scope.attemptId, 'corrupt');
 }
-

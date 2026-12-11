@@ -46,7 +46,10 @@ describe('scripted-driver', () => {
 
   test('forbidden provider spy throws before network semantics', async () => {
     const spy = createForbiddenProviderSpy();
-    await assert.rejects(() => spy.provider({ task: 'opening' }), /forbidden_provider/);
+    await assert.rejects(
+      () => spy.provider({ task: 'opening' }),
+      /forbidden_provider/,
+    );
     assert.equal(spy.snapshot().modelDispatchAttempts, 1);
     assert.equal(spy.snapshot().forbiddenProviderInvoked, true);
   });
@@ -98,7 +101,11 @@ describe('scripted-driver', () => {
       store,
       initialState,
       applyCommittedPassage: ({ frozen: fr, optionId: picked }) => ({
-        story: { revision: fr.expectedRevision, rootHash: ROOT_HASH, rootRevision: 2 },
+        story: {
+          revision: fr.expectedRevision,
+          rootHash: ROOT_HASH,
+          rootRevision: 2,
+        },
         passages: [
           {
             id: 'passage-opening-1',

@@ -205,9 +205,13 @@ test('a settled read keeps its result: changed source, other intent and later re
   const held = { kind: 'recoverable', code: 'effect-held' };
 
   await injectWrite(fx.runtime, w.started, storyFile.path, 'second\n');
-  assert.deepEqual((await w.run('read_file', storyFile, read.effectKey)).outcome, held);
   assert.deepEqual(
-    (await w.run('read_file', { ...storyFile, limit: 1 }, read.effectKey)).outcome,
+    (await w.run('read_file', storyFile, read.effectKey)).outcome,
+    held,
+  );
+  assert.deepEqual(
+    (await w.run('read_file', { ...storyFile, limit: 1 }, read.effectKey))
+      .outcome,
     held,
   );
   await w.run('delete', storyFile);

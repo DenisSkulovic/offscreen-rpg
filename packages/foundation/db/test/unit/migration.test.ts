@@ -108,22 +108,30 @@ test('the ledger must be an exact prefix of the history', () => {
   assertLedgerPrefix(history, rows.slice(0, 1));
   assertLedgerPrefix(history, rows);
   assert.throws(
-    () => { assertLedgerPrefix(history, [...rows, rows[0]!]); },
+    () => {
+      assertLedgerPrefix(history, [...rows, rows[0]!]);
+    },
     refusal('ledger-mismatch', 2),
   );
   assert.throws(
-    () => { assertLedgerPrefix(history, [{ ...rows[0]!, hash: 'x' }]); },
+    () => {
+      assertLedgerPrefix(history, [{ ...rows[0]!, hash: 'x' }]);
+    },
     refusal('ledger-mismatch', 0),
   );
   assert.throws(
-    () => { assertLedgerPrefix(history, [
+    () => {
+      assertLedgerPrefix(history, [
         rows[0]!,
         { ...rows[1]!, created_at: null },
-      ]); },
+      ]);
+    },
     refusal('ledger-mismatch', 1),
   );
   assert.throws(
-    () => { assertLedgerPrefix(history, [rows[1]!]); },
+    () => {
+      assertLedgerPrefix(history, [rows[1]!]);
+    },
     refusal('ledger-mismatch', 0),
   );
 });

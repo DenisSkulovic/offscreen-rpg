@@ -4,16 +4,16 @@
 
 ## Authority
 
-| Item | Value |
-| --- | --- |
-| Owner commission | Provider-free construction of the local paid activation lane successor; record ratification and commission in repository lifecycle; no live expenditure (Cursor commission 2026-12-08). |
-| Ratified design | `a9f83aed8b154e122e3866c712308a86c10155a0` — [LOCAL-LIVE-CANDIDATE.md](../../../../designs/open/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md) §1 (financial lane and authority; LL-H02 route digest field only as scoped). |
-| Baseline inspected | `29f3df994016cc226d6988b3b78a7fef1673167c` |
-| Branch | `change/live-lane-01` (retired after join) |
-| Worktree | `/home/dskul/projects/offscreen-rpg-live-lane-01` (retired after join) |
-| Integration target | `main` |
-| Accepted candidate | `55874926ee314b2fb79189976aebdd1e08fbdd7f` on `change/live-lane-01` |
-| Joined revision | `main` `66b5d57f6989d554ad9d9c9c93c57ca3da965f34` |
+| Item               | Value                                                                                                                                                                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Owner commission   | Provider-free construction of the local paid activation lane successor; record ratification and commission in repository lifecycle; no live expenditure (Cursor commission 2026-12-08).                                       |
+| Ratified design    | `a9f83aed8b154e122e3866c712308a86c10155a0` — [LOCAL-LIVE-CANDIDATE.md](../../../../designs/open/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md) §1 (financial lane and authority; LL-H02 route digest field only as scoped). |
+| Baseline inspected | `29f3df994016cc226d6988b3b78a7fef1673167c`                                                                                                                                                                                    |
+| Branch             | `change/live-lane-01` (retired after join)                                                                                                                                                                                    |
+| Worktree           | `/home/dskul/projects/offscreen-rpg-live-lane-01` (retired after join)                                                                                                                                                        |
+| Integration target | `main`                                                                                                                                                                                                                        |
+| Accepted candidate | `55874926ee314b2fb79189976aebdd1e08fbdd7f` on `change/live-lane-01`                                                                                                                                                           |
+| Joined revision    | `main` `66b5d57f6989d554ad9d9c9c93c57ca3da965f34`                                                                                                                                                                             |
 
 ## Outcome
 

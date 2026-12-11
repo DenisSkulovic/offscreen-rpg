@@ -47,7 +47,10 @@ function defaultDocumentId(
   return passage ? randomUUID() : null;
 }
 
-function defaultVersionId(row: PublicationRow, passage: boolean): string | null {
+function defaultVersionId(
+  row: PublicationRow,
+  passage: boolean,
+): string | null {
   if (row.versionId !== undefined) {
     return row.versionId;
   }

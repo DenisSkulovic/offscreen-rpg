@@ -2,13 +2,13 @@
 
 Base SHA `0822bd20fe1022a635a397c7f6e84bd9a0838d1f`; actual branch/HEAD must be refreshed. State: draft; selected task: none. Shared path custody and cross-Change dependencies: [group register](../EPIC.md). Cards use current paths; final structural integration is 06. No child staging/commit, no unassigned tests or independent architecture research. Contract anchors: [source map](SOURCE-MAP.md), [proof](VERIFICATION.md).
 
-| Task | Result | Source prerequisites (not a blanket Change wait) |
-| --- | --- | --- |
-| T01 | Seed isolated invariant fixtures, not a second admission engine | none |
-| T02 | Refit real admission and intent witnesses | T01 fixture postcondition; funded harness exists |
-| T03 | Refit shared publication and writer fixtures | T01; 05 chosen guard and seal signal contracts in E3 §5 |
-| T04 | Refit existing low-level admission consumers | T01/T03 available |
-| T05 | Retain exact archive and publication history witnesses | T01/T03; 05 archive retirement/guard postcondition at assembly |
+| Task | Result                                                          | Source prerequisites (not a blanket Change wait)               |
+| ---- | --------------------------------------------------------------- | -------------------------------------------------------------- |
+| T01  | Seed isolated invariant fixtures, not a second admission engine | none                                                           |
+| T02  | Refit real admission and intent witnesses                       | T01 fixture postcondition; funded harness exists               |
+| T03  | Refit shared publication and writer fixtures                    | T01; 05 chosen guard and seal signal contracts in E3 §5        |
+| T04  | Refit existing low-level admission consumers                    | T01/T03 available                                              |
+| T05  | Retain exact archive and publication history witnesses          | T01/T03; 05 archive retirement/guard postcondition at assembly |
 
 ## T01 | Seed isolated invariant fixtures, not a second admission engine | DRAFT (design and plan gate)
 

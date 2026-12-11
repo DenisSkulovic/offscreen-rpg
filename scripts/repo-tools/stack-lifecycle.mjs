@@ -5,7 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { runStackPreflight, CONTEXT_NAME } from './stack-preflight.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const OWNED_RESOURCES_PATH = join(REPO_ROOT, 'infra/environments/release/owned-app-resources.json');
+const OWNED_RESOURCES_PATH = join(
+  REPO_ROOT,
+  'infra/environments/release/owned-app-resources.json',
+);
 
 /** @typedef {'down'} StackLifecycleCommand */
 
@@ -39,7 +42,12 @@ const OWNED_RESOURCES_PATH = join(REPO_ROOT, 'infra/environments/release/owned-a
  */
 
 const RELEASE_DOWN_ALLOWLIST_COUNT = 11;
-const ALLOWED_DOWN_KINDS = new Set(['Job', 'Deployment', 'Service', 'HTTPRoute']);
+const ALLOWED_DOWN_KINDS = new Set([
+  'Job',
+  'Deployment',
+  'Service',
+  'HTTPRoute',
+]);
 
 /**
  * @param {unknown} allowlist
@@ -55,13 +63,18 @@ export function assertReleaseDownAllowlist(allowlist) {
   }
   for (const entry of allowlist) {
     if (!entry || typeof entry !== 'object') {
-      throw new Error('downAllowlist entry must be an object with namespace, kind, and name');
+      throw new Error(
+        'downAllowlist entry must be an object with namespace, kind, and name',
+      );
     }
-    const { namespace, kind, name } = /** @type {{ namespace?: unknown, kind?: unknown, name?: unknown }} */ (
-      entry
-    );
+    const { namespace, kind, name } =
+      /** @type {{ namespace?: unknown, kind?: unknown, name?: unknown }} */ (
+        entry
+      );
     if (typeof namespace !== 'string' || !namespace) {
-      throw new Error('downAllowlist entry namespace must be a non-empty string');
+      throw new Error(
+        'downAllowlist entry namespace must be a non-empty string',
+      );
     }
     if (typeof name !== 'string' || !name) {
       throw new Error('downAllowlist entry name must be a non-empty string');

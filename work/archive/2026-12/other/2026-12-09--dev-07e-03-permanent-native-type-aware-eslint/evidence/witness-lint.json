@@ -1,1 +1,477 @@
-[{"filePath":"/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/neg-01-floating-promise.ts","messages":[{"ruleId":"@typescript-eslint/no-floating-promises","severity":2,"message":"Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.","line":6,"column":3,"messageId":"floating","endLine":6,"endColumn":15,"suggestions":[{"messageId":"floatingFixAwait","fix":{"range":[130,130],"text":"await "},"desc":"Add await operator."}]}],"suppressedMessages":[],"errorCount":1,"fatalErrorCount":0,"warningCount":0,"fixableErrorCount":0,"fixableWarningCount":0,"source":"function rejecting(): Promise<never> {\n  return Promise.reject(new Error('witness'));\n}\n\nexport function witnessNeg01(): void {\n  rejecting();\n}","usedDeprecatedRules":[{"ruleId":"@typescript-eslint/no-restricted-imports","replacedBy":["no-restricted-imports"],"info":{"deprecatedSince":"8.64.0","replacedBy":[{"rule":{"name":"no-restricted-imports","url":"https://eslint.org/docs/latest/rules/no-restricted-imports"}}],"url":"https://github.com/typescript-eslint/typescript-eslint/pull/12527"}}]},{"filePath":"/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/neg-02-void-promise.ts","messages":[{"ruleId":"@typescript-eslint/no-floating-promises","severity":2,"message":"Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.","line":6,"column":3,"messageId":"floating","endLine":6,"endColumn":18,"suggestions":[{"messageId":"floatingFixAwait","fix":{"range":[112,116],"text":"await"},"desc":"Add await operator."}]}],"suppressedMessages":[],"errorCount":1,"fatalErrorCount":0,"warningCount":0,"fixableErrorCount":0,"fixableWarningCount":0,"source":"function pending(): Promise<void> {\n  return new Promise(() => {});\n}\n\nexport function witnessNeg02(): void {\n  void pending();\n}","usedDeprecatedRules":[{"ruleId":"@typescript-eslint/no-restricted-imports","replacedBy":["no-restricted-imports"],"info":{"deprecatedSince":"8.64.0","replacedBy":[{"rule":{"name":"no-restricted-imports","url":"https://eslint.org/docs/latest/rules/no-restricted-imports"}}],"url":"https://github.com/typescript-eslint/typescript-eslint/pull/12527"}}]},{"filePath":"/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/neg-03-floating-thenable.ts","messages":[{"ruleId":"@typescript-eslint/no-floating-promises","severity":2,"message":"Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.","line":4,"column":7,"messageId":"floating","endLine":4,"endColumn":21,"suggestions":[{"messageId":"floatingFixAwait","fix":{"range":[91,91],"text":"await "},"desc":"Add await operator."}]},{"ruleId":"@typescript-eslint/no-floating-promises","severity":2,"message":"Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.","line":10,"column":3,"messageId":"floating","endLine":10,"endColumn":23,"suggestions":[{"messageId":"floatingFixAwait","fix":{"range":[162,162],"text":"await "},"desc":"Add await operator."}]}],"suppressedMessages":[],"errorCount":2,"fatalErrorCount":0,"warningCount":0,"fixableErrorCount":0,"fixableWarningCount":0,"source":"function unhandledThenable(): PromiseLike<void> {\n  return {\n    then(onFulfilled) {\n      onFulfilled();\n    },\n  };\n}\n\nexport function witnessNeg03(): void {\n  unhandledThenable();\n}","usedDeprecatedRules":[{"ruleId":"@typescript-eslint/no-restricted-imports","replacedBy":["no-restricted-imports"],"info":{"deprecatedSince":"8.64.0","replacedBy":[{"rule":{"name":"no-restricted-imports","url":"https://eslint.org/docs/latest/rules/no-restricted-imports"}}],"url":"https://github.com/typescript-eslint/typescript-eslint/pull/12527"}}]},{"filePath":"/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/neg-04-misused-async-callback.ts","messages":[{"ruleId":"@typescript-eslint/no-misused-promises","severity":2,"message":"Promise returned in function argument where a void return was expected.","line":2,"column":15,"messageId":"voidReturnArgument","endLine":4,"endColumn":4}],"suppressedMessages":[],"errorCount":1,"fatalErrorCount":0,"warningCount":0,"fixableErrorCount":0,"fixableWarningCount":0,"source":"export function witnessNeg04(): void {\n  [1].forEach(async () => {\n    await Promise.resolve();\n  });\n}","usedDeprecatedRules":[{"ruleId":"@typescript-eslint/no-restricted-imports","replacedBy":["no-restricted-imports"],"info":{"deprecatedSince":"8.64.0","replacedBy":[{"rule":{"name":"no-restricted-imports","url":"https://eslint.org/docs/latest/rules/no-restricted-imports"}}],"url":"https://github.com/typescript-eslint/typescript-eslint/pull/12527"}}]},{"filePath":"/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/neg-05-await-non-thenable.ts","messages":[{"ruleId":"@typescript-eslint/await-thenable","severity":2,"message":"Unexpected `await` of a non-Promise (non-\"Thenable\") value.","line":2,"column":3,"messageId":"await","endLine":2,"endColumn":10,"suggestions":[{"messageId":"removeAwait","fix":{"range":[56,61],"text":""},"desc":"Remove unnecessary `await`."}]}],"suppressedMessages":[],"errorCount":1,"fatalErrorCount":0,"warningCount":0,"fixableErrorCount":0,"fixableWarningCount":0,"source":"export async function witnessNeg05(): Promise<void> {\n  await 1;\n}","usedDeprecatedRules":[{"ruleId":"@typescript-eslint/no-restricted-imports","replacedBy":["no-restricted-imports"],"info":{"deprecatedSince":"8.64.0","replacedBy":[{"rule":{"name":"no-restricted-imports","url":"https://eslint.org/docs/latest/rules/no-restricted-imports"}}],"url":"https://github.com/typescript-eslint/typescript-eslint/pull/12527"}}]},{"filePath":"/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/neg-06-switch-default-missing-case.ts","messages":[{"ruleId":"@typescript-eslint/switch-exhaustiveness-check","severity":2,"message":"Switch is not exhaustive. Cases not matched: \"square\"","line":4,"column":11,"messageId":"switchIsNotExhaustive","endLine":4,"endColumn":21,"suggestions":[{"messageId":"addMissingCases","fix":{"range":[171,171],"text":"case \"square\": { throw new Error('Not implemented yet: \"square\" case') }\n    "},"desc":"Add branches for missing cases."}]}],"suppressedMessages":[],"errorCount":1,"fatalErrorCount":0,"warningCount":0,"fixableErrorCount":0,"fixableWarningCount":0,"source":"type Shape = { kind: 'circle' } | { kind: 'square' };\n\nexport function witnessNeg06(shape: Shape): number {\n  switch (shape.kind) {\n    case 'circle':\n      return 1;\n    default:\n      return 0;\n  }\n}","usedDeprecatedRules":[{"ruleId":"@typescript-eslint/no-restricted-imports","replacedBy":["no-restricted-imports"],"info":{"deprecatedSince":"8.64.0","replacedBy":[{"rule":{"name":"no-restricted-imports","url":"https://eslint.org/docs/latest/rules/no-restricted-imports"}}],"url":"https://github.com/typescript-eslint/typescript-eslint/pull/12527"}}]},{"filePath":"/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/neg-07-throw-string.ts","messages":[{"ruleId":"@typescript-eslint/only-throw-error","severity":2,"message":"Expected an error object to be thrown.","line":2,"column":9,"messageId":"object","endLine":2,"endColumn":23}],"suppressedMessages":[],"errorCount":1,"fatalErrorCount":0,"warningCount":0,"fixableErrorCount":0,"fixableWarningCount":0,"source":"export function witnessNeg07(): never {\n  throw 'not an Error';\n}","usedDeprecatedRules":[{"ruleId":"@typescript-eslint/no-restricted-imports","replacedBy":["no-restricted-imports"],"info":{"deprecatedSince":"8.64.0","replacedBy":[{"rule":{"name":"no-restricted-imports","url":"https://eslint.org/docs/latest/rules/no-restricted-imports"}}],"url":"https://github.com/typescript-eslint/typescript-eslint/pull/12527"}}]},{"filePath":"/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/pos-01-awaited-promise.ts","messages":[],"suppressedMessages":[],"errorCount":0,"fatalErrorCount":0,"warningCount":0,"fixableErrorCount":0,"fixableWarningCount":0,"usedDeprecatedRules":[{"ruleId":"@typescript-eslint/no-restricted-imports","replacedBy":["no-restricted-imports"],"info":{"deprecatedSince":"8.64.0","replacedBy":[{"rule":{"name":"no-restricted-imports","url":"https://eslint.org/docs/latest/rules/no-restricted-imports"}}],"url":"https://github.com/typescript-eslint/typescript-eslint/pull/12527"}}]},{"filePath":"/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/pos-02-sync-callback-handled.ts","messages":[],"suppressedMessages":[],"errorCount":0,"fatalErrorCount":0,"warningCount":0,"fixableErrorCount":0,"fixableWarningCount":0,"usedDeprecatedRules":[{"ruleId":"@typescript-eslint/no-restricted-imports","replacedBy":["no-restricted-imports"],"info":{"deprecatedSince":"8.64.0","replacedBy":[{"rule":{"name":"no-restricted-imports","url":"https://eslint.org/docs/latest/rules/no-restricted-imports"}}],"url":"https://github.com/typescript-eslint/typescript-eslint/pull/12527"}}]},{"filePath":"/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/pos-03-await-genuine-promise.ts","messages":[],"suppressedMessages":[],"errorCount":0,"fatalErrorCount":0,"warningCount":0,"fixableErrorCount":0,"fixableWarningCount":0,"usedDeprecatedRules":[{"ruleId":"@typescript-eslint/no-restricted-imports","replacedBy":["no-restricted-imports"],"info":{"deprecatedSince":"8.64.0","replacedBy":[{"rule":{"name":"no-restricted-imports","url":"https://eslint.org/docs/latest/rules/no-restricted-imports"}}],"url":"https://github.com/typescript-eslint/typescript-eslint/pull/12527"}}]},{"filePath":"/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/pos-04-exhaustive-switch.ts","messages":[],"suppressedMessages":[],"errorCount":0,"fatalErrorCount":0,"warningCount":0,"fixableErrorCount":0,"fixableWarningCount":0,"usedDeprecatedRules":[{"ruleId":"@typescript-eslint/no-restricted-imports","replacedBy":["no-restricted-imports"],"info":{"deprecatedSince":"8.64.0","replacedBy":[{"rule":{"name":"no-restricted-imports","url":"https://eslint.org/docs/latest/rules/no-restricted-imports"}}],"url":"https://github.com/typescript-eslint/typescript-eslint/pull/12527"}}]},{"filePath":"/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/pos-05-throw-error.ts","messages":[],"suppressedMessages":[],"errorCount":0,"fatalErrorCount":0,"warningCount":0,"fixableErrorCount":0,"fixableWarningCount":0,"usedDeprecatedRules":[{"ruleId":"@typescript-eslint/no-restricted-imports","replacedBy":["no-restricted-imports"],"info":{"deprecatedSince":"8.64.0","replacedBy":[{"rule":{"name":"no-restricted-imports","url":"https://eslint.org/docs/latest/rules/no-restricted-imports"}}],"url":"https://github.com/typescript-eslint/typescript-eslint/pull/12527"}}]}]
+[
+  {
+    "filePath": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/neg-01-floating-promise.ts",
+    "messages": [
+      {
+        "ruleId": "@typescript-eslint/no-floating-promises",
+        "severity": 2,
+        "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+        "line": 6,
+        "column": 3,
+        "messageId": "floating",
+        "endLine": 6,
+        "endColumn": 15,
+        "suggestions": [
+          {
+            "messageId": "floatingFixAwait",
+            "fix": { "range": [130, 130], "text": "await " },
+            "desc": "Add await operator."
+          }
+        ]
+      }
+    ],
+    "suppressedMessages": [],
+    "errorCount": 1,
+    "fatalErrorCount": 0,
+    "warningCount": 0,
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "source": "function rejecting(): Promise<never> {\n  return Promise.reject(new Error('witness'));\n}\n\nexport function witnessNeg01(): void {\n  rejecting();\n}",
+    "usedDeprecatedRules": [
+      {
+        "ruleId": "@typescript-eslint/no-restricted-imports",
+        "replacedBy": ["no-restricted-imports"],
+        "info": {
+          "deprecatedSince": "8.64.0",
+          "replacedBy": [
+            {
+              "rule": {
+                "name": "no-restricted-imports",
+                "url": "https://eslint.org/docs/latest/rules/no-restricted-imports"
+              }
+            }
+          ],
+          "url": "https://github.com/typescript-eslint/typescript-eslint/pull/12527"
+        }
+      }
+    ]
+  },
+  {
+    "filePath": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/neg-02-void-promise.ts",
+    "messages": [
+      {
+        "ruleId": "@typescript-eslint/no-floating-promises",
+        "severity": 2,
+        "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+        "line": 6,
+        "column": 3,
+        "messageId": "floating",
+        "endLine": 6,
+        "endColumn": 18,
+        "suggestions": [
+          {
+            "messageId": "floatingFixAwait",
+            "fix": { "range": [112, 116], "text": "await" },
+            "desc": "Add await operator."
+          }
+        ]
+      }
+    ],
+    "suppressedMessages": [],
+    "errorCount": 1,
+    "fatalErrorCount": 0,
+    "warningCount": 0,
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "source": "function pending(): Promise<void> {\n  return new Promise(() => {});\n}\n\nexport function witnessNeg02(): void {\n  void pending();\n}",
+    "usedDeprecatedRules": [
+      {
+        "ruleId": "@typescript-eslint/no-restricted-imports",
+        "replacedBy": ["no-restricted-imports"],
+        "info": {
+          "deprecatedSince": "8.64.0",
+          "replacedBy": [
+            {
+              "rule": {
+                "name": "no-restricted-imports",
+                "url": "https://eslint.org/docs/latest/rules/no-restricted-imports"
+              }
+            }
+          ],
+          "url": "https://github.com/typescript-eslint/typescript-eslint/pull/12527"
+        }
+      }
+    ]
+  },
+  {
+    "filePath": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/neg-03-floating-thenable.ts",
+    "messages": [
+      {
+        "ruleId": "@typescript-eslint/no-floating-promises",
+        "severity": 2,
+        "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+        "line": 4,
+        "column": 7,
+        "messageId": "floating",
+        "endLine": 4,
+        "endColumn": 21,
+        "suggestions": [
+          {
+            "messageId": "floatingFixAwait",
+            "fix": { "range": [91, 91], "text": "await " },
+            "desc": "Add await operator."
+          }
+        ]
+      },
+      {
+        "ruleId": "@typescript-eslint/no-floating-promises",
+        "severity": 2,
+        "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+        "line": 10,
+        "column": 3,
+        "messageId": "floating",
+        "endLine": 10,
+        "endColumn": 23,
+        "suggestions": [
+          {
+            "messageId": "floatingFixAwait",
+            "fix": { "range": [162, 162], "text": "await " },
+            "desc": "Add await operator."
+          }
+        ]
+      }
+    ],
+    "suppressedMessages": [],
+    "errorCount": 2,
+    "fatalErrorCount": 0,
+    "warningCount": 0,
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "source": "function unhandledThenable(): PromiseLike<void> {\n  return {\n    then(onFulfilled) {\n      onFulfilled();\n    },\n  };\n}\n\nexport function witnessNeg03(): void {\n  unhandledThenable();\n}",
+    "usedDeprecatedRules": [
+      {
+        "ruleId": "@typescript-eslint/no-restricted-imports",
+        "replacedBy": ["no-restricted-imports"],
+        "info": {
+          "deprecatedSince": "8.64.0",
+          "replacedBy": [
+            {
+              "rule": {
+                "name": "no-restricted-imports",
+                "url": "https://eslint.org/docs/latest/rules/no-restricted-imports"
+              }
+            }
+          ],
+          "url": "https://github.com/typescript-eslint/typescript-eslint/pull/12527"
+        }
+      }
+    ]
+  },
+  {
+    "filePath": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/neg-04-misused-async-callback.ts",
+    "messages": [
+      {
+        "ruleId": "@typescript-eslint/no-misused-promises",
+        "severity": 2,
+        "message": "Promise returned in function argument where a void return was expected.",
+        "line": 2,
+        "column": 15,
+        "messageId": "voidReturnArgument",
+        "endLine": 4,
+        "endColumn": 4
+      }
+    ],
+    "suppressedMessages": [],
+    "errorCount": 1,
+    "fatalErrorCount": 0,
+    "warningCount": 0,
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "source": "export function witnessNeg04(): void {\n  [1].forEach(async () => {\n    await Promise.resolve();\n  });\n}",
+    "usedDeprecatedRules": [
+      {
+        "ruleId": "@typescript-eslint/no-restricted-imports",
+        "replacedBy": ["no-restricted-imports"],
+        "info": {
+          "deprecatedSince": "8.64.0",
+          "replacedBy": [
+            {
+              "rule": {
+                "name": "no-restricted-imports",
+                "url": "https://eslint.org/docs/latest/rules/no-restricted-imports"
+              }
+            }
+          ],
+          "url": "https://github.com/typescript-eslint/typescript-eslint/pull/12527"
+        }
+      }
+    ]
+  },
+  {
+    "filePath": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/neg-05-await-non-thenable.ts",
+    "messages": [
+      {
+        "ruleId": "@typescript-eslint/await-thenable",
+        "severity": 2,
+        "message": "Unexpected `await` of a non-Promise (non-\"Thenable\") value.",
+        "line": 2,
+        "column": 3,
+        "messageId": "await",
+        "endLine": 2,
+        "endColumn": 10,
+        "suggestions": [
+          {
+            "messageId": "removeAwait",
+            "fix": { "range": [56, 61], "text": "" },
+            "desc": "Remove unnecessary `await`."
+          }
+        ]
+      }
+    ],
+    "suppressedMessages": [],
+    "errorCount": 1,
+    "fatalErrorCount": 0,
+    "warningCount": 0,
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "source": "export async function witnessNeg05(): Promise<void> {\n  await 1;\n}",
+    "usedDeprecatedRules": [
+      {
+        "ruleId": "@typescript-eslint/no-restricted-imports",
+        "replacedBy": ["no-restricted-imports"],
+        "info": {
+          "deprecatedSince": "8.64.0",
+          "replacedBy": [
+            {
+              "rule": {
+                "name": "no-restricted-imports",
+                "url": "https://eslint.org/docs/latest/rules/no-restricted-imports"
+              }
+            }
+          ],
+          "url": "https://github.com/typescript-eslint/typescript-eslint/pull/12527"
+        }
+      }
+    ]
+  },
+  {
+    "filePath": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/neg-06-switch-default-missing-case.ts",
+    "messages": [
+      {
+        "ruleId": "@typescript-eslint/switch-exhaustiveness-check",
+        "severity": 2,
+        "message": "Switch is not exhaustive. Cases not matched: \"square\"",
+        "line": 4,
+        "column": 11,
+        "messageId": "switchIsNotExhaustive",
+        "endLine": 4,
+        "endColumn": 21,
+        "suggestions": [
+          {
+            "messageId": "addMissingCases",
+            "fix": {
+              "range": [171, 171],
+              "text": "case \"square\": { throw new Error('Not implemented yet: \"square\" case') }\n    "
+            },
+            "desc": "Add branches for missing cases."
+          }
+        ]
+      }
+    ],
+    "suppressedMessages": [],
+    "errorCount": 1,
+    "fatalErrorCount": 0,
+    "warningCount": 0,
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "source": "type Shape = { kind: 'circle' } | { kind: 'square' };\n\nexport function witnessNeg06(shape: Shape): number {\n  switch (shape.kind) {\n    case 'circle':\n      return 1;\n    default:\n      return 0;\n  }\n}",
+    "usedDeprecatedRules": [
+      {
+        "ruleId": "@typescript-eslint/no-restricted-imports",
+        "replacedBy": ["no-restricted-imports"],
+        "info": {
+          "deprecatedSince": "8.64.0",
+          "replacedBy": [
+            {
+              "rule": {
+                "name": "no-restricted-imports",
+                "url": "https://eslint.org/docs/latest/rules/no-restricted-imports"
+              }
+            }
+          ],
+          "url": "https://github.com/typescript-eslint/typescript-eslint/pull/12527"
+        }
+      }
+    ]
+  },
+  {
+    "filePath": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/neg-07-throw-string.ts",
+    "messages": [
+      {
+        "ruleId": "@typescript-eslint/only-throw-error",
+        "severity": 2,
+        "message": "Expected an error object to be thrown.",
+        "line": 2,
+        "column": 9,
+        "messageId": "object",
+        "endLine": 2,
+        "endColumn": 23
+      }
+    ],
+    "suppressedMessages": [],
+    "errorCount": 1,
+    "fatalErrorCount": 0,
+    "warningCount": 0,
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "source": "export function witnessNeg07(): never {\n  throw 'not an Error';\n}",
+    "usedDeprecatedRules": [
+      {
+        "ruleId": "@typescript-eslint/no-restricted-imports",
+        "replacedBy": ["no-restricted-imports"],
+        "info": {
+          "deprecatedSince": "8.64.0",
+          "replacedBy": [
+            {
+              "rule": {
+                "name": "no-restricted-imports",
+                "url": "https://eslint.org/docs/latest/rules/no-restricted-imports"
+              }
+            }
+          ],
+          "url": "https://github.com/typescript-eslint/typescript-eslint/pull/12527"
+        }
+      }
+    ]
+  },
+  {
+    "filePath": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/pos-01-awaited-promise.ts",
+    "messages": [],
+    "suppressedMessages": [],
+    "errorCount": 0,
+    "fatalErrorCount": 0,
+    "warningCount": 0,
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "usedDeprecatedRules": [
+      {
+        "ruleId": "@typescript-eslint/no-restricted-imports",
+        "replacedBy": ["no-restricted-imports"],
+        "info": {
+          "deprecatedSince": "8.64.0",
+          "replacedBy": [
+            {
+              "rule": {
+                "name": "no-restricted-imports",
+                "url": "https://eslint.org/docs/latest/rules/no-restricted-imports"
+              }
+            }
+          ],
+          "url": "https://github.com/typescript-eslint/typescript-eslint/pull/12527"
+        }
+      }
+    ]
+  },
+  {
+    "filePath": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/pos-02-sync-callback-handled.ts",
+    "messages": [],
+    "suppressedMessages": [],
+    "errorCount": 0,
+    "fatalErrorCount": 0,
+    "warningCount": 0,
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "usedDeprecatedRules": [
+      {
+        "ruleId": "@typescript-eslint/no-restricted-imports",
+        "replacedBy": ["no-restricted-imports"],
+        "info": {
+          "deprecatedSince": "8.64.0",
+          "replacedBy": [
+            {
+              "rule": {
+                "name": "no-restricted-imports",
+                "url": "https://eslint.org/docs/latest/rules/no-restricted-imports"
+              }
+            }
+          ],
+          "url": "https://github.com/typescript-eslint/typescript-eslint/pull/12527"
+        }
+      }
+    ]
+  },
+  {
+    "filePath": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/pos-03-await-genuine-promise.ts",
+    "messages": [],
+    "suppressedMessages": [],
+    "errorCount": 0,
+    "fatalErrorCount": 0,
+    "warningCount": 0,
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "usedDeprecatedRules": [
+      {
+        "ruleId": "@typescript-eslint/no-restricted-imports",
+        "replacedBy": ["no-restricted-imports"],
+        "info": {
+          "deprecatedSince": "8.64.0",
+          "replacedBy": [
+            {
+              "rule": {
+                "name": "no-restricted-imports",
+                "url": "https://eslint.org/docs/latest/rules/no-restricted-imports"
+              }
+            }
+          ],
+          "url": "https://github.com/typescript-eslint/typescript-eslint/pull/12527"
+        }
+      }
+    ]
+  },
+  {
+    "filePath": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/pos-04-exhaustive-switch.ts",
+    "messages": [],
+    "suppressedMessages": [],
+    "errorCount": 0,
+    "fatalErrorCount": 0,
+    "warningCount": 0,
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "usedDeprecatedRules": [
+      {
+        "ruleId": "@typescript-eslint/no-restricted-imports",
+        "replacedBy": ["no-restricted-imports"],
+        "info": {
+          "deprecatedSince": "8.64.0",
+          "replacedBy": [
+            {
+              "rule": {
+                "name": "no-restricted-imports",
+                "url": "https://eslint.org/docs/latest/rules/no-restricted-imports"
+              }
+            }
+          ],
+          "url": "https://github.com/typescript-eslint/typescript-eslint/pull/12527"
+        }
+      }
+    ]
+  },
+  {
+    "filePath": "/home/dskul/projects/offscreen-rpg-dev-07e-03-typed-eslint/packages/ai/models/src/dev-07e-03-witness/pos-05-throw-error.ts",
+    "messages": [],
+    "suppressedMessages": [],
+    "errorCount": 0,
+    "fatalErrorCount": 0,
+    "warningCount": 0,
+    "fixableErrorCount": 0,
+    "fixableWarningCount": 0,
+    "usedDeprecatedRules": [
+      {
+        "ruleId": "@typescript-eslint/no-restricted-imports",
+        "replacedBy": ["no-restricted-imports"],
+        "info": {
+          "deprecatedSince": "8.64.0",
+          "replacedBy": [
+            {
+              "rule": {
+                "name": "no-restricted-imports",
+                "url": "https://eslint.org/docs/latest/rules/no-restricted-imports"
+              }
+            }
+          ],
+          "url": "https://github.com/typescript-eslint/typescript-eslint/pull/12527"
+        }
+      }
+    ]
+  }
+]

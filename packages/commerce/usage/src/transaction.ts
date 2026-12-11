@@ -51,7 +51,10 @@ export interface CommitUnknown {
   readonly status: 'commitUnknown';
 }
 
-export const denied = (reason: DenyReason): Refusal => ({ status: 'denied', reason });
+export const denied = (reason: DenyReason): Refusal => ({
+  status: 'denied',
+  reason,
+});
 export const conflict: Conflict = { status: 'conflict' };
 
 const handles = new WeakMap<FinanceLock, Tx>();
@@ -121,7 +124,9 @@ export async function financeTransaction<T>(
         throw new Error('the lock timeout setting was not read');
       }
       await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_KEY})`);
-      await tx.execute(sql`select set_config('lock_timeout', ${previous}, true)`);
+      await tx.execute(
+        sql`select set_config('lock_timeout', ${previous}, true)`,
+      );
       const fin = FinanceLock.open(tx);
       try {
         const result = await body(tx, fin);

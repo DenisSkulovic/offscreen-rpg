@@ -8,15 +8,15 @@
 
 The writer is a document-oriented agent, comparable to a coding agent, that may write a paragraph, substantial chapter, screenplay or supporting material. Continuity comes from durable written knowledge and active working material, not an immortal chat. The collection is the durable knowledge body; the desk reduces attention and rediscovery costs, not necessarily storage latency. The context window is what is actually presented to the model. The desk must survive executions, while unpublished changes remain isolated and scratch is never implicitly published. Supporting notes, relationships, locations, lore and prior manuscript may be important, but no universal story ontology or directory layout is generic infrastructure. A story may have a dedicated collection; privacy and planning-versus-published distinction require real authorization, not path naming. Owner is exploring how references and notes remain, enter and leave the desk; recency and illustrative 50-file working set are not selected product constants.
 
-| Responsibility | Proposed owner and boundary |
-| --- | --- |
-| Ordinary working files, exact local mutations, private namespace, durable or bounded lifetime, bounded reads | `packages/platform/workspace` candidate; no mandatory Agents or Collections imports, no game vocabulary |
-| Published membership, stable document identity, exact edition/revision, grants and transactional publication | LIB-D01 revised Document Collections candidate; no WSP import |
-| Working-set inventory, open/close/pin/bookmark, access recency and deterministic retention | Small consumer composition first; generic context adapter or reusable module after concrete commonality, no new package selected |
-| Checkout, base-to-working correspondence, diff and selection, proposed addition/edit/rename/removal | Narrow document-editing composition first; use public WSP and Collections APIs, no parallel version engine or generic orchestration framework |
-| Context assembly, bounded tool execution, trusted per-invocation effect identity | Existing Agents and FND; not WSP |
-| Relevance of narrative facts, writing strategy, private note policy and proposed creative work | Storyteller; receives independently authorized sources and mutable files |
-| Current game state, task admission/fence, publication and reconciliation | CAM/DOM; no Workspace direct canonical write |
+| Responsibility                                                                                               | Proposed owner and boundary                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ordinary working files, exact local mutations, private namespace, durable or bounded lifetime, bounded reads | `packages/platform/workspace` candidate; no mandatory Agents or Collections imports, no game vocabulary                                       |
+| Published membership, stable document identity, exact edition/revision, grants and transactional publication | LIB-D01 revised Document Collections candidate; no WSP import                                                                                 |
+| Working-set inventory, open/close/pin/bookmark, access recency and deterministic retention                   | Small consumer composition first; generic context adapter or reusable module after concrete commonality, no new package selected              |
+| Checkout, base-to-working correspondence, diff and selection, proposed addition/edit/rename/removal          | Narrow document-editing composition first; use public WSP and Collections APIs, no parallel version engine or generic orchestration framework |
+| Context assembly, bounded tool execution, trusted per-invocation effect identity                             | Existing Agents and FND; not WSP                                                                                                              |
+| Relevance of narrative facts, writing strategy, private note policy and proposed creative work               | Storyteller; receives independently authorized sources and mutable files                                                                      |
+| Current game state, task admission/fence, publication and reconciliation                                     | CAM/DOM; no Workspace direct canonical write                                                                                                  |
 
 Workspace itself is a static capability. It does not choose what enters context, rank sources, decide when a task is done or know when a document is canon. Distinguish references on the desk from copied text: opening a document records an exact source reference and authorized navigation information, not a mandatory full copy or a new grant. Removing an open reference does not delete or move its source. Workspace may hold genuinely private continuing notes as ordinary files without a collection.
 
@@ -44,7 +44,12 @@ Illustrative change selection contract (not frozen source):
 type WorkingSelection =
   | { kind: 'add'; targetPath: string; selected: ExactWorkingFile }
   | { kind: 'edit'; document: ExactBaseDocument; selected: ExactWorkingFile }
-  | { kind: 'rename'; document: ExactBaseDocument; targetPath: string; selected?: ExactWorkingFile }
+  | {
+      kind: 'rename';
+      document: ExactBaseDocument;
+      targetPath: string;
+      selected?: ExactWorkingFile;
+    }
   | { kind: 'remove'; document: ExactBaseDocument };
 ```
 

@@ -35,9 +35,7 @@
   ],
   "creativeDefaults": {
     "tone": {
-      "tags": [
-        "causal"
-      ]
+      "tags": ["causal"]
     },
     "narrativeInitiative": {
       "policy": "cultivate",

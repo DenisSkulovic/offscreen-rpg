@@ -82,4 +82,3 @@ test('buildVerificationPlan rejects an unknown infra profile', () => {
   assert.equal(plan.ok, false);
   assert.match(plan.message, /unknown profile/);
 });
-

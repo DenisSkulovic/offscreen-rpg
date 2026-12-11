@@ -40,7 +40,9 @@ export class WireCaptured extends Error {
   }
 }
 
-export interface WireCapture { bytes?: Uint8Array }
+export interface WireCapture {
+  bytes?: Uint8Array;
+}
 export interface SendContext {
   /** Synchronous permit port: called with the exact request bytes; `false` means send nothing. */
   readonly consume: (bytes: Uint8Array) => boolean;

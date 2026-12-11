@@ -26,14 +26,14 @@ HTTP / CLI        Story Play tools          optional research child
 
 At exact inspected main, current peer blobs (offers, not joint acceptance):
 
-| Owner | Evidence path under `work/designs/open/` | Consequence |
-| --- | --- | --- |
-| LIB | `library/E1-CANDIDATE.md` `11b18d68be5cf97d540008d768de01531ac77bc6` §§2–7 | Stable `collection_document_version` interval `[from_edition,to_edition)`, globally unique version UUID, native exact ref, versioned path/title/labels/class; `EditionRef {collectionId,edition}`. Adopted-source read uses persisted consuming-resource association, not current upstream grants/head. No raw ref authorization. Public head-only and full named history are still proposals. |
-| WSP | `workspace/E1-REVISED.md` `3579f0a1c15916575663eb479c99df2a994d8cb4` §11 | Availability, actual reads, model inclusion, usefulness distinct. Lazy checkout/read-your-writes candidate, explicit committed read, ordinary private stamps. No automatic publication, working-set ranking ledger or eviction requirement. |
-| CAM | `campaign/E1-STORIES-PLAY.md` `68e2be50fab90c667b71fad4804484ef23b76ede` §§9–11 | Story Play binds task and attempt, canonical collection and adopted pins, separate private notes/class and actual publication. Scope capture and delayed disclosure matter. |
-| DOM | `game-domain-decomposition/E1-REVISED.md` `6f1b088410772dcab8217f77f6dded51db06f44a` §10 | No generic-to-domain dependency; exact persisted configuration association; ordinary source vs adoption distinction and native lock order. |
-| FND | `foundation-integration/README.md` `da7278f5e9ea7283652844eb94ffe7ed00bc431b`, `E1-NATIVE-CUSTODY.md` §6 | Multi-step agent; no second runtime; reference-only Temporal history and delayed effect disclosure. Real wire and current authority. |
-| Delegation | `../backlog/agent-delegation/README.md` `0745474a33c8077de802f8d32dae7ef838b9306b` | Concrete consumer hypothesis, not launched. No fresh allowance or scope. Child report is untrusted and bounded; parent may read recommended refs. |
+| Owner      | Evidence path under `work/designs/open/`                                                                 | Consequence                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LIB        | `library/E1-CANDIDATE.md` `11b18d68be5cf97d540008d768de01531ac77bc6` §§2–7                               | Stable `collection_document_version` interval `[from_edition,to_edition)`, globally unique version UUID, native exact ref, versioned path/title/labels/class; `EditionRef {collectionId,edition}`. Adopted-source read uses persisted consuming-resource association, not current upstream grants/head. No raw ref authorization. Public head-only and full named history are still proposals. |
+| WSP        | `workspace/E1-REVISED.md` `3579f0a1c15916575663eb479c99df2a994d8cb4` §11                                 | Availability, actual reads, model inclusion, usefulness distinct. Lazy checkout/read-your-writes candidate, explicit committed read, ordinary private stamps. No automatic publication, working-set ranking ledger or eviction requirement.                                                                                                                                                    |
+| CAM        | `campaign/E1-STORIES-PLAY.md` `68e2be50fab90c667b71fad4804484ef23b76ede` §§9–11                          | Story Play binds task and attempt, canonical collection and adopted pins, separate private notes/class and actual publication. Scope capture and delayed disclosure matter.                                                                                                                                                                                                                    |
+| DOM        | `game-domain-decomposition/E1-REVISED.md` `6f1b088410772dcab8217f77f6dded51db06f44a` §10                 | No generic-to-domain dependency; exact persisted configuration association; ordinary source vs adoption distinction and native lock order.                                                                                                                                                                                                                                                     |
+| FND        | `foundation-integration/README.md` `da7278f5e9ea7283652844eb94ffe7ed00bc431b`, `E1-NATIVE-CUSTODY.md` §6 | Multi-step agent; no second runtime; reference-only Temporal history and delayed effect disclosure. Real wire and current authority.                                                                                                                                                                                                                                                           |
+| Delegation | `../backlog/agent-delegation/README.md` `0745474a33c8077de802f8d32dae7ef838b9306b`                       | Concrete consumer hypothesis, not launched. No fresh allowance or scope. Child report is untrusted and bounded; parent may read recommended refs.                                                                                                                                                                                                                                              |
 
 Actual predecessor anchors: `packages/foundation/text-versioning/src/model.ts` `a940bc783856925d50fc530a5f6622e104b3c878`, `revision.ts` `cd4928101374c8a5a7fa6419e3cbb30caa9cd6af`: immutable `TextRevisionRef {format:'text-v2',textId,generation,revisionId}`, 524288 UTF-8 bytes, exact Unicode, BOM/CRLF, rejects lone surrogates, **does not reject NUL** in `captureText`. `TextVersioning.read(ref)` reconstructs exact verified text; no SQL index/head/authority. Native DOC-H02/OBJ remain held. `packages/ai/agents/src/turn/index.ts` `e1f1726fadd1d0a5c77ff6c12353cce9ae4eb61f`, `composition/index.ts` `baf64b20a62b85692f0926f3c66955474e158c87` expose `runTurn`, `assembleModelContext`, `bindLocalTool`, `createLocalToolInvoker`; no delegation export. `context/message-window.ts` `667f428a13545ff1c5fffa531f9dbe7c4dd30652`: 4096 result bytes, 32768 step bytes, 2048 mission/overview each, cap overrides lower only. `tools/local-tool.ts` `6a14b7a2e369db284f645724c865c3c42ac1dcca`: default 4096 output bytes, JSON projection and cancellation checks. `turn/ports.ts` `b1a720a122687c985c94ac6d9816f815d98c0da3`: actual `ToolOutcome` ok/recoverable/denied/failed/cancelled/unknown. No new tool outcome, no tool-driven provider dispatch. Fixture bounds are not realistic writer ceilings; FND owns upgrade and exact assembled-byte test. No native/source acceptance inferred here.
 
@@ -45,21 +45,40 @@ The host supplies verified actor, purpose, owning resource, exact admitted task/
 
 ```ts
 type EditionRef = { collectionId: string; edition: number };
-type ExactDocument = { view: string; collectionId: string; edition: number;
-  documentId: string; versionId: string }; // member selected under exact authorized view
+type ExactDocument = {
+  view: string;
+  collectionId: string;
+  edition: number;
+  documentId: string;
+  versionId: string;
+}; // member selected under exact authorized view
 // Raw TextRevisionRef remains private; resolve it from the scoped member.
 type ExactRange = { start: number; end: number }; // half-open UTF-16 code units
 // Private working identity never masquerades as a committed version.
 type WorkingDocument = { view: string; fileId: string; stamp: string };
-type SearchRequest = { views: string[]; pathPrefix?: string;
-  mode: 'metadata' | 'literal' | 'lexical'; query: string;
-  pageSize?: number; cursor?: string };
-type Hit = { source: ExactDocument | WorkingDocument; path: string; title: string;
-  range?: ExactRange; excerpt?: string; match: 'metadata'|'literal'|'lexical';
-  rank?: number }; // rank is relevance, not confidence/truth; metadata hits need no body range
+type SearchRequest = {
+  views: string[];
+  pathPrefix?: string;
+  mode: 'metadata' | 'literal' | 'lexical';
+  query: string;
+  pageSize?: number;
+  cursor?: string;
+};
+type Hit = {
+  source: ExactDocument | WorkingDocument;
+  path: string;
+  title: string;
+  range?: ExactRange;
+  excerpt?: string;
+  match: 'metadata' | 'literal' | 'lexical';
+  rank?: number;
+}; // rank is relevance, not confidence/truth; metadata hits need no body range
 // exact matched range and displayed excerpt range may differ; return both if different.
-type SearchPage = { hits: Hit[]; nextCursor?: string;
-  coverage: 'complete'|'partial' }; // complete means covered eligible source index, not all facts known
+type SearchPage = {
+  hits: Hit[];
+  nextCursor?: string;
+  coverage: 'complete' | 'partial';
+}; // complete means covered eligible source index, not all facts known
 ```
 
 Clarify separate `excerptRange` when excerpt extends match; lexical chunk range is candidate evidence extent, not exact term offset. Exact literal hit returns exact matching span and surrounding range; read response returns exact source ref, slice, half-open range, next offset, length and no implicit normalization. Bound Unicode by UTF-8 byte budget and whole code points, use JS UTF-16 slice semantics; SQL positions are characters/lexeme positions, not UTF-16. Preserve BOM, CRLF and decomposed accents. User-facing paths and line numbers are conveniences; version and exact range are evidence. For range reads, reject surrogate split and invalid bounds, optionally narrow at whole code point to cap and return continuation. Never infer cross-document reference identity from bare filename/mention. Search finds possible references; follow explicit authorized handle or re-search a name. Do not build mandatory graph/ontology.
@@ -103,6 +122,7 @@ SELECT * FROM matches ORDER BY score DESC, version_id, ordinal LIMIT $2;
 `authorized_exact_views` is notation for actual owner-scoped query, **not** a proposed view/table or caller-selected IDs; SQL must keep source view identity for multi-edition overlap, dedup/group as appropriate. Materialized CTE is an experiment against planner pushdown/Gin plan, not an unconditional optimization. Physical execution may inspect index entries across corpus; no unauthorized logical rank/snippet/count/coverage leakage, and test timing exposure if measurable; reject global top-K followed by filtering. No globally materialized public index view. Owner ACL checks cannot be replaced by row IDs or derived projection.
 
 Compare freshness routes:
+
 - Prepare derived data from already prepared immutable exact text outside publication locks; native publication tx inserts/links relevant projection and member changes atomically (if bounded CPU/SQL write acceptable). No object reads/provider calls under locks. Normal committed publication is immediately searchable. A projection computation failure does not alter source truth; choose explicit admission/refusal vs independent bounded fallback after measuring coupling. Never keep stale previous version visible in current scope.
 - Asynchronous rebuild/incremental projection on exact committed version IDs, idempotent by version+index generation; expose scoped incomplete coverage, no authoritative negative from partial index, permit read/fallback only within hard caps. Repair by anti-join/reconciliation and bounded batch; stale/uncommitted prepared rows never visible; same identity mismatch is integrity error. Use actual existing host only if needed; no new generic outbox/worker/service at design start. Explicit generation invalidation of cursor when rebuild or ranking changes; retained adopted editions stay indexed or have explicit recovery, not current-head-only purge. Benchmark if asynchronous route is warranted by native transaction pressure.
 - No index for a small workspace; scan private currently authorized file text with cancellation and limits. Exact read still from owner. Never copy all committed documents into workspace or keep duplicate authoritative draft in search table.

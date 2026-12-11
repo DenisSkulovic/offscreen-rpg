@@ -175,7 +175,12 @@ function kubectlFailureStatus(result) {
   // kubectl's process status is not an HTTP status.
   if (result.status !== 1) return null;
   const stderr = String(result.stderr ?? '').trim();
-  if (/^Error from server \(NotFound\): the server could not find the requested resource\.?$/.test(stderr)) return 404;
+  if (
+    /^Error from server \(NotFound\): the server could not find the requested resource\.?$/.test(
+      stderr,
+    )
+  )
+    return 404;
   if (/^Error from server \(Forbidden\):/.test(stderr)) return 403;
   if (/^Error from server \(Unauthorized\):/.test(stderr)) return 401;
   return null;

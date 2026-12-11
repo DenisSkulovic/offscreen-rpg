@@ -8,11 +8,11 @@ The workspace catalog `@types/node` matches the supported Node 24 engine (`24.19
 
 ## Evidence
 
-| Check | Result |
-| --- | --- |
-| `pnpm install --frozen-lockfile` | PASS |
-| `turbo run typecheck --filter=@offscreen/api --filter=@offscreen/worker --filter=@offscreen/web` (with `^build`) | PASS |
-| Direct workspace `@types/node` declarations | All three use `catalog:` (`apps/api`, `apps/worker`, `apps/web`) |
+| Check                                                                                                            | Result                                                           |
+| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `pnpm install --frozen-lockfile`                                                                                 | PASS                                                             |
+| `turbo run typecheck --filter=@offscreen/api --filter=@offscreen/worker --filter=@offscreen/web` (with `^build`) | PASS                                                             |
+| Direct workspace `@types/node` declarations                                                                      | All three use `catalog:` (`apps/api`, `apps/worker`, `apps/web`) |
 
 ## Changed paths
 

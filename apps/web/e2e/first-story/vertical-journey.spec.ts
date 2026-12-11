@@ -45,7 +45,9 @@ test('Begin, opening, one choice, next passage and Journal', async ({
   await expect(page.getByText(/scripted model/i)).toBeVisible();
   await quoteCustom(page, LONG_PREMISE, true);
   await expect(page.getByText(/scripted model/i)).toBeVisible();
-  await expect(page.getByText(/simulated for this scripted story/i)).toBeVisible();
+  await expect(
+    page.getByText(/simulated for this scripted story/i),
+  ).toBeVisible();
   await beginButton(page).click();
   await page.getByRole('link', { name: 'Open first scene' }).click();
   await page.reload();

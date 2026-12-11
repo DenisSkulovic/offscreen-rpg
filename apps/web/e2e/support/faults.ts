@@ -61,7 +61,11 @@ export async function startFaultStack(): Promise<FaultStack> {
     if (!closing) {
       return;
     }
-    const closed = new Promise<void>((done) => closing.close(() => { done(); }));
+    const closed = new Promise<void>((done) =>
+      closing.close(() => {
+        done();
+      }),
+    );
     for (const socket of sockets) {
       socket.destroy();
     }

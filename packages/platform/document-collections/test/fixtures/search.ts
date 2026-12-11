@@ -258,18 +258,12 @@ export async function mastraWorkspace(files: ReadonlyMap<string, string>) {
         const m = /^\.?\/?([^:\n]+):(\d+):(\d+): (.*)$/s.exec(row);
         const c = /^\.?\/?([^:\n]+):(\d+)- (.*)$/s.exec(row);
         if (m) {
-          file((m[1]!).replace(/^\.\//, '')).matches.set(
-            Number(m[2]),
-            {
-              column: Number(m[3]) - 1,
-              text: m[4]!,
-            },
-          );
+          file(m[1]!.replace(/^\.\//, '')).matches.set(Number(m[2]), {
+            column: Number(m[3]) - 1,
+            text: m[4]!,
+          });
         } else if (c) {
-          file((c[1]!).replace(/^\.\//, '')).context.set(
-            Number(c[2]),
-            c[3]!,
-          );
+          file(c[1]!.replace(/^\.\//, '')).context.set(Number(c[2]), c[3]!);
         }
       }
       return { summary: rows[0]!, view };
@@ -354,9 +348,7 @@ export function percentile(samples: readonly number[], p: number): number {
   if (sorted.length === 0) {
     return Number.NaN;
   }
-  return sorted[
-    Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)
-  ]!;
+  return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)]!;
 }
 
 export const ms = (n: number) => Math.round(n * 100) / 100;

@@ -36,7 +36,9 @@ describe('SignOutButton', () => {
   });
 
   it('AW-6 AW-8 navigates once and only after a deferred sign-out resolves', async () => {
-    let settle: (value: unknown) => void = () => { void 0; };
+    let settle: (value: unknown) => void = () => {
+      void 0;
+    };
     signOut.mockReset();
     signOut.mockReturnValue(new Promise((resolve) => (settle = resolve)));
     const assign = vi.fn();
@@ -87,7 +89,9 @@ describe('SignOutButton', () => {
   });
 
   it('AW-14 restores focus after failure only when the action still owned it', async () => {
-    let settle: (value: unknown) => void = () => { void 0; };
+    let settle: (value: unknown) => void = () => {
+      void 0;
+    };
     signOut.mockReset();
     signOut.mockReturnValue(new Promise((resolve) => (settle = resolve)));
     const user = userEvent.setup();

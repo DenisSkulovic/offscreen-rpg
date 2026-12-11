@@ -12,15 +12,15 @@
 
 ## Receipt (queries through Grafana's datasource API, login `admin`)
 
-| # | Check | Result |
-|---|---|---|
-| 1 | Fresh runtime metrics API, Web, Worker | PASS (all three jobs, sample age under 60 s, new instance IDs after restart) |
-| 2 | HTTP throughput and route latency series | PASS (route, status, outcome labels present); panels drawn in a browser NOT RUN |
-| 3 | PostgreSQL pool and query-duration series | PASS (runtime and admin pool series for API; Worker query durations); panels NOT RUN |
-| 4 | API traces; Loki to Tempo | PASS for data: a `trace_id` from a Loki record fetched from Tempo by ID, and Loki returns the records by `trace_id`; the datasource derived field targets Tempo. The click in the UI NOT RUN |
-| 5 | Worker Activity and business outcomes | Activity records (`reconcile`) PASS in Loki; business outcomes NOT RUN (needs a signed-in story play) |
-| 6 | Aborted request in Loki | NOT RUN: unauthenticated requests complete at once; partial and reset connections were all counted as completed. Needs a signed-in browser closing a live story stream |
-| 7 | Admin pool | NOT RUN (no Admin application started; the API's own `admin` pool series exist) |
+| #   | Check                                     | Result                                                                                                                                                                                       |
+| --- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Fresh runtime metrics API, Web, Worker    | PASS (all three jobs, sample age under 60 s, new instance IDs after restart)                                                                                                                 |
+| 2   | HTTP throughput and route latency series  | PASS (route, status, outcome labels present); panels drawn in a browser NOT RUN                                                                                                              |
+| 3   | PostgreSQL pool and query-duration series | PASS (runtime and admin pool series for API; Worker query durations); panels NOT RUN                                                                                                         |
+| 4   | API traces; Loki to Tempo                 | PASS for data: a `trace_id` from a Loki record fetched from Tempo by ID, and Loki returns the records by `trace_id`; the datasource derived field targets Tempo. The click in the UI NOT RUN |
+| 5   | Worker Activity and business outcomes     | Activity records (`reconcile`) PASS in Loki; business outcomes NOT RUN (needs a signed-in story play)                                                                                        |
+| 6   | Aborted request in Loki                   | NOT RUN: unauthenticated requests complete at once; partial and reset connections were all counted as completed. Needs a signed-in browser closing a live story stream                       |
+| 7   | Admin pool                                | NOT RUN (no Admin application started; the API's own `admin` pool series exist)                                                                                                              |
 
 ## Resources (one moment, during play stack)
 

@@ -26,18 +26,18 @@ spec:
         - name: placeholder
           image: docker.io/library/python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89
           imagePullPolicy: IfNotPresent
-          command: ["python", "-u", "/opt/placeholder/placeholder.py"]
+          command: ['python', '-u', '/opt/placeholder/placeholder.py']
           env:
             - name: ROLE
               value: web-api
             - name: PORT
-              value: "8080"
+              value: '8080'
             - name: ENGINE_URL
               value: http://engine:8080
             - name: PYTHONDONTWRITEBYTECODE
-              value: "1"
+              value: '1'
             - name: PYTHONUNBUFFERED
-              value: "1"
+              value: '1'
           ports:
             - name: http
               containerPort: 8080
@@ -70,7 +70,7 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
-              drop: ["ALL"]
+              drop: ['ALL']
           volumeMounts:
             - name: script
               mountPath: /opt/placeholder
@@ -125,16 +125,16 @@ spec:
         - name: placeholder
           image: docker.io/library/python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89
           imagePullPolicy: IfNotPresent
-          command: ["python", "-u", "/opt/placeholder/placeholder.py"]
+          command: ['python', '-u', '/opt/placeholder/placeholder.py']
           env:
             - name: ROLE
               value: engine
             - name: PORT
-              value: "8080"
+              value: '8080'
             - name: PYTHONDONTWRITEBYTECODE
-              value: "1"
+              value: '1'
             - name: PYTHONUNBUFFERED
-              value: "1"
+              value: '1'
           ports:
             - name: http
               containerPort: 8080
@@ -167,7 +167,7 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
-              drop: ["ALL"]
+              drop: ['ALL']
           volumeMounts:
             - name: script
               mountPath: /opt/placeholder
@@ -222,16 +222,16 @@ spec:
         - name: placeholder
           image: docker.io/library/python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89
           imagePullPolicy: IfNotPresent
-          command: ["python", "-u", "/opt/placeholder/placeholder.py"]
+          command: ['python', '-u', '/opt/placeholder/placeholder.py']
           env:
             - name: ROLE
               value: storyteller
             - name: PORT
-              value: "8080"
+              value: '8080'
             - name: PYTHONDONTWRITEBYTECODE
-              value: "1"
+              value: '1'
             - name: PYTHONUNBUFFERED
-              value: "1"
+              value: '1'
           ports:
             - name: http
               containerPort: 8080
@@ -264,7 +264,7 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
-              drop: ["ALL"]
+              drop: ['ALL']
           volumeMounts:
             - name: script
               mountPath: /opt/placeholder
@@ -319,16 +319,16 @@ spec:
         - name: placeholder
           image: docker.io/library/python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89
           imagePullPolicy: IfNotPresent
-          command: ["python", "-u", "/opt/placeholder/placeholder.py"]
+          command: ['python', '-u', '/opt/placeholder/placeholder.py']
           env:
             - name: ROLE
               value: notifications
             - name: PORT
-              value: "8080"
+              value: '8080'
             - name: PYTHONDONTWRITEBYTECODE
-              value: "1"
+              value: '1'
             - name: PYTHONUNBUFFERED
-              value: "1"
+              value: '1'
           ports:
             - name: http
               containerPort: 8080
@@ -361,7 +361,7 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
-              drop: ["ALL"]
+              drop: ['ALL']
           volumeMounts:
             - name: script
               mountPath: /opt/placeholder

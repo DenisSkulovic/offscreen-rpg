@@ -45,7 +45,8 @@ function acquireSourceTreeLock() {
         if (probe?.code === 'ESRCH' || Number.isNaN(owner)) {
           // Stale only when the recorded owner is gone (or never wrote a pid
           // for more than a moment).
-          if (probe?.code === 'ESRCH') rmSync(dir, { recursive: true, force: true });
+          if (probe?.code === 'ESRCH')
+            rmSync(dir, { recursive: true, force: true });
         }
       }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
@@ -765,7 +766,10 @@ test('negative: release predecessor variant is refused before template', () => {
 });
 
 test('named release artifact ID matches its historical alias render', () => {
-  const named = loadArtifacts('release', { run: helmRun, variant: 'release-e1' });
+  const named = loadArtifacts('release', {
+    run: helmRun,
+    variant: 'release-e1',
+  });
   const legacy = loadArtifacts('release', { run: helmRun, variant: 'desired' });
   assert.equal(named.artifactId, 'release-e1');
   assert.equal(legacy.artifactId, 'release-e1');

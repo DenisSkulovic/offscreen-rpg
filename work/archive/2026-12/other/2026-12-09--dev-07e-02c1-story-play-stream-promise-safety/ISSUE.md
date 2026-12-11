@@ -8,13 +8,13 @@ Owner commission 2026-12-09, integration target `main`. Planner-inspected baseli
 
 ## Baseline and custody
 
-| Item               | Value                                                                              |
-| ------------------ | ---------------------------------------------------------------------------------- |
-| Branch base        | `origin/main` `ff2cb0755d1818c01e9b9585464a2b1b2dc6d664`                           |
-| Branch             | `change/DEV-07E-02C1-story-play-stream-promise-safety`                             |
-| Worktree           | `/home/dskul/projects/offscreen-rpg-dev-07e-02c1`                                  |
-| Integration target | `main`                                                                             |
-| Primary checkout   | Left on local `main`; untracked `launch-selection.json` preserved                  |
+| Item               | Value                                                             |
+| ------------------ | ----------------------------------------------------------------- |
+| Branch base        | `origin/main` `ff2cb0755d1818c01e9b9585464a2b1b2dc6d664`          |
+| Branch             | `change/DEV-07E-02C1-story-play-stream-promise-safety`            |
+| Worktree           | `/home/dskul/projects/offscreen-rpg-dev-07e-02c1`                 |
+| Integration target | `main`                                                            |
+| Primary checkout   | Left on local `main`; untracked `launch-selection.json` preserved |
 
 ## Scope
 
@@ -32,21 +32,21 @@ No manifest, lockfile, CI, maintained ESLint config, public interface, stream li
 
 ChatGPT focused independent diff review 2026-12-09: **ACCEPT WITH MINOR CORRECTION.** Critical **0**, High **0**, Medium **0**, Low **1**. Production source accepted without changes.
 
-| ID  | Finding                                                                                                                                                                                                                                                         | Resolution                                                                                        |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| L01 | `dev-stream.test.ts` sync-unsubscribe witness threw from preview unsubscribe first in the mock, so it did not prove cleanup continues after an *earlier* (hint) unsubscribe throws; slot witness used a second open instead of direct `limits` capacity check. | Test-only correction on the Change branch; no production edits. No separate review for this fix. |
+| ID  | Finding                                                                                                                                                                                                                                                        | Resolution                                                                                       |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| L01 | `dev-stream.test.ts` sync-unsubscribe witness threw from preview unsubscribe first in the mock, so it did not prove cleanup continues after an _earlier_ (hint) unsubscribe throws; slot witness used a second open instead of direct `limits` capacity check. | Test-only correction on the Change branch; no production edits. No separate review for this fix. |
 
 ## Proof
 
-| Check                                                                                                      | Result                                                                                                                                                                                    |
-| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| DEV-07E-01 `eslint.qualify-selected.config.mjs` on scoped production files                                 | **0** findings (five selected typed rules); no parser/project-service failures                                                                                                            |
-| Maintained `eslint.config.mjs` on changed production and test files                                        | PASS                                                                                                                                                                                      |
-| `pnpm --filter @offscreen/story-play typecheck`                                                            | PASS (after `pnpm --filter @offscreen/story-play... build`)                                                                                                                               |
-| Compiled unit tests `progress-stream.test.js`, `dev-stream.test.js` (initial candidate `53d932256`)        | **28** pass                                                                                                                                                                               |
-| Compiled unit tests `progress-stream.test.js`, `dev-stream.test.js` (**L01-corrected** candidate)        | **28** pass (hint-throw / preview-success witness; direct two-slot `limits.acquire` capacity check after close)                                                                           |
-| Prettier on changed paths                                                                                  | PASS                                                                                                                                                                                      |
-| Joined-tree `b876ef149` — typecheck, `dev-stream` + `progress-stream` unit tests, five-rule eslint on production files | PASS — **28** tests; **0** typed-rule findings on `stream.ts` and `player-stream.ts`                                                                                                    |
+| Check                                                                                                                  | Result                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| DEV-07E-01 `eslint.qualify-selected.config.mjs` on scoped production files                                             | **0** findings (five selected typed rules); no parser/project-service failures                                  |
+| Maintained `eslint.config.mjs` on changed production and test files                                                    | PASS                                                                                                            |
+| `pnpm --filter @offscreen/story-play typecheck`                                                                        | PASS (after `pnpm --filter @offscreen/story-play... build`)                                                     |
+| Compiled unit tests `progress-stream.test.js`, `dev-stream.test.js` (initial candidate `53d932256`)                    | **28** pass                                                                                                     |
+| Compiled unit tests `progress-stream.test.js`, `dev-stream.test.js` (**L01-corrected** candidate)                      | **28** pass (hint-throw / preview-success witness; direct two-slot `limits.acquire` capacity check after close) |
+| Prettier on changed paths                                                                                              | PASS                                                                                                            |
+| Joined-tree `b876ef149` — typecheck, `dev-stream` + `progress-stream` unit tests, five-rule eslint on production files | PASS — **28** tests; **0** typed-rule findings on `stream.ts` and `player-stream.ts`                            |
 
 **Regression witnesses added**
 
@@ -56,7 +56,7 @@ ChatGPT focused independent diff review 2026-12-09: **ACCEPT WITH MINOR CORRECTI
 
 ## Candidates
 
-| Revision     | Role                                                                                                                                 |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `53d932256`  | Initial published candidate; production accepted; L01 on inspection sync-unsubscribe test.                                         |
-| `66b30058d`  | L01-corrected candidate accepted for join; joined to `main` at `b876ef149`.                                                                              |
+| Revision    | Role                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------ |
+| `53d932256` | Initial published candidate; production accepted; L01 on inspection sync-unsubscribe test. |
+| `66b30058d` | L01-corrected candidate accepted for join; joined to `main` at `b876ef149`.                |

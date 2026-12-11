@@ -8,12 +8,12 @@
 
 **Owned resources (attempt):**
 
-| Kind | Identity | Disposition |
-| --- | --- | --- |
-| Kubernetes namespace | `offscreen-worker-verify-w07d-cd64bec2` UID `c8df92c9-984b-48ed-9bd2-4fe9bc4493d2` | Deleted after scale-to-zero |
-| Temporal namespace | `offscreen-agent-poc-w07d-cd64bec2` ID `b7962e96-2cec-4224-9ae1-357583c8c0fc` | **Retained** (1-day workflow history retention) |
-| Task queue | `offscreen-worker-probe-w07d-cd64bec2` | Ephemeral |
-| Kind image alias | `offscreen-dev-workspace:dev-88-worker` | Retained on cluster |
+| Kind                 | Identity                                                                           | Disposition                                     |
+| -------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Kubernetes namespace | `offscreen-worker-verify-w07d-cd64bec2` UID `c8df92c9-984b-48ed-9bd2-4fe9bc4493d2` | Deleted after scale-to-zero                     |
+| Temporal namespace   | `offscreen-agent-poc-w07d-cd64bec2` ID `b7962e96-2cec-4224-9ae1-357583c8c0fc`      | **Retained** (1-day workflow history retention) |
+| Task queue           | `offscreen-worker-probe-w07d-cd64bec2`                                             | Ephemeral                                       |
+| Kind image alias     | `offscreen-dev-workspace:dev-88-worker`                                            | Retained on cluster                             |
 
 **K1:** `workerProbe` workflow `worker-probe-k1-exec-cd64bec2`, Run ID `01a23bc4-e33d-7a96-b4f5-d1fe2d8a162e` → `pong`; history IDs 5–7 ActivityTaskScheduled/Started/Completed, 11 WorkflowExecutionCompleted. Pod `game-worker-5954767968-4vz48` Ready, restarts 0, `initialized` stderr diagnostic.
 

@@ -1,270 +1,270 @@
 {
- "experiment": "usg-e2-08b-rolling-edge",
- "image": "sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328",
- "parent_sha256": "554fb0720da6b0c7c68ce0991d3e9adc4dda105a1dd412a86b8c8a145f9aa7f0",
- "specimen_sha256": "a065aaffac23be1e0b7463b1c3a67dd8429fa77b82debaa54aeca8051a19aec0",
- "sampled_at": "2026-12-07 12:37:30.123456+00",
- "profiles": {
-  "p100000_10000": {
-   "history": 100000,
-   "recent": 10000,
-   "completed": true,
-   "grouped_build_both_s": 2.4984118920001492,
-   "inventory": {
-    "ops": 110023,
-    "rules": 40,
-    "hour_and_fixed_rows": 6847,
-    "hour_and_fixed_bytes": 720896,
-    "minute_rows": 216425,
-    "minute_bytes": 20316160
-   },
-   "oracle_before": [
-    {
-     "variant": "hour",
-     "rows": 40,
-     "distinct": 40,
-     "oracle_rows": 40,
-     "mismatches": 0
+  "experiment": "usg-e2-08b-rolling-edge",
+  "image": "sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328",
+  "parent_sha256": "554fb0720da6b0c7c68ce0991d3e9adc4dda105a1dd412a86b8c8a145f9aa7f0",
+  "specimen_sha256": "a065aaffac23be1e0b7463b1c3a67dd8429fa77b82debaa54aeca8051a19aec0",
+  "sampled_at": "2026-12-07 12:37:30.123456+00",
+  "profiles": {
+    "p100000_10000": {
+      "history": 100000,
+      "recent": 10000,
+      "completed": true,
+      "grouped_build_both_s": 2.4984118920001492,
+      "inventory": {
+        "ops": 110023,
+        "rules": 40,
+        "hour_and_fixed_rows": 6847,
+        "hour_and_fixed_bytes": 720896,
+        "minute_rows": 216425,
+        "minute_bytes": 20316160
+      },
+      "oracle_before": [
+        {
+          "variant": "hour",
+          "rows": 40,
+          "distinct": 40,
+          "oracle_rows": 40,
+          "mismatches": 0
+        },
+        {
+          "variant": "two_level",
+          "rows": 40,
+          "distinct": 40,
+          "oracle_rows": 40,
+          "mismatches": 0
+        }
+      ],
+      "cross_minute_boundary": [
+        {
+          "variant": "hour",
+          "rows": 40,
+          "distinct": 40,
+          "oracle_rows": 40,
+          "mismatches": 0
+        },
+        {
+          "variant": "two_level",
+          "rows": 40,
+          "distinct": 40,
+          "oracle_rows": 40,
+          "mismatches": 0
+        }
+      ],
+      "warmup": {
+        "hour": {
+          "wait_ms": 0.341,
+          "statement_ms": 27.502,
+          "end_ms": 0.139,
+          "end": "COMMIT"
+        },
+        "two_level": {
+          "wait_ms": 0.125,
+          "statement_ms": 6.47,
+          "end_ms": 0.158,
+          "end": "COMMIT"
+        }
+      },
+      "reads": {
+        "hour": [
+          {
+            "wait_ms": 0.12,
+            "statement_ms": 20.85,
+            "end_ms": 0.115,
+            "end": "COMMIT"
+          },
+          {
+            "wait_ms": 0.149,
+            "statement_ms": 22.346,
+            "end_ms": 0.151,
+            "end": "COMMIT"
+          },
+          {
+            "wait_ms": 0.21,
+            "statement_ms": 23.239,
+            "end_ms": 0.132,
+            "end": "COMMIT"
+          },
+          {
+            "wait_ms": 0.096,
+            "statement_ms": 20.273,
+            "end_ms": 0.131,
+            "end": "COMMIT"
+          },
+          {
+            "wait_ms": 0.195,
+            "statement_ms": 20.12,
+            "end_ms": 0.1,
+            "end": "COMMIT"
+          }
+        ],
+        "two_level": [
+          {
+            "wait_ms": 0.142,
+            "statement_ms": 3.505,
+            "end_ms": 0.26,
+            "end": "COMMIT"
+          },
+          {
+            "wait_ms": 0.247,
+            "statement_ms": 3.217,
+            "end_ms": 0.102,
+            "end": "COMMIT"
+          },
+          {
+            "wait_ms": 0.088,
+            "statement_ms": 3.273,
+            "end_ms": 0.093,
+            "end": "COMMIT"
+          },
+          {
+            "wait_ms": 0.088,
+            "statement_ms": 3.155,
+            "end_ms": 0.123,
+            "end": "COMMIT"
+          },
+          {
+            "wait_ms": 0.096,
+            "statement_ms": 5.017,
+            "end_ms": 0.121,
+            "end": "COMMIT"
+          }
+        ]
+      },
+      "plans": {
+        "hour": "Result  (cost=8474.34..8474.35 rows=1 width=1) (actual time=30.842..30.868 rows=1.00 loops=1)\n  Buffers: shared hit=3076\n  CTE s\n    ->  Result  (cost=0.00..0.01 rows=1 width=8) (actual time=0.000..0.001 rows=1.00 loops=1)\n  CTE eff\n    ->  Append  (cost=1.07..8.32 rows=16 width=69) (actual time=0.019..0.038 rows=40.00 loops=1)\n          Buffers: shared hit=6\n          ->  Seq Scan on pol_rule r  (cost=1.07..4.12 rows=13 width=69) (actual time=0.018..0.024 rows=20.00 loops=1)\n                Filter: ((scope_kind = 'platform'::text) AND (scope_key = 0) AND (revision = (InitPlan 2).col1))\n                Rows Removed by Filter: 40\n                Buffers: shared hit=3\n                InitPlan 2\n                  ->  Aggregate  (cost=1.06..1.07 rows=1 width=4) (actual time=0.008..0.009 rows=1.00 loops=1)\n                        Buffers: shared hit=1\n                        ->  Seq Scan on pol_scope_rev s  (cost=0.00..1.06 rows=1 width=4) (actual time=0.003..0.005 rows=2.00 loops=1)\n                              Filter: ((scope_kind = 'platform'::text) AND (scope_key = 0))\n                              Rows Removed by Filter: 2\n                              Buffers: shared hit=1\n          ->  Seq Scan on pol_rule r_1  (cost=1.07..4.12 rows=3 width=69) (actual time=0.007..0.010 rows=20.00 loops=1)\n                Filter: ((scope_kind = 'account'::text) AND (scope_key = 1) AND (revision = (InitPlan 3).col1))\n                Rows Removed by Filter: 40\n                Buffers: shared hit=3\n                InitPlan 3\n                  ->  Aggregate  (cost=1.06..1.07 rows=1 width=4) (actual time=0.004..0.005 rows=1.00 loops=1)\n                        Buffers: shared hit=1\n                        ->  Seq Scan on pol_scope_rev s_1  (cost=0.00..1.06 rows=1 width=4) (actual time=0.003..0.004 rows=2.00 loops=1)\n                              Filter: ((scope_kind = 'account'::text) AND (scope_key = 1))\n                              Rows Removed by Filter: 2\n                              Buffers: shared hit=1\n  CTE bound\n    ->  Nested Loop  (cost=0.41..2.06 rows=1 width=369) (actual time=0.039..0.206 rows=40.00 loops=1)\n          Buffers: shared hit=1\n          ->  Hash Right Join  (cost=0.41..1.97 rows=1 width=250) (actual time=0.032..0.046 rows=40.00 loops=1)\n                Hash Cond: (p.gen = e.gen)\n                Buffers: shared hit=1\n                ->  Seq Scan on pol_projection p  (cost=0.00..1.40 rows=40 width=58) (actual time=0.003..0.006 rows=40.00 loops=1)\n                      Buffers: shared hit=1\n                ->  Hash  (cost=0.40..0.40 rows=1 width=192) (actual time=0.018..0.019 rows=40.00 loops=1)\n                      Buckets: 1024  Batches: 1  Memory Usage: 13kB\n                      ->  CTE Scan on eff e  (cost=0.00..0.40 rows=1 width=192) (actual time=0.002..0.009 rows=40.00 loops=1)\n                            Filter: (('{\"modelId\": \"model-0\", \"purpose\": \"story\", \"routeId\": \"route-0\", \"capability\": \"image\", \"providerId\": \"provider-1\"}'::jsonb @> selector) OR ('{\"modelId\": \"model-0\", \"purpose\": \"support\", \"routeId\": \"route-0\", \"capability\": \"image\", \"providerId\": \"provider-1\"}'::jsonb @> selector))\n                            Storage: Memory  Maximum Storage: 20kB\n          ->  CTE Scan on s s_2  (cost=0.00..0.02 rows=1 width=8) (actual time=0.000..0.000 rows=1.00 loops=40)\n                Storage: Memory  Maximum Storage: 17kB\n  CTE roll\n    ->  CTE Scan on bound b  (cost=0.00..0.04 rows=1 width=428) (actual time=0.002..0.009 rows=10.00 loops=1)\n          Filter: ((kind = 'rolling'::text) AND (binding = 'ok'::text))\n          Rows Removed by Filter: 30\n          Storage: Memory  Maximum Storage: 21kB\n  CTE edge_hours\n    ->  Unique  (cost=0.06..0.07 rows=2 width=8) (actual time=0.023..0.029 rows=5.00 loops=1)\n          Buffers: shared hit=3\n          ->  Sort  (cost=0.06..0.07 rows=2 width=8) (actual time=0.022..0.025 rows=20.00 loops=1)\n                Sort Key: roll.lb\n                Sort Method: quicksort  Memory: 25kB\n                Buffers: shared hit=3\n                ->  Append  (cost=0.00..0.05 rows=2 width=8) (actual time=0.001..0.005 rows=20.00 loops=1)\n                      ->  CTE Scan on roll  (cost=0.00..0.02 rows=1 width=8) (actual time=0.001..0.002 rows=10.00 loops=1)\n                            Storage: Memory  Maximum Storage: 18kB\n                      ->  CTE Scan on roll roll_1  (cost=0.00..0.02 rows=1 width=8) (actual time=0.000..0.001 rows=10.00 loops=1)\n                            Storage: Memory  Maximum Storage: 18kB\n  CTE edge_facts\n    ->  Hash Join  (cost=3143.88..7496.19 rows=8900 width=95) (actual time=3.197..15.398 rows=7284.00 loops=1)\n          Hash Cond: (o.id = att.op_id)\n          Buffers: shared hit=2854\n          ->  Seq Scan on op o  (cost=0.00..3806.23 rows=110023 width=55) (actual time=0.677..4.955 rows=110023.00 loops=1)\n                Buffers: shared hit=2706\n          ->  Hash  (cost=3032.62..3032.62 rows=8900 width=30) (actual time=2.365..2.367 rows=7284.00 loops=1)\n                Buckets: 16384  Batches: 1  Memory Usage: 584kB\n                Buffers: shared hit=148\n                ->  Nested Loop  (cost=125.16..3032.62 rows=8900 width=30) (actual time=0.054..1.621 rows=7284.00 loops=1)\n                      Buffers: shared hit=148\n                      ->  CTE Scan on s s_3  (cost=0.00..0.02 rows=1 width=8) (actual time=0.002..0.003 rows=1.00 loops=1)\n                            Storage: Memory  Maximum Storage: 17kB\n                      ->  Nested Loop  (cost=125.16..2943.61 rows=8900 width=30) (actual time=0.050..1.222 rows=7284.00 loops=1)\n                            Buffers: shared hit=148\n                            ->  CTE Scan on edge_hours h  (cost=0.00..0.04 rows=2 width=8) (actual time=0.024..0.029 rows=5.00 loops=1)\n                                  Storage: Memory  Maximum Storage: 17kB\n                                  Buffers: shared hit=3\n                            ->  Bitmap Heap Scan on att  (cost=125.16..1427.28 rows=4450 width=22) (actual time=0.043..0.157 rows=1456.80 loops=5)\n                                  Recheck Cond: ((sent_at >= h.bin) AND (sent_at < (h.bin + '01:00:00'::interval)) AND (sent_at <= s_3.n) AND (state = 'settled'::text))\n                                  Heap Blocks: exact=96\n                                  Buffers: shared hit=145\n                                  ->  Bitmap Index Scan on att_settled  (cost=0.00..124.05 rows=4450 width=0) (actual time=0.036..0.036 rows=1456.80 loops=5)\n                                        Index Cond: ((sent_at >= h.bin) AND (sent_at < (h.bin + '01:00:00'::interval)) AND (sent_at <= s_3.n))\n                                        Index Searches: 5\n                                        Buffers: shared hit=49\n  CTE rules\n    ->  Merge Left Join  (cost=965.57..966.41 rows=1 width=136) (actual time=27.917..30.729 rows=40.00 loops=1)\n          Merge Cond: (b_1.rid = b_2.rid)\n          Buffers: shared hit=3070\n          ->  Sort  (cost=0.03..0.04 rows=1 width=104) (actual time=0.247..0.249 rows=40.00 loops=1)\n                Sort Key: b_1.rid\n                Sort Method: quicksort  Memory: 26kB\n                Buffers: shared hit=1\n                ->  CTE Scan on bound b_1  (cost=0.00..0.02 rows=1 width=104) (actual time=0.041..0.224 rows=40.00 loops=1)\n                      Storage: Memory  Maximum Storage: 21kB\n                      Buffers: shared hit=1\n          ->  GroupAggregate  (cost=965.54..966.04 rows=25 width=40) (actual time=27.664..30.456 rows=39.00 loops=1)\n                Group Key: b_2.rid\n                Buffers: shared hit=3069\n                ->  Sort  (cost=965.54..965.60 rows=25 width=18) (actual time=27.656..28.507 rows=30862.00 loops=1)\n                      Sort Key: b_2.rid\n                      Sort Method: quicksort  Memory: 1733kB\n                      Buffers: shared hit=3069\n                      ->  Append  (cost=0.28..964.96 rows=25 width=18) (actual time=0.015..25.236 rows=30862.00 loops=1)\n                            Buffers: shared hit=3069\n                            ->  Nested Loop  (cost=0.28..8.33 rows=1 width=14) (actual time=0.015..0.090 rows=29.00 loops=1)\n                                  Buffers: shared hit=89\n                                  ->  CTE Scan on bound b_2  (cost=0.00..0.03 rows=1 width=24) (actual time=0.001..0.008 rows=30.00 loops=1)\n                                        Filter: ((kind <> 'rolling'::text) AND (binding = 'ok'::text))\n                                        Rows Removed by Filter: 10\n                                        Storage: Memory  Maximum Storage: 21kB\n                                  ->  Index Scan using pol_bucket_pkey on pol_bucket k  (cost=0.28..8.30 rows=1 width=22) (actual time=0.002..0.002 rows=0.97 loops=30)\n                                        Index Cond: ((gen = b_2.gen) AND (bucket = b_2.fixed_bucket))\n                                        Index Searches: 30\n                                        Buffers: shared hit=89\n                            ->  Nested Loop  (cost=4.54..41.41 rows=20 width=14) (actual time=0.023..0.321 rows=894.00 loops=1)\n                                  Buffers: shared hit=126\n                                  ->  CTE Scan on roll b_3  (cost=0.00..0.02 rows=1 width=32) (actual time=0.003..0.017 rows=10.00 loops=1)\n                                        Storage: Memory  Maximum Storage: 18kB\n                                  ->  Bitmap Heap Scan on pol_bucket k_1  (cost=4.54..41.19 rows=20 width=22) (actual time=0.007..0.023 rows=89.40 loops=10)\n                                        Recheck Cond: ((gen = b_3.gen) AND (bucket > b_3.lb) AND (bucket < b_3.ub))\n                                        Heap Blocks: exact=102\n                                        Buffers: shared hit=126\n                                        ->  Bitmap Index Scan on pol_bucket_pkey  (cost=0.00..4.53 rows=20 width=0) (actual time=0.005..0.005 rows=89.40 loops=10)\n                                              Index Cond: ((gen = b_3.gen) AND (bucket > b_3.lb) AND (bucket < b_3.ub))\n                                              Index Searches: 10\n                                              Buffers: shared hit=24\n                            ->  Hash Join  (cost=0.04..212.73 rows=1 width=40) (actual time=3.218..18.693 rows=2894.00 loops=1)\n                                  Hash Cond: (f.bin = b_4.lb)\n                                  Join Filter: (((b_4.c IS NULL) OR (f.capability = b_4.c)) AND ((b_4.ro IS NULL) OR (f.route_id = b_4.ro)) AND ((b_4.pr IS NULL) OR (f.provider_id = b_4.pr)) AND ((b_4.mo IS NULL) OR (f.model_id = b_4.mo)) AND ((b_4.pu IS NULL) OR (f.purpose = b_4.pu)) AND (f.sent_at > b_4.lo) AND (f.sent_at <= b_4.n) AND (f.sent_at < b_4.first_end))\n                                  Rows Removed by Join Filter: 4390\n                                  Buffers: shared hit=2854\n                                  ->  CTE Scan on edge_facts f  (cost=0.00..178.00 rows=8900 width=208) (actual time=3.199..17.664 rows=7284.00 loops=1)\n                                        Storage: Memory  Maximum Storage: 774kB\n                                        Buffers: shared hit=2854\n                                  ->  Hash  (cost=0.02..0.02 rows=1 width=200) (actual time=0.007..0.008 rows=5.00 loops=1)\n                                        Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                        ->  CTE Scan on roll b_4  (cost=0.00..0.02 rows=1 width=200) (actual time=0.003..0.004 rows=5.00 loops=1)\n                                              Filter: (scope_kind = 'platform'::text)\n                                              Rows Removed by Filter: 5\n                                              Storage: Memory  Maximum Storage: 18kB\n                            ->  Hash Join  (cost=0.04..244.82 rows=1 width=40) (actual time=0.063..0.627 rows=5.00 loops=1)\n                                  Hash Cond: ((f_1.bin = b_5.lb) AND (f_1.account = b_5.scope_key))\n                                  Join Filter: (((b_5.c IS NULL) OR (f_1.capability = b_5.c)) AND ((b_5.ro IS NULL) OR (f_1.route_id = b_5.ro)) AND ((b_5.pr IS NULL) OR (f_1.provider_id = b_5.pr)) AND ((b_5.mo IS NULL) OR (f_1.model_id = b_5.mo)) AND ((b_5.pu IS NULL) OR (f_1.purpose = b_5.pu)) AND (f_1.sent_at > b_5.lo) AND (f_1.sent_at <= b_5.n) AND (f_1.sent_at < b_5.first_end))\n                                  Rows Removed by Join Filter: 3\n                                  ->  CTE Scan on edge_facts f_1  (cost=0.00..178.00 rows=8900 width=212) (actual time=0.001..0.273 rows=7284.00 loops=1)\n                                        Storage: Memory  Maximum Storage: 774kB\n                                  ->  Hash  (cost=0.02..0.02 rows=1 width=204) (actual time=0.009..0.010 rows=5.00 loops=1)\n                                        Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                        ->  CTE Scan on roll b_5  (cost=0.00..0.02 rows=1 width=204) (actual time=0.005..0.007 rows=5.00 loops=1)\n                                              Filter: (scope_kind = 'account'::text)\n                                              Rows Removed by Filter: 5\n                                              Storage: Memory  Maximum Storage: 18kB\n                            ->  Hash Join  (cost=0.04..212.73 rows=1 width=40) (actual time=0.047..3.556 rows=27016.00 loops=1)\n                                  Hash Cond: (f_2.bin = b_6.ub)\n                                  Join Filter: (((b_6.c IS NULL) OR (f_2.capability = b_6.c)) AND ((b_6.ro IS NULL) OR (f_2.route_id = b_6.ro)) AND ((b_6.pr IS NULL) OR (f_2.provider_id = b_6.pr)) AND ((b_6.mo IS NULL) OR (f_2.model_id = b_6.mo)) AND ((b_6.pu IS NULL) OR (f_2.purpose = b_6.pu)) AND (f_2.sent_at > b_6.lo) AND (f_2.sent_at <= b_6.n) AND (f_2.sent_at >= b_6.second_start))\n                                  Rows Removed by Join Filter: 6754\n                                  ->  CTE Scan on edge_facts f_2  (cost=0.00..178.00 rows=8900 width=208) (actual time=0.000..0.307 rows=7284.00 loops=1)\n                                        Storage: Memory  Maximum Storage: 774kB\n                                  ->  Hash  (cost=0.02..0.02 rows=1 width=200) (actual time=0.004..0.005 rows=5.00 loops=1)\n                                        Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                        ->  CTE Scan on roll b_6  (cost=0.00..0.02 rows=1 width=200) (actual time=0.001..0.002 rows=5.00 loops=1)\n                                              Filter: (scope_kind = 'platform'::text)\n                                              Rows Removed by Filter: 5\n                                              Storage: Memory  Maximum Storage: 18kB\n                            ->  Hash Join  (cost=0.04..244.82 rows=1 width=40) (actual time=0.082..0.634 rows=24.00 loops=1)\n                                  Hash Cond: ((f_3.bin = b_7.ub) AND (f_3.account = b_7.scope_key))\n                                  Join Filter: (((b_7.c IS NULL) OR (f_3.capability = b_7.c)) AND ((b_7.ro IS NULL) OR (f_3.route_id = b_7.ro)) AND ((b_7.pr IS NULL) OR (f_3.provider_id = b_7.pr)) AND ((b_7.mo IS NULL) OR (f_3.model_id = b_7.mo)) AND ((b_7.pu IS NULL) OR (f_3.purpose = b_7.pu)) AND (f_3.sent_at > b_7.lo) AND (f_3.sent_at <= b_7.n) AND (f_3.sent_at >= b_7.second_start))\n                                  Rows Removed by Join Filter: 6\n                                  ->  CTE Scan on edge_facts f_3  (cost=0.00..178.00 rows=8900 width=212) (actual time=0.001..0.288 rows=7284.00 loops=1)\n                                        Storage: Memory  Maximum Storage: 774kB\n                                  ->  Hash  (cost=0.02..0.02 rows=1 width=204) (actual time=0.013..0.014 rows=5.00 loops=1)\n                                        Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                        ->  CTE Scan on roll b_7  (cost=0.00..0.02 rows=1 width=204) (actual time=0.008..0.010 rows=5.00 loops=1)\n                                              Filter: (scope_kind = 'account'::text)\n                                              Rows Removed by Filter: 5\n                                              Storage: Memory  Maximum Storage: 18kB\n  CTE platform\n    ->  Aggregate  (cost=0.38..0.39 rows=1 width=1) (actual time=0.051..0.052 rows=1.00 loops=1)\n          Buffers: shared hit=6\n          ->  CTE Scan on eff  (cost=0.00..0.36 rows=1 width=64) (actual time=0.020..0.043 rows=20.00 loops=1)\n                Filter: (scope_kind = 'platform'::text)\n                Rows Removed by Filter: 20\n                Storage: Memory  Maximum Storage: 20kB\n                Buffers: shared hit=6\n  InitPlan 11\n    ->  CTE Scan on platform  (cost=0.00..0.02 rows=1 width=1) (actual time=0.052..0.052 rows=1.00 loops=1)\n          Storage: Memory  Maximum Storage: 17kB\n          Buffers: shared hit=6\n  InitPlan 12\n    ->  Aggregate  (cost=0.37..0.38 rows=1 width=1) (actual time=0.005..0.006 rows=1.00 loops=1)\n          ->  CTE Scan on eff eff_1  (cost=0.00..0.36 rows=1 width=64) (actual time=0.001..0.003 rows=20.00 loops=1)\n                Filter: (scope_kind = 'account'::text)\n                Rows Removed by Filter: 20\n                Storage: Memory  Maximum Storage: 20kB\n  InitPlan 13\n    ->  Hash Join  (cost=0.03..0.44 rows=1 width=0) (actual time=30.782..30.783 rows=0.00 loops=1)\n          Hash Cond: (e_1.rid = x.rid)\n          Join Filter: ((x.binding <> 'ok'::text) OR (x.headroom IS NULL) OR (x.headroom < ((CASE WHEN ('{\"modelId\": \"model-0\", \"purpose\": \"story\", \"routeId\": \"route-0\", \"capability\": \"image\", \"providerId\": \"provider-1\"}'::jsonb @> e_1.selector) THEN 300000 ELSE 0 END + CASE WHEN ('{\"modelId\": \"model-0\", \"purpose\": \"support\", \"routeId\": \"route-0\", \"capability\": \"image\", \"providerId\": \"provider-1\"}'::jsonb @> e_1.selector) THEN 100000 ELSE 0 END))::numeric))\n          Rows Removed by Join Filter: 40\n          Buffers: shared hit=3070\n          ->  CTE Scan on eff e_1  (cost=0.00..0.32 rows=16 width=40) (actual time=0.000..0.003 rows=40.00 loops=1)\n                Storage: Memory  Maximum Storage: 20kB\n          ->  Hash  (cost=0.02..0.02 rows=1 width=72) (actual time=30.745..30.745 rows=40.00 loops=1)\n                Buckets: 1024  Batches: 1  Memory Usage: 11kB\n                Buffers: shared hit=3070\n                ->  CTE Scan on rules x  (cost=0.00..0.02 rows=1 width=72) (actual time=27.920..30.734 rows=40.00 loops=1)\n                      Storage: Memory  Maximum Storage: 19kB\n                      Buffers: shared hit=3070\nPlanning:\n  Buffers: shared hit=734\nPlanning Time: 2.688 ms\nExecution Time: 31.427 ms",
+        "two_level": "Result  (cost=82119.33..82119.34 rows=1 width=1) (actual time=2.547..2.565 rows=1.00 loops=1)\n  Buffers: shared hit=1683\n  CTE s\n    ->  Result  (cost=0.00..0.01 rows=1 width=8) (actual time=0.000..0.000 rows=1.00 loops=1)\n  CTE eff\n    ->  Append  (cost=1.07..8.32 rows=16 width=69) (actual time=0.020..0.039 rows=40.00 loops=1)\n          Buffers: shared hit=6\n          ->  Seq Scan on pol_rule r  (cost=1.07..4.12 rows=13 width=69) (actual time=0.019..0.025 rows=20.00 loops=1)\n                Filter: ((scope_kind = 'platform'::text) AND (scope_key = 0) AND (revision = (InitPlan 2).col1))\n                Rows Removed by Filter: 40\n                Buffers: shared hit=3\n                InitPlan 2\n                  ->  Aggregate  (cost=1.06..1.07 rows=1 width=4) (actual time=0.007..0.008 rows=1.00 loops=1)\n                        Buffers: shared hit=1\n                        ->  Seq Scan on pol_scope_rev s  (cost=0.00..1.06 rows=1 width=4) (actual time=0.004..0.005 rows=2.00 loops=1)\n                              Filter: ((scope_kind = 'platform'::text) AND (scope_key = 0))\n                              Rows Removed by Filter: 2\n                              Buffers: shared hit=1\n          ->  Seq Scan on pol_rule r_1  (cost=1.07..4.12 rows=3 width=69) (actual time=0.007..0.011 rows=20.00 loops=1)\n                Filter: ((scope_kind = 'account'::text) AND (scope_key = 1) AND (revision = (InitPlan 3).col1))\n                Rows Removed by Filter: 40\n                Buffers: shared hit=3\n                InitPlan 3\n                  ->  Aggregate  (cost=1.06..1.07 rows=1 width=4) (actual time=0.004..0.005 rows=1.00 loops=1)\n                        Buffers: shared hit=1\n                        ->  Seq Scan on pol_scope_rev s_1  (cost=0.00..1.06 rows=1 width=4) (actual time=0.002..0.002 rows=2.00 loops=1)\n                              Filter: ((scope_kind = 'account'::text) AND (scope_key = 1))\n                              Rows Removed by Filter: 2\n                              Buffers: shared hit=1\n  CTE bound\n    ->  Nested Loop  (cost=0.41..2.06 rows=1 width=369) (actual time=0.037..0.217 rows=40.00 loops=1)\n          Buffers: shared hit=1\n          ->  Hash Right Join  (cost=0.41..1.97 rows=1 width=250) (actual time=0.032..0.044 rows=40.00 loops=1)\n                Hash Cond: (p.gen = e.gen)\n                Buffers: shared hit=1\n                ->  Seq Scan on pol_projection p  (cost=0.00..1.40 rows=40 width=58) (actual time=0.003..0.006 rows=40.00 loops=1)\n                      Buffers: shared hit=1\n                ->  Hash  (cost=0.40..0.40 rows=1 width=192) (actual time=0.019..0.019 rows=40.00 loops=1)\n                      Buckets: 1024  Batches: 1  Memory Usage: 13kB\n                      ->  CTE Scan on eff e  (cost=0.00..0.40 rows=1 width=192) (actual time=0.001..0.008 rows=40.00 loops=1)\n                            Filter: (('{\"modelId\": \"model-0\", \"purpose\": \"story\", \"routeId\": \"route-0\", \"capability\": \"image\", \"providerId\": \"provider-1\"}'::jsonb @> selector) OR ('{\"modelId\": \"model-0\", \"purpose\": \"support\", \"routeId\": \"route-0\", \"capability\": \"image\", \"providerId\": \"provider-1\"}'::jsonb @> selector))\n                            Storage: Memory  Maximum Storage: 20kB\n          ->  CTE Scan on s s_2  (cost=0.00..0.02 rows=1 width=8) (actual time=0.000..0.000 rows=1.00 loops=40)\n                Storage: Memory  Maximum Storage: 17kB\n  CTE roll\n    ->  CTE Scan on bound b  (cost=0.00..0.07 rows=1 width=460) (actual time=0.003..0.008 rows=10.00 loops=1)\n          Filter: ((kind = 'rolling'::text) AND (binding = 'ok'::text))\n          Rows Removed by Filter: 30\n          Storage: Memory  Maximum Storage: 21kB\n  CTE edge_hours\n    ->  Unique  (cost=0.06..0.07 rows=2 width=8) (actual time=0.042..0.045 rows=6.00 loops=1)\n          Buffers: shared hit=3\n          ->  Sort  (cost=0.06..0.07 rows=2 width=8) (actual time=0.041..0.042 rows=20.00 loops=1)\n                Sort Key: roll.lm\n                Sort Method: quicksort  Memory: 25kB\n                Buffers: shared hit=3\n                ->  Append  (cost=0.00..0.05 rows=2 width=8) (actual time=0.001..0.005 rows=20.00 loops=1)\n                      ->  CTE Scan on roll  (cost=0.00..0.02 rows=1 width=8) (actual time=0.001..0.002 rows=10.00 loops=1)\n                            Storage: Memory  Maximum Storage: 18kB\n                      ->  CTE Scan on roll roll_1  (cost=0.00..0.02 rows=1 width=8) (actual time=0.000..0.001 rows=10.00 loops=1)\n                            Storage: Memory  Maximum Storage: 18kB\n  CTE edge_facts\n    ->  Nested Loop  (cost=125.58..78237.62 rows=8900 width=95) (actual time=0.099..0.633 rows=285.00 loops=1)\n          Buffers: shared hit=1179\n          ->  Nested Loop  (cost=125.16..3032.62 rows=8900 width=30) (actual time=0.070..0.213 rows=285.00 loops=1)\n                Buffers: shared hit=39\n                ->  CTE Scan on s s_3  (cost=0.00..0.02 rows=1 width=8) (actual time=0.001..0.001 rows=1.00 loops=1)\n                      Storage: Memory  Maximum Storage: 17kB\n                ->  Nested Loop  (cost=125.16..2943.61 rows=8900 width=30) (actual time=0.067..0.193 rows=285.00 loops=1)\n                      Buffers: shared hit=39\n                      ->  CTE Scan on edge_hours h  (cost=0.00..0.04 rows=2 width=8) (actual time=0.042..0.046 rows=6.00 loops=1)\n                            Storage: Memory  Maximum Storage: 17kB\n                            Buffers: shared hit=3\n                      ->  Bitmap Heap Scan on att  (cost=125.16..1427.28 rows=4450 width=22) (actual time=0.012..0.021 rows=47.50 loops=6)\n                            Recheck Cond: ((sent_at >= h.bin) AND (sent_at < (h.bin + '00:01:00'::interval)) AND (sent_at <= s_3.n) AND (state = 'settled'::text))\n                            Heap Blocks: exact=17\n                            Buffers: shared hit=36\n                            ->  Bitmap Index Scan on att_settled  (cost=0.00..124.05 rows=4450 width=0) (actual time=0.007..0.007 rows=47.50 loops=6)\n                                  Index Cond: ((sent_at >= h.bin) AND (sent_at < (h.bin + '00:01:00'::interval)) AND (sent_at <= s_3.n))\n                                  Index Searches: 6\n                                  Buffers: shared hit=19\n          ->  Limit  (cost=0.42..8.44 rows=1 width=47) (actual time=0.001..0.001 rows=1.00 loops=285)\n                Buffers: shared hit=1140\n                ->  Index Scan using op_pkey on op  (cost=0.42..8.44 rows=1 width=47) (actual time=0.001..0.001 rows=1.00 loops=285)\n                      Index Cond: (id = att.op_id)\n                      Index Searches: 285\n                      Buffers: shared hit=1140\n  CTE rules\n    ->  Hash Right Join  (cost=3864.67..3869.95 rows=1 width=136) (actual time=2.429..2.455 rows=40.00 loops=1)\n          Hash Cond: (b_2.rid = b_1.rid)\n          Buffers: shared hit=1677\n          ->  HashAggregate  (cost=3864.64..3867.14 rows=200 width=40) (actual time=2.178..2.190 rows=39.00 loops=1)\n                Group Key: b_2.rid\n                Batches: 1  Memory Usage: 40kB\n                Buffers: shared hit=1676\n                ->  Append  (cost=0.28..3848.48 rows=3232 width=14) (actual time=0.026..2.011 rows=1738.00 loops=1)\n                      Buffers: shared hit=1676\n                      ->  Nested Loop  (cost=0.28..8.33 rows=1 width=14) (actual time=0.025..0.092 rows=29.00 loops=1)\n                            Buffers: shared hit=89\n                            ->  CTE Scan on bound b_2  (cost=0.00..0.03 rows=1 width=24) (actual time=0.001..0.005 rows=30.00 loops=1)\n                                  Filter: ((kind <> 'rolling'::text) AND (binding = 'ok'::text))\n                                  Rows Removed by Filter: 10\n                                  Storage: Memory  Maximum Storage: 21kB\n                            ->  Index Scan using pol_bucket_pkey on pol_bucket k  (cost=0.28..8.30 rows=1 width=22) (actual time=0.003..0.003 rows=0.97 loops=30)\n                                  Index Cond: ((gen = b_2.gen) AND (bucket = b_2.fixed_bucket))\n                                  Index Searches: 30\n                                  Buffers: shared hit=89\n                      ->  Nested Loop  (cost=4.54..41.41 rows=20 width=14) (actual time=0.027..0.237 rows=894.00 loops=1)\n                            Buffers: shared hit=126\n                            ->  CTE Scan on roll b_3  (cost=0.00..0.02 rows=1 width=32) (actual time=0.005..0.016 rows=10.00 loops=1)\n                                  Storage: Memory  Maximum Storage: 18kB\n                            ->  Bitmap Heap Scan on pol_bucket k_1  (cost=4.54..41.19 rows=20 width=22) (actual time=0.006..0.016 rows=89.40 loops=10)\n                                  Recheck Cond: ((gen = b_3.gen) AND (bucket > b_3.lb) AND (bucket < b_3.ub))\n                                  Heap Blocks: exact=102\n                                  Buffers: shared hit=126\n                                  ->  Bitmap Index Scan on pol_bucket_pkey  (cost=0.00..4.53 rows=20 width=0) (actual time=0.004..0.004 rows=89.40 loops=10)\n                                        Index Cond: ((gen = b_3.gen) AND (bucket > b_3.lb) AND (bucket < b_3.ub))\n                                        Index Searches: 10\n                                        Buffers: shared hit=24\n                      ->  Nested Loop  (cost=83.09..1573.96 rows=2405 width=14) (actual time=0.062..0.289 rows=80.00 loops=1)\n                            Buffers: shared hit=107\n                            ->  CTE Scan on roll b_4  (cost=0.00..0.02 rows=1 width=40) (actual time=0.000..0.001 rows=10.00 loops=1)\n                                  Storage: Memory  Maximum Storage: 18kB\n                            ->  Bitmap Heap Scan on pol_minute k_2  (cost=83.09..1549.89 rows=2405 width=22) (actual time=0.008..0.028 rows=8.00 loops=10)\n                                  Recheck Cond: ((gen = b_4.gen) AND (bucket > b_4.lm) AND (bucket < LEAST(b_4.um, b_4.first_end)))\n                                  Heap Blocks: exact=77\n                                  Buffers: shared hit=107\n                                  ->  Bitmap Index Scan on pol_minute_pkey  (cost=0.00..82.48 rows=2405 width=0) (actual time=0.006..0.006 rows=8.00 loops=10)\n                                        Index Cond: ((gen = b_4.gen) AND (bucket > b_4.lm) AND (bucket < LEAST(b_4.um, b_4.first_end)))\n                                        Index Searches: 10\n                                        Buffers: shared hit=30\n                      ->  Nested Loop  (cost=32.65..1293.53 rows=802 width=14) (actual time=0.022..0.370 rows=148.00 loops=1)\n                            Buffers: shared hit=175\n                            ->  CTE Scan on roll b_5  (cost=0.00..0.02 rows=1 width=48) (actual time=0.001..0.003 rows=10.00 loops=1)\n                                  Storage: Memory  Maximum Storage: 18kB\n                            ->  Bitmap Heap Scan on pol_minute k_3  (cost=32.65..1285.49 rows=802 width=22) (actual time=0.004..0.035 rows=14.80 loops=10)\n                                  Recheck Cond: ((gen = b_5.gen) AND (bucket >= GREATEST(b_5.ub, b_5.first_end)) AND (bucket < b_5.um) AND (bucket > b_5.lm))\n                                  Heap Blocks: exact=144\n                                  Buffers: shared hit=175\n                                  ->  Bitmap Index Scan on pol_minute_pkey  (cost=0.00..32.45 rows=802 width=0) (actual time=0.002..0.002 rows=14.80 loops=10)\n                                        Index Cond: ((gen = b_5.gen) AND (bucket >= GREATEST(b_5.ub, b_5.first_end)) AND (bucket < b_5.um) AND (bucket > b_5.lm))\n                                        Index Searches: 10\n                                        Buffers: shared hit=31\n                      ->  Hash Join  (cost=0.04..212.73 rows=1 width=40) (actual time=0.238..0.784 rows=88.00 loops=1)\n                            Hash Cond: (f.bin = b_6.lm)\n                            Join Filter: (((b_6.c IS NULL) OR (f.capability = b_6.c)) AND ((b_6.ro IS NULL) OR (f.route_id = b_6.ro)) AND ((b_6.pr IS NULL) OR (f.provider_id = b_6.pr)) AND ((b_6.mo IS NULL) OR (f.model_id = b_6.mo)) AND ((b_6.pu IS NULL) OR (f.purpose = b_6.pu)) AND (f.sent_at > b_6.lo) AND (f.sent_at <= b_6.n) AND (f.sent_at < b_6.first_min_end))\n                            Rows Removed by Join Filter: 103\n                            Buffers: shared hit=1179\n                            ->  CTE Scan on edge_facts f  (cost=0.00..178.00 rows=8900 width=208) (actual time=0.100..0.732 rows=285.00 loops=1)\n                                  Storage: Memory  Maximum Storage: 44kB\n                                  Buffers: shared hit=1179\n                            ->  Hash  (cost=0.02..0.02 rows=1 width=200) (actual time=0.006..0.006 rows=5.00 loops=1)\n                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                  ->  CTE Scan on roll b_6  (cost=0.00..0.02 rows=1 width=200) (actual time=0.003..0.004 rows=5.00 loops=1)\n                                        Filter: (scope_kind = 'platform'::text)\n                                        Rows Removed by Filter: 5\n                                        Storage: Memory  Maximum Storage: 18kB\n                      ->  Hash Join  (cost=0.04..244.82 rows=1 width=40) (actual time=0.017..0.040 rows=5.00 loops=1)\n                            Hash Cond: ((f_1.bin = b_7.lm) AND (f_1.account = b_7.scope_key))\n                            Join Filter: (((b_7.c IS NULL) OR (f_1.capability = b_7.c)) AND ((b_7.ro IS NULL) OR (f_1.route_id = b_7.ro)) AND ((b_7.pr IS NULL) OR (f_1.provider_id = b_7.pr)) AND ((b_7.mo IS NULL) OR (f_1.model_id = b_7.mo)) AND ((b_7.pu IS NULL) OR (f_1.purpose = b_7.pu)) AND (f_1.sent_at > b_7.lo) AND (f_1.sent_at <= b_7.n) AND (f_1.sent_at < b_7.first_min_end))\n                            Rows Removed by Join Filter: 3\n                            ->  CTE Scan on edge_facts f_1  (cost=0.00..178.00 rows=8900 width=212) (actual time=0.000..0.011 rows=285.00 loops=1)\n                                  Storage: Memory  Maximum Storage: 44kB\n                            ->  Hash  (cost=0.02..0.02 rows=1 width=204) (actual time=0.006..0.006 rows=5.00 loops=1)\n                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                  ->  CTE Scan on roll b_7  (cost=0.00..0.02 rows=1 width=204) (actual time=0.002..0.003 rows=5.00 loops=1)\n                                        Filter: (scope_kind = 'account'::text)\n                                        Rows Removed by Filter: 5\n                                        Storage: Memory  Maximum Storage: 18kB\n                      ->  Hash Join  (cost=0.04..212.73 rows=1 width=40) (actual time=0.029..0.078 rows=470.00 loops=1)\n                            Hash Cond: (f_2.bin = b_8.um)\n                            Join Filter: (((b_8.c IS NULL) OR (f_2.capability = b_8.c)) AND ((b_8.ro IS NULL) OR (f_2.route_id = b_8.ro)) AND ((b_8.pr IS NULL) OR (f_2.provider_id = b_8.pr)) AND ((b_8.mo IS NULL) OR (f_2.model_id = b_8.mo)) AND ((b_8.pu IS NULL) OR (f_2.purpose = b_8.pu)) AND (f_2.sent_at > b_8.lo) AND (f_2.sent_at <= b_8.n) AND (f_2.sent_at >= b_8.second_min_start))\n                            ->  CTE Scan on edge_facts f_2  (cost=0.00..178.00 rows=8900 width=208) (actual time=0.000..0.011 rows=285.00 loops=1)\n                                  Storage: Memory  Maximum Storage: 44kB\n                            ->  Hash  (cost=0.02..0.02 rows=1 width=200) (actual time=0.005..0.005 rows=5.00 loops=1)\n                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                  ->  CTE Scan on roll b_8  (cost=0.00..0.02 rows=1 width=200) (actual time=0.001..0.001 rows=5.00 loops=1)\n                                        Filter: (scope_kind = 'platform'::text)\n                                        Rows Removed by Filter: 5\n                                        Storage: Memory  Maximum Storage: 18kB\n                      ->  Hash Join  (cost=0.04..244.82 rows=1 width=40) (actual time=0.030..0.041 rows=24.00 loops=1)\n                            Hash Cond: ((f_3.bin = b_9.um) AND (f_3.account = b_9.scope_key))\n                            Join Filter: (((b_9.c IS NULL) OR (f_3.capability = b_9.c)) AND ((b_9.ro IS NULL) OR (f_3.route_id = b_9.ro)) AND ((b_9.pr IS NULL) OR (f_3.provider_id = b_9.pr)) AND ((b_9.mo IS NULL) OR (f_3.model_id = b_9.mo)) AND ((b_9.pu IS NULL) OR (f_3.purpose = b_9.pu)) AND (f_3.sent_at > b_9.lo) AND (f_3.sent_at <= b_9.n) AND (f_3.sent_at >= b_9.second_min_start))\n                            Rows Removed by Join Filter: 6\n                            ->  CTE Scan on edge_facts f_3  (cost=0.00..178.00 rows=8900 width=212) (actual time=0.000..0.010 rows=285.00 loops=1)\n                                  Storage: Memory  Maximum Storage: 44kB\n                            ->  Hash  (cost=0.02..0.02 rows=1 width=204) (actual time=0.005..0.005 rows=5.00 loops=1)\n                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                  ->  CTE Scan on roll b_9  (cost=0.00..0.02 rows=1 width=204) (actual time=0.001..0.002 rows=5.00 loops=1)\n                                        Filter: (scope_kind = 'account'::text)\n                                        Rows Removed by Filter: 5\n                                        Storage: Memory  Maximum Storage: 18kB\n          ->  Hash  (cost=0.02..0.02 rows=1 width=104) (actual time=0.239..0.239 rows=40.00 loops=1)\n                Buckets: 1024  Batches: 1  Memory Usage: 11kB\n                Buffers: shared hit=1\n                ->  CTE Scan on bound b_1  (cost=0.00..0.02 rows=1 width=104) (actual time=0.038..0.234 rows=40.00 loops=1)\n                      Storage: Memory  Maximum Storage: 21kB\n                      Buffers: shared hit=1\n  CTE platform\n    ->  Aggregate  (cost=0.38..0.39 rows=1 width=1) (actual time=0.048..0.048 rows=1.00 loops=1)\n          Buffers: shared hit=6\n          ->  CTE Scan on eff  (cost=0.00..0.36 rows=1 width=64) (actual time=0.021..0.042 rows=20.00 loops=1)\n                Filter: (scope_kind = 'platform'::text)\n                Rows Removed by Filter: 20\n                Storage: Memory  Maximum Storage: 20kB\n                Buffers: shared hit=6\n  InitPlan 11\n    ->  CTE Scan on platform  (cost=0.00..0.02 rows=1 width=1) (actual time=0.049..0.049 rows=1.00 loops=1)\n          Storage: Memory  Maximum Storage: 17kB\n          Buffers: shared hit=6\n  InitPlan 12\n    ->  Aggregate  (cost=0.37..0.38 rows=1 width=1) (actual time=0.005..0.005 rows=1.00 loops=1)\n          ->  CTE Scan on eff eff_1  (cost=0.00..0.36 rows=1 width=64) (actual time=0.001..0.003 rows=20.00 loops=1)\n                Filter: (scope_kind = 'account'::text)\n                Rows Removed by Filter: 20\n                Storage: Memory  Maximum Storage: 20kB\n  InitPlan 13\n    ->  Hash Join  (cost=0.03..0.44 rows=1 width=0) (actual time=2.492..2.493 rows=0.00 loops=1)\n          Hash Cond: (e_1.rid = x.rid)\n          Join Filter: ((x.binding <> 'ok'::text) OR (x.headroom IS NULL) OR (x.headroom < ((CASE WHEN ('{\"modelId\": \"model-0\", \"purpose\": \"story\", \"routeId\": \"route-0\", \"capability\": \"image\", \"providerId\": \"provider-1\"}'::jsonb @> e_1.selector) THEN 300000 ELSE 0 END + CASE WHEN ('{\"modelId\": \"model-0\", \"purpose\": \"support\", \"routeId\": \"route-0\", \"capability\": \"image\", \"providerId\": \"provider-1\"}'::jsonb @> e_1.selector) THEN 100000 ELSE 0 END))::numeric))\n          Rows Removed by Join Filter: 40\n          Buffers: shared hit=1677\n          ->  CTE Scan on eff e_1  (cost=0.00..0.32 rows=16 width=40) (actual time=0.000..0.003 rows=40.00 loops=1)\n                Storage: Memory  Maximum Storage: 20kB\n          ->  Hash  (cost=0.02..0.02 rows=1 width=72) (actual time=2.466..2.466 rows=40.00 loops=1)\n                Buckets: 1024  Batches: 1  Memory Usage: 11kB\n                Buffers: shared hit=1677\n                ->  CTE Scan on rules x  (cost=0.00..0.02 rows=1 width=72) (actual time=2.430..2.457 rows=40.00 loops=1)\n                      Storage: Memory  Maximum Storage: 19kB\n                      Buffers: shared hit=1677\nPlanning:\n  Buffers: shared hit=740\nPlanning Time: 2.721 ms\nExecution Time: 2.982 ms"
+      },
+      "controls": {
+        "0": "t",
+        "-1": "f"
+      },
+      "B_warmup": {
+        "hour": {
+          "wait_ms": 0.093,
+          "statement_ms": 2.805,
+          "end_ms": 0.075,
+          "end": "ROLLBACK"
+        },
+        "two_level": {
+          "wait_ms": 0.065,
+          "statement_ms": 2.491,
+          "end_ms": 0.111,
+          "end": "ROLLBACK"
+        }
+      },
+      "B_rollback": {
+        "hour": [
+          {
+            "wait_ms": 0.127,
+            "statement_ms": 1.984,
+            "end_ms": 0.129,
+            "end": "ROLLBACK"
+          },
+          {
+            "wait_ms": 0.064,
+            "statement_ms": 1.456,
+            "end_ms": 0.076,
+            "end": "ROLLBACK"
+          },
+          {
+            "wait_ms": 0.09,
+            "statement_ms": 2.361,
+            "end_ms": 0.132,
+            "end": "ROLLBACK"
+          },
+          {
+            "wait_ms": 0.075,
+            "statement_ms": 1.322,
+            "end_ms": 0.064,
+            "end": "ROLLBACK"
+          },
+          {
+            "wait_ms": 0.076,
+            "statement_ms": 1.035,
+            "end_ms": 0.087,
+            "end": "ROLLBACK"
+          }
+        ],
+        "two_level": [
+          {
+            "wait_ms": 0.128,
+            "statement_ms": 2.281,
+            "end_ms": 0.095,
+            "end": "ROLLBACK"
+          },
+          {
+            "wait_ms": 0.079,
+            "statement_ms": 1.825,
+            "end_ms": 0.071,
+            "end": "ROLLBACK"
+          },
+          {
+            "wait_ms": 0.124,
+            "statement_ms": 2.265,
+            "end_ms": 0.094,
+            "end": "ROLLBACK"
+          },
+          {
+            "wait_ms": 0.071,
+            "statement_ms": 1.797,
+            "end_ms": 0.068,
+            "end": "ROLLBACK"
+          },
+          {
+            "wait_ms": 0.069,
+            "statement_ms": 1.982,
+            "end_ms": 0.123,
+            "end": "ROLLBACK"
+          }
+        ]
+      },
+      "B_committed": {
+        "wait_ms": 0.083,
+        "statement_ms": 1.239,
+        "end_ms": 1.147,
+        "end": "COMMIT"
+      },
+      "oracle_after": [
+        {
+          "variant": "hour",
+          "rows": 40,
+          "distinct": 40,
+          "oracle_rows": 40,
+          "mismatches": 0
+        },
+        {
+          "variant": "two_level",
+          "rows": 40,
+          "distinct": 40,
+          "oracle_rows": 40,
+          "mismatches": 0
+        }
+      ],
+      "custody": {
+        "open": false,
+        "state": "settled",
+        "debit": 25001,
+        "held": 0
+      }
     },
-    {
-     "variant": "two_level",
-     "rows": 40,
-     "distinct": 40,
-     "oracle_rows": 40,
-     "mismatches": 0
+    "p1000000_10000": {
+      "history": 1000000,
+      "recent": 10000,
+      "completed": false
     }
-   ],
-   "cross_minute_boundary": [
-    {
-     "variant": "hour",
-     "rows": 40,
-     "distinct": 40,
-     "oracle_rows": 40,
-     "mismatches": 0
-    },
-    {
-     "variant": "two_level",
-     "rows": 40,
-     "distinct": 40,
-     "oracle_rows": 40,
-     "mismatches": 0
-    }
-   ],
-   "warmup": {
-    "hour": {
-     "wait_ms": 0.341,
-     "statement_ms": 27.502,
-     "end_ms": 0.139,
-     "end": "COMMIT"
-    },
-    "two_level": {
-     "wait_ms": 0.125,
-     "statement_ms": 6.47,
-     "end_ms": 0.158,
-     "end": "COMMIT"
-    }
-   },
-   "reads": {
-    "hour": [
-     {
-      "wait_ms": 0.12,
-      "statement_ms": 20.85,
-      "end_ms": 0.115,
-      "end": "COMMIT"
-     },
-     {
-      "wait_ms": 0.149,
-      "statement_ms": 22.346,
-      "end_ms": 0.151,
-      "end": "COMMIT"
-     },
-     {
-      "wait_ms": 0.21,
-      "statement_ms": 23.239,
-      "end_ms": 0.132,
-      "end": "COMMIT"
-     },
-     {
-      "wait_ms": 0.096,
-      "statement_ms": 20.273,
-      "end_ms": 0.131,
-      "end": "COMMIT"
-     },
-     {
-      "wait_ms": 0.195,
-      "statement_ms": 20.12,
-      "end_ms": 0.1,
-      "end": "COMMIT"
-     }
-    ],
-    "two_level": [
-     {
-      "wait_ms": 0.142,
-      "statement_ms": 3.505,
-      "end_ms": 0.26,
-      "end": "COMMIT"
-     },
-     {
-      "wait_ms": 0.247,
-      "statement_ms": 3.217,
-      "end_ms": 0.102,
-      "end": "COMMIT"
-     },
-     {
-      "wait_ms": 0.088,
-      "statement_ms": 3.273,
-      "end_ms": 0.093,
-      "end": "COMMIT"
-     },
-     {
-      "wait_ms": 0.088,
-      "statement_ms": 3.155,
-      "end_ms": 0.123,
-      "end": "COMMIT"
-     },
-     {
-      "wait_ms": 0.096,
-      "statement_ms": 5.017,
-      "end_ms": 0.121,
-      "end": "COMMIT"
-     }
-    ]
-   },
-   "plans": {
-    "hour": "Result  (cost=8474.34..8474.35 rows=1 width=1) (actual time=30.842..30.868 rows=1.00 loops=1)\n  Buffers: shared hit=3076\n  CTE s\n    ->  Result  (cost=0.00..0.01 rows=1 width=8) (actual time=0.000..0.001 rows=1.00 loops=1)\n  CTE eff\n    ->  Append  (cost=1.07..8.32 rows=16 width=69) (actual time=0.019..0.038 rows=40.00 loops=1)\n          Buffers: shared hit=6\n          ->  Seq Scan on pol_rule r  (cost=1.07..4.12 rows=13 width=69) (actual time=0.018..0.024 rows=20.00 loops=1)\n                Filter: ((scope_kind = 'platform'::text) AND (scope_key = 0) AND (revision = (InitPlan 2).col1))\n                Rows Removed by Filter: 40\n                Buffers: shared hit=3\n                InitPlan 2\n                  ->  Aggregate  (cost=1.06..1.07 rows=1 width=4) (actual time=0.008..0.009 rows=1.00 loops=1)\n                        Buffers: shared hit=1\n                        ->  Seq Scan on pol_scope_rev s  (cost=0.00..1.06 rows=1 width=4) (actual time=0.003..0.005 rows=2.00 loops=1)\n                              Filter: ((scope_kind = 'platform'::text) AND (scope_key = 0))\n                              Rows Removed by Filter: 2\n                              Buffers: shared hit=1\n          ->  Seq Scan on pol_rule r_1  (cost=1.07..4.12 rows=3 width=69) (actual time=0.007..0.010 rows=20.00 loops=1)\n                Filter: ((scope_kind = 'account'::text) AND (scope_key = 1) AND (revision = (InitPlan 3).col1))\n                Rows Removed by Filter: 40\n                Buffers: shared hit=3\n                InitPlan 3\n                  ->  Aggregate  (cost=1.06..1.07 rows=1 width=4) (actual time=0.004..0.005 rows=1.00 loops=1)\n                        Buffers: shared hit=1\n                        ->  Seq Scan on pol_scope_rev s_1  (cost=0.00..1.06 rows=1 width=4) (actual time=0.003..0.004 rows=2.00 loops=1)\n                              Filter: ((scope_kind = 'account'::text) AND (scope_key = 1))\n                              Rows Removed by Filter: 2\n                              Buffers: shared hit=1\n  CTE bound\n    ->  Nested Loop  (cost=0.41..2.06 rows=1 width=369) (actual time=0.039..0.206 rows=40.00 loops=1)\n          Buffers: shared hit=1\n          ->  Hash Right Join  (cost=0.41..1.97 rows=1 width=250) (actual time=0.032..0.046 rows=40.00 loops=1)\n                Hash Cond: (p.gen = e.gen)\n                Buffers: shared hit=1\n                ->  Seq Scan on pol_projection p  (cost=0.00..1.40 rows=40 width=58) (actual time=0.003..0.006 rows=40.00 loops=1)\n                      Buffers: shared hit=1\n                ->  Hash  (cost=0.40..0.40 rows=1 width=192) (actual time=0.018..0.019 rows=40.00 loops=1)\n                      Buckets: 1024  Batches: 1  Memory Usage: 13kB\n                      ->  CTE Scan on eff e  (cost=0.00..0.40 rows=1 width=192) (actual time=0.002..0.009 rows=40.00 loops=1)\n                            Filter: (('{\"modelId\": \"model-0\", \"purpose\": \"story\", \"routeId\": \"route-0\", \"capability\": \"image\", \"providerId\": \"provider-1\"}'::jsonb @> selector) OR ('{\"modelId\": \"model-0\", \"purpose\": \"support\", \"routeId\": \"route-0\", \"capability\": \"image\", \"providerId\": \"provider-1\"}'::jsonb @> selector))\n                            Storage: Memory  Maximum Storage: 20kB\n          ->  CTE Scan on s s_2  (cost=0.00..0.02 rows=1 width=8) (actual time=0.000..0.000 rows=1.00 loops=40)\n                Storage: Memory  Maximum Storage: 17kB\n  CTE roll\n    ->  CTE Scan on bound b  (cost=0.00..0.04 rows=1 width=428) (actual time=0.002..0.009 rows=10.00 loops=1)\n          Filter: ((kind = 'rolling'::text) AND (binding = 'ok'::text))\n          Rows Removed by Filter: 30\n          Storage: Memory  Maximum Storage: 21kB\n  CTE edge_hours\n    ->  Unique  (cost=0.06..0.07 rows=2 width=8) (actual time=0.023..0.029 rows=5.00 loops=1)\n          Buffers: shared hit=3\n          ->  Sort  (cost=0.06..0.07 rows=2 width=8) (actual time=0.022..0.025 rows=20.00 loops=1)\n                Sort Key: roll.lb\n                Sort Method: quicksort  Memory: 25kB\n                Buffers: shared hit=3\n                ->  Append  (cost=0.00..0.05 rows=2 width=8) (actual time=0.001..0.005 rows=20.00 loops=1)\n                      ->  CTE Scan on roll  (cost=0.00..0.02 rows=1 width=8) (actual time=0.001..0.002 rows=10.00 loops=1)\n                            Storage: Memory  Maximum Storage: 18kB\n                      ->  CTE Scan on roll roll_1  (cost=0.00..0.02 rows=1 width=8) (actual time=0.000..0.001 rows=10.00 loops=1)\n                            Storage: Memory  Maximum Storage: 18kB\n  CTE edge_facts\n    ->  Hash Join  (cost=3143.88..7496.19 rows=8900 width=95) (actual time=3.197..15.398 rows=7284.00 loops=1)\n          Hash Cond: (o.id = att.op_id)\n          Buffers: shared hit=2854\n          ->  Seq Scan on op o  (cost=0.00..3806.23 rows=110023 width=55) (actual time=0.677..4.955 rows=110023.00 loops=1)\n                Buffers: shared hit=2706\n          ->  Hash  (cost=3032.62..3032.62 rows=8900 width=30) (actual time=2.365..2.367 rows=7284.00 loops=1)\n                Buckets: 16384  Batches: 1  Memory Usage: 584kB\n                Buffers: shared hit=148\n                ->  Nested Loop  (cost=125.16..3032.62 rows=8900 width=30) (actual time=0.054..1.621 rows=7284.00 loops=1)\n                      Buffers: shared hit=148\n                      ->  CTE Scan on s s_3  (cost=0.00..0.02 rows=1 width=8) (actual time=0.002..0.003 rows=1.00 loops=1)\n                            Storage: Memory  Maximum Storage: 17kB\n                      ->  Nested Loop  (cost=125.16..2943.61 rows=8900 width=30) (actual time=0.050..1.222 rows=7284.00 loops=1)\n                            Buffers: shared hit=148\n                            ->  CTE Scan on edge_hours h  (cost=0.00..0.04 rows=2 width=8) (actual time=0.024..0.029 rows=5.00 loops=1)\n                                  Storage: Memory  Maximum Storage: 17kB\n                                  Buffers: shared hit=3\n                            ->  Bitmap Heap Scan on att  (cost=125.16..1427.28 rows=4450 width=22) (actual time=0.043..0.157 rows=1456.80 loops=5)\n                                  Recheck Cond: ((sent_at >= h.bin) AND (sent_at < (h.bin + '01:00:00'::interval)) AND (sent_at <= s_3.n) AND (state = 'settled'::text))\n                                  Heap Blocks: exact=96\n                                  Buffers: shared hit=145\n                                  ->  Bitmap Index Scan on att_settled  (cost=0.00..124.05 rows=4450 width=0) (actual time=0.036..0.036 rows=1456.80 loops=5)\n                                        Index Cond: ((sent_at >= h.bin) AND (sent_at < (h.bin + '01:00:00'::interval)) AND (sent_at <= s_3.n))\n                                        Index Searches: 5\n                                        Buffers: shared hit=49\n  CTE rules\n    ->  Merge Left Join  (cost=965.57..966.41 rows=1 width=136) (actual time=27.917..30.729 rows=40.00 loops=1)\n          Merge Cond: (b_1.rid = b_2.rid)\n          Buffers: shared hit=3070\n          ->  Sort  (cost=0.03..0.04 rows=1 width=104) (actual time=0.247..0.249 rows=40.00 loops=1)\n                Sort Key: b_1.rid\n                Sort Method: quicksort  Memory: 26kB\n                Buffers: shared hit=1\n                ->  CTE Scan on bound b_1  (cost=0.00..0.02 rows=1 width=104) (actual time=0.041..0.224 rows=40.00 loops=1)\n                      Storage: Memory  Maximum Storage: 21kB\n                      Buffers: shared hit=1\n          ->  GroupAggregate  (cost=965.54..966.04 rows=25 width=40) (actual time=27.664..30.456 rows=39.00 loops=1)\n                Group Key: b_2.rid\n                Buffers: shared hit=3069\n                ->  Sort  (cost=965.54..965.60 rows=25 width=18) (actual time=27.656..28.507 rows=30862.00 loops=1)\n                      Sort Key: b_2.rid\n                      Sort Method: quicksort  Memory: 1733kB\n                      Buffers: shared hit=3069\n                      ->  Append  (cost=0.28..964.96 rows=25 width=18) (actual time=0.015..25.236 rows=30862.00 loops=1)\n                            Buffers: shared hit=3069\n                            ->  Nested Loop  (cost=0.28..8.33 rows=1 width=14) (actual time=0.015..0.090 rows=29.00 loops=1)\n                                  Buffers: shared hit=89\n                                  ->  CTE Scan on bound b_2  (cost=0.00..0.03 rows=1 width=24) (actual time=0.001..0.008 rows=30.00 loops=1)\n                                        Filter: ((kind <> 'rolling'::text) AND (binding = 'ok'::text))\n                                        Rows Removed by Filter: 10\n                                        Storage: Memory  Maximum Storage: 21kB\n                                  ->  Index Scan using pol_bucket_pkey on pol_bucket k  (cost=0.28..8.30 rows=1 width=22) (actual time=0.002..0.002 rows=0.97 loops=30)\n                                        Index Cond: ((gen = b_2.gen) AND (bucket = b_2.fixed_bucket))\n                                        Index Searches: 30\n                                        Buffers: shared hit=89\n                            ->  Nested Loop  (cost=4.54..41.41 rows=20 width=14) (actual time=0.023..0.321 rows=894.00 loops=1)\n                                  Buffers: shared hit=126\n                                  ->  CTE Scan on roll b_3  (cost=0.00..0.02 rows=1 width=32) (actual time=0.003..0.017 rows=10.00 loops=1)\n                                        Storage: Memory  Maximum Storage: 18kB\n                                  ->  Bitmap Heap Scan on pol_bucket k_1  (cost=4.54..41.19 rows=20 width=22) (actual time=0.007..0.023 rows=89.40 loops=10)\n                                        Recheck Cond: ((gen = b_3.gen) AND (bucket > b_3.lb) AND (bucket < b_3.ub))\n                                        Heap Blocks: exact=102\n                                        Buffers: shared hit=126\n                                        ->  Bitmap Index Scan on pol_bucket_pkey  (cost=0.00..4.53 rows=20 width=0) (actual time=0.005..0.005 rows=89.40 loops=10)\n                                              Index Cond: ((gen = b_3.gen) AND (bucket > b_3.lb) AND (bucket < b_3.ub))\n                                              Index Searches: 10\n                                              Buffers: shared hit=24\n                            ->  Hash Join  (cost=0.04..212.73 rows=1 width=40) (actual time=3.218..18.693 rows=2894.00 loops=1)\n                                  Hash Cond: (f.bin = b_4.lb)\n                                  Join Filter: (((b_4.c IS NULL) OR (f.capability = b_4.c)) AND ((b_4.ro IS NULL) OR (f.route_id = b_4.ro)) AND ((b_4.pr IS NULL) OR (f.provider_id = b_4.pr)) AND ((b_4.mo IS NULL) OR (f.model_id = b_4.mo)) AND ((b_4.pu IS NULL) OR (f.purpose = b_4.pu)) AND (f.sent_at > b_4.lo) AND (f.sent_at <= b_4.n) AND (f.sent_at < b_4.first_end))\n                                  Rows Removed by Join Filter: 4390\n                                  Buffers: shared hit=2854\n                                  ->  CTE Scan on edge_facts f  (cost=0.00..178.00 rows=8900 width=208) (actual time=3.199..17.664 rows=7284.00 loops=1)\n                                        Storage: Memory  Maximum Storage: 774kB\n                                        Buffers: shared hit=2854\n                                  ->  Hash  (cost=0.02..0.02 rows=1 width=200) (actual time=0.007..0.008 rows=5.00 loops=1)\n                                        Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                        ->  CTE Scan on roll b_4  (cost=0.00..0.02 rows=1 width=200) (actual time=0.003..0.004 rows=5.00 loops=1)\n                                              Filter: (scope_kind = 'platform'::text)\n                                              Rows Removed by Filter: 5\n                                              Storage: Memory  Maximum Storage: 18kB\n                            ->  Hash Join  (cost=0.04..244.82 rows=1 width=40) (actual time=0.063..0.627 rows=5.00 loops=1)\n                                  Hash Cond: ((f_1.bin = b_5.lb) AND (f_1.account = b_5.scope_key))\n                                  Join Filter: (((b_5.c IS NULL) OR (f_1.capability = b_5.c)) AND ((b_5.ro IS NULL) OR (f_1.route_id = b_5.ro)) AND ((b_5.pr IS NULL) OR (f_1.provider_id = b_5.pr)) AND ((b_5.mo IS NULL) OR (f_1.model_id = b_5.mo)) AND ((b_5.pu IS NULL) OR (f_1.purpose = b_5.pu)) AND (f_1.sent_at > b_5.lo) AND (f_1.sent_at <= b_5.n) AND (f_1.sent_at < b_5.first_end))\n                                  Rows Removed by Join Filter: 3\n                                  ->  CTE Scan on edge_facts f_1  (cost=0.00..178.00 rows=8900 width=212) (actual time=0.001..0.273 rows=7284.00 loops=1)\n                                        Storage: Memory  Maximum Storage: 774kB\n                                  ->  Hash  (cost=0.02..0.02 rows=1 width=204) (actual time=0.009..0.010 rows=5.00 loops=1)\n                                        Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                        ->  CTE Scan on roll b_5  (cost=0.00..0.02 rows=1 width=204) (actual time=0.005..0.007 rows=5.00 loops=1)\n                                              Filter: (scope_kind = 'account'::text)\n                                              Rows Removed by Filter: 5\n                                              Storage: Memory  Maximum Storage: 18kB\n                            ->  Hash Join  (cost=0.04..212.73 rows=1 width=40) (actual time=0.047..3.556 rows=27016.00 loops=1)\n                                  Hash Cond: (f_2.bin = b_6.ub)\n                                  Join Filter: (((b_6.c IS NULL) OR (f_2.capability = b_6.c)) AND ((b_6.ro IS NULL) OR (f_2.route_id = b_6.ro)) AND ((b_6.pr IS NULL) OR (f_2.provider_id = b_6.pr)) AND ((b_6.mo IS NULL) OR (f_2.model_id = b_6.mo)) AND ((b_6.pu IS NULL) OR (f_2.purpose = b_6.pu)) AND (f_2.sent_at > b_6.lo) AND (f_2.sent_at <= b_6.n) AND (f_2.sent_at >= b_6.second_start))\n                                  Rows Removed by Join Filter: 6754\n                                  ->  CTE Scan on edge_facts f_2  (cost=0.00..178.00 rows=8900 width=208) (actual time=0.000..0.307 rows=7284.00 loops=1)\n                                        Storage: Memory  Maximum Storage: 774kB\n                                  ->  Hash  (cost=0.02..0.02 rows=1 width=200) (actual time=0.004..0.005 rows=5.00 loops=1)\n                                        Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                        ->  CTE Scan on roll b_6  (cost=0.00..0.02 rows=1 width=200) (actual time=0.001..0.002 rows=5.00 loops=1)\n                                              Filter: (scope_kind = 'platform'::text)\n                                              Rows Removed by Filter: 5\n                                              Storage: Memory  Maximum Storage: 18kB\n                            ->  Hash Join  (cost=0.04..244.82 rows=1 width=40) (actual time=0.082..0.634 rows=24.00 loops=1)\n                                  Hash Cond: ((f_3.bin = b_7.ub) AND (f_3.account = b_7.scope_key))\n                                  Join Filter: (((b_7.c IS NULL) OR (f_3.capability = b_7.c)) AND ((b_7.ro IS NULL) OR (f_3.route_id = b_7.ro)) AND ((b_7.pr IS NULL) OR (f_3.provider_id = b_7.pr)) AND ((b_7.mo IS NULL) OR (f_3.model_id = b_7.mo)) AND ((b_7.pu IS NULL) OR (f_3.purpose = b_7.pu)) AND (f_3.sent_at > b_7.lo) AND (f_3.sent_at <= b_7.n) AND (f_3.sent_at >= b_7.second_start))\n                                  Rows Removed by Join Filter: 6\n                                  ->  CTE Scan on edge_facts f_3  (cost=0.00..178.00 rows=8900 width=212) (actual time=0.001..0.288 rows=7284.00 loops=1)\n                                        Storage: Memory  Maximum Storage: 774kB\n                                  ->  Hash  (cost=0.02..0.02 rows=1 width=204) (actual time=0.013..0.014 rows=5.00 loops=1)\n                                        Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                        ->  CTE Scan on roll b_7  (cost=0.00..0.02 rows=1 width=204) (actual time=0.008..0.010 rows=5.00 loops=1)\n                                              Filter: (scope_kind = 'account'::text)\n                                              Rows Removed by Filter: 5\n                                              Storage: Memory  Maximum Storage: 18kB\n  CTE platform\n    ->  Aggregate  (cost=0.38..0.39 rows=1 width=1) (actual time=0.051..0.052 rows=1.00 loops=1)\n          Buffers: shared hit=6\n          ->  CTE Scan on eff  (cost=0.00..0.36 rows=1 width=64) (actual time=0.020..0.043 rows=20.00 loops=1)\n                Filter: (scope_kind = 'platform'::text)\n                Rows Removed by Filter: 20\n                Storage: Memory  Maximum Storage: 20kB\n                Buffers: shared hit=6\n  InitPlan 11\n    ->  CTE Scan on platform  (cost=0.00..0.02 rows=1 width=1) (actual time=0.052..0.052 rows=1.00 loops=1)\n          Storage: Memory  Maximum Storage: 17kB\n          Buffers: shared hit=6\n  InitPlan 12\n    ->  Aggregate  (cost=0.37..0.38 rows=1 width=1) (actual time=0.005..0.006 rows=1.00 loops=1)\n          ->  CTE Scan on eff eff_1  (cost=0.00..0.36 rows=1 width=64) (actual time=0.001..0.003 rows=20.00 loops=1)\n                Filter: (scope_kind = 'account'::text)\n                Rows Removed by Filter: 20\n                Storage: Memory  Maximum Storage: 20kB\n  InitPlan 13\n    ->  Hash Join  (cost=0.03..0.44 rows=1 width=0) (actual time=30.782..30.783 rows=0.00 loops=1)\n          Hash Cond: (e_1.rid = x.rid)\n          Join Filter: ((x.binding <> 'ok'::text) OR (x.headroom IS NULL) OR (x.headroom < ((CASE WHEN ('{\"modelId\": \"model-0\", \"purpose\": \"story\", \"routeId\": \"route-0\", \"capability\": \"image\", \"providerId\": \"provider-1\"}'::jsonb @> e_1.selector) THEN 300000 ELSE 0 END + CASE WHEN ('{\"modelId\": \"model-0\", \"purpose\": \"support\", \"routeId\": \"route-0\", \"capability\": \"image\", \"providerId\": \"provider-1\"}'::jsonb @> e_1.selector) THEN 100000 ELSE 0 END))::numeric))\n          Rows Removed by Join Filter: 40\n          Buffers: shared hit=3070\n          ->  CTE Scan on eff e_1  (cost=0.00..0.32 rows=16 width=40) (actual time=0.000..0.003 rows=40.00 loops=1)\n                Storage: Memory  Maximum Storage: 20kB\n          ->  Hash  (cost=0.02..0.02 rows=1 width=72) (actual time=30.745..30.745 rows=40.00 loops=1)\n                Buckets: 1024  Batches: 1  Memory Usage: 11kB\n                Buffers: shared hit=3070\n                ->  CTE Scan on rules x  (cost=0.00..0.02 rows=1 width=72) (actual time=27.920..30.734 rows=40.00 loops=1)\n                      Storage: Memory  Maximum Storage: 19kB\n                      Buffers: shared hit=3070\nPlanning:\n  Buffers: shared hit=734\nPlanning Time: 2.688 ms\nExecution Time: 31.427 ms",
-    "two_level": "Result  (cost=82119.33..82119.34 rows=1 width=1) (actual time=2.547..2.565 rows=1.00 loops=1)\n  Buffers: shared hit=1683\n  CTE s\n    ->  Result  (cost=0.00..0.01 rows=1 width=8) (actual time=0.000..0.000 rows=1.00 loops=1)\n  CTE eff\n    ->  Append  (cost=1.07..8.32 rows=16 width=69) (actual time=0.020..0.039 rows=40.00 loops=1)\n          Buffers: shared hit=6\n          ->  Seq Scan on pol_rule r  (cost=1.07..4.12 rows=13 width=69) (actual time=0.019..0.025 rows=20.00 loops=1)\n                Filter: ((scope_kind = 'platform'::text) AND (scope_key = 0) AND (revision = (InitPlan 2).col1))\n                Rows Removed by Filter: 40\n                Buffers: shared hit=3\n                InitPlan 2\n                  ->  Aggregate  (cost=1.06..1.07 rows=1 width=4) (actual time=0.007..0.008 rows=1.00 loops=1)\n                        Buffers: shared hit=1\n                        ->  Seq Scan on pol_scope_rev s  (cost=0.00..1.06 rows=1 width=4) (actual time=0.004..0.005 rows=2.00 loops=1)\n                              Filter: ((scope_kind = 'platform'::text) AND (scope_key = 0))\n                              Rows Removed by Filter: 2\n                              Buffers: shared hit=1\n          ->  Seq Scan on pol_rule r_1  (cost=1.07..4.12 rows=3 width=69) (actual time=0.007..0.011 rows=20.00 loops=1)\n                Filter: ((scope_kind = 'account'::text) AND (scope_key = 1) AND (revision = (InitPlan 3).col1))\n                Rows Removed by Filter: 40\n                Buffers: shared hit=3\n                InitPlan 3\n                  ->  Aggregate  (cost=1.06..1.07 rows=1 width=4) (actual time=0.004..0.005 rows=1.00 loops=1)\n                        Buffers: shared hit=1\n                        ->  Seq Scan on pol_scope_rev s_1  (cost=0.00..1.06 rows=1 width=4) (actual time=0.002..0.002 rows=2.00 loops=1)\n                              Filter: ((scope_kind = 'account'::text) AND (scope_key = 1))\n                              Rows Removed by Filter: 2\n                              Buffers: shared hit=1\n  CTE bound\n    ->  Nested Loop  (cost=0.41..2.06 rows=1 width=369) (actual time=0.037..0.217 rows=40.00 loops=1)\n          Buffers: shared hit=1\n          ->  Hash Right Join  (cost=0.41..1.97 rows=1 width=250) (actual time=0.032..0.044 rows=40.00 loops=1)\n                Hash Cond: (p.gen = e.gen)\n                Buffers: shared hit=1\n                ->  Seq Scan on pol_projection p  (cost=0.00..1.40 rows=40 width=58) (actual time=0.003..0.006 rows=40.00 loops=1)\n                      Buffers: shared hit=1\n                ->  Hash  (cost=0.40..0.40 rows=1 width=192) (actual time=0.019..0.019 rows=40.00 loops=1)\n                      Buckets: 1024  Batches: 1  Memory Usage: 13kB\n                      ->  CTE Scan on eff e  (cost=0.00..0.40 rows=1 width=192) (actual time=0.001..0.008 rows=40.00 loops=1)\n                            Filter: (('{\"modelId\": \"model-0\", \"purpose\": \"story\", \"routeId\": \"route-0\", \"capability\": \"image\", \"providerId\": \"provider-1\"}'::jsonb @> selector) OR ('{\"modelId\": \"model-0\", \"purpose\": \"support\", \"routeId\": \"route-0\", \"capability\": \"image\", \"providerId\": \"provider-1\"}'::jsonb @> selector))\n                            Storage: Memory  Maximum Storage: 20kB\n          ->  CTE Scan on s s_2  (cost=0.00..0.02 rows=1 width=8) (actual time=0.000..0.000 rows=1.00 loops=40)\n                Storage: Memory  Maximum Storage: 17kB\n  CTE roll\n    ->  CTE Scan on bound b  (cost=0.00..0.07 rows=1 width=460) (actual time=0.003..0.008 rows=10.00 loops=1)\n          Filter: ((kind = 'rolling'::text) AND (binding = 'ok'::text))\n          Rows Removed by Filter: 30\n          Storage: Memory  Maximum Storage: 21kB\n  CTE edge_hours\n    ->  Unique  (cost=0.06..0.07 rows=2 width=8) (actual time=0.042..0.045 rows=6.00 loops=1)\n          Buffers: shared hit=3\n          ->  Sort  (cost=0.06..0.07 rows=2 width=8) (actual time=0.041..0.042 rows=20.00 loops=1)\n                Sort Key: roll.lm\n                Sort Method: quicksort  Memory: 25kB\n                Buffers: shared hit=3\n                ->  Append  (cost=0.00..0.05 rows=2 width=8) (actual time=0.001..0.005 rows=20.00 loops=1)\n                      ->  CTE Scan on roll  (cost=0.00..0.02 rows=1 width=8) (actual time=0.001..0.002 rows=10.00 loops=1)\n                            Storage: Memory  Maximum Storage: 18kB\n                      ->  CTE Scan on roll roll_1  (cost=0.00..0.02 rows=1 width=8) (actual time=0.000..0.001 rows=10.00 loops=1)\n                            Storage: Memory  Maximum Storage: 18kB\n  CTE edge_facts\n    ->  Nested Loop  (cost=125.58..78237.62 rows=8900 width=95) (actual time=0.099..0.633 rows=285.00 loops=1)\n          Buffers: shared hit=1179\n          ->  Nested Loop  (cost=125.16..3032.62 rows=8900 width=30) (actual time=0.070..0.213 rows=285.00 loops=1)\n                Buffers: shared hit=39\n                ->  CTE Scan on s s_3  (cost=0.00..0.02 rows=1 width=8) (actual time=0.001..0.001 rows=1.00 loops=1)\n                      Storage: Memory  Maximum Storage: 17kB\n                ->  Nested Loop  (cost=125.16..2943.61 rows=8900 width=30) (actual time=0.067..0.193 rows=285.00 loops=1)\n                      Buffers: shared hit=39\n                      ->  CTE Scan on edge_hours h  (cost=0.00..0.04 rows=2 width=8) (actual time=0.042..0.046 rows=6.00 loops=1)\n                            Storage: Memory  Maximum Storage: 17kB\n                            Buffers: shared hit=3\n                      ->  Bitmap Heap Scan on att  (cost=125.16..1427.28 rows=4450 width=22) (actual time=0.012..0.021 rows=47.50 loops=6)\n                            Recheck Cond: ((sent_at >= h.bin) AND (sent_at < (h.bin + '00:01:00'::interval)) AND (sent_at <= s_3.n) AND (state = 'settled'::text))\n                            Heap Blocks: exact=17\n                            Buffers: shared hit=36\n                            ->  Bitmap Index Scan on att_settled  (cost=0.00..124.05 rows=4450 width=0) (actual time=0.007..0.007 rows=47.50 loops=6)\n                                  Index Cond: ((sent_at >= h.bin) AND (sent_at < (h.bin + '00:01:00'::interval)) AND (sent_at <= s_3.n))\n                                  Index Searches: 6\n                                  Buffers: shared hit=19\n          ->  Limit  (cost=0.42..8.44 rows=1 width=47) (actual time=0.001..0.001 rows=1.00 loops=285)\n                Buffers: shared hit=1140\n                ->  Index Scan using op_pkey on op  (cost=0.42..8.44 rows=1 width=47) (actual time=0.001..0.001 rows=1.00 loops=285)\n                      Index Cond: (id = att.op_id)\n                      Index Searches: 285\n                      Buffers: shared hit=1140\n  CTE rules\n    ->  Hash Right Join  (cost=3864.67..3869.95 rows=1 width=136) (actual time=2.429..2.455 rows=40.00 loops=1)\n          Hash Cond: (b_2.rid = b_1.rid)\n          Buffers: shared hit=1677\n          ->  HashAggregate  (cost=3864.64..3867.14 rows=200 width=40) (actual time=2.178..2.190 rows=39.00 loops=1)\n                Group Key: b_2.rid\n                Batches: 1  Memory Usage: 40kB\n                Buffers: shared hit=1676\n                ->  Append  (cost=0.28..3848.48 rows=3232 width=14) (actual time=0.026..2.011 rows=1738.00 loops=1)\n                      Buffers: shared hit=1676\n                      ->  Nested Loop  (cost=0.28..8.33 rows=1 width=14) (actual time=0.025..0.092 rows=29.00 loops=1)\n                            Buffers: shared hit=89\n                            ->  CTE Scan on bound b_2  (cost=0.00..0.03 rows=1 width=24) (actual time=0.001..0.005 rows=30.00 loops=1)\n                                  Filter: ((kind <> 'rolling'::text) AND (binding = 'ok'::text))\n                                  Rows Removed by Filter: 10\n                                  Storage: Memory  Maximum Storage: 21kB\n                            ->  Index Scan using pol_bucket_pkey on pol_bucket k  (cost=0.28..8.30 rows=1 width=22) (actual time=0.003..0.003 rows=0.97 loops=30)\n                                  Index Cond: ((gen = b_2.gen) AND (bucket = b_2.fixed_bucket))\n                                  Index Searches: 30\n                                  Buffers: shared hit=89\n                      ->  Nested Loop  (cost=4.54..41.41 rows=20 width=14) (actual time=0.027..0.237 rows=894.00 loops=1)\n                            Buffers: shared hit=126\n                            ->  CTE Scan on roll b_3  (cost=0.00..0.02 rows=1 width=32) (actual time=0.005..0.016 rows=10.00 loops=1)\n                                  Storage: Memory  Maximum Storage: 18kB\n                            ->  Bitmap Heap Scan on pol_bucket k_1  (cost=4.54..41.19 rows=20 width=22) (actual time=0.006..0.016 rows=89.40 loops=10)\n                                  Recheck Cond: ((gen = b_3.gen) AND (bucket > b_3.lb) AND (bucket < b_3.ub))\n                                  Heap Blocks: exact=102\n                                  Buffers: shared hit=126\n                                  ->  Bitmap Index Scan on pol_bucket_pkey  (cost=0.00..4.53 rows=20 width=0) (actual time=0.004..0.004 rows=89.40 loops=10)\n                                        Index Cond: ((gen = b_3.gen) AND (bucket > b_3.lb) AND (bucket < b_3.ub))\n                                        Index Searches: 10\n                                        Buffers: shared hit=24\n                      ->  Nested Loop  (cost=83.09..1573.96 rows=2405 width=14) (actual time=0.062..0.289 rows=80.00 loops=1)\n                            Buffers: shared hit=107\n                            ->  CTE Scan on roll b_4  (cost=0.00..0.02 rows=1 width=40) (actual time=0.000..0.001 rows=10.00 loops=1)\n                                  Storage: Memory  Maximum Storage: 18kB\n                            ->  Bitmap Heap Scan on pol_minute k_2  (cost=83.09..1549.89 rows=2405 width=22) (actual time=0.008..0.028 rows=8.00 loops=10)\n                                  Recheck Cond: ((gen = b_4.gen) AND (bucket > b_4.lm) AND (bucket < LEAST(b_4.um, b_4.first_end)))\n                                  Heap Blocks: exact=77\n                                  Buffers: shared hit=107\n                                  ->  Bitmap Index Scan on pol_minute_pkey  (cost=0.00..82.48 rows=2405 width=0) (actual time=0.006..0.006 rows=8.00 loops=10)\n                                        Index Cond: ((gen = b_4.gen) AND (bucket > b_4.lm) AND (bucket < LEAST(b_4.um, b_4.first_end)))\n                                        Index Searches: 10\n                                        Buffers: shared hit=30\n                      ->  Nested Loop  (cost=32.65..1293.53 rows=802 width=14) (actual time=0.022..0.370 rows=148.00 loops=1)\n                            Buffers: shared hit=175\n                            ->  CTE Scan on roll b_5  (cost=0.00..0.02 rows=1 width=48) (actual time=0.001..0.003 rows=10.00 loops=1)\n                                  Storage: Memory  Maximum Storage: 18kB\n                            ->  Bitmap Heap Scan on pol_minute k_3  (cost=32.65..1285.49 rows=802 width=22) (actual time=0.004..0.035 rows=14.80 loops=10)\n                                  Recheck Cond: ((gen = b_5.gen) AND (bucket >= GREATEST(b_5.ub, b_5.first_end)) AND (bucket < b_5.um) AND (bucket > b_5.lm))\n                                  Heap Blocks: exact=144\n                                  Buffers: shared hit=175\n                                  ->  Bitmap Index Scan on pol_minute_pkey  (cost=0.00..32.45 rows=802 width=0) (actual time=0.002..0.002 rows=14.80 loops=10)\n                                        Index Cond: ((gen = b_5.gen) AND (bucket >= GREATEST(b_5.ub, b_5.first_end)) AND (bucket < b_5.um) AND (bucket > b_5.lm))\n                                        Index Searches: 10\n                                        Buffers: shared hit=31\n                      ->  Hash Join  (cost=0.04..212.73 rows=1 width=40) (actual time=0.238..0.784 rows=88.00 loops=1)\n                            Hash Cond: (f.bin = b_6.lm)\n                            Join Filter: (((b_6.c IS NULL) OR (f.capability = b_6.c)) AND ((b_6.ro IS NULL) OR (f.route_id = b_6.ro)) AND ((b_6.pr IS NULL) OR (f.provider_id = b_6.pr)) AND ((b_6.mo IS NULL) OR (f.model_id = b_6.mo)) AND ((b_6.pu IS NULL) OR (f.purpose = b_6.pu)) AND (f.sent_at > b_6.lo) AND (f.sent_at <= b_6.n) AND (f.sent_at < b_6.first_min_end))\n                            Rows Removed by Join Filter: 103\n                            Buffers: shared hit=1179\n                            ->  CTE Scan on edge_facts f  (cost=0.00..178.00 rows=8900 width=208) (actual time=0.100..0.732 rows=285.00 loops=1)\n                                  Storage: Memory  Maximum Storage: 44kB\n                                  Buffers: shared hit=1179\n                            ->  Hash  (cost=0.02..0.02 rows=1 width=200) (actual time=0.006..0.006 rows=5.00 loops=1)\n                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                  ->  CTE Scan on roll b_6  (cost=0.00..0.02 rows=1 width=200) (actual time=0.003..0.004 rows=5.00 loops=1)\n                                        Filter: (scope_kind = 'platform'::text)\n                                        Rows Removed by Filter: 5\n                                        Storage: Memory  Maximum Storage: 18kB\n                      ->  Hash Join  (cost=0.04..244.82 rows=1 width=40) (actual time=0.017..0.040 rows=5.00 loops=1)\n                            Hash Cond: ((f_1.bin = b_7.lm) AND (f_1.account = b_7.scope_key))\n                            Join Filter: (((b_7.c IS NULL) OR (f_1.capability = b_7.c)) AND ((b_7.ro IS NULL) OR (f_1.route_id = b_7.ro)) AND ((b_7.pr IS NULL) OR (f_1.provider_id = b_7.pr)) AND ((b_7.mo IS NULL) OR (f_1.model_id = b_7.mo)) AND ((b_7.pu IS NULL) OR (f_1.purpose = b_7.pu)) AND (f_1.sent_at > b_7.lo) AND (f_1.sent_at <= b_7.n) AND (f_1.sent_at < b_7.first_min_end))\n                            Rows Removed by Join Filter: 3\n                            ->  CTE Scan on edge_facts f_1  (cost=0.00..178.00 rows=8900 width=212) (actual time=0.000..0.011 rows=285.00 loops=1)\n                                  Storage: Memory  Maximum Storage: 44kB\n                            ->  Hash  (cost=0.02..0.02 rows=1 width=204) (actual time=0.006..0.006 rows=5.00 loops=1)\n                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                  ->  CTE Scan on roll b_7  (cost=0.00..0.02 rows=1 width=204) (actual time=0.002..0.003 rows=5.00 loops=1)\n                                        Filter: (scope_kind = 'account'::text)\n                                        Rows Removed by Filter: 5\n                                        Storage: Memory  Maximum Storage: 18kB\n                      ->  Hash Join  (cost=0.04..212.73 rows=1 width=40) (actual time=0.029..0.078 rows=470.00 loops=1)\n                            Hash Cond: (f_2.bin = b_8.um)\n                            Join Filter: (((b_8.c IS NULL) OR (f_2.capability = b_8.c)) AND ((b_8.ro IS NULL) OR (f_2.route_id = b_8.ro)) AND ((b_8.pr IS NULL) OR (f_2.provider_id = b_8.pr)) AND ((b_8.mo IS NULL) OR (f_2.model_id = b_8.mo)) AND ((b_8.pu IS NULL) OR (f_2.purpose = b_8.pu)) AND (f_2.sent_at > b_8.lo) AND (f_2.sent_at <= b_8.n) AND (f_2.sent_at >= b_8.second_min_start))\n                            ->  CTE Scan on edge_facts f_2  (cost=0.00..178.00 rows=8900 width=208) (actual time=0.000..0.011 rows=285.00 loops=1)\n                                  Storage: Memory  Maximum Storage: 44kB\n                            ->  Hash  (cost=0.02..0.02 rows=1 width=200) (actual time=0.005..0.005 rows=5.00 loops=1)\n                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                  ->  CTE Scan on roll b_8  (cost=0.00..0.02 rows=1 width=200) (actual time=0.001..0.001 rows=5.00 loops=1)\n                                        Filter: (scope_kind = 'platform'::text)\n                                        Rows Removed by Filter: 5\n                                        Storage: Memory  Maximum Storage: 18kB\n                      ->  Hash Join  (cost=0.04..244.82 rows=1 width=40) (actual time=0.030..0.041 rows=24.00 loops=1)\n                            Hash Cond: ((f_3.bin = b_9.um) AND (f_3.account = b_9.scope_key))\n                            Join Filter: (((b_9.c IS NULL) OR (f_3.capability = b_9.c)) AND ((b_9.ro IS NULL) OR (f_3.route_id = b_9.ro)) AND ((b_9.pr IS NULL) OR (f_3.provider_id = b_9.pr)) AND ((b_9.mo IS NULL) OR (f_3.model_id = b_9.mo)) AND ((b_9.pu IS NULL) OR (f_3.purpose = b_9.pu)) AND (f_3.sent_at > b_9.lo) AND (f_3.sent_at <= b_9.n) AND (f_3.sent_at >= b_9.second_min_start))\n                            Rows Removed by Join Filter: 6\n                            ->  CTE Scan on edge_facts f_3  (cost=0.00..178.00 rows=8900 width=212) (actual time=0.000..0.010 rows=285.00 loops=1)\n                                  Storage: Memory  Maximum Storage: 44kB\n                            ->  Hash  (cost=0.02..0.02 rows=1 width=204) (actual time=0.005..0.005 rows=5.00 loops=1)\n                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                                  ->  CTE Scan on roll b_9  (cost=0.00..0.02 rows=1 width=204) (actual time=0.001..0.002 rows=5.00 loops=1)\n                                        Filter: (scope_kind = 'account'::text)\n                                        Rows Removed by Filter: 5\n                                        Storage: Memory  Maximum Storage: 18kB\n          ->  Hash  (cost=0.02..0.02 rows=1 width=104) (actual time=0.239..0.239 rows=40.00 loops=1)\n                Buckets: 1024  Batches: 1  Memory Usage: 11kB\n                Buffers: shared hit=1\n                ->  CTE Scan on bound b_1  (cost=0.00..0.02 rows=1 width=104) (actual time=0.038..0.234 rows=40.00 loops=1)\n                      Storage: Memory  Maximum Storage: 21kB\n                      Buffers: shared hit=1\n  CTE platform\n    ->  Aggregate  (cost=0.38..0.39 rows=1 width=1) (actual time=0.048..0.048 rows=1.00 loops=1)\n          Buffers: shared hit=6\n          ->  CTE Scan on eff  (cost=0.00..0.36 rows=1 width=64) (actual time=0.021..0.042 rows=20.00 loops=1)\n                Filter: (scope_kind = 'platform'::text)\n                Rows Removed by Filter: 20\n                Storage: Memory  Maximum Storage: 20kB\n                Buffers: shared hit=6\n  InitPlan 11\n    ->  CTE Scan on platform  (cost=0.00..0.02 rows=1 width=1) (actual time=0.049..0.049 rows=1.00 loops=1)\n          Storage: Memory  Maximum Storage: 17kB\n          Buffers: shared hit=6\n  InitPlan 12\n    ->  Aggregate  (cost=0.37..0.38 rows=1 width=1) (actual time=0.005..0.005 rows=1.00 loops=1)\n          ->  CTE Scan on eff eff_1  (cost=0.00..0.36 rows=1 width=64) (actual time=0.001..0.003 rows=20.00 loops=1)\n                Filter: (scope_kind = 'account'::text)\n                Rows Removed by Filter: 20\n                Storage: Memory  Maximum Storage: 20kB\n  InitPlan 13\n    ->  Hash Join  (cost=0.03..0.44 rows=1 width=0) (actual time=2.492..2.493 rows=0.00 loops=1)\n          Hash Cond: (e_1.rid = x.rid)\n          Join Filter: ((x.binding <> 'ok'::text) OR (x.headroom IS NULL) OR (x.headroom < ((CASE WHEN ('{\"modelId\": \"model-0\", \"purpose\": \"story\", \"routeId\": \"route-0\", \"capability\": \"image\", \"providerId\": \"provider-1\"}'::jsonb @> e_1.selector) THEN 300000 ELSE 0 END + CASE WHEN ('{\"modelId\": \"model-0\", \"purpose\": \"support\", \"routeId\": \"route-0\", \"capability\": \"image\", \"providerId\": \"provider-1\"}'::jsonb @> e_1.selector) THEN 100000 ELSE 0 END))::numeric))\n          Rows Removed by Join Filter: 40\n          Buffers: shared hit=1677\n          ->  CTE Scan on eff e_1  (cost=0.00..0.32 rows=16 width=40) (actual time=0.000..0.003 rows=40.00 loops=1)\n                Storage: Memory  Maximum Storage: 20kB\n          ->  Hash  (cost=0.02..0.02 rows=1 width=72) (actual time=2.466..2.466 rows=40.00 loops=1)\n                Buckets: 1024  Batches: 1  Memory Usage: 11kB\n                Buffers: shared hit=1677\n                ->  CTE Scan on rules x  (cost=0.00..0.02 rows=1 width=72) (actual time=2.430..2.457 rows=40.00 loops=1)\n                      Storage: Memory  Maximum Storage: 19kB\n                      Buffers: shared hit=1677\nPlanning:\n  Buffers: shared hit=740\nPlanning Time: 2.721 ms\nExecution Time: 2.982 ms"
-   },
-   "controls": {
-    "0": "t",
-    "-1": "f"
-   },
-   "B_warmup": {
-    "hour": {
-     "wait_ms": 0.093,
-     "statement_ms": 2.805,
-     "end_ms": 0.075,
-     "end": "ROLLBACK"
-    },
-    "two_level": {
-     "wait_ms": 0.065,
-     "statement_ms": 2.491,
-     "end_ms": 0.111,
-     "end": "ROLLBACK"
-    }
-   },
-   "B_rollback": {
-    "hour": [
-     {
-      "wait_ms": 0.127,
-      "statement_ms": 1.984,
-      "end_ms": 0.129,
-      "end": "ROLLBACK"
-     },
-     {
-      "wait_ms": 0.064,
-      "statement_ms": 1.456,
-      "end_ms": 0.076,
-      "end": "ROLLBACK"
-     },
-     {
-      "wait_ms": 0.09,
-      "statement_ms": 2.361,
-      "end_ms": 0.132,
-      "end": "ROLLBACK"
-     },
-     {
-      "wait_ms": 0.075,
-      "statement_ms": 1.322,
-      "end_ms": 0.064,
-      "end": "ROLLBACK"
-     },
-     {
-      "wait_ms": 0.076,
-      "statement_ms": 1.035,
-      "end_ms": 0.087,
-      "end": "ROLLBACK"
-     }
-    ],
-    "two_level": [
-     {
-      "wait_ms": 0.128,
-      "statement_ms": 2.281,
-      "end_ms": 0.095,
-      "end": "ROLLBACK"
-     },
-     {
-      "wait_ms": 0.079,
-      "statement_ms": 1.825,
-      "end_ms": 0.071,
-      "end": "ROLLBACK"
-     },
-     {
-      "wait_ms": 0.124,
-      "statement_ms": 2.265,
-      "end_ms": 0.094,
-      "end": "ROLLBACK"
-     },
-     {
-      "wait_ms": 0.071,
-      "statement_ms": 1.797,
-      "end_ms": 0.068,
-      "end": "ROLLBACK"
-     },
-     {
-      "wait_ms": 0.069,
-      "statement_ms": 1.982,
-      "end_ms": 0.123,
-      "end": "ROLLBACK"
-     }
-    ]
-   },
-   "B_committed": {
-    "wait_ms": 0.083,
-    "statement_ms": 1.239,
-    "end_ms": 1.147,
-    "end": "COMMIT"
-   },
-   "oracle_after": [
-    {
-     "variant": "hour",
-     "rows": 40,
-     "distinct": 40,
-     "oracle_rows": 40,
-     "mismatches": 0
-    },
-    {
-     "variant": "two_level",
-     "rows": 40,
-     "distinct": 40,
-     "oracle_rows": 40,
-     "mismatches": 0
-    }
-   ],
-   "custody": {
-    "open": false,
-    "state": "settled",
-    "debit": 25001,
-    "held": 0
-   }
   },
-  "p1000000_10000": {
-   "history": 1000000,
-   "recent": 10000,
-   "completed": false
+  "completed": false,
+  "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+  "limits": {
+    "network": "none",
+    "nano_cpus": 2000000000,
+    "memory": 805306368,
+    "pids": 128,
+    "ports": {}
+  },
+  "error": "RuntimeError(\"['docker', 'exec', '-i', '68c4105cbb62d667141d9a7a3940055ea7290fd4ecb93f4151db7ecc357028fd'] exit=2: server closed the connection unexpectedly\\n\\tThis probably means the server terminated abnormally\\n\\tbefore or while processing the request.\\nconnection to server was lost\\n\")",
+  "cleanup": {
+    "returncode": 0,
+    "stderr": ""
   }
- },
- "completed": false,
- "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
- "limits": {
-  "network": "none",
-  "nano_cpus": 2000000000,
-  "memory": 805306368,
-  "pids": 128,
-  "ports": {}
- },
- "error": "RuntimeError(\"['docker', 'exec', '-i', '68c4105cbb62d667141d9a7a3940055ea7290fd4ecb93f4151db7ecc357028fd'] exit=2: server closed the connection unexpectedly\\n\\tThis probably means the server terminated abnormally\\n\\tbefore or while processing the request.\\nconnection to server was lost\\n\")",
- "cleanup": {
-  "returncode": 0,
-  "stderr": ""
- }
 }

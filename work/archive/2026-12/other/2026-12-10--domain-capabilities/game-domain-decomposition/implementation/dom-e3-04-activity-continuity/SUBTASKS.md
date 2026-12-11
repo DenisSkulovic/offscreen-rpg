@@ -2,12 +2,12 @@
 
 Base SHA `0822bd20fe1022a635a397c7f6e84bd9a0838d1f`; actual branch/HEAD must be refreshed. State: draft; selected task: none. Shared path custody and cross-Change dependencies: [group register](../EPIC.md). Cards use current paths; final structural integration is 06. No child staging/commit, no unassigned tests or independent architecture research. Contract anchors: [source map](SOURCE-MAP.md), [proof](VERIFICATION.md).
 
-| Task | Result | Source prerequisites (not a blanket Change wait) |
-| --- | --- | --- |
-| T01 | Define exact acknowledged Activity wire and deterministic handoff | none |
-| T02 | Validate and replace the exact tracker state | none |
-| T03 | Compose native signal and enforce fresh invocation gate | T01/T02 postconditions; 03 locked fence and marker contract, 05 SealContext agreed |
-| T04 | Author native cross-worker and cancellation discriminators | T01–T03; 03/05 source contracts; actual execution at G-E/G-P |
+| Task | Result                                                            | Source prerequisites (not a blanket Change wait)                                   |
+| ---- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| T01  | Define exact acknowledged Activity wire and deterministic handoff | none                                                                               |
+| T02  | Validate and replace the exact tracker state                      | none                                                                               |
+| T03  | Compose native signal and enforce fresh invocation gate           | T01/T02 postconditions; 03 locked fence and marker contract, 05 SealContext agreed |
+| T04  | Author native cross-worker and cancellation discriminators        | T01–T03; 03/05 source contracts; actual execution at G-E/G-P                       |
 
 ## T01 | Define exact acknowledged Activity wire and deterministic handoff | DRAFT (design and plan gate)
 

@@ -22,13 +22,13 @@ Resolution also moved in the lockfile: `@opentelemetry/api-logs` now uses API `1
 
 ## Proof
 
-| Check | Result |
-| --- | --- |
-| API tests, with real HTTP: success, 500, stream, disconnect before and after headers, unknown method, no logger, silenced logger, failing meter | PASS (98/98) |
-| `@offscreen/authn` tests | PASS (12/12) |
-| Observability and development observability tests | PASS (135/135) |
-| Pinned Collector and Prometheus, real producer | PASS, below |
-| The dashboard drawn in Grafana; the running development API | NOT RUN |
+| Check                                                                                                                                           | Result         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| API tests, with real HTTP: success, 500, stream, disconnect before and after headers, unknown method, no logger, silenced logger, failing meter | PASS (98/98)   |
+| `@offscreen/authn` tests                                                                                                                        | PASS (12/12)   |
+| Observability and development observability tests                                                                                               | PASS (135/135) |
+| Pinned Collector and Prometheus, real producer                                                                                                  | PASS, below    |
+| The dashboard drawn in Grafana; the running development API                                                                                     | NOT RUN        |
 
 **Native fixture (2026-12-09).** A throwaway pinned Collector (the repository's processors; plain receivers and no Loki) and pinned Prometheus with the repository's configuration, removed afterwards. The producer used the real `startTelemetry`, the built API composition without a logger, and the built middleware, over six waves of seven requests.
 

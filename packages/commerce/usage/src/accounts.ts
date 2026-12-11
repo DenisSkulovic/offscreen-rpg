@@ -46,7 +46,11 @@ export async function createAccount(
   fin: FinanceLock,
   userId: string,
 ): Promise<
-  | { readonly status: 'account'; readonly accountId: string; readonly enabled: boolean }
+  | {
+      readonly status: 'account';
+      readonly accountId: string;
+      readonly enabled: boolean;
+    }
   | Refusal
 > {
   assertActive(fin, tx);
@@ -82,5 +86,7 @@ export async function setAccountEnabled(
     .set({ enabled: input.enabled })
     .where(eq(usageAccount.id, input.accountId))
     .returning({ id: usageAccount.id });
-  return updated.length === 1 ? { status: 'updated' } : denied('account_missing');
+  return updated.length === 1
+    ? { status: 'updated' }
+    : denied('account_missing');
 }

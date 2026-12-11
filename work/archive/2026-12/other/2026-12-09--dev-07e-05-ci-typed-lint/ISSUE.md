@@ -62,9 +62,9 @@ Wire the existing native `pnpm lint:typed` command into GitHub Actions job `code
 
 **Prerequisite graph:** `pnpm turbo run build --dry-run=json` with the same filters — 20 packages / 20 build tasks ([evidence/turbo-build-dry-run.json](evidence/turbo-build-dry-run.json)).
 
-| Command           | Exit | Evidence                                                                                   |
-| ----------------- | ---: | ------------------------------------------------------------------------------------------ |
-| `pnpm lint:web`   |    0 | executor-reported success                                                                  |
+| Command           | Exit | Evidence                                                                                 |
+| ----------------- | ---: | ---------------------------------------------------------------------------------------- |
+| `pnpm lint:web`   |    0 | executor-reported success                                                                |
 | `pnpm lint:typed` |    0 | executor-reported success; raw JSON [evidence/lint-typed.json](evidence/lint-typed.json) |
 
 **Scoped ESLint JSON** (`pnpm exec eslint` with `lint:typed` globs, `-f json` → `evidence/lint-typed.json`):

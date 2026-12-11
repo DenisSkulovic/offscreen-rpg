@@ -1,989 +1,989 @@
 {
- "experiment": "usg-e2-07-global-resume",
- "image": "sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328",
- "rows": 100000,
- "parent_sha256": "341760667788a7adab9a0b510a422720e65eb208792e4d9a4305f4929ce5e8df",
- "specimen_sha256": "9e8e46d6735abe8c66865643fb9f791f94fbabe1113bf747dd0a67e4a828847a",
- "checks": {
-  "healthy": {
-   "rules": 22,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 0,
-   "negative": 0,
-   "min_headroom": 999997393727980,
-   "platform_complete": true,
-   "permitted": true
+  "experiment": "usg-e2-07-global-resume",
+  "image": "sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328",
+  "rows": 100000,
+  "parent_sha256": "341760667788a7adab9a0b510a422720e65eb208792e4d9a4305f4929ce5e8df",
+  "specimen_sha256": "9e8e46d6735abe8c66865643fb9f791f94fbabe1113bf747dd0a67e4a828847a",
+  "checks": {
+    "healthy": {
+      "rules": 22,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 0,
+      "negative": 0,
+      "min_headroom": 999997393727980,
+      "platform_complete": true,
+      "permitted": true
+    },
+    "boundary.vilnius_day@2026-03-28 21:59:59.999999+00": "2",
+    "boundary.vilnius_day@2026-03-28 22:00:00+00": "18",
+    "boundary.vilnius_day@2026-03-29 20:59:59.999999+00": "18",
+    "boundary.vilnius_day@2026-03-29 21:00:00+00": "2",
+    "boundary.vilnius_day@2026-10-24 20:59:59.999999+00": "2",
+    "boundary.vilnius_day@2026-10-24 21:00:00+00": "4",
+    "boundary.vilnius_day@2026-10-25 21:59:59.999999+00": "4",
+    "boundary.vilnius_day@2026-10-25 22:00:00+00": "2",
+    "boundary.anchored@2026-03-29 09:14:59.999999+00": "4",
+    "boundary.anchored@2026-03-29 09:15:00+00": "8",
+    "boundary.anchored@2026-03-29 10:44:59.999999+00": "8",
+    "boundary.anchored@2026-03-29 10:45:00+00": "2",
+    "boundary.anchored@2026-03-29 10:45:00.000001+00": "2",
+    "boundary.rolling_multi_hour@2026-03-29 10:30:00+00": "8",
+    "boundary.rolling_multi_hour@2026-03-29 10:30:00.000001+00": "8",
+    "boundary.rolling_same_or_adjacent_hour@2026-03-29 10:30:00+00": "2",
+    "boundary.rolling_same_hour@2026-03-29 10:29:59.999999+00": "2",
+    "oracle_vs_parent_functions0": "22:0",
+    "oracle_vs_parent_functions1": "22:0",
+    "oracle_vs_parent_functions2": "22:0",
+    "oracle_vs_parent_functions3": "22:0",
+    "exact_zero_headroom": {
+      "rules": 22,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 0,
+      "negative": 0,
+      "min_headroom": 0,
+      "platform_complete": true,
+      "permitted": true
+    },
+    "minus_one_distant_account": {
+      "rules": 22,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 0,
+      "negative": 1,
+      "min_headroom": -1,
+      "platform_complete": true,
+      "permitted": false
+    },
+    "distant_story_over_limit": {
+      "rules": 22,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 0,
+      "negative": 1,
+      "min_headroom": -1,
+      "platform_complete": true,
+      "permitted": false
+    },
+    "missing_projection": {
+      "rules": 22,
+      "missing": 1,
+      "uninitialized": 0,
+      "incompatible": 0,
+      "negative": 0,
+      "min_headroom": 999997393727980,
+      "platform_complete": true,
+      "permitted": false
+    },
+    "uninitialized_projection": {
+      "rules": 22,
+      "missing": 0,
+      "uninitialized": 1,
+      "incompatible": 0,
+      "negative": 0,
+      "min_headroom": 999997393727980,
+      "platform_complete": true,
+      "permitted": false
+    },
+    "binding_other_generation": {
+      "rules": 22,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 1,
+      "negative": 0,
+      "min_headroom": 999997393727980,
+      "platform_complete": true,
+      "permitted": false
+    },
+    "binding_scope": {
+      "rules": 22,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 1,
+      "negative": 0,
+      "min_headroom": 999997393727980,
+      "platform_complete": true,
+      "permitted": false
+    },
+    "binding_selector": {
+      "rules": 22,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 1,
+      "negative": 0,
+      "min_headroom": 999997393727980,
+      "platform_complete": true,
+      "permitted": false
+    },
+    "binding_window_kind": {
+      "rules": 22,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 1,
+      "negative": 0,
+      "min_headroom": 999997393727980,
+      "platform_complete": true,
+      "permitted": false
+    },
+    "binding_duration": {
+      "rules": 22,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 1,
+      "negative": 0,
+      "min_headroom": 999997393727980,
+      "platform_complete": true,
+      "permitted": false
+    },
+    "binding_anchor": {
+      "rules": 22,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 1,
+      "negative": 0,
+      "min_headroom": 999997393727980,
+      "platform_complete": true,
+      "permitted": false
+    },
+    "empty_story_snapshot": "1:0",
+    "newer_empty_story_revision_valid": {
+      "rules": 19,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 0,
+      "negative": 0,
+      "min_headroom": 999997393727980,
+      "platform_complete": true,
+      "permitted": true
+    },
+    "platform_absent": {
+      "rules": 14,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 0,
+      "negative": 0,
+      "min_headroom": 999999992307692,
+      "platform_complete": false,
+      "permitted": false
+    },
+    "platform_empty_revision": {
+      "rules": 14,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 0,
+      "negative": 0,
+      "min_headroom": 999999992307692,
+      "platform_complete": false,
+      "permitted": false
+    },
+    "platform_missing_local_day": {
+      "rules": 21,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 0,
+      "negative": 0,
+      "min_headroom": 999997393727980,
+      "platform_complete": false,
+      "permitted": false
+    },
+    "platform_missing_lifetime": {
+      "rules": 21,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 0,
+      "negative": 0,
+      "min_headroom": 999998715148795,
+      "platform_complete": false,
+      "permitted": false
+    },
+    "older_lower_revision_ignored": {
+      "rules": 22,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 0,
+      "negative": 0,
+      "min_headroom": 999997393727980,
+      "platform_complete": true,
+      "permitted": true
+    },
+    "newest_lowered_limit_refuses": {
+      "rules": 22,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 0,
+      "negative": 1,
+      "min_headroom": -2566110,
+      "platform_complete": true,
+      "permitted": false
+    },
+    "pending_unbound_generation_ignored": {
+      "rules": 22,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 0,
+      "negative": 0,
+      "min_headroom": 999997393727980,
+      "platform_complete": true,
+      "permitted": true
+    },
+    "old_unknown.transitions": "ttttt",
+    "old_unknown.held_retained_outside_window": "40000:0",
+    "late_settlement.applied": "t",
+    "late_settlement.original_window_debit": "125001",
+    "late_settlement.current_window_unchanged": "0:0",
+    "A.healthy_before_writer": "True",
+    "A.writer_mutation": "t",
+    "A.resume_waits_for_writer": "waiting",
+    "A.refused_on_committed_mutation": "False:0:0:-100000",
+    "A.tx_began_before_commit:sample_after_commit": "true:true",
+    "A.lane_unchanged": "1:stopped:0",
+    "B.resume_permitted_inside_tx": "True:1:1:0",
+    "B.writer_waits_for_resume": "waiting",
+    "B.later_writer_permitted": "t",
+    "B.lane_after_resume": "2:synthetic_only:1",
+    "B.subsequent_evaluation_sees_writer": {
+      "rules": 22,
+      "missing": 0,
+      "uninitialized": 0,
+      "incompatible": 0,
+      "negative": 1,
+      "min_headroom": -100000,
+      "platform_complete": true,
+      "permitted": false
+    },
+    "C.sqlstate": "SQLSTATE 57014",
+    "C.lane_and_actions_unchanged": "2:stopped:1",
+    "D.applied_inside_tx": "1:3:synthetic_only:2",
+    "D.rollback_leaves_state": "2:stopped:1",
+    "p1.healthy_all_permitted_complete": "True",
+    "p1.distant_violation_refused": "True",
+    "p2.healthy_all_permitted_complete": "True",
+    "p2.distant_violation_refused": "True",
+    "p3.healthy_all_permitted_complete": "True",
+    "p3.distant_violation_refused": "True"
   },
-  "boundary.vilnius_day@2026-03-28 21:59:59.999999+00": "2",
-  "boundary.vilnius_day@2026-03-28 22:00:00+00": "18",
-  "boundary.vilnius_day@2026-03-29 20:59:59.999999+00": "18",
-  "boundary.vilnius_day@2026-03-29 21:00:00+00": "2",
-  "boundary.vilnius_day@2026-10-24 20:59:59.999999+00": "2",
-  "boundary.vilnius_day@2026-10-24 21:00:00+00": "4",
-  "boundary.vilnius_day@2026-10-25 21:59:59.999999+00": "4",
-  "boundary.vilnius_day@2026-10-25 22:00:00+00": "2",
-  "boundary.anchored@2026-03-29 09:14:59.999999+00": "4",
-  "boundary.anchored@2026-03-29 09:15:00+00": "8",
-  "boundary.anchored@2026-03-29 10:44:59.999999+00": "8",
-  "boundary.anchored@2026-03-29 10:45:00+00": "2",
-  "boundary.anchored@2026-03-29 10:45:00.000001+00": "2",
-  "boundary.rolling_multi_hour@2026-03-29 10:30:00+00": "8",
-  "boundary.rolling_multi_hour@2026-03-29 10:30:00.000001+00": "8",
-  "boundary.rolling_same_or_adjacent_hour@2026-03-29 10:30:00+00": "2",
-  "boundary.rolling_same_hour@2026-03-29 10:29:59.999999+00": "2",
-  "oracle_vs_parent_functions0": "22:0",
-  "oracle_vs_parent_functions1": "22:0",
-  "oracle_vs_parent_functions2": "22:0",
-  "oracle_vs_parent_functions3": "22:0",
-  "exact_zero_headroom": {
-   "rules": 22,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 0,
-   "negative": 0,
-   "min_headroom": 0,
-   "platform_complete": true,
-   "permitted": true
+  "comparisons": {
+    "stamp00": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 15,
+      "nonzero_held": 15,
+      "now": "2026-03-28 21:59:59.999999+00"
+    },
+    "stamp01": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 15,
+      "nonzero_held": 15,
+      "now": "2026-03-28 22:00:00+00"
+    },
+    "stamp02": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 13,
+      "nonzero_held": 15,
+      "now": "2026-03-29 09:14:59.999999+00"
+    },
+    "stamp03": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 15,
+      "nonzero_held": 15,
+      "now": "2026-03-29 09:15:00+00"
+    },
+    "stamp04": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 15,
+      "nonzero_held": 15,
+      "now": "2026-03-29 10:30:00+00"
+    },
+    "stamp05": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 15,
+      "nonzero_held": 15,
+      "now": "2026-03-29 10:30:00.000001+00"
+    },
+    "stamp06": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 15,
+      "nonzero_held": 15,
+      "now": "2026-03-29 10:44:59.999999+00"
+    },
+    "stamp07": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 15,
+      "nonzero_held": 15,
+      "now": "2026-03-29 10:45:00+00"
+    },
+    "stamp08": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 15,
+      "nonzero_held": 15,
+      "now": "2026-03-29 10:45:00.000001+00"
+    },
+    "stamp09": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 15,
+      "nonzero_held": 15,
+      "now": "2026-03-29 20:59:59.999999+00"
+    },
+    "stamp10": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 14,
+      "nonzero_held": 15,
+      "now": "2026-03-29 21:00:00+00"
+    },
+    "stamp11": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 15,
+      "nonzero_held": 15,
+      "now": "2026-10-24 20:59:59.999999+00"
+    },
+    "stamp12": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 15,
+      "nonzero_held": 15,
+      "now": "2026-10-24 21:00:00+00"
+    },
+    "stamp13": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 11,
+      "nonzero_held": 15,
+      "now": "2026-10-25 10:30:00+00"
+    },
+    "stamp14": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 15,
+      "nonzero_held": 15,
+      "now": "2026-10-25 21:59:59.999999+00"
+    },
+    "stamp15": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 14,
+      "nonzero_held": 15,
+      "now": "2026-10-25 22:00:00+00"
+    },
+    "stamp16": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 18,
+      "nonzero_held": 15,
+      "now": "2026-12-07 00:00:00+00"
+    },
+    "stamp17": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 13,
+      "nonzero_held": 15,
+      "now": "2026-12-07 12:00:00+00"
+    },
+    "stamp18": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 13,
+      "nonzero_held": 15,
+      "now": "2026-12-07 14:34:03.905167+00"
+    },
+    "old_unknown": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 13,
+      "nonzero_held": 18,
+      "now": "2026-12-07 12:00:00+00"
+    },
+    "late_settlement_current": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 13,
+      "nonzero_held": 15,
+      "now": "2026-12-07 12:00:00+00"
+    },
+    "late_settlement_original": {
+      "candidate_rows": 22,
+      "candidate_distinct": 22,
+      "oracle_rows": 22,
+      "mismatches": 0,
+      "nonzero_settled": 15,
+      "nonzero_held": 15,
+      "now": "2026-03-29 10:30:00+00"
+    },
+    "p1.healthy_oracle": {
+      "candidate_rows": 4404,
+      "candidate_distinct": 4404,
+      "oracle_rows": 4404,
+      "mismatches": 0,
+      "nonzero_settled": 2603,
+      "nonzero_held": 3819,
+      "now": "2026-12-07 14:34:56.55739+00"
+    },
+    "p1.violating_oracle": {
+      "candidate_rows": 4404,
+      "candidate_distinct": 4404,
+      "oracle_rows": 4404,
+      "mismatches": 0,
+      "nonzero_settled": 2603,
+      "nonzero_held": 3819,
+      "now": "2026-12-07 14:34:56.55739+00"
+    },
+    "p2.healthy_oracle": {
+      "candidate_rows": 40004,
+      "candidate_distinct": 40004,
+      "oracle_rows": 40004,
+      "mismatches": 0,
+      "nonzero_settled": 12182,
+      "nonzero_held": 4127,
+      "now": "2026-12-07 14:35:14.008728+00"
+    },
+    "p2.violating_oracle": {
+      "candidate_rows": 40004,
+      "candidate_distinct": 40004,
+      "oracle_rows": 40004,
+      "mismatches": 0,
+      "nonzero_settled": 12182,
+      "nonzero_held": 4127,
+      "now": "2026-12-07 14:35:14.008728+00"
+    },
+    "p3.healthy_oracle": {
+      "candidate_rows": 200020,
+      "candidate_distinct": 200020,
+      "oracle_rows": 200020,
+      "mismatches": 0,
+      "nonzero_settled": 42834,
+      "nonzero_held": 14132,
+      "now": "2026-12-07 14:36:12.598129+00"
+    },
+    "p3.violating_oracle": {
+      "candidate_rows": 200020,
+      "candidate_distinct": 200020,
+      "oracle_rows": 200020,
+      "mismatches": 0,
+      "nonzero_settled": 42834,
+      "nonzero_held": 14132,
+      "now": "2026-12-07 14:36:12.598129+00"
+    }
   },
-  "minus_one_distant_account": {
-   "rules": 22,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 0,
-   "negative": 1,
-   "min_headroom": -1,
-   "platform_complete": true,
-   "permitted": false
+  "transactions": {
+    "A": {
+      "lock_wait": "Time: 110.378 ms",
+      "writer_clock_before_commit": "2026-12-07 14:34:46.414679+00",
+      "resume_tx_started": "2026-12-07T14:34:46.309088+00:00",
+      "sampled_at": "2026-12-07T14:34:46.424517+00:00",
+      "verdict": {
+        "sampled_at": "2026-12-07T14:34:46.424517+00:00",
+        "rules": 22,
+        "missing": 0,
+        "uninitialized": 0,
+        "incompatible": 0,
+        "negative": 1,
+        "min_headroom": -100000,
+        "platform_complete": true,
+        "permitted": false,
+        "applied": 0,
+        "actions": 0,
+        "tx_started": "2026-12-07T14:34:46.309088+00:00"
+      }
+    },
+    "C": {
+      "stdout": "\nSQLSTATE 57014\nCOMMIT_TAG 00000\n",
+      "stderr": "ERROR:  canceling statement due to statement timeout\n",
+      "returncode": 0
+    }
   },
-  "distant_story_over_limit": {
-   "rules": 22,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 0,
-   "negative": 1,
-   "min_headroom": -1,
-   "platform_complete": true,
-   "permitted": false
+  "profiles": {
+    "p1": {
+      "accounts": 1000,
+      "rules_per_nonempty_scope": 4,
+      "setup_seconds": 2.93,
+      "inventory": {
+        "scopes": 1102,
+        "effective_rules": 4404,
+        "older_revision_rules": 444,
+        "effective_by_kind": {
+          "anchored_duration": 1101,
+          "lifetime": 1101,
+          "rolling": 1101,
+          "local_day": 1101
+        },
+        "account_scopes_without_settled_facts": 0,
+        "bucket_rows": 245250,
+        "projection_bytes": 999424,
+        "bucket_bytes": 22790144,
+        "rule_inventory_bytes": 1146880,
+        "database_bytes": 65353407
+      },
+      "warmup": [
+        {
+          "lock_wait_ms": 0.199,
+          "query_ms": 551.973,
+          "after_lock_through_commit_ms": 552.813,
+          "rules": 4404,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        },
+        {
+          "lock_wait_ms": 0.128,
+          "query_ms": 529.893,
+          "after_lock_through_commit_ms": 530.792,
+          "rules": 4404,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        }
+      ],
+      "healthy": [
+        {
+          "lock_wait_ms": 0.176,
+          "query_ms": 527.499,
+          "after_lock_through_commit_ms": 528.684,
+          "rules": 4404,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        },
+        {
+          "lock_wait_ms": 0.083,
+          "query_ms": 544.937,
+          "after_lock_through_commit_ms": 545.805,
+          "rules": 4404,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        },
+        {
+          "lock_wait_ms": 0.076,
+          "query_ms": 568.287,
+          "after_lock_through_commit_ms": 569.303,
+          "rules": 4404,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        },
+        {
+          "lock_wait_ms": 0.105,
+          "query_ms": 593.531,
+          "after_lock_through_commit_ms": 595.327,
+          "rules": 4404,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        },
+        {
+          "lock_wait_ms": 0.097,
+          "query_ms": 565.572,
+          "after_lock_through_commit_ms": 566.392,
+          "rules": 4404,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        }
+      ],
+      "explain": "Subquery Scan on verdict  (cost=9270.01..9270.03 rows=1 width=32) (actual time=694.491..694.519 rows=1.00 loops=1)\n  Buffers: shared hit=2092344\n  CTE s\n    ->  Result  (cost=0.00..0.01 rows=1 width=8) (actual time=0.001..0.001 rows=1.00 loops=1)\n  CTE eff\n    ->  Hash Join  (cost=78.12..225.78 rows=1 width=71) (actual time=0.603..1.765 rows=4404.00 loops=1)\n          Hash Cond: ((r.scope_kind = pol_scope_rev.scope_kind) AND (r.scope_key = pol_scope_rev.scope_key) AND (r.revision = (max(pol_scope_rev.revision))))\n          Buffers: shared hit=73\n          ->  Seq Scan on pol_rule r  (cost=0.00..109.48 rows=4848 width=71) (actual time=0.013..0.280 rows=4848.00 loops=1)\n                Buffers: shared hit=61\n          ->  Hash  (cost=60.59..60.59 rows=1002 width=15) (actual time=0.578..0.579 rows=1102.00 loops=1)\n                Buckets: 2048 (originally 1024)  Batches: 1 (originally 1)  Memory Usage: 68kB\n                Buffers: shared hit=12\n                ->  HashAggregate  (cost=50.57..60.59 rows=1002 width=15) (actual time=0.382..0.450 rows=1102.00 loops=1)\n                      Group Key: pol_scope_rev.scope_kind, pol_scope_rev.scope_key\n                      Batches: 1  Memory Usage: 121kB\n                      Buffers: shared hit=12\n                      ->  Seq Scan on pol_scope_rev  (cost=0.00..34.04 rows=2204 width=15) (actual time=0.009..0.084 rows=2204.00 loops=1)\n                            Buffers: shared hit=12\n  CTE bound\n    ->  Nested Loop  (cost=0.28..8.42 rows=1 width=369) (actual time=0.623..9.659 rows=4404.00 loops=1)\n          Buffers: shared hit=13285\n          ->  Nested Loop Left Join  (cost=0.28..8.32 rows=1 width=252) (actual time=0.617..6.695 rows=4404.00 loops=1)\n                Buffers: shared hit=13285\n                ->  CTE Scan on eff e  (cost=0.00..0.02 rows=1 width=192) (actual time=0.604..3.175 rows=4404.00 loops=1)\n                      Storage: Memory  Maximum Storage: 486kB\n                      Buffers: shared hit=73\n                ->  Index Scan using pol_projection_pkey on pol_projection p  (cost=0.28..8.30 rows=1 width=60) (actual time=0.001..0.001 rows=1.00 loops=4404)\n                      Index Cond: (gen = e.gen)\n                      Index Searches: 4404\n                      Buffers: shared hit=13212\n          ->  CTE Scan on s  (cost=0.00..0.02 rows=1 width=8) (actual time=0.000..0.000 rows=1.00 loops=4404)\n                Storage: Memory  Maximum Storage: 17kB\n  CTE roll\n    ->  CTE Scan on bound b_9  (cost=0.00..0.04 rows=1 width=428) (actual time=0.004..0.400 rows=1101.00 loops=1)\n          Filter: ((kind = 'rolling'::text) AND (binding = 'ok'::text))\n          Rows Removed by Filter: 3303\n          Storage: Memory  Maximum Storage: 566kB\n  CTE platform\n    ->  Aggregate  (cost=0.04..0.05 rows=1 width=1) (actual time=0.154..0.155 rows=1.00 loops=1)\n          ->  CTE Scan on eff  (cost=0.00..0.02 rows=1 width=64) (actual time=0.002..0.149 rows=4.00 loops=1)\n                Filter: (scope_kind = 'platform'::text)\n                Rows Removed by Filter: 4400\n                Storage: Memory  Maximum Storage: 486kB\n  ->  Aggregate  (cost=9035.70..9035.72 rows=1 width=82) (actual time=694.474..694.495 rows=1.00 loops=1)\n        Buffers: shared hit=2092344\n        InitPlan 6\n          ->  CTE Scan on s s_1  (cost=0.00..0.02 rows=1 width=8) (actual time=0.001..0.001 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n        InitPlan 7\n          ->  CTE Scan on platform  (cost=0.00..0.02 rows=1 width=1) (actual time=0.156..0.156 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n        InitPlan 8\n          ->  CTE Scan on platform platform_1  (cost=0.00..0.02 rows=1 width=1) (actual time=0.000..0.000 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n        ->  Merge Left Join  (cost=9033.05..9035.60 rows=1 width=128) (actual time=691.456..693.077 rows=4404.00 loops=1)\n              Merge Cond: (b.rid = b_1.rid)\n              Buffers: shared hit=2092344\n              ->  Sort  (cost=0.03..0.04 rows=1 width=104) (actual time=12.184..12.308 rows=4404.00 loops=1)\n                    Sort Key: b.rid\n                    Sort Method: quicksort  Memory: 365kB\n                    Buffers: shared hit=13285\n                    ->  CTE Scan on bound b  (cost=0.00..0.02 rows=1 width=104) (actual time=0.625..11.603 rows=4404.00 loops=1)\n                          Storage: Memory  Maximum Storage: 566kB\n                          Buffers: shared hit=13285\n              ->  GroupAggregate  (cost=9033.02..9034.58 rows=78 width=40) (actual time=679.267..680.214 rows=2603.00 loops=1)\n                    Group Key: b_1.rid\n                    Buffers: shared hit=2079059\n                    ->  Sort  (cost=9033.02..9033.21 rows=78 width=39) (actual time=679.258..679.390 rows=3906.00 loops=1)\n                          Sort Key: b_1.rid\n                          Sort Method: quicksort  Memory: 219kB\n                          Buffers: shared hit=2079059\n                          ->  Append  (cost=0.42..9030.56 rows=78 width=39) (actual time=0.012..678.821 rows=3906.00 loops=1)\n                                Buffers: shared hit=2079059\n                                ->  Nested Loop  (cost=0.42..8.47 rows=1 width=14) (actual time=0.011..5.296 rows=1551.00 loops=1)\n                                      Buffers: shared hit=11460\n                                      ->  CTE Scan on bound b_1  (cost=0.00..0.03 rows=1 width=24) (actual time=0.001..0.422 rows=3303.00 loops=1)\n                                            Filter: ((kind <> 'rolling'::text) AND (binding = 'ok'::text))\n                                            Rows Removed by Filter: 1101\n                                            Storage: Memory  Maximum Storage: 566kB\n                                      ->  Index Scan using pol_bucket_pkey on pol_bucket k  (cost=0.42..8.44 rows=1 width=22) (actual time=0.001..0.001 rows=0.47 loops=3303)\n                                            Index Cond: ((gen = b_1.gen) AND (bucket = b_1.fixed_bucket))\n                                            Index Searches: 3303\n                                            Buffers: shared hit=11460\n                                ->  Nested Loop  (cost=0.42..33.95 rows=1 width=14) (actual time=0.014..3.399 rows=2112.00 loops=1)\n                                      Buffers: shared hit=5409\n                                      ->  CTE Scan on roll b_2  (cost=0.00..0.02 rows=1 width=32) (actual time=0.006..0.846 rows=1101.00 loops=1)\n                                            Storage: Memory  Maximum Storage: 171kB\n                                      ->  Index Scan using pol_bucket_pkey on pol_bucket k_1  (cost=0.42..33.84 rows=9 width=22) (actual time=0.001..0.002 rows=1.92 loops=1101)\n                                            Index Cond: ((gen = b_2.gen) AND (bucket > b_2.lb) AND (bucket < b_2.ub))\n                                            Index Searches: 1101\n                                            Buffers: shared hit=5409\n                                ->  Nested Loop  (cost=112.76..2915.25 rows=36 width=40) (actual time=0.056..0.204 rows=81.00 loops=1)\n                                      Join Filter: (((b_3.c IS NULL) OR (o.capability = b_3.c)) AND ((b_3.ro IS NULL) OR (o.route_id = b_3.ro)) AND ((b_3.pr IS NULL) OR (o.provider_id = b_3.pr)) AND ((b_3.mo IS NULL) OR (o.model_id = b_3.mo)) AND ((b_3.pu IS NULL) OR (o.purpose = b_3.pu)))\n                                      Buffers: shared hit=253\n                                      ->  Nested Loop  (cost=112.46..1333.95 rows=4082 width=182) (actual time=0.041..0.105 rows=81.00 loops=1)\n                                            Buffers: shared hit=10\n                                            ->  CTE Scan on roll b_3  (cost=0.00..0.02 rows=1 width=192) (actual time=0.001..0.035 rows=1.00 loops=1)\n                                                  Filter: (scope_kind = 'platform'::text)\n                                                  Rows Removed by Filter: 1100\n                                                  Storage: Memory  Maximum Storage: 171kB\n                                            ->  Bitmap Heap Scan on att a  (cost=112.46..1293.10 rows=4082 width=22) (actual time=0.038..0.061 rows=81.00 loops=1)\n                                                  Recheck Cond: ((sent_at > b_3.lo) AND (sent_at <= b_3.n) AND (sent_at < b_3.first_end) AND (state = 'settled'::text))\n                                                  Heap Blocks: exact=7\n                                                  Buffers: shared hit=10\n                                                  ->  Bitmap Index Scan on att_settled  (cost=0.00..111.44 rows=4082 width=0) (actual time=0.017..0.017 rows=81.00 loops=1)\n                                                        Index Cond: ((sent_at > b_3.lo) AND (sent_at <= b_3.n) AND (sent_at < b_3.first_end))\n                                                        Index Searches: 1\n                                                        Buffers: shared hit=3\n                                      ->  Index Scan using op_pkey on op o  (cost=0.29..0.36 rows=1 width=47) (actual time=0.001..0.001 rows=1.00 loops=81)\n                                            Index Cond: (id = a.op_id)\n                                            Index Searches: 81\n                                            Buffers: shared hit=243\n                                ->  Nested Loop  (cost=5.46..314.54 rows=1 width=40) (actual time=95.289..166.267 rows=81.00 loops=1)\n                                      Join Filter: ((a_1.sent_at > b_4.lo) AND (a_1.sent_at <= b_4.n) AND (a_1.sent_at < b_4.first_end))\n                                      Rows Removed by Join Filter: 110035\n                                      Buffers: shared hit=516345\n                                      ->  Nested Loop  (cost=5.04..314.02 rows=1 width=40) (actual time=0.021..51.597 rows=100015.00 loops=1)\n                                            Buffers: shared hit=102000\n                                            ->  CTE Scan on roll b_4  (cost=0.00..0.02 rows=1 width=196) (actual time=0.001..0.208 rows=1000.00 loops=1)\n                                                  Filter: (scope_kind = 'account'::text)\n                                                  Rows Removed by Filter: 101\n                                                  Storage: Memory  Maximum Storage: 171kB\n                                            ->  Bitmap Heap Scan on op o_1  (cost=5.04..313.99 rows=1 width=51) (actual time=0.008..0.044 rows=100.02 loops=1000)\n                                                  Recheck Cond: (b_4.scope_key = account)\n                                                  Filter: (((b_4.c IS NULL) OR (capability = b_4.c)) AND ((b_4.ro IS NULL) OR (route_id = b_4.ro)) AND ((b_4.pr IS NULL) OR (provider_id = b_4.pr)) AND ((b_4.mo IS NULL) OR (model_id = b_4.mo)) AND ((b_4.pu IS NULL) OR (purpose = b_4.pu)))\n                                                  Heap Blocks: exact=100000\n                                                  Buffers: shared hit=102000\n                                                  ->  Bitmap Index Scan on op_account  (cost=0.00..5.04 rows=100 width=0) (actual time=0.002..0.002 rows=100.02 loops=1000)\n                                                        Index Cond: (account = b_4.scope_key)\n                                                        Index Searches: 1000\n                                                        Buffers: shared hit=2000\n                                      ->  Index Scan using att_op on att a_1  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=100015)\n                                            Index Cond: (op_id = o_1.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 100015\n                                            Buffers: shared hit=414345\n                                ->  Nested Loop  (cost=12.21..1264.10 rows=1 width=40) (actual time=89.866..185.147 rows=81.00 loops=1)\n                                      Join Filter: ((a_2.sent_at > b_5.lo) AND (a_2.sent_at <= b_5.n) AND (a_2.sent_at < b_5.first_end))\n                                      Rows Removed by Join Filter: 110035\n                                      Buffers: shared hit=514622\n                                      ->  Nested Loop  (cost=11.79..1263.07 rows=2 width=40) (actual time=0.244..60.142 rows=100015.00 loops=1)\n                                            Buffers: shared hit=100277\n                                            ->  CTE Scan on roll b_5  (cost=0.00..0.02 rows=1 width=196) (actual time=0.031..0.092 rows=100.00 loops=1)\n                                                  Filter: (scope_kind = 'story'::text)\n                                                  Rows Removed by Filter: 1001\n                                                  Storage: Memory  Maximum Storage: 171kB\n                                            ->  Bitmap Heap Scan on op o_2  (cost=11.79..1262.96 rows=9 width=51) (actual time=0.142..0.523 rows=1000.15 loops=100)\n                                                  Recheck Cond: (b_5.scope_key = story_id)\n                                                  Filter: (((b_5.c IS NULL) OR (capability = b_5.c)) AND ((b_5.ro IS NULL) OR (route_id = b_5.ro)) AND ((b_5.pr IS NULL) OR (provider_id = b_5.pr)) AND ((b_5.mo IS NULL) OR (model_id = b_5.mo)) AND ((b_5.pu IS NULL) OR (purpose = b_5.pu)))\n                                                  Heap Blocks: exact=100000\n                                                  Buffers: shared hit=100277\n                                                  ->  Bitmap Index Scan on op_story  (cost=0.00..11.79 rows=1000 width=0) (actual time=0.068..0.068 rows=1000.15 loops=100)\n                                                        Index Cond: (story_id = b_5.scope_key)\n                                                        Index Searches: 100\n                                                        Buffers: shared hit=277\n                                      ->  Index Scan using att_op on att a_2  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=100015)\n                                            Index Cond: (op_id = o_2.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 100015\n                                            Buffers: shared hit=414345\n                                ->  Nested Loop  (cost=112.76..2915.25 rows=36 width=40) (actual time=0.060..0.063 rows=0.00 loops=1)\n                                      Join Filter: (((b_6.c IS NULL) OR (o_3.capability = b_6.c)) AND ((b_6.ro IS NULL) OR (o_3.route_id = b_6.ro)) AND ((b_6.pr IS NULL) OR (o_3.provider_id = b_6.pr)) AND ((b_6.mo IS NULL) OR (o_3.model_id = b_6.mo)) AND ((b_6.pu IS NULL) OR (o_3.purpose = b_6.pu)))\n                                      Buffers: shared hit=3\n                                      ->  Nested Loop  (cost=112.46..1333.95 rows=4082 width=182) (actual time=0.060..0.061 rows=0.00 loops=1)\n                                            Buffers: shared hit=3\n                                            ->  CTE Scan on roll b_6  (cost=0.00..0.02 rows=1 width=192) (actual time=0.002..0.046 rows=1.00 loops=1)\n                                                  Filter: (scope_kind = 'platform'::text)\n                                                  Rows Removed by Filter: 1100\n                                                  Storage: Memory  Maximum Storage: 171kB\n                                            ->  Bitmap Heap Scan on att a_3  (cost=112.46..1293.10 rows=4082 width=22) (actual time=0.013..0.013 rows=0.00 loops=1)\n                                                  Recheck Cond: ((sent_at > b_6.lo) AND (sent_at <= b_6.n) AND (sent_at >= b_6.second_start) AND (state = 'settled'::text))\n                                                  Buffers: shared hit=3\n                                                  ->  Bitmap Index Scan on att_settled  (cost=0.00..111.44 rows=4082 width=0) (actual time=0.005..0.005 rows=0.00 loops=1)\n                                                        Index Cond: ((sent_at > b_6.lo) AND (sent_at <= b_6.n) AND (sent_at >= b_6.second_start))\n                                                        Index Searches: 1\n                                                        Buffers: shared hit=3\n                                      ->  Index Scan using op_pkey on op o_3  (cost=0.29..0.36 rows=1 width=47) (never executed)\n                                            Index Cond: (id = a_3.op_id)\n                                            Index Searches: 0\n                                ->  Nested Loop  (cost=5.46..314.54 rows=1 width=40) (actual time=150.361..150.364 rows=0.00 loops=1)\n                                      Join Filter: ((a_4.sent_at > b_7.lo) AND (a_4.sent_at <= b_7.n) AND (a_4.sent_at >= b_7.second_start))\n                                      Rows Removed by Join Filter: 110116\n                                      Buffers: shared hit=516345\n                                      ->  Nested Loop  (cost=5.04..314.02 rows=1 width=40) (actual time=0.020..47.323 rows=100015.00 loops=1)\n                                            Buffers: shared hit=102000\n                                            ->  CTE Scan on roll b_7  (cost=0.00..0.02 rows=1 width=196) (actual time=0.001..0.217 rows=1000.00 loops=1)\n                                                  Filter: (scope_kind = 'account'::text)\n                                                  Rows Removed by Filter: 101\n                                                  Storage: Memory  Maximum Storage: 171kB\n                                            ->  Bitmap Heap Scan on op o_4  (cost=5.04..313.99 rows=1 width=51) (actual time=0.007..0.041 rows=100.02 loops=1000)\n                                                  Recheck Cond: (b_7.scope_key = account)\n                                                  Filter: (((b_7.c IS NULL) OR (capability = b_7.c)) AND ((b_7.ro IS NULL) OR (route_id = b_7.ro)) AND ((b_7.pr IS NULL) OR (provider_id = b_7.pr)) AND ((b_7.mo IS NULL) OR (model_id = b_7.mo)) AND ((b_7.pu IS NULL) OR (purpose = b_7.pu)))\n                                                  Heap Blocks: exact=100000\n                                                  Buffers: shared hit=102000\n                                                  ->  Bitmap Index Scan on op_account  (cost=0.00..5.04 rows=100 width=0) (actual time=0.002..0.002 rows=100.02 loops=1000)\n                                                        Index Cond: (account = b_7.scope_key)\n                                                        Index Searches: 1000\n                                                        Buffers: shared hit=2000\n                                      ->  Index Scan using att_op on att a_4  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=100015)\n                                            Index Cond: (op_id = o_4.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 100015\n                                            Buffers: shared hit=414345\n                                ->  Nested Loop  (cost=12.21..1264.10 rows=1 width=40) (actual time=167.878..167.879 rows=0.00 loops=1)\n                                      Join Filter: ((a_5.sent_at > b_8.lo) AND (a_5.sent_at <= b_8.n) AND (a_5.sent_at >= b_8.second_start))\n                                      Rows Removed by Join Filter: 110116\n                                      Buffers: shared hit=514622\n                                      ->  Nested Loop  (cost=11.79..1263.07 rows=2 width=40) (actual time=0.240..54.868 rows=100015.00 loops=1)\n                                            Buffers: shared hit=100277\n                                            ->  CTE Scan on roll b_8  (cost=0.00..0.02 rows=1 width=196) (actual time=0.032..0.099 rows=100.00 loops=1)\n                                                  Filter: (scope_kind = 'story'::text)\n                                                  Rows Removed by Filter: 1001\n                                                  Storage: Memory  Maximum Storage: 171kB\n                                            ->  Bitmap Heap Scan on op o_5  (cost=11.79..1262.96 rows=9 width=51) (actual time=0.131..0.479 rows=1000.15 loops=100)\n                                                  Recheck Cond: (b_8.scope_key = story_id)\n                                                  Filter: (((b_8.c IS NULL) OR (capability = b_8.c)) AND ((b_8.ro IS NULL) OR (route_id = b_8.ro)) AND ((b_8.pr IS NULL) OR (provider_id = b_8.pr)) AND ((b_8.mo IS NULL) OR (model_id = b_8.mo)) AND ((b_8.pu IS NULL) OR (purpose = b_8.pu)))\n                                                  Heap Blocks: exact=100000\n                                                  Buffers: shared hit=100277\n                                                  ->  Bitmap Index Scan on op_story  (cost=0.00..11.79 rows=1000 width=0) (actual time=0.061..0.061 rows=1000.15 loops=100)\n                                                        Index Cond: (story_id = b_8.scope_key)\n                                                        Index Searches: 100\n                                                        Buffers: shared hit=277\n                                      ->  Index Scan using att_op on att a_5  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=100015)\n                                            Index Cond: (op_id = o_5.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 100015\n                                            Buffers: shared hit=414345\nPlanning:\n  Buffers: shared hit=703\nPlanning Time: 3.471 ms\nExecution Time: 695.076 ms",
+      "distant_violation": [
+        {
+          "lock_wait_ms": 0.13,
+          "query_ms": 599.308,
+          "after_lock_through_commit_ms": 599.386,
+          "rules": 4404,
+          "permitted": false,
+          "negative": 1,
+          "applied": 0
+        },
+        {
+          "lock_wait_ms": 0.086,
+          "query_ms": 555.603,
+          "after_lock_through_commit_ms": 555.688,
+          "rules": 4404,
+          "permitted": false,
+          "negative": 1,
+          "applied": 0
+        },
+        {
+          "lock_wait_ms": 0.099,
+          "query_ms": 551.962,
+          "after_lock_through_commit_ms": 552.04,
+          "rules": 4404,
+          "permitted": false,
+          "negative": 1,
+          "applied": 0
+        },
+        {
+          "lock_wait_ms": 0.08,
+          "query_ms": 569.132,
+          "after_lock_through_commit_ms": 569.2,
+          "rules": 4404,
+          "permitted": false,
+          "negative": 1,
+          "applied": 0
+        },
+        {
+          "lock_wait_ms": 0.074,
+          "query_ms": 543.176,
+          "after_lock_through_commit_ms": 543.272,
+          "rules": 4404,
+          "permitted": false,
+          "negative": 1,
+          "applied": 0
+        }
+      ],
+      "completed": true
+    },
+    "p2": {
+      "accounts": 9900,
+      "rules_per_nonempty_scope": 4,
+      "setup_seconds": 3.91,
+      "inventory": {
+        "scopes": 10002,
+        "effective_rules": 40004,
+        "older_revision_rules": 4004,
+        "effective_by_kind": {
+          "anchored_duration": 10001,
+          "lifetime": 10001,
+          "rolling": 10001,
+          "local_day": 10001
+        },
+        "account_scopes_without_settled_facts": 0,
+        "bucket_rows": 320217,
+        "projection_bytes": 4972544,
+        "bucket_bytes": 29794304,
+        "rule_inventory_bytes": 9232384,
+        "database_bytes": 85309119
+      },
+      "warmup": [
+        {
+          "lock_wait_ms": 0.187,
+          "query_ms": 666.528,
+          "after_lock_through_commit_ms": 667.426,
+          "rules": 40004,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        },
+        {
+          "lock_wait_ms": 0.08,
+          "query_ms": 654.994,
+          "after_lock_through_commit_ms": 655.905,
+          "rules": 40004,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        }
+      ],
+      "healthy": [
+        {
+          "lock_wait_ms": 0.097,
+          "query_ms": 691.532,
+          "after_lock_through_commit_ms": 692.423,
+          "rules": 40004,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        },
+        {
+          "lock_wait_ms": 0.065,
+          "query_ms": 705.664,
+          "after_lock_through_commit_ms": 706.741,
+          "rules": 40004,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        },
+        {
+          "lock_wait_ms": 0.138,
+          "query_ms": 723.532,
+          "after_lock_through_commit_ms": 724.521,
+          "rules": 40004,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        },
+        {
+          "lock_wait_ms": 0.098,
+          "query_ms": 779.385,
+          "after_lock_through_commit_ms": 780.373,
+          "rules": 40004,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        },
+        {
+          "lock_wait_ms": 0.086,
+          "query_ms": 782.406,
+          "after_lock_through_commit_ms": 783.331,
+          "rules": 40004,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        }
+      ],
+      "explain": "Subquery Scan on verdict  (cost=10539.31..10539.34 rows=1 width=32) (actual time=850.237..850.271 rows=1.00 loops=1)\n  Buffers: shared hit=2351023, temp read=1403 written=907\n  CTE s\n    ->  Result  (cost=0.00..0.01 rows=1 width=8) (actual time=0.001..0.002 rows=1.00 loops=1)\n  CTE eff\n    ->  Hash Join  (cost=731.38..2068.02 rows=1 width=70) (actual time=5.698..19.201 rows=40004.00 loops=1)\n          Hash Cond: ((r.scope_kind = pol_scope_rev.scope_kind) AND (r.scope_key = pol_scope_rev.scope_key) AND (r.revision = (max(pol_scope_rev.revision))))\n          Buffers: shared hit=659\n          ->  Seq Scan on pol_rule r  (cost=0.00..990.08 rows=44008 width=70) (actual time=0.013..2.714 rows=44008.00 loops=1)\n                Buffers: shared hit=550\n          ->  Hash  (cost=558.09..558.09 rows=9902 width=15) (actual time=5.634..5.636 rows=10002.00 loops=1)\n                Buckets: 16384  Batches: 1  Memory Usage: 597kB\n                Buffers: shared hit=109\n                ->  HashAggregate  (cost=459.07..558.09 rows=9902 width=15) (actual time=3.318..4.123 rows=10002.00 loops=1)\n                      Group Key: pol_scope_rev.scope_kind, pol_scope_rev.scope_key\n                      Batches: 1  Memory Usage: 793kB\n                      Buffers: shared hit=109\n                      ->  Seq Scan on pol_scope_rev  (cost=0.00..309.04 rows=20004 width=15) (actual time=0.007..0.728 rows=20004.00 loops=1)\n                            Buffers: shared hit=109\n  CTE bound\n    ->  Nested Loop  (cost=0.29..8.42 rows=1 width=367) (actual time=5.757..96.811 rows=40004.00 loops=1)\n          Buffers: shared hit=120671, temp written=410\n          ->  Nested Loop Left Join  (cost=0.29..8.33 rows=1 width=250) (actual time=5.744..69.279 rows=40004.00 loops=1)\n                Buffers: shared hit=120671, temp written=410\n                ->  CTE Scan on eff e  (cost=0.00..0.02 rows=1 width=192) (actual time=5.701..34.526 rows=40004.00 loops=1)\n                      Storage: Disk  Maximum Storage: 4096kB\n                      Buffers: shared hit=659, temp written=410\n                ->  Index Scan using pol_projection_pkey on pol_projection p  (cost=0.29..8.31 rows=1 width=58) (actual time=0.001..0.001 rows=1.00 loops=40004)\n                      Index Cond: (gen = e.gen)\n                      Index Searches: 40004\n                      Buffers: shared hit=120012\n          ->  CTE Scan on s  (cost=0.00..0.02 rows=1 width=8) (actual time=0.000..0.000 rows=1.00 loops=40004)\n                Storage: Memory  Maximum Storage: 17kB\n  CTE roll\n    ->  CTE Scan on bound b_9  (cost=0.00..0.04 rows=1 width=428) (actual time=0.010..4.565 rows=10001.00 loops=1)\n          Filter: ((kind = 'rolling'::text) AND (binding = 'ok'::text))\n          Rows Removed by Filter: 30003\n          Storage: Disk  Maximum Storage: 4096kB\n          Buffers: temp read=496\n  CTE platform\n    ->  Aggregate  (cost=0.04..0.05 rows=1 width=1) (actual time=2.150..2.151 rows=1.00 loops=1)\n          Buffers: temp read=411 written=1\n          ->  CTE Scan on eff  (cost=0.00..0.02 rows=1 width=64) (actual time=0.035..2.142 rows=4.00 loops=1)\n                Filter: (scope_kind = 'platform'::text)\n                Rows Removed by Filter: 40000\n                Storage: Disk  Maximum Storage: 4096kB\n                Buffers: temp read=411 written=1\n  ->  Aggregate  (cost=8462.77..8462.78 rows=1 width=82) (actual time=850.219..850.245 rows=1.00 loops=1)\n        Buffers: shared hit=2351023, temp read=1403 written=907\n        InitPlan 6\n          ->  CTE Scan on s s_1  (cost=0.00..0.02 rows=1 width=8) (actual time=0.001..0.001 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n        InitPlan 7\n          ->  CTE Scan on platform  (cost=0.00..0.02 rows=1 width=1) (actual time=2.152..2.152 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n                Buffers: temp read=411 written=1\n        InitPlan 8\n          ->  CTE Scan on platform platform_1  (cost=0.00..0.02 rows=1 width=1) (actual time=0.000..0.001 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n        ->  Merge Left Join  (cost=8460.11..8462.66 rows=1 width=128) (actual time=828.170..837.112 rows=40004.00 loops=1)\n              Merge Cond: (b.rid = b_1.rid)\n              Buffers: shared hit=2351023, temp read=992 written=906\n              ->  Sort  (cost=0.03..0.04 rows=1 width=104) (actual time=122.820..123.974 rows=40004.00 loops=1)\n                    Sort Key: b.rid\n                    Sort Method: quicksort  Memory: 3099kB\n                    Buffers: shared hit=120671, temp written=905\n                    ->  CTE Scan on bound b  (cost=0.00..0.02 rows=1 width=104) (actual time=5.760..117.421 rows=40004.00 loops=1)\n                          Storage: Disk  Maximum Storage: 4096kB\n                          Buffers: shared hit=120671, temp written=905\n              ->  GroupAggregate  (cost=8460.08..8461.64 rows=78 width=40) (actual time=705.345..709.219 rows=12182.00 loops=1)\n                    Group Key: b_1.rid\n                    Buffers: shared hit=2230352, temp read=992 written=1\n                    ->  Sort  (cost=8460.08..8460.27 rows=78 width=39) (actual time=705.336..705.740 rows=12797.00 loops=1)\n                          Sort Key: b_1.rid\n                          Sort Method: quicksort  Memory: 784kB\n                          Buffers: shared hit=2230352, temp read=992 written=1\n                          ->  Append  (cost=0.42..8457.63 rows=78 width=39) (actual time=0.027..703.837 rows=12797.00 loops=1)\n                                Buffers: shared hit=2230352, temp read=992 written=1\n                                ->  Nested Loop  (cost=0.42..8.47 rows=1 width=14) (actual time=0.025..36.550 rows=10451.00 loops=1)\n                                      Buffers: shared hit=100460, temp read=496 written=1\n                                      ->  CTE Scan on bound b_1  (cost=0.00..0.03 rows=1 width=24) (actual time=0.010..5.240 rows=30003.00 loops=1)\n                                            Filter: ((kind <> 'rolling'::text) AND (binding = 'ok'::text))\n                                            Rows Removed by Filter: 10001\n                                            Storage: Disk  Maximum Storage: 4096kB\n                                            Buffers: temp read=496 written=1\n                                      ->  Index Scan using pol_bucket_pkey on pol_bucket k  (cost=0.42..8.44 rows=1 width=22) (actual time=0.001..0.001 rows=0.35 loops=30003)\n                                            Index Cond: ((gen = b_1.gen) AND (bucket = b_1.fixed_bucket))\n                                            Index Searches: 30003\n                                            Buffers: shared hit=100460\n                                ->  Nested Loop  (cost=0.42..8.47 rows=1 width=14) (actual time=0.022..18.664 rows=2112.00 loops=1)\n                                      Buffers: shared hit=32109, temp read=496\n                                      ->  CTE Scan on roll b_2  (cost=0.00..0.02 rows=1 width=32) (actual time=0.012..8.514 rows=10001.00 loops=1)\n                                            Storage: Memory  Maximum Storage: 1535kB\n                                            Buffers: temp read=496\n                                      ->  Index Scan using pol_bucket_pkey on pol_bucket k_1  (cost=0.42..8.44 rows=1 width=22) (actual time=0.001..0.001 rows=0.21 loops=10001)\n                                            Index Cond: ((gen = b_2.gen) AND (bucket > b_2.lb) AND (bucket < b_2.ub))\n                                            Index Searches: 10001\n                                            Buffers: shared hit=32109\n                                ->  Nested Loop  (cost=112.72..2914.10 rows=36 width=40) (actual time=0.051..0.447 rows=78.00 loops=1)\n                                      Join Filter: (((b_3.c IS NULL) OR (o.capability = b_3.c)) AND ((b_3.ro IS NULL) OR (o.route_id = b_3.ro)) AND ((b_3.pr IS NULL) OR (o.provider_id = b_3.pr)) AND ((b_3.mo IS NULL) OR (o.model_id = b_3.mo)) AND ((b_3.pu IS NULL) OR (o.purpose = b_3.pu)))\n                                      Buffers: shared hit=244\n                                      ->  Nested Loop  (cost=112.42..1333.82 rows=4079 width=182) (actual time=0.034..0.353 rows=78.00 loops=1)\n                                            Buffers: shared hit=10\n                                            ->  CTE Scan on roll b_3  (cost=0.00..0.02 rows=1 width=192) (actual time=0.002..0.288 rows=1.00 loops=1)\n                                                  Filter: (scope_kind = 'platform'::text)\n                                                  Rows Removed by Filter: 10000\n                                                  Storage: Memory  Maximum Storage: 1535kB\n                                            ->  Bitmap Heap Scan on att a  (cost=112.42..1293.00 rows=4079 width=22) (actual time=0.029..0.055 rows=78.00 loops=1)\n                                                  Recheck Cond: ((sent_at > b_3.lo) AND (sent_at <= b_3.n) AND (sent_at < b_3.first_end) AND (state = 'settled'::text))\n                                                  Heap Blocks: exact=7\n                                                  Buffers: shared hit=10\n                                                  ->  Bitmap Index Scan on att_settled  (cost=0.00..111.41 rows=4079 width=0) (actual time=0.011..0.011 rows=78.00 loops=1)\n                                                        Index Cond: ((sent_at > b_3.lo) AND (sent_at <= b_3.n) AND (sent_at < b_3.first_end))\n                                                        Index Searches: 1\n                                                        Buffers: shared hit=3\n                                      ->  Index Scan using op_pkey on op o  (cost=0.29..0.36 rows=1 width=47) (actual time=0.001..0.001 rows=1.00 loops=78)\n                                            Index Cond: (id = a.op_id)\n                                            Index Searches: 78\n                                            Buffers: shared hit=234\n                                ->  Nested Loop  (cost=4.79..42.47 rows=1 width=40) (actual time=8.612..146.566 rows=78.00 loops=1)\n                                      Join Filter: ((a_1.sent_at > b_4.lo) AND (a_1.sent_at <= b_4.n) AND (a_1.sent_at < b_4.first_end))\n                                      Rows Removed by Join Filter: 110038\n                                      Buffers: shared hit=534146\n                                      ->  Nested Loop  (cost=4.37..41.95 rows=1 width=40) (actual time=0.019..53.026 rows=100015.00 loops=1)\n                                            Buffers: shared hit=119801\n                                            ->  CTE Scan on roll b_4  (cost=0.00..0.02 rows=1 width=196) (actual time=0.001..1.345 rows=9900.00 loops=1)\n                                                  Filter: (scope_kind = 'account'::text)\n                                                  Rows Removed by Filter: 101\n                                                  Storage: Memory  Maximum Storage: 1535kB\n                                            ->  Bitmap Heap Scan on op o_1  (cost=4.37..41.92 rows=1 width=51) (actual time=0.002..0.004 rows=10.10 loops=9900)\n                                                  Recheck Cond: (b_4.scope_key = account)\n                                                  Filter: (((b_4.c IS NULL) OR (capability = b_4.c)) AND ((b_4.ro IS NULL) OR (route_id = b_4.ro)) AND ((b_4.pr IS NULL) OR (provider_id = b_4.pr)) AND ((b_4.mo IS NULL) OR (model_id = b_4.mo)) AND ((b_4.pu IS NULL) OR (purpose = b_4.pu)))\n                                                  Heap Blocks: exact=100001\n                                                  Buffers: shared hit=119801\n                                                  ->  Bitmap Index Scan on op_account  (cost=0.00..4.37 rows=10 width=0) (actual time=0.001..0.001 rows=10.10 loops=9900)\n                                                        Index Cond: (account = b_4.scope_key)\n                                                        Index Searches: 9900\n                                                        Buffers: shared hit=19800\n                                      ->  Index Scan using att_op on att a_1  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=100015)\n                                            Index Cond: (op_id = o_1.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 100015\n                                            Buffers: shared hit=414345\n                                ->  Nested Loop  (cost=12.21..1263.58 rows=1 width=40) (actual time=72.381..179.207 rows=78.00 loops=1)\n                                      Join Filter: ((a_2.sent_at > b_5.lo) AND (a_2.sent_at <= b_5.n) AND (a_2.sent_at < b_5.first_end))\n                                      Rows Removed by Join Filter: 110038\n                                      Buffers: shared hit=514622\n                                      ->  Nested Loop  (cost=11.79..1263.07 rows=1 width=40) (actual time=0.585..58.400 rows=100015.00 loops=1)\n                                            Buffers: shared hit=100277\n                                            ->  CTE Scan on roll b_5  (cost=0.00..0.02 rows=1 width=196) (actual time=0.367..0.448 rows=100.00 loops=1)\n                                                  Filter: (scope_kind = 'story'::text)\n                                                  Rows Removed by Filter: 9901\n                                                  Storage: Memory  Maximum Storage: 1535kB\n                                            ->  Bitmap Heap Scan on op o_2  (cost=11.79..1262.96 rows=9 width=51) (actual time=0.123..0.516 rows=1000.15 loops=100)\n                                                  Recheck Cond: (b_5.scope_key = story_id)\n                                                  Filter: (((b_5.c IS NULL) OR (capability = b_5.c)) AND ((b_5.ro IS NULL) OR (route_id = b_5.ro)) AND ((b_5.pr IS NULL) OR (provider_id = b_5.pr)) AND ((b_5.mo IS NULL) OR (model_id = b_5.mo)) AND ((b_5.pu IS NULL) OR (purpose = b_5.pu)))\n                                                  Heap Blocks: exact=100000\n                                                  Buffers: shared hit=100277\n                                                  ->  Bitmap Index Scan on op_story  (cost=0.00..11.79 rows=1000 width=0) (actual time=0.052..0.052 rows=1000.15 loops=100)\n                                                        Index Cond: (story_id = b_5.scope_key)\n                                                        Index Searches: 100\n                                                        Buffers: shared hit=277\n                                      ->  Index Scan using att_op on att a_2  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=100015)\n                                            Index Cond: (op_id = o_2.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 100015\n                                            Buffers: shared hit=414345\n                                ->  Nested Loop  (cost=112.72..2914.10 rows=36 width=40) (actual time=0.318..0.320 rows=0.00 loops=1)\n                                      Join Filter: (((b_6.c IS NULL) OR (o_3.capability = b_6.c)) AND ((b_6.ro IS NULL) OR (o_3.route_id = b_6.ro)) AND ((b_6.pr IS NULL) OR (o_3.provider_id = b_6.pr)) AND ((b_6.mo IS NULL) OR (o_3.model_id = b_6.mo)) AND ((b_6.pu IS NULL) OR (o_3.purpose = b_6.pu)))\n                                      Buffers: shared hit=3\n                                      ->  Nested Loop  (cost=112.42..1333.82 rows=4079 width=182) (actual time=0.317..0.319 rows=0.00 loops=1)\n                                            Buffers: shared hit=3\n                                            ->  CTE Scan on roll b_6  (cost=0.00..0.02 rows=1 width=192) (actual time=0.003..0.300 rows=1.00 loops=1)\n                                                  Filter: (scope_kind = 'platform'::text)\n                                                  Rows Removed by Filter: 10000\n                                                  Storage: Memory  Maximum Storage: 1535kB\n                                            ->  Bitmap Heap Scan on att a_3  (cost=112.42..1293.00 rows=4079 width=22) (actual time=0.015..0.016 rows=0.00 loops=1)\n                                                  Recheck Cond: ((sent_at > b_6.lo) AND (sent_at <= b_6.n) AND (sent_at >= b_6.second_start) AND (state = 'settled'::text))\n                                                  Buffers: shared hit=3\n                                                  ->  Bitmap Index Scan on att_settled  (cost=0.00..111.41 rows=4079 width=0) (actual time=0.004..0.005 rows=0.00 loops=1)\n                                                        Index Cond: ((sent_at > b_6.lo) AND (sent_at <= b_6.n) AND (sent_at >= b_6.second_start))\n                                                        Index Searches: 1\n                                                        Buffers: shared hit=3\n                                      ->  Index Scan using op_pkey on op o_3  (cost=0.29..0.36 rows=1 width=47) (never executed)\n                                            Index Cond: (id = a_3.op_id)\n                                            Index Searches: 0\n                                ->  Nested Loop  (cost=4.79..42.47 rows=1 width=40) (actual time=142.565..142.567 rows=0.00 loops=1)\n                                      Join Filter: ((a_4.sent_at > b_7.lo) AND (a_4.sent_at <= b_7.n) AND (a_4.sent_at >= b_7.second_start))\n                                      Rows Removed by Join Filter: 110116\n                                      Buffers: shared hit=534146\n                                      ->  Nested Loop  (cost=4.37..41.95 rows=1 width=40) (actual time=0.015..50.863 rows=100015.00 loops=1)\n                                            Buffers: shared hit=119801\n                                            ->  CTE Scan on roll b_7  (cost=0.00..0.02 rows=1 width=196) (actual time=0.001..0.920 rows=9900.00 loops=1)\n                                                  Filter: (scope_kind = 'account'::text)\n                                                  Rows Removed by Filter: 101\n                                                  Storage: Memory  Maximum Storage: 1535kB\n                                            ->  Bitmap Heap Scan on op o_4  (cost=4.37..41.92 rows=1 width=51) (actual time=0.002..0.004 rows=10.10 loops=9900)\n                                                  Recheck Cond: (b_7.scope_key = account)\n                                                  Filter: (((b_7.c IS NULL) OR (capability = b_7.c)) AND ((b_7.ro IS NULL) OR (route_id = b_7.ro)) AND ((b_7.pr IS NULL) OR (provider_id = b_7.pr)) AND ((b_7.mo IS NULL) OR (model_id = b_7.mo)) AND ((b_7.pu IS NULL) OR (purpose = b_7.pu)))\n                                                  Heap Blocks: exact=100001\n                                                  Buffers: shared hit=119801\n                                                  ->  Bitmap Index Scan on op_account  (cost=0.00..4.37 rows=10 width=0) (actual time=0.001..0.001 rows=10.10 loops=9900)\n                                                        Index Cond: (account = b_7.scope_key)\n                                                        Index Searches: 9900\n                                                        Buffers: shared hit=19800\n                                      ->  Index Scan using att_op on att a_4  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=100015)\n                                            Index Cond: (op_id = o_4.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 100015\n                                            Buffers: shared hit=414345\n                                ->  Nested Loop  (cost=12.21..1263.58 rows=1 width=40) (actual time=178.821..178.824 rows=0.00 loops=1)\n                                      Join Filter: ((a_5.sent_at > b_8.lo) AND (a_5.sent_at <= b_8.n) AND (a_5.sent_at >= b_8.second_start))\n                                      Rows Removed by Join Filter: 110116\n                                      Buffers: shared hit=514622\n                                      ->  Nested Loop  (cost=11.79..1263.07 rows=1 width=40) (actual time=0.493..58.260 rows=100015.00 loops=1)\n                                            Buffers: shared hit=100277\n                                            ->  CTE Scan on roll b_8  (cost=0.00..0.02 rows=1 width=196) (actual time=0.298..0.382 rows=100.00 loops=1)\n                                                  Filter: (scope_kind = 'story'::text)\n                                                  Rows Removed by Filter: 9901\n                                                  Storage: Memory  Maximum Storage: 1535kB\n                                            ->  Bitmap Heap Scan on op o_5  (cost=11.79..1262.96 rows=9 width=51) (actual time=0.123..0.512 rows=1000.15 loops=100)\n                                                  Recheck Cond: (b_8.scope_key = story_id)\n                                                  Filter: (((b_8.c IS NULL) OR (capability = b_8.c)) AND ((b_8.ro IS NULL) OR (route_id = b_8.ro)) AND ((b_8.pr IS NULL) OR (provider_id = b_8.pr)) AND ((b_8.mo IS NULL) OR (model_id = b_8.mo)) AND ((b_8.pu IS NULL) OR (purpose = b_8.pu)))\n                                                  Heap Blocks: exact=100000\n                                                  Buffers: shared hit=100277\n                                                  ->  Bitmap Index Scan on op_story  (cost=0.00..11.79 rows=1000 width=0) (actual time=0.051..0.051 rows=1000.15 loops=100)\n                                                        Index Cond: (story_id = b_8.scope_key)\n                                                        Index Searches: 100\n                                                        Buffers: shared hit=277\n                                      ->  Index Scan using att_op on att a_5  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=100015)\n                                            Index Cond: (op_id = o_5.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 100015\n                                            Buffers: shared hit=414345\nPlanning:\n  Buffers: shared hit=703\nPlanning Time: 3.346 ms\nExecution Time: 851.957 ms",
+      "distant_violation": [
+        {
+          "lock_wait_ms": 0.101,
+          "query_ms": 694.981,
+          "after_lock_through_commit_ms": 695.089,
+          "rules": 40004,
+          "permitted": false,
+          "negative": 1,
+          "applied": 0
+        },
+        {
+          "lock_wait_ms": 0.118,
+          "query_ms": 670.035,
+          "after_lock_through_commit_ms": 670.126,
+          "rules": 40004,
+          "permitted": false,
+          "negative": 1,
+          "applied": 0
+        },
+        {
+          "lock_wait_ms": 0.086,
+          "query_ms": 646.345,
+          "after_lock_through_commit_ms": 646.506,
+          "rules": 40004,
+          "permitted": false,
+          "negative": 1,
+          "applied": 0
+        },
+        {
+          "lock_wait_ms": 0.065,
+          "query_ms": 650.789,
+          "after_lock_through_commit_ms": 650.878,
+          "rules": 40004,
+          "permitted": false,
+          "negative": 1,
+          "applied": 0
+        },
+        {
+          "lock_wait_ms": 0.083,
+          "query_ms": 644.082,
+          "after_lock_through_commit_ms": 644.191,
+          "rules": 40004,
+          "permitted": false,
+          "negative": 1,
+          "applied": 0
+        }
+      ],
+      "completed": true
+    },
+    "p3": {
+      "accounts": 9900,
+      "rules_per_nonempty_scope": 20,
+      "setup_seconds": 11.73,
+      "inventory": {
+        "scopes": 10002,
+        "effective_rules": 200020,
+        "older_revision_rules": 20020,
+        "effective_by_kind": {
+          "anchored_duration": 50005,
+          "lifetime": 50005,
+          "local_day": 50005,
+          "rolling": 50005
+        },
+        "account_scopes_without_settled_facts": 0,
+        "bucket_rows": 1182136,
+        "projection_bytes": 28393472,
+        "bucket_bytes": 109469696,
+        "rule_inventory_bytes": 47022080,
+        "database_bytes": 226203327
+      },
+      "warmup": [
+        {
+          "lock_wait_ms": 0.29,
+          "query_ms": 5161.165,
+          "after_lock_through_commit_ms": 5162.4,
+          "rules": 200020,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        },
+        {
+          "lock_wait_ms": 0.081,
+          "query_ms": 3694.605,
+          "after_lock_through_commit_ms": 3695.525,
+          "rules": 200020,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        }
+      ],
+      "healthy": [
+        {
+          "lock_wait_ms": 0.09,
+          "query_ms": 3088.432,
+          "after_lock_through_commit_ms": 3090.044,
+          "rules": 200020,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        },
+        {
+          "lock_wait_ms": 0.104,
+          "query_ms": 3432.599,
+          "after_lock_through_commit_ms": 3433.656,
+          "rules": 200020,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        },
+        {
+          "lock_wait_ms": 0.065,
+          "query_ms": 3315.549,
+          "after_lock_through_commit_ms": 3317.908,
+          "rules": 200020,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        },
+        {
+          "lock_wait_ms": 0.093,
+          "query_ms": 3362.631,
+          "after_lock_through_commit_ms": 3363.605,
+          "rules": 200020,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        },
+        {
+          "lock_wait_ms": 0.094,
+          "query_ms": 3345.165,
+          "after_lock_through_commit_ms": 3346.634,
+          "rules": 200020,
+          "permitted": true,
+          "negative": 0,
+          "applied": 1
+        }
+      ],
+      "explain": "Subquery Scan on verdict  (cost=16406.27..16406.30 rows=1 width=32) (actual time=3724.027..3724.057 rows=1.00 loops=1)\n  Buffers: shared hit=9517088 read=22200 written=3, temp read=13909 written=7145\n  CTE s\n    ->  Result  (cost=0.00..0.01 rows=1 width=8) (actual time=0.001..0.002 rows=1.00 loops=1)\n  CTE eff\n    ->  Hash Join  (cost=731.38..7892.59 rows=6 width=86) (actual time=5.228..67.343 rows=200020.00 loops=1)\n          Hash Cond: ((r.scope_kind = pol_scope_rev.scope_kind) AND (r.scope_key = pol_scope_rev.scope_key) AND (r.revision = (max(pol_scope_rev.revision))))\n          Buffers: shared read=3337\n          ->  Seq Scan on pol_rule r  (cost=0.00..5428.40 rows=220040 width=86) (actual time=0.132..18.476 rows=220040.00 loops=1)\n                Buffers: shared read=3228\n          ->  Hash  (cost=558.09..558.09 rows=9902 width=15) (actual time=5.038..5.040 rows=10002.00 loops=1)\n                Buckets: 16384  Batches: 1  Memory Usage: 597kB\n                Buffers: shared read=109\n                ->  HashAggregate  (cost=459.07..558.09 rows=9902 width=15) (actual time=3.417..4.000 rows=10002.00 loops=1)\n                      Group Key: pol_scope_rev.scope_kind, pol_scope_rev.scope_key\n                      Batches: 1  Memory Usage: 793kB\n                      Buffers: shared read=109\n                      ->  Seq Scan on pol_scope_rev  (cost=0.00..309.04 rows=20004 width=15) (actual time=0.075..0.952 rows=20004.00 loops=1)\n                            Buffers: shared read=109\n  CTE bound\n    ->  Nested Loop  (cost=0.43..44.31 rows=6 width=367) (actual time=5.281..581.073 rows=200020.00 loops=1)\n          Buffers: shared hit=796625 read=6792 written=3, temp written=2461\n          ->  CTE Scan on s  (cost=0.00..0.02 rows=1 width=8) (actual time=0.002..0.003 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n          ->  Nested Loop Left Join  (cost=0.43..43.86 rows=6 width=265) (actual time=5.271..458.977 rows=200020.00 loops=1)\n                Buffers: shared hit=796625 read=6792 written=3, temp written=2461\n                ->  CTE Scan on eff e  (cost=0.00..0.12 rows=6 width=192) (actual time=5.230..136.204 rows=200020.00 loops=1)\n                      Storage: Disk  Maximum Storage: 19690kB\n                      Buffers: shared read=3337, temp written=2461\n                ->  Memoize  (cost=0.43..8.45 rows=1 width=73) (actual time=0.001..0.001 rows=1.00 loops=200020)\n                      Cache Key: e.gen\n                      Cache Mode: logical\n                      Hits: 0  Misses: 200020  Evictions: 154369  Overflows: 0  Memory Usage: 8193kB\n                      Buffers: shared hit=796625 read=3455 written=3\n                      ->  Index Scan using pol_projection_pkey on pol_projection p  (cost=0.42..8.44 rows=1 width=73) (actual time=0.001..0.001 rows=1.00 loops=200020)\n                            Index Cond: (gen = e.gen)\n                            Index Searches: 200020\n                            Buffers: shared hit=796625 read=3455 written=3\n  CTE roll\n    ->  CTE Scan on bound b_9  (cost=0.00..0.17 rows=1 width=428) (actual time=0.010..23.951 rows=50005.00 loops=1)\n          Filter: ((kind = 'rolling'::text) AND (binding = 'ok'::text))\n          Rows Removed by Filter: 150015\n          Storage: Disk  Maximum Storage: 20822kB\n          Buffers: temp read=2603\n  CTE platform\n    ->  Aggregate  (cost=0.15..0.16 rows=1 width=1) (actual time=10.703..10.703 rows=1.00 loops=1)\n          Buffers: temp read=2462 written=1\n          ->  CTE Scan on eff  (cost=0.00..0.14 rows=1 width=64) (actual time=0.046..10.693 rows=20.00 loops=1)\n                Filter: (scope_kind = 'platform'::text)\n                Rows Removed by Filter: 200000\n                Storage: Disk  Maximum Storage: 19690kB\n                Buffers: temp read=2462 written=1\n  ->  Aggregate  (cost=8469.03..8469.04 rows=1 width=82) (actual time=3724.004..3724.026 rows=1.00 loops=1)\n        Buffers: shared hit=9517088 read=22200 written=3, temp read=13909 written=7145\n        InitPlan 6\n          ->  CTE Scan on s s_1  (cost=0.00..0.02 rows=1 width=8) (actual time=0.002..0.002 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n        InitPlan 7\n          ->  CTE Scan on platform  (cost=0.00..0.02 rows=1 width=1) (actual time=10.705..10.705 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n                Buffers: temp read=2462 written=1\n        InitPlan 8\n          ->  CTE Scan on platform platform_1  (cost=0.00..0.02 rows=1 width=1) (actual time=0.000..0.000 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n        ->  Merge Left Join  (cost=8466.04..8468.70 rows=6 width=128) (actual time=3599.574..3655.961 rows=200020.00 loops=1)\n              Merge Cond: (b.rid = b_1.rid)\n              Buffers: shared hit=9517088 read=22200 written=3, temp read=11447 written=7144\n              ->  Sort  (cost=0.20..0.21 rows=6 width=104) (actual time=699.228..711.844 rows=200020.00 loops=1)\n                    Sort Key: b.rid\n                    Sort Method: external merge  Disk: 6664kB\n                    Buffers: shared hit=796625 read=6792 written=3, temp read=833 written=5899\n                    ->  CTE Scan on bound b  (cost=0.00..0.12 rows=6 width=104) (actual time=5.285..673.164 rows=200020.00 loops=1)\n                          Storage: Disk  Maximum Storage: 20822kB\n                          Buffers: shared hit=796625 read=6792 written=3, temp written=5063\n              ->  GroupAggregate  (cost=8465.84..8467.42 rows=79 width=40) (actual time=2900.339..2925.180 rows=42834.00 loops=1)\n                    Group Key: b_1.rid\n                    Buffers: shared hit=8720463 read=15408, temp read=10614 written=1245\n                    ->  Sort  (cost=8465.84..8466.04 rows=79 width=39) (actual time=2900.324..2906.592 rows=133822.00 loops=1)\n                          Sort Key: b_1.rid\n                          Sort Method: external merge  Disk: 3280kB\n                          Buffers: shared hit=8720463 read=15408, temp read=10614 written=1245\n                          ->  Append  (cost=0.43..8463.35 rows=79 width=39) (actual time=0.047..2882.299 rows=133822.00 loops=1)\n                                Buffers: shared hit=8720463 read=15408, temp read=10204 written=834\n                                ->  Nested Loop  (cost=0.43..8.60 rows=1 width=14) (actual time=0.046..182.935 rows=26104.00 loops=1)\n                                      Buffers: shared hit=464975 read=11174, temp read=2603 written=1\n                                      ->  CTE Scan on bound b_1  (cost=0.00..0.15 rows=1 width=24) (actual time=0.013..23.100 rows=150015.00 loops=1)\n                                            Filter: ((kind <> 'rolling'::text) AND (binding = 'ok'::text))\n                                            Rows Removed by Filter: 50005\n                                            Storage: Disk  Maximum Storage: 20822kB\n                                            Buffers: temp read=2603 written=1\n                                      ->  Index Scan using pol_bucket_pkey on pol_bucket k  (cost=0.43..8.45 rows=1 width=22) (actual time=0.001..0.001 rows=0.17 loops=150015)\n                                            Index Cond: ((gen = b_1.gen) AND (bucket = b_1.fixed_bucket))\n                                            Index Searches: 150015\n                                            Buffers: shared hit=464975 read=11174\n                                ->  Nested Loop  (cost=0.43..11.82 rows=2 width=14) (actual time=0.025..150.962 rows=107187.00 loops=1)\n                                      Buffers: shared hit=255855 read=1356, temp read=2603 written=832\n                                      ->  CTE Scan on roll b_2  (cost=0.00..0.02 rows=1 width=32) (actual time=0.012..46.784 rows=50005.00 loops=1)\n                                            Storage: Disk  Maximum Storage: 6661kB\n                                            Buffers: temp read=2603 written=832\n                                      ->  Index Scan using pol_bucket_pkey on pol_bucket k_1  (cost=0.43..11.78 rows=2 width=22) (actual time=0.001..0.002 rows=2.14 loops=50005)\n                                            Index Cond: ((gen = b_2.gen) AND (bucket > b_2.lb) AND (bucket < b_2.ub))\n                                            Index Searches: 50005\n                                            Buffers: shared hit=255855 read=1356\n                                ->  Nested Loop  (cost=112.76..2915.22 rows=36 width=40) (actual time=0.142..3.337 rows=177.00 loops=1)\n                                      Join Filter: (((b_3.c IS NULL) OR (o.capability = b_3.c)) AND ((b_3.ro IS NULL) OR (o.route_id = b_3.ro)) AND ((b_3.pr IS NULL) OR (o.provider_id = b_3.pr)) AND ((b_3.mo IS NULL) OR (o.model_id = b_3.mo)) AND ((b_3.pu IS NULL) OR (o.purpose = b_3.pu)))\n                                      Rows Removed by Join Filter: 25\n                                      Buffers: shared hit=597 read=43, temp read=833 written=1\n                                      ->  Nested Loop  (cost=112.46..1333.95 rows=4082 width=182) (actual time=0.115..3.085 rows=202.00 loops=1)\n                                            Buffers: shared hit=8 read=26, temp read=833 written=1\n                                            ->  CTE Scan on roll b_3  (cost=0.00..0.02 rows=1 width=192) (actual time=0.013..2.682 rows=5.00 loops=1)\n                                                  Filter: (scope_kind = 'platform'::text)\n                                                  Rows Removed by Filter: 50000\n                                                  Storage: Disk  Maximum Storage: 6661kB\n                                                  Buffers: temp read=833 written=1\n                                            ->  Bitmap Heap Scan on att a  (cost=112.46..1293.10 rows=4082 width=22) (actual time=0.044..0.075 rows=40.40 loops=5)\n                                                  Recheck Cond: ((sent_at > b_3.lo) AND (sent_at <= b_3.n) AND (sent_at < b_3.first_end) AND (state = 'settled'::text))\n                                                  Heap Blocks: exact=17\n                                                  Buffers: shared hit=8 read=26\n                                                  ->  Bitmap Index Scan on att_settled  (cost=0.00..111.44 rows=4082 width=0) (actual time=0.010..0.010 rows=40.40 loops=5)\n                                                        Index Cond: ((sent_at > b_3.lo) AND (sent_at <= b_3.n) AND (sent_at < b_3.first_end))\n                                                        Index Searches: 5\n                                                        Buffers: shared hit=8 read=9\n                                      ->  Index Scan using op_pkey on op o  (cost=0.29..0.36 rows=1 width=47) (actual time=0.001..0.001 rows=1.00 loops=202)\n                                            Index Cond: (id = a.op_id)\n                                            Index Searches: 202\n                                            Buffers: shared hit=589 read=17\n                                ->  Nested Loop  (cost=4.79..42.47 rows=1 width=40) (actual time=36.509..589.722 rows=177.00 loops=1)\n                                      Join Filter: ((a_1.sent_at > b_4.lo) AND (a_1.sent_at <= b_4.n) AND (a_1.sent_at < b_4.first_end))\n                                      Rows Removed by Join Filter: 385244\n                                      Buffers: shared hit=2046530 read=2744, temp read=833\n                                      ->  Nested Loop  (cost=4.37..41.95 rows=1 width=40) (actual time=0.302..276.812 rows=350068.00 loops=1)\n                                            Buffers: shared hit=597662 read=1343, temp read=833\n                                            ->  CTE Scan on roll b_4  (cost=0.00..0.02 rows=1 width=196) (actual time=0.005..6.831 rows=49500.00 loops=1)\n                                                  Filter: (scope_kind = 'account'::text)\n                                                  Rows Removed by Filter: 505\n                                                  Storage: Disk  Maximum Storage: 6661kB\n                                                  Buffers: temp read=833\n                                            ->  Bitmap Heap Scan on op o_1  (cost=4.37..41.92 rows=1 width=51) (actual time=0.002..0.005 rows=7.07 loops=49500)\n                                                  Recheck Cond: (b_4.scope_key = account)\n                                                  Filter: (((b_4.c IS NULL) OR (capability = b_4.c)) AND ((b_4.ro IS NULL) OR (route_id = b_4.ro)) AND ((b_4.pr IS NULL) OR (provider_id = b_4.pr)) AND ((b_4.mo IS NULL) OR (model_id = b_4.mo)) AND ((b_4.pu IS NULL) OR (purpose = b_4.pu)))\n                                                  Rows Removed by Filter: 3\n                                                  Heap Blocks: exact=500005\n                                                  Buffers: shared hit=597662 read=1343\n                                                  ->  Bitmap Index Scan on op_account  (cost=0.00..4.37 rows=10 width=0) (actual time=0.001..0.001 rows=10.10 loops=49500)\n                                                        Index Cond: (account = b_4.scope_key)\n                                                        Index Searches: 49500\n                                                        Buffers: shared hit=98884 read=116\n                                      ->  Index Scan using att_op on att a_1  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=350068)\n                                            Index Cond: (op_id = o_1.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 350068\n                                            Buffers: shared hit=1448868 read=1401\n                                ->  Nested Loop  (cost=12.21..1263.58 rows=1 width=40) (actual time=9.604..658.078 rows=177.00 loops=1)\n                                      Join Filter: ((a_2.sent_at > b_5.lo) AND (a_2.sent_at <= b_5.n) AND (a_2.sent_at < b_5.first_end))\n                                      Rows Removed by Join Filter: 385244\n                                      Buffers: shared hit=1951564 read=90, temp read=833\n                                      ->  Nested Loop  (cost=11.79..1263.07 rows=1 width=40) (actual time=2.837..253.708 rows=350068.00 loops=1)\n                                            Buffers: shared hit=501295 read=90, temp read=833\n                                            ->  CTE Scan on roll b_5  (cost=0.00..0.02 rows=1 width=196) (actual time=2.653..3.046 rows=500.00 loops=1)\n                                                  Filter: (scope_kind = 'story'::text)\n                                                  Rows Removed by Filter: 49505\n                                                  Storage: Disk  Maximum Storage: 6661kB\n                                                  Buffers: temp read=833\n                                            ->  Bitmap Heap Scan on op o_2  (cost=11.79..1262.96 rows=9 width=51) (actual time=0.190..0.460 rows=700.14 loops=500)\n                                                  Recheck Cond: (b_5.scope_key = story_id)\n                                                  Filter: (((b_5.c IS NULL) OR (capability = b_5.c)) AND ((b_5.ro IS NULL) OR (route_id = b_5.ro)) AND ((b_5.pr IS NULL) OR (provider_id = b_5.pr)) AND ((b_5.mo IS NULL) OR (model_id = b_5.mo)) AND ((b_5.pu IS NULL) OR (purpose = b_5.pu)))\n                                                  Rows Removed by Filter: 300\n                                                  Heap Blocks: exact=500000\n                                                  Buffers: shared hit=501295 read=90\n                                                  ->  Bitmap Index Scan on op_story  (cost=0.00..11.79 rows=1000 width=0) (actual time=0.044..0.044 rows=1000.15 loops=500)\n                                                        Index Cond: (story_id = b_5.scope_key)\n                                                        Index Searches: 500\n                                                        Buffers: shared hit=1295 read=90\n                                      ->  Index Scan using att_op on att a_2  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=350068)\n                                            Index Cond: (op_id = o_2.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 350068\n                                            Buffers: shared hit=1450269\n                                ->  Nested Loop  (cost=112.76..2915.22 rows=36 width=40) (actual time=2.703..2.705 rows=0.00 loops=1)\n                                      Join Filter: (((b_6.c IS NULL) OR (o_3.capability = b_6.c)) AND ((b_6.ro IS NULL) OR (o_3.route_id = b_6.ro)) AND ((b_6.pr IS NULL) OR (o_3.provider_id = b_6.pr)) AND ((b_6.mo IS NULL) OR (o_3.model_id = b_6.mo)) AND ((b_6.pu IS NULL) OR (o_3.purpose = b_6.pu)))\n                                      Buffers: shared hit=14 read=1, temp read=833\n                                      ->  Nested Loop  (cost=112.46..1333.95 rows=4082 width=182) (actual time=2.702..2.704 rows=0.00 loops=1)\n                                            Buffers: shared hit=14 read=1, temp read=833\n                                            ->  CTE Scan on roll b_6  (cost=0.00..0.02 rows=1 width=192) (actual time=0.004..2.676 rows=5.00 loops=1)\n                                                  Filter: (scope_kind = 'platform'::text)\n                                                  Rows Removed by Filter: 50000\n                                                  Storage: Disk  Maximum Storage: 6661kB\n                                                  Buffers: temp read=833\n                                            ->  Bitmap Heap Scan on att a_3  (cost=112.46..1293.10 rows=4082 width=22) (actual time=0.004..0.005 rows=0.00 loops=5)\n                                                  Recheck Cond: ((sent_at > b_6.lo) AND (sent_at <= b_6.n) AND (sent_at >= b_6.second_start) AND (state = 'settled'::text))\n                                                  Buffers: shared hit=14 read=1\n                                                  ->  Bitmap Index Scan on att_settled  (cost=0.00..111.44 rows=4082 width=0) (actual time=0.002..0.002 rows=0.00 loops=5)\n                                                        Index Cond: ((sent_at > b_6.lo) AND (sent_at <= b_6.n) AND (sent_at >= b_6.second_start))\n                                                        Index Searches: 5\n                                                        Buffers: shared hit=14 read=1\n                                      ->  Index Scan using op_pkey on op o_3  (cost=0.29..0.36 rows=1 width=47) (never executed)\n                                            Index Cond: (id = a_3.op_id)\n                                            Index Searches: 0\n                                ->  Nested Loop  (cost=4.79..42.47 rows=1 width=40) (actual time=557.697..557.699 rows=0.00 loops=1)\n                                      Join Filter: ((a_4.sent_at > b_7.lo) AND (a_4.sent_at <= b_7.n) AND (a_4.sent_at >= b_7.second_start))\n                                      Rows Removed by Join Filter: 385421\n                                      Buffers: shared hit=2049274, temp read=833\n                                      ->  Nested Loop  (cost=4.37..41.95 rows=1 width=40) (actual time=0.023..239.081 rows=350068.00 loops=1)\n                                            Buffers: shared hit=599005, temp read=833\n                                            ->  CTE Scan on roll b_7  (cost=0.00..0.02 rows=1 width=196) (actual time=0.003..6.632 rows=49500.00 loops=1)\n                                                  Filter: (scope_kind = 'account'::text)\n                                                  Rows Removed by Filter: 505\n                                                  Storage: Disk  Maximum Storage: 6661kB\n                                                  Buffers: temp read=833\n                                            ->  Bitmap Heap Scan on op o_4  (cost=4.37..41.92 rows=1 width=51) (actual time=0.002..0.004 rows=7.07 loops=49500)\n                                                  Recheck Cond: (b_7.scope_key = account)\n                                                  Filter: (((b_7.c IS NULL) OR (capability = b_7.c)) AND ((b_7.ro IS NULL) OR (route_id = b_7.ro)) AND ((b_7.pr IS NULL) OR (provider_id = b_7.pr)) AND ((b_7.mo IS NULL) OR (model_id = b_7.mo)) AND ((b_7.pu IS NULL) OR (purpose = b_7.pu)))\n                                                  Rows Removed by Filter: 3\n                                                  Heap Blocks: exact=500005\n                                                  Buffers: shared hit=599005\n                                                  ->  Bitmap Index Scan on op_account  (cost=0.00..4.37 rows=10 width=0) (actual time=0.001..0.001 rows=10.10 loops=49500)\n                                                        Index Cond: (account = b_7.scope_key)\n                                                        Index Searches: 49500\n                                                        Buffers: shared hit=99000\n                                      ->  Index Scan using att_op on att a_4  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=350068)\n                                            Index Cond: (op_id = o_4.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 350068\n                                            Buffers: shared hit=1450269\n                                ->  Nested Loop  (cost=12.21..1263.58 rows=1 width=40) (actual time=730.744..730.747 rows=0.00 loops=1)\n                                      Join Filter: ((a_5.sent_at > b_8.lo) AND (a_5.sent_at <= b_8.n) AND (a_5.sent_at >= b_8.second_start))\n                                      Rows Removed by Join Filter: 385421\n                                      Buffers: shared hit=1951654, temp read=833\n                                      ->  Nested Loop  (cost=11.79..1263.07 rows=1 width=40) (actual time=3.036..280.718 rows=350068.00 loops=1)\n                                            Buffers: shared hit=501385, temp read=833\n                                            ->  CTE Scan on roll b_8  (cost=0.00..0.02 rows=1 width=196) (actual time=2.867..3.327 rows=500.00 loops=1)\n                                                  Filter: (scope_kind = 'story'::text)\n                                                  Rows Removed by Filter: 49505\n                                                  Storage: Disk  Maximum Storage: 6661kB\n                                                  Buffers: temp read=833\n                                            ->  Bitmap Heap Scan on op o_5  (cost=11.79..1262.96 rows=9 width=51) (actual time=0.205..0.508 rows=700.14 loops=500)\n                                                  Recheck Cond: (b_8.scope_key = story_id)\n                                                  Filter: (((b_8.c IS NULL) OR (capability = b_8.c)) AND ((b_8.ro IS NULL) OR (route_id = b_8.ro)) AND ((b_8.pr IS NULL) OR (provider_id = b_8.pr)) AND ((b_8.mo IS NULL) OR (model_id = b_8.mo)) AND ((b_8.pu IS NULL) OR (purpose = b_8.pu)))\n                                                  Rows Removed by Filter: 300\n                                                  Heap Blocks: exact=500000\n                                                  Buffers: shared hit=501385\n                                                  ->  Bitmap Index Scan on op_story  (cost=0.00..11.79 rows=1000 width=0) (actual time=0.045..0.045 rows=1000.15 loops=500)\n                                                        Index Cond: (story_id = b_8.scope_key)\n                                                        Index Searches: 500\n                                                        Buffers: shared hit=1385\n                                      ->  Index Scan using att_op on att a_5  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=350068)\n                                            Index Cond: (op_id = o_5.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 350068\n                                            Buffers: shared hit=1450269\nPlanning:\n  Buffers: shared hit=666 read=64\nPlanning Time: 3.677 ms\nExecution Time: 3729.416 ms",
+      "distant_violation": [
+        {
+          "lock_wait_ms": 0.097,
+          "query_ms": 3232.67,
+          "after_lock_through_commit_ms": 3232.759,
+          "rules": 200020,
+          "permitted": false,
+          "negative": 1,
+          "applied": 0
+        },
+        {
+          "lock_wait_ms": 0.067,
+          "query_ms": 3254.367,
+          "after_lock_through_commit_ms": 3254.438,
+          "rules": 200020,
+          "permitted": false,
+          "negative": 1,
+          "applied": 0
+        },
+        {
+          "lock_wait_ms": 0.104,
+          "query_ms": 3274.083,
+          "after_lock_through_commit_ms": 3274.194,
+          "rules": 200020,
+          "permitted": false,
+          "negative": 1,
+          "applied": 0
+        },
+        {
+          "lock_wait_ms": 0.088,
+          "query_ms": 3261.298,
+          "after_lock_through_commit_ms": 3261.566,
+          "rules": 200020,
+          "permitted": false,
+          "negative": 1,
+          "applied": 0
+        },
+        {
+          "lock_wait_ms": 0.344,
+          "query_ms": 3137.043,
+          "after_lock_through_commit_ms": 3137.134,
+          "rules": 200020,
+          "permitted": false,
+          "negative": 1,
+          "applied": 0
+        }
+      ],
+      "completed": true
+    }
   },
-  "missing_projection": {
-   "rules": 22,
-   "missing": 1,
-   "uninitialized": 0,
-   "incompatible": 0,
-   "negative": 0,
-   "min_headroom": 999997393727980,
-   "platform_complete": true,
-   "permitted": false
+  "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+  "limits": {
+    "network": "none",
+    "nano_cpus": 2000000000,
+    "memory": 805306368,
+    "pids": 128,
+    "ports": {}
   },
-  "uninitialized_projection": {
-   "rules": 22,
-   "missing": 0,
-   "uninitialized": 1,
-   "incompatible": 0,
-   "negative": 0,
-   "min_headroom": 999997393727980,
-   "platform_complete": true,
-   "permitted": false
+  "settings": {
+    "default_transaction_isolation": "read committed",
+    "jit": "on",
+    "max_parallel_workers_per_gather": "2",
+    "shared_buffers": "163848kB",
+    "work_mem": "4096kB"
   },
-  "binding_other_generation": {
-   "rules": 22,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 1,
-   "negative": 0,
-   "min_headroom": 999997393727980,
-   "platform_complete": true,
-   "permitted": false
+  "correct_setup_seconds": 1.81,
+  "distant_rule": {
+    "rid": 15,
+    "held": 40000,
+    "settled": 2526110
   },
-  "binding_scope": {
-   "rules": 22,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 1,
-   "negative": 0,
-   "min_headroom": 999997393727980,
-   "platform_complete": true,
-   "permitted": false
-  },
-  "binding_selector": {
-   "rules": 22,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 1,
-   "negative": 0,
-   "min_headroom": 999997393727980,
-   "platform_complete": true,
-   "permitted": false
-  },
-  "binding_window_kind": {
-   "rules": 22,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 1,
-   "negative": 0,
-   "min_headroom": 999997393727980,
-   "platform_complete": true,
-   "permitted": false
-  },
-  "binding_duration": {
-   "rules": 22,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 1,
-   "negative": 0,
-   "min_headroom": 999997393727980,
-   "platform_complete": true,
-   "permitted": false
-  },
-  "binding_anchor": {
-   "rules": 22,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 1,
-   "negative": 0,
-   "min_headroom": 999997393727980,
-   "platform_complete": true,
-   "permitted": false
-  },
-  "empty_story_snapshot": "1:0",
-  "newer_empty_story_revision_valid": {
-   "rules": 19,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 0,
-   "negative": 0,
-   "min_headroom": 999997393727980,
-   "platform_complete": true,
-   "permitted": true
-  },
-  "platform_absent": {
-   "rules": 14,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 0,
-   "negative": 0,
-   "min_headroom": 999999992307692,
-   "platform_complete": false,
-   "permitted": false
-  },
-  "platform_empty_revision": {
-   "rules": 14,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 0,
-   "negative": 0,
-   "min_headroom": 999999992307692,
-   "platform_complete": false,
-   "permitted": false
-  },
-  "platform_missing_local_day": {
-   "rules": 21,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 0,
-   "negative": 0,
-   "min_headroom": 999997393727980,
-   "platform_complete": false,
-   "permitted": false
-  },
-  "platform_missing_lifetime": {
-   "rules": 21,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 0,
-   "negative": 0,
-   "min_headroom": 999998715148795,
-   "platform_complete": false,
-   "permitted": false
-  },
-  "older_lower_revision_ignored": {
-   "rules": 22,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 0,
-   "negative": 0,
-   "min_headroom": 999997393727980,
-   "platform_complete": true,
-   "permitted": true
-  },
-  "newest_lowered_limit_refuses": {
-   "rules": 22,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 0,
-   "negative": 1,
-   "min_headroom": -2566110,
-   "platform_complete": true,
-   "permitted": false
-  },
-  "pending_unbound_generation_ignored": {
-   "rules": 22,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 0,
-   "negative": 0,
-   "min_headroom": 999997393727980,
-   "platform_complete": true,
-   "permitted": true
-  },
-  "old_unknown.transitions": "ttttt",
-  "old_unknown.held_retained_outside_window": "40000:0",
-  "late_settlement.applied": "t",
-  "late_settlement.original_window_debit": "125001",
-  "late_settlement.current_window_unchanged": "0:0",
-  "A.healthy_before_writer": "True",
-  "A.writer_mutation": "t",
-  "A.resume_waits_for_writer": "waiting",
-  "A.refused_on_committed_mutation": "False:0:0:-100000",
-  "A.tx_began_before_commit:sample_after_commit": "true:true",
-  "A.lane_unchanged": "1:stopped:0",
-  "B.resume_permitted_inside_tx": "True:1:1:0",
-  "B.writer_waits_for_resume": "waiting",
-  "B.later_writer_permitted": "t",
-  "B.lane_after_resume": "2:synthetic_only:1",
-  "B.subsequent_evaluation_sees_writer": {
-   "rules": 22,
-   "missing": 0,
-   "uninitialized": 0,
-   "incompatible": 0,
-   "negative": 1,
-   "min_headroom": -100000,
-   "platform_complete": true,
-   "permitted": false
-  },
-  "C.sqlstate": "SQLSTATE 57014",
-  "C.lane_and_actions_unchanged": "2:stopped:1",
-  "D.applied_inside_tx": "1:3:synthetic_only:2",
-  "D.rollback_leaves_state": "2:stopped:1",
-  "p1.healthy_all_permitted_complete": "True",
-  "p1.distant_violation_refused": "True",
-  "p2.healthy_all_permitted_complete": "True",
-  "p2.distant_violation_refused": "True",
-  "p3.healthy_all_permitted_complete": "True",
-  "p3.distant_violation_refused": "True"
- },
- "comparisons": {
-  "stamp00": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 15,
-   "nonzero_held": 15,
-   "now": "2026-03-28 21:59:59.999999+00"
-  },
-  "stamp01": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 15,
-   "nonzero_held": 15,
-   "now": "2026-03-28 22:00:00+00"
-  },
-  "stamp02": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 13,
-   "nonzero_held": 15,
-   "now": "2026-03-29 09:14:59.999999+00"
-  },
-  "stamp03": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 15,
-   "nonzero_held": 15,
-   "now": "2026-03-29 09:15:00+00"
-  },
-  "stamp04": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 15,
-   "nonzero_held": 15,
-   "now": "2026-03-29 10:30:00+00"
-  },
-  "stamp05": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 15,
-   "nonzero_held": 15,
-   "now": "2026-03-29 10:30:00.000001+00"
-  },
-  "stamp06": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 15,
-   "nonzero_held": 15,
-   "now": "2026-03-29 10:44:59.999999+00"
-  },
-  "stamp07": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 15,
-   "nonzero_held": 15,
-   "now": "2026-03-29 10:45:00+00"
-  },
-  "stamp08": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 15,
-   "nonzero_held": 15,
-   "now": "2026-03-29 10:45:00.000001+00"
-  },
-  "stamp09": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 15,
-   "nonzero_held": 15,
-   "now": "2026-03-29 20:59:59.999999+00"
-  },
-  "stamp10": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 14,
-   "nonzero_held": 15,
-   "now": "2026-03-29 21:00:00+00"
-  },
-  "stamp11": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 15,
-   "nonzero_held": 15,
-   "now": "2026-10-24 20:59:59.999999+00"
-  },
-  "stamp12": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 15,
-   "nonzero_held": 15,
-   "now": "2026-10-24 21:00:00+00"
-  },
-  "stamp13": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 11,
-   "nonzero_held": 15,
-   "now": "2026-10-25 10:30:00+00"
-  },
-  "stamp14": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 15,
-   "nonzero_held": 15,
-   "now": "2026-10-25 21:59:59.999999+00"
-  },
-  "stamp15": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 14,
-   "nonzero_held": 15,
-   "now": "2026-10-25 22:00:00+00"
-  },
-  "stamp16": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 18,
-   "nonzero_held": 15,
-   "now": "2026-12-07 00:00:00+00"
-  },
-  "stamp17": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 13,
-   "nonzero_held": 15,
-   "now": "2026-12-07 12:00:00+00"
-  },
-  "stamp18": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 13,
-   "nonzero_held": 15,
-   "now": "2026-12-07 14:34:03.905167+00"
-  },
-  "old_unknown": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 13,
-   "nonzero_held": 18,
-   "now": "2026-12-07 12:00:00+00"
-  },
-  "late_settlement_current": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 13,
-   "nonzero_held": 15,
-   "now": "2026-12-07 12:00:00+00"
-  },
-  "late_settlement_original": {
-   "candidate_rows": 22,
-   "candidate_distinct": 22,
-   "oracle_rows": 22,
-   "mismatches": 0,
-   "nonzero_settled": 15,
-   "nonzero_held": 15,
-   "now": "2026-03-29 10:30:00+00"
-  },
-  "p1.healthy_oracle": {
-   "candidate_rows": 4404,
-   "candidate_distinct": 4404,
-   "oracle_rows": 4404,
-   "mismatches": 0,
-   "nonzero_settled": 2603,
-   "nonzero_held": 3819,
-   "now": "2026-12-07 14:34:56.55739+00"
-  },
-  "p1.violating_oracle": {
-   "candidate_rows": 4404,
-   "candidate_distinct": 4404,
-   "oracle_rows": 4404,
-   "mismatches": 0,
-   "nonzero_settled": 2603,
-   "nonzero_held": 3819,
-   "now": "2026-12-07 14:34:56.55739+00"
-  },
-  "p2.healthy_oracle": {
-   "candidate_rows": 40004,
-   "candidate_distinct": 40004,
-   "oracle_rows": 40004,
-   "mismatches": 0,
-   "nonzero_settled": 12182,
-   "nonzero_held": 4127,
-   "now": "2026-12-07 14:35:14.008728+00"
-  },
-  "p2.violating_oracle": {
-   "candidate_rows": 40004,
-   "candidate_distinct": 40004,
-   "oracle_rows": 40004,
-   "mismatches": 0,
-   "nonzero_settled": 12182,
-   "nonzero_held": 4127,
-   "now": "2026-12-07 14:35:14.008728+00"
-  },
-  "p3.healthy_oracle": {
-   "candidate_rows": 200020,
-   "candidate_distinct": 200020,
-   "oracle_rows": 200020,
-   "mismatches": 0,
-   "nonzero_settled": 42834,
-   "nonzero_held": 14132,
-   "now": "2026-12-07 14:36:12.598129+00"
-  },
-  "p3.violating_oracle": {
-   "candidate_rows": 200020,
-   "candidate_distinct": 200020,
-   "oracle_rows": 200020,
-   "mismatches": 0,
-   "nonzero_settled": 42834,
-   "nonzero_held": 14132,
-   "now": "2026-12-07 14:36:12.598129+00"
+  "completed": true,
+  "cleanup": {
+    "returncode": 0,
+    "stderr": ""
   }
- },
- "transactions": {
-  "A": {
-   "lock_wait": "Time: 110.378 ms",
-   "writer_clock_before_commit": "2026-12-07 14:34:46.414679+00",
-   "resume_tx_started": "2026-12-07T14:34:46.309088+00:00",
-   "sampled_at": "2026-12-07T14:34:46.424517+00:00",
-   "verdict": {
-    "sampled_at": "2026-12-07T14:34:46.424517+00:00",
-    "rules": 22,
-    "missing": 0,
-    "uninitialized": 0,
-    "incompatible": 0,
-    "negative": 1,
-    "min_headroom": -100000,
-    "platform_complete": true,
-    "permitted": false,
-    "applied": 0,
-    "actions": 0,
-    "tx_started": "2026-12-07T14:34:46.309088+00:00"
-   }
-  },
-  "C": {
-   "stdout": "\nSQLSTATE 57014\nCOMMIT_TAG 00000\n",
-   "stderr": "ERROR:  canceling statement due to statement timeout\n",
-   "returncode": 0
-  }
- },
- "profiles": {
-  "p1": {
-   "accounts": 1000,
-   "rules_per_nonempty_scope": 4,
-   "setup_seconds": 2.93,
-   "inventory": {
-    "scopes": 1102,
-    "effective_rules": 4404,
-    "older_revision_rules": 444,
-    "effective_by_kind": {
-     "anchored_duration": 1101,
-     "lifetime": 1101,
-     "rolling": 1101,
-     "local_day": 1101
-    },
-    "account_scopes_without_settled_facts": 0,
-    "bucket_rows": 245250,
-    "projection_bytes": 999424,
-    "bucket_bytes": 22790144,
-    "rule_inventory_bytes": 1146880,
-    "database_bytes": 65353407
-   },
-   "warmup": [
-    {
-     "lock_wait_ms": 0.199,
-     "query_ms": 551.973,
-     "after_lock_through_commit_ms": 552.813,
-     "rules": 4404,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    },
-    {
-     "lock_wait_ms": 0.128,
-     "query_ms": 529.893,
-     "after_lock_through_commit_ms": 530.792,
-     "rules": 4404,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    }
-   ],
-   "healthy": [
-    {
-     "lock_wait_ms": 0.176,
-     "query_ms": 527.499,
-     "after_lock_through_commit_ms": 528.684,
-     "rules": 4404,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    },
-    {
-     "lock_wait_ms": 0.083,
-     "query_ms": 544.937,
-     "after_lock_through_commit_ms": 545.805,
-     "rules": 4404,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    },
-    {
-     "lock_wait_ms": 0.076,
-     "query_ms": 568.287,
-     "after_lock_through_commit_ms": 569.303,
-     "rules": 4404,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    },
-    {
-     "lock_wait_ms": 0.105,
-     "query_ms": 593.531,
-     "after_lock_through_commit_ms": 595.327,
-     "rules": 4404,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    },
-    {
-     "lock_wait_ms": 0.097,
-     "query_ms": 565.572,
-     "after_lock_through_commit_ms": 566.392,
-     "rules": 4404,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    }
-   ],
-   "explain": "Subquery Scan on verdict  (cost=9270.01..9270.03 rows=1 width=32) (actual time=694.491..694.519 rows=1.00 loops=1)\n  Buffers: shared hit=2092344\n  CTE s\n    ->  Result  (cost=0.00..0.01 rows=1 width=8) (actual time=0.001..0.001 rows=1.00 loops=1)\n  CTE eff\n    ->  Hash Join  (cost=78.12..225.78 rows=1 width=71) (actual time=0.603..1.765 rows=4404.00 loops=1)\n          Hash Cond: ((r.scope_kind = pol_scope_rev.scope_kind) AND (r.scope_key = pol_scope_rev.scope_key) AND (r.revision = (max(pol_scope_rev.revision))))\n          Buffers: shared hit=73\n          ->  Seq Scan on pol_rule r  (cost=0.00..109.48 rows=4848 width=71) (actual time=0.013..0.280 rows=4848.00 loops=1)\n                Buffers: shared hit=61\n          ->  Hash  (cost=60.59..60.59 rows=1002 width=15) (actual time=0.578..0.579 rows=1102.00 loops=1)\n                Buckets: 2048 (originally 1024)  Batches: 1 (originally 1)  Memory Usage: 68kB\n                Buffers: shared hit=12\n                ->  HashAggregate  (cost=50.57..60.59 rows=1002 width=15) (actual time=0.382..0.450 rows=1102.00 loops=1)\n                      Group Key: pol_scope_rev.scope_kind, pol_scope_rev.scope_key\n                      Batches: 1  Memory Usage: 121kB\n                      Buffers: shared hit=12\n                      ->  Seq Scan on pol_scope_rev  (cost=0.00..34.04 rows=2204 width=15) (actual time=0.009..0.084 rows=2204.00 loops=1)\n                            Buffers: shared hit=12\n  CTE bound\n    ->  Nested Loop  (cost=0.28..8.42 rows=1 width=369) (actual time=0.623..9.659 rows=4404.00 loops=1)\n          Buffers: shared hit=13285\n          ->  Nested Loop Left Join  (cost=0.28..8.32 rows=1 width=252) (actual time=0.617..6.695 rows=4404.00 loops=1)\n                Buffers: shared hit=13285\n                ->  CTE Scan on eff e  (cost=0.00..0.02 rows=1 width=192) (actual time=0.604..3.175 rows=4404.00 loops=1)\n                      Storage: Memory  Maximum Storage: 486kB\n                      Buffers: shared hit=73\n                ->  Index Scan using pol_projection_pkey on pol_projection p  (cost=0.28..8.30 rows=1 width=60) (actual time=0.001..0.001 rows=1.00 loops=4404)\n                      Index Cond: (gen = e.gen)\n                      Index Searches: 4404\n                      Buffers: shared hit=13212\n          ->  CTE Scan on s  (cost=0.00..0.02 rows=1 width=8) (actual time=0.000..0.000 rows=1.00 loops=4404)\n                Storage: Memory  Maximum Storage: 17kB\n  CTE roll\n    ->  CTE Scan on bound b_9  (cost=0.00..0.04 rows=1 width=428) (actual time=0.004..0.400 rows=1101.00 loops=1)\n          Filter: ((kind = 'rolling'::text) AND (binding = 'ok'::text))\n          Rows Removed by Filter: 3303\n          Storage: Memory  Maximum Storage: 566kB\n  CTE platform\n    ->  Aggregate  (cost=0.04..0.05 rows=1 width=1) (actual time=0.154..0.155 rows=1.00 loops=1)\n          ->  CTE Scan on eff  (cost=0.00..0.02 rows=1 width=64) (actual time=0.002..0.149 rows=4.00 loops=1)\n                Filter: (scope_kind = 'platform'::text)\n                Rows Removed by Filter: 4400\n                Storage: Memory  Maximum Storage: 486kB\n  ->  Aggregate  (cost=9035.70..9035.72 rows=1 width=82) (actual time=694.474..694.495 rows=1.00 loops=1)\n        Buffers: shared hit=2092344\n        InitPlan 6\n          ->  CTE Scan on s s_1  (cost=0.00..0.02 rows=1 width=8) (actual time=0.001..0.001 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n        InitPlan 7\n          ->  CTE Scan on platform  (cost=0.00..0.02 rows=1 width=1) (actual time=0.156..0.156 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n        InitPlan 8\n          ->  CTE Scan on platform platform_1  (cost=0.00..0.02 rows=1 width=1) (actual time=0.000..0.000 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n        ->  Merge Left Join  (cost=9033.05..9035.60 rows=1 width=128) (actual time=691.456..693.077 rows=4404.00 loops=1)\n              Merge Cond: (b.rid = b_1.rid)\n              Buffers: shared hit=2092344\n              ->  Sort  (cost=0.03..0.04 rows=1 width=104) (actual time=12.184..12.308 rows=4404.00 loops=1)\n                    Sort Key: b.rid\n                    Sort Method: quicksort  Memory: 365kB\n                    Buffers: shared hit=13285\n                    ->  CTE Scan on bound b  (cost=0.00..0.02 rows=1 width=104) (actual time=0.625..11.603 rows=4404.00 loops=1)\n                          Storage: Memory  Maximum Storage: 566kB\n                          Buffers: shared hit=13285\n              ->  GroupAggregate  (cost=9033.02..9034.58 rows=78 width=40) (actual time=679.267..680.214 rows=2603.00 loops=1)\n                    Group Key: b_1.rid\n                    Buffers: shared hit=2079059\n                    ->  Sort  (cost=9033.02..9033.21 rows=78 width=39) (actual time=679.258..679.390 rows=3906.00 loops=1)\n                          Sort Key: b_1.rid\n                          Sort Method: quicksort  Memory: 219kB\n                          Buffers: shared hit=2079059\n                          ->  Append  (cost=0.42..9030.56 rows=78 width=39) (actual time=0.012..678.821 rows=3906.00 loops=1)\n                                Buffers: shared hit=2079059\n                                ->  Nested Loop  (cost=0.42..8.47 rows=1 width=14) (actual time=0.011..5.296 rows=1551.00 loops=1)\n                                      Buffers: shared hit=11460\n                                      ->  CTE Scan on bound b_1  (cost=0.00..0.03 rows=1 width=24) (actual time=0.001..0.422 rows=3303.00 loops=1)\n                                            Filter: ((kind <> 'rolling'::text) AND (binding = 'ok'::text))\n                                            Rows Removed by Filter: 1101\n                                            Storage: Memory  Maximum Storage: 566kB\n                                      ->  Index Scan using pol_bucket_pkey on pol_bucket k  (cost=0.42..8.44 rows=1 width=22) (actual time=0.001..0.001 rows=0.47 loops=3303)\n                                            Index Cond: ((gen = b_1.gen) AND (bucket = b_1.fixed_bucket))\n                                            Index Searches: 3303\n                                            Buffers: shared hit=11460\n                                ->  Nested Loop  (cost=0.42..33.95 rows=1 width=14) (actual time=0.014..3.399 rows=2112.00 loops=1)\n                                      Buffers: shared hit=5409\n                                      ->  CTE Scan on roll b_2  (cost=0.00..0.02 rows=1 width=32) (actual time=0.006..0.846 rows=1101.00 loops=1)\n                                            Storage: Memory  Maximum Storage: 171kB\n                                      ->  Index Scan using pol_bucket_pkey on pol_bucket k_1  (cost=0.42..33.84 rows=9 width=22) (actual time=0.001..0.002 rows=1.92 loops=1101)\n                                            Index Cond: ((gen = b_2.gen) AND (bucket > b_2.lb) AND (bucket < b_2.ub))\n                                            Index Searches: 1101\n                                            Buffers: shared hit=5409\n                                ->  Nested Loop  (cost=112.76..2915.25 rows=36 width=40) (actual time=0.056..0.204 rows=81.00 loops=1)\n                                      Join Filter: (((b_3.c IS NULL) OR (o.capability = b_3.c)) AND ((b_3.ro IS NULL) OR (o.route_id = b_3.ro)) AND ((b_3.pr IS NULL) OR (o.provider_id = b_3.pr)) AND ((b_3.mo IS NULL) OR (o.model_id = b_3.mo)) AND ((b_3.pu IS NULL) OR (o.purpose = b_3.pu)))\n                                      Buffers: shared hit=253\n                                      ->  Nested Loop  (cost=112.46..1333.95 rows=4082 width=182) (actual time=0.041..0.105 rows=81.00 loops=1)\n                                            Buffers: shared hit=10\n                                            ->  CTE Scan on roll b_3  (cost=0.00..0.02 rows=1 width=192) (actual time=0.001..0.035 rows=1.00 loops=1)\n                                                  Filter: (scope_kind = 'platform'::text)\n                                                  Rows Removed by Filter: 1100\n                                                  Storage: Memory  Maximum Storage: 171kB\n                                            ->  Bitmap Heap Scan on att a  (cost=112.46..1293.10 rows=4082 width=22) (actual time=0.038..0.061 rows=81.00 loops=1)\n                                                  Recheck Cond: ((sent_at > b_3.lo) AND (sent_at <= b_3.n) AND (sent_at < b_3.first_end) AND (state = 'settled'::text))\n                                                  Heap Blocks: exact=7\n                                                  Buffers: shared hit=10\n                                                  ->  Bitmap Index Scan on att_settled  (cost=0.00..111.44 rows=4082 width=0) (actual time=0.017..0.017 rows=81.00 loops=1)\n                                                        Index Cond: ((sent_at > b_3.lo) AND (sent_at <= b_3.n) AND (sent_at < b_3.first_end))\n                                                        Index Searches: 1\n                                                        Buffers: shared hit=3\n                                      ->  Index Scan using op_pkey on op o  (cost=0.29..0.36 rows=1 width=47) (actual time=0.001..0.001 rows=1.00 loops=81)\n                                            Index Cond: (id = a.op_id)\n                                            Index Searches: 81\n                                            Buffers: shared hit=243\n                                ->  Nested Loop  (cost=5.46..314.54 rows=1 width=40) (actual time=95.289..166.267 rows=81.00 loops=1)\n                                      Join Filter: ((a_1.sent_at > b_4.lo) AND (a_1.sent_at <= b_4.n) AND (a_1.sent_at < b_4.first_end))\n                                      Rows Removed by Join Filter: 110035\n                                      Buffers: shared hit=516345\n                                      ->  Nested Loop  (cost=5.04..314.02 rows=1 width=40) (actual time=0.021..51.597 rows=100015.00 loops=1)\n                                            Buffers: shared hit=102000\n                                            ->  CTE Scan on roll b_4  (cost=0.00..0.02 rows=1 width=196) (actual time=0.001..0.208 rows=1000.00 loops=1)\n                                                  Filter: (scope_kind = 'account'::text)\n                                                  Rows Removed by Filter: 101\n                                                  Storage: Memory  Maximum Storage: 171kB\n                                            ->  Bitmap Heap Scan on op o_1  (cost=5.04..313.99 rows=1 width=51) (actual time=0.008..0.044 rows=100.02 loops=1000)\n                                                  Recheck Cond: (b_4.scope_key = account)\n                                                  Filter: (((b_4.c IS NULL) OR (capability = b_4.c)) AND ((b_4.ro IS NULL) OR (route_id = b_4.ro)) AND ((b_4.pr IS NULL) OR (provider_id = b_4.pr)) AND ((b_4.mo IS NULL) OR (model_id = b_4.mo)) AND ((b_4.pu IS NULL) OR (purpose = b_4.pu)))\n                                                  Heap Blocks: exact=100000\n                                                  Buffers: shared hit=102000\n                                                  ->  Bitmap Index Scan on op_account  (cost=0.00..5.04 rows=100 width=0) (actual time=0.002..0.002 rows=100.02 loops=1000)\n                                                        Index Cond: (account = b_4.scope_key)\n                                                        Index Searches: 1000\n                                                        Buffers: shared hit=2000\n                                      ->  Index Scan using att_op on att a_1  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=100015)\n                                            Index Cond: (op_id = o_1.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 100015\n                                            Buffers: shared hit=414345\n                                ->  Nested Loop  (cost=12.21..1264.10 rows=1 width=40) (actual time=89.866..185.147 rows=81.00 loops=1)\n                                      Join Filter: ((a_2.sent_at > b_5.lo) AND (a_2.sent_at <= b_5.n) AND (a_2.sent_at < b_5.first_end))\n                                      Rows Removed by Join Filter: 110035\n                                      Buffers: shared hit=514622\n                                      ->  Nested Loop  (cost=11.79..1263.07 rows=2 width=40) (actual time=0.244..60.142 rows=100015.00 loops=1)\n                                            Buffers: shared hit=100277\n                                            ->  CTE Scan on roll b_5  (cost=0.00..0.02 rows=1 width=196) (actual time=0.031..0.092 rows=100.00 loops=1)\n                                                  Filter: (scope_kind = 'story'::text)\n                                                  Rows Removed by Filter: 1001\n                                                  Storage: Memory  Maximum Storage: 171kB\n                                            ->  Bitmap Heap Scan on op o_2  (cost=11.79..1262.96 rows=9 width=51) (actual time=0.142..0.523 rows=1000.15 loops=100)\n                                                  Recheck Cond: (b_5.scope_key = story_id)\n                                                  Filter: (((b_5.c IS NULL) OR (capability = b_5.c)) AND ((b_5.ro IS NULL) OR (route_id = b_5.ro)) AND ((b_5.pr IS NULL) OR (provider_id = b_5.pr)) AND ((b_5.mo IS NULL) OR (model_id = b_5.mo)) AND ((b_5.pu IS NULL) OR (purpose = b_5.pu)))\n                                                  Heap Blocks: exact=100000\n                                                  Buffers: shared hit=100277\n                                                  ->  Bitmap Index Scan on op_story  (cost=0.00..11.79 rows=1000 width=0) (actual time=0.068..0.068 rows=1000.15 loops=100)\n                                                        Index Cond: (story_id = b_5.scope_key)\n                                                        Index Searches: 100\n                                                        Buffers: shared hit=277\n                                      ->  Index Scan using att_op on att a_2  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=100015)\n                                            Index Cond: (op_id = o_2.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 100015\n                                            Buffers: shared hit=414345\n                                ->  Nested Loop  (cost=112.76..2915.25 rows=36 width=40) (actual time=0.060..0.063 rows=0.00 loops=1)\n                                      Join Filter: (((b_6.c IS NULL) OR (o_3.capability = b_6.c)) AND ((b_6.ro IS NULL) OR (o_3.route_id = b_6.ro)) AND ((b_6.pr IS NULL) OR (o_3.provider_id = b_6.pr)) AND ((b_6.mo IS NULL) OR (o_3.model_id = b_6.mo)) AND ((b_6.pu IS NULL) OR (o_3.purpose = b_6.pu)))\n                                      Buffers: shared hit=3\n                                      ->  Nested Loop  (cost=112.46..1333.95 rows=4082 width=182) (actual time=0.060..0.061 rows=0.00 loops=1)\n                                            Buffers: shared hit=3\n                                            ->  CTE Scan on roll b_6  (cost=0.00..0.02 rows=1 width=192) (actual time=0.002..0.046 rows=1.00 loops=1)\n                                                  Filter: (scope_kind = 'platform'::text)\n                                                  Rows Removed by Filter: 1100\n                                                  Storage: Memory  Maximum Storage: 171kB\n                                            ->  Bitmap Heap Scan on att a_3  (cost=112.46..1293.10 rows=4082 width=22) (actual time=0.013..0.013 rows=0.00 loops=1)\n                                                  Recheck Cond: ((sent_at > b_6.lo) AND (sent_at <= b_6.n) AND (sent_at >= b_6.second_start) AND (state = 'settled'::text))\n                                                  Buffers: shared hit=3\n                                                  ->  Bitmap Index Scan on att_settled  (cost=0.00..111.44 rows=4082 width=0) (actual time=0.005..0.005 rows=0.00 loops=1)\n                                                        Index Cond: ((sent_at > b_6.lo) AND (sent_at <= b_6.n) AND (sent_at >= b_6.second_start))\n                                                        Index Searches: 1\n                                                        Buffers: shared hit=3\n                                      ->  Index Scan using op_pkey on op o_3  (cost=0.29..0.36 rows=1 width=47) (never executed)\n                                            Index Cond: (id = a_3.op_id)\n                                            Index Searches: 0\n                                ->  Nested Loop  (cost=5.46..314.54 rows=1 width=40) (actual time=150.361..150.364 rows=0.00 loops=1)\n                                      Join Filter: ((a_4.sent_at > b_7.lo) AND (a_4.sent_at <= b_7.n) AND (a_4.sent_at >= b_7.second_start))\n                                      Rows Removed by Join Filter: 110116\n                                      Buffers: shared hit=516345\n                                      ->  Nested Loop  (cost=5.04..314.02 rows=1 width=40) (actual time=0.020..47.323 rows=100015.00 loops=1)\n                                            Buffers: shared hit=102000\n                                            ->  CTE Scan on roll b_7  (cost=0.00..0.02 rows=1 width=196) (actual time=0.001..0.217 rows=1000.00 loops=1)\n                                                  Filter: (scope_kind = 'account'::text)\n                                                  Rows Removed by Filter: 101\n                                                  Storage: Memory  Maximum Storage: 171kB\n                                            ->  Bitmap Heap Scan on op o_4  (cost=5.04..313.99 rows=1 width=51) (actual time=0.007..0.041 rows=100.02 loops=1000)\n                                                  Recheck Cond: (b_7.scope_key = account)\n                                                  Filter: (((b_7.c IS NULL) OR (capability = b_7.c)) AND ((b_7.ro IS NULL) OR (route_id = b_7.ro)) AND ((b_7.pr IS NULL) OR (provider_id = b_7.pr)) AND ((b_7.mo IS NULL) OR (model_id = b_7.mo)) AND ((b_7.pu IS NULL) OR (purpose = b_7.pu)))\n                                                  Heap Blocks: exact=100000\n                                                  Buffers: shared hit=102000\n                                                  ->  Bitmap Index Scan on op_account  (cost=0.00..5.04 rows=100 width=0) (actual time=0.002..0.002 rows=100.02 loops=1000)\n                                                        Index Cond: (account = b_7.scope_key)\n                                                        Index Searches: 1000\n                                                        Buffers: shared hit=2000\n                                      ->  Index Scan using att_op on att a_4  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=100015)\n                                            Index Cond: (op_id = o_4.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 100015\n                                            Buffers: shared hit=414345\n                                ->  Nested Loop  (cost=12.21..1264.10 rows=1 width=40) (actual time=167.878..167.879 rows=0.00 loops=1)\n                                      Join Filter: ((a_5.sent_at > b_8.lo) AND (a_5.sent_at <= b_8.n) AND (a_5.sent_at >= b_8.second_start))\n                                      Rows Removed by Join Filter: 110116\n                                      Buffers: shared hit=514622\n                                      ->  Nested Loop  (cost=11.79..1263.07 rows=2 width=40) (actual time=0.240..54.868 rows=100015.00 loops=1)\n                                            Buffers: shared hit=100277\n                                            ->  CTE Scan on roll b_8  (cost=0.00..0.02 rows=1 width=196) (actual time=0.032..0.099 rows=100.00 loops=1)\n                                                  Filter: (scope_kind = 'story'::text)\n                                                  Rows Removed by Filter: 1001\n                                                  Storage: Memory  Maximum Storage: 171kB\n                                            ->  Bitmap Heap Scan on op o_5  (cost=11.79..1262.96 rows=9 width=51) (actual time=0.131..0.479 rows=1000.15 loops=100)\n                                                  Recheck Cond: (b_8.scope_key = story_id)\n                                                  Filter: (((b_8.c IS NULL) OR (capability = b_8.c)) AND ((b_8.ro IS NULL) OR (route_id = b_8.ro)) AND ((b_8.pr IS NULL) OR (provider_id = b_8.pr)) AND ((b_8.mo IS NULL) OR (model_id = b_8.mo)) AND ((b_8.pu IS NULL) OR (purpose = b_8.pu)))\n                                                  Heap Blocks: exact=100000\n                                                  Buffers: shared hit=100277\n                                                  ->  Bitmap Index Scan on op_story  (cost=0.00..11.79 rows=1000 width=0) (actual time=0.061..0.061 rows=1000.15 loops=100)\n                                                        Index Cond: (story_id = b_8.scope_key)\n                                                        Index Searches: 100\n                                                        Buffers: shared hit=277\n                                      ->  Index Scan using att_op on att a_5  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=100015)\n                                            Index Cond: (op_id = o_5.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 100015\n                                            Buffers: shared hit=414345\nPlanning:\n  Buffers: shared hit=703\nPlanning Time: 3.471 ms\nExecution Time: 695.076 ms",
-   "distant_violation": [
-    {
-     "lock_wait_ms": 0.13,
-     "query_ms": 599.308,
-     "after_lock_through_commit_ms": 599.386,
-     "rules": 4404,
-     "permitted": false,
-     "negative": 1,
-     "applied": 0
-    },
-    {
-     "lock_wait_ms": 0.086,
-     "query_ms": 555.603,
-     "after_lock_through_commit_ms": 555.688,
-     "rules": 4404,
-     "permitted": false,
-     "negative": 1,
-     "applied": 0
-    },
-    {
-     "lock_wait_ms": 0.099,
-     "query_ms": 551.962,
-     "after_lock_through_commit_ms": 552.04,
-     "rules": 4404,
-     "permitted": false,
-     "negative": 1,
-     "applied": 0
-    },
-    {
-     "lock_wait_ms": 0.08,
-     "query_ms": 569.132,
-     "after_lock_through_commit_ms": 569.2,
-     "rules": 4404,
-     "permitted": false,
-     "negative": 1,
-     "applied": 0
-    },
-    {
-     "lock_wait_ms": 0.074,
-     "query_ms": 543.176,
-     "after_lock_through_commit_ms": 543.272,
-     "rules": 4404,
-     "permitted": false,
-     "negative": 1,
-     "applied": 0
-    }
-   ],
-   "completed": true
-  },
-  "p2": {
-   "accounts": 9900,
-   "rules_per_nonempty_scope": 4,
-   "setup_seconds": 3.91,
-   "inventory": {
-    "scopes": 10002,
-    "effective_rules": 40004,
-    "older_revision_rules": 4004,
-    "effective_by_kind": {
-     "anchored_duration": 10001,
-     "lifetime": 10001,
-     "rolling": 10001,
-     "local_day": 10001
-    },
-    "account_scopes_without_settled_facts": 0,
-    "bucket_rows": 320217,
-    "projection_bytes": 4972544,
-    "bucket_bytes": 29794304,
-    "rule_inventory_bytes": 9232384,
-    "database_bytes": 85309119
-   },
-   "warmup": [
-    {
-     "lock_wait_ms": 0.187,
-     "query_ms": 666.528,
-     "after_lock_through_commit_ms": 667.426,
-     "rules": 40004,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    },
-    {
-     "lock_wait_ms": 0.08,
-     "query_ms": 654.994,
-     "after_lock_through_commit_ms": 655.905,
-     "rules": 40004,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    }
-   ],
-   "healthy": [
-    {
-     "lock_wait_ms": 0.097,
-     "query_ms": 691.532,
-     "after_lock_through_commit_ms": 692.423,
-     "rules": 40004,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    },
-    {
-     "lock_wait_ms": 0.065,
-     "query_ms": 705.664,
-     "after_lock_through_commit_ms": 706.741,
-     "rules": 40004,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    },
-    {
-     "lock_wait_ms": 0.138,
-     "query_ms": 723.532,
-     "after_lock_through_commit_ms": 724.521,
-     "rules": 40004,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    },
-    {
-     "lock_wait_ms": 0.098,
-     "query_ms": 779.385,
-     "after_lock_through_commit_ms": 780.373,
-     "rules": 40004,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    },
-    {
-     "lock_wait_ms": 0.086,
-     "query_ms": 782.406,
-     "after_lock_through_commit_ms": 783.331,
-     "rules": 40004,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    }
-   ],
-   "explain": "Subquery Scan on verdict  (cost=10539.31..10539.34 rows=1 width=32) (actual time=850.237..850.271 rows=1.00 loops=1)\n  Buffers: shared hit=2351023, temp read=1403 written=907\n  CTE s\n    ->  Result  (cost=0.00..0.01 rows=1 width=8) (actual time=0.001..0.002 rows=1.00 loops=1)\n  CTE eff\n    ->  Hash Join  (cost=731.38..2068.02 rows=1 width=70) (actual time=5.698..19.201 rows=40004.00 loops=1)\n          Hash Cond: ((r.scope_kind = pol_scope_rev.scope_kind) AND (r.scope_key = pol_scope_rev.scope_key) AND (r.revision = (max(pol_scope_rev.revision))))\n          Buffers: shared hit=659\n          ->  Seq Scan on pol_rule r  (cost=0.00..990.08 rows=44008 width=70) (actual time=0.013..2.714 rows=44008.00 loops=1)\n                Buffers: shared hit=550\n          ->  Hash  (cost=558.09..558.09 rows=9902 width=15) (actual time=5.634..5.636 rows=10002.00 loops=1)\n                Buckets: 16384  Batches: 1  Memory Usage: 597kB\n                Buffers: shared hit=109\n                ->  HashAggregate  (cost=459.07..558.09 rows=9902 width=15) (actual time=3.318..4.123 rows=10002.00 loops=1)\n                      Group Key: pol_scope_rev.scope_kind, pol_scope_rev.scope_key\n                      Batches: 1  Memory Usage: 793kB\n                      Buffers: shared hit=109\n                      ->  Seq Scan on pol_scope_rev  (cost=0.00..309.04 rows=20004 width=15) (actual time=0.007..0.728 rows=20004.00 loops=1)\n                            Buffers: shared hit=109\n  CTE bound\n    ->  Nested Loop  (cost=0.29..8.42 rows=1 width=367) (actual time=5.757..96.811 rows=40004.00 loops=1)\n          Buffers: shared hit=120671, temp written=410\n          ->  Nested Loop Left Join  (cost=0.29..8.33 rows=1 width=250) (actual time=5.744..69.279 rows=40004.00 loops=1)\n                Buffers: shared hit=120671, temp written=410\n                ->  CTE Scan on eff e  (cost=0.00..0.02 rows=1 width=192) (actual time=5.701..34.526 rows=40004.00 loops=1)\n                      Storage: Disk  Maximum Storage: 4096kB\n                      Buffers: shared hit=659, temp written=410\n                ->  Index Scan using pol_projection_pkey on pol_projection p  (cost=0.29..8.31 rows=1 width=58) (actual time=0.001..0.001 rows=1.00 loops=40004)\n                      Index Cond: (gen = e.gen)\n                      Index Searches: 40004\n                      Buffers: shared hit=120012\n          ->  CTE Scan on s  (cost=0.00..0.02 rows=1 width=8) (actual time=0.000..0.000 rows=1.00 loops=40004)\n                Storage: Memory  Maximum Storage: 17kB\n  CTE roll\n    ->  CTE Scan on bound b_9  (cost=0.00..0.04 rows=1 width=428) (actual time=0.010..4.565 rows=10001.00 loops=1)\n          Filter: ((kind = 'rolling'::text) AND (binding = 'ok'::text))\n          Rows Removed by Filter: 30003\n          Storage: Disk  Maximum Storage: 4096kB\n          Buffers: temp read=496\n  CTE platform\n    ->  Aggregate  (cost=0.04..0.05 rows=1 width=1) (actual time=2.150..2.151 rows=1.00 loops=1)\n          Buffers: temp read=411 written=1\n          ->  CTE Scan on eff  (cost=0.00..0.02 rows=1 width=64) (actual time=0.035..2.142 rows=4.00 loops=1)\n                Filter: (scope_kind = 'platform'::text)\n                Rows Removed by Filter: 40000\n                Storage: Disk  Maximum Storage: 4096kB\n                Buffers: temp read=411 written=1\n  ->  Aggregate  (cost=8462.77..8462.78 rows=1 width=82) (actual time=850.219..850.245 rows=1.00 loops=1)\n        Buffers: shared hit=2351023, temp read=1403 written=907\n        InitPlan 6\n          ->  CTE Scan on s s_1  (cost=0.00..0.02 rows=1 width=8) (actual time=0.001..0.001 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n        InitPlan 7\n          ->  CTE Scan on platform  (cost=0.00..0.02 rows=1 width=1) (actual time=2.152..2.152 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n                Buffers: temp read=411 written=1\n        InitPlan 8\n          ->  CTE Scan on platform platform_1  (cost=0.00..0.02 rows=1 width=1) (actual time=0.000..0.001 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n        ->  Merge Left Join  (cost=8460.11..8462.66 rows=1 width=128) (actual time=828.170..837.112 rows=40004.00 loops=1)\n              Merge Cond: (b.rid = b_1.rid)\n              Buffers: shared hit=2351023, temp read=992 written=906\n              ->  Sort  (cost=0.03..0.04 rows=1 width=104) (actual time=122.820..123.974 rows=40004.00 loops=1)\n                    Sort Key: b.rid\n                    Sort Method: quicksort  Memory: 3099kB\n                    Buffers: shared hit=120671, temp written=905\n                    ->  CTE Scan on bound b  (cost=0.00..0.02 rows=1 width=104) (actual time=5.760..117.421 rows=40004.00 loops=1)\n                          Storage: Disk  Maximum Storage: 4096kB\n                          Buffers: shared hit=120671, temp written=905\n              ->  GroupAggregate  (cost=8460.08..8461.64 rows=78 width=40) (actual time=705.345..709.219 rows=12182.00 loops=1)\n                    Group Key: b_1.rid\n                    Buffers: shared hit=2230352, temp read=992 written=1\n                    ->  Sort  (cost=8460.08..8460.27 rows=78 width=39) (actual time=705.336..705.740 rows=12797.00 loops=1)\n                          Sort Key: b_1.rid\n                          Sort Method: quicksort  Memory: 784kB\n                          Buffers: shared hit=2230352, temp read=992 written=1\n                          ->  Append  (cost=0.42..8457.63 rows=78 width=39) (actual time=0.027..703.837 rows=12797.00 loops=1)\n                                Buffers: shared hit=2230352, temp read=992 written=1\n                                ->  Nested Loop  (cost=0.42..8.47 rows=1 width=14) (actual time=0.025..36.550 rows=10451.00 loops=1)\n                                      Buffers: shared hit=100460, temp read=496 written=1\n                                      ->  CTE Scan on bound b_1  (cost=0.00..0.03 rows=1 width=24) (actual time=0.010..5.240 rows=30003.00 loops=1)\n                                            Filter: ((kind <> 'rolling'::text) AND (binding = 'ok'::text))\n                                            Rows Removed by Filter: 10001\n                                            Storage: Disk  Maximum Storage: 4096kB\n                                            Buffers: temp read=496 written=1\n                                      ->  Index Scan using pol_bucket_pkey on pol_bucket k  (cost=0.42..8.44 rows=1 width=22) (actual time=0.001..0.001 rows=0.35 loops=30003)\n                                            Index Cond: ((gen = b_1.gen) AND (bucket = b_1.fixed_bucket))\n                                            Index Searches: 30003\n                                            Buffers: shared hit=100460\n                                ->  Nested Loop  (cost=0.42..8.47 rows=1 width=14) (actual time=0.022..18.664 rows=2112.00 loops=1)\n                                      Buffers: shared hit=32109, temp read=496\n                                      ->  CTE Scan on roll b_2  (cost=0.00..0.02 rows=1 width=32) (actual time=0.012..8.514 rows=10001.00 loops=1)\n                                            Storage: Memory  Maximum Storage: 1535kB\n                                            Buffers: temp read=496\n                                      ->  Index Scan using pol_bucket_pkey on pol_bucket k_1  (cost=0.42..8.44 rows=1 width=22) (actual time=0.001..0.001 rows=0.21 loops=10001)\n                                            Index Cond: ((gen = b_2.gen) AND (bucket > b_2.lb) AND (bucket < b_2.ub))\n                                            Index Searches: 10001\n                                            Buffers: shared hit=32109\n                                ->  Nested Loop  (cost=112.72..2914.10 rows=36 width=40) (actual time=0.051..0.447 rows=78.00 loops=1)\n                                      Join Filter: (((b_3.c IS NULL) OR (o.capability = b_3.c)) AND ((b_3.ro IS NULL) OR (o.route_id = b_3.ro)) AND ((b_3.pr IS NULL) OR (o.provider_id = b_3.pr)) AND ((b_3.mo IS NULL) OR (o.model_id = b_3.mo)) AND ((b_3.pu IS NULL) OR (o.purpose = b_3.pu)))\n                                      Buffers: shared hit=244\n                                      ->  Nested Loop  (cost=112.42..1333.82 rows=4079 width=182) (actual time=0.034..0.353 rows=78.00 loops=1)\n                                            Buffers: shared hit=10\n                                            ->  CTE Scan on roll b_3  (cost=0.00..0.02 rows=1 width=192) (actual time=0.002..0.288 rows=1.00 loops=1)\n                                                  Filter: (scope_kind = 'platform'::text)\n                                                  Rows Removed by Filter: 10000\n                                                  Storage: Memory  Maximum Storage: 1535kB\n                                            ->  Bitmap Heap Scan on att a  (cost=112.42..1293.00 rows=4079 width=22) (actual time=0.029..0.055 rows=78.00 loops=1)\n                                                  Recheck Cond: ((sent_at > b_3.lo) AND (sent_at <= b_3.n) AND (sent_at < b_3.first_end) AND (state = 'settled'::text))\n                                                  Heap Blocks: exact=7\n                                                  Buffers: shared hit=10\n                                                  ->  Bitmap Index Scan on att_settled  (cost=0.00..111.41 rows=4079 width=0) (actual time=0.011..0.011 rows=78.00 loops=1)\n                                                        Index Cond: ((sent_at > b_3.lo) AND (sent_at <= b_3.n) AND (sent_at < b_3.first_end))\n                                                        Index Searches: 1\n                                                        Buffers: shared hit=3\n                                      ->  Index Scan using op_pkey on op o  (cost=0.29..0.36 rows=1 width=47) (actual time=0.001..0.001 rows=1.00 loops=78)\n                                            Index Cond: (id = a.op_id)\n                                            Index Searches: 78\n                                            Buffers: shared hit=234\n                                ->  Nested Loop  (cost=4.79..42.47 rows=1 width=40) (actual time=8.612..146.566 rows=78.00 loops=1)\n                                      Join Filter: ((a_1.sent_at > b_4.lo) AND (a_1.sent_at <= b_4.n) AND (a_1.sent_at < b_4.first_end))\n                                      Rows Removed by Join Filter: 110038\n                                      Buffers: shared hit=534146\n                                      ->  Nested Loop  (cost=4.37..41.95 rows=1 width=40) (actual time=0.019..53.026 rows=100015.00 loops=1)\n                                            Buffers: shared hit=119801\n                                            ->  CTE Scan on roll b_4  (cost=0.00..0.02 rows=1 width=196) (actual time=0.001..1.345 rows=9900.00 loops=1)\n                                                  Filter: (scope_kind = 'account'::text)\n                                                  Rows Removed by Filter: 101\n                                                  Storage: Memory  Maximum Storage: 1535kB\n                                            ->  Bitmap Heap Scan on op o_1  (cost=4.37..41.92 rows=1 width=51) (actual time=0.002..0.004 rows=10.10 loops=9900)\n                                                  Recheck Cond: (b_4.scope_key = account)\n                                                  Filter: (((b_4.c IS NULL) OR (capability = b_4.c)) AND ((b_4.ro IS NULL) OR (route_id = b_4.ro)) AND ((b_4.pr IS NULL) OR (provider_id = b_4.pr)) AND ((b_4.mo IS NULL) OR (model_id = b_4.mo)) AND ((b_4.pu IS NULL) OR (purpose = b_4.pu)))\n                                                  Heap Blocks: exact=100001\n                                                  Buffers: shared hit=119801\n                                                  ->  Bitmap Index Scan on op_account  (cost=0.00..4.37 rows=10 width=0) (actual time=0.001..0.001 rows=10.10 loops=9900)\n                                                        Index Cond: (account = b_4.scope_key)\n                                                        Index Searches: 9900\n                                                        Buffers: shared hit=19800\n                                      ->  Index Scan using att_op on att a_1  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=100015)\n                                            Index Cond: (op_id = o_1.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 100015\n                                            Buffers: shared hit=414345\n                                ->  Nested Loop  (cost=12.21..1263.58 rows=1 width=40) (actual time=72.381..179.207 rows=78.00 loops=1)\n                                      Join Filter: ((a_2.sent_at > b_5.lo) AND (a_2.sent_at <= b_5.n) AND (a_2.sent_at < b_5.first_end))\n                                      Rows Removed by Join Filter: 110038\n                                      Buffers: shared hit=514622\n                                      ->  Nested Loop  (cost=11.79..1263.07 rows=1 width=40) (actual time=0.585..58.400 rows=100015.00 loops=1)\n                                            Buffers: shared hit=100277\n                                            ->  CTE Scan on roll b_5  (cost=0.00..0.02 rows=1 width=196) (actual time=0.367..0.448 rows=100.00 loops=1)\n                                                  Filter: (scope_kind = 'story'::text)\n                                                  Rows Removed by Filter: 9901\n                                                  Storage: Memory  Maximum Storage: 1535kB\n                                            ->  Bitmap Heap Scan on op o_2  (cost=11.79..1262.96 rows=9 width=51) (actual time=0.123..0.516 rows=1000.15 loops=100)\n                                                  Recheck Cond: (b_5.scope_key = story_id)\n                                                  Filter: (((b_5.c IS NULL) OR (capability = b_5.c)) AND ((b_5.ro IS NULL) OR (route_id = b_5.ro)) AND ((b_5.pr IS NULL) OR (provider_id = b_5.pr)) AND ((b_5.mo IS NULL) OR (model_id = b_5.mo)) AND ((b_5.pu IS NULL) OR (purpose = b_5.pu)))\n                                                  Heap Blocks: exact=100000\n                                                  Buffers: shared hit=100277\n                                                  ->  Bitmap Index Scan on op_story  (cost=0.00..11.79 rows=1000 width=0) (actual time=0.052..0.052 rows=1000.15 loops=100)\n                                                        Index Cond: (story_id = b_5.scope_key)\n                                                        Index Searches: 100\n                                                        Buffers: shared hit=277\n                                      ->  Index Scan using att_op on att a_2  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=100015)\n                                            Index Cond: (op_id = o_2.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 100015\n                                            Buffers: shared hit=414345\n                                ->  Nested Loop  (cost=112.72..2914.10 rows=36 width=40) (actual time=0.318..0.320 rows=0.00 loops=1)\n                                      Join Filter: (((b_6.c IS NULL) OR (o_3.capability = b_6.c)) AND ((b_6.ro IS NULL) OR (o_3.route_id = b_6.ro)) AND ((b_6.pr IS NULL) OR (o_3.provider_id = b_6.pr)) AND ((b_6.mo IS NULL) OR (o_3.model_id = b_6.mo)) AND ((b_6.pu IS NULL) OR (o_3.purpose = b_6.pu)))\n                                      Buffers: shared hit=3\n                                      ->  Nested Loop  (cost=112.42..1333.82 rows=4079 width=182) (actual time=0.317..0.319 rows=0.00 loops=1)\n                                            Buffers: shared hit=3\n                                            ->  CTE Scan on roll b_6  (cost=0.00..0.02 rows=1 width=192) (actual time=0.003..0.300 rows=1.00 loops=1)\n                                                  Filter: (scope_kind = 'platform'::text)\n                                                  Rows Removed by Filter: 10000\n                                                  Storage: Memory  Maximum Storage: 1535kB\n                                            ->  Bitmap Heap Scan on att a_3  (cost=112.42..1293.00 rows=4079 width=22) (actual time=0.015..0.016 rows=0.00 loops=1)\n                                                  Recheck Cond: ((sent_at > b_6.lo) AND (sent_at <= b_6.n) AND (sent_at >= b_6.second_start) AND (state = 'settled'::text))\n                                                  Buffers: shared hit=3\n                                                  ->  Bitmap Index Scan on att_settled  (cost=0.00..111.41 rows=4079 width=0) (actual time=0.004..0.005 rows=0.00 loops=1)\n                                                        Index Cond: ((sent_at > b_6.lo) AND (sent_at <= b_6.n) AND (sent_at >= b_6.second_start))\n                                                        Index Searches: 1\n                                                        Buffers: shared hit=3\n                                      ->  Index Scan using op_pkey on op o_3  (cost=0.29..0.36 rows=1 width=47) (never executed)\n                                            Index Cond: (id = a_3.op_id)\n                                            Index Searches: 0\n                                ->  Nested Loop  (cost=4.79..42.47 rows=1 width=40) (actual time=142.565..142.567 rows=0.00 loops=1)\n                                      Join Filter: ((a_4.sent_at > b_7.lo) AND (a_4.sent_at <= b_7.n) AND (a_4.sent_at >= b_7.second_start))\n                                      Rows Removed by Join Filter: 110116\n                                      Buffers: shared hit=534146\n                                      ->  Nested Loop  (cost=4.37..41.95 rows=1 width=40) (actual time=0.015..50.863 rows=100015.00 loops=1)\n                                            Buffers: shared hit=119801\n                                            ->  CTE Scan on roll b_7  (cost=0.00..0.02 rows=1 width=196) (actual time=0.001..0.920 rows=9900.00 loops=1)\n                                                  Filter: (scope_kind = 'account'::text)\n                                                  Rows Removed by Filter: 101\n                                                  Storage: Memory  Maximum Storage: 1535kB\n                                            ->  Bitmap Heap Scan on op o_4  (cost=4.37..41.92 rows=1 width=51) (actual time=0.002..0.004 rows=10.10 loops=9900)\n                                                  Recheck Cond: (b_7.scope_key = account)\n                                                  Filter: (((b_7.c IS NULL) OR (capability = b_7.c)) AND ((b_7.ro IS NULL) OR (route_id = b_7.ro)) AND ((b_7.pr IS NULL) OR (provider_id = b_7.pr)) AND ((b_7.mo IS NULL) OR (model_id = b_7.mo)) AND ((b_7.pu IS NULL) OR (purpose = b_7.pu)))\n                                                  Heap Blocks: exact=100001\n                                                  Buffers: shared hit=119801\n                                                  ->  Bitmap Index Scan on op_account  (cost=0.00..4.37 rows=10 width=0) (actual time=0.001..0.001 rows=10.10 loops=9900)\n                                                        Index Cond: (account = b_7.scope_key)\n                                                        Index Searches: 9900\n                                                        Buffers: shared hit=19800\n                                      ->  Index Scan using att_op on att a_4  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=100015)\n                                            Index Cond: (op_id = o_4.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 100015\n                                            Buffers: shared hit=414345\n                                ->  Nested Loop  (cost=12.21..1263.58 rows=1 width=40) (actual time=178.821..178.824 rows=0.00 loops=1)\n                                      Join Filter: ((a_5.sent_at > b_8.lo) AND (a_5.sent_at <= b_8.n) AND (a_5.sent_at >= b_8.second_start))\n                                      Rows Removed by Join Filter: 110116\n                                      Buffers: shared hit=514622\n                                      ->  Nested Loop  (cost=11.79..1263.07 rows=1 width=40) (actual time=0.493..58.260 rows=100015.00 loops=1)\n                                            Buffers: shared hit=100277\n                                            ->  CTE Scan on roll b_8  (cost=0.00..0.02 rows=1 width=196) (actual time=0.298..0.382 rows=100.00 loops=1)\n                                                  Filter: (scope_kind = 'story'::text)\n                                                  Rows Removed by Filter: 9901\n                                                  Storage: Memory  Maximum Storage: 1535kB\n                                            ->  Bitmap Heap Scan on op o_5  (cost=11.79..1262.96 rows=9 width=51) (actual time=0.123..0.512 rows=1000.15 loops=100)\n                                                  Recheck Cond: (b_8.scope_key = story_id)\n                                                  Filter: (((b_8.c IS NULL) OR (capability = b_8.c)) AND ((b_8.ro IS NULL) OR (route_id = b_8.ro)) AND ((b_8.pr IS NULL) OR (provider_id = b_8.pr)) AND ((b_8.mo IS NULL) OR (model_id = b_8.mo)) AND ((b_8.pu IS NULL) OR (purpose = b_8.pu)))\n                                                  Heap Blocks: exact=100000\n                                                  Buffers: shared hit=100277\n                                                  ->  Bitmap Index Scan on op_story  (cost=0.00..11.79 rows=1000 width=0) (actual time=0.051..0.051 rows=1000.15 loops=100)\n                                                        Index Cond: (story_id = b_8.scope_key)\n                                                        Index Searches: 100\n                                                        Buffers: shared hit=277\n                                      ->  Index Scan using att_op on att a_5  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=100015)\n                                            Index Cond: (op_id = o_5.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 100015\n                                            Buffers: shared hit=414345\nPlanning:\n  Buffers: shared hit=703\nPlanning Time: 3.346 ms\nExecution Time: 851.957 ms",
-   "distant_violation": [
-    {
-     "lock_wait_ms": 0.101,
-     "query_ms": 694.981,
-     "after_lock_through_commit_ms": 695.089,
-     "rules": 40004,
-     "permitted": false,
-     "negative": 1,
-     "applied": 0
-    },
-    {
-     "lock_wait_ms": 0.118,
-     "query_ms": 670.035,
-     "after_lock_through_commit_ms": 670.126,
-     "rules": 40004,
-     "permitted": false,
-     "negative": 1,
-     "applied": 0
-    },
-    {
-     "lock_wait_ms": 0.086,
-     "query_ms": 646.345,
-     "after_lock_through_commit_ms": 646.506,
-     "rules": 40004,
-     "permitted": false,
-     "negative": 1,
-     "applied": 0
-    },
-    {
-     "lock_wait_ms": 0.065,
-     "query_ms": 650.789,
-     "after_lock_through_commit_ms": 650.878,
-     "rules": 40004,
-     "permitted": false,
-     "negative": 1,
-     "applied": 0
-    },
-    {
-     "lock_wait_ms": 0.083,
-     "query_ms": 644.082,
-     "after_lock_through_commit_ms": 644.191,
-     "rules": 40004,
-     "permitted": false,
-     "negative": 1,
-     "applied": 0
-    }
-   ],
-   "completed": true
-  },
-  "p3": {
-   "accounts": 9900,
-   "rules_per_nonempty_scope": 20,
-   "setup_seconds": 11.73,
-   "inventory": {
-    "scopes": 10002,
-    "effective_rules": 200020,
-    "older_revision_rules": 20020,
-    "effective_by_kind": {
-     "anchored_duration": 50005,
-     "lifetime": 50005,
-     "local_day": 50005,
-     "rolling": 50005
-    },
-    "account_scopes_without_settled_facts": 0,
-    "bucket_rows": 1182136,
-    "projection_bytes": 28393472,
-    "bucket_bytes": 109469696,
-    "rule_inventory_bytes": 47022080,
-    "database_bytes": 226203327
-   },
-   "warmup": [
-    {
-     "lock_wait_ms": 0.29,
-     "query_ms": 5161.165,
-     "after_lock_through_commit_ms": 5162.4,
-     "rules": 200020,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    },
-    {
-     "lock_wait_ms": 0.081,
-     "query_ms": 3694.605,
-     "after_lock_through_commit_ms": 3695.525,
-     "rules": 200020,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    }
-   ],
-   "healthy": [
-    {
-     "lock_wait_ms": 0.09,
-     "query_ms": 3088.432,
-     "after_lock_through_commit_ms": 3090.044,
-     "rules": 200020,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    },
-    {
-     "lock_wait_ms": 0.104,
-     "query_ms": 3432.599,
-     "after_lock_through_commit_ms": 3433.656,
-     "rules": 200020,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    },
-    {
-     "lock_wait_ms": 0.065,
-     "query_ms": 3315.549,
-     "after_lock_through_commit_ms": 3317.908,
-     "rules": 200020,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    },
-    {
-     "lock_wait_ms": 0.093,
-     "query_ms": 3362.631,
-     "after_lock_through_commit_ms": 3363.605,
-     "rules": 200020,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    },
-    {
-     "lock_wait_ms": 0.094,
-     "query_ms": 3345.165,
-     "after_lock_through_commit_ms": 3346.634,
-     "rules": 200020,
-     "permitted": true,
-     "negative": 0,
-     "applied": 1
-    }
-   ],
-   "explain": "Subquery Scan on verdict  (cost=16406.27..16406.30 rows=1 width=32) (actual time=3724.027..3724.057 rows=1.00 loops=1)\n  Buffers: shared hit=9517088 read=22200 written=3, temp read=13909 written=7145\n  CTE s\n    ->  Result  (cost=0.00..0.01 rows=1 width=8) (actual time=0.001..0.002 rows=1.00 loops=1)\n  CTE eff\n    ->  Hash Join  (cost=731.38..7892.59 rows=6 width=86) (actual time=5.228..67.343 rows=200020.00 loops=1)\n          Hash Cond: ((r.scope_kind = pol_scope_rev.scope_kind) AND (r.scope_key = pol_scope_rev.scope_key) AND (r.revision = (max(pol_scope_rev.revision))))\n          Buffers: shared read=3337\n          ->  Seq Scan on pol_rule r  (cost=0.00..5428.40 rows=220040 width=86) (actual time=0.132..18.476 rows=220040.00 loops=1)\n                Buffers: shared read=3228\n          ->  Hash  (cost=558.09..558.09 rows=9902 width=15) (actual time=5.038..5.040 rows=10002.00 loops=1)\n                Buckets: 16384  Batches: 1  Memory Usage: 597kB\n                Buffers: shared read=109\n                ->  HashAggregate  (cost=459.07..558.09 rows=9902 width=15) (actual time=3.417..4.000 rows=10002.00 loops=1)\n                      Group Key: pol_scope_rev.scope_kind, pol_scope_rev.scope_key\n                      Batches: 1  Memory Usage: 793kB\n                      Buffers: shared read=109\n                      ->  Seq Scan on pol_scope_rev  (cost=0.00..309.04 rows=20004 width=15) (actual time=0.075..0.952 rows=20004.00 loops=1)\n                            Buffers: shared read=109\n  CTE bound\n    ->  Nested Loop  (cost=0.43..44.31 rows=6 width=367) (actual time=5.281..581.073 rows=200020.00 loops=1)\n          Buffers: shared hit=796625 read=6792 written=3, temp written=2461\n          ->  CTE Scan on s  (cost=0.00..0.02 rows=1 width=8) (actual time=0.002..0.003 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n          ->  Nested Loop Left Join  (cost=0.43..43.86 rows=6 width=265) (actual time=5.271..458.977 rows=200020.00 loops=1)\n                Buffers: shared hit=796625 read=6792 written=3, temp written=2461\n                ->  CTE Scan on eff e  (cost=0.00..0.12 rows=6 width=192) (actual time=5.230..136.204 rows=200020.00 loops=1)\n                      Storage: Disk  Maximum Storage: 19690kB\n                      Buffers: shared read=3337, temp written=2461\n                ->  Memoize  (cost=0.43..8.45 rows=1 width=73) (actual time=0.001..0.001 rows=1.00 loops=200020)\n                      Cache Key: e.gen\n                      Cache Mode: logical\n                      Hits: 0  Misses: 200020  Evictions: 154369  Overflows: 0  Memory Usage: 8193kB\n                      Buffers: shared hit=796625 read=3455 written=3\n                      ->  Index Scan using pol_projection_pkey on pol_projection p  (cost=0.42..8.44 rows=1 width=73) (actual time=0.001..0.001 rows=1.00 loops=200020)\n                            Index Cond: (gen = e.gen)\n                            Index Searches: 200020\n                            Buffers: shared hit=796625 read=3455 written=3\n  CTE roll\n    ->  CTE Scan on bound b_9  (cost=0.00..0.17 rows=1 width=428) (actual time=0.010..23.951 rows=50005.00 loops=1)\n          Filter: ((kind = 'rolling'::text) AND (binding = 'ok'::text))\n          Rows Removed by Filter: 150015\n          Storage: Disk  Maximum Storage: 20822kB\n          Buffers: temp read=2603\n  CTE platform\n    ->  Aggregate  (cost=0.15..0.16 rows=1 width=1) (actual time=10.703..10.703 rows=1.00 loops=1)\n          Buffers: temp read=2462 written=1\n          ->  CTE Scan on eff  (cost=0.00..0.14 rows=1 width=64) (actual time=0.046..10.693 rows=20.00 loops=1)\n                Filter: (scope_kind = 'platform'::text)\n                Rows Removed by Filter: 200000\n                Storage: Disk  Maximum Storage: 19690kB\n                Buffers: temp read=2462 written=1\n  ->  Aggregate  (cost=8469.03..8469.04 rows=1 width=82) (actual time=3724.004..3724.026 rows=1.00 loops=1)\n        Buffers: shared hit=9517088 read=22200 written=3, temp read=13909 written=7145\n        InitPlan 6\n          ->  CTE Scan on s s_1  (cost=0.00..0.02 rows=1 width=8) (actual time=0.002..0.002 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n        InitPlan 7\n          ->  CTE Scan on platform  (cost=0.00..0.02 rows=1 width=1) (actual time=10.705..10.705 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n                Buffers: temp read=2462 written=1\n        InitPlan 8\n          ->  CTE Scan on platform platform_1  (cost=0.00..0.02 rows=1 width=1) (actual time=0.000..0.000 rows=1.00 loops=1)\n                Storage: Memory  Maximum Storage: 17kB\n        ->  Merge Left Join  (cost=8466.04..8468.70 rows=6 width=128) (actual time=3599.574..3655.961 rows=200020.00 loops=1)\n              Merge Cond: (b.rid = b_1.rid)\n              Buffers: shared hit=9517088 read=22200 written=3, temp read=11447 written=7144\n              ->  Sort  (cost=0.20..0.21 rows=6 width=104) (actual time=699.228..711.844 rows=200020.00 loops=1)\n                    Sort Key: b.rid\n                    Sort Method: external merge  Disk: 6664kB\n                    Buffers: shared hit=796625 read=6792 written=3, temp read=833 written=5899\n                    ->  CTE Scan on bound b  (cost=0.00..0.12 rows=6 width=104) (actual time=5.285..673.164 rows=200020.00 loops=1)\n                          Storage: Disk  Maximum Storage: 20822kB\n                          Buffers: shared hit=796625 read=6792 written=3, temp written=5063\n              ->  GroupAggregate  (cost=8465.84..8467.42 rows=79 width=40) (actual time=2900.339..2925.180 rows=42834.00 loops=1)\n                    Group Key: b_1.rid\n                    Buffers: shared hit=8720463 read=15408, temp read=10614 written=1245\n                    ->  Sort  (cost=8465.84..8466.04 rows=79 width=39) (actual time=2900.324..2906.592 rows=133822.00 loops=1)\n                          Sort Key: b_1.rid\n                          Sort Method: external merge  Disk: 3280kB\n                          Buffers: shared hit=8720463 read=15408, temp read=10614 written=1245\n                          ->  Append  (cost=0.43..8463.35 rows=79 width=39) (actual time=0.047..2882.299 rows=133822.00 loops=1)\n                                Buffers: shared hit=8720463 read=15408, temp read=10204 written=834\n                                ->  Nested Loop  (cost=0.43..8.60 rows=1 width=14) (actual time=0.046..182.935 rows=26104.00 loops=1)\n                                      Buffers: shared hit=464975 read=11174, temp read=2603 written=1\n                                      ->  CTE Scan on bound b_1  (cost=0.00..0.15 rows=1 width=24) (actual time=0.013..23.100 rows=150015.00 loops=1)\n                                            Filter: ((kind <> 'rolling'::text) AND (binding = 'ok'::text))\n                                            Rows Removed by Filter: 50005\n                                            Storage: Disk  Maximum Storage: 20822kB\n                                            Buffers: temp read=2603 written=1\n                                      ->  Index Scan using pol_bucket_pkey on pol_bucket k  (cost=0.43..8.45 rows=1 width=22) (actual time=0.001..0.001 rows=0.17 loops=150015)\n                                            Index Cond: ((gen = b_1.gen) AND (bucket = b_1.fixed_bucket))\n                                            Index Searches: 150015\n                                            Buffers: shared hit=464975 read=11174\n                                ->  Nested Loop  (cost=0.43..11.82 rows=2 width=14) (actual time=0.025..150.962 rows=107187.00 loops=1)\n                                      Buffers: shared hit=255855 read=1356, temp read=2603 written=832\n                                      ->  CTE Scan on roll b_2  (cost=0.00..0.02 rows=1 width=32) (actual time=0.012..46.784 rows=50005.00 loops=1)\n                                            Storage: Disk  Maximum Storage: 6661kB\n                                            Buffers: temp read=2603 written=832\n                                      ->  Index Scan using pol_bucket_pkey on pol_bucket k_1  (cost=0.43..11.78 rows=2 width=22) (actual time=0.001..0.002 rows=2.14 loops=50005)\n                                            Index Cond: ((gen = b_2.gen) AND (bucket > b_2.lb) AND (bucket < b_2.ub))\n                                            Index Searches: 50005\n                                            Buffers: shared hit=255855 read=1356\n                                ->  Nested Loop  (cost=112.76..2915.22 rows=36 width=40) (actual time=0.142..3.337 rows=177.00 loops=1)\n                                      Join Filter: (((b_3.c IS NULL) OR (o.capability = b_3.c)) AND ((b_3.ro IS NULL) OR (o.route_id = b_3.ro)) AND ((b_3.pr IS NULL) OR (o.provider_id = b_3.pr)) AND ((b_3.mo IS NULL) OR (o.model_id = b_3.mo)) AND ((b_3.pu IS NULL) OR (o.purpose = b_3.pu)))\n                                      Rows Removed by Join Filter: 25\n                                      Buffers: shared hit=597 read=43, temp read=833 written=1\n                                      ->  Nested Loop  (cost=112.46..1333.95 rows=4082 width=182) (actual time=0.115..3.085 rows=202.00 loops=1)\n                                            Buffers: shared hit=8 read=26, temp read=833 written=1\n                                            ->  CTE Scan on roll b_3  (cost=0.00..0.02 rows=1 width=192) (actual time=0.013..2.682 rows=5.00 loops=1)\n                                                  Filter: (scope_kind = 'platform'::text)\n                                                  Rows Removed by Filter: 50000\n                                                  Storage: Disk  Maximum Storage: 6661kB\n                                                  Buffers: temp read=833 written=1\n                                            ->  Bitmap Heap Scan on att a  (cost=112.46..1293.10 rows=4082 width=22) (actual time=0.044..0.075 rows=40.40 loops=5)\n                                                  Recheck Cond: ((sent_at > b_3.lo) AND (sent_at <= b_3.n) AND (sent_at < b_3.first_end) AND (state = 'settled'::text))\n                                                  Heap Blocks: exact=17\n                                                  Buffers: shared hit=8 read=26\n                                                  ->  Bitmap Index Scan on att_settled  (cost=0.00..111.44 rows=4082 width=0) (actual time=0.010..0.010 rows=40.40 loops=5)\n                                                        Index Cond: ((sent_at > b_3.lo) AND (sent_at <= b_3.n) AND (sent_at < b_3.first_end))\n                                                        Index Searches: 5\n                                                        Buffers: shared hit=8 read=9\n                                      ->  Index Scan using op_pkey on op o  (cost=0.29..0.36 rows=1 width=47) (actual time=0.001..0.001 rows=1.00 loops=202)\n                                            Index Cond: (id = a.op_id)\n                                            Index Searches: 202\n                                            Buffers: shared hit=589 read=17\n                                ->  Nested Loop  (cost=4.79..42.47 rows=1 width=40) (actual time=36.509..589.722 rows=177.00 loops=1)\n                                      Join Filter: ((a_1.sent_at > b_4.lo) AND (a_1.sent_at <= b_4.n) AND (a_1.sent_at < b_4.first_end))\n                                      Rows Removed by Join Filter: 385244\n                                      Buffers: shared hit=2046530 read=2744, temp read=833\n                                      ->  Nested Loop  (cost=4.37..41.95 rows=1 width=40) (actual time=0.302..276.812 rows=350068.00 loops=1)\n                                            Buffers: shared hit=597662 read=1343, temp read=833\n                                            ->  CTE Scan on roll b_4  (cost=0.00..0.02 rows=1 width=196) (actual time=0.005..6.831 rows=49500.00 loops=1)\n                                                  Filter: (scope_kind = 'account'::text)\n                                                  Rows Removed by Filter: 505\n                                                  Storage: Disk  Maximum Storage: 6661kB\n                                                  Buffers: temp read=833\n                                            ->  Bitmap Heap Scan on op o_1  (cost=4.37..41.92 rows=1 width=51) (actual time=0.002..0.005 rows=7.07 loops=49500)\n                                                  Recheck Cond: (b_4.scope_key = account)\n                                                  Filter: (((b_4.c IS NULL) OR (capability = b_4.c)) AND ((b_4.ro IS NULL) OR (route_id = b_4.ro)) AND ((b_4.pr IS NULL) OR (provider_id = b_4.pr)) AND ((b_4.mo IS NULL) OR (model_id = b_4.mo)) AND ((b_4.pu IS NULL) OR (purpose = b_4.pu)))\n                                                  Rows Removed by Filter: 3\n                                                  Heap Blocks: exact=500005\n                                                  Buffers: shared hit=597662 read=1343\n                                                  ->  Bitmap Index Scan on op_account  (cost=0.00..4.37 rows=10 width=0) (actual time=0.001..0.001 rows=10.10 loops=49500)\n                                                        Index Cond: (account = b_4.scope_key)\n                                                        Index Searches: 49500\n                                                        Buffers: shared hit=98884 read=116\n                                      ->  Index Scan using att_op on att a_1  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=350068)\n                                            Index Cond: (op_id = o_1.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 350068\n                                            Buffers: shared hit=1448868 read=1401\n                                ->  Nested Loop  (cost=12.21..1263.58 rows=1 width=40) (actual time=9.604..658.078 rows=177.00 loops=1)\n                                      Join Filter: ((a_2.sent_at > b_5.lo) AND (a_2.sent_at <= b_5.n) AND (a_2.sent_at < b_5.first_end))\n                                      Rows Removed by Join Filter: 385244\n                                      Buffers: shared hit=1951564 read=90, temp read=833\n                                      ->  Nested Loop  (cost=11.79..1263.07 rows=1 width=40) (actual time=2.837..253.708 rows=350068.00 loops=1)\n                                            Buffers: shared hit=501295 read=90, temp read=833\n                                            ->  CTE Scan on roll b_5  (cost=0.00..0.02 rows=1 width=196) (actual time=2.653..3.046 rows=500.00 loops=1)\n                                                  Filter: (scope_kind = 'story'::text)\n                                                  Rows Removed by Filter: 49505\n                                                  Storage: Disk  Maximum Storage: 6661kB\n                                                  Buffers: temp read=833\n                                            ->  Bitmap Heap Scan on op o_2  (cost=11.79..1262.96 rows=9 width=51) (actual time=0.190..0.460 rows=700.14 loops=500)\n                                                  Recheck Cond: (b_5.scope_key = story_id)\n                                                  Filter: (((b_5.c IS NULL) OR (capability = b_5.c)) AND ((b_5.ro IS NULL) OR (route_id = b_5.ro)) AND ((b_5.pr IS NULL) OR (provider_id = b_5.pr)) AND ((b_5.mo IS NULL) OR (model_id = b_5.mo)) AND ((b_5.pu IS NULL) OR (purpose = b_5.pu)))\n                                                  Rows Removed by Filter: 300\n                                                  Heap Blocks: exact=500000\n                                                  Buffers: shared hit=501295 read=90\n                                                  ->  Bitmap Index Scan on op_story  (cost=0.00..11.79 rows=1000 width=0) (actual time=0.044..0.044 rows=1000.15 loops=500)\n                                                        Index Cond: (story_id = b_5.scope_key)\n                                                        Index Searches: 500\n                                                        Buffers: shared hit=1295 read=90\n                                      ->  Index Scan using att_op on att a_2  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=350068)\n                                            Index Cond: (op_id = o_2.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 350068\n                                            Buffers: shared hit=1450269\n                                ->  Nested Loop  (cost=112.76..2915.22 rows=36 width=40) (actual time=2.703..2.705 rows=0.00 loops=1)\n                                      Join Filter: (((b_6.c IS NULL) OR (o_3.capability = b_6.c)) AND ((b_6.ro IS NULL) OR (o_3.route_id = b_6.ro)) AND ((b_6.pr IS NULL) OR (o_3.provider_id = b_6.pr)) AND ((b_6.mo IS NULL) OR (o_3.model_id = b_6.mo)) AND ((b_6.pu IS NULL) OR (o_3.purpose = b_6.pu)))\n                                      Buffers: shared hit=14 read=1, temp read=833\n                                      ->  Nested Loop  (cost=112.46..1333.95 rows=4082 width=182) (actual time=2.702..2.704 rows=0.00 loops=1)\n                                            Buffers: shared hit=14 read=1, temp read=833\n                                            ->  CTE Scan on roll b_6  (cost=0.00..0.02 rows=1 width=192) (actual time=0.004..2.676 rows=5.00 loops=1)\n                                                  Filter: (scope_kind = 'platform'::text)\n                                                  Rows Removed by Filter: 50000\n                                                  Storage: Disk  Maximum Storage: 6661kB\n                                                  Buffers: temp read=833\n                                            ->  Bitmap Heap Scan on att a_3  (cost=112.46..1293.10 rows=4082 width=22) (actual time=0.004..0.005 rows=0.00 loops=5)\n                                                  Recheck Cond: ((sent_at > b_6.lo) AND (sent_at <= b_6.n) AND (sent_at >= b_6.second_start) AND (state = 'settled'::text))\n                                                  Buffers: shared hit=14 read=1\n                                                  ->  Bitmap Index Scan on att_settled  (cost=0.00..111.44 rows=4082 width=0) (actual time=0.002..0.002 rows=0.00 loops=5)\n                                                        Index Cond: ((sent_at > b_6.lo) AND (sent_at <= b_6.n) AND (sent_at >= b_6.second_start))\n                                                        Index Searches: 5\n                                                        Buffers: shared hit=14 read=1\n                                      ->  Index Scan using op_pkey on op o_3  (cost=0.29..0.36 rows=1 width=47) (never executed)\n                                            Index Cond: (id = a_3.op_id)\n                                            Index Searches: 0\n                                ->  Nested Loop  (cost=4.79..42.47 rows=1 width=40) (actual time=557.697..557.699 rows=0.00 loops=1)\n                                      Join Filter: ((a_4.sent_at > b_7.lo) AND (a_4.sent_at <= b_7.n) AND (a_4.sent_at >= b_7.second_start))\n                                      Rows Removed by Join Filter: 385421\n                                      Buffers: shared hit=2049274, temp read=833\n                                      ->  Nested Loop  (cost=4.37..41.95 rows=1 width=40) (actual time=0.023..239.081 rows=350068.00 loops=1)\n                                            Buffers: shared hit=599005, temp read=833\n                                            ->  CTE Scan on roll b_7  (cost=0.00..0.02 rows=1 width=196) (actual time=0.003..6.632 rows=49500.00 loops=1)\n                                                  Filter: (scope_kind = 'account'::text)\n                                                  Rows Removed by Filter: 505\n                                                  Storage: Disk  Maximum Storage: 6661kB\n                                                  Buffers: temp read=833\n                                            ->  Bitmap Heap Scan on op o_4  (cost=4.37..41.92 rows=1 width=51) (actual time=0.002..0.004 rows=7.07 loops=49500)\n                                                  Recheck Cond: (b_7.scope_key = account)\n                                                  Filter: (((b_7.c IS NULL) OR (capability = b_7.c)) AND ((b_7.ro IS NULL) OR (route_id = b_7.ro)) AND ((b_7.pr IS NULL) OR (provider_id = b_7.pr)) AND ((b_7.mo IS NULL) OR (model_id = b_7.mo)) AND ((b_7.pu IS NULL) OR (purpose = b_7.pu)))\n                                                  Rows Removed by Filter: 3\n                                                  Heap Blocks: exact=500005\n                                                  Buffers: shared hit=599005\n                                                  ->  Bitmap Index Scan on op_account  (cost=0.00..4.37 rows=10 width=0) (actual time=0.001..0.001 rows=10.10 loops=49500)\n                                                        Index Cond: (account = b_7.scope_key)\n                                                        Index Searches: 49500\n                                                        Buffers: shared hit=99000\n                                      ->  Index Scan using att_op on att a_4  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=350068)\n                                            Index Cond: (op_id = o_4.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 350068\n                                            Buffers: shared hit=1450269\n                                ->  Nested Loop  (cost=12.21..1263.58 rows=1 width=40) (actual time=730.744..730.747 rows=0.00 loops=1)\n                                      Join Filter: ((a_5.sent_at > b_8.lo) AND (a_5.sent_at <= b_8.n) AND (a_5.sent_at >= b_8.second_start))\n                                      Rows Removed by Join Filter: 385421\n                                      Buffers: shared hit=1951654, temp read=833\n                                      ->  Nested Loop  (cost=11.79..1263.07 rows=1 width=40) (actual time=3.036..280.718 rows=350068.00 loops=1)\n                                            Buffers: shared hit=501385, temp read=833\n                                            ->  CTE Scan on roll b_8  (cost=0.00..0.02 rows=1 width=196) (actual time=2.867..3.327 rows=500.00 loops=1)\n                                                  Filter: (scope_kind = 'story'::text)\n                                                  Rows Removed by Filter: 49505\n                                                  Storage: Disk  Maximum Storage: 6661kB\n                                                  Buffers: temp read=833\n                                            ->  Bitmap Heap Scan on op o_5  (cost=11.79..1262.96 rows=9 width=51) (actual time=0.205..0.508 rows=700.14 loops=500)\n                                                  Recheck Cond: (b_8.scope_key = story_id)\n                                                  Filter: (((b_8.c IS NULL) OR (capability = b_8.c)) AND ((b_8.ro IS NULL) OR (route_id = b_8.ro)) AND ((b_8.pr IS NULL) OR (provider_id = b_8.pr)) AND ((b_8.mo IS NULL) OR (model_id = b_8.mo)) AND ((b_8.pu IS NULL) OR (purpose = b_8.pu)))\n                                                  Rows Removed by Filter: 300\n                                                  Heap Blocks: exact=500000\n                                                  Buffers: shared hit=501385\n                                                  ->  Bitmap Index Scan on op_story  (cost=0.00..11.79 rows=1000 width=0) (actual time=0.045..0.045 rows=1000.15 loops=500)\n                                                        Index Cond: (story_id = b_8.scope_key)\n                                                        Index Searches: 500\n                                                        Buffers: shared hit=1385\n                                      ->  Index Scan using att_op on att a_5  (cost=0.42..0.49 rows=1 width=22) (actual time=0.001..0.001 rows=1.10 loops=350068)\n                                            Index Cond: (op_id = o_5.id)\n                                            Filter: (state = 'settled'::text)\n                                            Rows Removed by Filter: 0\n                                            Index Searches: 350068\n                                            Buffers: shared hit=1450269\nPlanning:\n  Buffers: shared hit=666 read=64\nPlanning Time: 3.677 ms\nExecution Time: 3729.416 ms",
-   "distant_violation": [
-    {
-     "lock_wait_ms": 0.097,
-     "query_ms": 3232.67,
-     "after_lock_through_commit_ms": 3232.759,
-     "rules": 200020,
-     "permitted": false,
-     "negative": 1,
-     "applied": 0
-    },
-    {
-     "lock_wait_ms": 0.067,
-     "query_ms": 3254.367,
-     "after_lock_through_commit_ms": 3254.438,
-     "rules": 200020,
-     "permitted": false,
-     "negative": 1,
-     "applied": 0
-    },
-    {
-     "lock_wait_ms": 0.104,
-     "query_ms": 3274.083,
-     "after_lock_through_commit_ms": 3274.194,
-     "rules": 200020,
-     "permitted": false,
-     "negative": 1,
-     "applied": 0
-    },
-    {
-     "lock_wait_ms": 0.088,
-     "query_ms": 3261.298,
-     "after_lock_through_commit_ms": 3261.566,
-     "rules": 200020,
-     "permitted": false,
-     "negative": 1,
-     "applied": 0
-    },
-    {
-     "lock_wait_ms": 0.344,
-     "query_ms": 3137.043,
-     "after_lock_through_commit_ms": 3137.134,
-     "rules": 200020,
-     "permitted": false,
-     "negative": 1,
-     "applied": 0
-    }
-   ],
-   "completed": true
-  }
- },
- "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
- "limits": {
-  "network": "none",
-  "nano_cpus": 2000000000,
-  "memory": 805306368,
-  "pids": 128,
-  "ports": {}
- },
- "settings": {
-  "default_transaction_isolation": "read committed",
-  "jit": "on",
-  "max_parallel_workers_per_gather": "2",
-  "shared_buffers": "163848kB",
-  "work_mem": "4096kB"
- },
- "correct_setup_seconds": 1.81,
- "distant_rule": {
-  "rid": 15,
-  "held": 40000,
-  "settled": 2526110
- },
- "completed": true,
- "cleanup": {
-  "returncode": 0,
-  "stderr": ""
- }
 }

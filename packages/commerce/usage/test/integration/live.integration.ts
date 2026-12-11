@@ -41,8 +41,13 @@ const openLive = (accountId: string) =>
     }),
   );
 const authorize = (attemptId: string) =>
-  financeTransaction(t.db, (tx, fin) => authorizeAttempt(tx, fin, { attemptId, execution: 'exec-1' }));
-const busy = { status: 'committed', value: { status: 'denied', reason: 'live_busy' } };
+  financeTransaction(t.db, (tx, fin) =>
+    authorizeAttempt(tx, fin, { attemptId, execution: 'exec-1' }),
+  );
+const busy = {
+  status: 'committed',
+  value: { status: 'denied', reason: 'live_busy' },
+};
 
 test('USG-50 live spending runs one operation and one unsettled authorized call at a time; scripted does not', async () => {
   const live = await fundedAccount(t, { mode: 'live' });
@@ -52,18 +57,46 @@ test('USG-50 live spending runs one operation and one unsettled authorized call 
 
   const first = await reserved(t.db, operationId, 10n);
   const second = await reserved(t.db, operationId, 10n);
-  assert.equal((await run(t.db, (tx, fin) => authorizeAttempt(tx, fin, { attemptId: first, execution: 'exec-1' }))).status, 'authorized');
-  assert.deepEqual(await authorize(second), busy);
-  await run(t.db, (tx, fin) => settleAttempt(tx, fin, { attemptId: first, outcome: { kind: 'unknown' } }));
+  assert.equal(
+    (
+      await run(t.db, (tx, fin) =>
+        authorizeAttempt(tx, fin, { attemptId: first, execution: 'exec-1' }),
+      )
+    ).status,
+    'authorized',
+  );
   assert.deepEqual(await authorize(second), busy);
   await run(t.db, (tx, fin) =>
-    settleAttempt(tx, fin, { attemptId: first, outcome: { kind: 'not_charged', effectId: `gen-${randomUUID()}` } }),
+    settleAttempt(tx, fin, { attemptId: first, outcome: { kind: 'unknown' } }),
   );
-  assert.deepEqual(await authorize(second), { status: 'committed', value: { status: 'authorized' } });
+  assert.deepEqual(await authorize(second), busy);
   await run(t.db, (tx, fin) =>
-    settleAttempt(tx, fin, { attemptId: second, outcome: { kind: 'charged', costUsd: '0.00001', effectId: `gen-${randomUUID()}` } }),
+    settleAttempt(tx, fin, {
+      attemptId: first,
+      outcome: { kind: 'not_charged', effectId: `gen-${randomUUID()}` },
+    }),
   );
-  await run(t.db, (tx, fin) => closeOperation(tx, fin, { operationId, execution: 'exec-1', outcome: 'delivered' }));
+  assert.deepEqual(await authorize(second), {
+    status: 'committed',
+    value: { status: 'authorized' },
+  });
+  await run(t.db, (tx, fin) =>
+    settleAttempt(tx, fin, {
+      attemptId: second,
+      outcome: {
+        kind: 'charged',
+        costUsd: '0.00001',
+        effectId: `gen-${randomUUID()}`,
+      },
+    }),
+  );
+  await run(t.db, (tx, fin) =>
+    closeOperation(tx, fin, {
+      operationId,
+      execution: 'exec-1',
+      outcome: 'delivered',
+    }),
+  );
   assert.equal((await openLive(other.accountId)).status, 'committed');
 
   const scripted = await fundedAccount(t);
@@ -71,6 +104,9 @@ test('USG-50 live spending runs one operation and one unsettled authorized call 
   const b = await openBound(t.db, scripted.accountId);
   for (const op of [a, b]) {
     const attemptId = await reserved(t.db, op, 10n);
-    assert.deepEqual(await authorize(attemptId), { status: 'committed', value: { status: 'authorized' } });
+    assert.deepEqual(await authorize(attemptId), {
+      status: 'committed',
+      value: { status: 'authorized' },
+    });
   }
 });

@@ -51,7 +51,9 @@ async function transact(script: Script = {}) {
 
   const database = createDatabase(
     readDatabaseConfig({ DATABASE_URL: 'postgresql://u:p@127.0.0.1:1/x' }),
-    () => { void 0; },
+    () => {
+      void 0;
+    },
   );
   database.db.$client.connect = (async () => connection) as never;
   let outcome: { value?: string; error?: unknown };

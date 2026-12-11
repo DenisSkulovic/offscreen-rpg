@@ -2,7 +2,7 @@
 name: evidence-review
 description: Review a small evidence collection and distinguish supported findings from unsupported claims. Use for research and source comparison.
 metadata:
-  version: "1.1"
+  version: '1.1'
 ---
 
 # Evidence review

@@ -11,7 +11,9 @@ async function host(t, work) {
     { serviceName: 'game-worker' },
     { write: (line) => records.push(JSON.parse(line)) },
   );
-  const stderr = t.mock.method(globalThis.console, 'error', () => { void 0; });
+  const stderr = t.mock.method(globalThis.console, 'error', () => {
+    void 0;
+  });
   const succeeded = await hostWorker(logger, work);
   return {
     succeeded,

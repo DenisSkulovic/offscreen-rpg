@@ -373,12 +373,7 @@ function assertPrimaryWorkloadImage(documents, role, expectedImage) {
  * @param {string} releaseName
  * @param {string} namespace
  */
-function collectReleaseInventoryRows(
-  documents,
-  role,
-  releaseName,
-  namespace,
-) {
+function collectReleaseInventoryRows(documents, role, releaseName, namespace) {
   /** @type {[string, string, string, string, string][]} */
   const direct = [];
   /** @type {[string, string, string, string, string][]} */
@@ -527,7 +522,6 @@ export function helmValuesArgv(release) {
     .flatMap((path) => ['-f', path])
     .concat(release.helmValueArgs);
 }
-
 
 /** @typedef {'desired' | 'predecessor'} ObservabilityArtifactVariant */
 /** @typedef {'release-e1'} ObservabilityArtifactId */

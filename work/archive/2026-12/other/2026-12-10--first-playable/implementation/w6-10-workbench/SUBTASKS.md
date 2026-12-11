@@ -138,7 +138,6 @@
 
 **Stop:** base/target edition invariant or runtime role differs, owner contract no longer matches interval semantics, withdrawal policy treats existing committed path/version metadata as withdrawn. Return precise source/evidence to planner, do not bypass through player API or widen ACL. Any sealed proposal comparison or body release remains outside this card.
 
-
 ### T03c | Selected-attempt expense and measured usage | BUILT — ACCEPT for nonfinal source checkpoint; native local-profile evidence; W6-11 browser witness retained
 
 **Built-result confirmation (2026-12-09):** [ACCEPT at `a46ea3242`](../../../../../../sessions/entries/2026-12-09/story-workbench--expense-corrective-confirmation--8bce3bec21514a0cb5eda8da08db3c47.md); H01–H04 and M01–M03 resolved at source-checkpoint scope. [Original candidate-bound review](../../../../../../sessions/entries/2026-12-09/story-workbench--expense-built-result-review--0e99a34d52cc43cba2d70bdc64453230.md) remains historical evidence. Integrate via the existing Wave VI nonfinal checkpoint authority after refreshed custody and proportionate merged-tree checks. Reconcile any intervening Usage predicate changes before join. No grant widening or held evidence activation. Browser and consumer paging residual remain with existing owners.

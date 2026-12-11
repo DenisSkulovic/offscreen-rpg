@@ -350,7 +350,11 @@ const usageAttemptId = '00000000-0000-4000-8000-000000000001';
 /** Answers the real Usage release's reads and records its writes. */
 function releaseFake(
   step: Record<string, unknown>,
-  usage: { state?: AttemptView['state']; execution?: string; executor?: string } = {},
+  usage: {
+    state?: AttemptView['state'];
+    execution?: string;
+    executor?: string;
+  } = {},
 ) {
   const fake = fakeDb((text) => {
     if (text.includes('executor_ref')) {
@@ -396,7 +400,9 @@ function chain(rows: unknown[]): object {
     {
       get: (_target, key) =>
         key === 'then'
-          ? (resolve: (value: unknown[]) => void) => { resolve(rows); }
+          ? (resolve: (value: unknown[]) => void) => {
+              resolve(rows);
+            }
           : () => builder,
     },
   );
@@ -590,7 +596,10 @@ function moneyFake(world: Money = {}) {
       },
     ],
     usage_operation: [
-      operationRow({ deadline: '2030-01-01T00:00:00.000Z', execution: 'run-1' }),
+      operationRow({
+        deadline: '2030-01-01T00:00:00.000Z',
+        execution: 'run-1',
+      }),
     ],
     usage_account: [
       {
@@ -855,10 +864,10 @@ test('T2 releases without a permit on an erased input, a lost authority or any U
 
   // Usage refuses; nothing stays reserved.
   const busy = moneyFake({ step: reservedRow });
-  assert.deepEqual(
-    await t2(busy, { status: 'denied', reason: 'live_busy' }),
-    { kind: 'refused', reason: 'live_busy' },
-  );
+  assert.deepEqual(await t2(busy, { status: 'denied', reason: 'live_busy' }), {
+    kind: 'refused',
+    reason: 'live_busy',
+  });
   assert.deepEqual(busy.log, ['payer', 'authorize', 'release', 'commit']);
 });
 

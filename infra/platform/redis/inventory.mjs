@@ -676,7 +676,8 @@ function readEndpointsPresence(run, target) {
       slice?.kind !== 'EndpointSlice' ||
       slice?.apiVersion !== 'discovery.k8s.io/v1' ||
       slice?.metadata?.namespace !== target.namespace ||
-      slice?.metadata?.labels?.['kubernetes.io/service-name'] !== RESERVED_SERVICE ||
+      slice?.metadata?.labels?.['kubernetes.io/service-name'] !==
+        RESERVED_SERVICE ||
       typeof name !== 'string' ||
       !RESOURCE_NAME.test(name) ||
       names.has(name) ||

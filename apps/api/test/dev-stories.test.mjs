@@ -25,7 +25,11 @@ const CHANGES = `dev/stories/${ID}/publications/${ID}/changes`;
 
 const surface = (inspection) => ({
   inspection: readInspectionConfig(inspection),
-  subscriber: { subscribe: async () => async () => { void 0; } },
+  subscriber: {
+    subscribe: async () => async () => {
+      void 0;
+    },
+  },
 });
 const poc = (extra = {}) =>
   surface({ OFFSCREEN_DEPLOYMENT: 'development-poc', ...extra });
@@ -256,7 +260,9 @@ test('API-26 API-39 a refused stream open is concealed and its denial audited', 
 test('API-39 API-44 a failing dev event iterator ends the stream without exposing the error', async () => {
   const devOperations = {
     openDevStream: async () => ({
-      close() { void 0; },
+      close() {
+        void 0;
+      },
       async *[Symbol.asyncIterator]() {
         yield { type: 'changed' };
         throw new Error('secret iterator failure');
@@ -283,7 +289,9 @@ test('API-35 API-40 only a timeline row moves the event id', async () => {
   ];
   const devOperations = {
     openDevStream: async () => ({
-      close() { void 0; },
+      close() {
+        void 0;
+      },
       async *[Symbol.asyncIterator]() {
         yield* events;
       },
@@ -308,7 +316,9 @@ test('API-35 API-40 only a timeline row moves the event id', async () => {
 test('API-40 a heartbeat is a typed frame that repeats the last timeline id', async () => {
   const devOperations = {
     openDevStream: async () => ({
-      close() { void 0; },
+      close() {
+        void 0;
+      },
       async *[Symbol.asyncIterator]() {
         yield {
           type: 'timeline',

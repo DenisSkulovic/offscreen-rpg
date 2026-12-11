@@ -37,7 +37,7 @@ function fakeDb(
       statements.push(built.sql);
       params.push(built.params);
       // The finance transaction restores the lock timeout it read.
-      if (built.sql.includes('current_setting(\'lock_timeout\')')) {
+      if (built.sql.includes("current_setting('lock_timeout')")) {
         return { rows: [{ previous: '0' }] };
       }
       return { rows: answer(built.sql) };
@@ -101,11 +101,7 @@ const capture = {
 } as unknown as ConfigurationCapture;
 const run = { namespace: 'n', workflowId: 'w', runId: 'r' };
 
-const openingDigest = admissionCompositionDigest(
-  policy,
-  'opening',
-  capture,
-);
+const openingDigest = admissionCompositionDigest(policy, 'opening', capture);
 
 async function bindWith(
   row: Record<string, unknown>,

@@ -12,7 +12,9 @@ function chain<T>(value: T) {
   const link: unknown = new Proxy(() => link, {
     get: (_target, key) => {
       if (key === 'then') {
-        return (resolve: (v: unknown) => void) => { resolve(value); };
+        return (resolve: (v: unknown) => void) => {
+          resolve(value);
+        };
       }
       if (key === 'for') {
         return () => Promise.resolve(value);
@@ -56,7 +58,11 @@ const root = (mode: string, retiredAt: string | null = null) => ({
 });
 
 test('DC-63 a member of an active ordinary collection is admitted to an existing exact edition', async () => {
-  const fake = fakeTx([[root('ordinary')], [{ role: 'reader' }], [{ edition: 0 }]]);
+  const fake = fakeTx([
+    [root('ordinary')],
+    [{ role: 'reader' }],
+    [{ edition: 0 }],
+  ]);
   assert.deepEqual(await requireAdoptableEdition(fake.tx, alice, pin), {
     kind: 'ok',
     pin,

@@ -6,11 +6,11 @@
 
 **Construction planning.** The batch [WVW-01–09](../../../archive/2026-12/other/2026-12-10--domain-capabilities/implementation/EPIC.md) was planned by a delegated planner agent and spot-reviewed by central custody (scope, links, publication safety). Status is PLANNED: not commissioned and not independently reviewed.
 
-| Decision | Content |
-| --- | --- |
-| OD-1 (owner) | Approve a `@mastra/core` devDependency in `@offscreen/models` for the specimen tests |
-| OD-2 (owner) | Typed creative settings have no technical contract |
-| PD-2 (reviewer and owner confirmation) | Publication without a finance bypass: the internal, unexported `commitPublication` |
-| C1–C9 | Contradictions recorded in the group README |
+| Decision                               | Content                                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------ |
+| OD-1 (owner)                           | Approve a `@mastra/core` devDependency in `@offscreen/models` for the specimen tests |
+| OD-2 (owner)                           | Typed creative settings have no technical contract                                   |
+| PD-2 (reviewer and owner confirmation) | Publication without a finance bypass: the internal, unexported `commitPublication`   |
+| C1–C9                                  | Contradictions recorded in the group README                                          |
 
 All proof is NOT RUN.

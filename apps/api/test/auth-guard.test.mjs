@@ -25,7 +25,10 @@ function contextFor(headers) {
     request,
     context: {
       switchToHttp: () => ({ getRequest: () => request }),
-      getHandler: () => function handler() { void 0; },
+      getHandler: () =>
+        function handler() {
+          void 0;
+        },
       getClass: () => class Controller {},
     },
   };

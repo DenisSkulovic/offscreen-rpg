@@ -13,13 +13,25 @@ test('cold intent is create-only and never claims a mutation', () => {
   assert.equal(result.ok, true);
   assert.equal(result.readOnly, true);
   assert.equal(result.mutated, false);
-  assert.deepEqual(result.actions.map(a => a.op),
-    ['apply-operator', 'create-namespace', 'create-cluster', 'wait-cluster-ready']);
+  assert.deepEqual(
+    result.actions.map((a) => a.op),
+    [
+      'apply-operator',
+      'create-namespace',
+      'create-cluster',
+      'wait-cluster-ready',
+    ],
+  );
 });
 
 test('unreadable, partial, missing and conflicting states refuse', () => {
-  for (const state of [undefined, {}, { ...cold, operator: 'partial' },
-    { ...cold, cluster: 'unreadable' }, { ...cold, cluster: 'ready' }]) {
+  for (const state of [
+    undefined,
+    {},
+    { ...cold, operator: 'partial' },
+    { ...cold, cluster: 'unreadable' },
+    { ...cold, cluster: 'ready' },
+  ]) {
     const result = preview(state);
     assert.equal(result.ok, false);
     assert.deepEqual(result.actions, []);
@@ -27,7 +39,10 @@ test('unreadable, partial, missing and conflicting states refuse', () => {
 });
 
 test('authorization and digest are exact', () => {
-  for (const options of [{ authorize: 'true' }, { authorize: true, operatorManifestSha256: '' }]) {
+  for (const options of [
+    { authorize: 'true' },
+    { authorize: true, operatorManifestSha256: '' },
+  ]) {
     const result = preview(cold, options);
     assert.equal(result.ok, false);
     assert.deepEqual(result.actions, []);

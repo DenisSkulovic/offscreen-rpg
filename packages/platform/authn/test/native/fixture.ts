@@ -34,12 +34,18 @@ type Store = ReturnType<typeof createDatabase>;
 export type Instance = ReturnType<typeof createAuth>;
 
 const connect = (url: string) =>
-  createDatabase(readDatabaseConfig({ DATABASE_URL: url }), () => { void 0; });
+  createDatabase(readDatabaseConfig({ DATABASE_URL: url }), () => {
+    void 0;
+  });
 
 // ---- GitHub stand-in --------------------------------------------------------------------------
 
 export type Failure = 'stall' | 'token-error' | 'user-invalid' | 'user-500';
-export interface Identity { id: number; email: string; fail?: Failure }
+export interface Identity {
+  id: number;
+  email: string;
+  fail?: Failure;
+}
 const identities = new Map<string, Identity>(); // authorization code -> identity
 /** Every call the stand-in received. */
 export const providerCalls: { path: string; code: string; at: number }[] = [];
@@ -63,13 +69,16 @@ function github(url: URL, init: RequestInit | undefined): Promise<Response> {
       );
   providerCalls.push({ path: url.pathname, code, at: performance.now() });
   const identity = identities.get(code);
-  if (!identity) {return Promise.resolve(new Response(null, { status: 401 }));}
+  if (!identity) {
+    return Promise.resolve(new Response(null, { status: 401 }));
+  }
   if (tokenCall) {
     if (identity.fail === 'stall') {
       // Never answers; only the provider's own deadline can settle it.
       return new Promise((_, reject) => {
-        init?.signal?.addEventListener('abort', () => { reject(init.signal?.reason); },
-        );
+        init?.signal?.addEventListener('abort', () => {
+          reject(init.signal?.reason);
+        });
       });
     }
     return Promise.resolve(
@@ -113,8 +122,11 @@ export class Jar {
       const index = pair.indexOf('=');
       const name = pair.slice(0, index);
       const value = pair.slice(index + 1);
-      if (value === '' || /max-age=0/i.test(line)) {this.cookies.delete(name);}
-      else {this.cookies.set(name, value);}
+      if (value === '' || /max-age=0/i.test(line)) {
+        this.cookies.delete(name);
+      } else {
+        this.cookies.set(name, value);
+      }
     }
     return set;
   }
@@ -243,10 +255,10 @@ export async function captureOutput<T>(run: () => Promise<T>) {
   const streams = [process.stdout, process.stderr];
   const originals = streams.map((stream) => stream.write.bind(stream));
   streams.forEach((stream, i) => {
-    stream.write = ((chunk: unknown, ...rest: never[]) => {
+    stream.write = (chunk: unknown, ...rest: never[]) => {
       written.push(String(chunk));
       return originals[i]!(chunk as string, ...rest);
-    });
+    };
   });
   try {
     return { result: await run(), output: written.join('') };
@@ -340,7 +352,9 @@ export function useNativeStore(ready: () => void) {
   after(async () => {
     globalThis.fetch = realFetch;
     assert.deepEqual(foreignCalls, [], 'a request left for a foreign host');
-    for (const store of opened.splice(0)) {await store.close();}
+    for (const store of opened.splice(0)) {
+      await store.close();
+    }
     await inspect?.close();
     inspect = undefined;
     if (created.database) {

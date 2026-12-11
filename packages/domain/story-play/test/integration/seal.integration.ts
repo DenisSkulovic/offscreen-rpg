@@ -344,7 +344,9 @@ test('a failure after the passage content is written leaves no content, receipt,
         live,
       ),
       (e) =>
-        String((e as { cause?: unknown }).cause ?? e).includes('injected seal fault'),
+        String((e as { cause?: unknown }).cause ?? e).includes(
+          'injected seal fault',
+        ),
     );
   } finally {
     await admin.query('drop trigger seal_fault on story_play_attempt');
@@ -1320,7 +1322,11 @@ test('after COMMIT, an abort changes nothing and a lost acknowledgement is unkno
   await sealProposal(
     {
       ...ctx,
-      db: aroundSealTransaction(ctx.db, { committed: () => { abort.abort(); } }),
+      db: aroundSealTransaction(ctx.db, {
+        committed: () => {
+          abort.abort();
+        },
+      }),
     },
     direct(),
     applied.invocation,

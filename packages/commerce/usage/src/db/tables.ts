@@ -159,7 +159,9 @@ export const usageOperation = pgTable(
   },
   (t) => [
     index('usage_operation_account_idx').on(t.accountId, t.openedDay),
-    index('usage_operation_open_idx').on(t.mode).where(sql`closed_at is null`),
+    index('usage_operation_open_idx')
+      .on(t.mode)
+      .where(sql`closed_at is null`),
     check('usage_operation_mode_check', oneOf('mode', MODES)),
     check('usage_operation_task_check', bytes('task_key')),
     check('usage_operation_actor_check', bytes('actor_id')),

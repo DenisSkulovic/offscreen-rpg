@@ -18,9 +18,13 @@ test('API-48 API-62 completion logs carry only safe fields, for success, 404, re
     { write: (l) => lines.push(JSON.parse(l)) },
   );
   const database = {
-    close: async () => { void 0; },
+    close: async () => {
+      void 0;
+    },
     db: {},
-    checkConnection: async () => { void 0; },
+    checkConnection: async () => {
+      void 0;
+    },
   };
   const auth = createAuth(database.db, {
     origin: ORIGIN,
@@ -122,7 +126,9 @@ async function recordsFor(handler, client) {
     headers: { authorization: 'Bearer SECRET-BEARER' },
     agent: false,
   });
-  outgoing.on('error', () => { void 0; });
+  outgoing.on('error', () => {
+    void 0;
+  });
   outgoing.end();
   await client(outgoing, reached);
   await over;
@@ -143,7 +149,9 @@ const leaveBeforeHeaders = async (outgoing, reached) => {
 };
 const leaveAfterFirstChunk = async (outgoing) => {
   const [response] = await once(outgoing, 'response');
-  response.on('error', () => { void 0; });
+  response.on('error', () => {
+    void 0;
+  });
   await once(response, 'data');
   outgoing.destroy();
 };
@@ -184,7 +192,9 @@ const terminalCases = [
   },
   {
     name: 'a disconnect before the headers',
-    handler: () => { void 0; },
+    handler: () => {
+      void 0;
+    },
     client: leaveBeforeHeaders,
     expected: { msg: 'request aborted', level: 'info' },
   },

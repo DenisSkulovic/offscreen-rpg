@@ -365,7 +365,9 @@ test('@narrow at 320 px each panel is usable and the page still scrolls', async 
   // Short enough that even the nearly empty documents panel leaves something to scroll.
   await page.setViewportSize({ width: 320, height: 400 });
   for (const name of ['Agent execution', 'Documents'] as const) {
-    await page.evaluate(() => { window.scrollTo(0, 0); });
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
     await openPanel(page, name);
     await expect(toggle(page, 'Documents')).toBeInViewport({ ratio: 1 });
     await expect(toggle(page, 'Agent execution')).toBeInViewport({ ratio: 1 });
@@ -542,6 +544,12 @@ test('a launch that asks for inspection without permission creates no story', as
   await expect(page.getByText('No stories yet')).toBeVisible();
 });
 
-test.fixme('[HELD: W6-10 detail reads] expense of a step shows', async () => { void 0; });
-test.fixme('[HELD: W6-10 detail reads] exact revision, body and publication change show', async () => { void 0; });
-test.fixme('[HELD: W6-10 G02, no designation revoke producer] revoking during a preview closes the stream', async () => { void 0; });
+test.fixme('[HELD: W6-10 detail reads] expense of a step shows', async () => {
+  void 0;
+});
+test.fixme('[HELD: W6-10 detail reads] exact revision, body and publication change show', async () => {
+  void 0;
+});
+test.fixme('[HELD: W6-10 G02, no designation revoke producer] revoking during a preview closes the stream', async () => {
+  void 0;
+});

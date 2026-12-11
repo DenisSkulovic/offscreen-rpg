@@ -58,7 +58,9 @@ const server = createServer((request, response) => {
     scenario.markClosed();
   });
   if (scenario.stall === 'headers') {
-    response.flushHeaders = () => { void 0; };
+    response.flushHeaders = () => {
+      void 0;
+    };
     return;
   }
   response.writeHead(scenario.stall === 'success-body' ? 200 : 500, {
@@ -78,22 +80,32 @@ before(async () => {
     const headers = new Headers(init?.headers);
     // The token exchange carries no bearer; its scenario rides in the code.
     const code = new URLSearchParams(String(init?.body ?? '')).get('code');
-    if (code) {headers.set('x-scenario', code);}
+    if (code) {
+      headers.set('x-scenario', code);
+    }
     return realFetch(`${base}${url.pathname}`, { ...init, headers });
   };
 });
 
 after(async () => {
   globalThis.fetch = realFetch;
-  for (const response of open) {response.destroy();}
-  await new Promise<void>((resolve) => server.close(() => { resolve(); }));
+  for (const response of open) {
+    response.destroy();
+  }
+  await new Promise<void>((resolve) =>
+    server.close(() => {
+      resolve();
+    }),
+  );
 });
 
 const provider = github({ clientId: 'synthetic', clientSecret: 'synthetic' });
 
 async function run(call: Call, stall: Stall) {
   const key = `${call}-${stall}`;
-  let markClosed = () => { void 0; };
+  let markClosed = () => {
+    void 0;
+  };
   const closed = new Promise<void>((resolve) => (markClosed = resolve));
   const scenario: Scenario = {
     call,
@@ -114,7 +126,9 @@ async function run(call: Call, stall: Stall) {
       : provider.getUserInfo({ accessToken: key });
   // Finite watchdog: a broken deadline fails the test instead of hanging it.
   const watchdog = new Promise<'hung'>((resolve) =>
-    setTimeout(() => { resolve('hung'); }, 9_000).unref(),
+    setTimeout(() => {
+      resolve('hung');
+    }, 9_000).unref(),
   );
   const result = await Promise.race([
     outcome.then(
@@ -127,12 +141,11 @@ async function run(call: Call, stall: Stall) {
   return { scenario, result, elapsed };
 }
 
-const cases: [Call, Stall][] = (
-  ['token', 'user', 'emails'] as const
-).flatMap((call) =>
-  (['headers', 'success-body', 'error-body'] as const).map(
-    (stall) => [call, stall] as [Call, Stall],
-  ),
+const cases: [Call, Stall][] = (['token', 'user', 'emails'] as const).flatMap(
+  (call) =>
+    (['headers', 'success-body', 'error-body'] as const).map(
+      (stall) => [call, stall] as [Call, Stall],
+    ),
 );
 
 test('AN-49 each GitHub call settles at its deadline, once, with no result', async () => {
@@ -152,7 +165,9 @@ test('AN-49 each GitHub call settles at its deadline, once, with no result', asy
     await Promise.race([
       scenario.closed,
       new Promise((_, reject) =>
-        setTimeout(() => { reject(new Error(`${label}: still open`)); }, 2_000),
+        setTimeout(() => {
+          reject(new Error(`${label}: still open`));
+        }, 2_000),
       ),
     ]);
   }

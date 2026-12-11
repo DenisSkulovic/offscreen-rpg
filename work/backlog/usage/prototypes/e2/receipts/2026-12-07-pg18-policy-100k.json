@@ -38,13 +38,13 @@
   "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
   "initial_full_audit": "0:0",
   "boundaries": [
-    {"rule": 2, "now": "2026-03-29 10:30:00+00", "debit": "18"},
-    {"rule": 2, "now": "2026-10-25 10:30:00+00", "debit": "4"},
-    {"rule": 5, "now": "2026-03-29 10:30:00+00", "debit": "8"},
-    {"rule": 6, "now": "2026-03-29 10:30:00+00", "debit": "8"},
-    {"rule": 8, "now": "2026-03-29 10:30:00+00", "debit": "2"},
-    {"rule": 2, "now": "2026-03-29 10:30:00+00", "debit": "125019"},
-    {"rule": 6, "now": "2026-03-29 10:30:00+00", "debit": "125009"}
+    { "rule": 2, "now": "2026-03-29 10:30:00+00", "debit": "18" },
+    { "rule": 2, "now": "2026-10-25 10:30:00+00", "debit": "4" },
+    { "rule": 5, "now": "2026-03-29 10:30:00+00", "debit": "8" },
+    { "rule": 6, "now": "2026-03-29 10:30:00+00", "debit": "8" },
+    { "rule": 8, "now": "2026-03-29 10:30:00+00", "debit": "2" },
+    { "rule": 2, "now": "2026-03-29 10:30:00+00", "debit": "125019" },
+    { "rule": 6, "now": "2026-03-29 10:30:00+00", "debit": "125009" }
   ],
   "fixed_window_oracle_mismatches": 0,
   "closed_unknown_full_audit": "0:0",
@@ -55,5 +55,5 @@
   "bucket_rows": 2135,
   "projection_bytes": 286720,
   "completed": true,
-  "cleanup": {"returncode": 0, "stderr": ""}
+  "cleanup": { "returncode": 0, "stderr": "" }
 }

@@ -3,6 +3,7 @@
 **Baseline:** main fast-forwarded to `aae1a11f1` (governance commit: successor-owned adaptation). Wave V `10aaebc81` is not in main. `planning/wave-vi-construction` is at `a4881fcbb`: W6-07 is PLANNED, not commissioned, and still owns `apps/worker/src/**`. Unrelated worktrees and unpushed branches were not touched.
 
 **Owner input:** the owner pasted the supervisor's cycle-2 instructions:
+
 - INFRA: one independent reviewer, plus actual MONO/DEV/OBS answers.
 - MONO: the adjusted discriminator, if the owner permits it.
 - ADM: send the §9 offers to AuthN/AUTHZ, DB/security, DEV/API and Stories, and resolve A.
@@ -13,6 +14,7 @@ The owner then **explicitly authorized** the bounded MONO run, by answer to a di
 **Method:** independent reviews and counterpart answers came from fresh-context read-only `design-challenger` (Sonnet) agents. Each counterpart agent acted for that owner's accepted contracts, following the Wave VI precedent; their answers are not human ratification. The coordinator verified the reviewers' material anchors in source.
 
 **Outcomes:**
+
 - **INFRA A/B1.**
   - Independent review: DEFENDED WITH CONDITIONS (M1–M4, L1–L4, no High). Corrections were applied, and focused confirmation came back CONFIRMED at `a515361d2`.
   - Counterparts: MONO ACCEPT (custodian); DEV and OBS ACCEPT WITH CONDITIONS. OBS chose retirement of the partial-install gate over a refusal stub.
@@ -36,6 +38,7 @@ The owner then **explicitly authorized** the bounded MONO run, by answer to a di
 **Evidence limits:** reviews are source reading only. The MONO run is the only execution, and it ran in disposable copies. Native, CI, image and runtime proof: NOT RUN.
 
 **Next handoff:**
+
 - Owner: A/B1 acceptance briefing for INFRA, MONO selection (T recommended), the ADM M3 decision.
 - DEV: a launcher Change request for Admin opt-in.
 - Stories: a later change adding the two reads before ADM B1 construction.

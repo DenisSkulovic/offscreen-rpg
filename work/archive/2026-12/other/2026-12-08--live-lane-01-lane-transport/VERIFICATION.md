@@ -4,17 +4,17 @@ Recorded 2026-12-08 (Europe/Vilnius). **Focused built-source review corrections*
 
 ## Migration
 
-| Identity | Notes |
-| --- | --- |
+| Identity                     | Notes                                                                                                                                                                   |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0014_clammy_wonder_man.sql` | Adds `transport`, extends `mode`, composite `usage_lane_transport_mode_check`; `UPDATE` backfill to `scripted` then `NOT NULL`; no implicit default for future inserts. |
-| `check:schema` | **PASS** (2026-12-08, post-correction). |
+| `check:schema`               | **PASS** (2026-12-08, post-correction).                                                                                                                                 |
 
 ## Unit
 
 Command: `pnpm --filter @offscreen/usage test`
 
-| Suite | Result |
-| --- | --- |
+| Suite               | Result                                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | All unit tests (81) | **PASS** — includes `lane-transport.test.ts` (command digests, `decideLane` transport/live rules, malformed approval refusal). |
 
 ## Native integration (disposable PostgreSQL)
@@ -31,9 +31,9 @@ env -u DATABASE_URL \
   node --test --test-concurrency=1 build/test/integration/lane-transport.integration.js
 ```
 
-| Suite | Tests | Result |
-| --- | ---: | --- |
-| `lane-transport.integration.ts` | 6 | **PASS** |
+| Suite                           | Tests | Result   |
+| ------------------------------- | ----: | -------- |
+| `lane-transport.integration.ts` |     6 | **PASS** |
 
 ### Corrections proved in native runs
 

@@ -18,11 +18,11 @@
 
 ## Corrective findings
 
-| ID | Prior severity | Disposition | Evidence |
-| --- | --- | --- | --- |
-| H01 | High | RESOLVED in plan | W6-11 T01/T04 owns one existing harness, profile-specific entry/transport, real predeclared synthetic inspector users and funding, explicit TLS and teardown, ordinary release and positive local controls, N03/G03 shared receipt. |
-| H02 | High | RESOLVED in plan | T05 explicitly unsets all three inherited inspection/preview keys before Worker role load; no preview projection; public and internal launcher witnesses assigned. |
-| M01 | Medium | RESOLVED | T02 filter now names `@offscreen/story-workbench-web`; actual manifest declares `test: vitest run`. |
+| ID  | Prior severity | Disposition      | Evidence                                                                                                                                                                                                                            |
+| --- | -------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| H01 | High           | RESOLVED in plan | W6-11 T01/T04 owns one existing harness, profile-specific entry/transport, real predeclared synthetic inspector users and funding, explicit TLS and teardown, ordinary release and positive local controls, N03/G03 shared receipt. |
+| H02 | High           | RESOLVED in plan | T05 explicitly unsets all three inherited inspection/preview keys before Worker role load; no preview projection; public and internal launcher witnesses assigned.                                                                  |
+| M01 | Medium         | RESOLVED         | T02 filter now names `@offscreen/story-workbench-web`; actual manifest declares `test: vitest run`.                                                                                                                                 |
 
 H01: `apps/web/e2e/support/stack.ts` currently builds/starts `main.js`, Next production and HTTP gateway, owns process and DB teardown; `producer-env.ts::serviceEnvs` builds explicit child env with guard preload and ordinary host alias. `next.config.ts` requires HTTPS loopback for development rewrite. `infra/development/host-identity.mjs::{setupIdentity,validateIdentity,derivedEnv,waitForApi}` supplies private leaf identity, separate role key/trust projection and bounded verified HTTPS readiness. The selected temporary directory/namespace is compatible with those helpers. Adapt void-success `waitForApi` to the existing boolean `ManagedProcess.ready` contract without weakening error handling. `fixtures/auth.ts::createSessions` already saves real generated users and mints cookies for the browser origin; `support/funding.ts::fundUser` claims preset account IDs with existing Usage operator commands. Split createUser/signInKnown, use actual TestUser.userId, fund exactly once before API startup and close the fixture DB. The new private state fields, global profile validation, build filter and profile-specific specs are explicit T01/T04 responsibilities. Preserve ordinary callers, guard preload and no provider keys, never use real owner state or production test hooks. `deployment-gating.spec.ts` currently treats timeout as a positive control on main.js; correction replaces that with successful local dev-main readiness and cleanup, then tests fixed release preflight refusal with either forbidden key including empty under forged development-poc. The API test is separately responsible for pre-import/no-connect witness. Release artifact absence still requires N01/N02. `access.spec.ts` positive fixmes are enabled only for actual metadata/embedded coverage; sensitive exact bodies, expense, revisions, preview and real revocation are not claimed from route fault simulation. W6-10 G02 native authority and audit witnesses remain mandatory. No second stack implementation.
 
@@ -32,28 +32,28 @@ M01: `packages/web/story-workbench/package.json` name and test script inspected.
 
 ## Review dimensions
 
-| Gate | Result | Diagnostic |
-| --- | --- | --- |
-| G0 | PASS | Exact published candidate and ratified authority; local custody unobserved, guard before dispatch. |
-| G1 | PASS | Former H01/H02 source and caller omissions are mapped to actual symbols. Focused scope, not a new complete caller inventory. |
-| G2 | PASS (reused) | No design change; original defense and pass-01 compatibility evidence retained. |
-| G3 | PASS | Corrected T02/T03/T04/T05 and W6-11 T01/T04 are sufficiently determined for execution. |
-| G4 | PASS | First dispatch T01, T02 behavior and T04 core after commission and custody check; W6-11 already commissioned fixture authorship proceeds under one custodian. |
-| G5 | PASS | One harness owner, one sequential disposable stack at a time; T03 consumes T01/T02, T05 consumes T04; no unrelated W6-10 wait. |
-| G6 | PASS for proof assignment | P03, N03, W6-10 G02/G03 and W6-11 G02 aligned; actual proof NOT RUN. |
-| G7 | PASS (reused/affected delta checked) | No new Change/harness or duplicate run; revised test estimate +220–450 lines, shared work counted once; existing measured footprint and archival obligation retained. |
+| Gate | Result                               | Diagnostic                                                                                                                                                            |
+| ---- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G0   | PASS                                 | Exact published candidate and ratified authority; local custody unobserved, guard before dispatch.                                                                    |
+| G1   | PASS                                 | Former H01/H02 source and caller omissions are mapped to actual symbols. Focused scope, not a new complete caller inventory.                                          |
+| G2   | PASS (reused)                        | No design change; original defense and pass-01 compatibility evidence retained.                                                                                       |
+| G3   | PASS                                 | Corrected T02/T03/T04/T05 and W6-11 T01/T04 are sufficiently determined for execution.                                                                                |
+| G4   | PASS                                 | First dispatch T01, T02 behavior and T04 core after commission and custody check; W6-11 already commissioned fixture authorship proceeds under one custodian.         |
+| G5   | PASS                                 | One harness owner, one sequential disposable stack at a time; T03 consumes T01/T02, T05 consumes T04; no unrelated W6-10 wait.                                        |
+| G6   | PASS for proof assignment            | P03, N03, W6-10 G02/G03 and W6-11 G02 aligned; actual proof NOT RUN.                                                                                                  |
+| G7   | PASS (reused/affected delta checked) | No new Change/harness or duplicate run; revised test estimate +220–450 lines, shared work counted once; existing measured footprint and archival obligation retained. |
 
 ## Dispatch and proof ownership
 
-| Task | Owner / dependency | Release |
-| --- | --- | --- |
-| E3 T01 | UI manifest/lock custodian | After commission, parallel |
-| E3 T02 state | Workbench shared-view custody; T01 for final layout | After commission, parallel |
-| E3 T04 core | API/INFRA custody; preflight negative in API tests | After commission, parallel |
-| E3 T03 | T01/T02 exports; W6-11 owns browser specs | Dependency-gated source |
-| E3 T05 | T04 entry names; DEV launcher/config custody | Dependency-gated source |
-| W6-11 T01/T04 | Existing commissioned harness/spec custodian; E3 parent coordinates one joint N03/G02 receipt | Independent fixture authorship; execution after producer postconditions |
-| W6-10 T05/T07 | Actual typed heartbeat, replay/queued authorization and audit | Existing authorized construction proceeds independently; proof before activation |
+| Task          | Owner / dependency                                                                            | Release                                                                          |
+| ------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| E3 T01        | UI manifest/lock custodian                                                                    | After commission, parallel                                                       |
+| E3 T02 state  | Workbench shared-view custody; T01 for final layout                                           | After commission, parallel                                                       |
+| E3 T04 core   | API/INFRA custody; preflight negative in API tests                                            | After commission, parallel                                                       |
+| E3 T03        | T01/T02 exports; W6-11 owns browser specs                                                     | Dependency-gated source                                                          |
+| E3 T05        | T04 entry names; DEV launcher/config custody                                                  | Dependency-gated source                                                          |
+| W6-11 T01/T04 | Existing commissioned harness/spec custodian; E3 parent coordinates one joint N03/G02 receipt | Independent fixture authorship; execution after producer postconditions          |
+| W6-10 T05/T07 | Actual typed heartbeat, replay/queued authorization and audit                                 | Existing authorized construction proceeds independently; proof before activation |
 
 First implementation action: record READY and owner commission in existing front doors; verify actual local branch/worktree/dirty paths and shared-write custody; dispatch first source wave on `implementation/story-workbench` / `change/dwb-e3-01-embedded-workbench` under repository Git rules. No repeated architecture defense or full readiness review. Existing W6-10 scope remains independent. Actual sensitive-detail, exact-body and preview holds stay with their owning proofs; no preview publisher/subscriber grants, real owner data, paid provider calls or deployment.
 
@@ -107,26 +107,26 @@ Required correction: in the existing launcher, before `load_role worker`, clear 
 
 ## Review dimensions
 
-| Gate | Result | Diagnostic |
-| --- | --- | --- |
-| G0 | PASS | Published candidate, recorded design authority, proposed branch and pending commission verified; local worktrees/dirty state unobserved and dispatch guard required. |
-| G1 | FAIL | H01 identifies actual incompatible browser callers; H02 identifies inherited environment not mapped. Full code-search inventory unavailable. |
-| G2 | PASS | Selected native mechanism and source compatibility remain determined; no new package architecture, authority or business decision. H02 is a launcher implementation omission, not architecture. |
-| G3 | FAIL | T03/T04/N03 fixture ownership and T05 environment scrub incomplete. T01/T02 source anchors support bounded implementation, subject to candidate refresh. |
-| G4 | FAIL | Complete Change not ready for commission; affected correction needed. First safe potential dispatch remains T01, T02 state, T04 core registration after scoped authority. |
-| G5 | PASS | Real edges T01→T02 layout, T01/T02→T03, T04→T05; shared manifest/lock, Workbench views and API tests serialized. Existing W6-10 stream and metadata authorship are independent; H01 requires harness resource ownership to be explicit. |
-| G6 | FAIL | P01–P03 and N01/N02 appropriately distinguish source and actual artifact evidence, but N03 positive profile is not mapped. W6-10 replay and metadata native proof is retained, no hold waiver. |
-| G7 | PASS | One outcome and five bounded tasks; existing package/launcher, no extra framework. Parent batches expensive tests and measures footprint. Archive through existing Change lifecycle after actual acceptance. |
+| Gate | Result | Diagnostic                                                                                                                                                                                                                              |
+| ---- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G0   | PASS   | Published candidate, recorded design authority, proposed branch and pending commission verified; local worktrees/dirty state unobserved and dispatch guard required.                                                                    |
+| G1   | FAIL   | H01 identifies actual incompatible browser callers; H02 identifies inherited environment not mapped. Full code-search inventory unavailable.                                                                                            |
+| G2   | PASS   | Selected native mechanism and source compatibility remain determined; no new package architecture, authority or business decision. H02 is a launcher implementation omission, not architecture.                                         |
+| G3   | FAIL   | T03/T04/N03 fixture ownership and T05 environment scrub incomplete. T01/T02 source anchors support bounded implementation, subject to candidate refresh.                                                                                |
+| G4   | FAIL   | Complete Change not ready for commission; affected correction needed. First safe potential dispatch remains T01, T02 state, T04 core registration after scoped authority.                                                               |
+| G5   | PASS   | Real edges T01→T02 layout, T01/T02→T03, T04→T05; shared manifest/lock, Workbench views and API tests serialized. Existing W6-10 stream and metadata authorship are independent; H01 requires harness resource ownership to be explicit. |
+| G6   | FAIL   | P01–P03 and N01/N02 appropriately distinguish source and actual artifact evidence, but N03 positive profile is not mapped. W6-10 replay and metadata native proof is retained, no hold waiver.                                          |
+| G7   | PASS   | One outcome and five bounded tasks; existing package/launcher, no extra framework. Parent batches expensive tests and measures footprint. Archive through existing Change lifecycle after actual acceptance.                            |
 
 ## Dispatch and owner checks
 
-| Task | Actual anchors | Dependencies / custody | Disposition |
-| --- | --- | --- | --- |
-| T01 | design-system manifest/index/ScrollArea | UI lockfile custodian; exact pin, keyboard/ref tests | Construction plan supported; independent after commission |
-| T02 | Workbench screen, query options, SSE hook, inspection DTO | T01 for final layout; W6-10 shared views serialized; typed heartbeat plus replay/queued authority proof for activation | State authorship supported; metadata-only; no sensitive or preview activation |
-| T03 | Now/launch pages, LaunchStatusScreen, next config, tsconfig | T01/T02 exports; Web artifact proof | Core host source determined; H01 blocks complete task/proof mapping |
-| T04 | app.module/app/server/start-api/main/admin entry, DevStoriesModule, Docker | API/INFRA custody; shared W6 HTTP tests serialized; retain logger injection | Core native registration and release source determined; H01 affected caller/proof mapping |
-| T05 | readRole/emit/playApi/playWorker, launcher | T04 names; DEV custody; config/launcher tests | H02 correction required |
+| Task | Actual anchors                                                             | Dependencies / custody                                                                                                 | Disposition                                                                               |
+| ---- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| T01  | design-system manifest/index/ScrollArea                                    | UI lockfile custodian; exact pin, keyboard/ref tests                                                                   | Construction plan supported; independent after commission                                 |
+| T02  | Workbench screen, query options, SSE hook, inspection DTO                  | T01 for final layout; W6-10 shared views serialized; typed heartbeat plus replay/queued authority proof for activation | State authorship supported; metadata-only; no sensitive or preview activation             |
+| T03  | Now/launch pages, LaunchStatusScreen, next config, tsconfig                | T01/T02 exports; Web artifact proof                                                                                    | Core host source determined; H01 blocks complete task/proof mapping                       |
+| T04  | app.module/app/server/start-api/main/admin entry, DevStoriesModule, Docker | API/INFRA custody; shared W6 HTTP tests serialized; retain logger injection                                            | Core native registration and release source determined; H01 affected caller/proof mapping |
+| T05  | readRole/emit/playApi/playWorker, launcher                                 | T04 names; DEV custody; config/launcher tests                                                                          | H02 correction required                                                                   |
 
 Replacement: delete redundant standalone-only layout and static dev module import; preserve deep-link as selected dev route; no old API release dist/source in shipped image. Footprint: planned +250–500/-50–150 product/config, +120–250 tests, +100–180 docs, excluding W6-10; likely underestimate of browser fixture adaptation, measure actual delta with existing tool, not an arbitrary quota. Placement/readability: native design-system primitive, Workbench-owned diagnostic state, thin Web adapters, local Nest registration and current launcher; no duplicate feature, drag engine or package. Tests: prioritize actual positive authorized center and negative release/identity/preview/financial mutation boundaries. Parallelism: T01/T02 state/T04 core disjoint, T03/T05 after their source dependencies; no competing writes or test stacks. Docs: existing app/infra runbooks and group/design records; preserve defense M01/L01 as already owned. Closure: group/catalog/status reconciliation and ordinary archive after accepted result, no extra gate. Existing standalone layout, old release import/compile path, and stale browser fixture assumptions are observed replacement targets; no unrelated retirement hunt.
 

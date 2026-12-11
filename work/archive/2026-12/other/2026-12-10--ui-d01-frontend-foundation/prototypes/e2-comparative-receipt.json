@@ -920,10 +920,7 @@
         },
         "axe": {
           "violations": [],
-          "incomplete": [
-            "aria-prohibited-attr",
-            "color-contrast"
-          ]
+          "incomplete": ["aria-prohibited-attr", "color-contrast"]
         },
         "pageErrors": [],
         "failedRequests": []
@@ -1058,10 +1055,7 @@
         },
         "axe": {
           "violations": [],
-          "incomplete": [
-            "aria-prohibited-attr",
-            "color-contrast"
-          ]
+          "incomplete": ["aria-prohibited-attr", "color-contrast"]
         },
         "pageErrors": [],
         "failedRequests": []
@@ -1197,10 +1191,7 @@
         },
         "axe": {
           "violations": [],
-          "incomplete": [
-            "aria-prohibited-attr",
-            "color-contrast"
-          ]
+          "incomplete": ["aria-prohibited-attr", "color-contrast"]
         },
         "pageErrors": [],
         "failedRequests": []
@@ -1334,10 +1325,7 @@
         },
         "axe": {
           "violations": [],
-          "incomplete": [
-            "aria-prohibited-attr",
-            "color-contrast"
-          ]
+          "incomplete": ["aria-prohibited-attr", "color-contrast"]
         },
         "pageErrors": [],
         "failedRequests": []
@@ -1502,10 +1490,7 @@
         },
         "axe": {
           "violations": [],
-          "incomplete": [
-            "aria-prohibited-attr",
-            "color-contrast"
-          ]
+          "incomplete": ["aria-prohibited-attr", "color-contrast"]
         },
         "pageErrors": [],
         "failedRequests": []

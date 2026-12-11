@@ -33,27 +33,27 @@ Exact tagged evidence: Base UI v1.9.0 package manifest blob `cc11ccddc8af185c3c3
 
 ## 4. Independently derived future changes
 
-| Scenario | Minimal legitimate change | Stable boundary and required safeguard |
-|---|---|---|
-| Re-login to same user while old tab has pending private read or draft | Session-incarnation projection, scope-keyed query owner, cancellation/result fence and admission | Server authority, no token in browser; M01/G06 must close, no E1 work |
-| Story route combines a Library selector and story-specific view | Each feature owns its screen/query; route composes through props/URL | No feature-to-feature imports or design-system domain logic |
-| Two tabs edit a versioned item | Feature form and command, version conflict response, preserve draft on 409, reconcile uncertain result | Server transactional authority; no universal mutation abstraction or unsafe replay |
-| Paid long-running operation accepted but not completed | Feature-specific status query and bounded polling, server-owned terminal semantics | 202 is not completion; no automatic paid retry, stop polling on terminal/refusal |
-| New brand/language or high-contrast mode | Token palette and local layout changes, actual text/contrast tests | Button/Card source and native semantics stay reusable; no theme JS until a real requirement |
-| Another feature uses a primitive and adds CSS | Add actual workspace edge, explicit transpilation/source path, proof of pruned closure and HMR | Single CSS pipeline, native build, no speculative dependency |
+| Scenario                                                              | Minimal legitimate change                                                                              | Stable boundary and required safeguard                                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| Re-login to same user while old tab has pending private read or draft | Session-incarnation projection, scope-keyed query owner, cancellation/result fence and admission       | Server authority, no token in browser; M01/G06 must close, no E1 work                       |
+| Story route combines a Library selector and story-specific view       | Each feature owns its screen/query; route composes through props/URL                                   | No feature-to-feature imports or design-system domain logic                                 |
+| Two tabs edit a versioned item                                        | Feature form and command, version conflict response, preserve draft on 409, reconcile uncertain result | Server transactional authority; no universal mutation abstraction or unsafe replay          |
+| Paid long-running operation accepted but not completed                | Feature-specific status query and bounded polling, server-owned terminal semantics                     | 202 is not completion; no automatic paid retry, stop polling on terminal/refusal            |
+| New brand/language or high-contrast mode                              | Token palette and local layout changes, actual text/contrast tests                                     | Button/Card source and native semantics stay reusable; no theme JS until a real requirement |
+| Another feature uses a primitive and adds CSS                         | Add actual workspace edge, explicit transpilation/source path, proof of pruned closure and HMR         | Single CSS pipeline, native build, no speculative dependency                                |
 
 These scenarios justify a theme/primitive boundary and a future scoped query boundary, not a universal form, navigation, mutation or API framework. None expands the selected E1.
 
 ## 5. Proof and decision ledger
 
-| Gate | Review disposition / closure criterion |
-|---|---|
-| G01 | Design evidence sufficient: exact registry bodies/hashes, pinned source interfaces and selected adaptations inspected. Not package installation or native qualification. |
-| G02 | Before dispatch reconcile B2, exact source/manifests/catalog/lock, production lint path and diagnostics, no unauthorized shared-file writes; material semantic drift stops affected scope. |
-| G03 | Actual native dependency resolution and source tests with pinned graph; preserve auth tests, negative refusal/throw/retry/double-click, keyboard, native type/ref/class merge and allowed/denied imports. Stop on pin/interface or behavior regression; no fallback to permissive semantics. |
-| G04 | Full and native pruned standalone build, CSS import/scan and static assets, no server-only client reach, actual consumer task invalidation and dev HMR. Failures are construction/qualification evidence, not preemptively solved with wrappers. |
-| G05 | Real browser responsive 320/375/wide, reflow/zoom, long identity fields, focus/forced-colors/reduced-motion, status/alerts, disabled and retry. Preserve separate WEB/AuthN native OAuth/revocation/release obligations and use authorized fixtures only. |
-| G06 | HELD: no query runtime or authenticated client commands in E1. Concrete feature activation requires M01, authority projection, cache scope/races, server admission, mutation safety and proof. |
+| Gate | Review disposition / closure criterion                                                                                                                                                                                                                                                       |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G01  | Design evidence sufficient: exact registry bodies/hashes, pinned source interfaces and selected adaptations inspected. Not package installation or native qualification.                                                                                                                     |
+| G02  | Before dispatch reconcile B2, exact source/manifests/catalog/lock, production lint path and diagnostics, no unauthorized shared-file writes; material semantic drift stops affected scope.                                                                                                   |
+| G03  | Actual native dependency resolution and source tests with pinned graph; preserve auth tests, negative refusal/throw/retry/double-click, keyboard, native type/ref/class merge and allowed/denied imports. Stop on pin/interface or behavior regression; no fallback to permissive semantics. |
+| G04  | Full and native pruned standalone build, CSS import/scan and static assets, no server-only client reach, actual consumer task invalidation and dev HMR. Failures are construction/qualification evidence, not preemptively solved with wrappers.                                             |
+| G05  | Real browser responsive 320/375/wide, reflow/zoom, long identity fields, focus/forced-colors/reduced-motion, status/alerts, disabled and retry. Preserve separate WEB/AuthN native OAuth/revocation/release obligations and use authorized fixtures only.                                    |
+| G06  | HELD: no query runtime or authenticated client commands in E1. Concrete feature activation requires M01, authority projection, cache scope/races, server admission, mutation safety and proof.                                                                                               |
 
 G02–G05 not executed here. Use one bounded implementation sequence and focused tests, no paid investigation swarm or repeated repository-wide audit. A material change to dependency selection, auth semantics, authority boundaries, source ownership or proof obligations returns to planning/review; nonsemantic archival link moves and unrelated descendants do not invalidate this receipt. Implementation defects found later are not automatically design defects. No blocking correction required for this frozen E1. Owner ratification and subsequent planning/commission remain separate. No canonical promotion, production source edit, package install or live operation authorized by this verdict.
 

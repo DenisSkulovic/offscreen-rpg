@@ -3,8 +3,12 @@
 import { randomUUID } from 'node:crypto';
 import { loadFrom } from '../support/workspace';
 
-interface Result { readonly kind: string }
-interface Actor { readonly userId: string }
+interface Result {
+  readonly kind: string;
+}
+interface Actor {
+  readonly userId: string;
+}
 
 interface Collections {
   createCollection(

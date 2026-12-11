@@ -30,12 +30,12 @@ Unchanged: tables, columns, migrations, grants, roles, the two-connection allowa
 
 ## Planned impact | planned-impact.v1
 
-| Plane     | Selected authority and exact change/no-op                                                                                                                        | Related documents/maps to inspect                               | Evidence/decision                           |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------- |
+| Plane     | Selected authority and exact change/no-op                                                                                                                        | Related documents/maps to inspect                            | Evidence/decision                           |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------- |
 | Product   | no-op                                                                                                                                                            | [Admin product](../../../../../docs/product/admin/README.md) | —                                           |
-| Technical | moved: Admin and Admin Web requirement sets to `REQUIREMENTS.md`; credential-isolation scope stated                                                              | security boundary page links                                    | `pnpm docs:links` (Admin warnings resolved) |
-| Code      | changed: Admin domain files, `local-admin.ts`, `admin-setup.mjs`; tests adapted. Negative: no schema, migration, grant, role, dependency, endpoint or Web change | —                                                               | `git diff --stat`                           |
-| Related   | changed: Usage README check reference, Administration design links, Admin READMEs                                                                                | —                                                               | link check                                  |
+| Technical | moved: Admin and Admin Web requirement sets to `REQUIREMENTS.md`; credential-isolation scope stated                                                              | security boundary page links                                 | `pnpm docs:links` (Admin warnings resolved) |
+| Code      | changed: Admin domain files, `local-admin.ts`, `admin-setup.mjs`; tests adapted. Negative: no schema, migration, grant, role, dependency, endpoint or Web change | —                                                            | `git diff --stat`                           |
+| Related   | changed: Usage README check reference, Administration design links, Admin READMEs                                                                                | —                                                            | link check                                  |
 
 ## Proof
 

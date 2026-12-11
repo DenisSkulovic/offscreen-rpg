@@ -58,7 +58,9 @@ function harness() {
       {
         get: (_target, name) => {
           if (name === 'then') {
-            return (resolve: (value: unknown[]) => void) => { resolve(rows(from)); };
+            return (resolve: (value: unknown[]) => void) => {
+              resolve(rows(from));
+            };
           }
           return (arg: unknown) => {
             if (name === 'from') {
@@ -368,7 +370,9 @@ test('a synchronous unsubscribe exception does not block remaining cleanup', asy
   const stream = await open(h);
   await take(stream, 5);
   const waiting = stream.next();
-  assert.doesNotThrow(() => { stream.close(); });
+  assert.doesNotThrow(() => {
+    stream.close();
+  });
   assert.equal(hintUnsub, true);
   assert.equal(previewUnsub, true);
   assert.equal(h.state.channels.size, 0);

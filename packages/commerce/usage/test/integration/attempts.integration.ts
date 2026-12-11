@@ -37,18 +37,34 @@ after(async () => {
 const effect = () => `gen-${randomUUID()}`;
 /** Moves an operation's deadline into the past, by the database's own clock. */
 const expire = (operationId: string) =>
-  t.admin.query("update usage_operation set deadline = now() - interval '1 second' where id = $1", [operationId]);
+  t.admin.query(
+    "update usage_operation set deadline = now() - interval '1 second' where id = $1",
+    [operationId],
+  );
 const settle = (attemptId: string, outcome: Outcome) =>
   run(t.db, (tx, fin) => settleAttempt(tx, fin, { attemptId, outcome }));
 const authorize = (attemptId: string) =>
-  run(t.db, (tx, fin) => authorizeAttempt(tx, fin, { attemptId, execution: 'exec-1' }));
-const reserve = (operationId: string, amount: bigint, attemptKey = `k-${randomUUID()}`) =>
+  run(t.db, (tx, fin) =>
+    authorizeAttempt(tx, fin, { attemptId, execution: 'exec-1' }),
+  );
+const reserve = (
+  operationId: string,
+  amount: bigint,
+  attemptKey = `k-${randomUUID()}`,
+) =>
   run(t.db, (tx, fin) =>
     reserveAttempt(tx, fin, {
-      operationId, execution: 'exec-1', attemptKey, source: 'llm', provider: 'openrouter', item: 'model-a', amountMicrousd: amount,
+      operationId,
+      execution: 'exec-1',
+      attemptKey,
+      source: 'llm',
+      provider: 'openrouter',
+      item: 'model-a',
+      amountMicrousd: amount,
     }),
   );
-const view = async (operationId: string) => (await readOperation(t.db, { operationId }))!;
+const view = async (operationId: string) =>
+  (await readOperation(t.db, { operationId }))!;
 const attemptOf = async (operationId: string, attemptId: string) =>
   (await view(operationId)).attempts.find((a) => a.attemptId === attemptId)!;
 
@@ -61,32 +77,70 @@ test('USG-16 a reservation records the call and moves its amount from unreserved
   assert.equal(op.unreservedMicrousd, 750n);
   assert.equal(op.heldMicrousd, 1_000n);
   assert.deepEqual(
-    (({ attemptKey, source, provider, item, state, amountMicrousd }) => ({ attemptKey, source, provider, item, state, amountMicrousd }))(
-      op.attempts.find((a) => a.attemptId === attemptId)!,
-    ),
-    { attemptKey: 'call-1', source: 'image', provider: 'openrouter', item: 'model-a', state: 'reserved', amountMicrousd: 250n },
+    (({ attemptKey, source, provider, item, state, amountMicrousd }) => ({
+      attemptKey,
+      source,
+      provider,
+      item,
+      state,
+      amountMicrousd,
+    }))(op.attempts.find((a) => a.attemptId === attemptId)!),
+    {
+      attemptKey: 'call-1',
+      source: 'image',
+      provider: 'openrouter',
+      item: 'model-a',
+      state: 'reserved',
+      amountMicrousd: 250n,
+    },
   );
 });
 
 test('USG-17 a reservation is refused past the envelope, the attempt limit, the deadline, closure or a disabled account', async () => {
   const { accountId } = await fundedAccount(t);
-  const operationId = await openBound(t.db, accountId, { cap: 500n, maxAttempts: 2 });
-  assert.deepEqual(await reserve(operationId, 501n), { status: 'denied', reason: 'envelope_exceeded' });
+  const operationId = await openBound(t.db, accountId, {
+    cap: 500n,
+    maxAttempts: 2,
+  });
+  assert.deepEqual(await reserve(operationId, 501n), {
+    status: 'denied',
+    reason: 'envelope_exceeded',
+  });
   await reserved(t.db, operationId, 200n);
   await reserved(t.db, operationId, 200n);
-  assert.deepEqual(await reserve(operationId, 1n), { status: 'denied', reason: 'attempts_exhausted' });
+  assert.deepEqual(await reserve(operationId, 1n), {
+    status: 'denied',
+    reason: 'attempts_exhausted',
+  });
 
   const expiring = await openBound(t.db, accountId);
   await expire(expiring);
-  assert.deepEqual(await reserve(expiring, 1n), { status: 'denied', reason: 'operation_expired' });
+  assert.deepEqual(await reserve(expiring, 1n), {
+    status: 'denied',
+    reason: 'operation_expired',
+  });
 
   const closing = await openBound(t.db, accountId);
-  await run(t.db, (tx, fin) => closeOperation(tx, fin, { operationId: closing, execution: 'exec-1', outcome: 'failed' }));
-  assert.deepEqual(await reserve(closing, 1n), { status: 'denied', reason: 'operation_closed' });
+  await run(t.db, (tx, fin) =>
+    closeOperation(tx, fin, {
+      operationId: closing,
+      execution: 'exec-1',
+      outcome: 'failed',
+    }),
+  );
+  assert.deepEqual(await reserve(closing, 1n), {
+    status: 'denied',
+    reason: 'operation_closed',
+  });
 
   const disabled = await openBound(t.db, accountId);
-  await run(t.db, (tx, fin) => setAccountEnabled(tx, fin, { accountId, enabled: false }));
-  assert.deepEqual(await reserve(disabled, 1n), { status: 'denied', reason: 'payer_disabled' });
+  await run(t.db, (tx, fin) =>
+    setAccountEnabled(tx, fin, { accountId, enabled: false }),
+  );
+  assert.deepEqual(await reserve(disabled, 1n), {
+    status: 'denied',
+    reason: 'payer_disabled',
+  });
   assert.equal((await view(disabled)).attempts.length, 0);
 });
 
@@ -94,8 +148,13 @@ test('USG-18 reserving an attempt key again returns the attempt, or conflict whe
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId);
   const first = await reserve(operationId, 100n, 'call-1');
-  assert.deepEqual(await reserve(operationId, 100n, 'call-1'), { ...first, status: 'existing' });
-  assert.deepEqual(await reserve(operationId, 101n, 'call-1'), { status: 'conflict' });
+  assert.deepEqual(await reserve(operationId, 100n, 'call-1'), {
+    ...first,
+    status: 'existing',
+  });
+  assert.deepEqual(await reserve(operationId, 101n, 'call-1'), {
+    status: 'conflict',
+  });
   assert.equal((await view(operationId)).reservedMicrousd, 100n);
 });
 
@@ -105,12 +164,24 @@ test('USG-19 only one call authorizes an attempt, however many race', async () =
   const attemptId = await reserved(t.db, operationId, 100n);
   const results = await Promise.all(
     Array.from({ length: 8 }, () =>
-      financeTransaction(t.db, (tx, fin) => authorizeAttempt(tx, fin, { attemptId, execution: 'exec-1' })),
+      financeTransaction(t.db, (tx, fin) =>
+        authorizeAttempt(tx, fin, { attemptId, execution: 'exec-1' }),
+      ),
     ),
   );
-  const statuses = results.map((r) => (r.status === 'committed' ? r.value.status : r.status));
-  assert.equal(statuses.filter((s) => s === 'authorized').length, 1, show(results));
-  assert.equal(statuses.filter((s) => s === 'not_reserved').length, 7, show(results));
+  const statuses = results.map((r) =>
+    r.status === 'committed' ? r.value.status : r.status,
+  );
+  assert.equal(
+    statuses.filter((s) => s === 'authorized').length,
+    1,
+    show(results),
+  );
+  assert.equal(
+    statuses.filter((s) => s === 'not_reserved').length,
+    7,
+    show(results),
+  );
 });
 
 test('USG-20 authorization is refused after the deadline, after closure or for a disabled account, leaving the attempt reserved', async () => {
@@ -118,24 +189,47 @@ test('USG-20 authorization is refused after the deadline, after closure or for a
   const expiring = await openBound(t.db, accountId);
   const late = await reserved(t.db, expiring, 10n);
   await expire(expiring);
-  assert.deepEqual(await authorize(late), { status: 'denied', reason: 'operation_expired' });
+  assert.deepEqual(await authorize(late), {
+    status: 'denied',
+    reason: 'operation_expired',
+  });
   assert.equal((await attemptOf(expiring, late)).state, 'reserved');
 
   const operationId = await openBound(t.db, accountId);
   const attemptId = await reserved(t.db, operationId, 10n);
-  await run(t.db, (tx, fin) => setAccountEnabled(tx, fin, { accountId, enabled: false }));
-  assert.deepEqual(await authorize(attemptId), { status: 'denied', reason: 'payer_disabled' });
+  await run(t.db, (tx, fin) =>
+    setAccountEnabled(tx, fin, { accountId, enabled: false }),
+  );
+  assert.deepEqual(await authorize(attemptId), {
+    status: 'denied',
+    reason: 'payer_disabled',
+  });
   assert.equal((await attemptOf(operationId, attemptId)).state, 'reserved');
-  await run(t.db, (tx, fin) => setAccountEnabled(tx, fin, { accountId, enabled: true }));
-  await run(t.db, (tx, fin) => closeOperation(tx, fin, { operationId, execution: 'exec-1', outcome: 'failed' }));
-  assert.deepEqual(await authorize(attemptId), { status: 'not_reserved' }, 'closing released it');
+  await run(t.db, (tx, fin) =>
+    setAccountEnabled(tx, fin, { accountId, enabled: true }),
+  );
+  await run(t.db, (tx, fin) =>
+    closeOperation(tx, fin, {
+      operationId,
+      execution: 'exec-1',
+      outcome: 'failed',
+    }),
+  );
+  assert.deepEqual(
+    await authorize(attemptId),
+    { status: 'not_reserved' },
+    'closing released it',
+  );
 });
 
 test('USG-21 only a reserved attempt is released, and its amount returns to the operation', async () => {
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId, { cap: 1_000n });
   const attemptId = await reserved(t.db, operationId, 300n);
-  const release = (id: string) => run(t.db, (tx, fin) => releaseAttempt(tx, fin, { attemptId: id, execution: 'exec-1' }));
+  const release = (id: string) =>
+    run(t.db, (tx, fin) =>
+      releaseAttempt(tx, fin, { attemptId: id, execution: 'exec-1' }),
+    );
   assert.deepEqual(await release(attemptId), { status: 'released' });
   assert.deepEqual(await release(attemptId), { status: 'not_reserved' });
   assert.equal((await view(operationId)).unreservedMicrousd, 1_000n);
@@ -149,10 +243,17 @@ test('USG-22 USG-41 a charge books the exact cost rounded up once and returns th
   const operationId = await openBound(t.db, accountId, { cap: 1_000n });
   const attemptId = await authorized(t.db, operationId, 600n);
   const id = effect();
-  assert.deepEqual(await settle(attemptId, { kind: 'charged', costUsd: '0.0001230001', effectId: id }), {
-    status: 'settled',
-    flags: [],
-  });
+  assert.deepEqual(
+    await settle(attemptId, {
+      kind: 'charged',
+      costUsd: '0.0001230001',
+      effectId: id,
+    }),
+    {
+      status: 'settled',
+      flags: [],
+    },
+  );
   const attempt = await attemptOf(operationId, attemptId);
   assert.equal(attempt.costUsd, '0.0001230001');
   assert.equal(attempt.costMicrousd, 124n);
@@ -163,17 +264,23 @@ test('USG-22 USG-41 a charge books the exact cost rounded up once and returns th
   assert.equal(op.unreservedMicrousd, 876n);
 });
 
-test('USG-23 a zero settlement needs the provider\'s effect identity', async () => {
+test("USG-23 a zero settlement needs the provider's effect identity", async () => {
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId);
   const attemptId = await authorized(t.db, operationId, 100n);
-  assert.deepEqual(await settle(attemptId, { kind: 'not_charged', effectId: null }), {
-    status: 'denied',
-    reason: 'evidence_required',
-  });
+  assert.deepEqual(
+    await settle(attemptId, { kind: 'not_charged', effectId: null }),
+    {
+      status: 'denied',
+      reason: 'evidence_required',
+    },
+  );
   assert.equal((await attemptOf(operationId, attemptId)).state, 'authorized');
   assert.equal((await view(operationId)).reservedMicrousd, 100n);
-  assert.deepEqual(await settle(attemptId, { kind: 'not_charged', effectId: effect() }), { status: 'settled', flags: [] });
+  assert.deepEqual(
+    await settle(attemptId, { kind: 'not_charged', effectId: effect() }),
+    { status: 'settled', flags: [] },
+  );
   assert.equal((await attemptOf(operationId, attemptId)).costMicrousd, 0n);
 });
 
@@ -181,21 +288,40 @@ test('USG-24 an unknown outcome keeps the whole reservation held, shows a report
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId, { cap: 1_000n });
   const attemptId = await authorized(t.db, operationId, 400n);
-  assert.deepEqual(await settle(attemptId, { kind: 'unknown' }), { status: 'held', flags: ['unknown_outcome'] });
+  assert.deepEqual(await settle(attemptId, { kind: 'unknown' }), {
+    status: 'held',
+    flags: ['unknown_outcome'],
+  });
   const id = effect();
-  assert.deepEqual(await settle(attemptId, { kind: 'unknown', effectId: id }), { status: 'held', flags: ['unknown_outcome'] });
+  assert.deepEqual(await settle(attemptId, { kind: 'unknown', effectId: id }), {
+    status: 'held',
+    flags: ['unknown_outcome'],
+  });
   assert.equal((await attemptOf(operationId, attemptId)).effectId, id);
   const other = await authorized(t.db, operationId, 100n);
   assert.deepEqual(await settle(other, { kind: 'unknown', effectId: id }), {
     status: 'held',
     flags: ['effect_conflict'],
   });
-  await run(t.db, (tx, fin) => closeOperation(tx, fin, { operationId, execution: 'exec-1', outcome: 'delivered' }));
+  await run(t.db, (tx, fin) =>
+    closeOperation(tx, fin, {
+      operationId,
+      execution: 'exec-1',
+      outcome: 'delivered',
+    }),
+  );
   assert.equal((await view(operationId)).heldMicrousd, 500n);
-  assert.deepEqual(await settle(attemptId, { kind: 'charged', costUsd: '0.0002', effectId: effect() }), {
-    status: 'settled',
-    flags: [],
-  });
+  assert.deepEqual(
+    await settle(attemptId, {
+      kind: 'charged',
+      costUsd: '0.0002',
+      effectId: effect(),
+    }),
+    {
+      status: 'settled',
+      flags: [],
+    },
+  );
   const op = await view(operationId);
   assert.equal(op.heldMicrousd, 100n);
   assert.equal(op.settledMicrousd, 200n);
@@ -205,10 +331,17 @@ test('USG-25 a cost above the reservation is booked in full and flagged overrun'
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId, { cap: 1_000n });
   const attemptId = await authorized(t.db, operationId, 100n);
-  assert.deepEqual(await settle(attemptId, { kind: 'charged', costUsd: '0.0015', effectId: effect() }), {
-    status: 'settled',
-    flags: ['overrun'],
-  });
+  assert.deepEqual(
+    await settle(attemptId, {
+      kind: 'charged',
+      costUsd: '0.0015',
+      effectId: effect(),
+    }),
+    {
+      status: 'settled',
+      flags: ['overrun'],
+    },
+  );
   const op = await view(operationId);
   assert.equal(op.settledMicrousd, 1_500n);
   assert.equal(op.heldMicrousd, 0n);
@@ -221,13 +354,19 @@ test('USG-26 one charge identity settles one attempt; another attempt reporting 
   const second = await authorized(t.db, operationId, 100n);
   const id = effect();
   await settle(first, { kind: 'charged', costUsd: '0.0001', effectId: id });
-  assert.deepEqual(await settle(second, { kind: 'charged', costUsd: '0.0001', effectId: id }), {
-    status: 'held',
-    flags: ['effect_conflict'],
-  });
+  assert.deepEqual(
+    await settle(second, { kind: 'charged', costUsd: '0.0001', effectId: id }),
+    {
+      status: 'held',
+      flags: ['effect_conflict'],
+    },
+  );
   const op = await view(operationId);
   assert.equal(op.settledMicrousd, 100n);
-  assert.equal(op.attempts.find((a) => a.attemptId === second)!.state, 'authorized');
+  assert.equal(
+    op.attempts.find((a) => a.attemptId === second)!.state,
+    'authorized',
+  );
 });
 
 test('USG-27 a repeated settlement changes nothing; a different one keeps the cost and is flagged', async () => {
@@ -235,13 +374,34 @@ test('USG-27 a repeated settlement changes nothing; a different one keeps the co
   const operationId = await openBound(t.db, accountId, { cap: 1_000n });
   const attemptId = await authorized(t.db, operationId, 300n);
   const id = effect();
-  await settle(attemptId, { kind: 'charged', costUsd: '0.00020', effectId: id });
-  assert.deepEqual(await settle(attemptId, { kind: 'charged', costUsd: '0.0002', effectId: id }), { status: 'settled', flags: [] });
-  assert.deepEqual(await settle(attemptId, { kind: 'unknown' }), { status: 'settled', flags: [] });
-  assert.deepEqual(await settle(attemptId, { kind: 'charged', costUsd: '0.0009', effectId: id }), {
-    status: 'settled',
-    flags: ['amount_conflict'],
+  await settle(attemptId, {
+    kind: 'charged',
+    costUsd: '0.00020',
+    effectId: id,
   });
+  assert.deepEqual(
+    await settle(attemptId, {
+      kind: 'charged',
+      costUsd: '0.0002',
+      effectId: id,
+    }),
+    { status: 'settled', flags: [] },
+  );
+  assert.deepEqual(await settle(attemptId, { kind: 'unknown' }), {
+    status: 'settled',
+    flags: [],
+  });
+  assert.deepEqual(
+    await settle(attemptId, {
+      kind: 'charged',
+      costUsd: '0.0009',
+      effectId: id,
+    }),
+    {
+      status: 'settled',
+      flags: ['amount_conflict'],
+    },
+  );
   const attempt = await attemptOf(operationId, attemptId);
   assert.equal(attempt.costUsd, '0.0002');
   assert.equal((await view(operationId)).settledMicrousd, 200n);
@@ -259,19 +419,48 @@ test('USG-28 only an authorized attempt settles; settlement is accepted after th
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId, { cap: 1_000n });
   const unsent = await reserved(t.db, operationId, 100n);
-  assert.deepEqual(await settle(unsent, { kind: 'charged', costUsd: '0.0001', effectId: effect() }), {
-    status: 'denied',
-    reason: 'not_authorized',
-  });
+  assert.deepEqual(
+    await settle(unsent, {
+      kind: 'charged',
+      costUsd: '0.0001',
+      effectId: effect(),
+    }),
+    {
+      status: 'denied',
+      reason: 'not_authorized',
+    },
+  );
   const sent = await authorized(t.db, operationId, 100n);
   await expire(operationId);
-  await run(t.db, (tx, fin) => closeOperation(tx, fin, { operationId, execution: 'exec-1', outcome: 'delivered' }));
-  await run(t.db, (tx, fin) => setAccountEnabled(tx, fin, { accountId, enabled: false }));
-  assert.deepEqual(await settle(sent, { kind: 'charged', costUsd: '0.0001', effectId: effect() }), { status: 'settled', flags: [] });
-  assert.deepEqual(await settle(unsent, { kind: 'charged', costUsd: '0.0001', effectId: effect() }), {
-    status: 'denied',
-    reason: 'not_authorized',
-  });
+  await run(t.db, (tx, fin) =>
+    closeOperation(tx, fin, {
+      operationId,
+      execution: 'exec-1',
+      outcome: 'delivered',
+    }),
+  );
+  await run(t.db, (tx, fin) =>
+    setAccountEnabled(tx, fin, { accountId, enabled: false }),
+  );
+  assert.deepEqual(
+    await settle(sent, {
+      kind: 'charged',
+      costUsd: '0.0001',
+      effectId: effect(),
+    }),
+    { status: 'settled', flags: [] },
+  );
+  assert.deepEqual(
+    await settle(unsent, {
+      kind: 'charged',
+      costUsd: '0.0001',
+      effectId: effect(),
+    }),
+    {
+      status: 'denied',
+      reason: 'not_authorized',
+    },
+  );
 });
 
 test('USG-29 measurements are stored and reported as given, and never change the cost', async () => {
@@ -280,31 +469,66 @@ test('USG-29 measurements are stored and reported as given, and never change the
   const text = await authorized(t.db, operationId, 300n, 'llm');
   const image = await authorized(t.db, operationId, 300n, 'image');
   await settle(text, {
-    kind: 'charged', costUsd: '0.0001', effectId: effect(), measurements: { input_tokens: 1200, output_tokens: 300 },
+    kind: 'charged',
+    costUsd: '0.0001',
+    effectId: effect(),
+    measurements: { input_tokens: 1200, output_tokens: 300 },
   });
-  await settle(image, { kind: 'charged', costUsd: '0.0002', effectId: effect(), measurements: { images: 1 } });
+  await settle(image, {
+    kind: 'charged',
+    costUsd: '0.0002',
+    effectId: effect(),
+    measurements: { images: 1 },
+  });
   const op = await view(operationId);
-  assert.deepEqual(op.attempts.map((a) => [a.source, a.measurements, a.costMicrousd]), [
-    ['llm', { input_tokens: 1200, output_tokens: 300 }, 100n],
-    ['image', { images: 1 }, 200n],
-  ]);
-  const tooMany = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`m${i}`, i]));
+  assert.deepEqual(
+    op.attempts.map((a) => [a.source, a.measurements, a.costMicrousd]),
+    [
+      ['llm', { input_tokens: 1200, output_tokens: 300 }, 100n],
+      ['image', { images: 1 }, 200n],
+    ],
+  );
+  const tooMany = Object.fromEntries(
+    Array.from({ length: 21 }, (_, i) => [`m${i}`, i]),
+  );
   const third = await authorized(t.db, operationId, 100n);
-  assert.deepEqual(await settle(third, { kind: 'charged', costUsd: '0.0001', effectId: effect(), measurements: tooMany }), {
-    status: 'denied',
-    reason: 'invalid_input',
-  });
+  assert.deepEqual(
+    await settle(third, {
+      kind: 'charged',
+      costUsd: '0.0001',
+      effectId: effect(),
+      measurements: tooMany,
+    }),
+    {
+      status: 'denied',
+      reason: 'invalid_input',
+    },
+  );
 });
 
 test('USG-30 a flagged attempt restricts nothing else', async () => {
   const { accountId } = await fundedAccount(t);
-  const operationId = await openBound(t.db, accountId, { cap: 1_000n, maxAttempts: 3 });
+  const operationId = await openBound(t.db, accountId, {
+    cap: 1_000n,
+    maxAttempts: 3,
+  });
   const unknown = await authorized(t.db, operationId, 100n);
   await settle(unknown, { kind: 'unknown' });
   const overrun = await authorized(t.db, operationId, 100n);
-  await settle(overrun, { kind: 'charged', costUsd: '0.0002', effectId: effect() });
+  await settle(overrun, {
+    kind: 'charged',
+    costUsd: '0.0002',
+    effectId: effect(),
+  });
   const next = await authorized(t.db, operationId, 100n);
-  assert.deepEqual(await settle(next, { kind: 'charged', costUsd: '0.0001', effectId: effect() }), { status: 'settled', flags: [] });
+  assert.deepEqual(
+    await settle(next, {
+      kind: 'charged',
+      costUsd: '0.0001',
+      effectId: effect(),
+    }),
+    { status: 'settled', flags: [] },
+  );
   const other = await openBound(t.db, accountId);
   assert.ok((await authorized(t.db, other, 100n)).length > 0);
 });
@@ -324,17 +548,25 @@ test('USG-31 an operator resolves an authorized attempt with evidence, recording
   );
   assert.deepEqual(resolved, { status: 'settled', flags: [] });
   assert.equal((await view(operationId)).settledMicrousd, 310n);
-  assert.equal((await attemptOf(operationId, attemptId)).settledBy, 'operator-3');
+  assert.equal(
+    (await attemptOf(operationId, attemptId)).settledBy,
+    'operator-3',
+  );
   const { rows } = await t.admin.query(
     "select reporter, reason from usage_settlement where attempt_id = $1 and kind = 'charged'",
     [attemptId],
   );
-  assert.deepEqual(rows, [{ reporter: 'operator-3', reason: 'provider generation record' }]);
+  assert.deepEqual(rows, [
+    { reporter: 'operator-3', reason: 'provider generation record' },
+  ]);
   const unsent = await reserved(t.db, operationId, 10n);
   assert.deepEqual(
     await run(t.db, (tx, fin) =>
       resolveAttempt(tx, fin, {
-        attemptId: unsent, outcome: { kind: 'not_charged', effectId: effect() }, operatorId: 'o', reason: 'r',
+        attemptId: unsent,
+        outcome: { kind: 'not_charged', effectId: effect() },
+        operatorId: 'o',
+        reason: 'r',
       }),
     ),
     { status: 'denied', reason: 'not_authorized' },
@@ -345,16 +577,38 @@ test('USG-32 an operator acknowledges a flag without changing money', async () =
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId, { cap: 1_000n });
   const attemptId = await authorized(t.db, operationId, 100n);
-  await settle(attemptId, { kind: 'charged', costUsd: '0.0002', effectId: effect() });
+  await settle(attemptId, {
+    kind: 'charged',
+    costUsd: '0.0002',
+    effectId: effect(),
+  });
   const before = await view(operationId);
   const ack = (flag: 'overrun' | 'amount_conflict') =>
-    run(t.db, (tx, fin) => acknowledgeFlag(tx, fin, { attemptId, flag, operatorId: 'operator-3', reason: 'invoice checked' }));
+    run(t.db, (tx, fin) =>
+      acknowledgeFlag(tx, fin, {
+        attemptId,
+        flag,
+        operatorId: 'operator-3',
+        reason: 'invoice checked',
+      }),
+    );
   assert.deepEqual(await ack('overrun'), { status: 'acknowledged' });
   assert.deepEqual(await ack('overrun'), { status: 'acknowledged' });
-  assert.deepEqual(await ack('amount_conflict'), { status: 'denied', reason: 'flag_missing' });
+  assert.deepEqual(await ack('amount_conflict'), {
+    status: 'denied',
+    reason: 'flag_missing',
+  });
   const after = await view(operationId);
-  assert.deepEqual([after.settledMicrousd, after.heldMicrousd], [before.settledMicrousd, before.heldMicrousd]);
+  assert.deepEqual(
+    [after.settledMicrousd, after.heldMicrousd],
+    [before.settledMicrousd, before.heldMicrousd],
+  );
   assert.deepEqual(after.attempts[0]!.flags, []);
-  const { rows } = await t.admin.query('select resolved_by, reason from usage_flag where attempt_id = $1', [attemptId]);
-  assert.deepEqual(rows, [{ resolved_by: 'operator-3', reason: 'invoice checked' }]);
+  const { rows } = await t.admin.query(
+    'select resolved_by, reason from usage_flag where attempt_id = $1',
+    [attemptId],
+  );
+  assert.deepEqual(rows, [
+    { resolved_by: 'operator-3', reason: 'invoice checked' },
+  ]);
 });

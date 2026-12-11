@@ -47,6 +47,7 @@
   - a private-link probe.
 
   Each renders inert, and a `fetch`/`Image` spy records zero requests. The suite also checks the range markers and keyboard focus.
+
 - **Stop:** none.
 
 ## T03 | Catalogue and archive API | PLANNER-READY

@@ -528,7 +528,9 @@ export function ensureKindImage(opts) {
   /** @type {string[]} */
   const reusedNodes = [];
 
-  const missing = nodes.filter(node => snapshot.get(node)?.targetDigest !== hostDigest);
+  const missing = nodes.filter(
+    (node) => snapshot.get(node)?.targetDigest !== hostDigest,
+  );
   for (const node of nodes) {
     if (!missing.includes(node)) {
       logKindLoad(node, 'reused');
@@ -584,7 +586,9 @@ export function defaultRun(command, args, options = {}) {
   const result = spawnSync(command, args, {
     encoding: 'utf8',
     timeout: options.timeout ?? DEFAULT_TIMEOUT_MS,
-    ...(options.maxBuffer === undefined ? {} : { maxBuffer: options.maxBuffer }),
+    ...(options.maxBuffer === undefined
+      ? {}
+      : { maxBuffer: options.maxBuffer }),
   });
   return {
     status: result.status,
@@ -619,7 +623,10 @@ if (isCli()) {
   const command = process.argv[2];
   if (command === 'release-generation') {
     try {
-      process.stdout.write(JSON.stringify(ensureReleaseGenerationImage({ ref: process.argv[3] })) + '\n');
+      process.stdout.write(
+        JSON.stringify(ensureReleaseGenerationImage({ ref: process.argv[3] })) +
+          '\n',
+      );
     } catch (error) {
       console.error(error.message);
       process.exit(1);
@@ -665,30 +672,66 @@ if (isCli()) {
  * the caller's responsibility (see resolveRuntimePlatformConfig).
  * @returns {{ exact: true } | { config: string }}
  */
-function resolveRuntimeImageGraph({ node, rootDigest, stopAtDigest = null, run }) {
+function resolveRuntimeImageGraph({
+  node,
+  rootDigest,
+  stopAtDigest = null,
+  run,
+}) {
   let digest = rootDigest;
   const visited = new Set();
   for (let depth = 0; depth < 8; depth++) {
-    if (stopAtDigest !== null && digest === stopAtDigest) return { exact: true };
+    if (stopAtDigest !== null && digest === stopAtDigest)
+      return { exact: true };
     if (visited.has(digest)) throw new Error('cyclic image graph');
     visited.add(digest);
-    const result = run('docker', ['exec', node, 'ctr', '-n', 'k8s.io', 'content', 'get', digest]);
-    if (result.status !== 0 || typeof result.stdout !== 'string' || result.stdout.length > 1024 * 1024 ||
-        'sha256:' + createHash('sha256').update(result.stdout).digest('hex') !== digest) throw new Error('unverified image content');
+    const result = run('docker', [
+      'exec',
+      node,
+      'ctr',
+      '-n',
+      'k8s.io',
+      'content',
+      'get',
+      digest,
+    ]);
+    if (
+      result.status !== 0 ||
+      typeof result.stdout !== 'string' ||
+      result.stdout.length > 1024 * 1024 ||
+      'sha256:' + createHash('sha256').update(result.stdout).digest('hex') !==
+        digest
+    )
+      throw new Error('unverified image content');
     const body = JSON.parse(result.stdout);
-    if (body.schemaVersion !== 2 || body.artifactType) throw new Error('invalid image descriptor');
+    if (body.schemaVersion !== 2 || body.artifactType)
+      throw new Error('invalid image descriptor');
     if (MANIFEST_MEDIA_TYPES.has(body.mediaType)) {
       return { config: manifestConfigDigestFromObject(body) };
     }
-    if (!INDEX_MEDIA_TYPES.has(body.mediaType) || !Array.isArray(body.manifests)) throw new Error('invalid image index');
+    if (
+      !INDEX_MEDIA_TYPES.has(body.mediaType) ||
+      !Array.isArray(body.manifests)
+    )
+      throw new Error('invalid image index');
     const child = body.manifests[0];
-    if (body.manifests.length === 1 && !child?.platform &&
-        !child?.artifactType && (INDEX_MEDIA_TYPES.has(child?.mediaType) || MANIFEST_MEDIA_TYPES.has(child?.mediaType))) {
-      if (!isValidSha256Digest(child.digest)) throw new Error('invalid wrapper digest');
+    if (
+      body.manifests.length === 1 &&
+      !child?.platform &&
+      !child?.artifactType &&
+      (INDEX_MEDIA_TYPES.has(child?.mediaType) ||
+        MANIFEST_MEDIA_TYPES.has(child?.mediaType))
+    ) {
+      if (!isValidSha256Digest(child.digest))
+        throw new Error('invalid wrapper digest');
       digest = child.digest;
     } else {
       const platform = inspectNodePlatform(node, run);
-      digest = resolveManifestDigestFromIndex(result.stdout, platform.os, platform.architecture);
+      digest = resolveManifestDigestFromIndex(
+        result.stdout,
+        platform.os,
+        platform.architecture,
+      );
     }
   }
   throw new Error('image graph depth exceeded');
@@ -696,7 +739,8 @@ function resolveRuntimeImageGraph({ node, rootDigest, stopAtDigest = null, run }
 
 /** True only for a node of the profile's cluster that the loader currently discovers. Throws on discovery failure. */
 function isProfileNode(profile, node, run) {
-  if (!profile.roles.some(role => node === profile.clusterName + '-' + role)) return false;
+  if (!profile.roles.some((role) => node === profile.clusterName + '-' + role))
+    return false;
   return discoverKindNodes(profile, run).includes(node);
 }
 
@@ -706,12 +750,21 @@ function isProfileNode(profile, node, run) {
  * undiscoverable node, a malformed digest, or any unverifiable/ambiguous graph.
  * @returns {string | null}
  */
-export function resolveRuntimePlatformConfig({ profileId, node, digest, run = defaultRun }) {
+export function resolveRuntimePlatformConfig({
+  profileId,
+  node,
+  digest,
+  run = defaultRun,
+}) {
   if (!isValidSha256Digest(digest)) return null;
   try {
     const profile = readKindProfile(profileId);
     if (!isProfileNode(profile, node, run)) return null;
-    const resolved = resolveRuntimeImageGraph({ node, rootDigest: digest, run });
+    const resolved = resolveRuntimeImageGraph({
+      node,
+      rootDigest: digest,
+      run,
+    });
     return isValidSha256Digest(resolved.config) ? resolved.config : null;
   } catch {
     return null;
@@ -724,20 +777,44 @@ export function resolveRuntimePlatformConfig({ profileId, node, digest, run = de
  * at the expected target, or prove identical platform configuration through
  * both hash-verified descriptor graphs. Never accept by alias membership.
  */
-export function matchesRuntimeImageDigest({ profileId, node, observedDigest, expectedDigest, acceptedIds, run = defaultRun }) {
-  if (!isValidSha256Digest(observedDigest) || !isValidSha256Digest(expectedDigest)) return false;
+export function matchesRuntimeImageDigest({
+  profileId,
+  node,
+  observedDigest,
+  expectedDigest,
+  acceptedIds,
+  run = defaultRun,
+}) {
+  if (
+    !isValidSha256Digest(observedDigest) ||
+    !isValidSha256Digest(expectedDigest)
+  )
+    return false;
   if (acceptedIds.includes(observedDigest)) return true;
   const profile = readKindProfile(profileId);
-  if (!profile.roles.some(role => node === profile.clusterName + '-' + role)) return false;
+  if (!profile.roles.some((role) => node === profile.clusterName + '-' + role))
+    return false;
   try {
     if (!isProfileNode(profile, node, run)) return false;
     // An import wrapper can point to an older packaging index whose platform
     // manifest still commits to the very same executable configuration.
     // Resolve both graphs from the scheduled node's content-addressed store.
-    const observed = resolveRuntimeImageGraph({ node, rootDigest: observedDigest, stopAtDigest: expectedDigest, run });
+    const observed = resolveRuntimeImageGraph({
+      node,
+      rootDigest: observedDigest,
+      stopAtDigest: expectedDigest,
+      run,
+    });
     if (observed.exact) return true;
-    const expected = resolveRuntimeImageGraph({ node, rootDigest: expectedDigest, run });
-    return isValidSha256Digest(observed.config) && observed.config === expected.config;
+    const expected = resolveRuntimeImageGraph({
+      node,
+      rootDigest: expectedDigest,
+      run,
+    });
+    return (
+      isValidSha256Digest(observed.config) &&
+      observed.config === expected.config
+    );
   } catch {
     return false;
   }
@@ -746,7 +823,8 @@ export function matchesRuntimeImageDigest({ profileId, node, observedDigest, exp
 /** Full digest tags are immutable by contract; never overwrite a conflicting tag. */
 export function releaseGenerationRef(ref, digest) {
   validateRefForProfile('release', ref);
-  if (!isValidSha256Digest(digest)) throw new Error('invalid release generation digest');
+  if (!isValidSha256Digest(digest))
+    throw new Error('invalid release generation digest');
   return ref.split(':')[0] + ':sha256-' + digest.slice(7);
 }
 
@@ -758,19 +836,37 @@ export function ensureReleaseGenerationImage({ ref, run = defaultRun }) {
   // Refuse any existing node mapping that contradicts the content-addressed name.
   for (const node of nodes) {
     const existing = readKindImageIdentity({ node, ref: generationRef, run });
-    if (existing && existing.targetDigest !== digest) throw new Error('immutable release node tag conflict: ' + node);
+    if (existing && existing.targetDigest !== digest)
+      throw new Error('immutable release node tag conflict: ' + node);
   }
-  const listed = run('docker', ['image', 'ls', '--filter', 'reference=' + generationRef, '--format', '{{.Repository}}:{{.Tag}}']);
-  if (listed.status !== 0) throw new Error('release generation host inventory unreadable');
+  const listed = run('docker', [
+    'image',
+    'ls',
+    '--filter',
+    'reference=' + generationRef,
+    '--format',
+    '{{.Repository}}:{{.Tag}}',
+  ]);
+  if (listed.status !== 0)
+    throw new Error('release generation host inventory unreadable');
   const names = listed.stdout.trim().split('\n').filter(Boolean);
-  if (names.some(name => name !== generationRef) || names.length > 1) throw new Error('ambiguous release generation host inventory');
+  if (names.some((name) => name !== generationRef) || names.length > 1)
+    throw new Error('ambiguous release generation host inventory');
   if (names.length === 0) {
     // Tag by immutable ID, not the mutable build alias.
     const tagged = run('docker', ['image', 'tag', digest, generationRef]);
-    if (tagged.status !== 0) throw new Error('release generation host tag failed');
+    if (tagged.status !== 0)
+      throw new Error('release generation host tag failed');
   }
-  if (inspectHostDigest(generationRef, run) !== digest) throw new Error('immutable release host tag conflict');
-  const receipt = ensureKindImage({ profileId: 'release', ref: generationRef, expectedDigest: digest, run });
-  if (inspectHostDigest(ref, run) !== digest) throw new Error('release build alias changed during generation load');
+  if (inspectHostDigest(generationRef, run) !== digest)
+    throw new Error('immutable release host tag conflict');
+  const receipt = ensureKindImage({
+    profileId: 'release',
+    ref: generationRef,
+    expectedDigest: digest,
+    run,
+  });
+  if (inspectHostDigest(ref, run) !== digest)
+    throw new Error('release build alias changed during generation load');
   return { ...receipt, ref, runtimeRef: generationRef };
 }

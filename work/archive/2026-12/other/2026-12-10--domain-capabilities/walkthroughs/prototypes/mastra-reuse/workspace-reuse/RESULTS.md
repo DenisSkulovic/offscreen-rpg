@@ -25,20 +25,20 @@
 
 **Behaviour, all through Mastra's own code:**
 
-| Capability | Observed |
-| --- | --- |
-| Directory listing | Tree output, depth-limited ("8 directories, 2 files (truncated at depth 2)") |
-| Bounded line read | `legend.md (lines 349-352 of 5001, 88923 bytes)` with numbered lines. A 2.6 MB, 50k-line document read by range works (E2). |
-| grep | `/story/passages/0001.md:4:1: Steve trusts Bob.` (full mount paths) |
-| Exact text replacement | Unique-match edit. **Edit before read is refused** (`FileReadRequiredError`). |
-| Create, then read your own write | `write_file`, then `read_file` returns the new bytes |
-| Rename | `apply_patch` (opt-in) with `*** Move to:` reports `R /story/characters/steve.md -> …steve-keeper.md` |
-| Removal | `delete` |
-| Read-only reference | `PermissionError … (filesystem is read-only)`; the bytes are unchanged |
-| Path escape | `No mount for path: /story/../../etc/hostname` |
-| Scratch | A separate writable mount |
-| Skill discovery and loading | See the next table |
-| BM25 search | Built in (`bm25: true`, `autoIndexPaths`); it found the reference passage |
+| Capability                       | Observed                                                                                                                    |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Directory listing                | Tree output, depth-limited ("8 directories, 2 files (truncated at depth 2)")                                                |
+| Bounded line read                | `legend.md (lines 349-352 of 5001, 88923 bytes)` with numbered lines. A 2.6 MB, 50k-line document read by range works (E2). |
+| grep                             | `/story/passages/0001.md:4:1: Steve trusts Bob.` (full mount paths)                                                         |
+| Exact text replacement           | Unique-match edit. **Edit before read is refused** (`FileReadRequiredError`).                                               |
+| Create, then read your own write | `write_file`, then `read_file` returns the new bytes                                                                        |
+| Rename                           | `apply_patch` (opt-in) with `*** Move to:` reports `R /story/characters/steve.md -> …steve-keeper.md`                       |
+| Removal                          | `delete`                                                                                                                    |
+| Read-only reference              | `PermissionError … (filesystem is read-only)`; the bytes are unchanged                                                      |
+| Path escape                      | `No mount for path: /story/../../etc/hostname`                                                                              |
+| Scratch                          | A separate writable mount                                                                                                   |
+| Skill discovery and loading      | See the next table                                                                                                          |
+| BM25 search                      | Built in (`bm25: true`, `autoIndexPaths`); it found the reference passage                                                   |
 
 **How skills behave:**
 
@@ -64,29 +64,29 @@
 
 **Application code: 83 lines** ([library.mjs](library.mjs)): Node, the `git` CLI and `node:sqlite`.
 
-| Concept | Implementation |
-| --- | --- |
-| Collection | A bare Git repository |
-| Edition | A commit id |
+| Concept      | Implementation                                                                                                                                            |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Collection   | A bare Git repository                                                                                                                                     |
+| Edition      | A commit id                                                                                                                                               |
 | Mission desk | A private `git worktree` of the story's current edition, plus a `scratch/` directory outside it, plus detached worktrees of each pinned reference edition |
-| Authority | One SQLite row per story, `(edition, scene)`, and one row per adoption |
+| Authority    | One SQLite row per story, `(edition, scene)`, and one row per adoption                                                                                    |
 
 **Mastra's tools from E1 operated on this desk unchanged.**
 
-| Requirement (product source) | Result |
-| --- | --- |
-| Read-your-writes | Native filesystem. grep found the agent's own edit. |
-| **Durable private draft** (PC:47) | A **new process** re-opened the library and saw the identical uncommitted desk |
-| Change list, inspect differences | `git status --porcelain` lists M/D/?? including the renamed and new files. `git diff` for differences. |
-| **Scratch never selectable** (PC:5) | Outside the worktree, so it never appears and cannot be selected |
-| **Explicit selection** (PC:5) | Publication stages **only** the selected paths into a private index (`GIT_INDEX_FILE`, `read-tree base`, `add -A -- selected`, `write-tree`, `commit-tree`). An unselected edit to `STORY_PROMPT.md` and an unselected new `draft-idea.md` stayed private. |
-| Discard | `git checkout HEAD -- path` restored the base bytes |
-| **Atomic publication** (PC:5) | The immutable commit is prepared first. One SQL transaction then compare-and-swaps `stories.edition` and sets `scene`. **SIGKILL after commit preparation** left an unreferenced commit with authority unchanged; the retry published once. A second mission on the stale base got `BASE_CONFLICT`. |
-| Historical read; removal is not erasure | `git show <old edition>:notes/old-outline.md` still works after the removal was published |
-| **Frozen adoption** | The story records the edition, and `refs/adoptions/<story>` pins it. Afterwards the collection owner **force-pushed a rewritten history and ran `gc --prune=now`**. The pinned edition and the desk's reference worktree still read the original bytes. |
-| Documents over 512 KiB (DW:78) | A 2.6 MB, 50k-line reference document was versioned and range-read. No cap. |
-| Storage | 300 passages × 20 one-file editions: **34 KB Git pack** against 11.6 MB of full directory snapshots (579 KB per edition) |
-| Publication latency | 18 ms, local |
+| Requirement (product source)            | Result                                                                                                                                                                                                                                                                                              |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read-your-writes                        | Native filesystem. grep found the agent's own edit.                                                                                                                                                                                                                                                 |
+| **Durable private draft** (PC:47)       | A **new process** re-opened the library and saw the identical uncommitted desk                                                                                                                                                                                                                      |
+| Change list, inspect differences        | `git status --porcelain` lists M/D/?? including the renamed and new files. `git diff` for differences.                                                                                                                                                                                              |
+| **Scratch never selectable** (PC:5)     | Outside the worktree, so it never appears and cannot be selected                                                                                                                                                                                                                                    |
+| **Explicit selection** (PC:5)           | Publication stages **only** the selected paths into a private index (`GIT_INDEX_FILE`, `read-tree base`, `add -A -- selected`, `write-tree`, `commit-tree`). An unselected edit to `STORY_PROMPT.md` and an unselected new `draft-idea.md` stayed private.                                          |
+| Discard                                 | `git checkout HEAD -- path` restored the base bytes                                                                                                                                                                                                                                                 |
+| **Atomic publication** (PC:5)           | The immutable commit is prepared first. One SQL transaction then compare-and-swaps `stories.edition` and sets `scene`. **SIGKILL after commit preparation** left an unreferenced commit with authority unchanged; the retry published once. A second mission on the stale base got `BASE_CONFLICT`. |
+| Historical read; removal is not erasure | `git show <old edition>:notes/old-outline.md` still works after the removal was published                                                                                                                                                                                                           |
+| **Frozen adoption**                     | The story records the edition, and `refs/adoptions/<story>` pins it. Afterwards the collection owner **force-pushed a rewritten history and ran `gc --prune=now`**. The pinned edition and the desk's reference worktree still read the original bytes.                                             |
+| Documents over 512 KiB (DW:78)          | A 2.6 MB, 50k-line reference document was versioned and range-read. No cap.                                                                                                                                                                                                                         |
+| Storage                                 | 300 passages × 20 one-file editions: **34 KB Git pack** against 11.6 MB of full directory snapshots (579 KB per edition)                                                                                                                                                                            |
+| Publication latency                     | 18 ms, local                                                                                                                                                                                                                                                                                        |
 
 **Identity: Git does not provide it [O]**
 
@@ -100,29 +100,29 @@ Stable identity (PC:5,27) must therefore be an application convention, a front-m
 
 **Decision key:**
 
-| Code | Decision |
-| --- | --- |
-| Adopt | Use a maintained component directly |
-| Pattern | Reuse an established algorithm or implementation pattern |
-| Plain | Ordinary Node, database or Git functionality |
-| Own | Minimal Offscreen-specific code |
-| Keep | Retain an existing mechanism only for a demonstrated reason |
+| Code    | Decision                                                    |
+| ------- | ----------------------------------------------------------- |
+| Adopt   | Use a maintained component directly                         |
+| Pattern | Reuse an established algorithm or implementation pattern    |
+| Plain   | Ordinary Node, database or Git functionality                |
+| Own     | Minimal Offscreen-specific code                             |
+| Keep    | Retain an existing mechanism only for a demonstrated reason |
 
-| Capability | Decision | Evidence | Residual Offscreen code |
-| --- | --- | --- | --- |
-| Agent loop | **Adopt** AI SDK `generateText` | Integrated specimen 45/45 | none |
-| File tools: list, read range, grep, edit, write, delete, rename, read-before-write | **Adopt** Mastra `createWorkspaceTools`, or **Pattern** (vendor and adapt, Apache-2.0) | E1 | 38-line adapter plus a fix for the host-path leak and path headers |
-| Skills: discovery, catalog, load, resources | **Adopt** Mastra `WorkspaceSkills`, `createSkillTools`, catalog formatter | E1 | none beyond mounting `/skills` |
-| Desk / working set (WSP-D01) | **Plain**: directory plus `git worktree` | E2 | open, close, quota and eviction policy |
-| Document history and editions (LIB-D01 editions, versions, intervals) | **Plain**: Git commits | E3 | none for history; per-document history across renames needs an id index [I] |
-| Frozen adoption | **Plain**: edition column plus a Git ref | E3 | AUTHZ amendment (product) |
-| Selection, discard, change list (Document Workbench) | **Plain**: `git status`, `checkout`, private index | E2 | about 15 lines in `publish` |
-| Atomic publication | **Own**: prepare immutable content, then one SQL compare-and-swap | E3, with SIGKILL | about 15 lines |
-| Stable document identity | **Own**: front-matter id plus validation at publication | E3 (Git fails) | validation, NOT RUN |
-| Permissions, grants, public current-head-only, writer-private | **Keep** in the database (grants and collection metadata from LIB-D01) | Git has no ACL [I] | grant tables; mission mounts chosen server-side |
-| Grep inside the desk | **Adopt** Mastra grep | E1 | none |
-| Library-scale search | **Keep** the RET-D01 PostgreSQL FTS projection, or `git grep` | NOT RUN at scale | indexing on publication |
-| Text-versioning 512 KiB cap | Not needed for story documents under Git | E3 | none |
+| Capability                                                                         | Decision                                                                               | Evidence                  | Residual Offscreen code                                                     |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------- |
+| Agent loop                                                                         | **Adopt** AI SDK `generateText`                                                        | Integrated specimen 45/45 | none                                                                        |
+| File tools: list, read range, grep, edit, write, delete, rename, read-before-write | **Adopt** Mastra `createWorkspaceTools`, or **Pattern** (vendor and adapt, Apache-2.0) | E1                        | 38-line adapter plus a fix for the host-path leak and path headers          |
+| Skills: discovery, catalog, load, resources                                        | **Adopt** Mastra `WorkspaceSkills`, `createSkillTools`, catalog formatter              | E1                        | none beyond mounting `/skills`                                              |
+| Desk / working set (WSP-D01)                                                       | **Plain**: directory plus `git worktree`                                               | E2                        | open, close, quota and eviction policy                                      |
+| Document history and editions (LIB-D01 editions, versions, intervals)              | **Plain**: Git commits                                                                 | E3                        | none for history; per-document history across renames needs an id index [I] |
+| Frozen adoption                                                                    | **Plain**: edition column plus a Git ref                                               | E3                        | AUTHZ amendment (product)                                                   |
+| Selection, discard, change list (Document Workbench)                               | **Plain**: `git status`, `checkout`, private index                                     | E2                        | about 15 lines in `publish`                                                 |
+| Atomic publication                                                                 | **Own**: prepare immutable content, then one SQL compare-and-swap                      | E3, with SIGKILL          | about 15 lines                                                              |
+| Stable document identity                                                           | **Own**: front-matter id plus validation at publication                                | E3 (Git fails)            | validation, NOT RUN                                                         |
+| Permissions, grants, public current-head-only, writer-private                      | **Keep** in the database (grants and collection metadata from LIB-D01)                 | Git has no ACL [I]        | grant tables; mission mounts chosen server-side                             |
+| Grep inside the desk                                                               | **Adopt** Mastra grep                                                                  | E1                        | none                                                                        |
+| Library-scale search                                                               | **Keep** the RET-D01 PostgreSQL FTS projection, or `git grep`                          | NOT RUN at scale          | indexing on publication                                                     |
+| Text-versioning 512 KiB cap                                                        | Not needed for story documents under Git                                               | E3                        | none                                                                        |
 
 **Proposed shape for comment, not adoption** [I from O]:
 
@@ -138,18 +138,18 @@ packages/storyteller/      AI SDK loop + Mastra workspace tools/skills (adapter 
 - **`packages/platform/workspace` (WSP-D01):** the workspace, entry and mutation tables; stamps; receipt epochs; quotas as a custom store.
 - **`packages/platform/document-workbench`:** each of its operations maps to a Mastra tool or a Git command:
 
-  | Workbench operation | Replacement |
-  | --- | --- |
-  | `describeView` | `list_files` |
-  | `readDocument` | `read_file` |
-  | `editDocument` | `edit_file` |
-  | `moveDocument` | `apply_patch` move |
-  | `removeDocument` | `delete` |
-  | `searchDocuments` | `grep` / `search` |
-  | `listChanges` | `git status` |
-  | `discardChange` | `git checkout` |
+  | Workbench operation      | Replacement                   |
+  | ------------------------ | ----------------------------- |
+  | `describeView`           | `list_files`                  |
+  | `readDocument`           | `read_file`                   |
+  | `editDocument`           | `edit_file`                   |
+  | `moveDocument`           | `apply_patch` move            |
+  | `removeDocument`         | `delete`                      |
+  | `searchDocuments`        | `grep` / `search`             |
+  | `listChanges`            | `git status`                  |
+  | `discardChange`          | `git checkout`                |
   | `captureSelectedChanges` | private index + `commit-tree` |
-  | `publishSealed` | SQL compare-and-swap |
+  | `publishSealed`          | SQL compare-and-swap          |
 
 - **Most of LIB-D01's storage model:** collection documents, document versions, intervals, editions and operation receipts.
 - **TextVersioning for story documents.**

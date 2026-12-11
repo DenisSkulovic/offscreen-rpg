@@ -3,10 +3,7 @@
 // generation record. Without --confirm it only shows what it would record. Migrator login only.
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import {
-  assertLivePlayProvisioning,
-  readPlayProviderKey,
-} from './config.mjs';
+import { assertLivePlayProvisioning, readPlayProviderKey } from './config.mjs';
 import {
   confirmTyped,
   findHeldAttempt,
@@ -44,7 +41,11 @@ async function main() {
   );
   const { usage, db, close } = await openUsage(root);
   try {
-    const { operation, attempt } = await findHeldAttempt(usage, db, generationId);
+    const { operation, attempt } = await findHeldAttempt(
+      usage,
+      db,
+      generationId,
+    );
     const receipt = await lookupOpenRouterGeneration(
       { apiKey },
       {
@@ -62,8 +63,12 @@ async function main() {
     console.log(`Database: ${target.database} (${target.role})`);
     console.log(`Generation id: ${generationId}`);
     console.log(`Provider and model: ${attempt.provider} ${attempt.item}`);
-    console.log(`Usage attempt: ${attempt.attemptId} (flags: ${attempt.flags.join(', ') || 'none'})`);
-    console.log(`Operation: ${operation.operationId}, account ${operation.accountId}`);
+    console.log(
+      `Usage attempt: ${attempt.attemptId} (flags: ${attempt.flags.join(', ') || 'none'})`,
+    );
+    console.log(
+      `Operation: ${operation.operationId}, account ${operation.accountId}`,
+    );
     console.log(`Story: ${operation.storyId ?? '(none)'}`);
     console.log(`Supplier charge: ${receipt.totalCostLexeme} USD`);
     console.log(

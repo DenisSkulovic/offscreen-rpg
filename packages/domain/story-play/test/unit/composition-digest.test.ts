@@ -141,11 +141,7 @@ test('every part of the configuration changes the digest', async () => {
     { maxPhysicalDispatches: policy.opening.maxPhysicalDispatches + 1 },
   ]) {
     digests.push(
-      await admissionCompositionDigest(
-        policyWith(change),
-        'opening',
-        base,
-      ),
+      await admissionCompositionDigest(policyWith(change), 'opening', base),
     );
   }
   assert.equal(new Set(digests).size, digests.length);

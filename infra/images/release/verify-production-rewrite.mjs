@@ -36,14 +36,19 @@ export function assertReleaseArtifact(routesManifest) {
 export function verifyArtifactDir(nextDir) {
   let manifest;
   try {
-    manifest = JSON.parse(readFileSync(join(nextDir, 'routes-manifest.json'), 'utf8'));
+    manifest = JSON.parse(
+      readFileSync(join(nextDir, 'routes-manifest.json'), 'utf8'),
+    );
   } catch {
     fail(`cannot read a valid routes-manifest.json in ${nextDir}`);
   }
   assertReleaseArtifact(manifest);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
   const [nextDir] = process.argv.slice(2);
   if (!nextDir) {
     console.error('usage: verify-production-rewrite.mjs <.next dir>');

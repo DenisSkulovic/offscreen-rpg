@@ -143,8 +143,9 @@ test('AN-48 limits are counted per address and path in the store, across instanc
       ),
     );
     const counts: Record<number, number> = {};
-    for (const { status } of statuses)
-      {counts[status] = (counts[status] ?? 0) + 1;}
+    for (const { status } of statuses) {
+      counts[status] = (counts[status] ?? 0) + 1;
+    }
     return counts;
   };
   const before = await sql<{ n: number }>(
@@ -207,9 +208,11 @@ test('AN-45 the instance sends no telemetry, though the SDK would if it were on'
     await settle();
     assert.ok(received.length > 0, 'the telemetry probe is live');
   } finally {
-    if (previous === undefined)
-      {delete process.env.BETTER_AUTH_TELEMETRY_ENDPOINT;}
-    else {process.env.BETTER_AUTH_TELEMETRY_ENDPOINT = previous;}
+    if (previous === undefined) {
+      delete process.env.BETTER_AUTH_TELEMETRY_ENDPOINT;
+    } else {
+      process.env.BETTER_AUTH_TELEMETRY_ENDPOINT = previous;
+    }
     await new Promise((done) => sink.close(done));
   }
 });

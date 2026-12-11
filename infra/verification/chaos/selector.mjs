@@ -123,7 +123,11 @@ function evaluatePod(pod, ctx) {
   const ownerKey = `${ns}\0${ownerRef.name}\0${ownerRef.uid}`;
   const pinned = ctx.ownerIndex.get(ownerKey);
   if (!pinned) {
-    return { eligible: false, reason: 'owner-not-pinned', detail: ownerRef.uid };
+    return {
+      eligible: false,
+      reason: 'owner-not-pinned',
+      detail: ownerRef.uid,
+    };
   }
   if (pinned.kind !== 'Deployment') {
     return { eligible: false, reason: 'owner-not-deployment' };

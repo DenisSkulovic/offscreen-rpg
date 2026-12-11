@@ -20,9 +20,7 @@ export const { Worker } = fromWorkerHost('@temporalio/worker');
 export const { createDataConverter, KeyRing } = fromWorkerHost(
   '@offscreen/temporal-payloads',
 );
-export const { TestWorkflowEnvironment } = fromPayloads(
-  '@temporalio/testing',
-);
+export const { TestWorkflowEnvironment } = fromPayloads('@temporalio/testing');
 
 // The harness's caps are below one real step quote; this route funds a whole turn.
 export const POLICY = writerAdmissionPolicy({

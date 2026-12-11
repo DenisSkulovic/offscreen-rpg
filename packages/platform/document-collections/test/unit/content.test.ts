@@ -235,7 +235,8 @@ test('readTexts: a missing target and a chain whose deepest row has a base are c
   await assert.rejects(
     readTexts(fakeTx(headless).tx, COLLECTION, [digestOf(texts[1]!)]),
     (error: unknown) =>
-      error instanceof CorruptContentError && error.message.includes('full frame'),
+      error instanceof CorruptContentError &&
+      error.message.includes('full frame'),
   );
 });
 

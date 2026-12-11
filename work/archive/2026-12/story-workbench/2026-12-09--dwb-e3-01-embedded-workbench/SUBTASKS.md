@@ -2,10 +2,10 @@
 
 Base: `009a4b7d8a4cb6b62b72cda2b0c65c595b70767c`; refresh and confirm exact affected contracts at dispatch. Owner-ratified design; independently READY at `25766f59479945d956c98a2ad75d5c2e34252909` (2026-12-09); commissioned 2026-12-09. Contract: [E3](../../other/2026-12-10--first-playable/story-workbench/E3-CANDIDATE.md) §§1,3–5 and [defense](../../other/2026-12-10--first-playable/story-workbench/reviews/design-review-01.md). Shared files: UI custodian manifest/lock; W6-10 custodian Workbench views; DEV/INFRA custodian config, launcher and image. Commission and custody are recorded in the group README. Existing task dependency gates are unchanged.
 
-| Wave | Tasks | Custody |
-| --- | --- | --- |
-| 1 | T01, T02 state, T04 | Disjoint files; T02 layout integration after T01; tests/build outputs serialized by parent |
-| 2 | T03, T05 | After T02 and T04 respectively; no shared writes; parent assembles and runs proof |
+| Wave | Tasks               | Custody                                                                                    |
+| ---- | ------------------- | ------------------------------------------------------------------------------------------ |
+| 1    | T01, T02 state, T04 | Disjoint files; T02 layout integration after T01; tests/build outputs serialized by parent |
+| 2    | T03, T05            | After T02 and T04 respectively; no shared writes; parent assembles and runs proof          |
 
 ## T01 | Native panel primitive | PLANNER-READY (commission-gated)
 

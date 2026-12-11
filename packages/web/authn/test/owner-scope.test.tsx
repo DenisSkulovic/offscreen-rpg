@@ -43,7 +43,15 @@ function Query({ id, run }: { id: string; run: () => Promise<string> }) {
 
 function Mutation({ run }: { run: () => Promise<string> }) {
   const mutation = useMutation({ mutationFn: run });
-  return <button onClick={() => { mutation.mutate(); }}>Send</button>;
+  return (
+    <button
+      onClick={() => {
+        mutation.mutate();
+      }}
+    >
+      Send
+    </button>
+  );
 }
 
 describe('OwnerScope', () => {
@@ -85,7 +93,9 @@ describe('OwnerScope', () => {
         </>,
       ),
     );
-    await waitFor(() => { expect(reload).toHaveBeenCalledTimes(1); });
+    await waitFor(() => {
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
     expect(effect).not.toHaveBeenCalled();
     expect(screen.queryByText('private of a')).not.toBeInTheDocument();
     expect(first.getQueryData(['private'])).toBeUndefined();
@@ -136,7 +146,15 @@ describe('OwnerScope', () => {
           after((meta?.scope as AbortSignal).aborted);
         },
       });
-      return <button onClick={() => { mutation.mutate(); }}>Chain</button>;
+      return (
+        <button
+          onClick={() => {
+            mutation.mutate();
+          }}
+        >
+          Chain
+        </button>
+      );
     }
     render(
       scope(
@@ -227,7 +245,9 @@ describe('OwnerScope', () => {
   });
 
   it('AW-26 a scope ending during a command says its outcome is unknown', async () => {
-    let finish: (value: string) => void = () => { void 0; };
+    let finish: (value: string) => void = () => {
+      void 0;
+    };
     const run = vi.fn(
       () => new Promise<string>((resolve) => (finish = resolve)),
     );

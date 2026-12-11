@@ -8,19 +8,19 @@ Inspection only. For each scoped package, every `test/**/*.ts` and `*.test.ts` f
 - **Named test tsconfigs:** `tsconfig.step-invoker-test.json`, `tsconfig.agent-turn-test.json`, `tsconfig.agent-durable-test.json`, `tsconfig.proposal-test.json`, `tsconfig.openrouter-test.json`
 - **18** test TypeScript files; **11** not included by any package tsconfig:
 
-| File |
-| --- |
-| `packages/ai/models/test/fixtures/skill-workspace.ts` |
-| `packages/ai/models/test/integration/agent-turn/fixtures.ts` |
-| `packages/ai/models/test/integration/completion-sse.ts` |
-| `packages/ai/models/test/integration/durable/activities.ts` |
-| `packages/ai/models/test/integration/durable/agent-turn.workflow.ts` |
-| `packages/ai/models/test/integration/durable/fixture-server.ts` |
+| File                                                                  |
+| --------------------------------------------------------------------- |
+| `packages/ai/models/test/fixtures/skill-workspace.ts`                 |
+| `packages/ai/models/test/integration/agent-turn/fixtures.ts`          |
+| `packages/ai/models/test/integration/completion-sse.ts`               |
+| `packages/ai/models/test/integration/durable/activities.ts`           |
+| `packages/ai/models/test/integration/durable/agent-turn.workflow.ts`  |
+| `packages/ai/models/test/integration/durable/fixture-server.ts`       |
 | `packages/ai/models/test/integration/durable/node-import.workflow.ts` |
-| `packages/ai/models/test/integration/durable/reordered.workflow.ts` |
-| `packages/ai/models/test/integration/durable/worker.ts` |
-| `packages/ai/models/test/integration/live-receipt.test.ts` |
-| `packages/ai/models/test/integration/openrouter-generation.test.ts` |
+| `packages/ai/models/test/integration/durable/reordered.workflow.ts`   |
+| `packages/ai/models/test/integration/durable/worker.ts`               |
+| `packages/ai/models/test/integration/live-receipt.test.ts`            |
+| `packages/ai/models/test/integration/openrouter-generation.test.ts`   |
 
 ## @offscreen/usage (`packages/commerce/usage`)
 

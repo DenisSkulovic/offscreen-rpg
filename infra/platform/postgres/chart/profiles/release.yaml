@@ -16,10 +16,10 @@ resources:
     memory: 768Mi
 postgresql:
   parameters:
-    shared_buffers: "64MB"
-    max_connections: "100"
-    work_mem: "4MB"
-    maintenance_work_mem: "32MB"
+    shared_buffers: '64MB'
+    max_connections: '100'
+    work_mem: '4MB'
+    maintenance_work_mem: '32MB'
 bootstrap:
   initdb:
     database: lab

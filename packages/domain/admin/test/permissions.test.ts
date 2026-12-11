@@ -22,8 +22,12 @@ const answering = (rows: Record<string, unknown>[]) =>
 test('the allowance login may set limits and read figures, and change nothing else', () => {
   const expected = expectedAllowanceRights(grantFile);
   assert.ok(expected.includes('column public.usage_limit.window INSERT'));
-  assert.ok(expected.includes('column public.usage_limit.amount_microusd UPDATE'));
-  assert.ok(expected.includes('column public.usage_limit_change.reason INSERT'));
+  assert.ok(
+    expected.includes('column public.usage_limit.amount_microusd UPDATE'),
+  );
+  assert.ok(
+    expected.includes('column public.usage_limit_change.reason INSERT'),
+  );
   assert.ok(expected.includes('database game CONNECT'));
   assert.ok(expected.includes('schema public USAGE'));
   // No write to operations, attempts, settlements, flags, totals or accounts.

@@ -1,10 +1,5 @@
 import assert from 'node:assert/strict';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -345,7 +340,11 @@ test('buildCatalogScenarios never marks live acceptance PASS from source', () =>
 });
 
 test('runVerifyCli returns exit 2 for invalid suite without live commands', () => {
-  const code = runVerifyCli(['--suite', 'smoke'], { write: () => { void 0; } });
+  const code = runVerifyCli(['--suite', 'smoke'], {
+    write: () => {
+      void 0;
+    },
+  });
   assert.equal(code, 2);
 });
 

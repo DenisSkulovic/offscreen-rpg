@@ -78,7 +78,11 @@ describe('selectTarget', () => {
         namespace: 'lab-app',
         ready: false,
       }),
-      eligiblePod({ uid: 'skipped', name: 'worker-skip', namespace: 'lab-app' }),
+      eligiblePod({
+        uid: 'skipped',
+        name: 'worker-skip',
+        namespace: 'lab-app',
+      }),
     ];
     const result = selectTarget({
       pods,
@@ -135,7 +139,11 @@ describe('negative refusal reasons via classifyPod', () => {
       ...PINNED_OWNER,
       labels: { 'offscreen.rpg/chaos-eligible': 'false' },
     };
-    const pod = eligiblePod({ uid: 'pod-1', name: 'worker', namespace: 'lab-app' });
+    const pod = eligiblePod({
+      uid: 'pod-1',
+      name: 'worker',
+      namespace: 'lab-app',
+    });
     const verdict = classifyPod(pod, [owner]);
     assert.equal(verdict.reason, 'missing-chaos-eligibility');
   });
@@ -151,10 +159,19 @@ describe('negative refusal reasons via classifyPod', () => {
     assert.equal(verdict.detail, 'lab-random');
   });
 
-  for (const blocked of ['lab-postgres', 'lab-objects', 'messaging', 'temporal']) {
+  for (const blocked of [
+    'lab-postgres',
+    'lab-objects',
+    'messaging',
+    'temporal',
+  ]) {
     test(`blocked data namespace ${blocked} is refused`, () => {
       const owner = { ...PINNED_OWNER, namespace: blocked };
-      const pod = eligiblePod({ uid: 'pod-1', name: 'data', namespace: blocked });
+      const pod = eligiblePod({
+        uid: 'pod-1',
+        name: 'data',
+        namespace: blocked,
+      });
       const verdict = classifyPod(pod, [owner]);
       assert.equal(verdict.reason, 'data-workload-namespace');
       assert.equal(verdict.detail, blocked);

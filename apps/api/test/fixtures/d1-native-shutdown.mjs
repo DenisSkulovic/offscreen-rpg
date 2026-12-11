@@ -19,7 +19,9 @@ function emit(event) {
     { seq: sequence, event, at: performance.now() },
     undefined,
     undefined,
-    () => { void 0; },
+    () => {
+      void 0;
+    },
   );
 }
 

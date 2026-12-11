@@ -33,7 +33,7 @@ spec:
         - name: reader
           image: offscreen-lab-content-bootstrap:boot02
           imagePullPolicy: Never
-          command: ["/bin/sh", "-c"]
+          command: ['/bin/sh', '-c']
           args:
             - |
               set -eu
@@ -76,7 +76,7 @@ spec:
             - name: NPM_CONFIG_CACHE
               value: /tmp
             - name: AWS_EC2_METADATA_DISABLED
-              value: "true"
+              value: 'true'
             - name: AWS_DEFAULT_REGION
               value: us-east-1
             - name: OFFSCREEN_DOCUMENT_STORE
@@ -86,7 +86,7 @@ spec:
             - name: OFFSCREEN_DOCUMENT_S3_ENDPOINT
               value: http://object-store.lab-objects.svc.cluster.local:8333
             - name: OFFSCREEN_DOCUMENT_S3_FORCE_PATH_STYLE
-              value: "1"
+              value: '1'
             - name: OFFSCREEN_DOCUMENT_S3_REGION
               value: us-east-1
             - name: OFFSCREEN_DOCUMENT_S3_ACCESS_KEY_ID
@@ -102,7 +102,7 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
-              drop: ["ALL"]
+              drop: ['ALL']
             readOnlyRootFilesystem: true
           resources:
             requests:

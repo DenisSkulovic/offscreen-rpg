@@ -92,7 +92,9 @@ async function withApp(operations, run) {
   const starts = [];
   // `startAdmitted` reads the pending attempt row before it asks Temporal.
   const database = {
-    close: async () => { void 0; },
+    close: async () => {
+      void 0;
+    },
     db: { execute: async () => ({ rows: [{}] }) },
   };
   const auth = createAuth(database.db, {
@@ -111,7 +113,11 @@ async function withApp(operations, run) {
       keys: { current: { kid: 'k', key: Buffer.alloc(32) }, previous: [] },
       quoteTtlSeconds: 600,
       release: { listTemplates: () => [], listExperiences: () => [] },
-      subscriber: { subscribe: async () => async () => { void 0; } },
+      subscriber: {
+        subscribe: async () => async () => {
+          void 0;
+        },
+      },
       writer: { policy: {} },
       execution: {
         taskQueue: 'q',
@@ -430,7 +436,12 @@ test('API-51 only the exact operation span is admitted', () => {
     .getTracer('offscreen.http')
     .startSpan('GET', { kind: SpanKind.SERVER }, ROOT_CONTEXT);
   const under = trace.setSpan(ROOT_CONTEXT, parent);
-  const admitted = (change = () => { void 0; }, options = {}) => {
+  const admitted = (
+    change = () => {
+      void 0;
+    },
+    options = {},
+  ) => {
     const {
       scope = 'offscreen.api.operations',
       name = 'story.list',
@@ -493,10 +504,22 @@ test('API-63 a tracing fault neither repeats the operation nor changes what it d
   const faults = {
     startThrows: boom,
     startThrowsAfterTheCallback: (_name, _options, run) => {
-      run({ setAttribute() { void 0; }, setStatus() { void 0; }, end() { void 0; } });
+      run({
+        setAttribute() {
+          void 0;
+        },
+        setStatus() {
+          void 0;
+        },
+        end() {
+          void 0;
+        },
+      });
       boom();
     },
-    startNeverCallsBack: () => { void 0; },
+    startNeverCallsBack: () => {
+      void 0;
+    },
     endingThrows: (_name, _options, run) =>
       run({ setAttribute: boom, setStatus: boom, end: boom }),
   };

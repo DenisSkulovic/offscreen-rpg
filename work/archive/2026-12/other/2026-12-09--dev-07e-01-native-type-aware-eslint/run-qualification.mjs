@@ -10,7 +10,10 @@ import { fileURLToPath } from 'node:url';
 
 const changeDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(changeDir, '../../../../../../');
-const selectedConfig = path.join(changeDir, 'eslint.qualify-selected.config.mjs');
+const selectedConfig = path.join(
+  changeDir,
+  'eslint.qualify-selected.config.mjs',
+);
 const presetsConfig = path.join(changeDir, 'eslint.qualify-presets.config.mjs');
 const standardConfig = path.join(repoRoot, 'eslint.config.mjs');
 const fixturesDir = path.join(changeDir, 'fixtures');
@@ -65,7 +68,10 @@ function runEslintJson(configPath, globs, { label } = {}) {
     'json',
     ...globs,
   ];
-  const timePath = path.join(changeDir, `.time-${label ?? path.basename(configPath)}.txt`);
+  const timePath = path.join(
+    changeDir,
+    `.time-${label ?? path.basename(configPath)}.txt`,
+  );
   let stdout = '';
   let stderr = '';
   let exitCode = 0;
@@ -159,7 +165,9 @@ function summarizeByWorkspaceAndRule(rows, ruleFilter) {
       const [ws, rule] = k.split('\0');
       return { workspace: ws, ruleId: rule, count };
     })
-    .sort((a, b) => b.count - a.count || a.workspace.localeCompare(b.workspace));
+    .sort(
+      (a, b) => b.count - a.count || a.workspace.localeCompare(b.workspace),
+    );
 }
 
 const FIXTURE_EXPECTATIONS = [
@@ -198,9 +206,7 @@ const FIXTURE_EXPECTATIONS = [
 ];
 
 function part1MechanismProof() {
-  const globs = fs
-    .readdirSync(fixturesDir)
-    .filter((f) => f.endsWith('.ts'))
+  const globs = fs.readdirSync(fixturesDir).filter((f) => f.endsWith('.ts'));
   const fixturePaths = globs.map((f) => path.join(fixturesDir, f));
   const relGlobs = fixturePaths.map((p) =>
     path.relative(repoRoot, p).replace(/\\/g, '/'),
@@ -312,8 +318,7 @@ function projectServiceCoverageReport() {
     const testTsconfigs = tsconfigs.filter((t) => t !== mainTsconfig);
     const allTests = discoverTestFiles([pkg.root]);
     const uncovered = allTests.filter(
-      (testFile) =>
-        !tsconfigs.some((tc) => fileMatchesInclude(testFile, tc)),
+      (testFile) => !tsconfigs.some((tc) => fileMatchesInclude(testFile, tc)),
     );
     report.push({
       package: pkg.name,
@@ -330,7 +335,9 @@ function renderInventory({ standard, typed, presets, selectedAdded }) {
   const lines = [];
   lines.push('# DEV-07E-01 | Additional typed-rule finding inventory');
   lines.push('');
-  lines.push('Production scopes only (`src/` trees). Standard = `eslint.config.mjs`. Typed = selected five rules + `projectService`.');
+  lines.push(
+    'Production scopes only (`src/` trees). Standard = `eslint.config.mjs`. Typed = selected five rules + `projectService`.',
+  );
   lines.push('');
 
   lines.push('## Additional findings (five selected rules)');
@@ -345,17 +352,23 @@ function renderInventory({ standard, typed, presets, selectedAdded }) {
       }
       byRule.get(r.ruleId).push(r);
     }
-    for (const [rule, items] of [...byRule.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    for (const [rule, items] of [...byRule.entries()].sort((a, b) =>
+      a[0].localeCompare(b[0]),
+    )) {
       lines.push(`### ${rule} (${items.length})`);
       lines.push('');
-      for (const r of items.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
+      for (const r of items.sort(
+        (a, b) => a.file.localeCompare(b.file) || a.line - b.line,
+      )) {
         lines.push(`- \`${r.file}:${r.line}\` — \`${r.source}\``);
       }
       lines.push('');
     }
   }
 
-  lines.push('## Preset audit sample (strictTypeChecked + stylisticTypeChecked)');
+  lines.push(
+    '## Preset audit sample (strictTypeChecked + stylisticTypeChecked)',
+  );
   lines.push('');
   lines.push('| Rule | Count |');
   lines.push('| --- | ---: |');
@@ -391,7 +404,10 @@ function main() {
   );
 
   if (!proof.allPass) {
-    console.error('Mechanism proof FAILED', proof.cases.filter((c) => !c.ok));
+    console.error(
+      'Mechanism proof FAILED',
+      proof.cases.filter((c) => !c.ok),
+    );
     process.exitCode = 1;
     return;
   }
@@ -409,10 +425,14 @@ function main() {
   const typedFlat = flattenMessages(typed.results);
 
   const standardKeys = new Set(
-    standardFlat.rows.map((r) => `${r.file}:${r.line}:${r.ruleId}:${r.message}`),
+    standardFlat.rows.map(
+      (r) => `${r.file}:${r.line}:${r.ruleId}:${r.message}`,
+    ),
   );
   const selectedAdded = typedFlat.rows.filter(
-    (r) => SELECTED_RULES.has(r.ruleId) && !standardKeys.has(`${r.file}:${r.line}:${r.ruleId}:${r.message}`),
+    (r) =>
+      SELECTED_RULES.has(r.ruleId) &&
+      !standardKeys.has(`${r.file}:${r.line}:${r.ruleId}:${r.message}`),
   );
 
   console.log('Part 3: preset audit…');
@@ -440,7 +460,8 @@ function main() {
       wallMs: standard.wallMs,
       peakRssKb: standard.peakRssKb,
       errors: standardFlat.rows.filter((r) => r.severity === 'error').length,
-      warnings: standardFlat.rows.filter((r) => r.severity === 'warning').length,
+      warnings: standardFlat.rows.filter((r) => r.severity === 'warning')
+        .length,
       fatals: standardFlat.fatals,
       byRule: summarizeByRule(standardFlat.rows),
       byWorkspaceAndRule: summarizeByWorkspaceAndRule(standardFlat.rows),
@@ -516,7 +537,10 @@ function main() {
 const isDirectRun =
   process.argv[1] &&
   path.resolve(process.argv[1]) ===
-    path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'run-qualification.mjs');
+    path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      'run-qualification.mjs',
+    );
 
 if (isDirectRun) {
   try {

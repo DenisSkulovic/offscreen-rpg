@@ -10,9 +10,7 @@
   "commands": [
     {
       "label": "netns-preflight",
-      "argv": [
-        "true"
-      ],
+      "argv": ["true"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -20,10 +18,7 @@
     },
     {
       "label": "materialize",
-      "argv": [
-        "/usr/bin/python3",
-        "<scratch>/native-comparison-v2.py"
-      ],
+      "argv": ["/usr/bin/python3", "<scratch>/native-comparison-v2.py"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -44,10 +39,7 @@
     },
     {
       "label": "node-version",
-      "argv": [
-        "node",
-        "--version"
-      ],
+      "argv": ["node", "--version"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -55,10 +47,7 @@
     },
     {
       "label": "pnpm-version",
-      "argv": [
-        "pnpm",
-        "--version"
-      ],
+      "argv": ["pnpm", "--version"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -81,12 +70,7 @@
     },
     {
       "label": "turbo-version",
-      "argv": [
-        "pnpm",
-        "exec",
-        "turbo",
-        "--version"
-      ],
+      "argv": ["pnpm", "exec", "turbo", "--version"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -94,12 +78,7 @@
     },
     {
       "label": "nx-version",
-      "argv": [
-        "pnpm",
-        "exec",
-        "nx",
-        "--version"
-      ],
+      "argv": ["pnpm", "exec", "nx", "--version"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -107,12 +86,7 @@
     },
     {
       "label": "depcruise-version",
-      "argv": [
-        "pnpm",
-        "exec",
-        "depcruise",
-        "--version"
-      ],
+      "argv": ["pnpm", "exec", "depcruise", "--version"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -120,12 +94,7 @@
     },
     {
       "label": "git-init",
-      "argv": [
-        "git",
-        "init",
-        "-b",
-        "main"
-      ],
+      "argv": ["git", "init", "-b", "main"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -133,11 +102,7 @@
     },
     {
       "label": "git-add",
-      "argv": [
-        "git",
-        "add",
-        "--all"
-      ],
+      "argv": ["git", "add", "--all"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -166,11 +131,7 @@
     },
     {
       "label": "git-ref",
-      "argv": [
-        "git",
-        "rev-parse",
-        "HEAD"
-      ],
+      "argv": ["git", "rev-parse", "HEAD"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -199,12 +160,7 @@
     },
     {
       "label": "safe-schema-turbo",
-      "argv": [
-        "pnpm",
-        "exec",
-        "turbo",
-        "boundaries"
-      ],
+      "argv": ["pnpm", "exec", "turbo", "boundaries"],
       "network_allowed": false,
       "exit": 1,
       "error": null,
@@ -212,12 +168,7 @@
     },
     {
       "label": "safe-schema-nx",
-      "argv": [
-        "pnpm",
-        "exec",
-        "nx",
-        "conformance:check"
-      ],
+      "argv": ["pnpm", "exec", "nx", "conformance:check"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -281,12 +232,7 @@
     },
     {
       "label": "server-root-turbo",
-      "argv": [
-        "pnpm",
-        "exec",
-        "turbo",
-        "boundaries"
-      ],
+      "argv": ["pnpm", "exec", "turbo", "boundaries"],
       "network_allowed": false,
       "exit": 1,
       "error": null,
@@ -294,12 +240,7 @@
     },
     {
       "label": "server-root-nx",
-      "argv": [
-        "pnpm",
-        "exec",
-        "nx",
-        "conformance:check"
-      ],
+      "argv": ["pnpm", "exec", "nx", "conformance:check"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -328,12 +269,7 @@
     },
     {
       "label": "server-db-turbo",
-      "argv": [
-        "pnpm",
-        "exec",
-        "turbo",
-        "boundaries"
-      ],
+      "argv": ["pnpm", "exec", "turbo", "boundaries"],
       "network_allowed": false,
       "exit": 1,
       "error": null,
@@ -341,12 +277,7 @@
     },
     {
       "label": "server-db-nx",
-      "argv": [
-        "pnpm",
-        "exec",
-        "nx",
-        "conformance:check"
-      ],
+      "argv": ["pnpm", "exec", "nx", "conformance:check"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -375,12 +306,7 @@
     },
     {
       "label": "provider-transitive-turbo",
-      "argv": [
-        "pnpm",
-        "exec",
-        "turbo",
-        "boundaries"
-      ],
+      "argv": ["pnpm", "exec", "turbo", "boundaries"],
       "network_allowed": false,
       "exit": 1,
       "error": null,
@@ -388,12 +314,7 @@
     },
     {
       "label": "provider-transitive-nx",
-      "argv": [
-        "pnpm",
-        "exec",
-        "nx",
-        "conformance:check"
-      ],
+      "argv": ["pnpm", "exec", "nx", "conformance:check"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -422,12 +343,7 @@
     },
     {
       "label": "dynamic-provider-turbo",
-      "argv": [
-        "pnpm",
-        "exec",
-        "turbo",
-        "boundaries"
-      ],
+      "argv": ["pnpm", "exec", "turbo", "boundaries"],
       "network_allowed": false,
       "exit": 1,
       "error": null,
@@ -435,12 +351,7 @@
     },
     {
       "label": "dynamic-provider-nx",
-      "argv": [
-        "pnpm",
-        "exec",
-        "nx",
-        "conformance:check"
-      ],
+      "argv": ["pnpm", "exec", "nx", "conformance:check"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -469,12 +380,7 @@
     },
     {
       "label": "direct-server-root-turbo",
-      "argv": [
-        "pnpm",
-        "exec",
-        "turbo",
-        "boundaries"
-      ],
+      "argv": ["pnpm", "exec", "turbo", "boundaries"],
       "network_allowed": false,
       "exit": 1,
       "error": null,
@@ -482,12 +388,7 @@
     },
     {
       "label": "direct-server-root-nx",
-      "argv": [
-        "pnpm",
-        "exec",
-        "nx",
-        "conformance:check"
-      ],
+      "argv": ["pnpm", "exec", "nx", "conformance:check"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -516,12 +417,7 @@
     },
     {
       "label": "private-subpath-turbo",
-      "argv": [
-        "pnpm",
-        "exec",
-        "turbo",
-        "boundaries"
-      ],
+      "argv": ["pnpm", "exec", "turbo", "boundaries"],
       "network_allowed": false,
       "exit": 1,
       "error": null,
@@ -529,12 +425,7 @@
     },
     {
       "label": "private-subpath-nx",
-      "argv": [
-        "pnpm",
-        "exec",
-        "nx",
-        "conformance:check"
-      ],
+      "argv": ["pnpm", "exec", "nx", "conformance:check"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -563,12 +454,7 @@
     },
     {
       "label": "relative-cross-package-turbo",
-      "argv": [
-        "pnpm",
-        "exec",
-        "turbo",
-        "boundaries"
-      ],
+      "argv": ["pnpm", "exec", "turbo", "boundaries"],
       "network_allowed": false,
       "exit": 1,
       "error": null,
@@ -576,12 +462,7 @@
     },
     {
       "label": "relative-cross-package-nx",
-      "argv": [
-        "pnpm",
-        "exec",
-        "nx",
-        "conformance:check"
-      ],
+      "argv": ["pnpm", "exec", "nx", "conformance:check"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -610,12 +491,7 @@
     },
     {
       "label": "undeclared-provider-turbo",
-      "argv": [
-        "pnpm",
-        "exec",
-        "turbo",
-        "boundaries"
-      ],
+      "argv": ["pnpm", "exec", "turbo", "boundaries"],
       "network_allowed": false,
       "exit": 1,
       "error": null,
@@ -623,12 +499,7 @@
     },
     {
       "label": "undeclared-provider-nx",
-      "argv": [
-        "pnpm",
-        "exec",
-        "nx",
-        "conformance:check"
-      ],
+      "argv": ["pnpm", "exec", "nx", "conformance:check"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -657,12 +528,7 @@
     },
     {
       "label": "mixed-package-tagged-node-only-turbo",
-      "argv": [
-        "pnpm",
-        "exec",
-        "turbo",
-        "boundaries"
-      ],
+      "argv": ["pnpm", "exec", "turbo", "boundaries"],
       "network_allowed": false,
       "exit": 1,
       "error": null,
@@ -670,12 +536,7 @@
     },
     {
       "label": "mixed-package-tagged-node-only-nx",
-      "argv": [
-        "pnpm",
-        "exec",
-        "nx",
-        "conformance:check"
-      ],
+      "argv": ["pnpm", "exec", "nx", "conformance:check"],
       "network_allowed": false,
       "exit": 1,
       "error": null,
@@ -762,13 +623,7 @@
     },
     {
       "label": "nx-cold-build",
-      "argv": [
-        "pnpm",
-        "exec",
-        "nx",
-        "run",
-        "@mono/browser:build"
-      ],
+      "argv": ["pnpm", "exec", "nx", "run", "@mono/browser:build"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -776,13 +631,7 @@
     },
     {
       "label": "nx-warm-restore",
-      "argv": [
-        "pnpm",
-        "exec",
-        "nx",
-        "run",
-        "@mono/browser:build"
-      ],
+      "argv": ["pnpm", "exec", "nx", "run", "@mono/browser:build"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -790,13 +639,7 @@
     },
     {
       "label": "nx-test",
-      "argv": [
-        "pnpm",
-        "exec",
-        "nx",
-        "run",
-        "@mono/browser:test"
-      ],
+      "argv": ["pnpm", "exec", "nx", "run", "@mono/browser:test"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -902,11 +745,7 @@
     },
     {
       "label": "git-stage-bridge",
-      "argv": [
-        "git",
-        "add",
-        "packages/bridge/src/index.js"
-      ],
+      "argv": ["git", "add", "packages/bridge/src/index.js"],
       "network_allowed": false,
       "exit": 0,
       "error": null,
@@ -935,11 +774,7 @@
     },
     {
       "label": "git-mutated-ref",
-      "argv": [
-        "git",
-        "rev-parse",
-        "HEAD"
-      ],
+      "argv": ["git", "rev-parse", "HEAD"],
       "network_allowed": false,
       "exit": 0,
       "error": null,

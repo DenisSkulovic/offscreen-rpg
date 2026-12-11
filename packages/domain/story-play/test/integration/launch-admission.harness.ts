@@ -49,8 +49,10 @@ import {
   storyPlayRuntime,
 } from '../../src/execution/story-authority.js';
 import type { ExecutionMode } from '../../src/schemas/selection.js';
-import type { WriterAdmissionPolicy,
-  WriterRouteConfiguration } from '../../src/writing/route-policy.js';
+import type {
+  WriterAdmissionPolicy,
+  WriterRouteConfiguration,
+} from '../../src/writing/route-policy.js';
 import {
   LIVE_OPENROUTER_CHAT_ENDPOINT,
   writerAdmissionPolicy,
@@ -180,7 +182,10 @@ const DEPLOYMENTS = {
       scriptedRuntimeConfigured: false,
     }),
   },
-} satisfies Record<ExecutionMode, Pick<LaunchDeps, 'authority' | 'storyRuntime'>>;
+} satisfies Record<
+  ExecutionMode,
+  Pick<LaunchDeps, 'authority' | 'storyRuntime'>
+>;
 
 /** One transport entry from launch deps for step and funding helpers in tests. */
 export function writerAuthorityForMode(
@@ -685,7 +690,10 @@ export async function dispatched(
   const op = await operationOf(h, attemptId);
   const execution = executorRefOf(RUN);
   const physical = await committed(h, async (tx, fin) => {
-    const bound = await bindExecution(tx, fin, { operationId: op.id, execution });
+    const bound = await bindExecution(tx, fin, {
+      operationId: op.id,
+      execution,
+    });
     assert.equal(bound.status, 'bound', JSON.stringify(bound));
     const reserved = await reserveAttempt(tx, fin, {
       operationId: op.id,
@@ -716,7 +724,11 @@ export async function dispatched(
       outcome:
         amount === null
           ? { kind: 'unknown', effectId: null }
-          : { kind: 'charged', costUsd: amount, effectId: `effect-${attemptId}` },
+          : {
+              kind: 'charged',
+              costUsd: amount,
+              effectId: `effect-${attemptId}`,
+            },
     });
     assert.notEqual(result.status, 'denied', JSON.stringify(result));
   };

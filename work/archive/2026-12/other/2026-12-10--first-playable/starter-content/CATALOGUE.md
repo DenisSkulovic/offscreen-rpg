@@ -66,27 +66,27 @@ These are the profile defaults of the [shared settings contract](../CONVERGENCE.
 
 `narrativeInitiative` is the one permission-like field: `cultivate` permits the writer to cultivate occasional larger developments. The Novelist's `respond` with guidance quotes its own conditional sentence, and the Observer's `respond` follows "you need not invent a protagonist, adversary or dramatic objective". The Chronicler's `cultivate` is an **editorial choice**, not a quotation: its text is about arrangements changing over time and leaving room for the story to develop away from its focus, which needs the writer to move developments forward. The Absurdist text does not settle initiative, so it is unset.
 
-| Profile | `tone.tags` | `dramaticRhythm.policy` | `narrativeInitiative` | `surpriseCharacter.guidance` |
-| --- | --- | --- | --- | --- |
-| `novelist` | unset | unset (follows the tempo the player wants) | `respond`; guidance: "When the player welcomes a larger development, cultivate its causes; never force one." | "Surprise grows from established circumstances, not a shock at every ending." |
-| `earnest-absurdist` | `earnest`, `specific` | unset | unset | "Strange developments follow the world's established logic; no random escalation." |
-| `observer` | `quiet`, `attentive` | `quiet` | `respond` | "Small, proportional shifts rather than incidents." |
-| `chronicler` | `causal` | unset | `cultivate`; guidance: "Let developments arise from institutions, records and accumulated consequence; a local event may carry as much weight as a public one." | unset |
+| Profile             | `tone.tags`           | `dramaticRhythm.policy`                    | `narrativeInitiative`                                                                                                                                           | `surpriseCharacter.guidance`                                                       |
+| ------------------- | --------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `novelist`          | unset                 | unset (follows the tempo the player wants) | `respond`; guidance: "When the player welcomes a larger development, cultivate its causes; never force one."                                                    | "Surprise grows from established circumstances, not a shock at every ending."      |
+| `earnest-absurdist` | `earnest`, `specific` | unset                                      | unset                                                                                                                                                           | "Strange developments follow the world's established logic; no random escalation." |
+| `observer`          | `quiet`, `attentive`  | `quiet`                                    | `respond`                                                                                                                                                       | "Small, proportional shifts rather than incidents."                                |
+| `chronicler`        | `causal`              | unset                                      | `cultivate`; guidance: "Let developments arise from institutions, records and accumulated consequence; a local event may carry as much weight as a public one." | unset                                                                              |
 
 `activityEmphasis` is unset for every profile, so that the catalogue stays world-neutral.
 
 **Distinguishing behavior (the falsifiable contrast for review and later paired evaluation).** Each profile owes one behavior the other three do not:
 
-| Profile | Owes | Against the closest neighbour |
-| --- | --- | --- |
-| `novelist` | earned development: relationships and voices revealed through what is said, withheld, repeated or acted on, so that an important event carries the weight of its causes | vs Observer: the Novelist builds toward consequence through dialogue and relationship; the Observer adds nothing it has not first noticed |
-| `earnest-absurdist` | the world's own strange logic followed with a straight face to precise consequence | vs Novelist: comedy of procedure and mismatch, never a winking narrator |
-| `observer` | proportion: noticing before adding, with no manufactured incident | vs Novelist: a passage may consist entirely of attention; the only profile with a `quiet` rhythm default |
-| `chronicler` | scale and causation across time, institutions and records | vs Novelist: tracks how arrangements change beyond one life; the only profile that cultivates by default |
+| Profile             | Owes                                                                                                                                                                    | Against the closest neighbour                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `novelist`          | earned development: relationships and voices revealed through what is said, withheld, repeated or acted on, so that an important event carries the weight of its causes | vs Observer: the Novelist builds toward consequence through dialogue and relationship; the Observer adds nothing it has not first noticed |
+| `earnest-absurdist` | the world's own strange logic followed with a straight face to precise consequence                                                                                      | vs Novelist: comedy of procedure and mismatch, never a winking narrator                                                                   |
+| `observer`          | proportion: noticing before adding, with no manufactured incident                                                                                                       | vs Novelist: a passage may consist entirely of attention; the only profile with a `quiet` rhythm default                                  |
+| `chronicler`        | scale and causation across time, institutions and records                                                                                                               | vs Novelist: tracks how arrangements change beyond one life; the only profile that cultivates by default                                  |
 
 ## Craft skills (native Agent Skills-format candidate files)
 
-**Division of labour.** A profile says *what the teller values* and when; a skill says *how to do one craft task well*. Where a profile mentions records or continuity it states a taste, and the matching skill (`develop-corpus`, `reconcile-continuity`) owns the method. `interpret-premise` decides only which foundations the premise needs; `develop-corpus` owns writing and organizing them. Shared prohibitions (never choose the player's intention; respect invention permissions) are repeated in the skills that act at that moment, on purpose, because a skill is loaded alone.
+**Division of labour.** A profile says _what the teller values_ and when; a skill says _how to do one craft task well_. Where a profile mentions records or continuity it states a taste, and the matching skill (`develop-corpus`, `reconcile-continuity`) owns the method. `interpret-premise` decides only which foundations the premise needs; `develop-corpus` owns writing and organizing them. Shared prohibitions (never choose the player's intention; respect invention permissions) are repeated in the skills that act at that moment, on purpose, because a skill is loaded alone.
 
 Each block is proposed `content/skills/<name>/SKILL.md`. No scripts/resources required for initial catalogue. Discovery descriptions are intentionally selective. Native Mastra activation and exact digest proof NOT RUN; structural draft checks only. The instructions are creative guidance under the admitted host/tool/financial/publication contract, not authority to execute prohibited effects.
 
@@ -97,6 +97,7 @@ Each block is proposed `content/skills/<name>/SKILL.md`. No scripts/resources re
 name: interpret-premise
 description: Interpret an unfamiliar, ambiguous or unusual story premise and establish useful creative foundations when the story needs them. Not a mandatory per-turn step.
 ---
+
 # Interpret the premise and establish foundations
 
 1. Read the player's actual premise and effective creative direction. Distinguish explicit constraints, strong implications, and matters deliberately left open. Do not silently rewrite the prompt or turn a suggestion into canon.
@@ -113,6 +114,7 @@ description: Interpret an unfamiliar, ambiguous or unusual story premise and est
 name: develop-corpus
 description: Create or revise useful supporting story documents when meaningful foundations or consequential changes warrant durable records; avoid duplication and empty churn.
 ---
+
 # Develop the supporting corpus
 
 Treat the collection as the world's evolving creative work, not an after-the-fact summary of every paragraph. Some material can be known to the writer before it appears in the manuscript. Some uncertainty should remain uncertain.
@@ -131,6 +133,7 @@ Before submitting, compare intended supporting changes with the actual prior mat
 name: reconcile-continuity
 description: Resolve a consequential continuity question, conflicting account, forgotten promise or callback by investigating the relevant exact story or reference evidence.
 ---
+
 # Reconcile continuity before writing
 
 Start with the precise uncertainty: what must be true, remembered, distinguished or kept unresolved for this passage to work? Consult the appropriate authorized pinned sources. Use search to locate evidence, then read the exact relevant material; a search hit or remembered summary is not the source itself.
@@ -149,6 +152,7 @@ Let the result guide the passage and only the supporting changes needed to maint
 name: compose-passage
 description: Craft or revise a narrative passage for clarity, texture, proportion and the selected creative sensibility, particularly when pacing or perspective is difficult.
 ---
+
 # Compose a fitting passage
 
 Begin from the actual situation, admitted intention (if any), effective creative direction and useful evidence. Ask what is genuinely changing or worth noticing. Select a perspective, distance and scale consistent with the admitted experience; do not require a single humanoid viewpoint. Respect knowledge and invention boundaries.
@@ -169,6 +173,7 @@ Revise when useful: remove filler, preserve continuity, check that the intended 
 name: offer-intentions
 description: Design distinct meaningful offered intentions at a genuine narrative decision without forcing a character, promising outcomes or narrowing participation to generic RPG actions.
 ---
+
 # Offer meaningful intentions
 
 Find the decision actually available at this publication boundary. Ground each option in established circumstances and the supported participation. The addressed human is not necessarily a fictional character. An intention may concern an individual, a group, a direction of attention, a response, or a supported development. Do not manufacture a body or an unsupported control mechanism.
@@ -236,13 +241,13 @@ Exact test input: `BAH` (no newline as input). Treat as underdetermined creative
 
 **Invention permissions (release metadata, candidate).** The mystery must be able to develop without a pre-existing hidden answer, so history and characters may be invented broadly. The town's established places, groups and the bell itself only take compatible additions, which keeps "preserve the town's established facts" true. The recommendation sits one step below the ceiling in every domain, so the player opts into the broadest setting explicitly.
 
-| Domain | `inventionCeiling` | Recommended `invention` |
-| --- | --- | --- |
-| characters | `broad` | `compatible-additions` |
-| places | `compatible-additions` | `reference-only` |
-| groups | `compatible-additions` | `reference-only` |
-| worldElements | `compatible-additions` | `reference-only` |
-| history | `broad` | `compatible-additions` |
+| Domain        | `inventionCeiling`     | Recommended `invention` |
+| ------------- | ---------------------- | ----------------------- |
+| characters    | `broad`                | `compatible-additions`  |
+| places        | `compatible-additions` | `reference-only`        |
+| groups        | `compatible-additions` | `reference-only`        |
+| worldElements | `compatible-additions` | `reference-only`        |
+| history       | `broad`                | `compatible-additions`  |
 
 A ledger entry is a record of past events, so new entries fall under **history**. `inventionPreset` is `custom`, because the table matches no named preset. `locks`: none. Narrative-only play is a property of the composition (no rules package, sheet or clock is included), not a settings lock, so the player may tighten any domain.
 
@@ -304,10 +309,10 @@ Across the road, in the darkened harbor office, the old ledger was still on the 
 
 Proposed offered intentions at the authored opening (not executable until Story Play publishes its actual decision and addresses the human member). Stored text is the player's commitment only; limits on control, cause and access come from the writer's instructions and the admitted authority, not from the intention. The third option does not lead toward the mystery at all:
 
-| Visible label | Stored intention text |
-| --- | --- |
-| Attend to Iona at the pier | Follow the caretaker toward the bell shelter and attend to what she does there. |
-| Look for the ledger | Turn toward the harbor office and its old ledger. |
+| Visible label                | Stored intention text                                                            |
+| ---------------------------- | -------------------------------------------------------------------------------- |
+| Attend to Iona at the pier   | Follow the caretaker toward the bell shelter and attend to what she does there.  |
+| Look for the ledger          | Turn toward the harbor office and its old ledger.                                |
 | Stay with the town's morning | Stay with the ordinary morning near the office and see how people go on with it. |
 
 The bell sounding twice when the custom is a single ring is deliberate: it is part of the unexplained event. The passage establishes sound and observed circumstances; no source invents an explanation or hidden mechanical trigger. The opening is intentionally location-centered, not a compulsory character. Later writer work may develop meaningful new records under the selected authority; no per-turn quota. Two stories must start from exact reviewed content and remain independently editable only through their own admitted continuation/corpus. Final prepared source contract, import, profile and reference identity, constraints, actual initial publication, funding/consent and permission are held; this is editorial evidence, not an alternative implementation.

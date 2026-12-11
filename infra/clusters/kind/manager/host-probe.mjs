@@ -8,13 +8,18 @@ export const MIN_HOST_MEMORY_MIB = 4096;
  * @param {string[]} args
  * @param {number} [timeoutMs]
  */
-export function runReadOnlyCommand(command, args, timeoutMs = HOST_PROBE_TIMEOUT_MS) {
+export function runReadOnlyCommand(
+  command,
+  args,
+  timeoutMs = HOST_PROBE_TIMEOUT_MS,
+) {
   const result = spawnSync(command, args, {
     encoding: 'utf8',
     timeout: timeoutMs,
     windowsHide: true,
   });
-  const timedOut = result.error?.code === 'ETIMEDOUT' || result.signal === 'SIGTERM';
+  const timedOut =
+    result.error?.code === 'ETIMEDOUT' || result.signal === 'SIGTERM';
   return {
     command,
     ok: !timedOut && !result.error && result.status === 0,

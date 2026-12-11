@@ -108,10 +108,7 @@ export async function validateReleaseTree(
         );
       }
       seenSkillNames.add(prepared.skill.name);
-      preparedSkillsByName.set(
-        prepared.skill.name,
-        prepared.skill,
-      );
+      preparedSkillsByName.set(prepared.skill.name, prepared.skill);
     }
 
     const profiles: ValidatedProfile[] = [];
@@ -133,9 +130,7 @@ export async function validateReleaseTree(
           `profile ${profileKey}: manifest is not JSON`,
         );
       }
-      const manifest = builtinManifestSchema.parse(
-        manifestRaw,
-      );
+      const manifest = builtinManifestSchema.parse(manifestRaw);
       if (manifest.key !== profileKey) {
         throw new ReleaseValidationError(
           'key-mismatch',

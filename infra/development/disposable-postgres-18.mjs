@@ -7,7 +7,9 @@ const IMAGE = 'postgres:18.7-trixie';
 function docker(args) {
   const run = spawnSync('docker', args, { encoding: 'utf8' });
   if (run.status !== 0) {
-    throw new Error(run.stderr || run.stdout || `docker ${args.join(' ')} failed`);
+    throw new Error(
+      run.stderr || run.stdout || `docker ${args.join(' ')} failed`,
+    );
   }
   return (run.stdout || '').trim();
 }

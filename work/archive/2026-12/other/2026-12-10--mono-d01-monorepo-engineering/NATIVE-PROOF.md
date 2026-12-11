@@ -8,11 +8,11 @@ Original receipt SHA-256 `afe296b892ce111dad135b4f14fc632ae6bf0664e9e7b6ce55e881
 
 The fixture's `target_hashes` returns every `@mono/web#` task including the synthetic no-script `transit` task. Line 216 accepts only `len(values)==3 and all(values.values())`. The candidate has four entries; all four are true for every mutation. Required named tasks are build, test and typecheck. All 9 required comparisons pass, and the 3 transit comparisons also change. Correct predicate: require the three named keys, nonempty before/after hash values and inequality for each; do not constrain the total number of graph nodes. The original task plans and command output tails show actual nonempty distinct hash values. Adjudicate as 15 explicit passes (12 originally PASS + 3 false FAIL), 9 observations, one missing-ref rejection. No observed failed required hash predicate. Not 25 production tests or a comprehensive pass.
 
-| Mutation | Existing graph build/test/typecheck | Candidate graph build/test/typecheck | Candidate transit |
-| --- | --- | --- | --- |
-| Buildless authn-web source | 3/3 hashes changed | 3/3 changed | changed |
-| Buildless shared config | 3/3 hashes changed | 3/3 changed | changed |
-| `.node-version` file | 0/3 changed | 3/3 changed | changed |
+| Mutation                   | Existing graph build/test/typecheck | Candidate graph build/test/typecheck | Candidate transit |
+| -------------------------- | ----------------------------------- | ------------------------------------ | ----------------- |
+| Buildless authn-web source | 3/3 hashes changed                  | 3/3 changed                          | changed           |
+| Buildless shared config    | 3/3 hashes changed                  | 3/3 changed                          | changed           |
+| `.node-version` file       | 0/3 changed                         | 3/3 changed                          | changed           |
 
 The candidate adds a `globalDependencies` entry for `.node-version` and a named transit task. Existing `^build` already contains `<NONEXISTENT>` nodes for `@mono/authn-web#build` and `@mono/config#build`; those nodes participate in hash propagation. A named transit node is redundant for the tested topology and current tasks that already depend on `^build` directly or through their own build. The `.node-version` experiment changes file content only, not the executable Node runtime. Select the smaller proposed graph described in [E1](E1-DRAFT.md#workspace-versions-and-task-graph-b); production graph proof still required. The actual cold/warm execution used the candidate with named transit, not the trimmed graph. Do not label the trimmed graph runtime-qualified.
 

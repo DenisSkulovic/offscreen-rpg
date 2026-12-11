@@ -11,20 +11,20 @@
 
 ## Boundaries: adjudicated against diagnostics
 
-The safe baseline has Browser and Workflow -> Bridge -> Auth/schemas actual imports; Bridge declares Provider but initially does not import it. Turbo denies the *declared* transitive Provider dependency in the positive case. Nx graph contains the declared Bridge->Provider static edge; Conformance tests direct project edges, so the baseline passes. Dependency-cruiser reports successful safe resolution. Neither whole-project model can distinguish all safe and unsafe subpaths of Auth.
+The safe baseline has Browser and Workflow -> Bridge -> Auth/schemas actual imports; Bridge declares Provider but initially does not import it. Turbo denies the _declared_ transitive Provider dependency in the positive case. Nx graph contains the declared Bridge->Provider static edge; Conformance tests direct project edges, so the baseline passes. Dependency-cruiser reports successful safe resolution. Neither whole-project model can distinguish all safe and unsafe subpaths of Auth.
 
-| Mutation | Turbo | Nx Conformance | Dependency-cruiser |
-|---|---|---|---|
-| Safe schema | exit 1, provider tag deny (false rejection for this runtime-closure requirement) | exit 0 | exit 0 |
-| Bridge imports Auth root | exit 1, unchanged baseline diagnostic | exit 0, misses runtime violation | exit 2, both protected roots reach auth/src/index.js |
-| Bridge imports Auth/db | exit 1, unchanged baseline diagnostic | exit 0 | exit 2, both roots reach auth/src/db.js |
-| Bridge imports Provider | exit 1, unchanged baseline diagnostic | exit 0 | exit 2, both roots reach provider/src/index.js |
-| Bridge literal dynamic Provider import | exit 1, unchanged baseline diagnostic | exit 0 | exit 2, both roots reach provider/src/index.js |
-| Browser directly imports Auth root | exit 1, unchanged baseline diagnostic | exit 0 | exit 1, browser-no-server-closure |
-| Browser private Auth subpath | exit 1, unchanged baseline diagnostic | exit 0 | exit 1, no-unresolved for @mono/auth/src/schemas.js |
-| Browser relative cross-package import | exit 1, specific `import ... leaves the package` plus baseline deny | exit 0 | exit 0; configured rules omit this policy, not capability disproof |
-| Browser undeclared Provider | exit 1, specific `cannot import package ... because it is not a dependency` plus baseline deny | exit 0 | exit 1, no-unresolved for @mono/provider |
-| Retag whole Auth node-only (safe import unchanged) | exit 1, Auth and baseline denies | exit 1, direct browser -> Auth tag denial | exit 0 |
+| Mutation                                           | Turbo                                                                                          | Nx Conformance                            | Dependency-cruiser                                                 |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------ |
+| Safe schema                                        | exit 1, provider tag deny (false rejection for this runtime-closure requirement)               | exit 0                                    | exit 0                                                             |
+| Bridge imports Auth root                           | exit 1, unchanged baseline diagnostic                                                          | exit 0, misses runtime violation          | exit 2, both protected roots reach auth/src/index.js               |
+| Bridge imports Auth/db                             | exit 1, unchanged baseline diagnostic                                                          | exit 0                                    | exit 2, both roots reach auth/src/db.js                            |
+| Bridge imports Provider                            | exit 1, unchanged baseline diagnostic                                                          | exit 0                                    | exit 2, both roots reach provider/src/index.js                     |
+| Bridge literal dynamic Provider import             | exit 1, unchanged baseline diagnostic                                                          | exit 0                                    | exit 2, both roots reach provider/src/index.js                     |
+| Browser directly imports Auth root                 | exit 1, unchanged baseline diagnostic                                                          | exit 0                                    | exit 1, browser-no-server-closure                                  |
+| Browser private Auth subpath                       | exit 1, unchanged baseline diagnostic                                                          | exit 0                                    | exit 1, no-unresolved for @mono/auth/src/schemas.js                |
+| Browser relative cross-package import              | exit 1, specific `import ... leaves the package` plus baseline deny                            | exit 0                                    | exit 0; configured rules omit this policy, not capability disproof |
+| Browser undeclared Provider                        | exit 1, specific `cannot import package ... because it is not a dependency` plus baseline deny | exit 0                                    | exit 1, no-unresolved for @mono/provider                           |
+| Retag whole Auth node-only (safe import unchanged) | exit 1, Auth and baseline denies                                                               | exit 1, direct browser -> Auth tag denial | exit 0                                                             |
 
 Turbo's unchanged negative results are inconclusive for those newly injected violations, not successful runtime protection. Nx direct negative proves configured Conformance rule is active, not that every possible Nx configuration fails. The wildcard constraint did not waive the specific direct deny in the retag case. Nx ESLint plugin NOT RUN; distinct rule with additional capabilities. The fixture's source graph rules use hardcoded paths, not a generic production rule set. Native runtime bundles, type-only edges, computed imports, require, cycles, direct Node builtins, and package-internal aliases NOT RUN. Private/undeclared failures demonstrate observed resolution behavior under the exact fixture and pnpm layout; general declaration policy under root-hoisting needs separate proof. No source or runtime isolation is certified by project metadata alone.
 
@@ -32,10 +32,10 @@ Turbo's unchanged negative results are inconclusive for those newly injected vio
 
 Both native task graphs execute auth/build, provider/build, bridge/build, browser/build; both test commands succeeded. Artifact SHA-256 before deletion and after cache restoration in both cases `9a3dfb50bec3ccdcb2138ce1af561eaac109c27b778f199f91aa9ed0e54b15c9`.
 
-| Tool | Cold build | Warm restore | Cache hits | Deliberate dist/orphan.js after restoration |
-|---|---:|---:|---:|---|
-| Turbo | 1.316s | 25ms | 4/4 | remained |
-| Nx | 1.2s | 10ms | 4/4 | removed |
+| Tool  | Cold build | Warm restore | Cache hits | Deliberate dist/orphan.js after restoration |
+| ----- | ---------: | -----------: | ---------: | ------------------------------------------- |
+| Turbo |     1.316s |         25ms |        4/4 | remained                                    |
+| Nx    |       1.2s |         10ms |        4/4 | removed                                     |
 
 Observed local cache restoration behavior is a material B2 discriminator, not a general guarantee for all configurations. The synthetic build deletes its owned dist before fresh copy, so the experiment cannot establish real tsc delete/rename behavior or Next writer concurrency. Timing is a single toy run, not a benchmark. Both warm artifacts restored correctly. Turbo stale orphan is a confirmed fixture defect relative to desired exact output restoration, even while command exits zero. Nx passes this narrow output-directory restoration case.
 

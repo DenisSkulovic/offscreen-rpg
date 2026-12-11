@@ -74,10 +74,10 @@ Native Temporal CLI development server with explicit per-checkout namespace, gRP
 
 Owner receipt at `c65aca2d6cf5fb8e7a5d1efd5a2b9bf90fe3e466`: Compose v5.7.0, Buildx v0.38.1 and immutable registry indexes / amd64 child manifests reported. Review checked tagged source behavior where available, not registry pull/digest attestation or installed binaries. Selected immutable index pins (no repinning by reviewer):
 
-| Image/tag | Index sha256 | amd64 child sha256 |
-|---|---|---|
-| `redis:8.2.11-bookworm` | `bb302517211721bf85ae3152b663c848a7cb36e79b02d69239ce20b5ddce95be` | `0e125214188816ac08e22435c7a5f58c61b8cbd3251d62e380d14fdf7659cd87` |
-| `chrislusf/seaweedfs:4.54` | `4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15` | `e7d4b80af9bd49b2630a60ac6fbb7ffb620ac6a2c501f689c22a71b9f89f0203` |
+| Image/tag                    | Index sha256                                                       | amd64 child sha256                                                 |
+| ---------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `redis:8.2.11-bookworm`      | `bb302517211721bf85ae3152b663c848a7cb36e79b02d69239ce20b5ddce95be` | `0e125214188816ac08e22435c7a5f58c61b8cbd3251d62e380d14fdf7659cd87` |
+| `chrislusf/seaweedfs:4.54`   | `4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15` | `e7d4b80af9bd49b2630a60ac6fbb7ffb620ac6a2c501f689c22a71b9f89f0203` |
 | `temporalio/temporal:1.10.1` | `b228dadf9cdb6c7c02a1394b89dd76f827aac9760e458fce42f0899a10141225` | `d04592c0aa475996db03a27247c36497e4952e785278fd91cf30ddb8ddf3f623` |
 
 Retain current PostgreSQL E1 tag, data/role/migration semantics. Selected exact pins sensible; actual availability/architecture, applicable security advisories, license/support assessment, image entrypoints and native configuration/health/data permission proofs are indispensable precommission or native qualification gates per service. Not verified by this review. A failed gate returns to design owner, not unreviewed substitution. No binary/native tests, running daemon, live credentials or actual workload evidence.
@@ -86,12 +86,12 @@ Native fixture proof: isolated selected disposable project and throwaway role fi
 
 ## 8. Scope-specific verdicts and next gates
 
-| Scope | Architecture conclusion | Remaining condition before construction/activation |
-|---|---|---|
-| A host ports/role admission | REVISE AND RE-DEFEND (H01) | Correct host ownership/lifetime; MONO/API/Web entrypoint census, upgrade and credential negative proof; no native commission by review |
-| B optional model + Redis | DEFENDED in principle; dependent on stable shared launcher contract | CACHE namespace/setting agreement at relevant seam; exact pinned image, installed Compose/ACL evidence, B readiness; G2/G3/G4/G5 separate |
-| C object store | REVISE AND RE-DEFEND (H02/H03) | Native perimeter and fresh provisioning decision; OBJ script custody; image/SDK proof; OBJ G02–G04, DOC H02 separate |
-| D Temporal | DEFENDED at design level | Entry point, namespace, health/data mount and restart evidence; shared launcher dependency where applicable; no actual Worker or funded workload |
-| E local bindings | EVIDENCE-GATED / counterpart-gated | Actual CACHE/OBJ agreement and exact runtime config/SDK seam; no consumer until authorized |
+| Scope                       | Architecture conclusion                                             | Remaining condition before construction/activation                                                                                               |
+| --------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A host ports/role admission | REVISE AND RE-DEFEND (H01)                                          | Correct host ownership/lifetime; MONO/API/Web entrypoint census, upgrade and credential negative proof; no native commission by review           |
+| B optional model + Redis    | DEFENDED in principle; dependent on stable shared launcher contract | CACHE namespace/setting agreement at relevant seam; exact pinned image, installed Compose/ACL evidence, B readiness; G2/G3/G4/G5 separate        |
+| C object store              | REVISE AND RE-DEFEND (H02/H03)                                      | Native perimeter and fresh provisioning decision; OBJ script custody; image/SDK proof; OBJ G02–G04, DOC H02 separate                             |
+| D Temporal                  | DEFENDED at design level                                            | Entry point, namespace, health/data mount and restart evidence; shared launcher dependency where applicable; no actual Worker or funded workload |
+| E local bindings            | EVIDENCE-GATED / counterpart-gated                                  | Actual CACHE/OBJ agreement and exact runtime config/SDK seam; no consumer until authorized                                                       |
 
 Preserve AI C01/H01/H02, LLM/USG provider/financial boundaries and Worker/Temporal/infrastructure obligations, no paid calls. Separate Kind/Helm qualification and legacy custody. Corrections can be one small coordinated design revision; no reciprocal design negotiation cycle or full rereview of E1/defended slices. Conduct focused impact re-defense of the three High findings and any material changed seam. Mediums have durable owners above. No canonical promotion, Change packet construction commission or native authority conferred. Persist this review at `committee/pass-01.md` against the stated frozen candidate; custodian verifies exact imported content and publishes separately. Overall verdict remains REVISE AND RE-DEFEND until H01–H03 closed and affected scope independently reassessed. Owner ratification remains a separate explicit decision.

@@ -188,12 +188,60 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
          values ($1, $2, $3, $4, $5, $6, $6, 'text/markdown', $7)`,
         [collectionId, documentId, from, to, versionId, path, sha(body)],
       );
-    await version(alphaCollectionId, docs.a1, 1, 2, versions.a1v1, 'one.md', bodies.b1);
-    await version(alphaCollectionId, docs.a1, 2, null, versions.a1v2, 'one.md', bodies.b2);
-    await version(alphaCollectionId, docs.a2, 1, null, versions.a2v1, 'shared.md', bodies.bs);
-    await version(alphaCollectionId, docs.a3, 3, null, versions.a3v1, 'three.md', bodies.b3);
-    await version(alphaCollectionId, docs.a4, 2, 3, versions.a4v1, 'gone.md', bodies.b4);
-    await version(charlieCollectionId, docs.c1, 1, null, versions.c1v1, 'shared.md', bodies.bs);
+    await version(
+      alphaCollectionId,
+      docs.a1,
+      1,
+      2,
+      versions.a1v1,
+      'one.md',
+      bodies.b1,
+    );
+    await version(
+      alphaCollectionId,
+      docs.a1,
+      2,
+      null,
+      versions.a1v2,
+      'one.md',
+      bodies.b2,
+    );
+    await version(
+      alphaCollectionId,
+      docs.a2,
+      1,
+      null,
+      versions.a2v1,
+      'shared.md',
+      bodies.bs,
+    );
+    await version(
+      alphaCollectionId,
+      docs.a3,
+      3,
+      null,
+      versions.a3v1,
+      'three.md',
+      bodies.b3,
+    );
+    await version(
+      alphaCollectionId,
+      docs.a4,
+      2,
+      3,
+      versions.a4v1,
+      'gone.md',
+      bodies.b4,
+    );
+    await version(
+      charlieCollectionId,
+      docs.c1,
+      1,
+      null,
+      versions.c1v1,
+      'shared.md',
+      bodies.bs,
+    );
     // A Story configuration reference to the historical edition 1 of A (OD-W10-1 carries it as eager).
     await seed.query(
       `insert into story_configuration_reference (story_id, configuration_revision, collection_id, edition, alias)
@@ -216,7 +264,10 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
       [bodies.b1, bodies.b2, bodies.bs, bodies.b3].map(sha).sort(),
       'edition 1 (pinned) and the open versions are indexed; the orphan body is not',
     );
-    assert.deepEqual([...(await indexedDigests(charlieCollectionId))], [sha(bodies.bs)]);
+    assert.deepEqual(
+      [...(await indexedDigests(charlieCollectionId))],
+      [sha(bodies.bs)],
+    );
     assert.equal(
       await count(
         sql`select count(*) n from collection_search_chunk where collection_id = ${alphaCollectionId}`,

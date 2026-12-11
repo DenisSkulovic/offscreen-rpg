@@ -1,6 +1,6 @@
 // Test-only: re-frames a synthetic OpenRouter `chat.completion` JSON response as the SSE chunk stream the production
 // step path (streaming) requests. Error and non-JSON responses pass through unchanged. Erasable TypeScript only.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- SSE chunk JSON uses dynamic provider fields
 type Json = Record<string, any>;
 const encoder = new TextEncoder();
 
@@ -35,11 +35,7 @@ export async function streamedCompletion(
     message.reasoning_details.length > 0
   ) {
     frames.push(
-      frame(
-        completion,
-        { reasoning_details: message.reasoning_details },
-        null,
-      ),
+      frame(completion, { reasoning_details: message.reasoning_details }, null),
     );
   }
   if (typeof message.content === 'string' && message.content !== '') {

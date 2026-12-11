@@ -134,7 +134,10 @@ describe('volume guard', () => {
   });
 
   test('cold clone volume_guard_begin/end cycle passes without legacy Compose names', () => {
-    const result = runVolumeGuardCycle([], ['kind-offscreen-release', 'minikube']);
+    const result = runVolumeGuardCycle(
+      [],
+      ['kind-offscreen-release', 'minikube'],
+    );
     assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
   });
 

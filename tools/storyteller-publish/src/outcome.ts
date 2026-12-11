@@ -9,7 +9,10 @@ import {
 import type { ValidatedProfile } from './validate-release-tree.js';
 
 /** One stdout line per key, and whether the command's intent is settled. */
-export interface Outcome { line: string; ok: boolean }
+export interface Outcome {
+  line: string;
+  ok: boolean;
+}
 
 type Fields = Record<string, string | number | boolean | undefined>;
 

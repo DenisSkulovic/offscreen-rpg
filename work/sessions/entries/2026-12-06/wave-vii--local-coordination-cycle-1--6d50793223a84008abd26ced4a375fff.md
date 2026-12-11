@@ -7,6 +7,7 @@
 **Corrections to the supervisor's premises (observed):** Wave VI DUR/DWB are owner-ratified, not just defended. Wave V's tip is `10aaebc81`, not `26a3e2d2f`. In the lock/release receipt the baseline frozen installs also timed out, so the 4/4 failures carry no discriminating value (verified from the received archive; digests match the receipt).
 
 **Engineering substance:**
+
 - INFRA: a tracked-source caller closure at `6f93fcd1c` confirmed every B1 anchor. It added three callers to the B1 table: the status export used by an OBS test, the OBS `proof.mjs` `partial-install` selector (refused only through the artifact-history data condition) and the stack `down` branch shared with `up/reset`. It also corrected the `collectProbes` anchor (L338) and recorded exact MONO/DEV/OBS offers. No High blocker; A/B1 is ready for independent review. Offer acceptance is required before readiness.
 - MONO: selection reset to open N vs T. The orphan-output defect comes from twelve test scripts globbing an uncleaned `dist/`, which is scheduler-independent and has in-repo cures (`foundation/cache`, `ai/models`). A–E discriminator recorded in candidate §7; only A (lock resolution) and B (cured output correctness) are indispensable before selection. Execution needs explicit approval.
 - ADM: reactivated for A+B1. DWB audit granularity is settled by ratified DWB §4. The Stories entrypoint at `10aaebc81` still has no staff membership read. The audit migration slot moves after Wave V's 0005.

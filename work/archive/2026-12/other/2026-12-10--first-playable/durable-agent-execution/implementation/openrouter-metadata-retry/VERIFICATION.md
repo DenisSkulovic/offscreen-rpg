@@ -2,10 +2,10 @@
 
 Baseline: `82bd4f8ab84f3d45e23c9bf9b9a0cdb644d846cb`.
 
-| Check | Command | Result |
-| --- | --- | --- |
-| Models OpenRouter + live receipt | `pnpm --filter @offscreen/models exec node --test test/integration/openrouter-generation.test.ts test/integration/live-receipt.test.ts` | PASS (20/20) |
-| LIVE-FINALITY-01 qualification | `scripts/run-live-finality-qualification.sh` | PASS (2026-12-08, disposable PostgreSQL 18) |
+| Check                            | Command                                                                                                                                 | Result                                      |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Models OpenRouter + live receipt | `pnpm --filter @offscreen/models exec node --test test/integration/openrouter-generation.test.ts test/integration/live-receipt.test.ts` | PASS (20/20)                                |
+| LIVE-FINALITY-01 qualification   | `scripts/run-live-finality-qualification.sh`                                                                                            | PASS (2026-12-08, disposable PostgreSQL 18) |
 
 ## Focused regression notes
 

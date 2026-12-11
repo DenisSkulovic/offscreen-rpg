@@ -8,18 +8,18 @@ Remove two duplicate `no-restricted-imports` blocks in `eslint.config.mjs` that 
 
 ## Baseline
 
-| Ref | SHA |
-| --- | --- |
+| Ref                | SHA                                    |
+| ------------------ | -------------------------------------- |
 | Integration target | `main` `bbcfb8333` (post DEV-02B join) |
-| Branch | `change/DEV-02C-eslint-dedup` |
+| Branch             | `change/DEV-02C-eslint-dedup`          |
 
 ## Proof
 
-| Check | Result |
-| --- | --- |
+| Check                                                                                                        | Result                                           |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
 | ESLint `--print-config` (app route, app `src/config`, server, test, story-play screen, design-system button) | PASS — selected rule keys identical before/after |
-| `pnpm lint:web` | PASS (recorded on branch) |
-| `prettier --check eslint.config.mjs` | PASS (recorded on branch) |
+| `pnpm lint:web`                                                                                              | PASS (recorded on branch)                        |
+| `prettier --check eslint.config.mjs`                                                                         | PASS (recorded on branch)                        |
 
 ## Changed paths
 

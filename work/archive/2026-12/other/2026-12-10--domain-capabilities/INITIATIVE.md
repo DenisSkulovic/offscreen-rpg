@@ -8,18 +8,18 @@
 
 ## Design proposals
 
-| Proposal                                             | Scope                                                                                                                  |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| [DOM-D01](game-domain-decomposition/PROPOSAL.md)     | Game domain decomposition; owns the Story Play reconstruction [epic](game-domain-decomposition/implementation/EPIC.md) |
-| [CAM-D01](campaign/PROPOSAL.md)                      | Campaign: Stories and Story Play                                                                                       |
-| [STO-D01](storyteller/PROPOSAL.md)                   | Storyteller profiles                                                                                                   |
-| [LIB-D01](document-collections/PROPOSAL.md)          | Document collections                                                                                                   |
-| [WSP-D01](workspace/PROPOSAL.md)                     | Generic workspace                                                                                                      |
-| [Document workbench](document-workbench/PROPOSAL.md) | Workbench operations, consolidated with WSP-D01                                                                        |
-| [RET-D01](retrieval/PROPOSAL.md)                     | Knowledge retrieval                                                                                                    |
-| [AUTHZ-D02](collaborative-access/PROPOSAL.md)        | Collaborative access                                                                                                   |
-| [FND-D01](foundation-integration/PROPOSAL.md)        | Consumer-driven foundation integration                                                                                 |
-| [Agent delegation](../../../../backlog/agent-delegation/PROPOSAL.md)     | Bounded agent delegation                                                                                               |
+| Proposal                                                             | Scope                                                                                                                  |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [DOM-D01](game-domain-decomposition/PROPOSAL.md)                     | Game domain decomposition; owns the Story Play reconstruction [epic](game-domain-decomposition/implementation/EPIC.md) |
+| [CAM-D01](campaign/PROPOSAL.md)                                      | Campaign: Stories and Story Play                                                                                       |
+| [STO-D01](storyteller/PROPOSAL.md)                                   | Storyteller profiles                                                                                                   |
+| [LIB-D01](document-collections/PROPOSAL.md)                          | Document collections                                                                                                   |
+| [WSP-D01](workspace/PROPOSAL.md)                                     | Generic workspace                                                                                                      |
+| [Document workbench](document-workbench/PROPOSAL.md)                 | Workbench operations, consolidated with WSP-D01                                                                        |
+| [RET-D01](retrieval/PROPOSAL.md)                                     | Knowledge retrieval                                                                                                    |
+| [AUTHZ-D02](collaborative-access/PROPOSAL.md)                        | Collaborative access                                                                                                   |
+| [FND-D01](foundation-integration/PROPOSAL.md)                        | Consumer-driven foundation integration                                                                                 |
+| [Agent delegation](../../../../backlog/agent-delegation/PROPOSAL.md) | Bounded agent delegation                                                                                               |
 
 ## Epic and shared material
 

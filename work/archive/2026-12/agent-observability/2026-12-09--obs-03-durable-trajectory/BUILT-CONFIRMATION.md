@@ -13,14 +13,14 @@ Repository `DenisSkulovic/offscreen-rpg`. Original built candidate `ea1ecb38a84e
 
 ## Reported verification at the corrected candidate
 
-| Check | Result reported by implementation coordinator |
-| --- | --- |
-| execution-activities file | 48/48 |
-| Full Story Play unit suite, including 9 custody cases | 390/390 |
-| Main and test typecheck | PASS |
-| Live-finality qualification in disposable network-none PostgreSQL | 7/7 |
-| Corrected connected-tree run | 1/1; 17.6 s wall, 1.18 GB peak |
-| Shell syntax | `bash -n` PASS; shellcheck NOT RUN (not installed) |
+| Check                                                             | Result reported by implementation coordinator      |
+| ----------------------------------------------------------------- | -------------------------------------------------- |
+| execution-activities file                                         | 48/48                                              |
+| Full Story Play unit suite, including 9 custody cases             | 390/390                                            |
+| Main and test typecheck                                           | PASS                                               |
+| Live-finality qualification in disposable network-none PostgreSQL | 7/7                                                |
+| Corrected connected-tree run                                      | 1/1; 17.6 s wall, 1.18 GB peak                     |
+| Shell syntax                                                      | `bash -n` PASS; shellcheck NOT RUN (not installed) |
 
 Both disposable Docker runs reportedly used `--rm` and left no containers; existing `offscreen-4a83df718ba2c614-postgres-1` stack untouched. Native Desktop pipe NOT RUN. Existing plugin-removal negative retained; no new native experiment. Coordinator used two native Sonnet workers because Cursor CLI unavailable and `cursor-agent` is an unauthenticated Grok shim (exception-only). Reviewer independently inspected source and assertions; did not rerun tests, build, typecheck, shell checks or native runs. These are implementation receipts, not independent runtime results.
 

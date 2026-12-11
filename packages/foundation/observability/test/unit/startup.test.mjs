@@ -27,7 +27,14 @@ test('OBS-6 telemetry that is not enabled starts nothing and sends nothing', asy
   ]) {
     const telemetry = startTelemetry(options);
     api.trace.getTracer('probe').startSpan('probe').end();
-    createLogger({ serviceName: 's' }, { write: () => { void 0; } }).info('probe');
+    createLogger(
+      { serviceName: 's' },
+      {
+        write: () => {
+          void 0;
+        },
+      },
+    ).info('probe');
     await telemetry.shutdown();
   }
   await sleep(200);

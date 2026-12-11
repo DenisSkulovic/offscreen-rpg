@@ -47,7 +47,11 @@ function makeHarness(opts = {}) {
     if (cmd === 'git' && args[0] === '-C' && args[2] === 'rev-parse') {
       return { status: 0, stdout: `${PINNED_SHA}\n`, stderr: '' };
     }
-    if (cmd === 'git' && args.includes('status') && args.includes('--porcelain')) {
+    if (
+      cmd === 'git' &&
+      args.includes('status') &&
+      args.includes('--porcelain')
+    ) {
       const dirty = opts.dirty === true;
       return {
         status: 0,
@@ -55,14 +59,22 @@ function makeHarness(opts = {}) {
         stderr: '',
       };
     }
-    if (cmd === 'kubectl' && args[0] === 'config' && args[1] === 'current-context') {
+    if (
+      cmd === 'kubectl' &&
+      args[0] === 'config' &&
+      args[1] === 'current-context'
+    ) {
       return {
         status: 0,
         stdout: `${opts.currentContext ?? CONTEXT_NAME}\n`,
         stderr: '',
       };
     }
-    if (cmd === 'kubectl' && args[0] === 'config' && args[1] === 'get-contexts') {
+    if (
+      cmd === 'kubectl' &&
+      args[0] === 'config' &&
+      args[1] === 'get-contexts'
+    ) {
       return {
         status: 0,
         stdout: `${opts.contexts ?? CONTEXT_NAME}\n`,
@@ -95,9 +107,7 @@ function makeHarness(opts = {}) {
   const dockerInspect = (image) => `digest:${image}`;
 
   const runPreflight = async (preflightOptions) => {
-    const { runTurn03Preflight } = await import(
-      './turn03/preflight.mjs'
-    );
+    const { runTurn03Preflight } = await import('./turn03/preflight.mjs');
     return runTurn03Preflight({
       ...preflightOptions,
       run,
@@ -128,15 +138,28 @@ describe('DXK09 T06a release acceptance preflight smoke (read-only)', () => {
     assert.equal(harness.spawns.length, 0);
 
     assert.equal(result.stages.length, RELEASE_ACCEPTANCE_PLAN_STAGES.length);
-    const preflightStage = result.stages.find((s) => s.id === 'turn03-lab-preflight');
+    const preflightStage = result.stages.find(
+      (s) => s.id === 'turn03-lab-preflight',
+    );
     assert.ok(preflightStage);
-    assert.ok(['classified', 'planned', 'not-run'].includes(preflightStage.classification));
+    assert.ok(
+      ['classified', 'planned', 'not-run'].includes(
+        preflightStage.classification,
+      ),
+    );
 
-    const faultStage = result.stages.find((s) => s.id === 'recovery-fault-suite');
+    const faultStage = result.stages.find(
+      (s) => s.id === 'recovery-fault-suite',
+    );
     assert.equal(faultStage?.classification, 'not-run');
-    assert.equal(faultStage?.linkedGates['recovery-negative-matrix'], 'NOT-RUN');
+    assert.equal(
+      faultStage?.linkedGates['recovery-negative-matrix'],
+      'NOT-RUN',
+    );
     assert.equal(result.turn03.gateIds.length, 8);
-    assert.ok(result.plannedCommands.some((line) => line.includes(CONTEXT_NAME)));
+    assert.ok(
+      result.plannedCommands.some((line) => line.includes(CONTEXT_NAME)),
+    );
   });
 
   it('dirty source refuses read-only release acceptance', async () => {
@@ -240,7 +263,10 @@ describe('DXK09 T06a release acceptance preflight smoke (read-only)', () => {
 
   it('unknown release image selection is refused read-only', async () => {
     assert.deepEqual(findUnknownReleaseImages(['web', 'bogus']), ['bogus']);
-    assert.deepEqual(parseReleaseImageSelection('web,worker'), ['web', 'worker']);
+    assert.deepEqual(parseReleaseImageSelection('web,worker'), [
+      'web',
+      'worker',
+    ]);
 
     const harness = makeHarness();
     const result = await runReleaseAcceptancePreflightSmoke({

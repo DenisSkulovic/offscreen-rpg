@@ -35,7 +35,11 @@ export function parseAlias(value: string | undefined): HostAlias | undefined {
     : undefined;
 }
 
-interface ConnectOptions { host?: string; port?: number | string; path?: string }
+interface ConnectOptions {
+  host?: string;
+  port?: number | string;
+  path?: string;
+}
 
 /** Mutates `net.Socket.prototype.connect`, which `net`, `tls`, `fetch`, `pg` and Redis clients all reach. */
 export function installEgressGuard(logPath: string, alias?: HostAlias): void {

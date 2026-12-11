@@ -2,15 +2,15 @@
 
 Base SHA `0822bd20fe1022a635a397c7f6e84bd9a0838d1f`; actual branch/HEAD must be refreshed. State: draft; selected task: none. Shared path custody and cross-Change dependencies: [group register](../EPIC.md). Cards use current paths; final structural integration is 06. No child staging/commit, no unassigned tests or independent architecture research. Contract anchors: [source map](SOURCE-MAP.md), [proof](VERIFICATION.md).
 
-| Task | Result | Source prerequisites (not a blanket Change wait) |
-| --- | --- | --- |
-| T01 | Split table declarations without SQL change | none; one writer DB tables; author isolated from semantic files |
-| T02 | Group untouched player reads, progress, inspection and schemas | none for untouched paths; archive moved by T05 |
-| T03 | Move command modules and content lock | 01 current command source stable (T01–T04); 03/05 can continue unrelated source |
-| T04 | Move writing, workspace, content and native execution | 02/03/04 relevant source stable; T03 owns content lock and admission digest first; publication moves by T05 |
-| T05 | Move publication and current archive to their clear homes | 05 source stable; no full 03/04 qualification wait for move authorship, exact interfaces verified |
-| T06 | Atomic import/export and host reconciliation | T01–T05 move postconditions plus 00–05 source closure; one custodian owns all common write paths |
-| T07 | Rewrite living docs and qualify the coherent target | T06 coherent source and source gate; parent/acceptance owner executes proof |
+| Task | Result                                                         | Source prerequisites (not a blanket Change wait)                                                            |
+| ---- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| T01  | Split table declarations without SQL change                    | none; one writer DB tables; author isolated from semantic files                                             |
+| T02  | Group untouched player reads, progress, inspection and schemas | none for untouched paths; archive moved by T05                                                              |
+| T03  | Move command modules and content lock                          | 01 current command source stable (T01–T04); 03/05 can continue unrelated source                             |
+| T04  | Move writing, workspace, content and native execution          | 02/03/04 relevant source stable; T03 owns content lock and admission digest first; publication moves by T05 |
+| T05  | Move publication and current archive to their clear homes      | 05 source stable; no full 03/04 qualification wait for move authorship, exact interfaces verified           |
+| T06  | Atomic import/export and host reconciliation                   | T01–T05 move postconditions plus 00–05 source closure; one custodian owns all common write paths            |
+| T07  | Rewrite living docs and qualify the coherent target            | T06 coherent source and source gate; parent/acceptance owner executes proof                                 |
 
 ## T01 | Split table declarations without SQL change | DRAFT (design and plan gate)
 

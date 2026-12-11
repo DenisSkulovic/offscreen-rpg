@@ -10,39 +10,39 @@ Mechanically apply native ESLint `curly: ['error', 'all']` fixes for scoped Type
 
 Batch **1** only (≤100 files): `apps/`, `packages/foundation/`, `packages/web/`.
 
-| Inventory (`eslint.quality.config.mjs`) | Count |
-| --- | ---: |
-| `curly` violations | **235** |
-| Files with `curly` | **84** |
-| Fatal parse errors | **0** |
+| Inventory (`eslint.quality.config.mjs`) |   Count |
+| --------------------------------------- | ------: |
+| `curly` violations                      | **235** |
+| Files with `curly`                      |  **84** |
+| Fatal parse errors                      |   **0** |
 
 Remaining scoped `curly` outside this batch deferred to batch 2.
 
 ## Lint delta (scoped JSON)
 
-| Config | Metric | Before | After |
-| --- | --- | ---: | ---: |
-| `eslint.quality.config.mjs` | Errors | **351** | **116** |
-| `eslint.quality.config.mjs` | `curly` | **235** | **0** |
-| `eslint.quality.config.mjs` | `no-nested-ternary` | **19** | **19** |
-| `eslint.quality.config.mjs` | `@typescript-eslint/no-non-null-assertion` | **85** | **85** |
-| Standard `eslint.config.mjs` | Errors / warnings / fatals | **84** / **5** / **0** | **84** / **5** / **0** |
+| Config                       | Metric                                     |                 Before |                  After |
+| ---------------------------- | ------------------------------------------ | ---------------------: | ---------------------: |
+| `eslint.quality.config.mjs`  | Errors                                     |                **351** |                **116** |
+| `eslint.quality.config.mjs`  | `curly`                                    |                **235** |                  **0** |
+| `eslint.quality.config.mjs`  | `no-nested-ternary`                        |                 **19** |                 **19** |
+| `eslint.quality.config.mjs`  | `@typescript-eslint/no-non-null-assertion` |                 **85** |                 **85** |
+| Standard `eslint.config.mjs` | Errors / warnings / fatals                 | **84** / **5** / **0** | **84** / **5** / **0** |
 
 No new standard-rule error counts (per `ruleId`); fatals remain **0** before and after.
 
 ## Proof
 
-| Check | Result |
-| --- | --- |
-| Changed files | **84** |
-| Line delta (git) | **+639** / **−234** (net **+405**) |
-| `curly` eliminated | **235** |
-| Prettier `3.9.7` on every changed file | PASS |
-| Scoped `eslint.quality.config.mjs` `curly` | **0** |
-| Standard + quality JSON (scoped); zero fatals; no new rule error counts | PASS |
-| `pnpm lint:web` | PASS |
-| `turbo typecheck` affected packages (15 workspaces, 34 tasks) | PASS |
-| `node --check` on changed `.mjs`/`.js` | N/A (none changed) |
+| Check                                                                   | Result                             |
+| ----------------------------------------------------------------------- | ---------------------------------- |
+| Changed files                                                           | **84**                             |
+| Line delta (git)                                                        | **+639** / **−234** (net **+405**) |
+| `curly` eliminated                                                      | **235**                            |
+| Prettier `3.9.7` on every changed file                                  | PASS                               |
+| Scoped `eslint.quality.config.mjs` `curly`                              | **0**                              |
+| Standard + quality JSON (scoped); zero fatals; no new rule error counts | PASS                               |
+| `pnpm lint:web`                                                         | PASS                               |
+| `turbo typecheck` affected packages (15 workspaces, 34 tasks)           | PASS                               |
+| `node --check` on changed `.mjs`/`.js`                                  | N/A (none changed)                 |
 
 NOT RUN: full root `pnpm lint` clean baseline; batch 2+.
 

@@ -1,4 +1,5 @@
 # MONO-D01 | Root command | Actual entry/operation | Purpose, prerequisites and side effects | Known caller / owner | Disposition |
+
 |---|---|---|---|---|
 | `obs:connect` | `inf/platform/observability/connect.mjs` | `runObservabilityConnect`: operational inventory, custody, Grafana secret/forwarding; selected cluster, kubectl/Helm, loopback; LIVE/S | offscreen adapter; OBS/INFRA; 8 candidate anchors | L? native port-forward or retained operational runbook; preserve custody and no credential logging |
 | `obs:upgrade` | `inf/platform/observability/upgrade.mjs` | `runObservabilityUpgrade`: mutation custody and pending receipt, revision, forwards; cluster/Helm/host; LIVE/S | OBS/INFRA; ?; 11 candidate anchors | P? native Helm route only after upgrade/refusal equivalence |
@@ -84,29 +85,27 @@
 
 Standard scripts `build` (`tsc`, except Next), `typecheck` (`tsc --noEmit`, Next typegen before check), `test` are present in 16 workspaces; config and verification have no tasks, Web AuthN lacks build, and the root is not included. Exact per-workspace shape follows. Existing integration tests are not assumed pure from the name.
 
-| Workspace | Scripts (current) | Disposition direction |
-|---|---|---|
-| `apps/api` | build, dev (tsc-watch), dev:host, start, typecheck, test (build again + node:test) | keep native build/start; DEV chooses watch; remove duplicate compile only with native task prerequisite |
-| `apps/web` | dev (fixed loopback API), dev:host, build (Next), typecheck (typegen), test, test:watch, test:fast (Vitest) | keep Next; consolidate identical test aliases; watch local only |
-| `apps/worker` | build, typecheck, test (build again + node:test), start | keep skeleton, no forced runtime activation |
-| `ai/agents` | build, typecheck, test (unit MJS) | AI owns future boundary; compiled task |
-| `ai/models` | build, typecheck, test (unit MJS and absent integration glob) | classify provider-free vs actual integrations before cache |
-| `commerce/entitlements` | build, typecheck, test (build + compiled test) | compiled task; no production test imports |
-| `domain/content-packages` | build, typecheck, test (build + MJS) | compiled task |
-| `foundation/cache` | build, typecheck (incl test config), test (tsc + rm build/cache-tests + test tsc + node:test) | CACHE owner; avoid deleting live/unowned outputs; own test compile output and cache classification |
-| `foundation/config` | none; TS base export | keep configuration workspace; no fake build |
-| `foundation/db` | build, typecheck, test (tsc + unit), test:integration (tsc + serialized integration) | DB owns credentials/role; no cache for DB integration/migration; no startup DDL |
-| `foundation/document-versioning` | build, typecheck, test (build + unit/integration MJS) | DOC owns native integration requirements |
-| `foundation/object-storage` | build, typecheck, test (build + MJS unit) | OBJ owns new adapter/proof |
-| `foundation/observability` | build, typecheck, test (build + MJS unit) | OBS owns native SDK lifecycle |
-| `platform/authn` | build, typecheck, schema:generate, test (tsc + compiled node:test) | generated schema only explicit; no automatic mutations |
-| `platform/storyteller-developer` | build, typecheck, test (MJS) | retained manifest; domain/AI owner assesses real consumers |
-| `web/authn` | typecheck, test, test:fast (Vitest) | Next transpiled source package, no fake build; remove duplicate alias |
-| `tools/api-integration` | build, typecheck, test (compiled), test:integration (four named auth tests) | test-only composition consumer of app; preserve isolation; `test:stories` absent |
-| `tools/db-migrations` | build, typecheck, test (compiled + rolling guards), check:schema (Turbo build + node), check:history, review:change, generate (history + drizzle-kit) | DB owner retains exact generation/history/review guards, explicit write |
-| `tools/verification` | none; `@offscreen/cache` and redis runtime deps | actual CLI sits under runner; retain only verified useful suites |
-
-
+| Workspace                        | Scripts (current)                                                                                                                                     | Disposition direction                                                                                   |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `apps/api`                       | build, dev (tsc-watch), dev:host, start, typecheck, test (build again + node:test)                                                                    | keep native build/start; DEV chooses watch; remove duplicate compile only with native task prerequisite |
+| `apps/web`                       | dev (fixed loopback API), dev:host, build (Next), typecheck (typegen), test, test:watch, test:fast (Vitest)                                           | keep Next; consolidate identical test aliases; watch local only                                         |
+| `apps/worker`                    | build, typecheck, test (build again + node:test), start                                                                                               | keep skeleton, no forced runtime activation                                                             |
+| `ai/agents`                      | build, typecheck, test (unit MJS)                                                                                                                     | AI owns future boundary; compiled task                                                                  |
+| `ai/models`                      | build, typecheck, test (unit MJS and absent integration glob)                                                                                         | classify provider-free vs actual integrations before cache                                              |
+| `commerce/entitlements`          | build, typecheck, test (build + compiled test)                                                                                                        | compiled task; no production test imports                                                               |
+| `domain/content-packages`        | build, typecheck, test (build + MJS)                                                                                                                  | compiled task                                                                                           |
+| `foundation/cache`               | build, typecheck (incl test config), test (tsc + rm build/cache-tests + test tsc + node:test)                                                         | CACHE owner; avoid deleting live/unowned outputs; own test compile output and cache classification      |
+| `foundation/config`              | none; TS base export                                                                                                                                  | keep configuration workspace; no fake build                                                             |
+| `foundation/db`                  | build, typecheck, test (tsc + unit), test:integration (tsc + serialized integration)                                                                  | DB owns credentials/role; no cache for DB integration/migration; no startup DDL                         |
+| `foundation/document-versioning` | build, typecheck, test (build + unit/integration MJS)                                                                                                 | DOC owns native integration requirements                                                                |
+| `foundation/object-storage`      | build, typecheck, test (build + MJS unit)                                                                                                             | OBJ owns new adapter/proof                                                                              |
+| `foundation/observability`       | build, typecheck, test (build + MJS unit)                                                                                                             | OBS owns native SDK lifecycle                                                                           |
+| `platform/authn`                 | build, typecheck, schema:generate, test (tsc + compiled node:test)                                                                                    | generated schema only explicit; no automatic mutations                                                  |
+| `platform/storyteller-developer` | build, typecheck, test (MJS)                                                                                                                          | retained manifest; domain/AI owner assesses real consumers                                              |
+| `web/authn`                      | typecheck, test, test:fast (Vitest)                                                                                                                   | Next transpiled source package, no fake build; remove duplicate alias                                   |
+| `tools/api-integration`          | build, typecheck, test (compiled), test:integration (four named auth tests)                                                                           | test-only composition consumer of app; preserve isolation; `test:stories` absent                        |
+| `tools/db-migrations`            | build, typecheck, test (compiled + rolling guards), check:schema (Turbo build + node), check:history, review:change, generate (history + drizzle-kit) | DB owner retains exact generation/history/review guards, explicit write                                 |
+| `tools/verification`             | none; `@offscreen/cache` and redis runtime deps                                                                                                       | actual CLI sits under runner; retain only verified useful suites                                        |
 
 ## Removed since first census
 

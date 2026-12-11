@@ -24,25 +24,37 @@ const USD = 1_000_000n;
  * Usage as the scripts see it: accounts, limits with `setLimit`'s versioning, attempts and
  * the finance transaction. `db` doubles as the transaction.
  */
-function fakeUsage({ accounts = [], limits = {}, attempts = [], operations = [] } = {}) {
+function fakeUsage({
+  accounts = [],
+  limits = {},
+  attempts = [],
+  operations = [],
+} = {}) {
   const state = {
     accounts: accounts.map((a) => ({ ...a })),
     limits: new Map(Object.entries(limits)),
     resolved: [],
   };
-  const key = (mode, accountId, window) => `${mode}:${accountId ?? 'platform'}:${window}`;
+  const key = (mode, accountId, window) =>
+    `${mode}:${accountId ?? 'platform'}:${window}`;
   const rows = (list) => ({ rows: list, rowCount: list.length });
   const db = {
     async execute(text) {
       if (/from usage_account/i.test(text)) {
-        return rows(state.accounts.filter((a) => a.enabled).map(({ id }) => ({ id })));
+        return rows(
+          state.accounts.filter((a) => a.enabled).map(({ id }) => ({ id })),
+        );
       }
       if (/from usage_limit/i.test(text)) {
         return rows(
           [...state.limits]
             .map(([k, amount]) => [k.split(':'), amount])
             .filter(([[, scope]]) => scope === 'platform')
-            .map(([[mode, , window], amount]) => ({ mode, window, amount: String(amount) })),
+            .map(([[mode, , window], amount]) => ({
+              mode,
+              window,
+              amount: String(amount),
+            })),
         );
       }
       throw new Error(`unexpected query: ${text}`);
@@ -53,7 +65,10 @@ function fakeUsage({ accounts = [], limits = {}, attempts = [], operations = [] 
         return rows(
           attempts
             .filter((a) => a.effectId === effectId)
-            .map((a) => ({ attemptId: a.attemptId, operationId: a.operationId })),
+            .map((a) => ({
+              attemptId: a.attemptId,
+              operationId: a.operationId,
+            })),
         );
       },
     },
@@ -61,7 +76,10 @@ function fakeUsage({ accounts = [], limits = {}, attempts = [], operations = [] 
   const usage = {
     async financeTransaction(on, body) {
       assert.equal(on, db);
-      const before = { accounts: structuredClone(state.accounts), limits: new Map(state.limits) };
+      const before = {
+        accounts: structuredClone(state.accounts),
+        limits: new Map(state.limits),
+      };
       try {
         return { status: 'committed', value: await body(db, 'fin') };
       } catch (error) {
@@ -75,7 +93,11 @@ function fakeUsage({ accounts = [], limits = {}, attempts = [], operations = [] 
         account = { id: randomUUID(), userId, enabled: false };
         state.accounts.push(account);
       }
-      return { status: 'account', accountId: account.id, enabled: account.enabled };
+      return {
+        status: 'account',
+        accountId: account.id,
+        enabled: account.enabled,
+      };
     },
     async setAccountEnabled(_tx, _fin, { accountId, enabled }) {
       state.accounts.find((a) => a.id === accountId).enabled = enabled;
@@ -120,19 +142,37 @@ test('provision-scripted sets the scripted platform limits and every enabled acc
   assert.equal(f.state.limits.get('scripted:platform:lifetime'), 1000n * USD);
   assert.equal(f.state.limits.get('scripted:platform:day'), 1000n * USD);
   assert.equal(f.state.limits.get('scripted:a1:lifetime'), 20n * USD);
-  assert.equal(f.state.limits.has('scripted:a2:lifetime'), false, 'a disabled account gets nothing');
-  assert.equal(f.state.limits.get('live:platform:lifetime'), 7n, 'live is never touched');
+  assert.equal(
+    f.state.limits.has('scripted:a2:lifetime'),
+    false,
+    'a disabled account gets nothing',
+  );
+  assert.equal(
+    f.state.limits.get('live:platform:lifetime'),
+    7n,
+    'live is never touched',
+  );
   assert.equal(f.state.limits.size, 4);
 
   f.state.limits.set('scripted:a1:lifetime', 5n);
-  assert.equal(await provisionScripted(f.usage, f.db), 0, 'a rerun changes nothing');
-  assert.equal(f.state.limits.get('scripted:a1:lifetime'), 5n, 'an existing limit is never replaced');
+  assert.equal(
+    await provisionScripted(f.usage, f.db),
+    0,
+    'a rerun changes nothing',
+  );
+  assert.equal(
+    f.state.limits.get('scripted:a1:lifetime'),
+    5n,
+    'an existing limit is never replaced',
+  );
 });
 
 test('the end-to-end harness funds a fresh user with an enabled account and a scripted allowance', async () => {
   const f = fakeUsage();
   const accountId = await fundScriptedAccount(f.usage, f.db, 'u1');
-  assert.deepEqual(f.state.accounts, [{ id: accountId, userId: 'u1', enabled: true }]);
+  assert.deepEqual(f.state.accounts, [
+    { id: accountId, userId: 'u1', enabled: true },
+  ]);
   assert.equal(f.state.limits.get(`scripted:${accountId}:lifetime`), 20n * USD);
   assert.equal(f.state.limits.size, 1);
 });
@@ -141,14 +181,24 @@ test('provision-live gives a user an enabled account with a zero live allowance 
   const f = fakeUsage();
   const result = await provisionLive(f.usage, f.db, 'u1');
   const [account] = f.state.accounts;
-  assert.deepEqual(result, { accountId: account.id, created: true, limitsSet: 1 });
+  assert.deepEqual(result, {
+    accountId: account.id,
+    created: true,
+    limitsSet: 1,
+  });
   assert.equal(account.enabled, true);
   assert.equal(f.state.limits.get(`live:${account.id}:lifetime`), 0n);
-  assert.deepEqual([...f.state.limits.keys()], [`live:${account.id}:lifetime`], 'no platform limit');
+  assert.deepEqual(
+    [...f.state.limits.keys()],
+    [`live:${account.id}:lifetime`],
+    'no platform limit',
+  );
 });
 
 test('provision-live also gives the account its scripted allowance once scripted play is provisioned', async () => {
-  const f = fakeUsage({ limits: { 'scripted:platform:lifetime': 1n, 'scripted:platform:day': 1n } });
+  const f = fakeUsage({
+    limits: { 'scripted:platform:lifetime': 1n, 'scripted:platform:day': 1n },
+  });
   const { accountId, limitsSet } = await provisionLive(f.usage, f.db, 'u1');
   assert.equal(limitsSet, 2);
   assert.equal(f.state.limits.get(`scripted:${accountId}:lifetime`), 20n * USD);
@@ -169,8 +219,13 @@ test('provision-live reuses an existing account and limits and never replaces th
 });
 
 test('provision-live refuses a disabled account and changes nothing', async () => {
-  const f = fakeUsage({ accounts: [{ id: 'a1', userId: 'u1', enabled: false }] });
-  await assert.rejects(provisionLive(f.usage, f.db, 'u1'), /disabled; enable it deliberately/);
+  const f = fakeUsage({
+    accounts: [{ id: 'a1', userId: 'u1', enabled: false }],
+  });
+  await assert.rejects(
+    provisionLive(f.usage, f.db, 'u1'),
+    /disabled; enable it deliberately/,
+  );
   assert.equal(f.state.accounts[0].enabled, false);
   assert.equal(f.state.limits.size, 0);
 });
@@ -183,12 +238,23 @@ test('activate-live sets the approved live platform limits where absent and keep
   assert.deepEqual(await activateLive(f.usage, f.db), ['lifetime', 'day']);
   assert.equal(f.state.limits.get('live:platform:lifetime'), USD);
   assert.equal(f.state.limits.get('live:platform:day'), USD);
-  assert.deepEqual(await readLivePlatformLimits(f.db), { lifetime: USD, day: USD });
+  assert.deepEqual(await readLivePlatformLimits(f.db), {
+    lifetime: USD,
+    day: USD,
+  });
 
   const partial = fakeUsage({ limits: { 'live:platform:day': 5n } });
   assert.deepEqual(await activateLive(partial.usage, partial.db), ['lifetime']);
-  assert.equal(partial.state.limits.get('live:platform:day'), 5n, 'an existing limit is never changed');
-  assert.deepEqual(await activateLive(partial.usage, partial.db), [], 'a rerun changes nothing');
+  assert.equal(
+    partial.state.limits.get('live:platform:day'),
+    5n,
+    'an existing limit is never changed',
+  );
+  assert.deepEqual(
+    await activateLive(partial.usage, partial.db),
+    [],
+    'a rerun changes nothing',
+  );
 });
 
 test('the activation approval names the database and the amounts it sets', () => {
@@ -196,7 +262,10 @@ test('the activation approval names the database and the amounts it sets', () =>
   const digest = activationDigest(target, { lifetime: USD, day: USD });
   assert.match(digest, /^[0-9a-f]{64}$/);
   assert.equal(activationDigest(target, { lifetime: USD, day: USD }), digest);
-  assert.notEqual(activationDigest({ ...target, project: 'q' }, { lifetime: USD, day: USD }), digest);
+  assert.notEqual(
+    activationDigest({ ...target, project: 'q' }, { lifetime: USD, day: USD }),
+    digest,
+  );
   assert.notEqual(activationDigest(target, { lifetime: USD }), digest);
 });
 
@@ -232,7 +301,10 @@ test('reconcile finds the one held live attempt with the effect id', async () =>
   const found = await findHeldAttempt(f.usage, f.db, 'gen-1');
   assert.equal(found.attempt, attempt);
   assert.equal(found.operation.operationId, 'op1');
-  await assert.rejects(findHeldAttempt(f.usage, f.db, 'gen-2'), /no usage attempt has effect id/);
+  await assert.rejects(
+    findHeldAttempt(f.usage, f.db, 'gen-2'),
+    /no usage attempt has effect id/,
+  );
 });
 
 test('reconcile refuses an attempt that is not a held live one', async () => {
@@ -280,7 +352,10 @@ test('reconcile writes nothing when the supplier record is for another generatio
     /does not match/,
   );
   assert.equal(f.state.resolved.length, 0);
-  f.usage.resolveAttempt = async () => ({ status: 'denied', reason: 'not_authorized' });
+  f.usage.resolveAttempt = async () => ({
+    status: 'denied',
+    reason: 'not_authorized',
+  });
   await assert.rejects(
     resolveHeldAttempt(f.usage, f.db, {
       attempt: heldAttempt(),
@@ -305,8 +380,14 @@ test(
   async () => {
     const fixture = join(USAGE, 'build/test/fixtures/database.js');
     const administration = join(USAGE, 'dist/src/account-administration.js');
-    assert.ok(existsSync(fixture), 'run: pnpm --filter @offscreen/usage exec tsc -p tsconfig.test.json');
-    assert.ok(existsSync(administration), 'run: pnpm --filter @offscreen/usage build');
+    assert.ok(
+      existsSync(fixture),
+      'run: pnpm --filter @offscreen/usage exec tsc -p tsconfig.test.json',
+    );
+    assert.ok(
+      existsSync(administration),
+      'run: pnpm --filter @offscreen/usage build',
+    );
     const { createTestDatabase } = await import(pathToFileURL(fixture).href);
     const usage = await import(pathToFileURL(administration).href);
     const database = await createTestDatabase();
@@ -319,13 +400,20 @@ test(
             `select mode, account_id is null as platform, "window", amount_microusd::text as amount
              from usage_limit order by mode, platform, "window"`,
           )
-        ).rows.map((r) => `${r.mode}:${r.platform ? 'platform' : 'account'}:${r.window}=${r.amount}`);
+        ).rows.map(
+          (r) =>
+            `${r.mode}:${r.platform ? 'platform' : 'account'}:${r.window}=${r.amount}`,
+        );
 
       assert.equal(await provisionScripted(usage, db), 2);
       const live = await provisionLive(usage, db, userId);
       assert.equal(live.created, true);
       assert.equal(live.limitsSet, 2);
-      assert.deepEqual(await provisionLive(usage, db, userId), { ...live, created: false, limitsSet: 0 });
+      assert.deepEqual(await provisionLive(usage, db, userId), {
+        ...live,
+        created: false,
+        limitsSet: 0,
+      });
       assert.equal(await provisionScripted(usage, db), 0);
       assert.deepEqual(await activateLive(usage, db), ['lifetime', 'day']);
       assert.deepEqual(await activateLive(usage, db), []);
@@ -339,7 +427,9 @@ test(
       ]);
 
       const other = randomUUID();
-      await usage.financeTransaction(db, (tx, fin) => usage.createAccount(tx, fin, other));
+      await usage.financeTransaction(db, (tx, fin) =>
+        usage.createAccount(tx, fin, other),
+      );
       await assert.rejects(provisionLive(usage, db, other), /disabled/);
     } finally {
       await database.close();

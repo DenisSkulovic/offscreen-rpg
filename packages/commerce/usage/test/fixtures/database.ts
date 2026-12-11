@@ -2,7 +2,13 @@
 // database with the real migration history and removes it, and any role it created, after.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from 'pg';
@@ -31,7 +37,9 @@ function historyUpTo(lastTag: string): string {
   cpSync(HISTORY, dir, { recursive: true });
   const journalPath = join(dir, 'meta/_journal.json');
   const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
-  const last = journal.entries.findIndex((e: { tag: string }) => e.tag === lastTag);
+  const last = journal.entries.findIndex(
+    (e: { tag: string }) => e.tag === lastTag,
+  );
   assert.ok(last >= 0, `no migration ${lastTag}`);
   for (const entry of journal.entries.slice(last + 1)) {
     rmSync(join(dir, `${entry.tag}.sql`));
@@ -42,9 +50,16 @@ function historyUpTo(lastTag: string): string {
   return dir;
 }
 
-const adminUrl = (database: string, user?: string, password?: string): string => {
+const adminUrl = (
+  database: string,
+  user?: string,
+  password?: string,
+): string => {
   const raw = process.env.USAGE_TEST_ADMIN_URL;
-  assert.ok(raw, 'USAGE_TEST_ADMIN_URL is required (a disposable instance only)');
+  assert.ok(
+    raw,
+    'USAGE_TEST_ADMIN_URL is required (a disposable instance only)',
+  );
   const url = new URL(raw);
   url.pathname = `/${database}`;
   if (user !== undefined) {
@@ -55,22 +70,31 @@ const adminUrl = (database: string, user?: string, password?: string): string =>
 };
 
 /** A fresh database migrated to the end of the history, or only up to `lastTag`. */
-export async function createTestDatabase(lastTag?: string): Promise<TestDatabase> {
+export async function createTestDatabase(
+  lastTag?: string,
+): Promise<TestDatabase> {
   const name = `usage_${randomBytes(4).toString('hex')}`;
   const password = randomBytes(12).toString('hex');
   const server = new Client({ connectionString: adminUrl('postgres') });
   await server.connect();
   const created: string[] = [];
   for (const role of ROLES) {
-    const exists = await server.query('select 1 from pg_roles where rolname = $1', [role]);
+    const exists = await server.query(
+      'select 1 from pg_roles where rolname = $1',
+      [role],
+    );
     if (exists.rowCount === 0) {
-      await server.query(`create role ${role} login nosuperuser nocreatedb nocreaterole`);
+      await server.query(
+        `create role ${role} login nosuperuser nocreatedb nocreaterole`,
+      );
       created.push(role);
     }
     await server.query(`alter role ${role} login password '${password}'`);
   }
   await server.query(`create database ${name}`);
-  await server.query(`grant connect, create on database ${name} to game_migrate`);
+  await server.query(
+    `grant connect, create on database ${name} to game_migrate`,
+  );
   await server.query(`grant connect on database ${name} to game_runtime`);
 
   const admin = new Client({ connectionString: adminUrl(name) });
@@ -85,15 +109,22 @@ export async function createTestDatabase(lastTag?: string): Promise<TestDatabase
     expectedDatabase: name,
     expectedRole: 'game_migrate',
   };
-  await applyMigrations(target, lastTag === undefined ? HISTORY : historyUpTo(lastTag));
+  await applyMigrations(
+    target,
+    lastTag === undefined ? HISTORY : historyUpTo(lastTag),
+  );
   const database = createDatabase(
-    readDatabaseConfig({ DATABASE_URL: adminUrl(name, 'game_runtime', password) }),
+    readDatabaseConfig({
+      DATABASE_URL: adminUrl(name, 'game_runtime', password),
+    }),
     () => {
       void 0;
     },
   );
   const owner = createDatabase(
-    readDatabaseConfig({ DATABASE_URL: adminUrl(name, 'game_migrate', password) }),
+    readDatabaseConfig({
+      DATABASE_URL: adminUrl(name, 'game_migrate', password),
+    }),
     () => {
       void 0;
     },

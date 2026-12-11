@@ -10,20 +10,25 @@ function fakeDb(rows: unknown[] = []) {
   const log: string[] = [];
   const txs: unknown[] = [];
   let queue = [...rows];
-  const tx = new Proxy({}, {
-    get(_target, method: string) {
-      return () => {
-        log.push(`query:${method}`);
-        const chain: unknown = new Proxy(() => undefined, {
-          get: (_t, key) =>
-            key === 'then'
-              ? (resolve: (value: unknown) => void) => { resolve(queue.shift() ?? []); }
-              : () => chain,
-        });
-        return chain;
-      };
+  const tx = new Proxy(
+    {},
+    {
+      get(_target, method: string) {
+        return () => {
+          log.push(`query:${method}`);
+          const chain: unknown = new Proxy(() => undefined, {
+            get: (_t, key) =>
+              key === 'then'
+                ? (resolve: (value: unknown) => void) => {
+                    resolve(queue.shift() ?? []);
+                  }
+                : () => chain,
+          });
+          return chain;
+        };
+      },
     },
-  });
+  );
   const isolation: unknown[] = [];
   const db = {
     transaction: async (

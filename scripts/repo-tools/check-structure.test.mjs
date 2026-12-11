@@ -340,7 +340,9 @@ test('authorization never lets structural or ordinary suppressions grow', () => 
   );
   // The target pruned after review; the reviewed count may not come back.
   const pruned = fixture();
-  const old = squashMerge(pruned, () => { void 0; });
+  const old = squashMerge(pruned, () => {
+    void 0;
+  });
   pruned.git('reset', '-q', '--hard');
   pruned.suppress(1);
   pruned.git('commit', '-qam', 'prune');
@@ -424,7 +426,9 @@ test('lets the Knip allowance only shrink and refuses malformed or missing lists
 
 test('authorization never restores a retired Knip entry', () => {
   const f = migrated();
-  const reviewed = squashMerge(f, () => { void 0; });
+  const reviewed = squashMerge(f, () => {
+    void 0;
+  });
   f.git('reset', '-q', '--hard');
   inherit(f, ['pkg/a']);
   f.git('commit', '-qam', 'prune');

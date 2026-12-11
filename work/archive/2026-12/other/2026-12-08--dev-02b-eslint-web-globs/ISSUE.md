@@ -8,21 +8,21 @@ Replace per-package `packages/web/*` globs in the React Hooks / TanStack Query b
 
 ## Baseline
 
-| Ref | SHA |
-| --- | --- |
+| Ref                | SHA                                    |
+| ------------------ | -------------------------------------- |
 | Integration target | `main` `3aa368fa7` (post DEV-02A join) |
-| Branch | `change/DEV-02B-eslint-web-globs` |
+| Branch             | `change/DEV-02B-eslint-web-globs`      |
 
 ## Evidence
 
-| Check | Result |
-| --- | --- |
-| `--print-config` `document-viewer` | React Hooks `error`; `no-restricted-imports` 15 patterns (browser block) |
-| `--print-config` `http/src/request.ts` | React Hooks + 15 browser patterns |
-| `--print-config` `http/src/server/index.ts` | Server subtree: 1 pattern (not browser client-server block) |
-| `--print-config` `design-system/button.tsx` | 16 patterns including neutral-leaf stricter regex |
-| `--print-config` `story-play-web/now-screen.tsx` | React Hooks + 15 browser patterns |
-| `pnpm lint:web` | PASS (exit 0) |
+| Check                                            | Result                                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------------------ |
+| `--print-config` `document-viewer`               | React Hooks `error`; `no-restricted-imports` 15 patterns (browser block) |
+| `--print-config` `http/src/request.ts`           | React Hooks + 15 browser patterns                                        |
+| `--print-config` `http/src/server/index.ts`      | Server subtree: 1 pattern (not browser client-server block)              |
+| `--print-config` `design-system/button.tsx`      | 16 patterns including neutral-leaf stricter regex                        |
+| `--print-config` `story-play-web/now-screen.tsx` | React Hooks + 15 browser patterns                                        |
+| `pnpm lint:web`                                  | PASS (exit 0)                                                            |
 
 ## Changed paths
 

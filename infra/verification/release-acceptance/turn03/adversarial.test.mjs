@@ -60,7 +60,10 @@ const adversarialIdentity = {
 const minimalHttp = async (method, path) => {
   const story = adversarialIdentity.storyId;
   const passage = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
-  if (method === 'PUT' && path === `/api/drafts/${adversarialIdentity.draftId}`) {
+  if (
+    method === 'PUT' &&
+    path === `/api/drafts/${adversarialIdentity.draftId}`
+  ) {
     return { status: 200, body: {} };
   }
   if (method === 'PUT' && path.includes('/openings/')) {
@@ -69,7 +72,9 @@ const minimalHttp = async (method, path) => {
   if (method === 'GET' && path.endsWith('/openings/latest')) {
     return {
       status: 200,
-      body: { preview: { id: adversarialIdentity.generationId, state: 'succeeded' } },
+      body: {
+        preview: { id: adversarialIdentity.generationId, state: 'succeeded' },
+      },
     };
   }
   if (method === 'PUT' && path.endsWith('/start')) {
@@ -80,7 +85,10 @@ const minimalHttp = async (method, path) => {
         revision: 1,
         current: {
           id: passage,
-          interaction: { id: '99999999-9999-4999-8999-999999999999', specification: { options: [{ id: 'ask' }] } },
+          interaction: {
+            id: '99999999-9999-4999-8999-999999999999',
+            specification: { options: [{ id: 'ask' }] },
+          },
         },
       },
     };
@@ -100,12 +108,22 @@ const minimalHttp = async (method, path) => {
     return { status: 202, body: {} };
   }
   if (path.endsWith('/receipt')) {
-    return { status: 200, body: { operationId: adversarialIdentity.operationId, state: 'settled' } };
+    return {
+      status: 200,
+      body: { operationId: adversarialIdentity.operationId, state: 'settled' },
+    };
   }
   if (method === 'GET' && path === `/api/stories/${story}`) {
     return {
       status: 200,
-      body: { id: story, revision: 2, current: { id: '12121212-1212-4121-8121-121212121212', interaction: null } },
+      body: {
+        id: story,
+        revision: 2,
+        current: {
+          id: '12121212-1212-4121-8121-121212121212',
+          interaction: null,
+        },
+      },
     };
   }
   if (method === 'GET' && path.endsWith('/scenes/2')) {
@@ -113,7 +131,10 @@ const minimalHttp = async (method, path) => {
       status: 200,
       body: {
         revision: 2,
-        current: { id: '12121212-1212-4121-8121-121212121212', interaction: null },
+        current: {
+          id: '12121212-1212-4121-8121-121212121212',
+          interaction: null,
+        },
         checkpointHash: 'c'.repeat(64),
         canon: { rootHash: 'd'.repeat(64) },
       },
@@ -122,7 +143,10 @@ const minimalHttp = async (method, path) => {
   if (method === 'PUT' && path.includes('/forks/')) {
     return { status: 200, body: {} };
   }
-  if (method === 'GET' && path === `/api/stories/${adversarialIdentity.forkId}`) {
+  if (
+    method === 'GET' &&
+    path === `/api/stories/${adversarialIdentity.forkId}`
+  ) {
     return {
       status: 200,
       body: {
@@ -169,15 +193,9 @@ describe('TURN03 T03 adversarial negative matrix', () => {
     );
     assert.ok(matrixGate);
     assert.equal(matrixGate.status, 'FAIL');
-    assert.equal(
-      matrixGate.evidence?.matrix?.['stale-root-rejected'],
-      'FAIL',
-    );
+    assert.equal(matrixGate.evidence?.matrix?.['stale-root-rejected'], 'FAIL');
     assert.equal(report.overall, 'FAIL');
-    assert.equal(
-      computeTurn03DistributedPocProofOverall(report.gates),
-      'FAIL',
-    );
+    assert.equal(computeTurn03DistributedPocProofOverall(report.gates), 'FAIL');
   });
 
   it('all matrix cases PASS locally still leaves overall NOT-RUN (no mocked PASS)', async () => {

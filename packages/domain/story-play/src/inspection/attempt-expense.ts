@@ -19,7 +19,6 @@ import {
   type StepRef,
 } from './expense-page.js';
 
-
 const inputSchema = z.strictObject({
   storyId: z.uuid(),
   attemptId: z.uuid(),

@@ -178,7 +178,9 @@ test('a bad snapshot is refused whole and changes nothing', () => {
     ),
   ];
   for (const snapshot of bad) {
-    assert.throws(() => { tracker.restore(snapshot); }, JSON.stringify(snapshot));
+    assert.throws(() => {
+      tracker.restore(snapshot);
+    }, JSON.stringify(snapshot));
   }
   assert.deepEqual(tracker.snapshot(), [served(DOC_1, 3)]);
 });

@@ -1,6 +1,8 @@
-import type { Disclosure,
+import type {
+  Disclosure,
   Invocation,
-  Observation } from '../../src/writing/tool-effects/records.js';
+  Observation,
+} from '../../src/writing/tool-effects/records.js';
 // Reusable row helpers for the Story Play native suites. Stories are created through the real
 // Stories operation; the Story Play rows are then seeded directly (`seed*`): no quote, money,
 // command receipt or eligibility check. A test of a command itself uses the funded operations
@@ -610,10 +612,9 @@ export async function bounded<T>(p: Promise<T>, ms = 30000): Promise<T> {
     return await Promise.race([
       p,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => { reject(new Error(`timed out after ${ms} ms (deadlock?)`)); },
-          ms,
-        );
+        timer = setTimeout(() => {
+          reject(new Error(`timed out after ${ms} ms (deadlock?)`));
+        }, ms);
       }),
     ]);
   } finally {

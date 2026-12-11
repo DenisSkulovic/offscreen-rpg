@@ -2,22 +2,22 @@
 
 **Verdict: DEFENDED**
 
-| Binding | Value |
-| --- | --- |
-| Repository | `DenisSkulovic/offscreen-rpg` |
-| Integration branch | `main` |
-| Verified candidate integration baseline | `d332844823a96e523e76d755a2adc92ea528e52a` |
-| Observed current integration HEAD | `6aa96e4500a91fdf86d1a233c7266d7106c7bc8f` |
-| Design branch | `design/story-play-generation-step` |
-| Reviewed candidate | `8b7208fd99d44caf1ff12c040bba083968975122` |
-| Previously reviewed candidate | `5d67d77bc388bfa2f5ef3be275f7fd193b3d844a` |
-| Dossier | `work/designs/open/story-play-generation-step/README.md` |
-| Dossier blob | `afbf017df02a1be2c46d21fa3bab2d957509684d` |
-| Previous dossier blob | `4dc6167a230b61753bb547d9b4f024fa11117c9a` |
-| Previous committee record | `committee/pass-02.md`, blob `253672040d963f48ee96515dbaaf64ff84c7fe9d` |
-| Pass 01 blob (unchanged) | `55e28cfc591b1d329020c96583540387a8d82657` |
-| Date | 2026-12-09 |
-| Role and scope | Independent committee reviewer; focused H06 confirmation and consequential H01/H05 interactions only |
+| Binding                                 | Value                                                                                                |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Repository                              | `DenisSkulovic/offscreen-rpg`                                                                        |
+| Integration branch                      | `main`                                                                                               |
+| Verified candidate integration baseline | `d332844823a96e523e76d755a2adc92ea528e52a`                                                           |
+| Observed current integration HEAD       | `6aa96e4500a91fdf86d1a233c7266d7106c7bc8f`                                                           |
+| Design branch                           | `design/story-play-generation-step`                                                                  |
+| Reviewed candidate                      | `8b7208fd99d44caf1ff12c040bba083968975122`                                                           |
+| Previously reviewed candidate           | `5d67d77bc388bfa2f5ef3be275f7fd193b3d844a`                                                           |
+| Dossier                                 | `work/designs/open/story-play-generation-step/README.md`                                             |
+| Dossier blob                            | `afbf017df02a1be2c46d21fa3bab2d957509684d`                                                           |
+| Previous dossier blob                   | `4dc6167a230b61753bb547d9b4f024fa11117c9a`                                                           |
+| Previous committee record               | `committee/pass-02.md`, blob `253672040d963f48ee96515dbaaf64ff84c7fe9d`                              |
+| Pass 01 blob (unchanged)                | `55e28cfc591b1d329020c96583540387a8d82657`                                                           |
+| Date                                    | 2026-12-09                                                                                           |
+| Role and scope                          | Independent committee reviewer; focused H06 confirmation and consequential H01/H05 interactions only |
 
 ## 1. Identity, scope and evidence limits
 
@@ -55,7 +55,7 @@ The authoritative digest and liveness requirements apply equally to a newly comm
 
 ### 2.4 Direct B: SQL-only promotion is a real obligation
 
-`writing/steps/capture.ts:prepareBodies,insertBodies` prepares full frames for parentless step bodies; `settle.ts:39-54` stores the result as optional before B. This does not prove that the *stored* row is full: `content/write.ts:218-223` preserves existing physical payload on a digest collision/reuse. The existing digest may already be an optional delta on an optional base, and `referenceContent` (L263-280) upgrades its class and calls `reencodeIfOptionalBase` (L235-256), which may read, decode and encode inside B. The content integration fixture at L231-269 proves that class-upgrade edge exists; it must not be waved away as impossible just because generation uses parentless input.
+`writing/steps/capture.ts:prepareBodies,insertBodies` prepares full frames for parentless step bodies; `settle.ts:39-54` stores the result as optional before B. This does not prove that the _stored_ row is full: `content/write.ts:218-223` preserves existing physical payload on a digest collision/reuse. The existing digest may already be an optional delta on an optional base, and `referenceContent` (L263-280) upgrades its class and calls `reencodeIfOptionalBase` (L235-256), which may read, decode and encode inside B. The content integration fixture at L231-269 proves that class-upgrade edge exists; it must not be waved away as impossible just because generation uses parentless input.
 
 The candidate at L302-306, L354 and L450 expressly moves required physical normalization before settlement, and keeps B SQL-only. This is feasible without a new architecture or persistent authority: the existing prepared full frame is available from the validated text; in content-only custody an existing live digest can be normalized to a full frame while remaining optional. A full frame has no optional base; normal inserts are upgrade-only and the erasure path cannot resurrect the target. Preserve row locks, same digest, class/chain invariants and descendant bounds. No early authoritative promotion or financial meaning may be attached to normalization; B alone atomically promotes, records the terminal digest and settles. Recheck liveness and the promotion precondition inside B; do not allow any fallback to codec work in that transaction, including on an already-existing row. If normalization fails or erasure wins, the H05 evidence-settlement/nonaccepting path remains available, not an output delivery or a new send. This is an implementation realization of the explicit design obligation, not a new selected mechanism or a change to the content API. It is not proof that the existing `referenceContent` is already SQL-only.
 
@@ -65,17 +65,17 @@ At planning and built-result review, trace all actual B call paths, including th
 
 The dossier L408-419 names deterministic barriers rather than sleeps. The witnesses address the material ordering counterexamples, are feasible in existing provider-free fixtures, and are sufficient as design proof obligations. They are NOT executed results.
 
-| Witness | Required discrimination |
-| --- | --- |
-| Pause decode in transaction 1 | Unrelated real financial transaction commits before releasing the decode barrier; not merely that both eventually finish. Use genuinely separate database transactions/connections. |
-| Successful validation | Exactly the same committed digest and original body, not the local substitute. |
-| Incident wins between transactions | Exact current hold blocks delivery, even with an older accepted row; retain pass-02 acknowledgement/resume and missing-facts cases. |
-| Erasure or mark wins between transactions | Candidate discarded even when captured bytes remain in memory. |
-| Identity/digest change | Wrong newest try, Run, operation/attempt or binding cannot clear; missing facts fail closed. |
-| Exclusive scope held at validation | Refuse promptly without waiting for erasure/codec or returning candidate; assert the shared try-lock denial and transaction termination. |
-| Denied or unknown validation | Positive callback value is insufficient without acknowledged commit; no accepted output, release, resend or retry authority. |
-| Cancellation | No recovered accepted continuation across Activity and Workflow boundary; no suppression of incurred expense. |
-| Direct B SQL-only trace and retained H01 proof | Existing optional-delta promotion edge, same/different prior digest, liveness, conflict/refusal and B replay; preserve atomic promotion and settlement, no codec under finance. |
+| Witness                                        | Required discrimination                                                                                                                                                             |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pause decode in transaction 1                  | Unrelated real financial transaction commits before releasing the decode barrier; not merely that both eventually finish. Use genuinely separate database transactions/connections. |
+| Successful validation                          | Exactly the same committed digest and original body, not the local substitute.                                                                                                      |
+| Incident wins between transactions             | Exact current hold blocks delivery, even with an older accepted row; retain pass-02 acknowledgement/resume and missing-facts cases.                                                 |
+| Erasure or mark wins between transactions      | Candidate discarded even when captured bytes remain in memory.                                                                                                                      |
+| Identity/digest change                         | Wrong newest try, Run, operation/attempt or binding cannot clear; missing facts fail closed.                                                                                        |
+| Exclusive scope held at validation             | Refuse promptly without waiting for erasure/codec or returning candidate; assert the shared try-lock denial and transaction termination.                                            |
+| Denied or unknown validation                   | Positive callback value is insufficient without acknowledged commit; no accepted output, release, resend or retry authority.                                                        |
+| Cancellation                                   | No recovered accepted continuation across Activity and Workflow boundary; no suppression of incurred expense.                                                                       |
+| Direct B SQL-only trace and retained H01 proof | Existing optional-delta promotion edge, same/different prior digest, liveness, conflict/refusal and B replay; preserve atomic promotion and settlement, no codec under finance.     |
 
 The native `step-custody.integration.ts` cases at L286,379,431,472,560,744,842,867,925 already provide relevant real Usage, replay, erasure and contradictory-evidence fixture foundations. `content.integration.ts:231-269` is the actual class-upgrade fixture; `:360` covers codec-busy behavior. Durable recovery `test/integration/durable/recovery.integration.ts:286,304-331,334,488-545,714-747` remains indispensable for lost responses, release, cancellation, erasure and charged failure. Pass 02's H01/H05 proof is retained. The final plan must check actual script definitions and use the smallest meaningful witnesses; no new load campaign or repeat of qualified experiments is demanded. No claim that these existing tests cover the proposed successor unchanged.
 
@@ -87,15 +87,15 @@ The native `step-custody.integration.ts` cases at L286,379,431,472,560,744,842,8
 
 ## 5. Findings and review dimensions
 
-| Finding | Disposition |
-| --- | --- |
+| Finding | Disposition                                               |
+| ------- | --------------------------------------------------------- |
 | SPG-H01 | Closed at design level, including affected recovery scope |
-| SPG-H02 | Closed; unaffected pass-02 evidence retained |
-| SPG-H03 | Closed; unaffected pass-02 evidence retained |
-| SPG-H04 | Closed; unaffected pass-02 evidence retained |
-| SPG-H05 | Closed; H06 interaction confirmed |
-| SPG-H06 | Closed at design level |
-| SPG-L01 | Closed; unchanged pass-02 disposition |
+| SPG-H02 | Closed; unaffected pass-02 evidence retained              |
+| SPG-H03 | Closed; unaffected pass-02 evidence retained              |
+| SPG-H04 | Closed; unaffected pass-02 evidence retained              |
+| SPG-H05 | Closed; H06 interaction confirmed                         |
+| SPG-H06 | Closed at design level                                    |
+| SPG-L01 | Closed; unchanged pass-02 disposition                     |
 
 No new substantive findings. Zero open Critical and zero open High. Requirements: the focused correction preserves SQL-only composition, exact clearance, no resurrection and cancellation. Completeness: specified boundaries, ordering, outcome semantics and deterministic witnesses close H06. Necessity: affirmative pass-01 architecture assessment retained; separating a content-only read and one narrow metadata decision is necessary under the existing authorities, with no additional persisted state or generic lane. Transition: preserved durable/public contracts, atomic retirement and proof transfer remain binding, with implementation and qualification still outstanding. Direct B normalization and its SQL-only trace are essential realization/proof obligations, not a claim of a built fix. Minor shifted source anchors noted above do not require another design pass.
 

@@ -121,13 +121,7 @@ function rootPresent(store, hash) {
  * @param {TelemetrySnapshot} [telemetry]
  * @returns {OracleResult}
  */
-export function readOnlyOracle({
-  assertions,
-  sql,
-  store,
-  http,
-  telemetry,
-}) {
+export function readOnlyOracle({ assertions, sql, store, http, telemetry }) {
   /** @type {string[]} */
   const violations = [];
   /** @type {Record<string, boolean>} */
@@ -194,8 +188,9 @@ export function readOnlyOracle({
       violations.push('frozen_operation_duplicate_effect');
     }
   }
-  checks.frozenOperationSingleton =
-    !violations.includes('frozen_operation_duplicate_effect');
+  checks.frozenOperationSingleton = !violations.includes(
+    'frozen_operation_duplicate_effect',
+  );
 
   if (story && assertions.expectedRevision != null) {
     checks.expectedRevision = story.revision === assertions.expectedRevision;

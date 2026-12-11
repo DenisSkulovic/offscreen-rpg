@@ -1,13 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assessClusterSpec, expectedClusterSpec, parseQuantity, firstMismatch } from '../bootstrap/compatibility.mjs';
+import {
+  assessClusterSpec,
+  expectedClusterSpec,
+  parseQuantity,
+  firstMismatch,
+} from '../bootstrap/compatibility.mjs';
 
 test('the trusted specimen is compatible, preserving explicit topology', () => {
   const spec = expectedClusterSpec('release');
-  assert.deepEqual(assessClusterSpec('release', spec), { ok: true, instances: 1 });
+  assert.deepEqual(assessClusterSpec('release', spec), {
+    ok: true,
+    instances: 1,
+  });
   spec.instances = 2;
-  assert.deepEqual(assessClusterSpec('release', spec), { ok: true, instances: 2 });
-  assert.equal(assessClusterSpec('release', spec, { exactInstances: true }).ok, false);
+  assert.deepEqual(assessClusterSpec('release', spec), {
+    ok: true,
+    instances: 2,
+  });
+  assert.equal(
+    assessClusterSpec('release', spec, { exactInstances: true }).ok,
+    false,
+  );
   for (const count of [0, -1, 1.5, '2', NaN, Infinity]) {
     spec.instances = count;
     assert.equal(assessClusterSpec('release', spec).ok, false);
@@ -16,12 +30,42 @@ test('the trusted specimen is compatible, preserving explicit topology', () => {
 
 test('security drift and omitted defaults refuse with exact path', () => {
   const cases = [
-    [s => { s.enableSuperuserAccess = true; }, '/spec/enableSuperuserAccess'],
-    [s => { delete s.enableSuperuserAccess; }, '/spec/enableSuperuserAccess'],
-    [s => { s.postgresql.pg_hba = ['host all all 0.0.0.0/0 trust']; }, '/spec/postgresql/pg_hba'],
-    [s => { s.plugins = [{ name: 'unexpected' }]; }, '/spec/plugins'],
-    [s => { s.storage.storageClass = 'foreign'; }, '/spec/storage/storageClass'],
-    [s => { s.postgresql.parameters.max_connections = 100; }, '/spec/postgresql/parameters/max_connections'],
+    [
+      (s) => {
+        s.enableSuperuserAccess = true;
+      },
+      '/spec/enableSuperuserAccess',
+    ],
+    [
+      (s) => {
+        delete s.enableSuperuserAccess;
+      },
+      '/spec/enableSuperuserAccess',
+    ],
+    [
+      (s) => {
+        s.postgresql.pg_hba = ['host all all 0.0.0.0/0 trust'];
+      },
+      '/spec/postgresql/pg_hba',
+    ],
+    [
+      (s) => {
+        s.plugins = [{ name: 'unexpected' }];
+      },
+      '/spec/plugins',
+    ],
+    [
+      (s) => {
+        s.storage.storageClass = 'foreign';
+      },
+      '/spec/storage/storageClass',
+    ],
+    [
+      (s) => {
+        s.postgresql.parameters.max_connections = 100;
+      },
+      '/spec/postgresql/parameters/max_connections',
+    ],
   ];
   for (const [mutate, path] of cases) {
     const spec = expectedClusterSpec('release');

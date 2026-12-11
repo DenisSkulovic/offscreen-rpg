@@ -1,16 +1,41 @@
 {
-  "preserveNamespaces": ["lab-postgres", "lab-objects", "lab-temporal", "lab-content-bootstrap"],
+  "preserveNamespaces": [
+    "lab-postgres",
+    "lab-objects",
+    "lab-temporal",
+    "lab-content-bootstrap"
+  ],
   "downAllowlist": [
-    {"namespace":"lab-edge","kind":"Job","name":"game-migrate"},
-    {"namespace":"lab-edge","kind":"Deployment","name":"game-web"},
-    {"namespace":"lab-edge","kind":"Deployment","name":"game-api"},
-    {"namespace":"lab-edge","kind":"Service","name":"game-web"},
-    {"namespace":"lab-edge","kind":"Service","name":"game-api"},
-    {"namespace":"lab-edge","kind":"HTTPRoute","name":"game-edge-routes"},
-    {"namespace":"lab-authority","kind":"Deployment","name":"game-authority"},
-    {"namespace":"lab-authority","kind":"Service","name":"game-authority"},
-    {"namespace":"lab-workers","kind":"Deployment","name":"game-control"},
-    {"namespace":"lab-workers","kind":"Deployment","name":"game-executor"},
-    {"namespace":"lab-workers","kind":"Deployment","name":"game-relay"}
+    { "namespace": "lab-edge", "kind": "Job", "name": "game-migrate" },
+    { "namespace": "lab-edge", "kind": "Deployment", "name": "game-web" },
+    { "namespace": "lab-edge", "kind": "Deployment", "name": "game-api" },
+    { "namespace": "lab-edge", "kind": "Service", "name": "game-web" },
+    { "namespace": "lab-edge", "kind": "Service", "name": "game-api" },
+    {
+      "namespace": "lab-edge",
+      "kind": "HTTPRoute",
+      "name": "game-edge-routes"
+    },
+    {
+      "namespace": "lab-authority",
+      "kind": "Deployment",
+      "name": "game-authority"
+    },
+    {
+      "namespace": "lab-authority",
+      "kind": "Service",
+      "name": "game-authority"
+    },
+    {
+      "namespace": "lab-workers",
+      "kind": "Deployment",
+      "name": "game-control"
+    },
+    {
+      "namespace": "lab-workers",
+      "kind": "Deployment",
+      "name": "game-executor"
+    },
+    { "namespace": "lab-workers", "kind": "Deployment", "name": "game-relay" }
   ]
 }

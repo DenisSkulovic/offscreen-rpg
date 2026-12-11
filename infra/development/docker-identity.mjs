@@ -35,7 +35,13 @@
 // engine-tls, engine-probe, engine-absent.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const MOUNT_BASE = '/mnt/wsl';
@@ -72,7 +78,10 @@ function deriveDistro(io) {
   } catch {
     return refuse('wslpath-failed');
   }
-  const m = typeof out === 'string' ? /^\\\\wsl\.localhost\\([^\\/]+)\\$/.exec(out) : null;
+  const m =
+    typeof out === 'string'
+      ? /^\\\\wsl\.localhost\\([^\\/]+)\\$/.exec(out)
+      : null;
   return m ? { distro: m[1] } : refuse('distro-underivable');
 }
 
@@ -88,9 +97,10 @@ function entryIdentity(io, path) {
 }
 
 function sameOpaque(reported, sourcePath, distro, io) {
-  const m = /^\/run\/desktop\/mnt\/host\/wsl\/docker-desktop-bind-mounts\/([^/]+)\/([^/]+)$/.exec(
-    reported,
-  );
+  const m =
+    /^\/run\/desktop\/mnt\/host\/wsl\/docker-desktop-bind-mounts\/([^/]+)\/([^/]+)$/.exec(
+      reported,
+    );
   if (!m || !/^[0-9a-f]{64}$/.test(m[2])) return refuse('opaque-malformed');
   const [, reportedDistro, hash] = m;
   if (reportedDistro !== distro) return refuse('opaque-distro-mismatch');
@@ -132,10 +142,12 @@ function sameUnc(reported, sourcePath, distro, io) {
 }
 
 export function sameBindSource(reported, intended, io) {
-  if (typeof reported !== 'string' || typeof intended !== 'string') return refuse('source-mismatch');
+  if (typeof reported !== 'string' || typeof intended !== 'string')
+    return refuse('source-mismatch');
   if (reported === intended) return accept('exact');
   const isUnc = reported.startsWith('\\\\');
-  if (!isUnc && !reported.startsWith(OPAQUE_PREFIX)) return refuse('source-mismatch');
+  if (!isUnc && !reported.startsWith(OPAQUE_PREFIX))
+    return refuse('source-mismatch');
   const d = deriveDistro(io);
   if (d.ok === false) return d;
   return isUnc
@@ -163,11 +175,16 @@ export function verifyBindMounts(reportedList, intendedList, io) {
 }
 
 export function acceptEngine({ context, host, skipTlsVerify, probe }, io) {
-  if (typeof host === 'string' && /^unix:\/\/\/.+/.test(host)) return accept('unix-socket');
+  if (typeof host === 'string' && /^unix:\/\/\/.+/.test(host))
+    return accept('unix-socket');
   if (host !== DESKTOP_PIPE) return refuse('engine-host');
   if (context !== DESKTOP_CONTEXT) return refuse('engine-context');
-  if (skipTlsVerify !== false && skipTlsVerify !== 'false') return refuse('engine-tls');
-  if (typeof probe !== 'string' || probe.replace(/\r?\n$/, '') !== DESKTOP_PROBE)
+  if (skipTlsVerify !== false && skipTlsVerify !== 'false')
+    return refuse('engine-tls');
+  if (
+    typeof probe !== 'string' ||
+    probe.replace(/\r?\n$/, '') !== DESKTOP_PROBE
+  )
     return refuse('engine-probe');
   const d = deriveDistro(io);
   if (d.ok === false) return d;
@@ -177,11 +194,15 @@ export function acceptEngine({ context, host, skipTlsVerify, probe }, io) {
 
 function dockerProbe(context) {
   try {
-    return execFileSync('docker', ['--context', context, 'info', '--format', PROBE_FORMAT], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-      timeout: 30000,
-    });
+    return execFileSync(
+      'docker',
+      ['--context', context, 'info', '--format', PROBE_FORMAT],
+      {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: 30000,
+      },
+    );
   } catch {
     return '';
   }
@@ -196,7 +217,10 @@ export function main(argv, deps = {}) {
   let result;
   if (cmd === 'engine' && args.length === 3) {
     const [context, host, skipTlsVerify] = args;
-    const probe = host === DESKTOP_PIPE && context === DESKTOP_CONTEXT ? probeOf(context) : '';
+    const probe =
+      host === DESKTOP_PIPE && context === DESKTOP_CONTEXT
+        ? probeOf(context)
+        : '';
     result = acceptEngine({ context, host, skipTlsVerify, probe }, io);
   } else if (cmd === 'verify' && args.length === 2) {
     const [root, file] = args;
@@ -213,7 +237,11 @@ export function main(argv, deps = {}) {
       )
         throw new Error('shape');
     } catch {
-      return { code: 2, out: '', err: 'usage: verify <absolute-root> <inspectJsonFile>\n' };
+      return {
+        code: 2,
+        out: '',
+        err: 'usage: verify <absolute-root> <inspectJsonFile>\n',
+      };
     }
     result = verifyBindMounts(reported, intended, io);
   } else {
@@ -228,7 +256,10 @@ export function main(argv, deps = {}) {
     : { code: 1, out: '', err: `refuse ${result.code}\n` };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href
+) {
   const r = main(process.argv.slice(2));
   process.stdout.write(r.out);
   process.stderr.write(r.err);

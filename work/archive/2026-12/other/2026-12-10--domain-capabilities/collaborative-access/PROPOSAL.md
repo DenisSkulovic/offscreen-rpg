@@ -20,14 +20,14 @@ One consistent, user-facing sharing vocabulary across shareable resources (Docum
 
 ## Starting vocabulary
 
-| Capability | Owner | Editor | Reader |
-| --- | --- | --- | --- |
-| Read | ✓ | ✓ | ✓ |
-| Acquire for reuse (resource-specific; not play or arbitrary export) | ✓ | ✓ | ✓ |
-| Make an independent copy | ✓ | ✓ | ✓ |
-| Edit the original | ✓ | ✓ | |
-| Manage sharing | ✓ | | |
-| Manage ownership | ✓ | | |
+| Capability                                                          | Owner | Editor | Reader |
+| ------------------------------------------------------------------- | ----- | ------ | ------ |
+| Read                                                                | ✓     | ✓      | ✓      |
+| Acquire for reuse (resource-specific; not play or arbitrary export) | ✓     | ✓      | ✓      |
+| Make an independent copy                                            | ✓     | ✓      | ✓      |
+| Edit the original                                                   | ✓     | ✓      |        |
+| Manage sharing                                                      | ✓     |        |        |
+| Manage ownership                                                    | ✓     |        |        |
 
 For Stories, **gameplay participation is a separate capability**: reading or administering a story never authorizes acting for another player.
 

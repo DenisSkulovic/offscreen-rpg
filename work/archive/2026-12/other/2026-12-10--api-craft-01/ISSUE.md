@@ -9,11 +9,11 @@
 
 ## Baseline
 
-| Ref | SHA |
-| --- | --- |
-| Branch HEAD (actual baseline) | `64049eaebd542b29d9a2c2808f1c6791e96c2e61` |
-| `origin/main` at planner observation | `c0cb526245618ad8d4ec00af9dca0a3abedb0af1` |
-| Worktree / branch | `/home/dskul/projects/offscreen-rpg-api-craft-01` · `change/api-craft-01-nestjs-conventions` |
+| Ref                                  | SHA                                                                                          |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Branch HEAD (actual baseline)        | `64049eaebd542b29d9a2c2808f1c6791e96c2e61`                                                   |
+| `origin/main` at planner observation | `c0cb526245618ad8d4ec00af9dca0a3abedb0af1`                                                   |
+| Worktree / branch                    | `/home/dskul/projects/offscreen-rpg-api-craft-01` · `change/api-craft-01-nestjs-conventions` |
 
 ## Outcome
 
@@ -35,25 +35,25 @@ Rename internal “surface” vocabulary to runtime/providers/dependencies; relo
 
 ## Proof (executed on candidate)
 
-| Command | Result |
-| --- | --- |
-| `pnpm install --offline --frozen-lockfile` | PASS (lockfile unchanged) |
-| `pnpm exec turbo run build --filter=@offscreen/api...` | PASS (17 tasks) |
-| `pnpm --filter @offscreen/api typecheck` | PASS |
-| `pnpm --filter @offscreen/api test` | PASS (62/62) |
-| `pnpm lint:deps` | PASS (0 errors; 13 pre-existing warnings) |
-| `pnpm repo:code-quality:changed --base main` | FAIL — `npm_execpath` invokes missing `pnpm` binary path (known WEB-HTTP-01 environment issue) |
-| `pnpm exec prettier --check` on 25 changed `.ts` + stack-server.md + apps/api/README.md | PASS |
-| `pnpm exec eslint --config eslint.quality.config.mjs --max-warnings 0` on 25 changed `.ts` | PASS |
+| Command                                                                                    | Result                                                                                         |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `pnpm install --offline --frozen-lockfile`                                                 | PASS (lockfile unchanged)                                                                      |
+| `pnpm exec turbo run build --filter=@offscreen/api...`                                     | PASS (17 tasks)                                                                                |
+| `pnpm --filter @offscreen/api typecheck`                                                   | PASS                                                                                           |
+| `pnpm --filter @offscreen/api test`                                                        | PASS (62/62)                                                                                   |
+| `pnpm lint:deps`                                                                           | PASS (0 errors; 13 pre-existing warnings)                                                      |
+| `pnpm repo:code-quality:changed --base main`                                               | FAIL — `npm_execpath` invokes missing `pnpm` binary path (known WEB-HTTP-01 environment issue) |
+| `pnpm exec prettier --check` on 25 changed `.ts` + stack-server.md + apps/api/README.md    | PASS                                                                                           |
+| `pnpm exec eslint --config eslint.quality.config.mjs --max-warnings 0` on 25 changed `.ts` | PASS                                                                                           |
 
 ## planned-impact.v1
 
-| Plane | Change |
-| --- | --- |
-| **Product** | unchanged — no player-facing promise or route contract change |
-| **Technical** | changed: `.agents/rules/stack-server.md` NestJS section; `apps/api/README.md` engineer entry |
-| **Code** | changed: `apps/api` renames and provider splits; negative: HTTP/admission/domain behavior unchanged |
-| **Related** | changed: `work/changes/open/README.md` current entry |
+| Plane         | Change                                                                                              |
+| ------------- | --------------------------------------------------------------------------------------------------- |
+| **Product**   | unchanged — no player-facing promise or route contract change                                       |
+| **Technical** | changed: `.agents/rules/stack-server.md` NestJS section; `apps/api/README.md` engineer entry        |
+| **Code**      | changed: `apps/api` renames and provider splits; negative: HTTP/admission/domain behavior unchanged |
+| **Related**   | changed: `work/changes/open/README.md` current entry                                                |
 
 ## Handoff
 

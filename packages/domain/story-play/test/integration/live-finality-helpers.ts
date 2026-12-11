@@ -5,7 +5,10 @@ import {
   createTransport,
   type OpenRouterGenerationReceipt,
 } from '@offscreen/models/execution';
-import { bindExecution, financeTransaction } from '@offscreen/usage/composition';
+import {
+  bindExecution,
+  financeTransaction,
+} from '@offscreen/usage/composition';
 import { executorRefOf, type RunRef } from '../../src/writing/attempts/bind.js';
 import { z } from 'zod';
 import {
@@ -171,7 +174,10 @@ export async function launched(h: Harness) {
   // Story Play and Usage hold the same executor (`bindAttempt` binds both).
   const executorRef = executorRefOf(run);
   const bound = await financeTransaction(h.db, (tx, fin) =>
-    bindExecution(tx, fin, { operationId: row!.operationId, execution: executorRef }),
+    bindExecution(tx, fin, {
+      operationId: row!.operationId,
+      execution: executorRef,
+    }),
   );
   assert.ok(
     bound.status === 'committed' && bound.value.status === 'bound',

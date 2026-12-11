@@ -145,7 +145,13 @@ test.fixme(`${FUNDING} T0 launch lock-hold at concurrency 1, 8 and 32`, async ({
   );
 });
 
-test.fixme(`${FUNDING} T0 of a continuation and T1/T2/B per step`, async () => { void 0; });
-test.fixme(`${FUNDING} evidence rows, bytes and history size for 20 stories of 10 steps`, async () => { void 0; });
+test.fixme(`${FUNDING} T0 of a continuation and T1/T2/B per step`, async () => {
+  void 0;
+});
+test.fixme(`${FUNDING} evidence rows, bytes and history size for 20 stories of 10 steps`, async () => {
+  void 0;
+});
 // Story editions come only from publications; collection seeding cannot make them.
-test.fixme(`${FUNDING} P-07: archive list, history and range read plans on a 1,000-edition story`, async () => { void 0; });
+test.fixme(`${FUNDING} P-07: archive list, history and range read plans on a 1,000-edition story`, async () => {
+  void 0;
+});

@@ -954,7 +954,9 @@ test('default and explicit --json stdout stay equivalent', () => {
   const argv = ['status', '--env', 'release', '--services', 'none'];
   const io = (buffer) => ({
     write: (chunk) => buffer.push(chunk),
-    writeError: () => { void 0; },
+    writeError: () => {
+      void 0;
+    },
   });
   const run = releaseWarmRun(false);
   const baseline = runInfraCliArgv(argv, { io: io(defaultOut), run });
@@ -976,7 +978,9 @@ test('--help exits zero without runner', () => {
   const result = runInfraCliArgv(['status', '--help'], {
     io: {
       write: (chunk) => out.push(chunk),
-      writeError: () => { void 0; },
+      writeError: () => {
+        void 0;
+      },
     },
     runner: () => {
       runnerCalled = true;
@@ -999,7 +1003,9 @@ test('human status avoids ANSI on stdout', () => {
     {
       io: {
         write: (chunk) => out.push(chunk),
-        writeError: () => { void 0; },
+        writeError: () => {
+          void 0;
+        },
       },
       run: releaseWarmRun(false),
     },
@@ -1660,7 +1666,14 @@ for (const command of ['up', 'plan']) {
               runnerCalls += 1;
               return { ok: true, status: 0 };
             },
-            io: { write: () => { void 0; }, writeError: () => { void 0; } },
+            io: {
+              write: () => {
+                void 0;
+              },
+              writeError: () => {
+                void 0;
+              },
+            },
           },
         );
         assert.equal(result.exitCode, 2);

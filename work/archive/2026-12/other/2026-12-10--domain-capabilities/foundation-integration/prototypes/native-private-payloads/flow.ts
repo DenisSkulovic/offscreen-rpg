@@ -14,7 +14,11 @@ const a = proxyActivities<Activities>({
   scheduleToCloseTimeout: '12 seconds',
   retry: { maximumAttempts: 1 },
 });
-export async function fndProbe(input: string, key: string, mode: 'direct' | 'multi' | 'fail'): Promise<string> {
+export async function fndProbe(
+  input: string,
+  key: string,
+  mode: 'direct' | 'multi' | 'fail',
+): Promise<string> {
   if (mode === 'fail') return a.failSafely(input);
   const first = await a.generate(input);
   if (mode === 'direct') return first;

@@ -4,7 +4,12 @@ import { spawnSync } from 'node:child_process';
 import { createConnection } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LOOPBACK_API_ADDRESS, RELEASE_API_PORT, readKindProfile, parseKindTopology } from '../../infra/clusters/kind/manager/config.mjs';
+import {
+  LOOPBACK_API_ADDRESS,
+  RELEASE_API_PORT,
+  readKindProfile,
+  parseKindTopology,
+} from '../../infra/clusters/kind/manager/config.mjs';
 import { MIN_HOST_MEMORY_MIB } from '../../infra/clusters/kind/manager/host-probe.mjs';
 import { assertHelmAvailable } from '../../infra/platform/common/helm-version.mjs';
 
@@ -47,10 +52,16 @@ export function verifyInfraPins(kindYamlText, libShText) {
   const expectCluster = `CLUSTER_NAME="${CLUSTER_NAME}"`;
   const expectContext = `CONTEXT_NAME="${CONTEXT_NAME}"`;
   if (!libShText.includes(expectCluster)) {
-    refusals.push({ id: 'pin-drift-lib-cluster', message: `lib.sh must pin ${expectCluster}.` });
+    refusals.push({
+      id: 'pin-drift-lib-cluster',
+      message: `lib.sh must pin ${expectCluster}.`,
+    });
   }
   if (!libShText.includes(expectContext)) {
-    refusals.push({ id: 'pin-drift-lib-context', message: `lib.sh must pin ${expectContext}.` });
+    refusals.push({
+      id: 'pin-drift-lib-context',
+      message: `lib.sh must pin ${expectContext}.`,
+    });
   }
 
   /** @type {ReturnType<typeof parseKindTopology>} */
@@ -60,16 +71,25 @@ export function verifyInfraPins(kindYamlText, libShText) {
   } catch (error) {
     refusals.push({
       id: 'pin-drift-kind-topology',
-      message: error instanceof Error ? error.message : 'kind.yaml topology is invalid',
+      message:
+        error instanceof Error
+          ? error.message
+          : 'kind.yaml topology is invalid',
     });
     return refusals;
   }
 
   if (observed.apiServerAddress !== LOOPBACK_API_ADDRESS) {
-    refusals.push({ id: 'pin-drift-kind-address', message: `kind.yaml must pin loopback ${LOOPBACK_API_ADDRESS}.` });
+    refusals.push({
+      id: 'pin-drift-kind-address',
+      message: `kind.yaml must pin loopback ${LOOPBACK_API_ADDRESS}.`,
+    });
   }
   if (observed.apiServerPort !== API_SERVER_PORT) {
-    refusals.push({ id: 'pin-drift-kind-port', message: `kind.yaml must pin apiServerPort ${API_SERVER_PORT}.` });
+    refusals.push({
+      id: 'pin-drift-kind-port',
+      message: `kind.yaml must pin apiServerPort ${API_SERVER_PORT}.`,
+    });
   }
   if (observed.nodeCount !== NODE_COUNT) {
     refusals.push({
@@ -83,7 +103,9 @@ export function verifyInfraPins(kindYamlText, libShText) {
       message: `kind.yaml must declare ${NODE_COUNT} nodes using image ${NODE_IMAGE}.`,
     });
   }
-  const roleMismatch = observed.roles.some((role, index) => role !== releaseProfile.roles[index]);
+  const roleMismatch = observed.roles.some(
+    (role, index) => role !== releaseProfile.roles[index],
+  );
   if (roleMismatch || observed.roles.length !== releaseProfile.roles.length) {
     refusals.push({
       id: 'pin-drift-kind-role',
@@ -118,26 +140,43 @@ export function runStackPreflight(probes, options = {}) {
     try {
       assertHelmAvailable();
     } catch (error) {
-      const detail = error instanceof Error ? error.message : 'helm is not available';
-      refusals.push({ id: 'missing-helm', message: `Required Helm 3 or 4 was not found: ${detail}.` });
+      const detail =
+        error instanceof Error ? error.message : 'helm is not available';
+      refusals.push({
+        id: 'missing-helm',
+        message: `Required Helm 3 or 4 was not found: ${detail}.`,
+      });
     }
   }
 
   for (const cmd of PREREQ_COMMANDS) {
     if (probes.commandsPresent?.[cmd] !== true) {
-      refusals.push({ id: `missing-${cmd}`, message: `Required command not found: ${cmd}.` });
+      refusals.push({
+        id: `missing-${cmd}`,
+        message: `Required command not found: ${cmd}.`,
+      });
     }
   }
 
   if (probes.dockerDaemonOk === false) {
-    refusals.push({ id: 'docker-daemon', message: 'Docker daemon is not responding (docker info failed).' });
+    refusals.push({
+      id: 'docker-daemon',
+      message: 'Docker daemon is not responding (docker info failed).',
+    });
   }
 
   const ownedExists = probes.ownedClusterExists === true;
-  const ctx = probes.currentContext === undefined ? null : probes.currentContext;
+  const ctx =
+    probes.currentContext === undefined ? null : probes.currentContext;
   // Only the explicit absent-cluster creation path may preserve a different current context.
-  const creatingAbsentRelease = options.createAbsentRelease === true && probes.ownedClusterExists === false;
-  if (!creatingAbsentRelease && ctx !== null && ctx !== '' && ctx !== CONTEXT_NAME) {
+  const creatingAbsentRelease =
+    options.createAbsentRelease === true && probes.ownedClusterExists === false;
+  if (
+    !creatingAbsentRelease &&
+    ctx !== null &&
+    ctx !== '' &&
+    ctx !== CONTEXT_NAME
+  ) {
     refusals.push({
       id: 'foreign-context',
       message: `Refusing: current kubectl context is "${ctx}", not ${CONTEXT_NAME}.`,
@@ -151,7 +190,10 @@ export function runStackPreflight(probes, options = {}) {
 
   const mem = probes.memAvailableKib;
   if (mem === null || mem === undefined) {
-    refusals.push({ id: 'memory-unknown', message: 'MemAvailable KiB is unknown.' });
+    refusals.push({
+      id: 'memory-unknown',
+      message: 'MemAvailable KiB is unknown.',
+    });
   } else if (mem < MIN_MEM_AVAILABLE_KIB) {
     refusals.push({
       id: 'memory-low',
@@ -172,7 +214,10 @@ export function runStackPreflight(probes, options = {}) {
   if (kindYamlText && libShText) {
     refusals.push(...verifyInfraPins(kindYamlText, libShText));
   } else if (!kindYamlText || !libShText) {
-    refusals.push({ id: 'pin-files-missing', message: 'Infrastructure pin files were not provided for verification.' });
+    refusals.push({
+      id: 'pin-files-missing',
+      message: 'Infrastructure pin files were not provided for verification.',
+    });
   }
 
   return { ok: refusals.length === 0, refusals, profile };
@@ -199,19 +244,28 @@ function commandOnPath(name) {
 }
 
 function dockerDaemonResponds() {
-  const r = spawnSync('docker', ['info'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const r = spawnSync('docker', ['info'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
   return r.status === 0;
 }
 
 function readCurrentContext() {
-  const r = spawnSync('kubectl', ['config', 'current-context'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const r = spawnSync('kubectl', ['config', 'current-context'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
   if (r.status !== 0) return null;
   const text = (r.stdout ?? '').trim();
   return text.length ? text : null;
 }
 
 function ownedClusterExists() {
-  const r = spawnSync('kind', ['get', 'clusters'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const r = spawnSync('kind', ['get', 'clusters'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
   if (r.status !== 0) return false;
   return (r.stdout ?? '')
     .split(/\r?\n/)
@@ -231,10 +285,14 @@ function readMemAvailableKib() {
 }
 
 function loopbackPortOwnedByCluster() {
-  const r = spawnSync('docker', ['ps', '--filter', `name=${CLUSTER_NAME}`, '--format', '{{.Names}}'], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const r = spawnSync(
+    'docker',
+    ['ps', '--filter', `name=${CLUSTER_NAME}`, '--format', '{{.Names}}'],
+    {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
   if (r.status !== 0) return false;
   return (r.stdout ?? '')
     .split(/\r?\n/)
@@ -243,11 +301,19 @@ function loopbackPortOwnedByCluster() {
 
 function probeLoopbackApiPort() {
   return new Promise((resolve) => {
-    const socket = createConnection({ host: API_SERVER_ADDRESS, port: API_SERVER_PORT, timeout: 500 }, () => {
-      socket.destroy();
-      resolve({ occupied: true, ownedByCluster: loopbackPortOwnedByCluster() });
-    });
-    socket.on('error', () => resolve({ occupied: false, ownedByCluster: false }));
+    const socket = createConnection(
+      { host: API_SERVER_ADDRESS, port: API_SERVER_PORT, timeout: 500 },
+      () => {
+        socket.destroy();
+        resolve({
+          occupied: true,
+          ownedByCluster: loopbackPortOwnedByCluster(),
+        });
+      },
+    );
+    socket.on('error', () =>
+      resolve({ occupied: false, ownedByCluster: false }),
+    );
     socket.on('timeout', () => {
       socket.destroy();
       resolve({ occupied: false, ownedByCluster: false });
@@ -264,7 +330,9 @@ export function readInfraPinFiles() {
 
 /** @returns {Promise<StackPreflightProbes>} */
 export async function collectDefaultProbes() {
-  const commandsPresent = Object.fromEntries(PREREQ_COMMANDS.map((cmd) => [cmd, commandOnPath(cmd)]));
+  const commandsPresent = Object.fromEntries(
+    PREREQ_COMMANDS.map((cmd) => [cmd, commandOnPath(cmd)]),
+  );
   const pins = readInfraPinFiles();
   return {
     commandsPresent,
@@ -278,7 +346,9 @@ export async function collectDefaultProbes() {
   };
 }
 
-const invokedAsScript = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const invokedAsScript =
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invokedAsScript) {
   const probes = await collectDefaultProbes();
   const { ok, refusals } = runStackPreflight(probes);

@@ -8,18 +8,18 @@ Add shared `@offscreen/config/typescript/web` preset (`lib`, `module`/`moduleRes
 
 ## Baseline
 
-| Ref | SHA |
-| --- | --- |
+| Ref                | SHA                                    |
+| ------------------ | -------------------------------------- |
 | Integration target | `main` `340b10e3a` (post DEV-05A join) |
-| Branch | `change/DEV-05B-typescript-web` |
+| Branch             | `change/DEV-05B-typescript-web`        |
 
 ## Proof
 
-| Check | Result |
-| --- | --- |
-| `tsc --showConfig` before/after (10 affected configs) | PASS — sorted `compilerOptions`, `include`, `exclude`, and `files` identical for every affected config |
-| `pnpm turbo run typecheck --filter=@offscreen/web` | PASS — 16/16 tasks (candidate); join tree rerun PASS |
-| `pnpm exec prettier --check` on changed configuration paths | PASS |
+| Check                                                       | Result                                                                                                 |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `tsc --showConfig` before/after (10 affected configs)       | PASS — sorted `compilerOptions`, `include`, `exclude`, and `files` identical for every affected config |
+| `pnpm turbo run typecheck --filter=@offscreen/web`          | PASS — 16/16 tasks (candidate); join tree rerun PASS                                                   |
+| `pnpm exec prettier --check` on changed configuration paths | PASS                                                                                                   |
 
 NOT RUN: CI, full workspace typecheck/build.
 

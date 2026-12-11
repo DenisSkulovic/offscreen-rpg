@@ -50,14 +50,14 @@ Constraints:
 
 **Application code per variant: about 290 lines.**
 
-| Part | Lines |
-| --- | --- |
-| Product, shared | 90 |
+| Part                                     | Lines  |
+| ---------------------------------------- | ------ |
+| Product, shared                          | 90     |
 | **Recovery, shared, counted separately** | **63** |
-| Host | 34 |
-| D1 workflow and worker | 37 |
-| A: Mastra integration | 73 |
-| B: direct AI SDK | 70 |
+| Host                                     | 34     |
+| D1 workflow and worker                   | 37     |
+| A: Mastra integration                    | 73     |
+| B: direct AI SDK                         | 70     |
 
 **Dependencies:** B has 10 packages (29 MB); A has 145 (177 MB).
 

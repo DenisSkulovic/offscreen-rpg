@@ -74,33 +74,33 @@ The four inherited issues the planner found are recorded under [Known gaps](../.
 
 **Line delta (from `git diff --numstat`):**
 
-|                                       | Added | Removed | Net  |
-| ------------------------------------- | ----- | ------- | ---- |
+|                                           | Added | Removed | Net  |
+| ----------------------------------------- | ----- | ------- | ---- |
 | Production (`collector.py`, `runtime.py`) | 147   | 288     | −141 |
-| Tests                                 | 318   | 157     | +161 |
-| Technical doc (Known gaps)            | 4     | 0       | +4   |
+| Tests                                     | 318   | 157     | +161 |
+| Technical doc (Known gaps)                | 4     | 0       | +4   |
 
 ## Planned specification and implementation delta | planned-impact.v1
 
-| Plane     | Selected authority and exact change/no-op                                                                                                                                                       | Related documents/maps to inspect                                  | Evidence/decision |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------- |
-| Product   | unchanged: workstation monitoring has no product page                                                                                                                                           | none                                                               | n/a               |
-| Technical | requirements unchanged. Known gaps: four inherited runtime safety and evidence issues recorded, not changed                                                                                   | `infra/monitoring/README.md` and the runbook (unchanged, still accurate) | review            |
-| Code      | changed: `collector.py`, plus a `runtime.py` constant. Negative: no `kube.py`, `records.py`, `storage.py`, `report.py`, `export.py`, `install.sh`, systemd or config change                       | —                                                                  | `git diff --stat` |
-| Tests     | changed: `test_runtime_collector.py` (strengthened), `test_install.py` (broken installation), `test_collector.py` (discovery tests retired)                                                       | —                                                                  | below             |
+| Plane     | Selected authority and exact change/no-op                                                                                                                                   | Related documents/maps to inspect                                        | Evidence/decision |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------- |
+| Product   | unchanged: workstation monitoring has no product page                                                                                                                       | none                                                                     | n/a               |
+| Technical | requirements unchanged. Known gaps: four inherited runtime safety and evidence issues recorded, not changed                                                                 | `infra/monitoring/README.md` and the runbook (unchanged, still accurate) | review            |
+| Code      | changed: `collector.py`, plus a `runtime.py` constant. Negative: no `kube.py`, `records.py`, `storage.py`, `report.py`, `export.py`, `install.sh`, systemd or config change | —                                                                        | `git diff --stat` |
+| Tests     | changed: `test_runtime_collector.py` (strengthened), `test_install.py` (broken installation), `test_collector.py` (discovery tests retired)                                 | —                                                                        | below             |
 
 ## Verification
 
-| Required proof                                                                                                                                                                                                                                         | Test                                                                                                                                                                 | Result |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| 1. Installed composition: the staged `install.sh --apply --confirm` tree runs `collector.py --config`; a staged tree missing `kube.py` exits nonzero with `No module named 'kube'` and writes no records                                              | `test_install.py`: `test_collector_entrypoint_fixture_mode`, `test_staged_installed_service_composition`, `test_installed_collector_missing_a_module_fails_at_start` | PASS   |
-| 2. Disabled, no Docker context, blank kubeconfig: 0 runner calls, 0 cgroup probe calls, no runtime records, host windows continue, health `unsupported`/0                                                                                             | `test_disabled_or_unconfigured_runtime_runs_no_commands`                                                                                                             | PASS   |
+| Required proof                                                                                                                                                                                                                                    | Test                                                                                                                                                                 | Result |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 1. Installed composition: the staged `install.sh --apply --confirm` tree runs `collector.py --config`; a staged tree missing `kube.py` exits nonzero with `No module named 'kube'` and writes no records                                          | `test_install.py`: `test_collector_entrypoint_fixture_mode`, `test_staged_installed_service_composition`, `test_installed_collector_missing_a_module_fails_at_start` | PASS   |
+| 2. Disabled, no Docker context, blank kubeconfig: 0 runner calls, 0 cgroup probe calls, no runtime records, host windows continue, health `unsupported`/0                                                                                         | `test_disabled_or_unconfigured_runtime_runs_no_commands`                                                                                                             | PASS   |
 | 3. Release target: one state; each sampler holds the same `RuntimeConfig`; boot ID identical across config, collector, heartbeats and health; runtime scopeIds are exactly the docker, kube and cgroup scopes for that boot; health `supported`/1 | `test_release_runtime_is_one_state_with_one_boot_identity`                                                                                                           | PASS   |
-| 4. Real samples: Docker stats bytes for the full ID, kubelet node working set on both nodes, pod UID, one deduplicated event with no free-form message, cgroup peak for the pod container; probe IDs only on stdin                                  | `test_release_runtime_records_real_samples`                                                                                                                          | PASS   |
-| 5. Foreign kube identity (wrong port): the only kubectl call is the startup `config view`; no `get`, no cgroup probe; kube `refused` and cgroup `skipped` coverage; host windows continue                                                            | `test_invalid_kube_identity_refuses_kube_and_cgroup_probes`                                                                                                          | PASS   |
-| 6. Docker, Kind and kubectl missing: Docker `daemon_absent` coverage, no kube `get`, no cgroup probe, host windows continue                                                                                                                          | `test_missing_commands_keep_host_collection`                                                                                                                         | PASS   |
-| 7. Low memory: `runtimeCgroupSuspended` coverage, 0 cgroup probe calls, no cgroup snapshot                                                                                                                                                         | `test_low_memory_suspends_runtime_cgroup`                                                                                                                            | PASS   |
-| 8. v1 health fields, historical report and export                                                                                                                                                                                                      | proofs 2–3 (health fields); `test_report`, `test_export`, `test_storage`                                                                                             | PASS   |
+| 4. Real samples: Docker stats bytes for the full ID, kubelet node working set on both nodes, pod UID, one deduplicated event with no free-form message, cgroup peak for the pod container; probe IDs only on stdin                                | `test_release_runtime_records_real_samples`                                                                                                                          | PASS   |
+| 5. Foreign kube identity (wrong port): the only kubectl call is the startup `config view`; no `get`, no cgroup probe; kube `refused` and cgroup `skipped` coverage; host windows continue                                                         | `test_invalid_kube_identity_refuses_kube_and_cgroup_probes`                                                                                                          | PASS   |
+| 6. Docker, Kind and kubectl missing: Docker `daemon_absent` coverage, no kube `get`, no cgroup probe, host windows continue                                                                                                                       | `test_missing_commands_keep_host_collection`                                                                                                                         | PASS   |
+| 7. Low memory: `runtimeCgroupSuspended` coverage, 0 cgroup probe calls, no cgroup snapshot                                                                                                                                                        | `test_low_memory_suspends_runtime_cgroup`                                                                                                                            | PASS   |
+| 8. v1 health fields, historical report and export                                                                                                                                                                                                 | proofs 2–3 (health fields); `test_report`, `test_export`, `test_storage`                                                                                             | PASS   |
 
 **Retired tests:**
 
@@ -116,19 +116,19 @@ The four inherited issues the planner found are recorded under [Known gaps](../.
 
 **Suites (`infra/monitoring`, each `tests/test_*.py` run with `python3 -m unittest`):** all 11 PASS, 190 tests:
 
-| Suite                                        | Tests |
-| -------------------------------------------- | ----- |
-| `test_cgroup`                                | 16    |
-| `test_collector`                             | 26    |
-| `test_export`                                | 16    |
-| `test_host`                                  | 14    |
-| `test_install` (staged installation and composition) | 16 |
-| `test_kube`                                  | 13    |
-| `test_processes`                             | 12    |
-| `test_report`                                | 36    |
-| `test_runtime_collector`                     | 7     |
-| `test_runtime`                               | 17    |
-| `test_storage`                               | 17    |
+| Suite                                                | Tests |
+| ---------------------------------------------------- | ----- |
+| `test_cgroup`                                        | 16    |
+| `test_collector`                                     | 26    |
+| `test_export`                                        | 16    |
+| `test_host`                                          | 14    |
+| `test_install` (staged installation and composition) | 16    |
+| `test_kube`                                          | 13    |
+| `test_processes`                                     | 12    |
+| `test_report`                                        | 36    |
+| `test_runtime_collector`                             | 7     |
+| `test_runtime`                                       | 17    |
+| `test_storage`                                       | 17    |
 
 **Other checks:**
 

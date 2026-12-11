@@ -183,7 +183,9 @@ function scripted(actions, seen = []) {
         const res = new EventEmitter();
         res.statusCode = action.status;
         res.resume = () => setImmediate(() => res.emit('end'));
-        res.destroy = () => { void 0; };
+        res.destroy = () => {
+          void 0;
+        };
         callback(res);
       });
     };
@@ -205,7 +207,9 @@ test('probe retries only refusal and authenticated 503, succeeds only on 200', a
       [{ code: 'ECONNREFUSED' }, { status: 503 }, { status: 200 }],
       seen,
     ),
-    sleep: async () => { void 0; },
+    sleep: async () => {
+      void 0;
+    },
   });
   assert.equal(seen.length, 3);
   for (const options of seen) {
@@ -234,7 +238,9 @@ test('probe refuses any other status or error without retry, and sanitizes', asy
         certPem: 'PEM',
         port: 3101,
         request: scripted([action, { status: 200 }], seen),
-        sleep: async () => { void 0; },
+        sleep: async () => {
+          void 0;
+        },
       }),
       (error) => {
         assert.doesNotMatch(error.message, /PEM|3101|DEPTH|ECONN/);
@@ -253,7 +259,9 @@ test('probe enforces the per-attempt and total monotonic deadlines', async () =>
       port: 3101,
       request: scripted(['hang'], hang),
       attemptMs: 20,
-      sleep: async () => { void 0; },
+      sleep: async () => {
+        void 0;
+      },
     }),
     /failed|timeout/,
   );

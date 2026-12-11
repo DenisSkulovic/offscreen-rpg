@@ -54,8 +54,12 @@ export function createMemoryFilesystem({
     provider: 'memory',
     status: 'ready',
     readOnly: false,
-    async init() { void 0; },
-    async destroy() { void 0; },
+    async init() {
+      void 0;
+    },
+    async destroy() {
+      void 0;
+    },
     async isReady() {
       return true;
     },
@@ -120,8 +124,12 @@ export function createMemoryFilesystem({
     async moveFile() {
       throw new Error('unsupported');
     },
-    async mkdir() { void 0; },
-    async rmdir() { void 0; },
+    async mkdir() {
+      void 0;
+    },
+    async rmdir() {
+      void 0;
+    },
     async readdir(path) {
       const prefix = norm(path).replace(/\/$/, '') + '/';
       const entries = [...store.keys()]

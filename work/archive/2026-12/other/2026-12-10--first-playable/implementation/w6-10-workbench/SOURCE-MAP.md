@@ -4,15 +4,15 @@ Verified 2026-12-06 on `main` `9ec1a05f4` and `implementation/domain-wave-v` `26
 
 `packages/domain/story-play` does not exist on either branch. Its anchors are WVW-07/08, W6-06 and W6-07 planned postconditions and are re-verified at dispatch.
 
-| Anchor | Verified fact | Planned delta |
-| --- | --- | --- |
-| `apps/api/src/config/env.schema.ts:18–40` | No deployment identity, no inspector list | Composes `inspectionConfigSchema` (T05) |
-| `apps/api/src/app.module.ts:20–30` | Static imports | Conditional `DevStoriesModule` (T05) |
-| `apps/api/src/modules/auth/auth.guard.ts` | Authentication only | Dev authority is checked in the package read (T01, T03), never by the guard |
-| `apps/worker/src/main.ts` | Worker entry (W6-07 rewrites the host) | Preview publisher wiring (T04) after W6-07 |
-| `packages/foundation/cache/src/client.ts:34–38` | 100 ms command timeout, 30 s socket timeout | Consumed via W6-08 `createSubscriber` |
-| `docs/technical/platform/security-and-trust-boundaries.md` | The OD-W6-3 paragraph records the bounded non-production exception | Closure note only |
-| `packages/web/` | `authn`, `design-system` | Adds `story-workbench` |
+| Anchor                                                     | Verified fact                                                      | Planned delta                                                               |
+| ---------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `apps/api/src/config/env.schema.ts:18–40`                  | No deployment identity, no inspector list                          | Composes `inspectionConfigSchema` (T05)                                     |
+| `apps/api/src/app.module.ts:20–30`                         | Static imports                                                     | Conditional `DevStoriesModule` (T05)                                        |
+| `apps/api/src/modules/auth/auth.guard.ts`                  | Authentication only                                                | Dev authority is checked in the package read (T01, T03), never by the guard |
+| `apps/worker/src/main.ts`                                  | Worker entry (W6-07 rewrites the host)                             | Preview publisher wiring (T04) after W6-07                                  |
+| `packages/foundation/cache/src/client.ts:34–38`            | 100 ms command timeout, 30 s socket timeout                        | Consumed via W6-08 `createSubscriber`                                       |
+| `docs/technical/platform/security-and-trust-boundaries.md` | The OD-W6-3 paragraph records the bounded non-production exception | Closure note only                                                           |
+| `packages/web/`                                            | `authn`, `design-system`                                           | Adds `story-workbench`                                                      |
 
 ## Planning questions (resolved at readiness)
 

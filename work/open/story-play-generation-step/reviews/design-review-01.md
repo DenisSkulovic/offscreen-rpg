@@ -2,17 +2,17 @@
 
 **Verdict: REVISE AND RE-DEFEND**
 
-| Binding | Value |
-| --- | --- |
-| Repository | `DenisSkulovic/offscreen-rpg` |
-| Integration branch | `main` |
-| Verified integration baseline | `c359f5b92010e4893e3f38dfdd6b3d80ea34ffd1` |
-| Design branch | `design/story-play-generation-step` |
-| Reviewed candidate | `43fb5d2a01092b22f7fdcca313cc1ba85cc85208` |
-| Dossier | `work/designs/open/story-play-generation-step/README.md` |
-| Dossier blob | `51e845b7d950e0d793345af504b020d07abf3e89` |
-| Date | 2026-12-09 |
-| Review scope | Focused evolutionary design; no ratification or construction authority |
+| Binding                       | Value                                                                  |
+| ----------------------------- | ---------------------------------------------------------------------- |
+| Repository                    | `DenisSkulovic/offscreen-rpg`                                          |
+| Integration branch            | `main`                                                                 |
+| Verified integration baseline | `c359f5b92010e4893e3f38dfdd6b3d80ea34ffd1`                             |
+| Design branch                 | `design/story-play-generation-step`                                    |
+| Reviewed candidate            | `43fb5d2a01092b22f7fdcca313cc1ba85cc85208`                             |
+| Dossier                       | `work/designs/open/story-play-generation-step/README.md`               |
+| Dossier blob                  | `51e845b7d950e0d793345af504b020d07abf3e89`                             |
+| Date                          | 2026-12-09                                                             |
+| Review scope                  | Focused evolutionary design; no ratification or construction authority |
 
 ## 1. Review basis and evidence limits
 
@@ -114,16 +114,16 @@ The dossier correctly wants a typed native result and no reconstruction, but its
 
 ## 5. Custody trace: affirmative conclusions and remaining decisions
 
-| Boundary | Review conclusion |
-| --- | --- |
-| T1 | Existing exact reservation identity and same-input retry after commitUnknown are retained (`reserve.ts:180-181,225-259,276-298,344-355`). No fresh try merely because acknowledgement is lost. Distinguish an existing terminal row from a newly recorded refusal. |
-| T2 | Existing `authorizeStep` owns the post-ACK claim. Do not claim again in the orchestrator. (`authorize.ts:114-188,197-217`). |
-| Acknowledged T2 refusal | A real defect in the incumbent is established. `authorize.ts:139-155` already releases and marks the reserved step failed in the same committed transaction. `generate-step.ts:435-441` turns that into denied, followed by `execute-generation.ts:638-709` and `generate-step.ts:529-550` attempting release again. `release.ts:66-82` returns dispatched for that non-reserved row, creating false unacknowledged state. The proposed direct distinction is correct; no repeat release or fabricated ambiguity. Retain the actual reason. |
-| T2 unknown / committed without permit | No replacement permit, no physical send; retain conservative durable custody and use the existing recovery path. Do not collapse into an acknowledged refusal. |
-| Physical invocation | Existing single-use exact-wire permit and SDK `maxRetries: 0` / one-step behavior remain appropriate (`dispatch.ts:136-205,223-230`; `step-invoker.ts:137-149`). H02 closes final cutoff. |
-| Result custody | Optional content storage, erased tombstones, and promotion in B are appropriate (`settle.ts:39-54,270-309`; `capture.ts:36-55`). Optional stored content is not yet authoritative output. H01/H05 close delivery and failure paths. |
-| Transaction B | Existing atomic settlement and applicable result promotion is retained. The source supports same-input idempotent B retry, not a new provider execution. H01 closes terminal/provenance handling. |
-| Recovery | Read-only authoritative readback; release only reserved/unsent, new physical try only after acknowledged release. Preserve existing Temporal orchestration and completed-workflow behavior. H01/H05 close interaction with new B results. |
+| Boundary                              | Review conclusion                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T1                                    | Existing exact reservation identity and same-input retry after commitUnknown are retained (`reserve.ts:180-181,225-259,276-298,344-355`). No fresh try merely because acknowledgement is lost. Distinguish an existing terminal row from a newly recorded refusal.                                                                                                                                                                                                                                                                          |
+| T2                                    | Existing `authorizeStep` owns the post-ACK claim. Do not claim again in the orchestrator. (`authorize.ts:114-188,197-217`).                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Acknowledged T2 refusal               | A real defect in the incumbent is established. `authorize.ts:139-155` already releases and marks the reserved step failed in the same committed transaction. `generate-step.ts:435-441` turns that into denied, followed by `execute-generation.ts:638-709` and `generate-step.ts:529-550` attempting release again. `release.ts:66-82` returns dispatched for that non-reserved row, creating false unacknowledged state. The proposed direct distinction is correct; no repeat release or fabricated ambiguity. Retain the actual reason. |
+| T2 unknown / committed without permit | No replacement permit, no physical send; retain conservative durable custody and use the existing recovery path. Do not collapse into an acknowledged refusal.                                                                                                                                                                                                                                                                                                                                                                              |
+| Physical invocation                   | Existing single-use exact-wire permit and SDK `maxRetries: 0` / one-step behavior remain appropriate (`dispatch.ts:136-205,223-230`; `step-invoker.ts:137-149`). H02 closes final cutoff.                                                                                                                                                                                                                                                                                                                                                   |
+| Result custody                        | Optional content storage, erased tombstones, and promotion in B are appropriate (`settle.ts:39-54,270-309`; `capture.ts:36-55`). Optional stored content is not yet authoritative output. H01/H05 close delivery and failure paths.                                                                                                                                                                                                                                                                                                         |
+| Transaction B                         | Existing atomic settlement and applicable result promotion is retained. The source supports same-input idempotent B retry, not a new provider execution. H01 closes terminal/provenance handling.                                                                                                                                                                                                                                                                                                                                           |
+| Recovery                              | Read-only authoritative readback; release only reserved/unsent, new physical try only after acknowledged release. Preserve existing Temporal orchestration and completed-workflow behavior. H01/H05 close interaction with new B results.                                                                                                                                                                                                                                                                                                   |
 
 The existing two cleanup bounds serve different purposes: the native invocation's source cancellation acknowledgement is bounded separately from the outer lane cleanup wait. The design must preserve both (not treat one as a replacement for the other). Diagnostic StepFacts remain derived facts; they do not authorize a send or settlement. An expected lookup failure, missing result, and a process dying before B are different cases. The review does not demand that a dead process settle an unavailable observation.
 
@@ -133,16 +133,16 @@ Atomic replacement is appropriate. Do not introduce a permanent compatibility la
 
 Known source consumers and evidence:
 
-| Protected behavior / consumer | Current source witness and required transfer |
-| --- | --- |
-| Models accepted/rejected native verdict, preflight, interruption, timing and cleanup | `packages/ai/models/test/unit/proposal-lane.test.mjs:142,157,262,314-423,450,460,478-674,699-744,764-887,895-946`. Retire lane-specific port assertions only after preserving the relevant successor boundary witnesses. |
-| Pinned native adapter, exact wire, structured object and complete messages, one POST, no retry or download | `packages/ai/models/test/integration/proposal-lane.test.ts:440,522-539,645,670-689,716-819,844-891,916-975`. Preserve indispensable native witnesses, not every former callback assertion. |
-| Agents E1-A | `packages/ai/models/test/integration/agent-turn/fixtures.ts:33-39,80,382-457,845-863`; `agent-turn.test.ts:157-241,469-552,600-673`. Migrate fixture to retained native and turn behavior, retaining terminal/continuation, bounded failure, actual wire-count evidence. |
-| Agents E1-B | `packages/ai/models/test/integration/durable/activities.ts:33-34,505-532`; `agent-turn-durable.test.ts:691,829,861-906,966,996,1166,1227-1410,1469-1656,1745-1884`. Preserve real Worker/Temporal identity, history/replay, no extra POST, uncertainty, late settlement and cancellation evidence. Synthetic Usage fixture is not real-finance proof. |
-| Story Play execution mapping | `packages/domain/story-play/test/unit/execution-activities.test.ts:221-245,304-350,368-407,421-516,527-549,1530-1544,1599-1613,1653-1677`. Replace the test asserting false ambiguity after committed T2 refusal (`1530-1544`), rather than preserving that defect. |
-| Actual durable custody | `packages/domain/story-play/test/unit/steps.test.ts:149,210,256-324,410-448,477-486,656-718,755-787,840-894,921,955`; `test/integration/step-custody.integration.ts:286,379,431,472,494,560,588,607,661,703,744-903,925`. Real Usage witnesses, including late contradictory settlement, must survive. |
-| Authenticated supplier evidence | `packages/domain/story-play/test/integration/live-finality-qualification.integration.ts:34,97,135,155-218,221,301,410`. Preserve live/scripted negatives, exact charge, contradictions, zero vs absent, bounded lookup retry and decimal equivalence; extend for H03/H04. |
-| Durable failure and recovery | `packages/domain/story-play/test/integration/durable/recovery.integration.ts:286,304-331,334,488-545,714-747`. Preserve cases 1, 2, 6, 9 and 11, including in-flight cancellation/erasure (case 6, not individually named in candidate proof allocation). Run the affected suite; do not drop a protected case simply because the dossier names selected witnesses. |
+| Protected behavior / consumer                                                                              | Current source witness and required transfer                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Models accepted/rejected native verdict, preflight, interruption, timing and cleanup                       | `packages/ai/models/test/unit/proposal-lane.test.mjs:142,157,262,314-423,450,460,478-674,699-744,764-887,895-946`. Retire lane-specific port assertions only after preserving the relevant successor boundary witnesses.                                                                                                                                            |
+| Pinned native adapter, exact wire, structured object and complete messages, one POST, no retry or download | `packages/ai/models/test/integration/proposal-lane.test.ts:440,522-539,645,670-689,716-819,844-891,916-975`. Preserve indispensable native witnesses, not every former callback assertion.                                                                                                                                                                          |
+| Agents E1-A                                                                                                | `packages/ai/models/test/integration/agent-turn/fixtures.ts:33-39,80,382-457,845-863`; `agent-turn.test.ts:157-241,469-552,600-673`. Migrate fixture to retained native and turn behavior, retaining terminal/continuation, bounded failure, actual wire-count evidence.                                                                                            |
+| Agents E1-B                                                                                                | `packages/ai/models/test/integration/durable/activities.ts:33-34,505-532`; `agent-turn-durable.test.ts:691,829,861-906,966,996,1166,1227-1410,1469-1656,1745-1884`. Preserve real Worker/Temporal identity, history/replay, no extra POST, uncertainty, late settlement and cancellation evidence. Synthetic Usage fixture is not real-finance proof.               |
+| Story Play execution mapping                                                                               | `packages/domain/story-play/test/unit/execution-activities.test.ts:221-245,304-350,368-407,421-516,527-549,1530-1544,1599-1613,1653-1677`. Replace the test asserting false ambiguity after committed T2 refusal (`1530-1544`), rather than preserving that defect.                                                                                                 |
+| Actual durable custody                                                                                     | `packages/domain/story-play/test/unit/steps.test.ts:149,210,256-324,410-448,477-486,656-718,755-787,840-894,921,955`; `test/integration/step-custody.integration.ts:286,379,431,472,494,560,588,607,661,703,744-903,925`. Real Usage witnesses, including late contradictory settlement, must survive.                                                              |
+| Authenticated supplier evidence                                                                            | `packages/domain/story-play/test/integration/live-finality-qualification.integration.ts:34,97,135,155-218,221,301,410`. Preserve live/scripted negatives, exact charge, contradictions, zero vs absent, bounded lookup retry and decimal equivalence; extend for H03/H04.                                                                                           |
+| Durable failure and recovery                                                                               | `packages/domain/story-play/test/integration/durable/recovery.integration.ts:286,304-331,334,488-545,714-747`. Preserve cases 1, 2, 6, 9 and 11, including in-flight cancellation/erasure (case 6, not individually named in candidate proof allocation). Run the affected suite; do not drop a protected case simply because the dossier names selected witnesses. |
 
 Before retirement, perform complete repository reference census of `stepOperation`, `StepOperationPorts`, `LaneObservation`, `AttemptRef`, financial disposition types and remaining lane-specific exports, including test, source, docs and generated declaration consumers. `packages/ai/models/src/execution/index.ts:1-18` is an actual public package export surface, although the monorepo package is private. Keep genuinely shared native types; retire only obsolete abstractions. Update active documentation in place. The code search limitation above means a comprehensive negative consumer claim is not yet proved.
 
@@ -160,12 +160,12 @@ Owner must determine one integration/ownership sequence before SPG construction 
 
 ## 8. Verdict and re-defense scope
 
-| Dimension | Disposition |
-| --- | --- |
-| Requirements | Substantially established; correction of I1 premise and explicit operational semantics required. |
-| Completeness | Not defended: SPG-H01 through H05. |
-| Necessity | Direct orchestration justified over narrower incumbent repair; no demand for broader redesign. |
-| Transition | Atomic approach credible; transfer indispensable proof, verify consumers/exports and obtain explicit overlap ownership before commission. |
+| Dimension    | Disposition                                                                                                                               |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Requirements | Substantially established; correction of I1 premise and explicit operational semantics required.                                          |
+| Completeness | Not defended: SPG-H01 through H05.                                                                                                        |
+| Necessity    | Direct orchestration justified over narrower incumbent repair; no demand for broader redesign.                                            |
+| Transition   | Atomic approach credible; transfer indispensable proof, verify consumers/exports and obtain explicit overlap ownership before commission. |
 
 **REVISE AND RE-DEFEND**, bound only to `43fb5d2a01092b22f7fdcca313cc1ba85cc85208` against `c359f5b92010e4893e3f38dfdd6b3d80ea34ffd1`.
 

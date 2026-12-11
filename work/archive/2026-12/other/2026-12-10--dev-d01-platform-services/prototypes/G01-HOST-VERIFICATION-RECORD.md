@@ -6,15 +6,15 @@
 
 Source [g01-host-transport.py](g01-host-transport.py), SHA256 `16499c885595f5ef42b7df36a7729a922dc144abf0bd0a2b7bdefb4a274b2de7`, matches the owner R3 terminal receipt and delivered helper bytes. Run from repository root with installed pins; historical run took 7s. Network/PID namespace loopback only, checkout bind-mounted read-only in private mount namespace: PASS. No Docker CLI in R3, no actual services, credentials or provider calls, no install or repository source changes. Node 24.19.0, pnpm 11.19.0, Next 16.3.5, React/DOM 19.3.0, Nest core/common/platform-express 12.0.3, tsc-watch 7.2.1, TypeScript 5.9.3, Better Auth 1.7.5, OpenSSL 3.0.13. Exact native req flags and synthetic alternate CA chain PASS. Actual Next Turbopack dev fork, one afterFiles rewrite, SSR fetch with no-store, redirect:error, synthetic Cookie and POST body; fresh env and exclusive leaf trust (`NODE_OPTIONS=--use-openssl-ca`, `SSL_CERT_FILE`, empty `SSL_CERT_DIR`); real tsc-watch launches synthetic Nest through env-i Bash. This is the mechanism, not the repository's future app source.
 
-| Scenario | GET | POST | SSR HTTP / marker | Forwarded requests / cookies / bodies |
-| --- | --- | --- | --- | --- |
-| Owned g1 | 200 | 200 | 200 / TRUST_OK SSR:PEER:owned:g1 | 3 / 3 / 1 |
-| Absent API | 500 | 500 | 200 / TRUST_OK SSR_UNAVAILABLE | 0 / 0 / 0 |
-| Foreign leaf | 500 | 500 | 200 / TRUST_OK SSR_UNAVAILABLE | 0 / 0 / 0 |
-| Plain HTTP fake healthy | 500 | 500 | 200 / TRUST_OK SSR_UNAVAILABLE | 0 / 0 / 0 |
-| No-cert TLS | 500 | 500 | 200 / TRUST_OK SSR_UNAVAILABLE | 0 / 0 / 0 |
-| Alternative CA | 500 | 500 | 200 / TRUST_OK SSR_UNAVAILABLE | 0 / 0 / 0 |
-| Owned g2 | 200 | 200 | 200 / TRUST_OK SSR:PEER:owned:g2 | 3 / 3 / 1 |
+| Scenario                | GET | POST | SSR HTTP / marker                | Forwarded requests / cookies / bodies |
+| ----------------------- | --- | ---- | -------------------------------- | ------------------------------------- |
+| Owned g1                | 200 | 200  | 200 / TRUST_OK SSR:PEER:owned:g1 | 3 / 3 / 1                             |
+| Absent API              | 500 | 500  | 200 / TRUST_OK SSR_UNAVAILABLE   | 0 / 0 / 0                             |
+| Foreign leaf            | 500 | 500  | 200 / TRUST_OK SSR_UNAVAILABLE   | 0 / 0 / 0                             |
+| Plain HTTP fake healthy | 500 | 500  | 200 / TRUST_OK SSR_UNAVAILABLE   | 0 / 0 / 0                             |
+| No-cert TLS             | 500 | 500  | 200 / TRUST_OK SSR_UNAVAILABLE   | 0 / 0 / 0                             |
+| Alternative CA          | 500 | 500  | 200 / TRUST_OK SSR_UNAVAILABLE   | 0 / 0 / 0                             |
+| Owned g2                | 200 | 200  | 200 / TRUST_OK SSR:PEER:owned:g2 | 3 / 3 / 1                             |
 
 Compilation failure released original child port; restored generation replaced PID 44 with PID 131. Plain health and alternative CA positive controls each received one explicit direct credential-free request; both request/body completion receipts settled before negative baselines. Final foreign receipt audit PASS: exactly those two controls, no forwarded foreign request, cookie or body. Next and watcher exited 0; foreign synthetic children stopped; helper exited successfully. SSR HTTP 200 on negative is the fixture's unavailable marker, not a successful upstream response. Actual session error handling remains a source regression gate. Alternate CA positive control uses NODE_EXTRA_CA_CERTS in a separate synthetic client, not a modification of system trust. No claim that all trust stores were enumerated or changed.
 

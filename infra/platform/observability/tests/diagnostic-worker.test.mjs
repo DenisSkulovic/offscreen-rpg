@@ -131,7 +131,10 @@ test('linux process-group cancellation leaves no surviving descendant', async (t
   const marker = `obs-worker-${process.pid}`;
   const result = await runCommand(
     process.execPath,
-    ['-e', "process.on('SIGTERM',() => { void 0; });setInterval(() => { void 0; },50);"],
+    [
+      '-e',
+      "process.on('SIGTERM',() => { void 0; });setInterval(() => { void 0; },50);",
+    ],
     { timeoutMs: 150 },
   );
   await new Promise((resolve) => setTimeout(resolve, 20));

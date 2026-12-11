@@ -47,8 +47,12 @@ test('late zero exit stays failed after abort', async () => {
   child.stdout = new EventEmitter();
   child.stderr = new EventEmitter();
   child.pid = 4242;
-  child.kill = () => { void 0; };
-  child.unref = () => { void 0; };
+  child.kill = () => {
+    void 0;
+  };
+  child.unref = () => {
+    void 0;
+  };
   const controller = new AbortController();
   const pending = runCommand('fixture', [], {
     signal: controller.signal,
@@ -70,10 +74,18 @@ test('unconfirmed close is not success', async () => {
   child.stdout = new EventEmitter();
   child.stderr = new EventEmitter();
   child.pid = 7;
-  child.kill = () => { void 0; };
-  child.unref = () => { void 0; };
-  child.stdout.destroy = () => { void 0; };
-  child.stderr.destroy = () => { void 0; };
+  child.kill = () => {
+    void 0;
+  };
+  child.unref = () => {
+    void 0;
+  };
+  child.stdout.destroy = () => {
+    void 0;
+  };
+  child.stderr.destroy = () => {
+    void 0;
+  };
   const result = await runCommand('fixture', [], {
     timeoutMs: 30,
     closeGraceMs: 20,
@@ -97,22 +109,28 @@ test('ordinary nonzero contract is unchanged', async () => {
   assert.equal(commandOutcome(failed).status, 'FAIL');
 });
 
-test('linux group kill reaches a non-detached grandchild', { skip: process.platform === 'win32' }, async () => {
-  const script = `
+test(
+  'linux group kill reaches a non-detached grandchild',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const script = `
     const { spawn } = require('child_process');
     const child = spawn(process.execPath, ['-e', 'setInterval(() => { void 0; }, 1000)'], { detached: false, stdio: 'ignore' });
     console.log(String(child.pid));
     setInterval(() => { void 0; }, 1000);
   `;
-  const result = await runCommand(process.execPath, ['-e', script], { timeoutMs: 400 });
-  assert.equal(result.reason, 'timeout');
-  const pid = Number(result.stdout.trim().split('\n')[0]);
-  assert.equal(Number.isInteger(pid), true);
-  let alive = true;
-  try {
-    process.kill(pid, 0);
-  } catch {
-    alive = false;
-  }
-  assert.equal(alive, false);
-});
+    const result = await runCommand(process.execPath, ['-e', script], {
+      timeoutMs: 400,
+    });
+    assert.equal(result.reason, 'timeout');
+    const pid = Number(result.stdout.trim().split('\n')[0]);
+    assert.equal(Number.isInteger(pid), true);
+    let alive = true;
+    try {
+      process.kill(pid, 0);
+    } catch {
+      alive = false;
+    }
+    assert.equal(alive, false);
+  },
+);

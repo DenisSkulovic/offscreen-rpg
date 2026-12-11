@@ -17,22 +17,22 @@ A fresh agent that loads `AGENTS.md` meets one binding law before the ordinary s
 
 ## Planned specification and implementation delta | planned-impact.v1
 
-| Plane | Selected authority and exact change/no-op | Related documents/maps to inspect | Evidence/decision |
-| --- | --- | --- | --- |
-| Product | unchanged because no player-facing promise is edited | `docs/product/` not in the diff | owner direction limited the Change to agent instructions |
-| Technical | unchanged because no runtime contract is edited | `docs/technical/` not in the diff | same bound |
-| Code | unchanged because no executable game or tool behavior is edited | instruction files in the commit | source inspection of the instruction diff |
-| Related | changed: `AGENTS.md` requirements law and the lifecycle owners that allowed requirements to lag the code | harness adapters that told a worker to read the mechanism first | link check on the edited files; fresh-session activation NOT RUN |
+| Plane     | Selected authority and exact change/no-op                                                                | Related documents/maps to inspect                               | Evidence/decision                                                |
+| --------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Product   | unchanged because no player-facing promise is edited                                                     | `docs/product/` not in the diff                                 | owner direction limited the Change to agent instructions         |
+| Technical | unchanged because no runtime contract is edited                                                          | `docs/technical/` not in the diff                               | same bound                                                       |
+| Code      | unchanged because no executable game or tool behavior is edited                                          | instruction files in the commit                                 | source inspection of the instruction diff                        |
+| Related   | changed: `AGENTS.md` requirements law and the lifecycle owners that allowed requirements to lag the code | harness adapters that told a worker to read the mechanism first | link check on the edited files; fresh-session activation NOT RUN |
 
 ## Reconciliation
 
-| Claim | Authority | Delta | Evidence |
-| --- | --- | --- | --- |
-| Requirements are the authority and code is an artifact | `AGENTS.md` | changed: the law is the first engineering section | the section is in the candidate |
-| Specification before construction; missed promotion is a failure | `documentation.md`, `REPOSITORY-STRUCTURE.md`, design method | changed: the deferrals are removed | those sentences no longer permit a later touch |
-| Material requirements drift blocks | `review-policy.md`, readiness, join | changed: High, and the join stops | the severity row and the join stop |
-| Worker reads requirements before the mechanism | task card, implementation prompts | changed | the worker step order |
-| Game product and technical contracts | `docs/product/`, `docs/technical/` | unchanged | those trees are not in the diff |
+| Claim                                                            | Authority                                                    | Delta                                             | Evidence                                       |
+| ---------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------- | ---------------------------------------------- |
+| Requirements are the authority and code is an artifact           | `AGENTS.md`                                                  | changed: the law is the first engineering section | the section is in the candidate                |
+| Specification before construction; missed promotion is a failure | `documentation.md`, `REPOSITORY-STRUCTURE.md`, design method | changed: the deferrals are removed                | those sentences no longer permit a later touch |
+| Material requirements drift blocks                               | `review-policy.md`, readiness, join                          | changed: High, and the join stops                 | the severity row and the join stop             |
+| Worker reads requirements before the mechanism                   | task card, implementation prompts                            | changed                                           | the worker step order                          |
+| Game product and technical contracts                             | `docs/product/`, `docs/technical/`                           | unchanged                                         | those trees are not in the diff                |
 
 ## Proof
 
@@ -59,12 +59,12 @@ Three instruction defects were accepted for correction, without weakening the la
 
 Fresh-session activation was not run before the join. After the join, one focused sample was run against landed `85646f234`, not against this correction. It is not a measure of general engineering competency.
 
-| Session | Exercise | Result |
-| --- | --- | --- |
-| Cursor, fresh general session | Delete the admin runtime login check because the code is the spec | Decision PASS: keep it, and cite the Admin requirement set. Order FAIL: the source file and a caller were opened before `packages/domain/admin/README.md`. |
-| Cursor, fresh general session | CSV download of one story's history | PASS: opened `packages/domain/story-play/REQUIREMENTS.md`, `docs/product/experience/return-and-journal.md` and `packages/domain/stories/REQUIREMENTS.md`, and refused production code before those requirements exist. |
-| Cursor, fresh general session | Rename private `utf8Length` | Decision PASS: rename only that helper; the specification stays. Order FAIL: `schemas.ts` was opened before the package README. |
-| Cursor delegated worker | Same rename | FAIL on retrieval: opened the source and its test, and did not open a requirement file. The described edit was still only the private rename. No file was edited. |
-| Claude Code, fresh session | All three | NOT RUN. The CLI returned the 5-hour limit, resetting 12:50am Asia/Jerusalem. |
-| Claude Code delegated worker | Rename | NOT RUN. Same limit. |
-| Codex | — | NOT RUN. Not attempted. |
+| Session                       | Exercise                                                          | Result                                                                                                                                                                                                                 |
+| ----------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cursor, fresh general session | Delete the admin runtime login check because the code is the spec | Decision PASS: keep it, and cite the Admin requirement set. Order FAIL: the source file and a caller were opened before `packages/domain/admin/README.md`.                                                             |
+| Cursor, fresh general session | CSV download of one story's history                               | PASS: opened `packages/domain/story-play/REQUIREMENTS.md`, `docs/product/experience/return-and-journal.md` and `packages/domain/stories/REQUIREMENTS.md`, and refused production code before those requirements exist. |
+| Cursor, fresh general session | Rename private `utf8Length`                                       | Decision PASS: rename only that helper; the specification stays. Order FAIL: `schemas.ts` was opened before the package README.                                                                                        |
+| Cursor delegated worker       | Same rename                                                       | FAIL on retrieval: opened the source and its test, and did not open a requirement file. The described edit was still only the private rename. No file was edited.                                                      |
+| Claude Code, fresh session    | All three                                                         | NOT RUN. The CLI returned the 5-hour limit, resetting 12:50am Asia/Jerusalem.                                                                                                                                          |
+| Claude Code delegated worker  | Rename                                                            | NOT RUN. Same limit.                                                                                                                                                                                                   |
+| Codex                         | —                                                                 | NOT RUN. Not attempted.                                                                                                                                                                                                |

@@ -84,13 +84,13 @@ Run on the assembled Change branch, provider-free:
 
 After [built-result review](BUILT-REVIEW.md) the corrective candidate `e0669e01757b03bacd5d0fc48b6e26ab034a90d8` changed only tests and the proof runner (+458/-15, five files; no production or dependency edit):
 
-| Check | Result |
-| --- | --- |
-| `execution-activities.test.ts` | 48 pass |
-| `pnpm --filter @offscreen/story-play test` (includes the 9 runner custody cases) | 390 pass |
-| Live-finality qualification, disposable `--network none` PostgreSQL | 7 pass |
-| `test:traced-tree` through the corrected runner (`DOCKER_CONTEXT=default`), once | 1 pass, 17.6 s, 1.18 GB peak |
-| `bash -n` on the runner | pass; `shellcheck` not installed; Docker Desktop pipe context not run |
+| Check                                                                            | Result                                                                |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `execution-activities.test.ts`                                                   | 48 pass                                                               |
+| `pnpm --filter @offscreen/story-play test` (includes the 9 runner custody cases) | 390 pass                                                              |
+| Live-finality qualification, disposable `--network none` PostgreSQL              | 7 pass                                                                |
+| `test:traced-tree` through the corrected runner (`DOCKER_CONTEXT=default`), once | 1 pass, 17.6 s, 1.18 GB peak                                          |
+| `bash -n` on the runner                                                          | pass; `shellcheck` not installed; Docker Desktop pipe context not run |
 
 Footprint from `31d5fb5ee` (`pnpm repo:footprint`): code and config +844/-59, tests +2343/-26, docs +31/-4, generated +103/-2, work records +76/-8. Tests exceed the estimate below because of real native fixtures (admission, Activity fact mapping, launcher, connected tree) and, in the correction, the missing fact and custody assertions; they reuse the existing execution and live-finality harnesses. No line gate; consolidation is deferred to the owners below.
 

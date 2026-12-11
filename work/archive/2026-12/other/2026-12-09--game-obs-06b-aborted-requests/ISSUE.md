@@ -16,16 +16,16 @@ Also retained for the D2 planner: the [HTTP instrumentation specimen](../../../.
 
 ## Proof
 
-| Check | Result |
-| --- | --- |
-| `apps/api/test/*.test.mjs` | PASS (88/88) |
-| New HTTP cases with the classification disabled in the build | FAIL as expected (the three disconnect cases) |
-| `infra/platform/observability/tests/d1-*.test.mjs` | PASS (88/88) |
-| `infra/development/*observability*.test.mjs` | PASS (45/45) twice serially; one certificate-refusal test failed once in a first run at concurrency 2, cause not investigated, no file of that suite changed |
-| API typecheck; lint of changed source and tests | PASS |
-| `docs:links`, `docs:orphans` | the 9 known `Denis_stuff` warnings; PASS |
-| Real application records through the pinned Collector with the edited processors | PASS, below |
-| The new query against Loki; the panel in Grafana | NOT RUN |
+| Check                                                                            | Result                                                                                                                                                       |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/api/test/*.test.mjs`                                                       | PASS (88/88)                                                                                                                                                 |
+| New HTTP cases with the classification disabled in the build                     | FAIL as expected (the three disconnect cases)                                                                                                                |
+| `infra/platform/observability/tests/d1-*.test.mjs`                               | PASS (88/88)                                                                                                                                                 |
+| `infra/development/*observability*.test.mjs`                                     | PASS (45/45) twice serially; one certificate-refusal test failed once in a first run at concurrency 2, cause not investigated, no file of that suite changed |
+| API typecheck; lint of changed source and tests                                  | PASS                                                                                                                                                         |
+| `docs:links`, `docs:orphans`                                                     | the 9 known `Denis_stuff` warnings; PASS                                                                                                                     |
+| Real application records through the pinned Collector with the edited processors | PASS, below                                                                                                                                                  |
+| The new query against Loki; the panel in Grafana                                 | NOT RUN                                                                                                                                                      |
 
 **Collector probe (2026-12-09).** Real `startTelemetry`, logger and request middleware sent records to a throwaway Collector contrib 0.165.0 (`sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea`) running the edited `dev/collector.yaml` processors, with TLS removed and a debug exporter. The completed and aborted records were admitted with their fields, `status` on an aborted record only when headers had been sent. An error-severity `request aborted` was dropped; a URL attribute and an out-of-range status were removed; an unknown method became `OTHER`. The container was removed.
 

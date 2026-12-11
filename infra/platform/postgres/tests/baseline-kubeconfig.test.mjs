@@ -4,11 +4,18 @@ import { assertBaselineKubeconfig } from '../bootstrap/observation.mjs';
 
 const profile = { contextName: 'kind-offscreen-release' };
 const config = () => ({
-  contexts: [{ name: profile.contextName, context: { user: 'user', cluster: 'cluster' } }],
+  contexts: [
+    {
+      name: profile.contextName,
+      context: { user: 'user', cluster: 'cluster' },
+    },
+  ],
   users: [{ name: 'user', user: {} }],
-  clusters: [{ name: 'cluster', cluster: { server: 'https://127.0.0.1:12345' } }],
+  clusters: [
+    { name: 'cluster', cluster: { server: 'https://127.0.0.1:12345' } },
+  ],
 });
-const run = body => () => ({ ok: true, stdout: JSON.stringify(body) });
+const run = (body) => () => ({ ok: true, stdout: JSON.stringify(body) });
 
 test('single bound local credential configuration is accepted', () => {
   assert.doesNotThrow(() => assertBaselineKubeconfig(profile, run(config())));

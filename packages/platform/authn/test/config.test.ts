@@ -46,8 +46,11 @@ test('AN-1 the configuration comes from the given environment only', () => {
       'offscreen-dev-1',
     );
   } finally {
-    if (ambient === undefined) {delete process.env.APP_ORIGIN;}
-    else {process.env.APP_ORIGIN = ambient;}
+    if (ambient === undefined) {
+      delete process.env.APP_ORIGIN;
+    } else {
+      process.env.APP_ORIGIN = ambient;
+    }
   }
 });
 

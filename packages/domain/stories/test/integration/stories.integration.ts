@@ -112,7 +112,10 @@ const retire = (collectionId: string) =>
     [collectionId],
   );
 
-interface Pin { profileId: string; revisionId: string }
+interface Pin {
+  profileId: string;
+  revisionId: string;
+}
 const input = (
   pin: Pin,
   extra: Record<string, unknown> = {},
@@ -862,7 +865,7 @@ test('c a late refusal throws and a caller that swallows it still commits nothin
     // the caller continues and commits
   });
   assert.ok(thrown instanceof StoryCreationRefused);
-  assert.deepEqual((thrown).outcome, {
+  assert.deepEqual(thrown.outcome, {
     kind: 'not-available',
   });
   assert.deepEqual(await counts(), before);

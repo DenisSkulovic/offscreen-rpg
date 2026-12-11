@@ -160,7 +160,9 @@ test('CA-20 a full queue rejects a further command at once', async () => {
           (error: Error) => error,
         ),
         new Promise<undefined>((resolve) =>
-          setImmediate(() => { resolve(undefined); }),
+          setImmediate(() => {
+            resolve(undefined);
+          }),
         ),
       ]);
     }

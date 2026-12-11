@@ -19,12 +19,12 @@ The owner relayed a ChatGPT review and approved its reply. Its points:
 
 **Open:** which direction to take. Current qualitative standing:
 
-| Direction | Standing |
-| --- | --- |
-| Complete native Mastra adoption | Weak |
+| Direction                                                           | Standing              |
+| ------------------------------------------------------------------- | --------------------- |
+| Complete native Mastra adoption                                     | Weak                  |
 | Mastra execution with application-owned boundaries, inside Temporal | Important, unresolved |
-| Selective reuse | Credible |
-| Simplified direct AI SDK | Credible |
+| Selective reuse                                                     | Credible              |
+| Simplified direct AI SDK                                            | Credible              |
 
 **Proposed, pending owner scope selection:** [INTEGRATED-SPECIMEN-BRIEF](../../../archive/2026-12/other/2026-12-10--domain-capabilities/walkthroughs/prototypes/mastra-reuse/INTEGRATED-SPECIMEN-BRIEF.md).
 

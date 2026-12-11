@@ -8,7 +8,10 @@ function fakeDb(finish: 'commit' | 'lost' | 'lock-timeout'): Db {
   const tx = {
     async execute() {
       if (finish === 'lock-timeout') {
-        throw Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' });
+        throw Object.assign(
+          new Error('canceling statement due to lock timeout'),
+          { code: '55P03' },
+        );
       }
       return { rows: [{ previous: '0' }] };
     },
@@ -25,20 +28,29 @@ function fakeDb(finish: 'commit' | 'lost' | 'lock-timeout'): Db {
 }
 
 test('USG-44 a commit that is not acknowledged is reported as commitUnknown, never as a refusal', async () => {
-  assert.deepEqual(await financeTransaction(fakeDb('lost'), async () => 'done'), {
-    status: 'commitUnknown',
-  });
-  assert.deepEqual(await financeTransaction(fakeDb('commit'), async () => 'done'), {
-    status: 'committed',
-    value: 'done',
-  });
+  assert.deepEqual(
+    await financeTransaction(fakeDb('lost'), async () => 'done'),
+    {
+      status: 'commitUnknown',
+    },
+  );
+  assert.deepEqual(
+    await financeTransaction(fakeDb('commit'), async () => 'done'),
+    {
+      status: 'committed',
+      value: 'done',
+    },
+  );
 });
 
 test('USG-44 a lock timeout is busy, and an error thrown by the caller rolls back and propagates', async () => {
-  assert.deepEqual(await financeTransaction(fakeDb('lock-timeout'), async () => 'never'), {
-    status: 'denied',
-    reason: 'busy',
-  });
+  assert.deepEqual(
+    await financeTransaction(fakeDb('lock-timeout'), async () => 'never'),
+    {
+      status: 'denied',
+      reason: 'busy',
+    },
+  );
   await assert.rejects(
     financeTransaction(fakeDb('commit'), async () => {
       throw new TypeError('a defect');

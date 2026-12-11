@@ -729,7 +729,9 @@ test('DC-22 DC-23 DC-30 a batch needs its exact base unless it edits one existin
       changes,
       ...extra,
     });
-  const refused = (result: EditResult) => { assert.equal(result.kind, 'invalid-input', JSON.stringify(result)); };
+  const refused = (result: EditResult) => {
+    assert.equal(result.kind, 'invalid-input', JSON.stringify(result));
+  };
 
   // A multi-document batch, a create, a restore and an edition title have no version CAS.
   refused(await baseless([update(a, 'a1'), update(b, 'b1')]));
@@ -1192,7 +1194,11 @@ const stillPending = async (promise: Promise<unknown>, ms = 400) => {
       () => 'settled',
       () => 'settled',
     ),
-    new Promise((resolve) => setTimeout(() => { resolve(marker); }, ms)),
+    new Promise((resolve) =>
+      setTimeout(() => {
+        resolve(marker);
+      }, ms),
+    ),
   ]);
   return winner === marker;
 };

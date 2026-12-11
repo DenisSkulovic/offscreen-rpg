@@ -15,9 +15,11 @@ import type {
   TurnPorts,
   ToolOutcome,
 } from '@offscreen/agents/turn';
-import { readDocumentAt,
+import {
+  readDocumentAt,
   commitManagedEdition,
-  prepareManagedEdition } from '@offscreen/document-collections';
+  prepareManagedEdition,
+} from '@offscreen/document-collections';
 import { createProfile } from '@offscreen/storyteller';
 import {
   composeWriterMission,

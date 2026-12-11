@@ -1,9 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { lockStoryRoot } from '@offscreen/stories';
-import {
-  lockPayer,
-  type FinanceLock,
-} from '@offscreen/usage/composition';
+import { lockPayer, type FinanceLock } from '@offscreen/usage/composition';
 import type { Tx } from '@offscreen/db';
 import { lockContentScopeShared } from '../content/locks.js';
 import {

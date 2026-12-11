@@ -1,6 +1,7 @@
 # W6-10b | Product Library first-story slice: reference catalogue, story archive and shared viewer
 
 **State: COMMISSIONED — task releases and proof boundaries in the [group](../EPIC.md) and [TASKS](SUBTASKS.md).** Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-10b-library`. Dispatch only under the group commission; no deployment or integration into main is authorized.
+
 - **Kind:** implementation.
 - **Authority:** owner ratification of the Wave VI designs and shared contracts at `7aa286d42` (2026-12-06), scope: design, canon promotion and construction planning.
 - **Owner direction:** spoiler deferral for the POC ([shared contracts §6](../../CONVERGENCE.md#6-developer-poc-scope-spoiler-deferral)).
@@ -8,6 +9,7 @@
 **Outcome.** The creation form can list adoptable reference editions, and a current story member can browse the exact committed archive and its document history in the development POC ([PLIB §1–§5](../../product-library/E2-CANDIDATE.md#1-selected-for-the-first-story)). Both use one pure document viewer that the workbench also uses.
 
 **Measurable postconditions:**
+
 - `listCollections` returns only roots that `requireAdoptableEdition` would accept. A parity test asserts that every listed item adopts.
 - Archive routes exist only when `OFFSCREEN_STORY_ARCHIVE=unfiltered-poc` is set together with `OFFSCREEN_DEPLOYMENT=development-poc`. Any other combination either refuses to boot or leaves the routes absent (404).
 - An archive read never substitutes latest. An erased or corrupt body reads as a generic unavailable, never as a 500 or a substitute.
@@ -21,12 +23,12 @@
 
 ## Predecessors (exact postconditions consumed)
 
-| Predecessor | Consumed |
-| --- | --- |
-| WVW-01 (on main via Wave V) | `requireAdoptableEdition`, `listDocuments`, `readDocument`, `listDocumentHistory`, `authorizeRead` |
-| WVW-08 T05a, T05 | Collections `listDocumentsAt` and `readDocumentAt`; Story Play `readArchive`, `readArchiveDocument`, `readDocumentHistory`, `readPublication` |
-| W6-08 | T03 controller source consumes `OwnerTagGuard` and actual archive/publication read contracts; shared registration and Problem Details/refusal-table wiring consume T02/T03 outputs. `offscreenDeploymentSchema` has no W6-08 dependency. |
-| W6-09 | T04 consumes T01 committed OwnerScope/layout contract, not all W6-09. `@offscreen/library-web` takes `ownerTag` as a page prop and sets the header in its own `queries.ts`, with no capability-package peer import. The picker UI is W6-09's and consumes T03's route. |
+| Predecessor                 | Consumed                                                                                                                                                                                                                                                               |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WVW-01 (on main via Wave V) | `requireAdoptableEdition`, `listDocuments`, `readDocument`, `listDocumentHistory`, `authorizeRead`                                                                                                                                                                     |
+| WVW-08 T05a, T05            | Collections `listDocumentsAt` and `readDocumentAt`; Story Play `readArchive`, `readArchiveDocument`, `readDocumentHistory`, `readPublication`                                                                                                                          |
+| W6-08                       | T03 controller source consumes `OwnerTagGuard` and actual archive/publication read contracts; shared registration and Problem Details/refusal-table wiring consume T02/T03 outputs. `offscreenDeploymentSchema` has no W6-08 dependency.                               |
+| W6-09                       | T04 consumes T01 committed OwnerScope/layout contract, not all W6-09. `@offscreen/library-web` takes `ownerTag` as a page prop and sets the header in its own `queries.ts`, with no capability-package peer import. The picker UI is W6-09's and consumes T03's route. |
 
 ## Scope
 
@@ -67,12 +69,12 @@
 
 ## Planned specification and implementation delta | planned-impact.v1
 
-| Plane | Disposition | Evidence |
-| --- | --- | --- |
-| Product | unchanged: implements the ratified PLIB first-story slice | owner ratification |
-| Technical | unchanged | n/a |
-| Code | changed (files above). Negative: no managed root in the catalogue; no archive outside `development-poc`; no latest fallback; no working, scratch, draft, receipt or adopted-source read through the archive; no `dangerouslySetInnerHTML` | [PROOF](VERIFICATION.md) |
-| Related | group README register | link health |
+| Plane     | Disposition                                                                                                                                                                                                                               | Evidence                 |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| Product   | unchanged: implements the ratified PLIB first-story slice                                                                                                                                                                                 | owner ratification       |
+| Technical | unchanged                                                                                                                                                                                                                                 | n/a                      |
+| Code      | changed (files above). Negative: no managed root in the catalogue; no archive outside `development-poc`; no latest fallback; no working, scratch, draft, receipt or adopted-source read through the archive; no `dangerouslySetInnerHTML` | [PROOF](VERIFICATION.md) |
+| Related   | group README register                                                                                                                                                                                                                     | link health              |
 
 ## Accepted maintenance correction (RH-MAINT-01)
 
@@ -81,6 +83,7 @@
 ## Reconciliation ledger (required before Done)
 
 At closure:
+
 - the group README register;
 - the PLIB §8 counterpart rows (LIB `listCollections`, CAM/WVW-08 T05) marked consumed;
 - PLIB-M1 closed;

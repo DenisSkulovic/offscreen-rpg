@@ -379,13 +379,22 @@ function makeFixture(objects, options = {}) {
     }
 
     if (args.includes('--raw') && args.includes('/apis')) {
-      if (options.discoveryUnreadable) return {...ok(), ok:false, status:1, stderr:'Forbidden'};
+      if (options.discoveryUnreadable)
+        return { ...ok(), ok: false, status: 1, stderr: 'Forbidden' };
       if (options.discoveryMalformed) return ok('{}');
-      const gatewayEntry = inventory.get(`gateway/${LAB_EDGE_NAMESPACE}/${GATEWAY_NAME}`);
-      const served = options.discoveryGatewayServed ||
+      const gatewayEntry = inventory.get(
+        `gateway/${LAB_EDGE_NAMESPACE}/${GATEWAY_NAME}`,
+      );
+      const served =
+        options.discoveryGatewayServed ||
         (gatewayEntry !== undefined && gatewayEntry !== 'absent');
-      return ok(JSON.stringify({apiVersion:'v1', kind:'APIGroupList',
-        groups: served ? [{name:'gateway.networking.k8s.io'}] : []}));
+      return ok(
+        JSON.stringify({
+          apiVersion: 'v1',
+          kind: 'APIGroupList',
+          groups: served ? [{ name: 'gateway.networking.k8s.io' }] : [],
+        }),
+      );
     }
 
     if (args.includes('config') && args.includes('view')) {
@@ -1090,7 +1099,10 @@ for (const liveHostNetwork of /** @type {const} */ (['omitted', 'enabled'])) {
     const fx = makeFixture({}, { helmRelease: 'deployed', liveHostNetwork });
     fx.seedBundlePresent();
     fx.seedHelmPresent();
-    const result = ensureGatewayInstall({ run: fx.run, gatewayRoot: gatewayDir });
+    const result = ensureGatewayInstall({
+      run: fx.run,
+      gatewayRoot: gatewayDir,
+    });
     assert.equal(result.ok, liveHostNetwork === 'omitted', result.error);
     if (liveHostNetwork === 'enabled') {
       assert.match(result.error ?? '', /hostNetwork differs/);
@@ -1105,28 +1117,40 @@ for (const [option, message] of [
   ['discoveryGatewayServed', /API served while/],
 ]) {
   test(`fresh bundle refuses ${option} before writes`, () => {
-    const fx = makeFixture({}, {helmRelease:'absent', [option]:true});
+    const fx = makeFixture({}, { helmRelease: 'absent', [option]: true });
     fx.seedBundleAbsent();
     fx.seedHelmAbsent();
-    const result = ensureGatewayInstall({run:fx.run, gatewayRoot:gatewayDir});
-    assert.equal(result.ok,false);
-    assert.match(result.error ?? '',message);
-    assert.equal(mutatingCalls(fx.calls).length,0);
+    const result = ensureGatewayInstall({
+      run: fx.run,
+      gatewayRoot: gatewayDir,
+    });
+    assert.equal(result.ok, false);
+    assert.match(result.error ?? '', message);
+    assert.equal(mutatingCalls(fx.calls).length, 0);
   });
 }
 test('fresh bundle never queries unregistered Gateway resource kinds', () => {
-  const fx = makeFixture({}, {helmRelease:'absent'});
+  const fx = makeFixture({}, { helmRelease: 'absent' });
   fx.seedBundleAbsent();
   fx.seedHelmAbsent();
   let applied = false;
-  const run = (command,args,opts) => {
-    if (command === 'kubectl' && args.includes('apply') && args.includes('--server-side')) applied = true;
-    if (!applied && command === 'kubectl' && args.includes('get') &&
-        (args.includes('gateway') || args.includes('gatewayclass'))) {
+  const run = (command, args, opts) => {
+    if (
+      command === 'kubectl' &&
+      args.includes('apply') &&
+      args.includes('--server-side')
+    )
+      applied = true;
+    if (
+      !applied &&
+      command === 'kubectl' &&
+      args.includes('get') &&
+      (args.includes('gateway') || args.includes('gatewayclass'))
+    ) {
       throw new Error('unregistered gateway API queried');
     }
-    return fx.run(command,args,opts);
+    return fx.run(command, args, opts);
   };
-  const result = ensureGatewayInstall({run,gatewayRoot:gatewayDir});
-  assert.equal(result.ok,true,result.error);
+  const result = ensureGatewayInstall({ run, gatewayRoot: gatewayDir });
+  assert.equal(result.ok, true, result.error);
 });

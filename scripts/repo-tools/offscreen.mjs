@@ -86,7 +86,8 @@ function scan(args, valueOptions, flagOptions) {
     } else if (valueOptions.includes(t)) {
       if (t in options) return { error: `duplicate option: ${t}` };
       const v = args[i + 1];
-      if (v === undefined || v.startsWith('-')) return { error: `${t} requires a value` };
+      if (v === undefined || v.startsWith('-'))
+        return { error: `${t} requires a value` };
       options[t] = v;
       i += 1;
     } else if (t.startsWith('-')) {
@@ -104,7 +105,9 @@ function delegate(deps, entry, args) {
     stdio: 'inherit',
   });
   if (result.error) {
-    deps.writeError(`failed to launch child command: ${result.error.message}\n`);
+    deps.writeError(
+      `failed to launch child command: ${result.error.message}\n`,
+    );
     return { exitCode: 1 };
   }
   if (result.signal) {
@@ -157,16 +160,27 @@ export function observeCluster(profileId, deps) {
   const inKind = kindNames.includes(profile.clusterName);
 
   if (rows.length === 0) {
-    return inKind ? unknown('INCOMPLETE') : { ...base, state: 'ABSENT', runningNodes: 0 };
+    return inKind
+      ? unknown('INCOMPLETE')
+      : { ...base, state: 'ABSENT', runningNodes: 0 };
   }
-  const cp = rows.filter((r) => r.name === `${profile.clusterName}-control-plane` && r.role === 'control-plane');
-  const wk = rows.filter((r) => r.name === `${profile.clusterName}-worker` && r.role === 'worker');
-  if (rows.length !== 2 || cp.length !== 1 || wk.length !== 1) return unknown('INCOMPLETE');
+  const cp = rows.filter(
+    (r) =>
+      r.name === `${profile.clusterName}-control-plane` &&
+      r.role === 'control-plane',
+  );
+  const wk = rows.filter(
+    (r) => r.name === `${profile.clusterName}-worker` && r.role === 'worker',
+  );
+  if (rows.length !== 2 || cp.length !== 1 || wk.length !== 1)
+    return unknown('INCOMPLETE');
   const states = [cp[0].state, wk[0].state];
   const running = states.filter((s) => s === 'running').length;
   if (running === 2) {
     // Kind must list a running cluster; disagreement is not trustworthy.
-    return inKind ? { ...base, state: 'RUNNING', runningNodes: 2 } : unknown('INCOMPLETE');
+    return inKind
+      ? { ...base, state: 'RUNNING', runningNodes: 2 }
+      : unknown('INCOMPLETE');
   }
   if (states.every((s) => s === 'exited' || s === 'created')) {
     return { ...base, state: 'STOPPED', runningNodes: 0 };
@@ -179,7 +193,14 @@ function observeAll(profileIds, deps) {
     try {
       return observeCluster(id, deps);
     } catch {
-      return { profile: id, clusterName: null, contextName: null, state: 'UNKNOWN', runningNodes: null, expectedNodes: 2 };
+      return {
+        profile: id,
+        clusterName: null,
+        contextName: null,
+        state: 'UNKNOWN',
+        runningNodes: null,
+        expectedNodes: 2,
+      };
     }
   });
 }
@@ -199,7 +220,13 @@ function renderInventory(clusters, deps, json) {
         'Next: kubectl --context <context> get nodes ; pnpm offscreen platform status <env>\n',
     );
   }
-  return { exitCode: clusters.some((c) => c.state === 'UNKNOWN' || c.state === 'INCOMPLETE') ? 1 : 0 };
+  return {
+    exitCode: clusters.some(
+      (c) => c.state === 'UNKNOWN' || c.state === 'INCOMPLETE',
+    )
+      ? 1
+      : 0,
+  };
 }
 
 // ---------------------------------------------------------------- release status
@@ -221,12 +248,16 @@ function releaseStatus(deps, json) {
   }
   const ok = (k) => report && report[k] && typeof report[k].ready === 'boolean';
   if (!report || !ok('cluster') || !ok('service') || !ok('playable')) {
-    deps.writeError('release status: UNKNOWN (status report failed or was malformed). Details: pnpm stack:status\n');
+    deps.writeError(
+      'release status: UNKNOWN (status report failed or was malformed). Details: pnpm stack:status\n',
+    );
     return { exitCode: 1 };
   }
   deps.write(`cluster   ${report.cluster.ready ? 'READY' : 'NOT READY'}\n`);
   deps.write(`service   ${report.service.ready ? 'READY' : 'NOT READY'}\n`);
-  deps.write(`playable  ${report.playable.ready ? 'READY' : 'NOT READY (NOT QUALIFIED; fixture not checked by status)'}\n`);
+  deps.write(
+    `playable  ${report.playable.ready ? 'READY' : 'NOT READY (NOT QUALIFIED; fixture not checked by status)'}\n`,
+  );
   deps.write('Details: pnpm stack:status\n');
   return { exitCode: 0 };
 }
@@ -248,7 +279,8 @@ export function runOffscreenCli(argv, injected = {}) {
     return { exitCode: 0 };
   }
   if (isHelp(group)) {
-    if (rest.length > 0) return refuse(deps, 'unexpected arguments after --help');
+    if (rest.length > 0)
+      return refuse(deps, 'unexpected arguments after --help');
     deps.write(HELP.root);
     return { exitCode: 0 };
   }
@@ -256,7 +288,8 @@ export function runOffscreenCli(argv, injected = {}) {
     return refuse(deps, `unknown command: ${group}`);
   }
   if (rest.some(isHelp)) {
-    if (rest.filter(isHelp).length > 1) return refuse(deps, 'duplicate option: --help', group);
+    if (rest.filter(isHelp).length > 1)
+      return refuse(deps, 'duplicate option: --help', group);
     deps.write(HELP[group]);
     return { exitCode: 0 };
   }
@@ -264,8 +297,13 @@ export function runOffscreenCli(argv, injected = {}) {
   switch (group) {
     case 'status': {
       const s = scan(rest, [], ['--json']);
-      if (s.error || s.positional.length) return refuse(deps, s.error ?? 'unexpected arguments', group);
-      return renderInventory(observeAll(PROFILES, deps), deps, Boolean(s.options['--json']));
+      if (s.error || s.positional.length)
+        return refuse(deps, s.error ?? 'unexpected arguments', group);
+      return renderInventory(
+        observeAll(PROFILES, deps),
+        deps,
+        Boolean(s.options['--json']),
+      );
     }
     case 'cluster': {
       const [verb, ...more] = rest;
@@ -280,8 +318,13 @@ export function runOffscreenCli(argv, injected = {}) {
       }
       if (verb === 'status' && s.positional.length <= 1) {
         const env = s.positional[0];
-        if (env !== undefined && !PROFILES.includes(env)) return refuse(deps, `unknown profile: ${env}`, group);
-        return renderInventory(observeAll(env ? [env] : PROFILES, deps), deps, json);
+        if (env !== undefined && !PROFILES.includes(env))
+          return refuse(deps, `unknown profile: ${env}`, group);
+        return renderInventory(
+          observeAll(env ? [env] : PROFILES, deps),
+          deps,
+          json,
+        );
       }
       return refuse(deps, 'invalid cluster command', group);
     }
@@ -295,10 +338,16 @@ export function runOffscreenCli(argv, injected = {}) {
       if (verb !== 'status' || s.positional.length !== 2) {
         return refuse(deps, 'usage: platform status <env>', group);
       }
-      if (!PROFILES.includes(env)) return refuse(deps, `unknown profile: ${env}`, group);
+      if (!PROFILES.includes(env))
+        return refuse(deps, `unknown profile: ${env}`, group);
       const services = s.options['--services'] ?? 'core';
       const sel = parsePlatformServiceSelection(env, services);
-      if (!sel.ok) return refuse(deps, `invalid --services: ${sel.refusal.message}`, group);
+      if (!sel.ok)
+        return refuse(
+          deps,
+          `invalid --services: ${sel.refusal.message}`,
+          group,
+        );
       return delegate(deps, ENTRYPOINTS.infra, [
         verb,
         '--env',
@@ -313,21 +362,43 @@ export function runOffscreenCli(argv, injected = {}) {
       if (s.error) return refuse(deps, s.error, group);
       const [verb] = s.positional;
       if (verb === 'up') {
-        return refuse(deps, 'release up is retired; use docs/runbooks/release/deploy.md.', group);
+        return refuse(
+          deps,
+          'release up is retired; use docs/runbooks/release/deploy.md.',
+          group,
+        );
       }
       if (s.positional.length !== 1 || !['status', 'down'].includes(verb)) {
         return refuse(deps, 'usage: release <status|down>', group);
       }
-      if (s.options['--json'] && verb !== 'status') return refuse(deps, '--json is only supported by release status', group);
-      return verb === 'status' ? releaseStatus(deps, Boolean(s.options['--json'])) : delegate(deps, ENTRYPOINTS.stack, [verb]);
+      if (s.options['--json'] && verb !== 'status')
+        return refuse(
+          deps,
+          '--json is only supported by release status',
+          group,
+        );
+      return verb === 'status'
+        ? releaseStatus(deps, Boolean(s.options['--json']))
+        : delegate(deps, ENTRYPOINTS.stack, [verb]);
     }
     case 'postgres': {
-      if (!['plan', 'ensure', 'status'].includes(rest[0])) return refuse(deps, 'usage: postgres <plan|ensure|status> --env ...', group);
-      if (!rest.includes('--env')) return refuse(deps, 'postgres requires an explicit --env target', group);
+      if (!['plan', 'ensure', 'status'].includes(rest[0]))
+        return refuse(
+          deps,
+          'usage: postgres <plan|ensure|status> --env ...',
+          group,
+        );
+      if (!rest.includes('--env'))
+        return refuse(
+          deps,
+          'postgres requires an explicit --env target',
+          group,
+        );
       return delegate(deps, ENTRYPOINTS.postgres, rest);
     }
     case 'verify': {
-      if (!rest.includes('--suite')) return refuse(deps, 'verify requires --suite', group);
+      if (!rest.includes('--suite'))
+        return refuse(deps, 'verify requires --suite', group);
       return delegate(deps, ENTRYPOINTS.verify, rest);
     }
     default:

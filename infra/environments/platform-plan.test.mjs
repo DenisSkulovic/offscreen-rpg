@@ -59,13 +59,12 @@ test('all alias expands to the catalog order', () => {
 });
 
 test('explicit mixed input is reordered to catalog order', () => {
-  const parsed = parsePlatformServiceSelection('release', 'redis,postgres,temporal');
+  const parsed = parsePlatformServiceSelection(
+    'release',
+    'redis,postgres,temporal',
+  );
   assert.equal(parsed.ok, true);
-  assert.deepEqual(parsed.selected, [
-    'postgres',
-    'temporal',
-    'redis',
-  ]);
+  assert.deepEqual(parsed.selected, ['postgres', 'temporal', 'redis']);
 });
 
 test('unknown services are rejected', () => {

@@ -130,7 +130,10 @@ export type SettleInput = z.input<typeof settleInput>;
 
 export const resolveInput = z.strictObject({
   attemptId: uuid,
-  outcome: outcome.refine((value) => value.kind !== 'unknown', 'a known outcome'),
+  outcome: outcome.refine(
+    (value) => value.kind !== 'unknown',
+    'a known outcome',
+  ),
   operatorId: text(),
   reason: text(1024),
 });

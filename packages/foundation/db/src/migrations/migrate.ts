@@ -143,7 +143,9 @@ export async function applyMigrations(
     ...MIGRATION_SETTINGS,
   });
   // A broken connection rejects the next query; an unhandled 'error' event would crash the process.
-  client.on('error', () => { void 0; });
+  client.on('error', () => {
+    void 0;
+  });
   try {
     await client.connect();
 
@@ -186,6 +188,8 @@ export async function applyMigrations(
     }
   } finally {
     // Ending the session releases the advisory lock. The outcome is already settled above.
-    await client.end().catch(() => { void 0; });
+    await client.end().catch(() => {
+      void 0;
+    });
   }
 }

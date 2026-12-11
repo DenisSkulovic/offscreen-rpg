@@ -3,7 +3,9 @@
 import { proxyActivities } from '@temporalio/workflow';
 
 const { runMissionActivity, inspectMission } = proxyActivities({
-  startToCloseTimeout: '2 minutes', heartbeatTimeout: '2 seconds', retry: { maximumAttempts: 1 },
+  startToCloseTimeout: '2 minutes',
+  heartbeatTimeout: '2 seconds',
+  retry: { maximumAttempts: 1 },
 });
 
 export async function missionWorkflow(args) {
@@ -13,7 +15,9 @@ export async function missionWorkflow(args) {
       const r = await runMissionActivity(args);
       attempts.push(r.status);
       if (r.status !== 'failed') return { ...r, attempts };
-    } catch { attempts.push('activity-lost'); }
+    } catch {
+      attempts.push('activity-lost');
+    }
     const state = await inspectMission(args); // 'resume' only when nothing is ambiguous
     if (state !== 'resume') return { status: state, attempts };
   }

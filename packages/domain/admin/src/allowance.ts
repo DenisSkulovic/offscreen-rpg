@@ -127,7 +127,9 @@ async function writeLimit(
   caller: AdminCaller,
   { input, permission }: AdmittedChange,
 ) {
-  const authorize = async (tx: Parameters<typeof access.currentAtDatabase>[0]) => {
+  const authorize = async (
+    tx: Parameters<typeof access.currentAtDatabase>[0],
+  ) => {
     if (!(await access.currentAtDatabase(tx, caller.actorId, permission))) {
       throw new GrantExpired();
     }
@@ -166,10 +168,14 @@ function answerOf(
         status: answer.status === 'set' ? 'applied' : 'sameCommand',
         version: String(answer.version),
       });
-      return receipt.success ? succeeded(receipt.data) : refused('outcome_unknown');
+      return receipt.success
+        ? succeeded(receipt.data)
+        : refused('outcome_unknown');
     }
     case 'denied':
-      return refused(REFUSAL_FOR_REASON.get(answer.reason) ?? 'outcome_unknown');
+      return refused(
+        REFUSAL_FOR_REASON.get(answer.reason) ?? 'outcome_unknown',
+      );
     case 'conflict':
       return refused('allowance_command_conflict');
     case 'commitUnknown':

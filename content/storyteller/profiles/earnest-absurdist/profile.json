@@ -35,10 +35,7 @@
   ],
   "creativeDefaults": {
     "tone": {
-      "tags": [
-        "earnest",
-        "specific"
-      ]
+      "tags": ["earnest", "specific"]
     },
     "surpriseCharacter": {
       "guidance": "Strange developments follow the world's established logic; no random escalation."

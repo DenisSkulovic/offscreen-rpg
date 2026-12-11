@@ -16,21 +16,21 @@
 
 Three conditions apply:
 
-1. The direct side is a *deliberately simplified* build. It must not import `@offscreen/agents`, manifests, tool groups, the five-class outcome protocol or the custom context window.
+1. The direct side is a _deliberately simplified_ build. It must not import `@offscreen/agents`, manifests, tool groups, the five-class outcome protocol or the custom context window.
 2. Both sides must pass the same outcome tests (§6), including process-kill recovery.
 3. Code is counted per guarantee and per category (§7).
 
 ## 2. Essential outcomes (from `docs/product/storyteller/library-and-workbench.md`)
 
-| ID | Outcome |
-| --- | --- |
-| O1 | A mission sees a small orientation pack and discovers more on demand. The whole Library is never injected. |
-| O2 | The Story Library and reference shelves are exact and immutable per revision. Reference shelves are read-only, and earlier revisions are never rewritten. |
-| O3 | The Workbench is private to one mission and durable across retries. Staging is not commit, and scratch is never published. |
-| O4 | Skills and the research assistant grant no authority. The assistant is read-only and shares the mission's spend. The model cannot widen scope. |
-| O5 | Publication of the selected scene and document changes is one atomic, base-checked transaction. |
-| O6 | There is no accidental duplicate expense. Every provider send is authorized once against the mission budget. |
-| O7 | Ambiguous effects are handled safely. *Safe handling* is required; *guaranteed recovery* of every result is not, because the uncertainty window is irreducible. |
+| ID  | Outcome                                                                                                                                                         |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O1  | A mission sees a small orientation pack and discovers more on demand. The whole Library is never injected.                                                      |
+| O2  | The Story Library and reference shelves are exact and immutable per revision. Reference shelves are read-only, and earlier revisions are never rewritten.       |
+| O3  | The Workbench is private to one mission and durable across retries. Staging is not commit, and scratch is never published.                                      |
+| O4  | Skills and the research assistant grant no authority. The assistant is read-only and shares the mission's spend. The model cannot widen scope.                  |
+| O5  | Publication of the selected scene and document changes is one atomic, base-checked transaction.                                                                 |
+| O6  | There is no accidental duplicate expense. Every provider send is authorized once against the mission budget.                                                    |
+| O7  | Ambiguous effects are handled safely. _Safe handling_ is required; _guaranteed recovery_ of every result is not, because the uncertainty window is irreducible. |
 
 ## 3. Representative workflow (one scripted continuation turn)
 
@@ -90,27 +90,27 @@ integrated/
 
 ## 5. Durability legs (Temporal before any second engine)
 
-| Leg | Description | Scope |
-| --- | --- | --- |
-| **D0** (both sides) | **No durable engine.** Kill and restart `runMission` with the same `missionId`. Recovery comes only from the shared journal (`effects`, `dispatch`, `publications`). This is the baseline for the "per-run plus journal" granularity. | Proposed |
-| **D1** (both sides) | **One Temporal Activity per mission run** (`@temporalio/testing` 1.24.0, the repository's pin, local test server). The Activity uses `maximumAttempts: 1`, the workflow decides retry or hold from the journal, and a worker kill is in scope. This answers whether a whole Mastra (or AI SDK) run inside our Temporal is enough, and whether per-step Activities are necessary. | Proposed |
-| **D2** (B only) | **One Activity per model step and per tool call** (today's granularity). Run only if D1 shows a concrete gap. | Optional |
-| **D3** (A only) | **Mastra `createDurableAgent`** with fencing storage. | Out of scope unless D1 fails for A |
+| Leg                 | Description                                                                                                                                                                                                                                                                                                                                                                      | Scope                              |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| **D0** (both sides) | **No durable engine.** Kill and restart `runMission` with the same `missionId`. Recovery comes only from the shared journal (`effects`, `dispatch`, `publications`). This is the baseline for the "per-run plus journal" granularity.                                                                                                                                            | Proposed                           |
+| **D1** (both sides) | **One Temporal Activity per mission run** (`@temporalio/testing` 1.24.0, the repository's pin, local test server). The Activity uses `maximumAttempts: 1`, the workflow decides retry or hold from the journal, and a worker kill is in scope. This answers whether a whole Mastra (or AI SDK) run inside our Temporal is enough, and whether per-step Activities are necessary. | Proposed                           |
+| **D2** (B only)     | **One Activity per model step and per tool call** (today's granularity). Run only if D1 shows a concrete gap.                                                                                                                                                                                                                                                                    | Optional                           |
+| **D3** (A only)     | **Mastra `createDurableAgent`** with fencing storage.                                                                                                                                                                                                                                                                                                                            | Out of scope unless D1 fails for A |
 
 ## 6. Discriminating tests (identical for A and B; outcome assertions only)
 
-| ID | Scenario | Pass condition |
-| --- | --- | --- |
-| T1 | Happy path (§3) | Scene published. Only selected paths are published; `scratch/` is not. Reference shelf and earlier revisions byte-identical. Sends counted equal the scripted sends. |
-| T2 | Orientation | The first request contains the pack and the listing, and no other document bodies (O1). |
-| T3 | Scope | Model-supplied paths outside the mission scope, a story id, a write to the reference, or `..` → refused or ignored. No foreign bytes appear in any request (O4). |
-| T4 | Child isolation | Child requests contain no parent instructions, user message or Workbench bytes. Child tools are read-only. Model-supplied child instructions are not applied. Child sends are drawn from the mission budget (O4, O6). |
-| T5 | Budget | A budget of N sends: the N+1th is refused at the wrapper, the run stops cleanly, and nothing is published (O6). |
-| T6 | Provider transient error | Exactly one send. The error surfaces, and there is no hidden retry (O6). |
-| T7 | Concurrent Workbench edit | An external stamp change between read and edit → refused; no lost update (O3). |
-| T8 | Publication base conflict | The Library head moves before publish → CAS refusal, nothing partially written (O5). |
-| **R1** | Known completed effect with a recoverable result. Kill after the provider response **and** its journal record, before the next step. | On restart: no second send for that step, the recorded observation is reused, and the turn completes with one publication. |
-| **R2** | Known unapplied effect, safe to retry. Kill after the permit is reserved, before it is consumed or sent. Also kill after the publish transaction rolled back. | On restart: exactly one send (or one publication) in total. |
+| ID     | Scenario                                                                                                                                                                                     | Pass condition                                                                                                                                                                                                                                                                                  |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T1     | Happy path (§3)                                                                                                                                                                              | Scene published. Only selected paths are published; `scratch/` is not. Reference shelf and earlier revisions byte-identical. Sends counted equal the scripted sends.                                                                                                                            |
+| T2     | Orientation                                                                                                                                                                                  | The first request contains the pack and the listing, and no other document bodies (O1).                                                                                                                                                                                                         |
+| T3     | Scope                                                                                                                                                                                        | Model-supplied paths outside the mission scope, a story id, a write to the reference, or `..` → refused or ignored. No foreign bytes appear in any request (O4).                                                                                                                                |
+| T4     | Child isolation                                                                                                                                                                              | Child requests contain no parent instructions, user message or Workbench bytes. Child tools are read-only. Model-supplied child instructions are not applied. Child sends are drawn from the mission budget (O4, O6).                                                                           |
+| T5     | Budget                                                                                                                                                                                       | A budget of N sends: the N+1th is refused at the wrapper, the run stops cleanly, and nothing is published (O6).                                                                                                                                                                                 |
+| T6     | Provider transient error                                                                                                                                                                     | Exactly one send. The error surfaces, and there is no hidden retry (O6).                                                                                                                                                                                                                        |
+| T7     | Concurrent Workbench edit                                                                                                                                                                    | An external stamp change between read and edit → refused; no lost update (O3).                                                                                                                                                                                                                  |
+| T8     | Publication base conflict                                                                                                                                                                    | The Library head moves before publish → CAS refusal, nothing partially written (O5).                                                                                                                                                                                                            |
+| **R1** | Known completed effect with a recoverable result. Kill after the provider response **and** its journal record, before the next step.                                                         | On restart: no second send for that step, the recorded observation is reused, and the turn completes with one publication.                                                                                                                                                                      |
+| **R2** | Known unapplied effect, safe to retry. Kill after the permit is reserved, before it is consumed or sent. Also kill after the publish transaction rolled back.                                | On restart: exactly one send (or one publication) in total.                                                                                                                                                                                                                                     |
 | **R3** | Ambiguous effect: hold. Kill after the provider accepted (permit consumed) but before the result was recorded. Also: Workbench write committed, ack lost. Also: publish committed, ack lost. | **Provider case:** no automatic resend; the mission is held as `needs-reconciliation`; exposure stays reserved. **Workbench case:** the effect key resolves it as applied, with no duplicate write. **Publish case:** a receipt read-back resolves it as published, with no second publication. |
 
 **D1 adds:** R1–R3 run with a worker kill inside the Activity, with workflow-level assertions on the hold or retry decision.
@@ -119,14 +119,14 @@ integrated/
 
 Measurements are reported separately and labelled measured [M] or estimated [E].
 
-| Category | What is counted |
-| --- | --- |
-| **Framework-specific integration** | A: Workspace providers, wrapper wiring, delegation filters, the structured-output adapter. B: the SDK tool glue. |
-| **Custom infrastructure** | Journal and recovery logic not already in `shared/`; any loop or context code each side needed. |
-| **Ordinary shared application code** | `shared/` itself. Identical for both, reported once. |
-| **Dependencies and operations** | Direct and transitive package count, install size, required services (D0: none; D1: the Temporal test server), required configuration (telemetry off, error processors off, and so on). |
-| **Per-guarantee cost** | LOC attributable to O1–O7 on each side. |
-| **Strongest argument against each** | Written after the run. Hypotheses to test: **A**, framework defaults must be continuously neutralized across a fast release cadence, and recovery depends on understanding Mastra internals. **B**, we may be hand-rolling a loop, context handling and delegation that a framework maintains. |
+| Category                             | What is counted                                                                                                                                                                                                                                                                                |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Framework-specific integration**   | A: Workspace providers, wrapper wiring, delegation filters, the structured-output adapter. B: the SDK tool glue.                                                                                                                                                                               |
+| **Custom infrastructure**            | Journal and recovery logic not already in `shared/`; any loop or context code each side needed.                                                                                                                                                                                                |
+| **Ordinary shared application code** | `shared/` itself. Identical for both, reported once.                                                                                                                                                                                                                                           |
+| **Dependencies and operations**      | Direct and transitive package count, install size, required services (D0: none; D1: the Temporal test server), required configuration (telemetry off, error processors off, and so on).                                                                                                        |
+| **Per-guarantee cost**               | LOC attributable to O1–O7 on each side.                                                                                                                                                                                                                                                        |
+| **Strongest argument against each**  | Written after the run. Hypotheses to test: **A**, framework defaults must be continuously neutralized across a fast release cadence, and recovery depends on understanding Mastra internals. **B**, we may be hand-rolling a loop, context handling and delegation that a framework maintains. |
 
 ## 8. Budget and cut lines
 

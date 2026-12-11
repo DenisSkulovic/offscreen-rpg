@@ -134,7 +134,12 @@ export function buildHappyProofRunner(target) {
         namespace: target.namespace,
         uid: serverPodUid,
         ownerReferences: [
-          { kind: 'ReplicaSet', name: 'redis-abc', uid: RS_UID, controller: true },
+          {
+            kind: 'ReplicaSet',
+            name: 'redis-abc',
+            uid: RS_UID,
+            controller: true,
+          },
         ],
       },
       status: {
@@ -223,7 +228,8 @@ export function buildHappyProofRunner(target) {
       return ok(
         JSON.stringify({
           metadata: {
-            name: 'redis', namespace: target.namespace,
+            name: 'redis',
+            namespace: target.namespace,
             uid: DEPLOYMENT_UID,
             resourceVersion: deploymentRv.value,
           },
@@ -256,10 +262,23 @@ export function buildHappyProofRunner(target) {
       );
     }
     if (args.includes('replicaset.apps') && args.includes('json')) {
-      return ok(JSON.stringify({ metadata: {
-        name: 'redis-abc', namespace: target.namespace, uid: RS_UID,
-        ownerReferences: [{kind: 'Deployment', name: 'redis', uid: DEPLOYMENT_UID, controller: true}],
-      }}));
+      return ok(
+        JSON.stringify({
+          metadata: {
+            name: 'redis-abc',
+            namespace: target.namespace,
+            uid: RS_UID,
+            ownerReferences: [
+              {
+                kind: 'Deployment',
+                name: 'redis',
+                uid: DEPLOYMENT_UID,
+                controller: true,
+              },
+            ],
+          },
+        }),
+      );
     }
     if (args.includes('replicasets.apps') && args.includes('json')) {
       return ok(
@@ -287,18 +306,49 @@ export function buildHappyProofRunner(target) {
       }
       return ok(namespaceJson());
     }
-    if (args.includes('endpointslices.discovery.k8s.io') && args.includes('json')) {
-      return ok(JSON.stringify({
-        apiVersion: 'v1', kind: 'List',
-        items: [{
-          apiVersion: 'discovery.k8s.io/v1', kind: 'EndpointSlice',
-          metadata: { namespace: target.namespace, labels: { 'kubernetes.io/service-name': 'redis' } },
-          addressType: 'IPv4',
-          ports: scaleReplicas === 0 ? null : [{ name: 'redis', port: 6379, protocol: 'TCP' }],
-          endpoints: scaleReplicas === 0 ? null : [{ addresses: [SERVER_POD_IP], conditions: { ready: true, serving: true, terminating: false },
-            targetRef: { kind: 'Pod', namespace: target.namespace, uid: serverPodUid } }],
-        }],
-      }));
+    if (
+      args.includes('endpointslices.discovery.k8s.io') &&
+      args.includes('json')
+    ) {
+      return ok(
+        JSON.stringify({
+          apiVersion: 'v1',
+          kind: 'List',
+          items: [
+            {
+              apiVersion: 'discovery.k8s.io/v1',
+              kind: 'EndpointSlice',
+              metadata: {
+                namespace: target.namespace,
+                labels: { 'kubernetes.io/service-name': 'redis' },
+              },
+              addressType: 'IPv4',
+              ports:
+                scaleReplicas === 0
+                  ? null
+                  : [{ name: 'redis', port: 6379, protocol: 'TCP' }],
+              endpoints:
+                scaleReplicas === 0
+                  ? null
+                  : [
+                      {
+                        addresses: [SERVER_POD_IP],
+                        conditions: {
+                          ready: true,
+                          serving: true,
+                          terminating: false,
+                        },
+                        targetRef: {
+                          kind: 'Pod',
+                          namespace: target.namespace,
+                          uid: serverPodUid,
+                        },
+                      },
+                    ],
+            },
+          ],
+        }),
+      );
     }
     if (
       args.includes('json') &&
@@ -729,17 +779,21 @@ test('runVerifiedSmokeNamespaceCleanup deletes proof namespace with precondition
 });
 
 test('cleanup recognizes native Endpoints and event aliases but refuses foreign Endpoints', () => {
-  assert.equal(validateCleanupInventory([
-    'endpoints/redis',
-    'event.events.k8s.io/redis.123',
-    'event/redis.123',
-  ]).ok, true);
+  assert.equal(
+    validateCleanupInventory([
+      'endpoints/redis',
+      'event.events.k8s.io/redis.123',
+      'event/redis.123',
+    ]).ok,
+    true,
+  );
   assert.equal(validateCleanupInventory(['endpoints/foreign']).ok, false);
 });
 
 test('cleanup permits only the exact successful core Endpoints warning', async () => {
   const target = { ...releaseTarget, namespace: PROOF_NAMESPACE };
-  const warning = 'Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice';
+  const warning =
+    'Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice';
   for (const [resource, stderr, success, expected] of [
     ['endpoints', warning, true, true],
     ['endpoints', warning + '\nWarning: other', true, false],
@@ -777,8 +831,18 @@ test('client startup polls same UID and timeout absence is never success', async
   const result = await runRedisSmokeProof(target, 'release', {
     ...proofDeps(target, runner),
     run: (command, args) => {
-      if (args.includes('get') && args.includes('pod') && args.includes('redis-client') && ++reads === 1) {
-        return ok(JSON.stringify({ metadata: { uid: CLIENT_UID }, status: { conditions: [] } }));
+      if (
+        args.includes('get') &&
+        args.includes('pod') &&
+        args.includes('redis-client') &&
+        ++reads === 1
+      ) {
+        return ok(
+          JSON.stringify({
+            metadata: { uid: CLIENT_UID },
+            status: { conditions: [] },
+          }),
+        );
       }
       if (args.includes('namespace') && args.includes('--ignore-not-found')) {
         return { ...fail(1, ''), timedOut: true, status: null };
@@ -799,7 +863,10 @@ test('malformed null endpoint slice with non-null ports refuses before scale', a
     ...proofDeps(target, runner),
     run: (command, args) => {
       const response = runner.run(command, args);
-      if (args.includes('endpointslices.discovery.k8s.io') && args.includes('json')) {
+      if (
+        args.includes('endpointslices.discovery.k8s.io') &&
+        args.includes('json')
+      ) {
         const body = JSON.parse(response.stdout);
         body.items[0].endpoints = null;
         return ok(JSON.stringify(body));
@@ -809,16 +876,38 @@ test('malformed null endpoint slice with non-null ports refuses before scale', a
   });
   assert.equal(result.ok, false);
   assert.equal(result.detail, 'endpoints-slice-shape');
-  assert.equal(runner.commands.some(([, args]) => args.includes('scale')), false);
+  assert.equal(
+    runner.commands.some(([, args]) => args.includes('scale')),
+    false,
+  );
 });
 
 test('release connection refusal accepted but generic errors and timeouts are not', () => {
-  const stderr = 'Could not connect to Redis at redis.proof.svc:6379:Connection refused\ncommand terminated with exit code 1';
-  assert.equal(classifyScaleZeroOutage(fail(1, stderr), '').kind, 'transport-outage');
-  assert.equal(classifyScaleZeroOutage({ ...fail(1, stderr), timedOut: true }, '').kind, 'api-exec-failure');
-  assert.equal(classifyScaleZeroOutage(fail(1, 'API Connection refused'), '').kind, 'api-exec-failure');
-  assert.equal(validateCleanupInventory(['secret/sh.helm.release.v1.redis.v1.bad']).ok, false);
-  assert.equal(validateCleanupInventory(['secret/sh.helm.release.v1.redis.v1.bad'], 'malformed-secret').ok, true);
+  const stderr =
+    'Could not connect to Redis at redis.proof.svc:6379:Connection refused\ncommand terminated with exit code 1';
+  assert.equal(
+    classifyScaleZeroOutage(fail(1, stderr), '').kind,
+    'transport-outage',
+  );
+  assert.equal(
+    classifyScaleZeroOutage({ ...fail(1, stderr), timedOut: true }, '').kind,
+    'api-exec-failure',
+  );
+  assert.equal(
+    classifyScaleZeroOutage(fail(1, 'API Connection refused'), '').kind,
+    'api-exec-failure',
+  );
+  assert.equal(
+    validateCleanupInventory(['secret/sh.helm.release.v1.redis.v1.bad']).ok,
+    false,
+  );
+  assert.equal(
+    validateCleanupInventory(
+      ['secret/sh.helm.release.v1.redis.v1.bad'],
+      'malformed-secret',
+    ).ok,
+    true,
+  );
 });
 
 test('outage retry requires actual refusal after a timed-out exec', async () => {
@@ -829,7 +918,11 @@ test('outage retry requires actual refusal after a timed-out exec', async () => 
     ...proofDeps(target, runner),
     run: (command, args) => {
       const response = runner.run(command, args);
-      if (!timedOut && args.includes('PING') && response.stderr.includes('Could not connect')) {
+      if (
+        !timedOut &&
+        args.includes('PING') &&
+        response.stderr.includes('Could not connect')
+      ) {
         timedOut = true;
         return { ...fail(1, ''), timedOut: true, status: null };
       }
@@ -848,10 +941,17 @@ test('post-scale-up Service PING tolerates dataplane convergence but requires PO
     ...proofDeps(target, runner),
     run: (command, args) => {
       const response = runner.run(command, args);
-      if (!injected && args.includes('redis-client') && args.includes('PING') &&
-          runner.commands.some(([, argv]) => argv.includes('--replicas=1'))) {
+      if (
+        !injected &&
+        args.includes('redis-client') &&
+        args.includes('PING') &&
+        runner.commands.some(([, argv]) => argv.includes('--replicas=1'))
+      ) {
         injected = true;
-        return fail(1, 'Could not connect to Redis at redis.proof.svc:6379:Connection refused');
+        return fail(
+          1,
+          'Could not connect to Redis at redis.proof.svc:6379:Connection refused',
+        );
       }
       return response;
     },
@@ -867,13 +967,31 @@ test('cleanup refuses a foreign ReplicaSet even with an allowed resource kind', 
     ...proofDeps(target, runner),
     run: (command, args) => {
       if (args.includes('replicaset.apps') && args.includes('json')) {
-        return ok(JSON.stringify({metadata: {name: 'redis-abc', namespace: target.namespace, uid: RS_UID,
-          ownerReferences: [{kind:'Deployment', name:'redis', uid:'foreign', controller:true}]}}));
+        return ok(
+          JSON.stringify({
+            metadata: {
+              name: 'redis-abc',
+              namespace: target.namespace,
+              uid: RS_UID,
+              ownerReferences: [
+                {
+                  kind: 'Deployment',
+                  name: 'redis',
+                  uid: 'foreign',
+                  controller: true,
+                },
+              ],
+            },
+          }),
+        );
       }
-      return runner.run(command,args);
+      return runner.run(command, args);
     },
   });
-  assert.equal(result.ok,false);
-  assert.equal(result.detail,'cleanup-replicaset-owner');
-  assert.equal(runner.commands.some(([,args])=>args.includes('--raw')),false);
+  assert.equal(result.ok, false);
+  assert.equal(result.detail, 'cleanup-replicaset-owner');
+  assert.equal(
+    runner.commands.some(([, args]) => args.includes('--raw')),
+    false,
+  );
 });

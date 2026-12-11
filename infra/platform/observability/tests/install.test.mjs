@@ -14,10 +14,7 @@ import {
 import { ARTIFACT_HISTORY_ROWS } from '../artifact-history.mjs';
 import { GRAFANA_ADMIN_SECRET } from '../inventory.mjs';
 import { classifyOperationalInventory } from '../readiness.mjs';
-import {
-  evaluateObservationReceipt,
-  parseEnsureReceipt,
-} from '../receipt.mjs';
+import { evaluateObservationReceipt, parseEnsureReceipt } from '../receipt.mjs';
 import { observabilityReadinessToServiceState } from '../../../environments/infra-cli.mjs';
 import { runObservabilityDiagnosticWorker } from '../../../verification/diagnostic-live.mjs';
 import {
@@ -59,18 +56,32 @@ function liveFromDoc(doc, release, ns, uid) {
       uid,
       generation: 1,
       labels: { ...(doc.metadata?.labels ?? {}), ...meta.labels },
-      annotations: { ...(doc.metadata?.annotations ?? {}), ...meta.annotations },
+      annotations: {
+        ...(doc.metadata?.annotations ?? {}),
+        ...meta.annotations,
+      },
     },
   };
-  for (const key of ['spec', 'data', 'binaryData', 'rules', 'roleRef', 'subjects']) {
+  for (const key of [
+    'spec',
+    'data',
+    'binaryData',
+    'rules',
+    'roleRef',
+    'subjects',
+  ]) {
     if (doc[key] !== undefined) live[key] = clone(doc[key]);
   }
   if (live.kind === 'Deployment' || live.kind === 'StatefulSet') {
     live.spec.replicas = live.spec.replicas ?? 1;
     const n = live.spec.replicas;
     live.status = {
-      observedGeneration: 1, replicas: n, readyReplicas: n,
-      availableReplicas: n, updatedReplicas: n, currentReplicas: n,
+      observedGeneration: 1,
+      replicas: n,
+      readyReplicas: n,
+      availableReplicas: n,
+      updatedReplicas: n,
+      currentReplicas: n,
     };
   }
   if (live.kind === 'PersistentVolumeClaim') {
@@ -85,7 +96,9 @@ const chartRef = (r) => `${r.chartName}-${r.chartVersion}`;
 function buildSnapshot(row) {
   const set = RELEASE_SET;
   const bundles = new Map(
-    [...set.admissible, set.desired].filter(Boolean).map((b) => [b.artifactId, b]),
+    [...set.admissible, set.desired]
+      .filter(Boolean)
+      .map((b) => [b.artifactId, b]),
   );
   const roles = Object.fromEntries(
     ROLE_ORDER.map((role) => [
@@ -111,8 +124,12 @@ function buildSnapshot(row) {
     const last = revs[revs.length - 1].release;
     const n = revs.length;
     helmReleases.push({
-      name: last.name, namespace: ns, revision: String(n), status: 'deployed',
-      chart: chartRef(last), appVersion: last.appVersion,
+      name: last.name,
+      namespace: ns,
+      revision: String(n),
+      status: 'deployed',
+      chart: chartRef(last),
+      appVersion: last.appVersion,
     });
     helmHistory[last.name] = revs.map((entry, i) => ({
       revision: String(i + 1),
@@ -123,27 +140,37 @@ function buildSnapshot(row) {
     helmManifests[last.name] = {
       revision: String(n),
       documents: clone(last.documents),
-      ...(n === 2 ? { previousDocuments: clone(revs[0].release.documents) } : {}),
+      ...(n === 2
+        ? { previousDocuments: clone(revs[0].release.documents) }
+        : {}),
     };
     revs.forEach((entry, i) => {
       const name = `sh.helm.release.v1.${last.name}.v${i + 1}`;
       add(ns, {
-        apiVersion: 'v1', kind: 'Secret',
+        apiVersion: 'v1',
+        kind: 'Secret',
         metadata: {
-          name, namespace: ns, uid: `uid-${name}`,
+          name,
+          namespace: ns,
+          uid: `uid-${name}`,
           labels: {
-            owner: 'helm', name: last.name, version: String(i + 1),
+            owner: 'helm',
+            name: last.name,
+            version: String(i + 1),
             status: i === n - 1 ? 'deployed' : 'superseded',
           },
         },
-        type: 'helm.sh/release.v1', dataKeys: ['release'],
+        type: 'helm.sh/release.v1',
+        dataKeys: ['release'],
       });
     });
   }
   add(ns, {
-    apiVersion: 'v1', kind: 'Secret',
+    apiVersion: 'v1',
+    kind: 'Secret',
     metadata: { name: 'obs-grafana-admin', namespace: ns, uid: 'uid-admin' },
-    type: 'Opaque', dataKeys: ['admin-password', 'admin-user'],
+    type: 'Opaque',
+    dataKeys: ['admin-password', 'admin-user'],
   });
 
   const uids = {};
@@ -155,7 +182,12 @@ function buildSnapshot(row) {
         (d) => d.kind === entry[1] && d.metadata.name === entry[3],
       );
       assert.ok(doc, `fixture doc ${entry[1]}/${entry[3]}`);
-      const live = liveFromDoc(doc, release.name, ns, `uid-${entry[1]}-${entry[3]}`);
+      const live = liveFromDoc(
+        doc,
+        release.name,
+        ns,
+        `uid-${entry[1]}-${entry[3]}`,
+      );
       uids[`${entry[1]}/${entry[3]}`] = live.metadata.uid;
       add(ns, live);
     }
@@ -164,9 +196,11 @@ function buildSnapshot(row) {
       const uid = `uid-pvc-${entry[3]}`;
       uids[`PersistentVolumeClaim/${entry[3]}`] = uid;
       add(ns, {
-        apiVersion: 'v1', kind: 'PersistentVolumeClaim',
+        apiVersion: 'v1',
+        kind: 'PersistentVolumeClaim',
         metadata: { name: entry[3], namespace: ns, uid },
-        spec: { volumeName: `pv-${entry[3]}` }, status: { phase: 'Bound' },
+        spec: { volumeName: `pv-${entry[3]}` },
+        status: { phase: 'Bound' },
       });
     }
   }
@@ -180,26 +214,49 @@ function buildSnapshot(row) {
       if (kind === 'Deployment') {
         const rsName = `${name}-6d4f8c9b7`;
         owner = {
-          apiVersion: 'apps/v1', kind: 'ReplicaSet',
+          apiVersion: 'apps/v1',
+          kind: 'ReplicaSet',
           metadata: {
-            name: rsName, namespace: ns, uid: `uid-${rsName}`,
-            ownerReferences: [{ apiVersion: 'apps/v1', kind: 'Deployment', name, uid: workload.metadata.uid, controller: true }],
+            name: rsName,
+            namespace: ns,
+            uid: `uid-${rsName}`,
+            ownerReferences: [
+              {
+                apiVersion: 'apps/v1',
+                kind: 'Deployment',
+                name,
+                uid: workload.metadata.uid,
+                controller: true,
+              },
+            ],
           },
         };
         add(ns, owner);
         podName = `${rsName}-k9x2p`;
       }
       add(ns, {
-        apiVersion: 'v1', kind: 'Pod',
+        apiVersion: 'v1',
+        kind: 'Pod',
         metadata: {
-          name: podName, namespace: ns, uid: `uid-pod-${name}`,
-          ownerReferences: [{ apiVersion: 'apps/v1', kind: owner.kind, name: owner.metadata.name, uid: owner.metadata.uid, controller: true }],
+          name: podName,
+          namespace: ns,
+          uid: `uid-pod-${name}`,
+          ownerReferences: [
+            {
+              apiVersion: 'apps/v1',
+              kind: owner.kind,
+              name: owner.metadata.name,
+              uid: owner.metadata.uid,
+              controller: true,
+            },
+          ],
         },
         spec: clone(workload.spec.template.spec),
         status: {
           phase: 'Running',
           containerStatuses: containers.map((c) => ({
-            name: c.name, ready: true,
+            name: c.name,
+            ready: true,
             state: { running: { startedAt: '2026-01-01T00:00:00Z' } },
             imageID: c.canonicalReference,
           })),
@@ -217,7 +274,12 @@ function buildSnapshot(row) {
     profileId: profile.id,
     namespace: {
       absent: false,
-      object: { metadata: { name: ns, labels: { [profile.ownerLabel]: profile.ownerValue } } },
+      object: {
+        metadata: {
+          name: ns,
+          labels: { [profile.ownerLabel]: profile.ownerValue },
+        },
+      },
     },
     scopedObjects: scoped,
     clusterRbac: {},
@@ -228,8 +290,9 @@ function buildSnapshot(row) {
   };
 }
 
-
-const RELEASE_SET = loadOperationalArtifactSet('release', { verifyArchive: false });
+const RELEASE_SET = loadOperationalArtifactSet('release', {
+  verifyArchive: false,
+});
 const artifacts = RELEASE_SET.desired;
 const rowOf = (id) => ARTIFACT_HISTORY_ROWS.find((r) => r.id === id);
 
@@ -492,7 +555,9 @@ function makeEnsureDeps(options = {}) {
       }
       stored = null;
     },
-    close() { void 0; },
+    close() {
+      void 0;
+    },
   };
 
   return {
@@ -671,12 +736,16 @@ test('ensure refuses missing authorization before lock', async () => {
   const prior = process.env.OFFSCREEN_OBSERVABILITY_ENSURE;
   delete process.env.OFFSCREEN_OBSERVABILITY_ENSURE;
   try {
-    const receipt = await runObservabilityEnsure('release', releaseKind.contextName, {
-      verifyArchive: false,
-      captureIdentity: async () => {
-        throw new Error('should not capture');
+    const receipt = await runObservabilityEnsure(
+      'release',
+      releaseKind.contextName,
+      {
+        verifyArchive: false,
+        captureIdentity: async () => {
+          throw new Error('should not capture');
+        },
       },
-    });
+    );
     assert.equal(receipt.reasonCode, 'ensure-not-authorized');
     assert.equal(receipt.mutation, 'none');
   } finally {
@@ -952,17 +1021,12 @@ test('phase-prefix acceptance allows partial snapshot only', () => {
 });
 
 test('plan and status stay read-only', async () => {
-  const receipt = await runObservability(
-    'plan',
-    'release',
-    'kind-other',
-    {
-      verifyArchive: false,
-      run: () => {
-        throw new Error('plan must not invoke cluster IO');
-      },
+  const receipt = await runObservability('plan', 'release', 'kind-other', {
+    verifyArchive: false,
+    run: () => {
+      throw new Error('plan must not invoke cluster IO');
     },
-  );
+  });
   assert.equal(receipt.reasonCode, 'context-mismatch');
   assert.equal(receipt.mutation, 'none');
 });
@@ -1178,7 +1242,12 @@ test('replaced pending record cannot be cleared', async () => {
 });
 
 // ---------------------------------------------------------------- OBS-E2-10 T01
-async function ensure(options = {}, tweak = () => { void 0; }) {
+async function ensure(
+  options = {},
+  tweak = () => {
+    void 0;
+  },
+) {
   const prior = process.env.OFFSCREEN_OBSERVABILITY_ENSURE;
   process.env.OFFSCREEN_OBSERVABILITY_ENSURE = 'authorized';
   try {
@@ -1196,8 +1265,14 @@ async function ensure(options = {}, tweak = () => { void 0; }) {
   }
 }
 
-const GROUP_KEYS = ['artifactId', 'historyId', 'structuralReady', 'desiredConverged'];
-const groupOf = (receipt) => Object.fromEntries(GROUP_KEYS.map((k) => [k, receipt[k]]));
+const GROUP_KEYS = [
+  'artifactId',
+  'historyId',
+  'structuralReady',
+  'desiredConverged',
+];
+const groupOf = (receipt) =>
+  Object.fromEntries(GROUP_KEYS.map((k) => [k, receipt[k]]));
 const UNVERIFIED = {
   artifactId: null,
   historyId: null,
@@ -1220,7 +1295,11 @@ test('fresh ensure installs the release descriptor and reports the exact additiv
     assert.deepEqual(
       call.args,
       helmInstallArgv(
-        { snapshotPath: '/tmp/observability-fake-kubeconfig', contextName: releaseKind.contextName, namespace: releaseProfile.namespaces.observability },
+        {
+          snapshotPath: '/tmp/observability-fake-kubeconfig',
+          contextName: releaseKind.contextName,
+          namespace: releaseProfile.namespaces.observability,
+        },
         artifacts.releases[index],
       ),
     );
@@ -1236,7 +1315,10 @@ test('exact release shape is a no-op with converged group; no writes', async () 
   assert.equal(receipt.ok, true);
   assert.equal(receipt.mutation, 'none');
   assert.deepEqual(groupOf(receipt), {
-    artifactId: 'release-e1', historyId: 'release-e1', structuralReady: true, desiredConverged: true,
+    artifactId: 'release-e1',
+    historyId: 'release-e1',
+    structuralReady: true,
+    desiredConverged: true,
   });
   assert.equal(deps.calls.length, 0);
   assert.equal(deps.pendingWrites.length, 0);
@@ -1290,7 +1372,11 @@ test('named cluster RBAC collision refuses before namespace creation', async () 
 });
 
 test('finalization refuses and retains the fence for every non-exact input', async () => {
-  const complete = () => ({ ...buildComplete(), pending: true, pendingValid: true });
+  const complete = () => ({
+    ...buildComplete(),
+    pending: true,
+    pendingValid: true,
+  });
   const cases = {
     'wrong namespace uid': (d) => {
       d.finalObservation = () => {
@@ -1326,12 +1412,29 @@ test('complete phase prefix requires the exact ordered seven phases', () => {
     custody: { assertOwnPending: () => ({ operation: 'ensure' }) },
     profile: releaseProfile,
   };
-  const all = ['namespace', 'secret', 'obs-prometheus', 'obs-loki', 'obs-tempo', 'obs-collector', 'obs-grafana'];
-  assert.equal(verifyCompletedPhasePrefix(snapshot, artifacts, all, adapter).ok, true);
-  const noSecret = all.filter((p) => p !== 'secret');
-  assert.equal(verifyCompletedPhasePrefix(snapshot, artifacts, noSecret, adapter).ok, false);
+  const all = [
+    'namespace',
+    'secret',
+    'obs-prometheus',
+    'obs-loki',
+    'obs-tempo',
+    'obs-collector',
+    'obs-grafana',
+  ];
   assert.equal(
-    verifyCompletedPhasePrefix(snapshot, artifacts, all, { ...adapter, custody: {} }).ok,
+    verifyCompletedPhasePrefix(snapshot, artifacts, all, adapter).ok,
+    true,
+  );
+  const noSecret = all.filter((p) => p !== 'secret');
+  assert.equal(
+    verifyCompletedPhasePrefix(snapshot, artifacts, noSecret, adapter).ok,
+    false,
+  );
+  assert.equal(
+    verifyCompletedPhasePrefix(snapshot, artifacts, all, {
+      ...adapter,
+      custody: {},
+    }).ok,
     false,
   );
 });
@@ -1342,11 +1445,13 @@ test('release E1 ensure keeps the legacy finalization and reports its group', ()
 });
 
 // ---------------------------------------------------------------- OBS-E2-10 T02
-const observeFixture = (snapshot, set = RELEASE_SET, extra = {}) => () => ({
-  ...classifyOperationalInventory({ ...snapshot, profileId: 'release' }, set),
-  snapshot,
-  ...extra,
-});
+const observeFixture =
+  (snapshot, set = RELEASE_SET, extra = {}) =>
+  () => ({
+    ...classifyOperationalInventory({ ...snapshot, profileId: 'release' }, set),
+    snapshot,
+    ...extra,
+  });
 const stdoutOf = (receipt) => ({
   exitCode: 0,
   code: 0,
@@ -1370,13 +1475,21 @@ test('plan and status route through the operational facade with the four fields'
       assert.equal(receipt.reasonCode, reason, id);
       assert.equal(receipt.mutation, 'none');
       assert.deepEqual(groupOf(receipt), {
-        artifactId, historyId: id, structuralReady: structural, desiredConverged: converged,
+        artifactId,
+        historyId: id,
+        structuralReady: structural,
+        desiredConverged: converged,
       });
-      const evaluated = evaluateObservationReceipt(stdoutOf(receipt), { expectedProfile: 'release' });
+      const evaluated = evaluateObservationReceipt(stdoutOf(receipt), {
+        expectedProfile: 'release',
+      });
       assert.equal(evaluated.status, converged ? 'PASS' : 'FAIL', id);
       assert.equal(evaluated.desiredConverged, converged);
       const service = observabilityReadinessToServiceState({
-        ...classifyOperationalInventory({ ...buildRowSnapshot(id), profileId: 'release' }, RELEASE_SET),
+        ...classifyOperationalInventory(
+          { ...buildRowSnapshot(id), profileId: 'release' },
+          RELEASE_SET,
+        ),
       });
       assert.equal(service.state, converged ? 'installed' : 'not-ready');
       assert.equal(service.desiredConverged, converged);
@@ -1393,9 +1506,15 @@ test('pending, unknown and absent observations are never desired-ready', async (
     ['absent', observeFixture(absentSnapshot())],
   ];
   for (const [name, observeOperational] of outcomes) {
-    const receipt = await runObservabilityStatus('release', releaseKind.contextName, { observeOperational });
+    const receipt = await runObservabilityStatus(
+      'release',
+      releaseKind.contextName,
+      { observeOperational },
+    );
     assert.equal(receipt.desiredConverged, false, name);
-    const evaluated = evaluateObservationReceipt(stdoutOf(receipt), { expectedProfile: 'release' });
+    const evaluated = evaluateObservationReceipt(stdoutOf(receipt), {
+      expectedProfile: 'release',
+    });
     assert.notEqual(evaluated.status, 'PASS', name);
     if (name === 'pending' || name === 'unknown') {
       assert.deepEqual(groupOf(receipt), UNVERIFIED);
@@ -1405,31 +1524,62 @@ test('pending, unknown and absent observations are never desired-ready', async (
 
 test('diagnostic worker projects the operational group', () => {
   const run = (snapshot) =>
-    runObservabilityDiagnosticWorker('release', {}, { observe: observeFixture(snapshot) });
+    runObservabilityDiagnosticWorker(
+      'release',
+      {},
+      { observe: observeFixture(snapshot) },
+    );
   const ready = run(buildComplete());
   assert.deepEqual(groupOf(ready.receipt), {
-    artifactId: 'release-e1', historyId: 'release-e1', structuralReady: true, desiredConverged: true,
+    artifactId: 'release-e1',
+    historyId: 'release-e1',
+    structuralReady: true,
+    desiredConverged: true,
   });
-  assert.equal(evaluateObservationReceipt(stdoutOf(ready.receipt), { expectedProfile: 'release' }).status, 'PASS');
+  assert.equal(
+    evaluateObservationReceipt(stdoutOf(ready.receipt), {
+      expectedProfile: 'release',
+    }).status,
+    'PASS',
+  );
 });
 
 test('strict parser rejects partial, extra, unknown, wrong-profile and contradictory groups', () => {
   const good = {
-    schema: 1, ok: true, profile: 'release', operation: 'status', state: 'ready',
-    reasonCode: 'ready', mutation: 'none', completedPhases: [], pending: false,
-    artifactId: 'release-e1', historyId: 'release-e1', structuralReady: true, desiredConverged: true,
+    schema: 1,
+    ok: true,
+    profile: 'release',
+    operation: 'status',
+    state: 'ready',
+    reasonCode: 'ready',
+    mutation: 'none',
+    completedPhases: [],
+    pending: false,
+    artifactId: 'release-e1',
+    historyId: 'release-e1',
+    structuralReady: true,
+    desiredConverged: true,
   };
   const status = (body, options = { expectedProfile: 'release' }) =>
     evaluateObservationReceipt(stdoutOf(body), options);
   assert.equal(status(good).status, 'PASS');
-  const { artifactId: _a, historyId: _h, structuralReady: _s, desiredConverged: _d, ...legacy } = good;
+  const {
+    artifactId: _a,
+    historyId: _h,
+    structuralReady: _s,
+    desiredConverged: _d,
+    ...legacy
+  } = good;
   assert.equal(status(legacy).status, 'PASS');
   const bad = {
-    'partial group': (() => { const { desiredConverged: _x, ...rest } = good; return rest; })(),
+    'partial group': (() => {
+      const { desiredConverged: _x, ...rest } = good;
+      return rest;
+    })(),
     'extra key': { ...good, extra: 1 },
     'unknown pair': { ...good, historyId: 'e2-bogus' },
     'wrong profile': { ...good, profile: 'other' },
-    'nonboolean': { ...good, structuralReady: 'true' },
+    nonboolean: { ...good, structuralReady: 'true' },
     'converged without structural': { ...good, structuralReady: false },
     'pending true desired': { ...good, pending: true },
     'null ids with true flags': { ...good, artifactId: null, historyId: null },
@@ -1444,12 +1594,29 @@ test('strict parser rejects partial, extra, unknown, wrong-profile and contradic
 
 test('ensure parser validates the group and expected profile', () => {
   const ok = {
-    schema: 1, ok: true, profile: 'release', operation: 'ensure', state: 'ready',
-    reasonCode: 'ready', mutation: 'none', completedPhases: [], pending: false,
-    artifactId: 'release-e1', historyId: 'release-e1', structuralReady: true, desiredConverged: true,
+    schema: 1,
+    ok: true,
+    profile: 'release',
+    operation: 'ensure',
+    state: 'ready',
+    reasonCode: 'ready',
+    mutation: 'none',
+    completedPhases: [],
+    pending: false,
+    artifactId: 'release-e1',
+    historyId: 'release-e1',
+    structuralReady: true,
+    desiredConverged: true,
   };
-  const parse = (body, exitCode = 0, options = { expectedProfile: 'release' }) =>
-    parseEnsureReceipt(stdoutOf(body) && { ...stdoutOf(body), exitCode }, options);
+  const parse = (
+    body,
+    exitCode = 0,
+    options = { expectedProfile: 'release' },
+  ) =>
+    parseEnsureReceipt(
+      stdoutOf(body) && { ...stdoutOf(body), exitCode },
+      options,
+    );
   assert.equal(parse(ok).ok, true);
   assert.equal(parse(ok).artifactId, 'release-e1');
   assert.equal(parse(ok, 0, { expectedProfile: 'other' }).ok, false);
@@ -1458,6 +1625,11 @@ test('ensure parser validates the group and expected profile', () => {
 
 test('public render and lint: release exact E1', () => {
   lintObservability('release', { verifyArchive: false });
-  const release = renderObservabilityDocuments('release', { verifyArchive: false });
-  assert.deepEqual(release, loadArtifacts('release', { verifyArchive: false }).documents);
+  const release = renderObservabilityDocuments('release', {
+    verifyArchive: false,
+  });
+  assert.deepEqual(
+    release,
+    loadArtifacts('release', { verifyArchive: false }).documents,
+  );
 });

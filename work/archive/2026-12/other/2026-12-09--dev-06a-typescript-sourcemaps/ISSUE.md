@@ -8,18 +8,18 @@ Enable `sourceMap` on the shared Node TypeScript preset so first-party `dist` em
 
 ## Baseline
 
-| Ref | SHA |
-| --- | --- |
-| Integration target | `main` `49d6712ac` (pre-join) |
-| Branch | `change/DEV-06A-typescript-sourcemaps` |
+| Ref                | SHA                                    |
+| ------------------ | -------------------------------------- |
+| Integration target | `main` `49d6712ac` (pre-join)          |
+| Branch             | `change/DEV-06A-typescript-sourcemaps` |
 
 ## Proof
 
-| Check | Result |
-| --- | --- |
-| `pnpm exec turbo run build --filter=@offscreen/api --filter=@offscreen/worker` | PASS (prior candidate `eab88c8d6`) |
-| Disposable `find` fixture (first-party dist maps, plain `.js`, nested `node_modules` dist map) | PASS — only first-party `*/dist/*.js.map` removed |
-| `node --test infra/images/tests/native-artifacts.test.mjs` | PASS (8/8, correction tree) |
+| Check                                                                                                      | Result                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm exec turbo run build --filter=@offscreen/api --filter=@offscreen/worker`                             | PASS (prior candidate `eab88c8d6`)                                                                                                                                        |
+| Disposable `find` fixture (first-party dist maps, plain `.js`, nested `node_modules` dist map)             | PASS — only first-party `*/dist/*.js.map` removed                                                                                                                         |
+| `node --test infra/images/tests/native-artifacts.test.mjs`                                                 | PASS (8/8, correction tree)                                                                                                                                               |
 | API image `offscreen-api:dev-06a-qual-tmp` built from candidate `eab88c8d67d7b0bf7f914aced09db0c6e6bfcbb5` | PASS — zero first-party dist `.js.map`; `apps/api/dist/src/main.js` and migration CLI path retained (receipt preserved; not rebuilt for prune-only Dockerfile correction) |
 
 **Web image limitation:** `Dockerfile.web` ships Next.js standalone output only. It does not run the API map-stripping `find` step and was not qualified in this Change. Node `sourceMap` applies to packages on the Node preset, not the web preset.

@@ -10,7 +10,11 @@ vi.mock('../src/auth-client', () => ({
 
 describe('SignInButton', () => {
   it('AW-1 AW-2 starts provider sign-in once while it is pending', async () => {
-    social.mockReturnValue(new Promise(() => { void 0; }));
+    social.mockReturnValue(
+      new Promise(() => {
+        void 0;
+      }),
+    );
     const user = userEvent.setup();
     render(<SignInButton />);
     const button = screen.getByRole('button', {
@@ -32,7 +36,11 @@ describe('SignInButton', () => {
     // Raw, so that percent-encoded input reaches the component as a browser would deliver it.
     window.history.replaceState(null, '', `/sign-in?returnTo=${returnTo}`);
     social.mockReset();
-    social.mockReturnValue(new Promise(() => { void 0; }));
+    social.mockReturnValue(
+      new Promise(() => {
+        void 0;
+      }),
+    );
     render(<SignInButton />);
     await userEvent.setup().click(screen.getByRole('button'));
     window.history.replaceState(null, '', '/sign-in');
@@ -89,7 +97,11 @@ describe('SignInButton', () => {
   it('AW-4 a failed provider sign-in keeps the return destination', async () => {
     window.history.replaceState(null, '', `/sign-in?returnTo=/stories/${id}`);
     social.mockReset();
-    social.mockReturnValue(new Promise(() => { void 0; }));
+    social.mockReturnValue(
+      new Promise(() => {
+        void 0;
+      }),
+    );
     render(<SignInButton />);
     await userEvent.setup().click(screen.getByRole('button'));
     window.history.replaceState(null, '', '/sign-in');
@@ -114,7 +126,9 @@ describe('SignInButton', () => {
   });
 
   it('AW-2 announces pending and calls once for click and keyboard', async () => {
-    let settle: (value: unknown) => void = () => { void 0; };
+    let settle: (value: unknown) => void = () => {
+      void 0;
+    };
     social.mockReset();
     social.mockReturnValue(new Promise((resolve) => (settle = resolve)));
     const user = userEvent.setup();
@@ -140,7 +154,11 @@ describe('SignInButton', () => {
     social.mockReset();
     social.mockResolvedValueOnce({ data: null, error: { message: 'x' } });
     social.mockRejectedValueOnce(new Error('network'));
-    social.mockReturnValueOnce(new Promise(() => { void 0; }));
+    social.mockReturnValueOnce(
+      new Promise(() => {
+        void 0;
+      }),
+    );
     const user = userEvent.setup();
     render(<SignInButton />);
     const button = screen.getByRole('button');
@@ -161,7 +179,9 @@ describe('SignInButton', () => {
   });
 
   it('AW-14 restores focus after failure only when the action still owned it', async () => {
-    let settle: (value: unknown) => void = () => { void 0; };
+    let settle: (value: unknown) => void = () => {
+      void 0;
+    };
     social.mockReset();
     social.mockReturnValue(new Promise((resolve) => (settle = resolve)));
     const user = userEvent.setup();

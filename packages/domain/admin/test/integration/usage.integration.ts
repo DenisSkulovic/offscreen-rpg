@@ -92,7 +92,8 @@ before(async () => {
     createAccount(tx, fin, 'player'),
   );
   assert.equal(opened.status, 'committed');
-  const value = (opened as { value: { status: string; accountId: string } }).value;
+  const value = (opened as { value: { status: string; accountId: string } })
+    .value;
   assert.equal(value.status, 'account');
   accountId = value.accountId;
   // A platform limit in live mode only, set by the provisioning login.
@@ -158,9 +159,17 @@ test('a change sets one mode lifetime limit, replays, and refuses stale or forei
   assert.ok(read.ok && read.value.status === 'account');
   assert.equal(read.value.accountId, accountId);
   assert.equal(read.value.enabled, false);
-  assert.deepEqual(read.value.modes.scripted, { limits: [], settledBySource: {} });
+  assert.deepEqual(read.value.modes.scripted, {
+    limits: [],
+    settledBySource: {},
+  });
   assert.deepEqual(
-    read.value.modes.live.limits.map((l) => [l.scope, l.window, l.limitMicrousd, l.version]),
+    read.value.modes.live.limits.map((l) => [
+      l.scope,
+      l.window,
+      l.limitMicrousd,
+      l.version,
+    ]),
     [
       ['account', 'lifetime', '5000000', '1'],
       ['platform', 'day', '7', '1'],
@@ -229,7 +238,9 @@ test('after Usage wrote, a failed final check never says "not saved"', async () 
     const changes = (await limitChanges()).length;
     const read = await operations().readUsage(callerWith(), 'player');
     assert.ok(read.ok && read.value.status === 'account');
-    const live = read.value.modes.live.limits.find((l) => l.scope === 'account');
+    const live = read.value.modes.live.limits.find(
+      (l) => l.scope === 'account',
+    );
     const result = await operations().setAllowance(
       callerWith(['current', session]),
       change({ expectedVersion: live!.version, limitMicrousd: '6000000' }),

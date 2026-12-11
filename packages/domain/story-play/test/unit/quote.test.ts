@@ -291,7 +291,7 @@ test('stale pins, a missing default and unsupported input are refused', async ()
   ) => {
     const result = await quoteLaunch(fakeDb(over), used, ACTOR, selection);
     assert.equal(result.status, 'refused');
-    return (result).code;
+    return result.code;
   };
   const wrongDigest = { ...pin, digest: 'f'.repeat(64) };
   assert.equal(

@@ -220,7 +220,9 @@ test('AN-29 repeated and concurrent sign-outs revoke only their own session', as
   );
   for (const response of responses) {
     assert.ok([200, 503].includes(response.status), String(response.status));
-    if (response.status === 503) {assert.ok(!sessionCookieSet(response));}
+    if (response.status === 503) {
+      assert.ok(!sessionCookieSet(response));
+    }
   }
   assert.ok(responses.some((response) => response.status === 200));
   assert.equal(await sessions(tokenOf(current.jar)), 0);

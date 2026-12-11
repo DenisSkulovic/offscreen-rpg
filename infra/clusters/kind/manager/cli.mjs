@@ -7,7 +7,11 @@ import {
   CONTEXT_NAME,
   runStackPreflight,
 } from '../../../../scripts/repo-tools/stack-preflight.mjs';
-import { RELEASE_API_PORT, readKindProfile, renderKindConfig } from './config.mjs';
+import {
+  RELEASE_API_PORT,
+  readKindProfile,
+  renderKindConfig,
+} from './config.mjs';
 import { createKindCluster } from './lifecycle.mjs';
 
 /**
@@ -24,7 +28,10 @@ export function assessReleaseCreateInventory(probes) {
   /** @type {{ id: string, detail: string }[]} */
   const refusals = [];
   if (probes.kindInventoryOk === false) {
-    refusals.push({ id: 'kind-inventory-failed', detail: 'kind cluster inventory failed' });
+    refusals.push({
+      id: 'kind-inventory-failed',
+      detail: 'kind cluster inventory failed',
+    });
   }
   if (probes.ownedClusterExists === true) {
     refusals.push({
@@ -61,14 +68,22 @@ export async function executeReleaseClusterCreate(deps) {
     return {
       ok: false,
       mutated: false,
-      refusals: preflight.refusals.map((refusal) => ({ id: refusal.id, detail: refusal.message })),
+      refusals: preflight.refusals.map((refusal) => ({
+        id: refusal.id,
+        detail: refusal.message,
+      })),
       actions: [],
     };
   }
 
   const inventoryRefusals = assessReleaseCreateInventory(probes);
   if (inventoryRefusals.length > 0) {
-    return { ok: false, mutated: false, refusals: inventoryRefusals, actions: [] };
+    return {
+      ok: false,
+      mutated: false,
+      refusals: inventoryRefusals,
+      actions: [],
+    };
   }
 
   const profile = readKindProfile('release');
@@ -79,30 +94,42 @@ export async function executeReleaseClusterCreate(deps) {
     deps,
   );
 
-  const action = { op: 'create-cluster', name: profile.clusterName, context: profile.contextName };
+  const action = {
+    op: 'create-cluster',
+    name: profile.clusterName,
+    context: profile.contextName,
+  };
   if (created.ok) {
     return { ok: true, mutated: true, refusals: [], actions: [action] };
   }
   return {
     ok: false,
     mutated: created.mutated,
-    refusals: created.refusals ?? [{ id: 'cluster-create-failed', detail: 'kind create cluster failed' }],
+    refusals: created.refusals ?? [
+      { id: 'cluster-create-failed', detail: 'kind create cluster failed' },
+    ],
     actions: created.mutated ? [action] : [],
   };
 }
 
 function kindInventoryOk() {
-  const result = spawnSync('kind', ['get', 'clusters'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const result = spawnSync('kind', ['get', 'clusters'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
   return result.status === 0;
 }
 
 async function collectLiveReleaseCreateProbes() {
-  const { collectDefaultProbes } = await import('../../../../scripts/repo-tools/stack-preflight.mjs');
+  const { collectDefaultProbes } =
+    await import('../../../../scripts/repo-tools/stack-preflight.mjs');
   const probes = await collectDefaultProbes();
   return { ...probes, kindInventoryOk: kindInventoryOk() };
 }
 
-const invokedAsScript = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const invokedAsScript =
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invokedAsScript) {
   const command = process.argv[2] ?? '';
   const subcommand = process.argv[3] ?? '';
@@ -110,7 +137,9 @@ if (invokedAsScript) {
   if (command === 'create' && subcommand === 'release') {
     const injected = readInjectedReleaseClusterProbe(process.env);
     if (injected) {
-      process.stderr.write('refusing live create: an injected probe cannot authorize mutation\n');
+      process.stderr.write(
+        'refusing live create: an injected probe cannot authorize mutation\n',
+      );
       process.exitCode = 2;
     } else {
       const result = await executeReleaseClusterCreate({

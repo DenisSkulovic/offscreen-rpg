@@ -20,7 +20,7 @@ The package depends only on Zod and holds the pure E1 evaluator. ENT-SIMP-01 ret
 
 ## Method
 
-1. Read the actual source and tests; list the *ideas and guarantees* it tries to provide (keep / drop / unsure), with evidence.
+1. Read the actual source and tests; list the _ideas and guarantees_ it tries to provide (keep / drop / unsure), with evidence.
 2. Check which of them are required by product or safety (financial, privacy, idempotency) versus accidental.
 3. Redesign small and readable (see [package architecture](https://github.com/DenisSkulovic/offscreen-rpg/blob/19ffdc5b582d09126b9a091a15eb48aa176fd39d/work/undertakings/open/human-ownership-renewal/PACKAGE-ARCHITECTURE.md)); decide the migration of consumers and data; then retire the old source in a separately authorized step.
 

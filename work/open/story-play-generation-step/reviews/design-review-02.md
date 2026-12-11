@@ -2,20 +2,20 @@
 
 **Verdict: REVISE AND RE-DEFEND**
 
-| Binding | Value |
-| --- | --- |
-| Repository | `DenisSkulovic/offscreen-rpg` |
-| Integration branch | `main` |
-| Verified integration baseline | `cb095cf359141744449c1108365df05ad4f7f2e2` |
-| Design branch | `design/story-play-generation-step` |
-| Reviewed candidate | `5d67d77bc388bfa2f5ef3be275f7fd193b3d844a` |
-| Previously reviewed candidate | `43fb5d2a01092b22f7fdcca313cc1ba85cc85208` |
-| Dossier | `work/designs/open/story-play-generation-step/README.md` |
-| Dossier blob | `4dc6167a230b61753bb547d9b4f024fa11117c9a` |
-| Previous dossier blob | `51e845b7d950e0d793345af504b020d07abf3e89` |
-| Previous committee record | `committee/pass-01.md`, blob `55e28cfc591b1d329020c96583540387a8d82657` |
-| Date | 2026-12-09 |
-| Role and scope | Independent committee reviewer; focused impact-based re-defense, not a new whole-design review |
+| Binding                       | Value                                                                                          |
+| ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| Repository                    | `DenisSkulovic/offscreen-rpg`                                                                  |
+| Integration branch            | `main`                                                                                         |
+| Verified integration baseline | `cb095cf359141744449c1108365df05ad4f7f2e2`                                                     |
+| Design branch                 | `design/story-play-generation-step`                                                            |
+| Reviewed candidate            | `5d67d77bc388bfa2f5ef3be275f7fd193b3d844a`                                                     |
+| Previously reviewed candidate | `43fb5d2a01092b22f7fdcca313cc1ba85cc85208`                                                     |
+| Dossier                       | `work/designs/open/story-play-generation-step/README.md`                                       |
+| Dossier blob                  | `4dc6167a230b61753bb547d9b4f024fa11117c9a`                                                     |
+| Previous dossier blob         | `51e845b7d950e0d793345af504b020d07abf3e89`                                                     |
+| Previous committee record     | `committee/pass-01.md`, blob `55e28cfc591b1d329020c96583540387a8d82657`                        |
+| Date                          | 2026-12-09                                                                                     |
+| Role and scope                | Independent committee reviewer; focused impact-based re-defense, not a new whole-design review |
 
 ## 1. Evidence and limits
 
@@ -27,14 +27,14 @@ This is source and design inspection. Tests, builds, live calls, load measuremen
 
 ## 2. Original finding dispositions
 
-| Finding | Disposition | Result |
-| --- | --- | --- |
+| Finding | Disposition                                                                     | Result                                                                                                                                                                                         |
+| ------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | SPG-H01 | Substantively addressed; affected recovery scope remains blocked by new SPG-H06 | Authoritative digest, compatible settlement, exact-attempt readback, known refusal and lost acknowledgement distinctions are specified. The newly introduced lock scope has not been defended. |
-| SPG-H02 | Closed at design level | One original anchor, durable clamp, final synchronous fence before and after permit consumption. |
-| SPG-H03 | Closed at design level | Synchronous bounded identity collection, sticky conflict, sealing, immutable snapshots and late non-final evidence. |
-| SPG-H04 | Closed at design level | Registration before snapshot and stored-binding authentication; output and financial dispositions separate. |
-| SPG-H05 | Closed at design level | Refined native verdict, preflight, terminal capabilities, cancellation, outcome precedence and durable recovery. Subject to H06 for readback. |
-| SPG-L01 | Closed | Correct existing private LaneVerdict premise and retirement/realization references. |
+| SPG-H02 | Closed at design level                                                          | One original anchor, durable clamp, final synchronous fence before and after permit consumption.                                                                                               |
+| SPG-H03 | Closed at design level                                                          | Synchronous bounded identity collection, sticky conflict, sealing, immutable snapshots and late non-final evidence.                                                                            |
+| SPG-H04 | Closed at design level                                                          | Registration before snapshot and stored-binding authentication; output and financial dispositions separate.                                                                                    |
+| SPG-H05 | Closed at design level                                                          | Refined native verdict, preflight, terminal capabilities, cancellation, outcome precedence and durable recovery. Subject to H06 for readback.                                                  |
+| SPG-L01 | Closed                                                                          | Correct existing private LaneVerdict premise and retirement/realization references.                                                                                                            |
 
 ### SPG-H01 | Authoritative result delivery and financial clearance
 
@@ -119,12 +119,12 @@ Require focused provider-free proof using the existing recovery and real-Usage f
 
 ## 5. Requirements, necessity and transition
 
-| Dimension | Disposition |
-| --- | --- |
-| Requirements | The corrected design preserves intended native execution, durable custody, financial authority, cancellation, erasure, protected terminals and retry rules. The retained finance transaction boundary requires H06 correction. |
-| Completeness | Original High closure criteria are substantively addressed; exact recovery remains insufficiently determined at the lock/codec boundary (H06). |
-| Necessity | Affirmative pass-01 assessment retained. One Story Play procedural owner, Models native invocation/qualification, Usage financial authority. The additional narrow clearance read is justified; no recreated generic financial lane. |
-| Transition | Atomic retirement and proof transfer remain appropriate. H06 correction, ownership consent, ratification and later construction/qualification gates remain outstanding. |
+| Dimension    | Disposition                                                                                                                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Requirements | The corrected design preserves intended native execution, durable custody, financial authority, cancellation, erasure, protected terminals and retry rules. The retained finance transaction boundary requires H06 correction.       |
+| Completeness | Original High closure criteria are substantively addressed; exact recovery remains insufficiently determined at the lock/codec boundary (H06).                                                                                       |
+| Necessity    | Affirmative pass-01 assessment retained. One Story Play procedural owner, Models native invocation/qualification, Usage financial authority. The additional narrow clearance read is justified; no recreated generic financial lane. |
+| Transition   | Atomic retirement and proof transfer remain appropriate. H06 correction, ownership consent, ratification and later construction/qualification gates remain outstanding.                                                              |
 
 The additions to the design are necessary boundaries, not a justification for a new framework. One monotonic decision, one invocation identity collector, one typed native result, existing receipt registration and one restricted exact-attempt Usage read replace duplicated orchestration. The existing Usage state machine, native Models SDK, persisted result/binding/digest representations, Agents contracts and Temporal Activity/Workflow identity remain. A narrower incumbent repair would still retain the unnecessary financial-port protocol identified in pass 01. Do not reopen that architectural choice for this lock-scope defect. The built-result review must verify actual simplification, source/test retirement and no retained second path, not just a smaller diff or renamed ports.
 
@@ -132,14 +132,14 @@ The additions to the design are necessary boundaries, not a justification for a 
 
 No test result in this review is a new PASS. Preserve the pass-01 proof allocation, corrected candidate witness list and actual execution scripts checked at construction planning time:
 
-| Owner / programme | Required proof |
-| --- | --- |
+| Owner / programme                 | Required proof                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Usage and Story Play real custody | Native Usage database and transaction proof for exact-attempt clearance, missing/mismatched Run/operation/attempt ID/binding, settled versus all other states, missing hold facts, unresolved conflicts including beyond historical scan bounds, acknowledgement versus resume, unrelated attempt scope, B known refusal versus recorded conflict, B replay after commitUnknown, older terminal result and erasure. No finance mutations by recovery. H06 locked-region/interleaving witness. |
-| Models native invocation | Typed result and preflight, text/object/tool, continuation messages, exact native pinned adapter/wire, no retry/redirect/download, one send, cutoff/clamp/abort on either side of permit consume, bounded cleanup, identity sealing and late evidence; preserve the relevant `proposal-lane` and `step-invoker` witnesses while deleting obsolete financial-port assertions. |
-| AGF-05 / Agents E1-A | Preserve `typecheck:agent-turn`, `test:agent-turn` with actual retained native composition, terminal/continuation, bounded admission/failure and physical wire counts. Not finance or durable qualification. |
-| AGF-06 / Agents E1-B | Preserve `typecheck:agent-durable`, `test:agent-durable` on the existing Temporal CLI path; Worker/Run identity, history/replay, no extra POST, uncertainty, late settlement and cancellation. Synthetic financial fixture is not real Usage proof. |
-| Story Play durable recovery | Real-Usage `step-custody`, `live-finality-qualification`, durable recovery cases 1, 2, 6, 9 and 11, including in-flight cancellation/erasure and charged cleanup-unconfirmed/lost acknowledgement. Confirm no accepted output after cancelled recovery, no unintended new physical try, and history replay if a Workflow branch changes. Not interchangeable with AGF-06. |
-| Atomic retirement | Complete reference census, build/typecheck and applicable unit/native suites, target structure gate, unchanged persisted/public/Workflow contracts, removal of obsolete exports, ports, adapters and test scaffolding; preserve current diagnostics and contract docs. |
+| Models native invocation          | Typed result and preflight, text/object/tool, continuation messages, exact native pinned adapter/wire, no retry/redirect/download, one send, cutoff/clamp/abort on either side of permit consume, bounded cleanup, identity sealing and late evidence; preserve the relevant `proposal-lane` and `step-invoker` witnesses while deleting obsolete financial-port assertions.                                                                                                                  |
+| AGF-05 / Agents E1-A              | Preserve `typecheck:agent-turn`, `test:agent-turn` with actual retained native composition, terminal/continuation, bounded admission/failure and physical wire counts. Not finance or durable qualification.                                                                                                                                                                                                                                                                                  |
+| AGF-06 / Agents E1-B              | Preserve `typecheck:agent-durable`, `test:agent-durable` on the existing Temporal CLI path; Worker/Run identity, history/replay, no extra POST, uncertainty, late settlement and cancellation. Synthetic financial fixture is not real Usage proof.                                                                                                                                                                                                                                           |
+| Story Play durable recovery       | Real-Usage `step-custody`, `live-finality-qualification`, durable recovery cases 1, 2, 6, 9 and 11, including in-flight cancellation/erasure and charged cleanup-unconfirmed/lost acknowledgement. Confirm no accepted output after cancelled recovery, no unintended new physical try, and history replay if a Workflow branch changes. Not interchangeable with AGF-06.                                                                                                                     |
+| Atomic retirement                 | Complete reference census, build/typecheck and applicable unit/native suites, target structure gate, unchanged persisted/public/Workflow contracts, removal of obsolete exports, ports, adapters and test scaffolding; preserve current diagnostics and contract docs.                                                                                                                                                                                                                        |
 
 H01 proof must distinguish matching digest with existing row, mismatched digest, matching digest but erased/erasure-pending result, and direct known B refusal versus later independent replay. H02 proof must cross the actual send cutoff during serialization and synchronous validation itself. H03/H04 proof must show bounded synchronous observations, no snapshot mutation or competing final observation, valid receipt registration before snapshot, conflict custody and authenticated late evidence without late qualification. H05 proof must demonstrate invalid preflight, typed native outcomes and durable direct/recovered distinctions, cancellation before and after B, and actual single release for the acknowledged T2 refusal. The construction plan should transfer focused witnesses, not preserve every lane-only assertion. Already-qualified unrelated experiments need not run again.
 

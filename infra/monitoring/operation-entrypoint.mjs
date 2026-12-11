@@ -37,13 +37,20 @@ export function completeOperation(op, exitCode, options = {}) {
  * @param {{ refused?: boolean, cancelled?: boolean, repoRoot?: string }} [options]
  * @param {object} [deps]
  */
-export function emitTerminalOperation(name, operationId, exitCode, options = {}, deps = {}) {
+export function emitTerminalOperation(
+  name,
+  operationId,
+  exitCode,
+  options = {},
+  deps = {},
+) {
   const writer = createOperationEventWriter({
     repoRoot: options.repoRoot,
     skipGit: true,
     ...deps,
   });
-  const clock = deps.clock ?? createInjectableClock(deps.wallSeconds, deps.hrtimeBigint);
+  const clock =
+    deps.clock ?? createInjectableClock(deps.wallSeconds, deps.hrtimeBigint);
   const result = classifyExitCode(exitCode, options);
   const event = result === 'success' ? 'end' : 'failure';
   return writer.emit(event, {
@@ -62,7 +69,10 @@ export function emitTerminalOperation(name, operationId, exitCode, options = {},
  * @returns {{ operationId: string, name: string } | null}
  */
 export function beginShellOperation(name, options = {}, deps = {}) {
-  if (deps.disabled === true || process.env.OFFSCREEN_MONITOR_DISABLED === '1') {
+  if (
+    deps.disabled === true ||
+    process.env.OFFSCREEN_MONITOR_DISABLED === '1'
+  ) {
     return null;
   }
   const writer = createOperationEventWriter({
@@ -73,7 +83,7 @@ export function beginShellOperation(name, options = {}, deps = {}) {
   const inherited =
     typeof process.env.OFFSCREEN_MONITOR_OPERATION_ID === 'string'
       ? process.env.OFFSCREEN_MONITOR_OPERATION_ID.trim()
-      : options.parentOperationId ?? null;
+      : (options.parentOperationId ?? null);
   const parentOperationId =
     inherited && /^[0-9a-f-]{36}$/i.test(inherited) ? inherited : null;
   const op = writer.beginOperation({
@@ -100,7 +110,8 @@ export function runTrackedEntrypoint(name, body, deps = {}) {
   const previousOperationId = process.env.OFFSCREEN_MONITOR_OPERATION_ID;
   const childEnv = op.childEnv();
   if (childEnv.OFFSCREEN_MONITOR_OPERATION_ID) {
-    process.env.OFFSCREEN_MONITOR_OPERATION_ID = childEnv.OFFSCREEN_MONITOR_OPERATION_ID;
+    process.env.OFFSCREEN_MONITOR_OPERATION_ID =
+      childEnv.OFFSCREEN_MONITOR_OPERATION_ID;
   }
   try {
     const outcome = body(op);
@@ -113,7 +124,8 @@ export function runTrackedEntrypoint(name, body, deps = {}) {
     } else if (outcome && typeof outcome === 'object') {
       exitCode = /** @type {{ exitCode?: number }} */ (outcome).exitCode ?? 0;
       refused = /** @type {{ refused?: boolean }} */ (outcome).refused === true;
-      cancelled = /** @type {{ cancelled?: boolean }} */ (outcome).cancelled === true;
+      cancelled =
+        /** @type {{ cancelled?: boolean }} */ (outcome).cancelled === true;
     }
     completeOperation(op, exitCode, { refused, cancelled });
     return outcome;
@@ -139,20 +151,34 @@ if (isCliMain) {
   if (command === 'begin' && name) {
     const started = beginShellOperation(name, { repoRoot });
     if (started) {
-      process.stdout.write(`OFFSCREEN_SHELL_OPERATION_ID=${started.operationId}\n`);
+      process.stdout.write(
+        `OFFSCREEN_SHELL_OPERATION_ID=${started.operationId}\n`,
+      );
       process.stdout.write(`OFFSCREEN_SHELL_OPERATION_NAME=${started.name}\n`);
     }
     process.exitCode = 0;
-  } else if (command === 'end' && name && operationId && exitCodeText !== undefined) {
+  } else if (
+    command === 'end' &&
+    name &&
+    operationId &&
+    exitCodeText !== undefined
+  ) {
     const exitCode = Number.parseInt(exitCodeText, 10);
     const refused = process.env.OFFSCREEN_SHELL_OPERATION_REFUSED === '1';
-    emitTerminalOperation(name, operationId, Number.isNaN(exitCode) ? 1 : exitCode, {
-      refused,
-      repoRoot,
-    });
+    emitTerminalOperation(
+      name,
+      operationId,
+      Number.isNaN(exitCode) ? 1 : exitCode,
+      {
+        refused,
+        repoRoot,
+      },
+    );
     process.exitCode = 0;
   } else {
-    process.stderr.write('usage: operation-entrypoint.mjs begin <name> | end <name> <operationId> <exitCode>\n');
+    process.stderr.write(
+      'usage: operation-entrypoint.mjs begin <name> | end <name> <operationId> <exitCode>\n',
+    );
     process.exitCode = 2;
   }
 }

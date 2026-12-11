@@ -45,10 +45,7 @@
     {
       "name": "Web test schedules compiled prerequisite, not its own build",
       "status": "PASS",
-      "tasks": [
-        "@mono/authn#build",
-        "@mono/web#test"
-      ]
+      "tasks": ["@mono/authn#build", "@mono/web#test"]
     },
     {
       "name": "Cold source-consumed web test",
@@ -85,51 +82,31 @@
     {
       "name": "Affected unstaged JIT edit",
       "status": "OBSERVED",
-      "tasks": [
-        "@mono/authn#build",
-        "@mono/authn-web#test",
-        "@mono/web#test"
-      ],
+      "tasks": ["@mono/authn#build", "@mono/authn-web#test", "@mono/web#test"],
       "web_selected": true
     },
     {
       "name": "Affected staged JIT edit",
       "status": "OBSERVED",
-      "tasks": [
-        "@mono/authn#build",
-        "@mono/authn-web#test",
-        "@mono/web#test"
-      ],
+      "tasks": ["@mono/authn#build", "@mono/authn-web#test", "@mono/web#test"],
       "web_selected": true
     },
     {
       "name": "Affected committed JIT edit",
       "status": "OBSERVED",
-      "tasks": [
-        "@mono/authn#build",
-        "@mono/authn-web#test",
-        "@mono/web#test"
-      ],
+      "tasks": ["@mono/authn#build", "@mono/authn-web#test", "@mono/web#test"],
       "web_selected": true
     },
     {
       "name": "Affected untracked JIT file",
       "status": "OBSERVED",
-      "tasks": [
-        "@mono/authn#build",
-        "@mono/authn-web#test",
-        "@mono/web#test"
-      ],
+      "tasks": ["@mono/authn#build", "@mono/authn-web#test", "@mono/web#test"],
       "web_selected": true
     },
     {
       "name": "Affected deleted tracked JIT file",
       "status": "OBSERVED",
-      "tasks": [
-        "@mono/authn#build",
-        "@mono/authn-web#test",
-        "@mono/web#test"
-      ],
+      "tasks": ["@mono/authn#build", "@mono/authn-web#test", "@mono/web#test"],
       "web_selected": true
     },
     {
@@ -148,36 +125,28 @@
       "name": "ESLint forbidden-root",
       "status": "PASS",
       "denied": true,
-      "rules": [
-        "no-restricted-imports"
-      ],
+      "rules": ["no-restricted-imports"],
       "expected_denial": true
     },
     {
       "name": "ESLint forbidden-db",
       "status": "PASS",
       "denied": true,
-      "rules": [
-        "no-restricted-imports"
-      ],
+      "rules": ["no-restricted-imports"],
       "expected_denial": true
     },
     {
       "name": "ESLint forbidden-node",
       "status": "PASS",
       "denied": true,
-      "rules": [
-        "no-restricted-imports"
-      ],
+      "rules": ["no-restricted-imports"],
       "expected_denial": true
     },
     {
       "name": "ESLint forbidden-bare-node",
       "status": "PASS",
       "denied": true,
-      "rules": [
-        "no-restricted-imports"
-      ],
+      "rules": ["no-restricted-imports"],
       "expected_denial": true
     },
     {
@@ -489,9 +458,7 @@
   "baseline_plan": {
     "@mono/authn#build": {
       "hash": "2256de7e36ba4f8a",
-      "dependencies": [
-        "@mono/config#build"
-      ],
+      "dependencies": ["@mono/config#build"],
       "command": "node build.mjs",
       "cache": {
         "local": false,
@@ -502,10 +469,7 @@
     },
     "@mono/authn-web#build": {
       "hash": "adaba4f56886e1ea",
-      "dependencies": [
-        "@mono/authn#build",
-        "@mono/config#build"
-      ],
+      "dependencies": ["@mono/authn#build", "@mono/config#build"],
       "command": "<NONEXISTENT>",
       "cache": {
         "local": false,
@@ -542,9 +506,7 @@
     },
     "@mono/web#test": {
       "hash": "d0564682e81a8a76",
-      "dependencies": [
-        "@mono/web#build"
-      ],
+      "dependencies": ["@mono/web#build"],
       "command": "node test.mjs",
       "cache": {
         "local": false,
@@ -589,10 +551,7 @@
   "candidate_plan": {
     "@mono/authn#build": {
       "hash": "3a69e0329a8fc13c",
-      "dependencies": [
-        "@mono/authn#transit",
-        "@mono/config#build"
-      ],
+      "dependencies": ["@mono/authn#transit", "@mono/config#build"],
       "command": "node build.mjs",
       "cache": {
         "local": false,
@@ -603,9 +562,7 @@
     },
     "@mono/authn#transit": {
       "hash": "e6f54ac17bc71e5f",
-      "dependencies": [
-        "@mono/config#transit"
-      ],
+      "dependencies": ["@mono/config#transit"],
       "command": "<NONEXISTENT>",
       "cache": {
         "local": false,
@@ -631,10 +588,7 @@
     },
     "@mono/authn-web#transit": {
       "hash": "1f7b1a68228e009d",
-      "dependencies": [
-        "@mono/authn#transit",
-        "@mono/config#transit"
-      ],
+      "dependencies": ["@mono/authn#transit", "@mono/config#transit"],
       "command": "<NONEXISTENT>",
       "cache": {
         "local": false,
@@ -645,9 +599,7 @@
     },
     "@mono/config#build": {
       "hash": "8c32548943c34cbe",
-      "dependencies": [
-        "@mono/config#transit"
-      ],
+      "dependencies": ["@mono/config#transit"],
       "command": "<NONEXISTENT>",
       "cache": {
         "local": false,

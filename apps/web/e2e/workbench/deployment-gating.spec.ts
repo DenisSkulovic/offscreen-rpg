@@ -213,5 +213,9 @@ test('the release stack has no inspection routes or panels, and the story still 
 });
 
 // One stack per PostgreSQL instance: these need a second instance and a boot without the settings.
-test.fixme('[BLOCKED: second stack] /dev routes return 404 outside development-poc', async () => { void 0; });
-test.fixme('[BLOCKED: second stack] archive routes return 404 with OFFSCREEN_STORY_ARCHIVE unset', async () => { void 0; });
+test.fixme('[BLOCKED: second stack] /dev routes return 404 outside development-poc', async () => {
+  void 0;
+});
+test.fixme('[BLOCKED: second stack] archive routes return 404 with OFFSCREEN_STORY_ARCHIVE unset', async () => {
+  void 0;
+});

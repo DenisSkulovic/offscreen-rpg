@@ -19,11 +19,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, URL } from 'node:url';
 import test from 'node:test';
 
-
-import {
-  ownedChildEnv,
-  startOwnedChild,
-} from '../forward.mjs';
+import { ownedChildEnv, startOwnedChild } from '../forward.mjs';
 
 const WRAPPER = fileURLToPath(new URL('../exec-owned.py', import.meta.url));
 

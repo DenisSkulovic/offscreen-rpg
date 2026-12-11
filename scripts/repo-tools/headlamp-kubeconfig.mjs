@@ -7,7 +7,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CONTEXT_NAME } from './stack-preflight.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const DEFAULT_OUT = resolve(homedir(), '.kube/offscreen-release-headlamp.config');
+const DEFAULT_OUT = resolve(
+  homedir(),
+  '.kube/offscreen-release-headlamp.config',
+);
 
 /**
  * @param {string[]} lines
@@ -55,7 +58,8 @@ function parseIndentedMap(lines) {
 function parseItemBlock(blockText) {
   const rawLines = blockText.split('\n');
   const first = rawLines[0].replace(/^\s*-\s*/, '');
-  const firstIndent = rawLines[0].length - rawLines[0].replace(/^\s*/, '').length;
+  const firstIndent =
+    rawLines[0].length - rawLines[0].replace(/^\s*/, '').length;
   /** @type {string[]} */
   const norm = [first];
   for (let j = 1; j < rawLines.length; j += 1) {
@@ -170,13 +174,19 @@ function stringifyValue(value, indent) {
         lines.push(`${pad}- ${item}`);
         continue;
       }
-      const entries = Object.entries(/** @type {Record<string, unknown>} */ (item));
+      const entries = Object.entries(
+        /** @type {Record<string, unknown>} */ (item),
+      );
       if (entries.length === 0) {
         lines.push(`${pad}- {}`);
         continue;
       }
       const [firstKey, firstVal] = entries[0];
-      if (typeof firstVal === 'object' && firstVal !== null && !Array.isArray(firstVal)) {
+      if (
+        typeof firstVal === 'object' &&
+        firstVal !== null &&
+        !Array.isArray(firstVal)
+      ) {
         lines.push(`${pad}- ${firstKey}:`);
         lines.push(...stringifyValue(firstVal, indent + 4));
         for (let i = 1; i < entries.length; i += 1) {
@@ -263,25 +273,30 @@ function stringifyKubeConfig(doc) {
  */
 export function selectContext(kubeconfigText, contextName) {
   const doc = parseKubeConfigDocument(kubeconfigText);
-  const contexts = /** @type {{ name: string, context: { cluster: string, user: string } }[]} */ (
-    doc.contexts ?? []
-  );
+  const contexts =
+    /** @type {{ name: string, context: { cluster: string, user: string } }[]} */ (
+      doc.contexts ?? []
+    );
   const match = contexts.find((entry) => entry.name === contextName);
   if (!match) {
     throw new Error(`Context not found: ${contextName}`);
   }
   const clusterName = match.context.cluster;
   const userName = match.context.user;
-  const clusters = /** @type {{ name: string, cluster: Record<string, unknown> }[]} */ (
-    doc.clusters ?? []
-  );
-  const users = /** @type {{ name: string, user: Record<string, unknown> }[]} */ (
-    doc.users ?? []
-  );
+  const clusters =
+    /** @type {{ name: string, cluster: Record<string, unknown> }[]} */ (
+      doc.clusters ?? []
+    );
+  const users =
+    /** @type {{ name: string, user: Record<string, unknown> }[]} */ (
+      doc.users ?? []
+    );
   const cluster = clusters.find((entry) => entry.name === clusterName);
   const user = users.find((entry) => entry.name === userName);
   if (!cluster || !user) {
-    throw new Error(`Context ${contextName} is missing cluster or user entries`);
+    throw new Error(
+      `Context ${contextName} is missing cluster or user entries`,
+    );
   }
   const minified = {
     apiVersion: doc.apiVersion ?? 'v1',
@@ -305,7 +320,9 @@ export function assertOutputPath(outPath, repoRoot) {
   }
   const resolvedOut = resolve(trimmed);
   const resolvedRoot = resolve(repoRoot);
-  const rootWithSep = resolvedRoot.endsWith(sep) ? resolvedRoot : `${resolvedRoot}${sep}`;
+  const rootWithSep = resolvedRoot.endsWith(sep)
+    ? resolvedRoot
+    : `${resolvedRoot}${sep}`;
   if (resolvedOut === resolvedRoot || resolvedOut.startsWith(rootWithSep)) {
     throw new Error('Refusing to write kubeconfig inside the repository');
   }
@@ -368,7 +385,9 @@ export function runCli(argv = process.argv.slice(2)) {
     }
   }
   if (contextName !== CONTEXT_NAME) {
-    console.error(`Only context ${CONTEXT_NAME} is allowed for Headlamp export`);
+    console.error(
+      `Only context ${CONTEXT_NAME} is allowed for Headlamp export`,
+    );
     return 1;
   }
   try {

@@ -166,7 +166,10 @@ function buildChainState(options = {}) {
   const hostPath = options.hostPath ?? CHAIN_HOST_PATH;
   const pvName = options.pvName ?? CHAIN_PV_NAME;
   const podIp = options.podIp ?? CHAIN_POD_IP;
-  const ownerLabels = { app: 'object-store', 'offscreen.rpg/lab': 'disposable' };
+  const ownerLabels = {
+    app: 'object-store',
+    'offscreen.rpg/lab': 'disposable',
+  };
   const podSpec = buildChainPodSpec({
     mode,
     envFrom: options.envFrom,
@@ -378,7 +381,9 @@ function answerChainKubectl(args, chain) {
     return {
       ok: true,
       status: 0,
-      stdout: JSON.stringify({ items: chain.replicaSets ?? [chain.replicaSet] }),
+      stdout: JSON.stringify({
+        items: chain.replicaSets ?? [chain.replicaSet],
+      }),
     };
   }
   if (resource === 'pods') {
@@ -761,7 +766,10 @@ test('installed values that differ from the release profile are refused', () => 
   const { run } = createHistoryMockRun({
     valuesYaml: NATIVE_VALUES_YAML.replace('local-path', 'other'),
   });
-  assert.equal(observeObjectStorageHistory('release', { run }).state, 'refused');
+  assert.equal(
+    observeObjectStorageHistory('release', { run }).state,
+    'refused',
+  );
 });
 
 test('helm revision 3 refuses native object-store history', () => {
@@ -1131,7 +1139,7 @@ test('extra container initContainer or envFrom refuses chain', () => {
       ...option,
     });
     const { run } = createHistoryMockRun({
-        chainEnabled: true,
+      chainEnabled: true,
       chainState,
       targetNamespaceAbsent: false,
     });
@@ -1158,7 +1166,6 @@ test('prior receipt kubeSystemUid mismatch refuses with mismatched continuity', 
   assert.equal(result.continuity, 'mismatched');
 });
 
-
 test('ordinary observers refuse an unrecognized pending record; legacy passes', () => {
   const root = mkdtempSync(join(tmpdir(), 'os-pend-'));
   const { pending } = resolveObjectStorageLockPaths(root, RELEASE_S3_CONTEXT);
@@ -1172,10 +1179,28 @@ test('ordinary observers refuse an unrecognized pending record; legacy passes', 
   const chain = () =>
     observeObjectStorageChain('release', { run: run(), stateRoot: root }).state;
   assert.equal(chain(), 'native-compatible');
-  writeFileSync(pending, JSON.stringify({ profileId: 'release', contextName: RELEASE_S3_CONTEXT, startedAt: 'x', identity: {} }), { mode: 0o600 });
+  writeFileSync(
+    pending,
+    JSON.stringify({
+      profileId: 'release',
+      contextName: RELEASE_S3_CONTEXT,
+      startedAt: 'x',
+      identity: {},
+    }),
+    { mode: 0o600 },
+  );
   assert.equal(chain(), 'native-compatible');
-  writeFileSync(pending, JSON.stringify({ schema: 2, operation: 'unknown' }), { mode: 0o600 });
+  writeFileSync(pending, JSON.stringify({ schema: 2, operation: 'unknown' }), {
+    mode: 0o600,
+  });
   assert.equal(chain(), 'unknown');
-  assert.equal(observeObjectStorageHistory('release', { run: run(), stateRoot: root }).state, 'unknown');
-  assert.equal(readObjectStoragePendingState(root, RELEASE_S3_CONTEXT).kind, 'unknown');
+  assert.equal(
+    observeObjectStorageHistory('release', { run: run(), stateRoot: root })
+      .state,
+    'unknown',
+  );
+  assert.equal(
+    readObjectStoragePendingState(root, RELEASE_S3_CONTEXT).kind,
+    'unknown',
+  );
 });

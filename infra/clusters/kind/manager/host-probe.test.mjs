@@ -10,11 +10,16 @@ test('parseLoopbackListenPorts reads loopback and wildcard listeners', () => {
     '2: 0101017F:0050 00000000:0000 0A',
   ].join('\n');
   const ports = parseLoopbackListenPorts(table);
-  assert.deepEqual(ports.sort((a, b) => a - b), [8080, 24497]);
+  assert.deepEqual(
+    ports.sort((a, b) => a - b),
+    [8080, 24497],
+  );
 });
 
 test('parseMeminfoMiB converts KiB to MiB', () => {
-  const values = parseMeminfoMiB('MemTotal:     8388608 kB\nMemAvailable:  4194304 kB\n');
+  const values = parseMeminfoMiB(
+    'MemTotal:     8388608 kB\nMemAvailable:  4194304 kB\n',
+  );
   assert.equal(values.memAvailableMiB, 4096);
   assert.equal(values.memTotalMiB, 8192);
 });

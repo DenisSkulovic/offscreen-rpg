@@ -845,7 +845,10 @@ test('runObservabilityReadCommand invalid timeout throws', () => {
 test('runObservabilityReadCommand SIGKILL on hang', () => {
   const result = runObservabilityReadCommand(
     process.execPath,
-    ['-e', "process.on('SIGTERM',() => { void 0; }); setInterval(() => { void 0; },1000)"],
+    [
+      '-e',
+      "process.on('SIGTERM',() => { void 0; }); setInterval(() => { void 0; },1000)",
+    ],
     { timeoutMs: 300 },
   );
   assert.equal(result.ok, false);

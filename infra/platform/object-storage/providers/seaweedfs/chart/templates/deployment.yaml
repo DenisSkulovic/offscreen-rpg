@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: object-store
-  namespace: {{ .Release.Namespace }}
+  namespace: { { .Release.Namespace } }
   labels:
     app: object-store
     offscreen.rpg/lab: disposable
@@ -30,9 +30,9 @@ spec:
           type: RuntimeDefault
       containers:
         - name: seaweedfs
-          image: {{ .Values.image | quote }}
+          image: { { .Values.image | quote } }
           imagePullPolicy: IfNotPresent
-          args: ["mini", "-dir=/data"]
+          args: ['mini', '-dir=/data']
           ports:
             - name: s3
               containerPort: 8333
@@ -51,7 +51,7 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
-              drop: ["ALL"]
+              drop: ['ALL']
           resources:
             requests:
               cpu: 50m

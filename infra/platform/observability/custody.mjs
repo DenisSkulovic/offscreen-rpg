@@ -246,9 +246,7 @@ function classifyPending(record, contextName) {
       !Array.isArray(value.tuple);
     return legacyOk ? 'legacy' : 'invalid';
   }
-  for (const [kind, validate] of [
-    ['ensure', validateStoredEnsure],
-  ]) {
+  for (const [kind, validate] of [['ensure', validateStoredEnsure]]) {
     try {
       validate(value, contextName);
       return kind;
@@ -983,11 +981,14 @@ function createHandle(input) {
         continue;
       }
       if (stable(previous[key]) !== stable(validated[key])) {
-        return latch(new Error('refused: observability tuple identity changed'));
+        return latch(
+          new Error('refused: observability tuple identity changed'),
+        );
       }
     }
     if (
-      stable(previous.targetNamespaceUid) !== stable(validated.targetNamespaceUid)
+      stable(previous.targetNamespaceUid) !==
+      stable(validated.targetNamespaceUid)
     ) {
       const binding =
         previous.targetNamespaceUid == null &&

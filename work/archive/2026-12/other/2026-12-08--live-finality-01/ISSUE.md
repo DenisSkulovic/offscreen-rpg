@@ -6,12 +6,12 @@ Qualify OpenRouter generation metadata as operationally final for non-BYOK route
 
 ## Authority
 
-| Item | Value |
-| --- | --- |
-| Owner commission | LIVE-FINALITY-01 OpenRouter operational settlement under LOCAL-LIVE-CANDIDATE |
-| Ratified design | [LOCAL-LIVE-CANDIDATE.md](../../../../../../designs/open/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md) |
-| Integration target | `main` (squash-joined; merge commit in [PROOF.md](VERIFICATION.md)) |
-| Accepted candidate | `47af732e853907fef3670613366f96678941f037` |
+| Item               | Value                                                                                                     |
+| ------------------ | --------------------------------------------------------------------------------------------------------- |
+| Owner commission   | LIVE-FINALITY-01 OpenRouter operational settlement under LOCAL-LIVE-CANDIDATE                             |
+| Ratified design    | [LOCAL-LIVE-CANDIDATE.md](../../../../../../designs/open/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md) |
+| Integration target | `main` (squash-joined; merge commit in [PROOF.md](VERIFICATION.md))                                       |
+| Accepted candidate | `47af732e853907fef3670613366f96678941f037`                                                                |
 
 ## Scope
 

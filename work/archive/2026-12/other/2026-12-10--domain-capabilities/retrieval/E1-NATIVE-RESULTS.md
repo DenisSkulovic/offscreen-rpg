@@ -6,25 +6,25 @@
 
 PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5), cached image `sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328`. Isolated owned disposable container removed. 46/46 PASS; reported 39 s whole command, fixture load 11.103 s. 8,016 bodies / 57,517,115 raw UTF-8 bytes (54.85 MiB), 8,017 member versions, 5,012 writer-visible versions, 37,077 passage rows. The last foreign insert increases row counts after fixture count. Synthetic compressible text, tiny toy relevance judgments, pre-resolved synthetic scope, no real authorization or deployment. Source-body fixture table stands in for verified authoritative Text Versioning reads, not a proposal for a second authoritative SQL body store. All latency figures below are PostgreSQL execution-time medians of five warm samples; no p95, cold, concurrent, network, agent or end-to-end promise.
 
-| Query | No index (ms) | Index available (ms) | Observation |
-| --- | ---: | ---: | --- |
-| Escaped literal LIKE, rare | 78.484 | 1.066 | 73.6x; actual bitmap GIN scan |
-| Escaped literal LIKE, common | 34.210 | 9.861 | 3.47x; bitmap GIN scan |
-| Escaped literal LIKE, short | 0.185 | 0.176 | no trigram path; ordered early limit |
-| Whole FTS, rare | 30.458 | 0.940 | 32.4x; actual bitmap GIN scan |
-| Whole FTS, common | 37.547 | 35.426 | planner chose scan |
-| Passage FTS, rare | 23.399 | 0.882 | comparable to indexed whole |
-| Passage FTS, common | 31.617 | 31.474 | planner chose non-GIN plan |
+| Query                        | No index (ms) | Index available (ms) | Observation                          |
+| ---------------------------- | ------------: | -------------------: | ------------------------------------ |
+| Escaped literal LIKE, rare   |        78.484 |                1.066 | 73.6x; actual bitmap GIN scan        |
+| Escaped literal LIKE, common |        34.210 |                9.861 | 3.47x; bitmap GIN scan               |
+| Escaped literal LIKE, short  |         0.185 |                0.176 | no trigram path; ordered early limit |
+| Whole FTS, rare              |        30.458 |                0.940 | 32.4x; actual bitmap GIN scan        |
+| Whole FTS, common            |        37.547 |               35.426 | planner chose scan                   |
+| Passage FTS, rare            |        23.399 |                0.882 | comparable to indexed whole          |
+| Passage FTS, common          |        31.617 |               31.474 | planner chose non-GIN plan           |
 
 Unindexed `strpos` rare 27.612 ms, common 0.300 ms, short 0.238 ms. Common early LIMIT differs from rank ordering/full corpus assessment; no forced index and no universal speedup claim. All literal cases returned equal ordered IDs in tested comparisons. Exact UTF-16 range extraction still needs source-side proof (SQL Unicode character offsets differ). Whole-vector lexical distant AND matched; independently chunked AND missed it; passage-local negation admitted a document with excluded term in another passage. Late quoted phrase in the 17k-word fixture: whole FTS no result, passage FTS found version 10, exact literal found version 10. PostgreSQL positional saturation is real here; do not promise complete phrase/proximity or ranking fidelity from whole-vector FTS. Six toy questions macro recall@5 = 5/6 (83.3%) whole, 4.5/6 (75%) passage; MRR both 5/6. Conceptual paraphrase `familial obligation` missed both. These deliberately constructed questions are not evidence of production quality or semantic uplift.
 
-| Derived relation/index | Observed size |
-| --- | ---: |
-| Whole-body relation, including indexes and TOAST | 55.34 MiB |
-| Passage relation, including indexes and TOAST | 71.95 MiB |
-| Whole FTS GIN | 2.99 MiB |
-| Body trigram GIN | 6.37 MiB |
-| Passage FTS GIN | 5.09 MiB |
+| Derived relation/index                           | Observed size |
+| ------------------------------------------------ | ------------: |
+| Whole-body relation, including indexes and TOAST |     55.34 MiB |
+| Passage relation, including indexes and TOAST    |     71.95 MiB |
+| Whole FTS GIN                                    |      2.99 MiB |
+| Body trigram GIN                                 |      6.37 MiB |
+| Passage FTS GIN                                  |      5.09 MiB |
 
 Do not add GIN sizes to total relation sizes again; the totals already include them. Combined whole+passage footprint approximately 127.3 MiB on this fixture, versus 55.34 MiB for whole alone; compression/vocabulary and workload are not representative storage forecasts. Raw source-body fixture relation 6.74 MiB (compressed); not equivalent to actual immutable object storage. GIN build wall 0.363 s whole FTS, 0.564 s passage FTS, 4.259 s trigram. 32-body insert with generated vector: 19.590 ms before indexes, 38.288 ms after FTS+trigram (single measured insert each, rolled back). This is not a committed publication, actual lock-hold duration, WAL/commit benchmark or upper-bound estimate for 256 docs. Native rollback and missing-coverage discrimination, exact synthetic edition/member/class filtering, metadata-only reuse, overlay and visible ranking invariance under hidden insert all passed. Not actual owner-role, race, source-object, rebuild, wire, held-out relevance or adversarial timing proof.
 

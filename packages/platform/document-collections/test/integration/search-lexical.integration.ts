@@ -270,11 +270,16 @@ async function setupLexical() {
     },
   ]);
   reg('B', 2, b2);
-  const h1 = await commit(db, lexHiddenCollectionId, [create(SPEC.hidden.path, SPEC.hidden.body)]);
+  const h1 = await commit(db, lexHiddenCollectionId, [
+    create(SPEC.hidden.path, SPEC.hidden.body),
+  ]);
   reg('H', 1, h1);
   // W has later generated editions; the specimen's writer scope is W@2 (generated docs are
   // created after edition 2 and are filtered by scope ref below through W3).
-  refs.writer = [refOf(lexWriterCollectionId, 2), refOf(lexBookCollectionId, 1)];
+  refs.writer = [
+    refOf(lexWriterCollectionId, 2),
+    refOf(lexBookCollectionId, 1),
+  ];
   refs.player = [refOf(lexWriterCollectionId, 2)];
   refs.history = [refOf(lexWriterCollectionId, 1)];
   refs.ordinary = [refOf(lexBookCollectionId, 2)];
@@ -327,9 +332,7 @@ describe('lexical specimen cases', () => {
   ];
   // The player scope is the writer scope with the private document masked.
   const maskFor = (scope: string) =>
-    scope === 'player'
-      ? new Set([idOfKey.get('plan')!])
-      : new Set<string>();
+    scope === 'player' ? new Set([idOfKey.get('plan')!]) : new Set<string>();
   for (const [scope, query, want] of exact) {
     let ids = 'DC-54';
     if (scope === 'player') {
@@ -337,7 +340,9 @@ describe('lexical specimen cases', () => {
     } else if (scope === 'history') {
       ids = 'DC-54 DC-39';
     }
-    test(`${ids} grep finds the literal ${JSON.stringify(query)} exactly at the ${scope} editions`, async () => { assert.deepEqual(await grepKeys(scope, query, maskFor(scope)), want); });
+    test(`${ids} grep finds the literal ${JSON.stringify(query)} exactly at the ${scope} editions`, async () => {
+      assert.deepEqual(await grepKeys(scope, query, maskFor(scope)), want);
+    });
   }
   test('one stored body shared by two exact versions', async () => {
     const { rows } = await db.execute<{ n: string }>(
@@ -366,7 +371,10 @@ describe('lexical specimen cases', () => {
     assert.equal(Number(bodies.rows[0]?.n), 1);
   });
   test('DC-50 DC-91 distant AND within one body: found when in one chunk, documented miss across chunks (passage level)', async () => {
-    const list = await items(refOf(lexWriterCollectionId, 2), 'Mara lighthouse');
+    const list = await items(
+      refOf(lexWriterCollectionId, 2),
+      'Mara lighthouse',
+    );
     assert.deepEqual(keysOf(list), ['m']);
     assert.equal(keysOf(list).includes('distant'), false);
   });
@@ -402,15 +410,18 @@ describe('lexical specimen cases', () => {
   });
   test('DC-91 passage-local negation admits a document whose excluded term is in another chunk (documented)', async () => {
     assert.equal(
-      keysOf(await items(refOf(lexWriterCollectionId, 2), 'Mara -traitor')).includes('traitor'),
+      keysOf(
+        await items(refOf(lexWriterCollectionId, 2), 'Mara -traitor'),
+      ).includes('traitor'),
       true,
     );
   });
   test('DC-50 DC-54 tail phrase found by grep as a literal and by content search as a phrase', async () => {
     assert.deepEqual(await grepKeys('writer', 'tailclue covenant'), ['long']);
-    assert.deepEqual(keysOf(await items(refOf(lexBookCollectionId, 1), '"tailclue covenant"')), [
-      'long',
-    ]);
+    assert.deepEqual(
+      keysOf(await items(refOf(lexBookCollectionId, 1), '"tailclue covenant"')),
+      ['long'],
+    );
   });
   // Derived search text exists for the open versions (and for eager indexed editions); older
   // editions are searched on demand, so coverage is asserted over the head only.
@@ -422,7 +433,11 @@ describe('lexical specimen cases', () => {
     return Number(rows[0]?.n);
   };
   test('every open version of the fixture has derived search chunks', async () => {
-    for (const id of [lexWriterCollectionId, lexBookCollectionId, lexHiddenCollectionId]) {
+    for (const id of [
+      lexWriterCollectionId,
+      lexBookCollectionId,
+      lexHiddenCollectionId,
+    ]) {
       assert.equal(await coverage(id), 0);
     }
   });
@@ -460,10 +475,16 @@ describe('lexical specimen cases', () => {
   test('DC-58 DC-59 overlay: masked documents leave results and working texts rank on their own', async () => {
     const captain = idOfKey.get('captain')!;
     const deleted = idOfKey.get('deleted')!;
-    const base = keysOf(await items(refOf(lexWriterCollectionId, 2), 'captain'));
+    const base = keysOf(
+      await items(refOf(lexWriterCollectionId, 2), 'captain'),
+    );
     assert.deepEqual(base, ['captain', 'sister']);
     const masked = keysOf(
-      await items(refOf(lexWriterCollectionId, 2), 'captain', new Set([captain, deleted])),
+      await items(
+        refOf(lexWriterCollectionId, 2),
+        'captain',
+        new Set([captain, deleted]),
+      ),
     );
     assert.deepEqual(masked, ['sister']);
     const ranked = await db.transaction((tx) =>
@@ -546,7 +567,7 @@ describe('lexical specimen cases', () => {
         live.add(d.path);
       }
       const expected = [...live]
-        .filter((p) => (bodies.get(p)!).includes(q))
+        .filter((p) => bodies.get(p)!.includes(q))
         .sort(byPathC);
       assert.deepEqual(
         r.results.map((x) => x.path),
@@ -558,14 +579,21 @@ describe('lexical specimen cases', () => {
     });
   }
   test('DC-39 DC-50 a higher-scoring document committed in another collection does not change ranked results', async () => {
-    const before = await items(refOf(lexWriterCollectionId, 2), 'Mara lighthouse');
+    const before = await items(
+      refOf(lexWriterCollectionId, 2),
+      'Mara lighthouse',
+    );
     await commit(db, lexHiddenCollectionId, [
       create('other/new.md', 'Mara lighthouse Mara lighthouse'),
     ]);
-    assert.deepEqual(await items(refOf(lexWriterCollectionId, 2), 'Mara lighthouse'), before);
-    assert.deepEqual(keysOf(await items(refOf(lexHiddenCollectionId, 1), 'Mara lighthouse')), [
-      'hidden',
-    ]);
+    assert.deepEqual(
+      await items(refOf(lexWriterCollectionId, 2), 'Mara lighthouse'),
+      before,
+    );
+    assert.deepEqual(
+      keysOf(await items(refOf(lexHiddenCollectionId, 1), 'Mara lighthouse')),
+      ['hidden'],
+    );
   });
 });
 
@@ -638,7 +666,8 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
     put(startWord(1000) + 25, 'lantern');
     put(startWord(1500) + 7, 'ancient');
     put(startWord(1500) + 8, 'citadel');
-    const boundary = (bounds[2000] as { endCp: number }).endCp / (wordChunkSize + 1);
+    const boundary =
+      (bounds[2000] as { endCp: number }).endCp / (wordChunkSize + 1);
     put(boundary - 1, 'frosted');
     put(boundary, 'harbors');
     const text = words.join(' ');
@@ -1025,7 +1054,7 @@ describe('masked ids are case-insensitive UUIDs', () => {
       const query =
         mode === 'content'
           ? 'Mara'
-          : (all.find((i) => i.documentId === id)!).path;
+          : all.find((i) => i.documentId === id)!.path;
       const r = await search(ref, query, {
         mode,
         masked: new Set([id.toUpperCase()]),
@@ -1167,10 +1196,15 @@ describe('authorize first, nonexistent and future editions', () => {
       edition: number,
       options: { beforeEdition?: number; limit?: number } = {},
     ) => {
-      const r = await documentHistory(db, refOf(lexHiddenCollectionIdh, edition), d.documentId, {
-        authorize: ok,
-        ...options,
-      });
+      const r = await documentHistory(
+        db,
+        refOf(lexHiddenCollectionIdh, edition),
+        d.documentId,
+        {
+          authorize: ok,
+          ...options,
+        },
+      );
       assert.ok(r.kind === 'ok', JSON.stringify(r));
       return r;
     };
@@ -1203,26 +1237,46 @@ describe('authorize first, nonexistent and future editions', () => {
     );
     assert.equal(p2.nextBeforeEdition, undefined);
     assert.deepEqual(
-      await documentHistory(db, refOf(lexHiddenCollectionIdh, 5), d.documentId, { authorize: ok }),
+      await documentHistory(
+        db,
+        refOf(lexHiddenCollectionIdh, 5),
+        d.documentId,
+        { authorize: ok },
+      ),
       { kind: 'not-available' },
     );
     assert.deepEqual(
-      await documentHistory(db, refOf(lexHiddenCollectionIdh, 4), 'not-a-uuid', { authorize: ok }),
+      await documentHistory(
+        db,
+        refOf(lexHiddenCollectionIdh, 4),
+        'not-a-uuid',
+        { authorize: ok },
+      ),
       { kind: 'not-available' },
     );
     assert.deepEqual(
-      await documentHistory(db, refOf(lexHiddenCollectionIdh, 4), d.documentId, {
-        authorize: ok,
-        beforeEdition: 0,
-      }),
+      await documentHistory(
+        db,
+        refOf(lexHiddenCollectionIdh, 4),
+        d.documentId,
+        {
+          authorize: ok,
+          beforeEdition: 0,
+        },
+      ),
       { kind: 'invalid-cursor' },
     );
   });
   test('DC-42 the history of a document that is not in the collection is not-available', async () => {
     assert.deepEqual(
-      await documentHistory(db, refOf(lexWriterCollectionId, 2), idOfKey.get('hidden')!, {
-        authorize: ok,
-      }),
+      await documentHistory(
+        db,
+        refOf(lexWriterCollectionId, 2),
+        idOfKey.get('hidden')!,
+        {
+          authorize: ok,
+        },
+      ),
       { kind: 'not-available' },
     );
   });

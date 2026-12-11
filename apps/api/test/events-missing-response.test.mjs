@@ -23,7 +23,9 @@ test('API-39 SSE refuses before opening a stream when the response object is mis
       subscriber: {
         subscribe: async () => {
           subscribeCalls += 1;
-          return async () => { void 0; };
+          return async () => {
+            void 0;
+          };
         },
       },
     },

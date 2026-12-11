@@ -6,11 +6,11 @@
 
 Owner WSL receipts inspected directly. Uploaded archive hashes below refer to bytes received in this chat; the continuation records the earlier locally generated archive digest `75d5afbd55340bf23ff42348dc3a1dbf1fb0f70a594bbe4a96cd8bc77d4a1024`, which differs from the uploaded original archive bytes. No claim of byte-identical ZIP transport; final probe's recorded prior **summary** digest matches the uploaded continuation summary exactly. No raw secrets or local account paths included here. Keep original logs and source runners in owner evidence custody.
 
-| Receipt | Commands | Received archive SHA-256 |
-|---|---:|---|
-| `mono-d01-real-qkj_ltn5.zip` | 40 | `accd11065a98ca9dee4228a97d9b1e5a72f9ef53f69309b8aa7d846167dd20ff` |
-| `mono-d01-resume-ujf_9cl_.zip` | 48 | `4a5a3da5cf2b7768c12905a4c7528c244d0b3f9fb670764dbca733f8dbe9493e` |
-| `mono-d01-file-closure-en52pnvs.zip` | 13 | `cb2ba1be7e58278c3b1c1f12654883dc8f6549713bdfb847aef77250c8482f6b` |
+| Receipt                              | Commands | Received archive SHA-256                                           |
+| ------------------------------------ | -------: | ------------------------------------------------------------------ |
+| `mono-d01-real-qkj_ltn5.zip`         |       40 | `accd11065a98ca9dee4228a97d9b1e5a72f9ef53f69309b8aa7d846167dd20ff` |
+| `mono-d01-resume-ujf_9cl_.zip`       |       48 | `4a5a3da5cf2b7768c12905a4c7528c244d0b3f9fb670764dbca733f8dbe9493e` |
+| `mono-d01-file-closure-en52pnvs.zip` |       13 | `cb2ba1be7e58278c3b1c1f12654883dc8f6549713bdfb847aef77250c8482f6b` |
 
 Pins: Node 24.19.0, pnpm 11.19.0, Turbo 2.10.13, Nx/Conformance 24.1.1, dependency-cruiser 18.9.0. Original frozen install and both candidate installations reported success; original candidate YAML link inspection failed, then fresh offline installation corrected it. First continuation's analyzer configuration contained unsupported `enhancedResolveOptions.symlinks`; corrected pinned schema uses top-level `preserveSymlinks: false`. All three experiments retained source checkout and live resources untouched according to runner output. No Docker, database, Temporal server or paid provider proof performed. Exact source runner digests (as received):
 
@@ -33,18 +33,18 @@ Pins: Node 24.19.0, pnpm 11.19.0, Turbo 2.10.13, Nx/Conformance 24.1.1, dependen
 
 Final probe source candidate commit `08c741e73bfd714ed4f265947c839ede3c0b58d0`, candidate lock SHA-256 `5de23d03a2b0ea2d9fb4c74c472b6a75ba1abe37da746ff7cb410c957b8845d9`. Analyzer `--output-type json` reports exit 0 for all cases; adjudicate `summary.violations` and actual resolved paths, not process status. Production error reporter/refusal must be independently tested on the adopted rule set. All ten expected diagnostics/allowances observed, including two distinct relative-source cases. Scope is a planted Web client entrypoint and real compiled Authn, following workspace realpaths and stopping traversal at external node_modules. The test-only rule targets the temporary route, not every client/server file in the repo.
 
-| Case | Expected rule(s) / observed behavior | Violations |
-|---|---|---:|
-| schema | none | 0 |
-| type-only | none | 0 |
-| root | protected-authn-closure | 5 |
-| db | protected-authn-closure | 1 |
-| barrel | protected-authn-closure | 2 |
-| dynamic | protected-authn-closure | 1 |
-| require | protected-authn-closure | 1 |
-| private | unresolved | 1 |
-| relative | private-authn-source, protected-authn-closure | 2 |
-| relative-schema | private-authn-source | 1 |
+| Case            | Expected rule(s) / observed behavior          | Violations |
+| --------------- | --------------------------------------------- | ---------: |
+| schema          | none                                          |          0 |
+| type-only       | none                                          |          0 |
+| root            | protected-authn-closure                       |          5 |
+| db              | protected-authn-closure                       |          1 |
+| barrel          | protected-authn-closure                       |          2 |
+| dynamic         | protected-authn-closure                       |          1 |
+| require         | protected-authn-closure                       |          1 |
+| private         | unresolved                                    |          1 |
+| relative        | private-authn-source, protected-authn-closure |          2 |
+| relative-schema | private-authn-source                          |          1 |
 
 Schema resolves to `packages/platform/authn/dist/src/schemas.js`; type-only edge is erased in runtime scan (separate type-contract checks still required). Barrel negative records the path from planted page via `bridge.ts` to `packages/platform/authn/dist/src/db/tables.js`. Dynamic import and require each report the intended DB target with their dependency kind. Private package subpath is unresolved; relative schema source import resolves but violates `private-authn-source`, so safe content cannot bypass the public export. This does not certify third-party transitive closure, browser conditional exports in general, computed imports, every workspace, protected Workflow roots or production CI gate.
 

@@ -1,9 +1,15 @@
 import type { SettingsIssue } from '../configuration/creative-settings.js';
 
 /** Business outcomes are values; only unexpected failures throw. */
-export interface NotAvailable { readonly kind: 'not-available' }
-export interface CopyFirst { readonly kind: 'copy-first' }
-export interface OperationConflict { readonly kind: 'operation-conflict' }
+export interface NotAvailable {
+  readonly kind: 'not-available';
+}
+export interface CopyFirst {
+  readonly kind: 'copy-first';
+}
+export interface OperationConflict {
+  readonly kind: 'operation-conflict';
+}
 export interface InvalidInput {
   readonly kind: 'invalid-input';
   readonly issues: readonly string[];

@@ -222,10 +222,7 @@ test('DC-54 astral and non-ASCII case-insensitive patterns find every match the 
   );
   // non-ASCII case-insensitive: JS decides; the provider must not narrow it away.
   const e = await grep('é', false);
-  const want = extractLines(
-    CORPUS.get('c/unicode.md')!,
-    /é/gi,
-  ).matches;
+  const want = extractLines(CORPUS.get('c/unicode.md')!, /é/gi).matches;
   assert.ok(want.length >= 1);
   assert.deepEqual(
     e.map((r) => [r.path, r.matches.map((m) => [m.line, m.column])]),
@@ -336,10 +333,7 @@ test('DC-54 path-scoped grep (directory and file root) agrees with Mastra and ne
 
 test('DC-58 masked documents are absent from results and counts', async () => {
   const ref = refOf(collectionId, edition);
-  const masked = new Set([
-    ids.get('a/one.md')!,
-    ids.get('top.md')!,
-  ]);
+  const masked = new Set([ids.get('a/one.md')!, ids.get('top.md')!]);
   const visible = new Map(
     [...CORPUS].filter(([p]) => p !== 'a/one.md' && p !== 'top.md'),
   );
@@ -925,9 +919,7 @@ test('DC-54 DC-58 bulk equivalence with Mastra on a generated multi-directory co
   const e = Math.ceil(docs.size / 200);
   const ref = refOf(id, e);
   const masked = new Set(
-    [...docs.keys()]
-      .filter((_, i) => i % 7 === 0)
-      .map((p) => idMap.get(p)!),
+    [...docs.keys()].filter((_, i) => i % 7 === 0).map((p) => idMap.get(p)!),
   );
   const visible = new Map(
     [...docs].filter(([p]) => !masked.has(idMap.get(p)!)),

@@ -121,8 +121,12 @@ function isPreflightBlocked(preflight) {
  * @returns {Promise<import('./report.mjs').Turn03DistributedPocProofReport>}
  */
 export async function runTurn03ColdTrace(options) {
-  const { preflight, http, runDisposableKind = false, negativeMatrixProbe } =
-    options;
+  const {
+    preflight,
+    http,
+    runDisposableKind = false,
+    negativeMatrixProbe,
+  } = options;
 
   if (runDisposableKind !== true) {
     if (isPreflightBlocked(preflight)) {
@@ -167,12 +171,16 @@ export async function runTurn03ColdTrace(options) {
   /** @type {{ method: string, path: string } | null} */
   let lastCall = null;
   /** @type {boolean} */
-  let forkProofPresent = false;
+  let forkProofPresent;
 
   try {
     const identity = assertFrozenIdentity(options.identity);
     const maxAttempts = options.poll?.maxAttempts ?? 3;
-    const sleep = options.poll?.sleep ?? (async () => { void 0; });
+    const sleep =
+      options.poll?.sleep ??
+      (async () => {
+        void 0;
+      });
     const traced = await runPublicRouteTrace({
       identity,
       maxAttempts,
@@ -189,15 +197,21 @@ export async function runTurn03ColdTrace(options) {
     report.trace.scene1Checkpoint = traced.scene1.checkpointHash;
     report.trace.scene1Root = traced.scene1.rootHash;
     report.trace.passage2 = traced.scene2.passageId;
-    report.trace.scene2Checkpoint = traced.scene2Checkpoint?.checkpointHash ?? null;
+    report.trace.scene2Checkpoint =
+      traced.scene2Checkpoint?.checkpointHash ?? null;
     report.trace.scene2Root = traced.scene2Checkpoint?.rootHash ?? null;
-    report.trace.forkRoot = traced.forkProved ? traced.scene1.checkpointHash : null;
+    report.trace.forkRoot = traced.forkProved
+      ? traced.scene1.checkpointHash
+      : null;
     forkProofPresent = traced.forkProved;
   } catch (error) {
     const abort =
       error instanceof TraceAbort
         ? error
-        : new TraceAbort('FAIL', error instanceof Error ? error.message : 'trace failed');
+        : new TraceAbort(
+            'FAIL',
+            error instanceof Error ? error.message : 'trace failed',
+          );
     const evidence = mockGateEvidence(
       lastCall ?? { method: 'SCRIPT', path: 'turn03-public-trace' },
     );

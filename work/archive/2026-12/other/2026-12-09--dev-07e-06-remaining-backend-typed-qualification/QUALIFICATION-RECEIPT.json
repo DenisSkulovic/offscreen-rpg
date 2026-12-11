@@ -62,14 +62,8 @@
         "errors": 4,
         "warnings": 0,
         "byRule": [
-          [
-            "@typescript-eslint/no-floating-promises",
-            3
-          ],
-          [
-            "@typescript-eslint/switch-exhaustiveness-check",
-            1
-          ]
+          ["@typescript-eslint/no-floating-promises", 3],
+          ["@typescript-eslint/switch-exhaustiveness-check", 1]
         ]
       },
       "selectedRuleFindingCount": 4,

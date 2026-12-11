@@ -27,7 +27,10 @@ export interface InvokeContext {
   readonly preview?: (text: string) => Promise<void | boolean>;
 }
 
-export interface StepTokens { readonly input?: number; readonly output?: number }
+export interface StepTokens {
+  readonly input?: number;
+  readonly output?: number;
+}
 
 export interface StepOutcome {
   readonly result: LaneStepObservation<ModelMessage, unknown>;
@@ -128,10 +131,14 @@ function refusedBeforeSend(request: StepRequest, ctx: InvokeContext) {
 /** One stop signal for a caller abort or the deadline, and why the step must stop now; a caller abort wins. */
 function stepClock(caller: AbortSignal, deadlineAt: number) {
   const expiry = new AbortController();
-  const timer = setTimeout(() => { expiry.abort(); }, deadlineAt - Date.now());
+  const timer = setTimeout(() => {
+    expiry.abort();
+  }, deadlineAt - Date.now());
   return {
     stop: AbortSignal.any([caller, expiry.signal]),
-    clear: () => { clearTimeout(timer); },
+    clear: () => {
+      clearTimeout(timer);
+    },
     causeNow: (): Cause | undefined => {
       if (caller.aborted) {
         return 'caller-abort';
@@ -218,7 +225,9 @@ async function bounded<R>(
   );
   let onStop = (): void => undefined;
   const stopped = new Promise<'stopped'>((resolve) => {
-    onStop = () => { resolve('stopped'); };
+    onStop = () => {
+      resolve('stopped');
+    };
     if (stop.aborted) {
       onStop();
     } else {
@@ -234,7 +243,9 @@ async function bounded<R>(
     return await Promise.race([
       call,
       new Promise<'hung'>((resolve) => {
-        cleanup = setTimeout(() => { resolve('hung'); }, cleanupMs);
+        cleanup = setTimeout(() => {
+          resolve('hung');
+        }, cleanupMs);
       }),
     ]);
   } finally {

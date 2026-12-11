@@ -54,16 +54,15 @@ test('runtime observation commitment rejects unmatched final-charge fields', () 
   const builder = createLiveExchangeReceipt(BINDING)
     .withIdentity('gen-qualified')
     .withMetadata(QUALIFIED);
-  assert.throws(
-    () => { builder.commitRuntimeObservation({
-        kind: 'final_charge',
-        correlation: CORRELATION,
-        providerEffectId: 'gen-qualified',
-        amountLexeme: '9.99',
-        measurements: MATCHING_MEASUREMENTS,
-      }); },
-    /must match qualified supplier receipt/,
-  );
+  assert.throws(() => {
+    builder.commitRuntimeObservation({
+      kind: 'final_charge',
+      correlation: CORRELATION,
+      providerEffectId: 'gen-qualified',
+      amountLexeme: '9.99',
+      measurements: MATCHING_MEASUREMENTS,
+    });
+  }, /must match qualified supplier receipt/);
 });
 
 test('qualified supplier metadata marks the receipt operationally final', () => {

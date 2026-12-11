@@ -9,11 +9,11 @@
 
 ## Baseline
 
-| Ref | SHA |
-| --- | --- |
-| Planner-observed | `c0cb526245618ad8d4ec00af9dca0a3abedb0af1` |
-| Actual branch base | `0a50790a5efc28fa12c3a0ea509eb739eea02e35` |
-| Worktree / branch | `/home/dskul/projects/offscreen-rpg-worker-craft-01` · `change/worker-craft-01-temporal-host` |
+| Ref                | SHA                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------- |
+| Planner-observed   | `c0cb526245618ad8d4ec00af9dca0a3abedb0af1`                                                    |
+| Actual branch base | `0a50790a5efc28fa12c3a0ea509eb739eea02e35`                                                    |
+| Worktree / branch  | `/home/dskul/projects/offscreen-rpg-worker-craft-01` · `change/worker-craft-01-temporal-host` |
 
 ## Custody reconciliation
 
@@ -35,20 +35,20 @@ Extract native Temporal `Worker.create` / connection / health projection / `run`
 
 ## Proof
 
-| Command | Result |
-| --- | --- |
-| `pnpm exec turbo run build --filter=@offscreen/worker...` | PASS (15 tasks, then a later `@offscreen/worker` rebuild after the import wrap) |
-| `pnpm --filter @offscreen/worker build` | PASS (`dist/main.js` and `dist/transports/temporal.js`) |
-| `pnpm --filter @offscreen/worker typecheck` | PASS |
-| `pnpm --filter @offscreen/worker test` | PASS (9/9) |
-| `pnpm exec turbo run build --filter=@offscreen/api...` then `pnpm lint:deps` | PASS (0 errors, 11 pre-existing warnings; module-graph 0 errors). An earlier `lint:deps` before the API build reported missing `dist` exports and is not a Worker defect. |
-| Story-play durable integration suite and the `apps/worker` process on Temporal | NOT RUN — owned by W6-07 T06/T07 |
+| Command                                                                        | Result                                                                                                                                                                    |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm exec turbo run build --filter=@offscreen/worker...`                      | PASS (15 tasks, then a later `@offscreen/worker` rebuild after the import wrap)                                                                                           |
+| `pnpm --filter @offscreen/worker build`                                        | PASS (`dist/main.js` and `dist/transports/temporal.js`)                                                                                                                   |
+| `pnpm --filter @offscreen/worker typecheck`                                    | PASS                                                                                                                                                                      |
+| `pnpm --filter @offscreen/worker test`                                         | PASS (9/9)                                                                                                                                                                |
+| `pnpm exec turbo run build --filter=@offscreen/api...` then `pnpm lint:deps`   | PASS (0 errors, 11 pre-existing warnings; module-graph 0 errors). An earlier `lint:deps` before the API build reported missing `dist` exports and is not a Worker defect. |
+| Story-play durable integration suite and the `apps/worker` process on Temporal | NOT RUN — owned by W6-07 T06/T07                                                                                                                                          |
 
 ## planned-impact.v1
 
-| Plane | Change |
-| --- | --- |
-| **Product** | unchanged |
+| Plane         | Change                                                                                                                                                                |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Product**   | unchanged                                                                                                                                                             |
 | **Technical** | changed: `.agents/rules/architecture-boundaries.md` Worker shape; `apps/worker/README.md`; WRK-D01 open design status/baseline/§6; this Change and open Changes index |
-| **Code** | changed: move Temporal hosting to `transports/temporal.ts`; `main.ts` role switch only; behavior-preserving |
-| **Related** | changed: `work/changes/open/worker-craft-01/CHANGE.md`, `work/changes/open/README.md` |
+| **Code**      | changed: move Temporal hosting to `transports/temporal.ts`; `main.ts` role switch only; behavior-preserving                                                           |
+| **Related**   | changed: `work/changes/open/worker-craft-01/CHANGE.md`, `work/changes/open/README.md`                                                                                 |

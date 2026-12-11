@@ -32,7 +32,11 @@ after(async () => {
   await t.close();
 });
 
-const open = (accountId: string, cap: bigint, mode: 'scripted' | 'live' = 'scripted') =>
+const open = (
+  accountId: string,
+  cap: bigint,
+  mode: 'scripted' | 'live' = 'scripted',
+) =>
   run(t.db, (tx, fin) =>
     openOperation(tx, fin, {
       taskKey: `task/${randomUUID()}`,
@@ -50,10 +54,15 @@ const open = (accountId: string, cap: bigint, mode: 'scripted' | 'live' = 'scrip
 const accountLimit = async (accountId: string, mode: 'scripted' | 'live') =>
   (await readAccountUsage(t.db, {
     userId: (
-      await t.admin.query('select user_id from usage_account where id = $1', [accountId])
+      await t.admin.query('select user_id from usage_account where id = $1', [
+        accountId,
+      ])
     ).rows[0].user_id,
     mode,
-  })) as Extract<Awaited<ReturnType<typeof readAccountUsage>>, { status: 'account' }>;
+  })) as Extract<
+    Awaited<ReturnType<typeof readAccountUsage>>,
+    { status: 'account' }
+  >;
 
 test('USG-1 lockPayer returns the enabled account and refuses a missing or disabled one', async () => {
   const { userId, accountId } = await fundedAccount(t);
@@ -65,7 +74,9 @@ test('USG-1 lockPayer returns the enabled account and refuses a missing or disab
     status: 'denied',
     reason: 'payer_missing',
   });
-  await run(t.db, (tx, fin) => setAccountEnabled(tx, fin, { accountId, enabled: false }));
+  await run(t.db, (tx, fin) =>
+    setAccountEnabled(tx, fin, { accountId, enabled: false }),
+  );
   assert.deepEqual(await run(t.db, (tx, fin) => lockPayer(tx, fin, userId)), {
     status: 'denied',
     reason: 'payer_disabled',
@@ -79,7 +90,10 @@ test('USG-2 createAccount creates one disabled account per user; setAccountEnabl
   assert.equal((first as { enabled: boolean }).enabled, false);
   const again = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
   assert.deepEqual(again, first);
-  const { rows } = await t.admin.query('select count(*)::int as n from usage_account where user_id = $1', [userId]);
+  const { rows } = await t.admin.query(
+    'select count(*)::int as n from usage_account where user_id = $1',
+    [userId],
+  );
   assert.equal(rows[0].n, 1);
   assert.deepEqual(
     await run(t.db, (tx, fin) =>
@@ -89,7 +103,7 @@ test('USG-2 createAccount creates one disabled account per user; setAccountEnabl
   );
 });
 
-test('USG-3 spending in one mode never changes the other mode\'s totals or headroom', async () => {
+test("USG-3 spending in one mode never changes the other mode's totals or headroom", async () => {
   const { accountId } = await fundedAccount(t, { account: 500n });
   await run(t.owner, (tx, fin) =>
     setLimit(tx, fin, {
@@ -117,7 +131,12 @@ test('USG-3 spending in one mode never changes the other mode\'s totals or headr
 
 test('USG-4 setLimit sets an absolute amount against the current version, replays by change id and records each change', async () => {
   const { accountId } = await fundedAccount(t, { account: 100n });
-  const set = (amount: bigint, expectedVersion: number | null, changeId = randomUUID(), target = accountId) =>
+  const set = (
+    amount: bigint,
+    expectedVersion: number | null,
+    changeId = randomUUID(),
+    target = accountId,
+  ) =>
     run(t.owner, (tx, fin) =>
       setLimit(tx, fin, {
         changeId,
@@ -132,11 +151,23 @@ test('USG-4 setLimit sets an absolute amount against the current version, replay
     );
   const changeId = randomUUID();
   assert.deepEqual(await set(300n, 1, changeId), { status: 'set', version: 2 });
-  assert.deepEqual(await set(300n, 1, changeId), { status: 'existing', version: 2 });
+  assert.deepEqual(await set(300n, 1, changeId), {
+    status: 'existing',
+    version: 2,
+  });
   assert.deepEqual(await set(301n, 1, changeId), { status: 'conflict' });
-  assert.deepEqual(await set(900n, 1), { status: 'denied', reason: 'version_mismatch' });
-  assert.deepEqual(await set(900n, null), { status: 'denied', reason: 'version_mismatch' });
-  assert.deepEqual(await set(900n, null, randomUUID(), randomUUID()), { status: 'denied', reason: 'account_missing' });
+  assert.deepEqual(await set(900n, 1), {
+    status: 'denied',
+    reason: 'version_mismatch',
+  });
+  assert.deepEqual(await set(900n, null), {
+    status: 'denied',
+    reason: 'version_mismatch',
+  });
+  assert.deepEqual(await set(900n, null, randomUUID(), randomUUID()), {
+    status: 'denied',
+    reason: 'account_missing',
+  });
   const usage = await accountLimit(accountId, 'scripted');
   assert.equal(usage.limits[0]!.limitMicrousd, 300n);
   assert.equal(usage.limits[0]!.version, 2);
@@ -147,8 +178,20 @@ test('USG-4 setLimit sets an absolute amount against the current version, replay
     [accountId],
   );
   assert.deepEqual(rows, [
-    { version: 1, previous: null, amount: '100', operator_id: 'operator', reason: 'test' },
-    { version: 2, previous: '100', amount: '300', operator_id: 'operator-7', reason: 'raise' },
+    {
+      version: 1,
+      previous: null,
+      amount: '100',
+      operator_id: 'operator',
+      reason: 'test',
+    },
+    {
+      version: 2,
+      previous: '100',
+      amount: '300',
+      operator_id: 'operator-7',
+      reason: 'raise',
+    },
   ]);
 });
 
@@ -172,7 +215,11 @@ test('USG-5 USG-6 a day limit counts the settled cost opened today and every hel
   await run(t.db, (tx, fin) =>
     settleAttempt(tx, fin, {
       attemptId: charged,
-      outcome: { kind: 'charged', costUsd: '0.0003', effectId: `e-${randomUUID()}` },
+      outcome: {
+        kind: 'charged',
+        costUsd: '0.0003',
+        effectId: `e-${randomUUID()}`,
+      },
     }),
   );
   const heldOp = await openBound(t.db, accountId, { cap: 200n });
@@ -185,15 +232,20 @@ test('USG-5 USG-6 a day limit counts the settled cost opened today and every hel
     'update usage_operation set opened_day = opened_day - 1 where account_id = $1',
     [accountId],
   );
-  const day = (await accountLimit(accountId, 'scripted')).limits.find((l) => l.window === 'day')!;
+  const day = (await accountLimit(accountId, 'scripted')).limits.find(
+    (l) => l.window === 'day',
+  )!;
   assert.equal(day.settledMicrousd, 0n);
   assert.equal(day.heldMicrousd, 200n);
   assert.equal(day.remainingMicrousd, 800n);
-  assert.deepEqual(await open(accountId, 801n), { status: 'denied', reason: 'account_limit_exceeded' });
+  assert.deepEqual(await open(accountId, 801n), {
+    status: 'denied',
+    reason: 'account_limit_exceeded',
+  });
   assert.equal((await open(accountId, 800n)).status, 'opened');
 });
 
-test('USG-7 a failed operation\'s settled cost leaves the account\'s limits and stays on the platform\'s', async () => {
+test("USG-7 a failed operation's settled cost leaves the account's limits and stays on the platform's", async () => {
   const { accountId } = await fundedAccount(t, { account: 1_000n });
   const op = await openBound(t.db, accountId, { cap: 400n, maxAttempts: 2 });
   const charged = await authorized(t.db, op, 100n);
@@ -201,32 +253,54 @@ test('USG-7 a failed operation\'s settled cost leaves the account\'s limits and 
   await run(t.db, (tx, fin) =>
     settleAttempt(tx, fin, {
       attemptId: charged,
-      outcome: { kind: 'charged', costUsd: '0.0001', effectId: `e-${randomUUID()}` },
+      outcome: {
+        kind: 'charged',
+        costUsd: '0.0001',
+        effectId: `e-${randomUUID()}`,
+      },
     }),
   );
-  const platformBefore = (await accountLimit(accountId, 'scripted')).limits.find(
-    (l) => l.accountId === null && l.window === 'lifetime',
-  )!;
+  const platformBefore = (
+    await accountLimit(accountId, 'scripted')
+  ).limits.find((l) => l.accountId === null && l.window === 'lifetime')!;
   await run(t.db, (tx, fin) =>
-    closeOperation(tx, fin, { operationId: op, execution: 'exec-1', outcome: 'failed' }),
+    closeOperation(tx, fin, {
+      operationId: op,
+      execution: 'exec-1',
+      outcome: 'failed',
+    }),
   );
   const usage = await accountLimit(accountId, 'scripted');
   const account = usage.limits.find((l) => l.accountId !== null)!;
-  const platform = usage.limits.find((l) => l.accountId === null && l.window === 'lifetime')!;
+  const platform = usage.limits.find(
+    (l) => l.accountId === null && l.window === 'lifetime',
+  )!;
   assert.equal(account.settledMicrousd, 0n);
-  assert.equal(account.heldMicrousd, 100n, 'the unsettled call stays held against the account');
+  assert.equal(
+    account.heldMicrousd,
+    100n,
+    'the unsettled call stays held against the account',
+  );
   assert.equal(platform.settledMicrousd, platformBefore.settledMicrousd);
   // A late charge of the failed operation is the platform's only.
   await run(t.db, (tx, fin) =>
     settleAttempt(tx, fin, {
       attemptId: pending,
-      outcome: { kind: 'charged', costUsd: '0.0001', effectId: `e-${randomUUID()}` },
+      outcome: {
+        kind: 'charged',
+        costUsd: '0.0001',
+        effectId: `e-${randomUUID()}`,
+      },
     }),
   );
   const late = await accountLimit(accountId, 'scripted');
-  assert.equal(late.limits.find((l) => l.accountId !== null)!.countedMicrousd, 0n);
   assert.equal(
-    late.limits.find((l) => l.accountId === null && l.window === 'lifetime')!.settledMicrousd,
+    late.limits.find((l) => l.accountId !== null)!.countedMicrousd,
+    0n,
+  );
+  assert.equal(
+    late.limits.find((l) => l.accountId === null && l.window === 'lifetime')!
+      .settledMicrousd,
     platformBefore.settledMicrousd + 100n,
   );
 });
@@ -246,18 +320,29 @@ test('USG-8 lowering a limit refuses new operations but not the work of an open 
       reason: 'lower',
     }),
   );
-  assert.deepEqual(await open(accountId, 1n), { status: 'denied', reason: 'account_limit_exceeded' });
+  assert.deepEqual(await open(accountId, 1n), {
+    status: 'denied',
+    reason: 'account_limit_exceeded',
+  });
   const attemptId = await authorized(t.db, op, 300n);
   const settled = await run(t.db, (tx, fin) =>
     settleAttempt(tx, fin, {
       attemptId,
-      outcome: { kind: 'charged', costUsd: '0.0003', effectId: `e-${randomUUID()}` },
+      outcome: {
+        kind: 'charged',
+        costUsd: '0.0003',
+        effectId: `e-${randomUUID()}`,
+      },
     }),
   );
   assert.equal(settled.status, 'settled');
   assert.deepEqual(
     await run(t.db, (tx, fin) =>
-      closeOperation(tx, fin, { operationId: op, execution: 'exec-1', outcome: 'delivered' }),
+      closeOperation(tx, fin, {
+        operationId: op,
+        execution: 'exec-1',
+        outcome: 'delivered',
+      }),
     ),
     { status: 'closed' },
   );
@@ -267,10 +352,20 @@ test('USG-10 opening refuses a missing required limit and a cap that does not fi
   const userId = `user-${randomUUID()}`;
   const created = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
   const { accountId } = created as { accountId: string };
-  await run(t.db, (tx, fin) => setAccountEnabled(tx, fin, { accountId, enabled: true }));
+  await run(t.db, (tx, fin) =>
+    setAccountEnabled(tx, fin, { accountId, enabled: true }),
+  );
   const count = async () =>
-    (await t.admin.query('select count(*)::int as n from usage_operation where account_id = $1', [accountId])).rows[0].n;
-  assert.deepEqual(await open(accountId, 1n), { status: 'denied', reason: 'limit_missing' });
+    (
+      await t.admin.query(
+        'select count(*)::int as n from usage_operation where account_id = $1',
+        [accountId],
+      )
+    ).rows[0].n;
+  assert.deepEqual(await open(accountId, 1n), {
+    status: 'denied',
+    reason: 'limit_missing',
+  });
   await run(t.owner, (tx, fin) =>
     setLimit(tx, fin, {
       changeId: randomUUID(),
@@ -283,14 +378,20 @@ test('USG-10 opening refuses a missing required limit and a cap that does not fi
       reason: 'test',
     }),
   );
-  assert.deepEqual(await open(accountId, 101n), { status: 'denied', reason: 'account_limit_exceeded' });
+  assert.deepEqual(await open(accountId, 101n), {
+    status: 'denied',
+    reason: 'account_limit_exceeded',
+  });
   try {
     // Other tests already count against the platform today; leave exactly 50 of room.
     const counted = (await accountLimit(accountId, 'scripted')).limits.find(
       (l) => l.accountId === null && l.window === 'day',
     )!.countedMicrousd;
     await setPlatformLimit(t, 'scripted', 'day', counted + 50n);
-    assert.deepEqual(await open(accountId, 51n), { status: 'denied', reason: 'platform_limit_exceeded' });
+    assert.deepEqual(await open(accountId, 51n), {
+      status: 'denied',
+      reason: 'platform_limit_exceeded',
+    });
     assert.equal(await count(), 0);
     assert.equal((await open(accountId, 50n)).status, 'opened');
   } finally {
@@ -302,26 +403,63 @@ test('USG-12 operations opened in one transaction see each other; checkHeadroom 
   const { accountId } = await fundedAccount(t, { account: 1_000n });
   const both = await run(t.db, async (tx, fin) => {
     const first = await openOperation(tx, fin, {
-      taskKey: `task/${randomUUID()}`, mode: 'scripted', accountId, capMicrousd: 600n,
-      maxAttempts: 1, deadline: tomorrow(), actorId: 'actor', purpose: 'a', storyId: null,
+      taskKey: `task/${randomUUID()}`,
+      mode: 'scripted',
+      accountId,
+      capMicrousd: 600n,
+      maxAttempts: 1,
+      deadline: tomorrow(),
+      actorId: 'actor',
+      purpose: 'a',
+      storyId: null,
     });
     const second = await openOperation(tx, fin, {
-      taskKey: `task/${randomUUID()}`, mode: 'scripted', accountId, capMicrousd: 600n,
-      maxAttempts: 1, deadline: tomorrow(), actorId: 'actor', purpose: 'b', storyId: null,
+      taskKey: `task/${randomUUID()}`,
+      mode: 'scripted',
+      accountId,
+      capMicrousd: 600n,
+      maxAttempts: 1,
+      deadline: tomorrow(),
+      actorId: 'actor',
+      purpose: 'b',
+      storyId: null,
     });
     return [first.status, second];
   });
-  assert.deepEqual(both, ['opened', { status: 'denied', reason: 'account_limit_exceeded' }]);
+  assert.deepEqual(both, [
+    'opened',
+    { status: 'denied', reason: 'account_limit_exceeded' },
+  ]);
   const check = (amount: bigint) =>
-    run(t.db, (tx, fin) => checkHeadroom(tx, fin, { accountId, mode: 'scripted', amountMicrousd: amount }));
+    run(t.db, (tx, fin) =>
+      checkHeadroom(tx, fin, {
+        accountId,
+        mode: 'scripted',
+        amountMicrousd: amount,
+      }),
+    );
   assert.deepEqual(await check(400n), { status: 'ok' });
-  assert.deepEqual(await check(401n), { status: 'denied', reason: 'account_limit_exceeded' });
-  assert.equal((await accountLimit(accountId, 'scripted')).limits[0]!.countedMicrousd, 600n);
+  assert.deepEqual(await check(401n), {
+    status: 'denied',
+    reason: 'account_limit_exceeded',
+  });
+  assert.equal(
+    (await accountLimit(accountId, 'scripted')).limits[0]!.countedMicrousd,
+    600n,
+  );
 });
 
 test('USG-13 opening refuses a missing or disabled account', async () => {
   const { accountId } = await fundedAccount(t);
-  assert.deepEqual(await open(randomUUID(), 1n), { status: 'denied', reason: 'payer_missing' });
-  await run(t.db, (tx, fin) => setAccountEnabled(tx, fin, { accountId, enabled: false }));
-  assert.deepEqual(await open(accountId, 1n), { status: 'denied', reason: 'payer_disabled' });
+  assert.deepEqual(await open(randomUUID(), 1n), {
+    status: 'denied',
+    reason: 'payer_missing',
+  });
+  await run(t.db, (tx, fin) =>
+    setAccountEnabled(tx, fin, { accountId, enabled: false }),
+  );
+  assert.deepEqual(await open(accountId, 1n), {
+    status: 'denied',
+    reason: 'payer_disabled',
+  });
 });

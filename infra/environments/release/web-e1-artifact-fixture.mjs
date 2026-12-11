@@ -13,16 +13,37 @@
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 
-export const MODES = Object.freeze(['normal', 'redirect', 'delay', 'denied', 'unmarked', 'ownerless']);
+export const MODES = Object.freeze([
+  'normal',
+  'redirect',
+  'delay',
+  'denied',
+  'unmarked',
+  'ownerless',
+]);
 export const PROTOCOL_HEADER = 'x-offscreen-web-protocol';
 export const OWNER_HEADER = 'x-offscreen-owner';
 export const COOKIE_NAME = 'offscreen_fixture_session';
 export const TAG_PATTERN = /^v1\.player\.[0-9a-f]{64}$/;
 export const DELAY_MS = 6_000; // beyond the 5 s guardedFetch deadline of nest-reader
-export const COUNT_KEYS = Object.freeze(['me', 'stories', 'drafts', 'unexpected', 'refused', 'delayed']);
+export const COUNT_KEYS = Object.freeze([
+  'me',
+  'stories',
+  'drafts',
+  'unexpected',
+  'refused',
+  'delayed',
+]);
 
 export function parseFixtureArgs(argv) {
-  const out = { mode: 'normal', tag: '', cookie: '', canary: '', otherHost: '', port: 3001 };
+  const out = {
+    mode: 'normal',
+    tag: '',
+    cookie: '',
+    canary: '',
+    otherHost: '',
+    port: 3001,
+  };
   for (const arg of argv) {
     const m = /^--(mode|tag|cookie|canary|other-host|port)=(.*)$/.exec(arg);
     if (!m) throw new Error('fixture: unknown argument');
@@ -30,10 +51,14 @@ export function parseFixtureArgs(argv) {
     out[key] = key === 'port' ? Number(m[2]) : m[2];
   }
   if (!MODES.includes(out.mode)) throw new Error('fixture: invalid mode');
-  if (!out.tag || !out.cookie || !out.canary) throw new Error('fixture: tag, cookie and canary are required');
-  if (!TAG_PATTERN.test(out.tag)) throw new Error('fixture: invalid player tag');
-  if (out.mode === 'redirect' && !out.otherHost) throw new Error('fixture: redirect requires other-host');
-  if (!Number.isInteger(out.port) || out.port < 0 || out.port > 65535) throw new Error('fixture: invalid port');
+  if (!out.tag || !out.cookie || !out.canary)
+    throw new Error('fixture: tag, cookie and canary are required');
+  if (!TAG_PATTERN.test(out.tag))
+    throw new Error('fixture: invalid player tag');
+  if (out.mode === 'redirect' && !out.otherHost)
+    throw new Error('fixture: redirect requires other-host');
+  if (!Number.isInteger(out.port) || out.port < 0 || out.port > 65535)
+    throw new Error('fixture: invalid port');
   return out;
 }
 
@@ -47,7 +72,11 @@ function classify(pathname) {
 /** Stable synthetic identity for a binding; the private canary is the viewer name Stories renders. */
 export function viewerFor(config) {
   const slug = config.tag.slice(-8);
-  return { id: `fixture-${slug}`, name: `Player ${config.canary}`, email: `${slug}@fixture.invalid` };
+  return {
+    id: `fixture-${slug}`,
+    name: `Player ${config.canary}`,
+    email: `${slug}@fixture.invalid`,
+  };
 }
 
 /** Create (not listen) the fixture server (`delayMs` is a unit-test override of the delay-mode body delay); `counts` is a plain object of path class -> number. */
@@ -63,8 +92,13 @@ export function createFixture(config) {
     const cls = req.method === 'GET' ? classify(url.pathname) : 'unexpected';
     counts[cls] += 1;
     const marked = config.mode === 'unmarked' ? {} : { [PROTOCOL_HEADER]: '1' };
-    const admitted = config.mode === 'ownerless' ? {} : { [OWNER_HEADER]: config.tag };
-    const base = { 'content-type': 'application/json', 'cache-control': 'no-store', ...marked };
+    const admitted =
+      config.mode === 'ownerless' ? {} : { [OWNER_HEADER]: config.tag };
+    const base = {
+      'content-type': 'application/json',
+      'cache-control': 'no-store',
+      ...marked,
+    };
     const refuse = (status, body) => {
       counts.refused += 1;
       res.writeHead(status, base); // a refusal never carries an owner header
@@ -72,26 +106,41 @@ export function createFixture(config) {
     };
     if (cls === 'unexpected') return refuse(404, { error: 'unexpected' });
     if (config.mode === 'redirect') {
-      res.writeHead(302, { location: `http://${config.otherHost}:3001${req.url}`, ...marked });
+      res.writeHead(302, {
+        location: `http://${config.otherHost}:3001${req.url}`,
+        ...marked,
+      });
       return res.end();
     }
     if (config.mode === 'denied') return refuse(403, { error: 'denied' });
-    const cookieOk = String(req.headers.cookie ?? '').split(/;\s*/).includes(`${COOKIE_NAME}=${config.cookie}`);
+    const cookieOk = String(req.headers.cookie ?? '')
+      .split(/;\s*/)
+      .includes(`${COOKIE_NAME}=${config.cookie}`);
     if (!cookieOk) return refuse(401, { error: 'unauthenticated' });
     if (cls === 'me') {
       res.writeHead(200, { ...base, ...admitted });
       return res.end(JSON.stringify(viewerFor(config)));
     }
     // Ordinary lists require BOTH the matching cookie and the exact expected owner tag.
-    if (req.headers[OWNER_HEADER] !== config.tag) return refuse(409, { code: 'web_owner_changed' });
-    const body = cls === 'stories' ? '{"items":[],"nextBefore":null}' : '{"items":[],"nextCursor":null}';
+    if (req.headers[OWNER_HEADER] !== config.tag)
+      return refuse(409, { code: 'web_owner_changed' });
+    const body =
+      cls === 'stories'
+        ? '{"items":[],"nextBefore":null}'
+        : '{"items":[],"nextCursor":null}';
     if (config.mode === 'delay') {
       // Valid marked response with the correct owner and valid eventual JSON; only the body is late.
       counts.delayed += 1;
       res.writeHead(200, { ...base, ...admitted });
       res.flushHeaders();
       res.write(body.slice(0, -1));
-      setTimeout(() => { try { res.end('}'); } catch { /* peer gone */ } }, config.delayMs ?? DELAY_MS).unref();
+      setTimeout(() => {
+        try {
+          res.end('}');
+        } catch {
+          /* peer gone */
+        }
+      }, config.delayMs ?? DELAY_MS).unref();
       return;
     }
     res.writeHead(200, { ...base, ...admitted });
@@ -100,9 +149,13 @@ export function createFixture(config) {
   return { server, counts };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
   const config = parseFixtureArgs(process.argv.slice(2));
   const { server } = createFixture(config);
   server.listen(config.port, '0.0.0.0');
-  for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => server.close(() => process.exit(0)));
+  for (const sig of ['SIGTERM', 'SIGINT'])
+    process.on(sig, () => server.close(() => process.exit(0)));
 }

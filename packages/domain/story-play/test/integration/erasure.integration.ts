@@ -95,11 +95,13 @@ const row = async (storyId: string, digest: string) =>
   )[0];
 
 /** I-1 after a step: the checker returns no violation line. */
-const assertI1 = async (storyId: string, step: string) => { assert.deepEqual(
+const assertI1 = async (storyId: string, step: string) => {
+  assert.deepEqual(
     await i1Violations(admin, storyId),
     [],
     `I-1 violated after: ${step}`,
-  ); };
+  );
+};
 
 /** A transaction that holds the shared content scope lock (as an effect transaction does) until released. */
 function holdShared(

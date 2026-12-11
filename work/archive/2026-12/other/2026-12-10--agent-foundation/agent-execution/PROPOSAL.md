@@ -9,7 +9,6 @@
 - Accepted scope is promoted to [Agents](../../../../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04).
 - Construction is planned in the [agent-foundation Change group](../implementation/EPIC.md). It is not commissioned.
 
-
 ## Early shared runtime recommendation (proposed)
 
 [Current E1 investigation](E1-DRAFT.md) recommends **native Vercel AI SDK `ai@7.0.183`, explicit single-step logical generation through LLM-D01, native schema-only tool proposals, trusted TOOL execution and ordinary TypeScript composition**. No new framework dependency or package selected. Mastra is the strongest full TypeScript framework alternative; OpenAI Agents SDK and Deep Agents provide useful delegation/context patterns but introduce alternate run/message/tool or storage owners. `@ai-sdk/harness` is also real at the pinned AI SDK tag, but experimental and centered on sandboxed harness adapters; consider its relevant capabilities separately rather than adopt it for E1. Native Temporal only for actual justified durable workloads. TOOL, CTX, SKL and CAP should use this provisional common reference; no unilateral framework selection, bilateral approval storm or production integration.

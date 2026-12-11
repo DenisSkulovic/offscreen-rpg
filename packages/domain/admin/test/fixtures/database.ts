@@ -10,7 +10,10 @@ import { createDatabase, readDatabaseConfig, type Db } from '@offscreen/db';
 import { applyMigrations } from '@offscreen/db/migrate';
 
 // build/test/fixtures -> the repository root.
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../../..');
+const ROOT = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../../../..',
+);
 const HISTORY = resolve(ROOT, 'packages/foundation/db/migrations');
 const GRANTS = resolve(ROOT, 'infra/development/admin-allowance-grants.sql');
 const ROLES = ['game_migrate', 'game_runtime', 'game_admin_allowance'] as const;
@@ -46,15 +49,22 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   await server.connect();
   const created: string[] = [];
   for (const role of ROLES) {
-    const exists = await server.query('select 1 from pg_roles where rolname = $1', [role]);
+    const exists = await server.query(
+      'select 1 from pg_roles where rolname = $1',
+      [role],
+    );
     if (exists.rowCount === 0) {
-      await server.query(`create role ${role} login nosuperuser nocreatedb nocreaterole`);
+      await server.query(
+        `create role ${role} login nosuperuser nocreatedb nocreaterole`,
+      );
       created.push(role);
     }
     await server.query(`alter role ${role} login password '${password}'`);
   }
   await server.query(`create database ${name}`);
-  await server.query(`grant connect, create on database ${name} to game_migrate`);
+  await server.query(
+    `grant connect, create on database ${name} to game_migrate`,
+  );
   await server.query(`grant connect on database ${name} to game_runtime`);
 
   const admin = new pg.Client({ connectionString: urlOf(name) });
@@ -74,12 +84,17 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   );
   // The grant file names the local database; here it is this test database.
   await admin.query(
-    readFileSync(GRANTS, 'utf8').replace('ON DATABASE game ', `ON DATABASE ${name} `),
+    readFileSync(GRANTS, 'utf8').replace(
+      'ON DATABASE game ',
+      `ON DATABASE ${name} `,
+    ),
   );
   const open = (role: string) =>
     createDatabase(
       readDatabaseConfig({ DATABASE_URL: urlOf(name, role, password) }),
-      () => { void 0; },
+      () => {
+        void 0;
+      },
     );
   const database = open('game_runtime');
   const usage = open('game_admin_allowance');

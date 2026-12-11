@@ -59,7 +59,9 @@ test('without --live a resource section never acquires and reports NOT-RUN', asy
           return {
             publicFacts: {},
             privateHandle: {},
-            release: async () => { void 0; },
+            release: async () => {
+              void 0;
+            },
           };
         },
       },
@@ -189,7 +191,9 @@ test('every manifest scenario id of the infra source section is emitted', async 
   assert.ok(expected.length > 0);
   const result = await runVerification(plan, {
     repoRoot: tempRoot(),
-    progress: () => { void 0; },
+    progress: () => {
+      void 0;
+    },
     runScenario: async () => ({ status: 'PASS', durationMs: 1 }),
   });
   assert.deepEqual(
@@ -201,7 +205,9 @@ test('every manifest scenario id of the infra source section is emitted', async 
 test('an interrupted run leaves later scenarios NOT-RUN and the report incomplete', async () => {
   const result = await runVerification(infraSourcePlan(), {
     repoRoot: tempRoot(),
-    progress: () => { void 0; },
+    progress: () => {
+      void 0;
+    },
     runScenario: async ({ runContext }) => {
       runContext.interrupted = true;
       return { status: 'PASS', durationMs: 1 };
@@ -218,7 +224,9 @@ test('an interrupted run leaves later scenarios NOT-RUN and the report incomplet
 test('malformed child results are sanitized and secrets excluded', async () => {
   const result = await runVerification(infraSourcePlan(), {
     repoRoot: tempRoot(),
-    progress: () => { void 0; },
+    progress: () => {
+      void 0;
+    },
     runScenario: async () => ({
       status: 'WEIRD',
       reason: SECRET_SENTINEL,

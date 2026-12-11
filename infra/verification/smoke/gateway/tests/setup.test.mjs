@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,40 +26,91 @@ const route = (namespace, name, parentNamespace = 'lab-edge') => ({
   spec: { parentRefs: [{ name: 'lab-edge', namespace: parentNamespace }] },
 });
 
-const DIGEST = 'python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89';
-const meta = (name, labelled = true) => ({ name, namespace: 'lab-edge', labels: labelled ? { 'offscreen.rpg/lab': 'disposable' } : {} });
+const DIGEST =
+  'python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89';
+const meta = (name, labelled = true) => ({
+  name,
+  namespace: 'lab-edge',
+  labels: labelled ? { 'offscreen.rpg/lab': 'disposable' } : {},
+});
 const deployment = (name, role) => ({
   metadata: meta(name),
   spec: {
     selector: { matchLabels: { app: name } },
-    template: { metadata: { labels: { app: name } }, spec: { containers: [{ name: role, image: DIGEST, env: [{ name: 'ROLE', value: role }] }] } },
+    template: {
+      metadata: { labels: { app: name } },
+      spec: {
+        containers: [
+          { name: role, image: DIGEST, env: [{ name: 'ROLE', value: role }] },
+        ],
+      },
+    },
   },
 });
-const service = (name) => ({ metadata: meta(name), spec: { selector: { app: name }, ports: [{ port: 8080 }] } });
+const service = (name) => ({
+  metadata: meta(name),
+  spec: { selector: { app: name }, ports: [{ port: 8080 }] },
+});
 const ownedObjects = () => ({
   'httproute/lab-edge-routes': {
     metadata: meta('lab-edge-routes'),
-    spec: { parentRefs: [{ name: 'lab-edge', namespace: 'lab-edge' }], rules: [{ backendRefs: [{ name: 'synthetic-api' }, { name: 'absent-backend' }] }] },
+    spec: {
+      parentRefs: [{ name: 'lab-edge', namespace: 'lab-edge' }],
+      rules: [
+        {
+          backendRefs: [{ name: 'synthetic-api' }, { name: 'absent-backend' }],
+        },
+      ],
+    },
   },
   'deployment/synthetic-web': deployment('synthetic-web', 'web'),
   'deployment/synthetic-api': deployment('synthetic-api', 'api'),
   'service/synthetic-web': service('synthetic-web'),
   'service/synthetic-api': service('synthetic-api'),
   'service/absent-backend': service('absent-backend'),
-  'configmap/synthetic-backend': { metadata: meta('synthetic-backend'), data: { 'server.py': 'x' } },
+  'configmap/synthetic-backend': {
+    metadata: meta('synthetic-backend'),
+    data: { 'server.py': 'x' },
+  },
 });
 
 /**
  * Confined PATH: only stubs plus an explicit list of harmless tools, so no real kubectl/kind/docker is reachable.
  * @param {{ contextMode?: ContextMode, routeList?: RouteListMode, clusterPresent?: boolean, flockBusy?: boolean, objects?: ObjectMode }} [options]
  */
-function stubEnv({ contextMode = 'ok', routeList = 'absent', clusterPresent = true, flockBusy = false, objects = 'none' } = {}) {
+function stubEnv({
+  contextMode = 'ok',
+  routeList = 'absent',
+  clusterPresent = true,
+  flockBusy = false,
+  objects = 'none',
+} = {}) {
   const root = mkdtempSync(join(tmpdir(), 'gateway-setup-guard-'));
   const binDir = join(root, 'stubs');
   const toolDir = join(root, 'tools');
   mkdirSync(binDir);
   mkdirSync(toolDir);
-  for (const name of ['bash', 'dirname', 'id', 'stat', 'mkdir', 'mktemp', 'cat', 'rm', 'env', 'flock', 'grep', 'sed', 'awk', 'sort', 'tr', 'seq', 'sleep', 'head', 'basename']) {
+  for (const name of [
+    'bash',
+    'dirname',
+    'id',
+    'stat',
+    'mkdir',
+    'mktemp',
+    'cat',
+    'rm',
+    'env',
+    'flock',
+    'grep',
+    'sed',
+    'awk',
+    'sort',
+    'tr',
+    'seq',
+    'sleep',
+    'head',
+    'basename',
+  ]) {
     for (const dir of ['/usr/bin', '/bin']) {
       if (existsSync(join(dir, name))) {
         symlinkSync(join(dir, name), join(toolDir, name));
@@ -121,13 +180,18 @@ exit 2
   }[routeList];
 
   const objs = ownedObjects();
-  if (objects === 'foreignLabel') objs['deployment/synthetic-web'].metadata.labels = {};
-  if (objects === 'foreignProjection') objs['service/synthetic-api'].spec.selector = { app: 'game-api' };
+  if (objects === 'foreignLabel')
+    objs['deployment/synthetic-web'].metadata.labels = {};
+  if (objects === 'foreignProjection')
+    objs['service/synthetic-api'].spec.selector = { app: 'game-api' };
   const objectDir = join(root, 'objects');
   mkdirSync(objectDir);
   for (const [key, value] of Object.entries(objs)) {
     if (objects === 'none') continue;
-    const text = objects === 'malformed' && key === 'configmap/synthetic-backend' ? '{nope' : JSON.stringify(value);
+    const text =
+      objects === 'malformed' && key === 'configmap/synthetic-backend'
+        ? '{nope'
+        : JSON.stringify(value);
     writeFileSync(join(objectDir, key.replace('/', '.')), text, 'utf8');
   }
 
@@ -173,16 +237,25 @@ exit 2
 
 function runSetup(options = {}, args = []) {
   const stub = stubEnv(options);
-  const result = spawnSync('bash', [setupPath, ...args], { encoding: 'utf8', env: stub.env });
+  const result = spawnSync('bash', [setupPath, ...args], {
+    encoding: 'utf8',
+    env: stub.env,
+  });
   return { ...stub, result };
 }
 
-const mutating = (calls) => calls.filter((c) => / (apply|delete|create) /.test(c) || /\bapply -f\b/.test(c));
+const mutating = (calls) =>
+  calls.filter(
+    (c) => / (apply|delete|create) /.test(c) || /\bapply -f\b/.test(c),
+  );
 
 test('setup.sh refuses an attached overlapping route (game-edge-routes) and mutates nothing', () => {
   const { result, calls } = runSetup({ routeList: 'foreign' });
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /Overlapping attached HTTPRoute\(s\): lab-edge\/game-edge-routes/);
+  assert.match(
+    result.stderr,
+    /Overlapping attached HTTPRoute\(s\): lab-edge\/game-edge-routes/,
+  );
   assert.match(result.stderr, /Nothing was deleted/);
   assert.deepEqual(mutating(calls()), []);
 });
@@ -230,7 +303,9 @@ test('setup.sh refuses when kubectl context is foreign', () => {
 test('setup.sh stub run applies smoke manifests only, not platform gateway.yaml', () => {
   const { result, calls } = runSetup();
   assert.equal(result.status, 0, result.stderr);
-  const applied = calls().filter((c) => / apply /.test(c)).join('\n');
+  const applied = calls()
+    .filter((c) => / apply /.test(c))
+    .join('\n');
   assert.match(applied, /backends\.yaml/);
   assert.match(applied, /routes\.yaml/);
   assert.doesNotMatch(applied, /platform\/gateway\/gateway\.yaml/);
@@ -250,7 +325,14 @@ test('busy shared lock refuses setup and cleanup before any kind/kubectl/docker 
 test('setup.sh creates the lock file under HOME and takes the lock before the first observation', () => {
   const { result, home, calls } = runSetup();
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(existsSync(join(home, '.local/state/offscreen/locks/kind-offscreen-release-edge.lock')));
+  assert.ok(
+    existsSync(
+      join(
+        home,
+        '.local/state/offscreen/locks/kind-offscreen-release-edge.lock',
+      ),
+    ),
+  );
   assert.match(calls()[0], /^kind get clusters/);
 });
 
@@ -259,7 +341,9 @@ const deletes = (calls) => calls.filter((c) => / delete /.test(c));
 test('setup.sh --cleanup deletes exactly the named, verified owned objects by name', () => {
   const { result, calls } = runSetup({ objects: 'owned' }, ['--cleanup']);
   assert.equal(result.status, 0, result.stderr);
-  const del = deletes(calls()).map((c) => c.replace(/^kubectl --context \S+ /, ''));
+  const del = deletes(calls()).map((c) =>
+    c.replace(/^kubectl --context \S+ /, ''),
+  );
   assert.deepEqual(del, [
     '-n lab-edge delete httproute lab-edge-routes --ignore-not-found',
     '-n lab-edge delete deployment synthetic-web --ignore-not-found',
@@ -304,9 +388,19 @@ test('setup.sh --cleanup and setup delete nothing for unreadable, malformed, ove
 
 test('setup.sh never deletes via manifest or namespace, even on a fully owned cluster', () => {
   const { calls } = runSetup({ objects: 'owned' }, ['--cleanup']);
-  assert.ok(deletes(calls()).every((c) => !/ (-f|--filename)\b|--filename=|\bnamespaces?\b|\bns\b|--all|\bcrd\b|\bgateway\b|game-edge/i.test(c)));
+  assert.ok(
+    deletes(calls()).every(
+      (c) =>
+        !/ (-f|--filename)\b|--filename=|\bnamespaces?\b|\bns\b|--all|\bcrd\b|\bgateway\b|game-edge/i.test(
+          c,
+        ),
+    ),
+  );
   const text = readFileSync(setupPath, 'utf8');
-  assert.doesNotMatch(text, /delete[^\n]*(\s-f\b|--filename|namespace|\bns\b|--all)/i);
+  assert.doesNotMatch(
+    text,
+    /delete[^\n]*(\s-f\b|--filename|namespace|\bns\b|--all)/i,
+  );
   const backends = readFileSync(join(smokeDir, 'backends.yaml'), 'utf8');
   assert.doesNotMatch(backends, /^kind:\s*Namespace\s*$/m);
 });
@@ -314,7 +408,11 @@ test('setup.sh never deletes via manifest or namespace, even on a fully owned cl
 test('setup.sh labels the synthetic ConfigMap during owned setup', () => {
   const { result, calls } = runSetup();
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(calls().some((c) => / label --local .*offscreen\.rpg\/lab=disposable/.test(c)));
+  assert.ok(
+    calls().some((c) =>
+      / label --local .*offscreen\.rpg\/lab=disposable/.test(c),
+    ),
+  );
 });
 
 test('setup.sh --cleanup is a no-op when the cluster is absent and refuses foreign context', () => {

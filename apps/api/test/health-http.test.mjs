@@ -6,7 +6,13 @@ import { createAuth } from '@offscreen/authn';
 const ORIGIN = 'http://localhost:3000';
 
 async function withApp(checkConnection, run) {
-  const database = { close: async () => { void 0; }, db: {}, checkConnection };
+  const database = {
+    close: async () => {
+      void 0;
+    },
+    db: {},
+    checkConnection,
+  };
   const auth = createAuth(database.db, {
     origin: ORIGIN,
     secret: 'health-http-only-placeholder-secret-123',
@@ -57,7 +63,9 @@ test('API-55 readiness reflects the database and recovers', async () => {
 
 test('API-36 responses carry helmet headers', async () => {
   await withApp(
-    async () => { void 0; },
+    async () => {
+      void 0;
+    },
     async (url) => {
       const response = await fetch(`${url}/healthz/live`);
       assert.equal(response.headers.get('x-content-type-options'), 'nosniff');

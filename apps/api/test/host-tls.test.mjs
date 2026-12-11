@@ -101,7 +101,9 @@ test('API-6 API-9 invalid configurations fail without echoing paths or key mater
 
 test('API-9 createApp serves native HTTPS on loopback without a database query', async () => {
   const database = {
-    close: async () => { void 0; },
+    close: async () => {
+      void 0;
+    },
     db: {},
     checkConnection: async () => {
       throw new Error('unexpected database query');

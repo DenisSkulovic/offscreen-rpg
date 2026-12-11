@@ -90,8 +90,16 @@ test('viewing a settled story makes no model call', async ({
   expect(modelCalls(stack.modelLog)).toBe(before);
 });
 
-test.fixme(`${FUNDING} a delayed step shows progress from one stream, polls on a drop and reconciles after a gap`, async () => { void 0; });
-test.fixme(`${FUNDING} provisional text is never rendered as published`, async () => { void 0; });
+test.fixme(`${FUNDING} a delayed step shows progress from one stream, polls on a drop and reconciles after a gap`, async () => {
+  void 0;
+});
+test.fixme(`${FUNDING} provisional text is never rendered as published`, async () => {
+  void 0;
+});
 // No product path revokes a story membership, and the player cursor needs admitted events.
-test.fixme('[BLOCKED: no story membership revoke producer] revoking a member cuts the open stream', async () => { void 0; });
-test.fixme(`${FUNDING} a stale stream cursor resets and no cross-scope data survives`, async () => { void 0; });
+test.fixme('[BLOCKED: no story membership revoke producer] revoking a member cuts the open stream', async () => {
+  void 0;
+});
+test.fixme(`${FUNDING} a stale stream cursor resets and no cross-scope data survives`, async () => {
+  void 0;
+});

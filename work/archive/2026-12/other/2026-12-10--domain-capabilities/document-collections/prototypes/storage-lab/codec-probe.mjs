@@ -12,15 +12,41 @@ const [dir, out] = process.argv.slice(2);
 const base = readFileSync(join(dir, '000000.txt'));
 const target = readFileSync(join(dir, '000001.txt'));
 const C = zlib.constants;
-const time = (fn) => { const a = performance.now(); const r = fn(); return [r, +(performance.now() - a).toFixed(1)]; };
+const time = (fn) => {
+  const a = performance.now();
+  const r = fn();
+  return [r, +(performance.now() - a).toFixed(1)];
+};
 const wl = Math.max(17, Math.ceil(Math.log2(base.length + target.length + 1)));
-const [proposed, msProposed] = time(() => zlib.zstdCompressSync(target, { dictionary: base, params: { [C.ZSTD_c_compressionLevel]: 9, [C.ZSTD_c_windowLog]: wl } }));
-const [defaults, msDefaults] = time(() => zlib.zstdCompressSync(target, { dictionary: base, params: { [C.ZSTD_c_compressionLevel]: 3 } }));
-const back = zlib.zstdDecompressSync(proposed, { dictionary: base, params: { [C.ZSTD_d_windowLogMax]: 27 } });
+const [proposed, msProposed] = time(() =>
+  zlib.zstdCompressSync(target, {
+    dictionary: base,
+    params: { [C.ZSTD_c_compressionLevel]: 9, [C.ZSTD_c_windowLog]: wl },
+  }),
+);
+const [defaults, msDefaults] = time(() =>
+  zlib.zstdCompressSync(target, {
+    dictionary: base,
+    params: { [C.ZSTD_c_compressionLevel]: 3 },
+  }),
+);
+const back = zlib.zstdDecompressSync(proposed, {
+  dictionary: base,
+  params: { [C.ZSTD_d_windowLogMax]: 27 },
+});
 if (Buffer.compare(back, target)) throw new Error('round trip mismatch');
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'base.txt'), base);
 writeFileSync(join(out, 'target.txt'), target);
 writeFileSync(join(out, 'delta.zst'), proposed);
-console.log(JSON.stringify({ history: dir.split('/').pop(), baseBytes: base.length, targetBytes: target.length, windowLog: wl,
-  proposed: { bytes: proposed.length, ms: msProposed }, level3Defaults: { bytes: defaults.length, ms: msDefaults }, node: process.version }));
+console.log(
+  JSON.stringify({
+    history: dir.split('/').pop(),
+    baseBytes: base.length,
+    targetBytes: target.length,
+    windowLog: wl,
+    proposed: { bytes: proposed.length, ms: msProposed },
+    level3Defaults: { bytes: defaults.length, ms: msDefaults },
+    node: process.version,
+  }),
+);

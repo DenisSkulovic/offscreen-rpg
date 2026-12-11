@@ -2,11 +2,11 @@
 
 All NOT RUN at planning. Provider-free; MSW stands in for the API in component tests.
 
-| Gate | Before | Content |
-| --- | --- | --- |
-| G01 source | Join | `@offscreen/stories-web`, `@offscreen/story-play-web`, `@offscreen/authn-web` and `apps/web`: typecheck, lint (including the server-import restriction), Vitest suites and `next build` |
-| G02 component cases | Join | The cases below |
-| G03 browser | W6-11 | FSX §10 browser rows, LWP §13 browser rows; harness pending (SOURCE-MAP G2) |
+| Gate                | Before | Content                                                                                                                                                                                 |
+| ------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G01 source          | Join   | `@offscreen/stories-web`, `@offscreen/story-play-web`, `@offscreen/authn-web` and `apps/web`: typecheck, lint (including the server-import restriction), Vitest suites and `next build` |
+| G02 component cases | Join   | The cases below                                                                                                                                                                         |
+| G03 browser         | W6-11  | FSX §10 browser rows, LWP §13 browser rows; harness pending (SOURCE-MAP G2)                                                                                                             |
 
 ## G02 cases
 

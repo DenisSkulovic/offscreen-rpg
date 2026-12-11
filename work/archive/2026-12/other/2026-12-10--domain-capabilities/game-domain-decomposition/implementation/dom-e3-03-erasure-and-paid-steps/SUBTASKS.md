@@ -2,14 +2,14 @@
 
 Base SHA `0822bd20fe1022a635a397c7f6e84bd9a0838d1f`; actual branch/HEAD must be refreshed. State: draft; selected task: none. Shared path custody and cross-Change dependencies: [group register](../EPIC.md). Cards use current paths; final structural integration is 06. No child staging/commit, no unassigned tests or independent architecture research. Contract anchors: [source map](SOURCE-MAP.md), [proof](VERIFICATION.md).
 
-| Task | Result | Source prerequisites (not a blanket Change wait) |
-| --- | --- | --- |
-| T01 | Locked forward fences and bind denial | none |
-| T02 | T1/T2 and readback use marker without corrupting recovery | T01 contract; write ownership independent of fence files |
-| T03 | Marker-aware input and late-result capture, transaction B and actual caller | T01/T02; T05 signature postcondition (may author against settled interface) |
-| T04 | Keep erasure marker until forward authority is gone | none |
-| T05 | Narrow existing Models step operation contract | none; exact current caller census before affected commission |
-| T06 | Extend actual step and recovery witnesses | T01–T05 source contracts; author test source independently |
+| Task | Result                                                                      | Source prerequisites (not a blanket Change wait)                            |
+| ---- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| T01  | Locked forward fences and bind denial                                       | none                                                                        |
+| T02  | T1/T2 and readback use marker without corrupting recovery                   | T01 contract; write ownership independent of fence files                    |
+| T03  | Marker-aware input and late-result capture, transaction B and actual caller | T01/T02; T05 signature postcondition (may author against settled interface) |
+| T04  | Keep erasure marker until forward authority is gone                         | none                                                                        |
+| T05  | Narrow existing Models step operation contract                              | none; exact current caller census before affected commission                |
+| T06  | Extend actual step and recovery witnesses                                   | T01–T05 source contracts; author test source independently                  |
 
 ## T01 | Locked forward fences and bind denial | DRAFT (design and plan gate)
 

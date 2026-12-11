@@ -10,8 +10,8 @@ The [solution strategy](../../../../../docs/architecture/solution-strategy.md#fu
 
 Links inside the drafts are written as they resolve from `docs/decisions/`, so the link check reports them until they move there.
 
-| Draft                                             | Decision                                                                    | Supersedes |
-| ------------------------------------------------- | --------------------------------------------------------------------------- | ---------- |
+| Draft                                                                    | Decision                                                                    | Supersedes |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------- | ---------- |
 | [0003](../../../../../docs/decisions/0003-typescript-monorepo.md)        | A TypeScript monorepo on pnpm workspaces and Turborepo                      |            |
 | [0004](../../../../../docs/decisions/0004-modular-monolith.md)           | A modular monolith with separate Web, API and Worker processes              | 0001       |
 | [0005](../../../../../docs/decisions/0005-next-react-web.md)             | Next.js and React for the web application                                   | 0002       |

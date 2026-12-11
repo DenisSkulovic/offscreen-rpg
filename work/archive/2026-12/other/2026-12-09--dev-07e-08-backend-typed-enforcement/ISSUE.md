@@ -4,17 +4,17 @@
 
 ## Custody
 
-| Item                              | Value                                                                                                                                                                                                                   |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Planner-inspected `main`          | `3a8d4fa4a42bf0c71127b7e2c969876881860fa0`                                                                                                                                                                              |
-| Join refresh / review-time `main` | `cf5822108490a7d6f3b2ce5c8dae267ce176c673` (documentation-only drift versus measurement base)                                                                                                                           |
-| Measurement / branch base         | `3a8d4fa4a42bf0c71127b7e2c969876881860fa0`                                                                                                                                                                              |
-| Branch                            | `change/DEV-07E-08-backend-typed-enforcement`                                                                                                                                                                           |
-| Worktree                          | `/home/dskul/projects/offscreen-rpg-dev-07e-08` (retire after join)                                                                                                                                                     |
-| Primary checkout                  | `/home/dskul/projects/offscreen-rpg` on `change/story-play-dual-execution-mode` (not modified)                                                                                                                          |
-| Integration target                | `main` (squash join)                                                                                                                                                                                                    |
-| Implementation                    | `dc2ab21da35b73f7c29fddd31fa312fe5876b814`                                                                                                                                                                              |
-| Accepted published candidate      | `4b93c289f78580409fb35ae90cc30b1f01072a62`                                                                                                                                                                              |
+| Item                              | Value                                                                                                                                                                                                                 |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Planner-inspected `main`          | `3a8d4fa4a42bf0c71127b7e2c969876881860fa0`                                                                                                                                                                            |
+| Join refresh / review-time `main` | `cf5822108490a7d6f3b2ce5c8dae267ce176c673` (documentation-only drift versus measurement base)                                                                                                                         |
+| Measurement / branch base         | `3a8d4fa4a42bf0c71127b7e2c969876881860fa0`                                                                                                                                                                            |
+| Branch                            | `change/DEV-07E-08-backend-typed-enforcement`                                                                                                                                                                         |
+| Worktree                          | `/home/dskul/projects/offscreen-rpg-dev-07e-08` (retire after join)                                                                                                                                                   |
+| Primary checkout                  | `/home/dskul/projects/offscreen-rpg` on `change/story-play-dual-execution-mode` (not modified)                                                                                                                        |
+| Integration target                | `main` (squash join)                                                                                                                                                                                                  |
+| Implementation                    | `dc2ab21da35b73f7c29fddd31fa312fe5876b814`                                                                                                                                                                            |
+| Accepted published candidate      | `4b93c289f78580409fb35ae90cc30b1f01072a62`                                                                                                                                                                            |
 | Predecessors                      | [DEV-07E-06](../2026-12-09--dev-07e-06-remaining-backend-typed-qualification/ISSUE.md) joined `ceb4c431d`, [DEV-07E-07](../2026-12-09--dev-07e-07-remaining-backend-semantic-corrections/ISSUE.md) joined `99191afb7` |
 
 ## Scope
@@ -44,11 +44,11 @@ Effective configuration: [print-config proof](evidence/print-config-proof.json) 
 
 ## Qualification
 
-| Check                                              | Result                                                                                            |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Check                                              | Result                                                                                        |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `pnpm lint:typed`                                  | exit **0** — [stdout](evidence/lint-typed.stdout.txt), [timing](evidence/lint-typed.time.txt) |
 | `pnpm lint:web`                                    | exit **0** — [stdout](evidence/lint-web.stdout.txt), [timing](evidence/lint-web.time.txt)     |
-| Final native JSON (maintained config, brace globs) | [post-lint-typed.json](evidence/post-lint-typed.json)                                           |
+| Final native JSON (maintained config, brace globs) | [post-lint-typed.json](evidence/post-lint-typed.json)                                         |
 
 **Suppressions:** **6** `suppressedMessages` unchanged versus qualified five-scope evidence (**4** Nest logger `@typescript-eslint/no-unused-vars` in API, **1** `no-control-regex` in Story Play `views.ts`, **1** `no-control-regex` in Document Collections `path.ts`). **0** selected-rule suppressions.
 
@@ -58,11 +58,11 @@ Prior DEV-07E-03 witness sources and DEV-07E-04/07 behavioral tests were not rer
 
 ## Review closure (L01–L03)
 
-| Item | Correction                                                                                                                                                                                                                                                               |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Item | Correction                                                                                                                                                                                                                                                             |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | L01  | Replace invalid tools `--print-config` witness `tools/db-migrations/src/main.ts` with existing `tools/db-migrations/src/canonical-snapshot.ts` in [print-config proof](evidence/print-config-proof.json); `projectService` and all five selected rules remain inactive |
-| L02  | Native Prettier on owned packet Markdown/JSON evidence only; diagnostic file sets unchanged                                                                                                                                                                              |
-| L03  | Distinguish implementation `dc2ab21da`, reviewed candidate `4b93c289f`, and squash join SHA below; record full remote `code` job outcomes                                                                                                                                |
+| L02  | Native Prettier on owned packet Markdown/JSON evidence only; diagnostic file sets unchanged                                                                                                                                                                            |
+| L03  | Distinguish implementation `dc2ab21da`, reviewed candidate `4b93c289f`, and squash join SHA below; record full remote `code` job outcomes                                                                                                                              |
 
 ## Remote CI qualification
 

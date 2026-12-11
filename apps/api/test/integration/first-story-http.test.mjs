@@ -200,7 +200,9 @@ before(async () => {
       db: h.db,
       client,
       taskQueue: TASK_QUEUE,
-      log: () => { void 0; },
+      log: () => {
+        void 0;
+      },
       authority: {
         scripted: POLICY,
       },
@@ -209,16 +211,24 @@ before(async () => {
   });
   running = worker.run();
 
-  redis = createRedisClient(process.env.REDIS_TEST_URL, () => { void 0; });
+  redis = createRedisClient(process.env.REDIS_TEST_URL, () => {
+    void 0;
+  });
   await redis.connect();
-  subscriber = createSubscriber(redis, () => { void 0; });
+  subscriber = createSubscriber(redis, () => {
+    void 0;
+  });
   await subscriber.connect();
   const publisher = createHintPublisher(redis);
 
   const database = {
     db: h.db,
-    close: async () => { void 0; },
-    checkConnection: async () => { void 0; },
+    close: async () => {
+      void 0;
+    },
+    checkConnection: async () => {
+      void 0;
+    },
   };
   auth = createAuth(h.db, {
     origin: ORIGIN,

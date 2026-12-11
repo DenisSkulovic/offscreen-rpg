@@ -18,7 +18,12 @@ const ORIGIN = 'http://localhost:3000';
 
 /** One probe route that throws whatever the case provides, through the real global filter. */
 async function withThrowing(run, { logger } = {}) {
-  const database = { close: async () => { void 0; }, db: {} };
+  const database = {
+    close: async () => {
+      void 0;
+    },
+    db: {},
+  };
   const auth = createAuth(database.db, {
     origin: ORIGIN,
     secret: 'problem-details-only-placeholder-secret',

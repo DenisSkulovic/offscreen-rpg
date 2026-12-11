@@ -444,14 +444,18 @@ test('waiter refused by pending after the holder fails', async () => {
     contextName,
   );
   const lockFd = acquireLockFd(stateRoot, contextName);
-  const waiter = withObjectStorageMutation('release', async () => ({ ok: true }), {
-    stateRoot,
-    budgetMs: 8_000,
-    readIdentity: async () => ({
-      state: 'known',
-      identity: sampleIdentity(),
-    }),
-  });
+  const waiter = withObjectStorageMutation(
+    'release',
+    async () => ({ ok: true }),
+    {
+      stateRoot,
+      budgetMs: 8_000,
+      readIdentity: async () => ({
+        state: 'known',
+        identity: sampleIdentity(),
+      }),
+    },
+  );
   let waiterBlocked = false;
   for (let attempt = 0; attempt < 50; attempt++) {
     const contended = spawnSync('flock', ['-n', lock]);
@@ -576,41 +580,99 @@ test('runWrite returns child stdout without losing inherited lock fd', async () 
   );
 });
 
-
 test('caught native failure cannot clear durable pending evidence', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
-  await assert.rejects(() => withObjectStorageMutation('release', async ({ runWrite }) => {
-    await assert.rejects(() => runWrite('node', ['-e', 'process.exit(7)']));
-    return { ok: true };
-  }, {
-    stateRoot, mutationCommands: TEST_MUTATION_COMMANDS,
-    readIdentity: async () => ({ state: 'known', identity: sampleIdentity() }),
-  }), /reported incomplete/);
-  assert.equal(existsSync(resolveObjectStorageLockPaths(stateRoot, 'kind-offscreen-release').pending), true);
+  await assert.rejects(
+    () =>
+      withObjectStorageMutation(
+        'release',
+        async ({ runWrite }) => {
+          await assert.rejects(() =>
+            runWrite('node', ['-e', 'process.exit(7)']),
+          );
+          return { ok: true };
+        },
+        {
+          stateRoot,
+          mutationCommands: TEST_MUTATION_COMMANDS,
+          readIdentity: async () => ({
+            state: 'known',
+            identity: sampleIdentity(),
+          }),
+        },
+      ),
+    /reported incomplete/,
+  );
+  assert.equal(
+    existsSync(
+      resolveObjectStorageLockPaths(stateRoot, 'kind-offscreen-release')
+        .pending,
+    ),
+    true,
+  );
 });
 
 test('escaped write capability cannot run after custody returns', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
   let escaped;
-  await withObjectStorageMutation('release', async ({ runWrite }) => {
-    escaped = runWrite;
-    return { ok: true };
-  }, {
-    stateRoot, mutationCommands: TEST_MUTATION_COMMANDS,
-    readIdentity: async () => ({ state: 'known', identity: sampleIdentity() }),
-  });
-  assert.throws(() => escaped('node', ['-e', 'process.exit(0)']), /outside active/);
-  assert.equal(existsSync(resolveObjectStorageLockPaths(stateRoot, 'kind-offscreen-release').pending), false);
+  await withObjectStorageMutation(
+    'release',
+    async ({ runWrite }) => {
+      escaped = runWrite;
+      return { ok: true };
+    },
+    {
+      stateRoot,
+      mutationCommands: TEST_MUTATION_COMMANDS,
+      readIdentity: async () => ({
+        state: 'known',
+        identity: sampleIdentity(),
+      }),
+    },
+  );
+  assert.throws(
+    () => escaped('node', ['-e', 'process.exit(0)']),
+    /outside active/,
+  );
+  assert.equal(
+    existsSync(
+      resolveObjectStorageLockPaths(stateRoot, 'kind-offscreen-release')
+        .pending,
+    ),
+    false,
+  );
 });
 
 test('oversized child output refuses and retains evidence', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
-  await assert.rejects(() => withObjectStorageMutation('release', async ({ runWrite }) => {
-    await runWrite('node', ['-e', 'process.stdout.write(Buffer.alloc(5 * 1024 * 1024))'], { timeoutMs: 5000 });
-    return { ok: true };
-  }, {
-    stateRoot, mutationCommands: TEST_MUTATION_COMMANDS,
-    readIdentity: async () => ({ state: 'known', identity: sampleIdentity() }),
-  }), /incomplete or unknown/);
-  assert.equal(existsSync(resolveObjectStorageLockPaths(stateRoot, 'kind-offscreen-release').pending), true);
+  await assert.rejects(
+    () =>
+      withObjectStorageMutation(
+        'release',
+        async ({ runWrite }) => {
+          await runWrite(
+            'node',
+            ['-e', 'process.stdout.write(Buffer.alloc(5 * 1024 * 1024))'],
+            { timeoutMs: 5000 },
+          );
+          return { ok: true };
+        },
+        {
+          stateRoot,
+          mutationCommands: TEST_MUTATION_COMMANDS,
+          readIdentity: async () => ({
+            state: 'known',
+            identity: sampleIdentity(),
+          }),
+        },
+      ),
+    /incomplete or unknown/,
+  );
+  assert.equal(
+    existsSync(
+      resolveObjectStorageLockPaths(stateRoot, 'kind-offscreen-release')
+        .pending,
+    ),
+    true,
+  );
 });

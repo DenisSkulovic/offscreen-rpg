@@ -21,14 +21,26 @@ test('parseKindTopology rejects duplicate networking keys', () => {
     'nodes:',
     '  apiServerAddress: "127.0.0.1"\nnodes:',
   );
-  assert.throws(() => parseKindTopology(duplicateAddress, 'release'), /duplicate networking key apiServerAddress/);
+  assert.throws(
+    () => parseKindTopology(duplicateAddress, 'release'),
+    /duplicate networking key apiServerAddress/,
+  );
 });
 
 test('parseKindTopology rejects unknown topology keys', () => {
-  const unknownKey = releaseProfile.kindYamlText.replace('networking:', 'networking:\n  foo: bar');
-  assert.throws(() => parseKindTopology(unknownKey, 'release'), /unknown networking key foo/);
+  const unknownKey = releaseProfile.kindYamlText.replace(
+    'networking:',
+    'networking:\n  foo: bar',
+  );
+  assert.throws(
+    () => parseKindTopology(unknownKey, 'release'),
+    /unknown networking key foo/,
+  );
 });
 
 test('renderKindConfig refuses a non-release port', () => {
-  assert.throws(() => renderKindConfig(releaseProfile, RELEASE_API_PORT + 1), /requires apiServerPort/);
+  assert.throws(
+    () => renderKindConfig(releaseProfile, RELEASE_API_PORT + 1),
+    /requires apiServerPort/,
+  );
 });

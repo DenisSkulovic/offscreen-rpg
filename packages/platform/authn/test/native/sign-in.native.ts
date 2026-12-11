@@ -272,7 +272,9 @@ test('AN-14 a failure while provisioning leaves no user, no association and no s
         (value) => value.response,
         () => 'rejected' as const,
       );
-    if (outcome !== 'rejected') {assertErrorRedirect(outcome);}
+    if (outcome !== 'rejected') {
+      assertErrorRedirect(outcome);
+    }
   } finally {
     await sql('DROP TRIGGER fail_account ON account');
   }
@@ -368,7 +370,9 @@ test('AN-38 concurrent first sign-ins of one GitHub identity leave one user and 
   const ids = new Set<string>();
   for (const { jar } of flows) {
     const id = await userIdOf(jar);
-    if (id !== 'unauthenticated') {ids.add(id);}
+    if (id !== 'unauthenticated') {
+      ids.add(id);
+    }
   }
   assert.equal(ids.size, 1);
 });

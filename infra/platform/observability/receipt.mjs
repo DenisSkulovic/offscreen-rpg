@@ -449,7 +449,7 @@ export function parseEnsureReceipt(command, options = {}) {
 
   if (bodyOk !== (command.exitCode === 0)) {
     return ensureReceipt({
-    ...groupFields,
+      ...groupFields,
       ok: false,
       state,
       reasonCode: 'invalid-receipt',
@@ -470,7 +470,7 @@ export function parseEnsureReceipt(command, options = {}) {
 
   if (command.exitCode === 0 && bodyOk === true && !successfulEnsure) {
     return ensureReceipt({
-    ...groupFields,
+      ...groupFields,
       ok: false,
       state,
       reasonCode: 'invalid-receipt',
@@ -482,7 +482,7 @@ export function parseEnsureReceipt(command, options = {}) {
 
   if (command.exitCode !== 0 && bodyOk === true) {
     return ensureReceipt({
-    ...groupFields,
+      ...groupFields,
       ok: false,
       state,
       reasonCode: 'invalid-receipt',
@@ -499,7 +499,7 @@ export function parseEnsureReceipt(command, options = {}) {
     completedPhases.length === 0
   ) {
     return ensureReceipt({
-    ...groupFields,
+      ...groupFields,
       ok: false,
       state,
       reasonCode,
@@ -511,7 +511,7 @@ export function parseEnsureReceipt(command, options = {}) {
 
   if (command.exitCode !== 0 && bodyOk === false && mutation === 'confirmed') {
     return ensureReceipt({
-    ...groupFields,
+      ...groupFields,
       ok: false,
       state,
       reasonCode,
@@ -638,8 +638,8 @@ function validateObservationReceiptBody(body, options) {
   if (
     group.group != null &&
     body.ok === true &&
-    ((state === 'ready' && body.pending !== true) !==
-      group.group.desiredConverged)
+    (state === 'ready' && body.pending !== true) !==
+      group.group.desiredConverged
   ) {
     return { ok: false, reason: 'invalid-receipt' };
   }

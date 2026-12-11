@@ -8,20 +8,20 @@ Track a shared Cursor/VS Code `launch.json` attach configuration for local API o
 
 ## Baseline
 
-| Ref | SHA |
-| --- | --- |
+| Ref                | SHA                                    |
+| ------------------ | -------------------------------------- |
 | Integration target | `main` `db9e72c95` (post DEV-06A join) |
-| Branch | `change/DEV-06B-node-debugger` |
+| Branch             | `change/DEV-06B-node-debugger`         |
 
 ## Proof
 
-| Check | Result |
-| --- | --- |
-| `.vscode/launch.json` JSON parse | PASS |
-| `pnpm exec prettier --check .vscode/launch.json` | PASS (closure correction) |
-| Node v24.19.0 inspector on `SIGUSR1` | PASS (candidate receipt) |
-| Cursor/VS Code process-picker attach to API or Worker | NOT RUN |
-| TypeScript breakpoints in original sources | NOT RUN |
+| Check                                                 | Result                    |
+| ----------------------------------------------------- | ------------------------- |
+| `.vscode/launch.json` JSON parse                      | PASS                      |
+| `pnpm exec prettier --check .vscode/launch.json`      | PASS (closure correction) |
+| Node v24.19.0 inspector on `SIGUSR1`                  | PASS (candidate receipt)  |
+| Cursor/VS Code process-picker attach to API or Worker | NOT RUN                   |
+| TypeScript breakpoints in original sources            | NOT RUN                   |
 
 NOT RUN: CI, full workspace build/typecheck, interactive debugger qualification.
 

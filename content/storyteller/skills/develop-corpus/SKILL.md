@@ -2,6 +2,7 @@
 name: develop-corpus
 description: Create or revise useful supporting story documents when meaningful foundations or consequential changes warrant durable records; avoid duplication and empty churn.
 ---
+
 # Develop the supporting corpus
 
 Treat the collection as the world's evolving creative work, not an after-the-fact summary of every paragraph. Some material can be known to the writer before it appears in the manuscript. Some uncertainty should remain uncertain.

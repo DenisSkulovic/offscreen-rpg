@@ -10,7 +10,9 @@ const config = readDatabaseConfig({
 });
 
 test('DB-3 DB-9 creating a database opens no connection and exposes the pool counts', async () => {
-  const database = createDatabase(config, () => { void 0; });
+  const database = createDatabase(config, () => {
+    void 0;
+  });
   const pool = database.db.$client;
   assert.equal(pool.totalCount, 0);
   assert.equal(pool.idleCount, 0);
@@ -31,7 +33,9 @@ test('DB-5 an idle connection error reaches the sink, and a throwing sink is ign
 });
 
 test('DB-6 DB-39 an unreachable database fails the check within the connect bound', async () => {
-  const database = createDatabase(config, () => { void 0; });
+  const database = createDatabase(config, () => {
+    void 0;
+  });
   const started = Date.now();
   await assert.rejects(database.checkConnection());
   assert.ok(Date.now() - started < 2000);
@@ -39,7 +43,9 @@ test('DB-6 DB-39 an unreachable database fails the check within the connect boun
 });
 
 test('DB-8 close is idempotent and the pool refuses work after close', async () => {
-  const database = createDatabase(config, () => { void 0; });
+  const database = createDatabase(config, () => {
+    void 0;
+  });
   const first = database.close();
   assert.equal(database.close(), first);
   await first;

@@ -4,7 +4,10 @@ import { CONTEXT_NAME } from './stack-preflight.mjs';
 import { assessStackHealth } from './stack-health.mjs';
 import { readLiveStatusObservation } from './stack.mjs';
 
-export const STABLE_ORIGINS = Object.freeze(['http://127.0.0.1:3000', 'http://localhost:3000']);
+export const STABLE_ORIGINS = Object.freeze([
+  'http://127.0.0.1:3000',
+  'http://localhost:3000',
+]);
 
 /**
  * @param {string[]} argv
@@ -18,16 +21,23 @@ export function resolveAcceptanceArgs(argv) {
       error: 'Refusing acceptance: reset is not an acceptance command.',
     };
   }
-  const modes = argv.filter((arg) => arg === 'check' || arg === 'cold' || arg === 'warm');
+  const modes = argv.filter(
+    (arg) => arg === 'check' || arg === 'cold' || arg === 'warm',
+  );
   if (modes.length > 1) {
-    return { ok: false, exitCode: 2, error: 'Refusing acceptance: pass only one of check, cold, or warm.' };
+    return {
+      ok: false,
+      exitCode: 2,
+      error: 'Refusing acceptance: pass only one of check, cold, or warm.',
+    };
   }
   const mode = modes[0] ?? 'check';
   if (argv.includes('--execute')) {
     return {
       ok: false,
       exitCode: 2,
-      error: 'Refusing acceptance: this command is read-only and does not accept --execute.',
+      error:
+        'Refusing acceptance: this command is read-only and does not accept --execute.',
     };
   }
   return { ok: true, mode, execute: false };
@@ -82,10 +92,14 @@ export function assessAcceptance(input) {
   ];
 
   if (input.portConflict === true) {
-    diagnostics.push('Refusing acceptance: loopback API port is occupied by a non-owned listener.');
+    diagnostics.push(
+      'Refusing acceptance: loopback API port is occupied by a non-owned listener.',
+    );
   }
   if (input.composeBootPresent === true) {
-    diagnostics.push('Refusing acceptance: an active Compose boot path is present.');
+    diagnostics.push(
+      'Refusing acceptance: an active Compose boot path is present.',
+    );
   }
 
   const playerMissing = input.healthOnly === true || input.actor == null;
@@ -131,10 +145,18 @@ export function assessAcceptance(input) {
   }
 
   const unique = [...new Set(diagnostics)];
-  const safeContext = input.context === CONTEXT_NAME && input.apiServerAddress === '127.0.0.1' && input.portConflict !== true;
+  const safeContext =
+    input.context === CONTEXT_NAME &&
+    input.apiServerAddress === '127.0.0.1' &&
+    input.portConflict !== true;
   /** @type {string[][]} */
   let commands = [];
-  if (unique.length === 0 && safeContext && input.execute === true && input.mode === 'warm') {
+  if (
+    unique.length === 0 &&
+    safeContext &&
+    input.execute === true &&
+    input.mode === 'warm'
+  ) {
     commands = [['pnpm', 'dev']];
   }
 
@@ -176,7 +198,9 @@ export function assessBrowserProof(proof) {
     return {
       ok: false,
       exitCode: 1,
-      diagnostics: ['Browser acceptance refuses a smoke that only saw /health.'],
+      diagnostics: [
+        'Browser acceptance refuses a smoke that only saw /health.',
+      ],
       residual: [],
       dataReset: false,
     };
@@ -197,22 +221,30 @@ export function assessBrowserProof(proof) {
     }
   }
   if (proof.adminControlStatus !== 200) {
-    diagnostics.push(`Staff /control was not readable (status ${proof.adminControlStatus ?? 'null'}).`);
+    diagnostics.push(
+      `Staff /control was not readable (status ${proof.adminControlStatus ?? 'null'}).`,
+    );
   }
   if (proof.wrongActorStatus !== 401 && proof.wrongActorStatus !== 403) {
-    diagnostics.push(`Wrong actor was not forbidden (status ${proof.wrongActorStatus ?? 'null'}).`);
+    diagnostics.push(
+      `Wrong actor was not forbidden (status ${proof.wrongActorStatus ?? 'null'}).`,
+    );
   }
   /** @type {string[]} */
   const residual = [];
   if (proof.headlampDesktop !== true) {
-    residual.push('Headlamp desktop Pod delete is the operator task and was not run.');
+    residual.push(
+      'Headlamp desktop Pod delete is the operator task and was not run.',
+    );
   } else if (
     !proof.podUidBefore ||
     !proof.podUidAfter ||
     proof.podUidBefore === proof.podUidAfter ||
     proof.continuity !== true
   ) {
-    diagnostics.push('Headlamp Pod replacement did not show a new UID and story continuity.');
+    diagnostics.push(
+      'Headlamp Pod replacement did not show a new UID and story continuity.',
+    );
   }
   return {
     ok: diagnostics.length === 0,
@@ -240,7 +272,15 @@ export function readAcceptanceContext(runner) {
  * @param {string} [origin]
  */
 export function probeAnonymousMe(runner, origin = 'http://127.0.0.1:3000') {
-  const result = runner(['curl', '-sS', '-o', '/dev/null', '-w', '%{http_code}', `${origin}/api/me`]);
+  const result = runner([
+    'curl',
+    '-sS',
+    '-o',
+    '/dev/null',
+    '-w',
+    '%{http_code}',
+    `${origin}/api/me`,
+  ]);
   const code = Number((result.stdout ?? '').trim());
   if (result.status !== 0 || !Number.isInteger(code)) {
     return { origin: null, wrongActorStatus: null };
@@ -275,7 +315,8 @@ export function formatAcceptanceReport(report) {
   return lines.join('\n');
 }
 
-const invokedAsScript = process.argv[1] && process.argv[1].endsWith('stack-acceptance.mjs');
+const invokedAsScript =
+  process.argv[1] && process.argv[1].endsWith('stack-acceptance.mjs');
 if (invokedAsScript) {
   const resolved = resolveAcceptanceArgs(process.argv.slice(2));
   if (!resolved.ok) {

@@ -250,7 +250,9 @@ function fakeDb(editionRows: unknown[], executeRows: unknown[][] = []) {
   const chain: unknown = new Proxy(() => undefined, {
     get: (_t, key) =>
       key === 'then'
-        ? (resolve: (value: unknown) => void) => { resolve(editionRows); }
+        ? (resolve: (value: unknown) => void) => {
+            resolve(editionRows);
+          }
         : () => chain,
   });
   const tx: Record<string, unknown> = {
@@ -457,7 +459,9 @@ test('DC-78 DC-89 a statement timeout is reported as incomplete, not as no match
   const fake = fakeDb([{ edition: 3 }]);
   const tx = {
     select: () => ({
-      then: (r: (v: unknown) => void) => { r([{ edition: 3 }]); },
+      then: (r: (v: unknown) => void) => {
+        r([{ edition: 3 }]);
+      },
       from() {
         return this;
       },
@@ -589,7 +593,9 @@ function onDemandDb(opts: {
   const digest = (id: number) =>
     createHash('sha256').update(texts.get(id)!).digest('hex');
   const chain: Record<string, unknown> = {
-    then: (resolve: (v: unknown) => void) => { resolve([{ edition: 3 }]); },
+    then: (resolve: (v: unknown) => void) => {
+      resolve([{ edition: 3 }]);
+    },
   };
   for (const method of ['from', 'where']) {
     chain[method] = () => chain;

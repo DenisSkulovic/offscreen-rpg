@@ -174,7 +174,8 @@ test('ensureObjectStorageTenant all absent calls writeFresh once', async () => {
   let writes = 0;
   const result = await ensureObjectStorageTenant('release', {
     authorize: true,
-    readObservation: async () => writes === 0 ? absentObservation(tenant) : completeObservation(tenant),
+    readObservation: async () =>
+      writes === 0 ? absentObservation(tenant) : completeObservation(tenant),
     writeFresh: async () => {
       writes += 1;
       return { ok: true, mutated: true };
@@ -293,9 +294,11 @@ test('unreadable observation is unknown', () => {
   );
 });
 
-
 test('escaped duplicate JSON keys refuse', () => {
-  assert.throws(() => parsePolicyDocumentStrict('{"Version":"x","\\u0056ersion":"y"}'), /duplicate/);
+  assert.throws(
+    () => parsePolicyDocumentStrict('{"Version":"x","\\u0056ersion":"y"}'),
+    /duplicate/,
+  );
 });
 
 test('malformed inventories refuse as unknown', () => {
@@ -303,9 +306,19 @@ test('malformed inventories refuse as unknown', () => {
   for (const overrides of [
     { policyInventory: ['x', 'x'] },
     { bucketPolicies: [{ name: 'x', state: 'unexpected' }] },
-    { bucketPolicies: [{ name: 'x', state: 'absent' }, { name: 'x', state: 'absent' }] },
+    {
+      bucketPolicies: [
+        { name: 'x', state: 'absent' },
+        { name: 'x', state: 'absent' },
+      ],
+    },
     { groupsEmpty: undefined },
-  ]) assert.equal(classifyTenantObservation(tenant, absentObservation(tenant, overrides)).state, 'unknown');
+  ])
+    assert.equal(
+      classifyTenantObservation(tenant, absentObservation(tenant, overrides))
+        .state,
+      'unknown',
+    );
 });
 
 test('fresh write without exact readback cannot succeed', async () => {

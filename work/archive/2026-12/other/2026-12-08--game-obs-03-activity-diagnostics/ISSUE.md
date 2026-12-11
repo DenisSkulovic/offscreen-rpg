@@ -14,14 +14,14 @@ The existing Story Play Activity wrapper reports each execution's start and sett
 
 ## Proof
 
-| Check | Result |
-| --- | --- |
-| `turbo run build typecheck test` for Story Play, Worker and their dependencies | PASS (20/20 tasks) |
-| `@offscreen/story-play` unit tests | PASS (357/357) |
-| `@offscreen/worker` tests | PASS (22/22) |
-| `turbo run build` (all), then `pnpm lint:deps` | PASS (0 errors, 32 warnings) |
-| Prettier and ESLint on changed source and tests | PASS |
-| Temporal, database or Collector runs | NOT RUN |
+| Check                                                                          | Result                       |
+| ------------------------------------------------------------------------------ | ---------------------------- |
+| `turbo run build typecheck test` for Story Play, Worker and their dependencies | PASS (20/20 tasks)           |
+| `@offscreen/story-play` unit tests                                             | PASS (357/357)               |
+| `@offscreen/worker` tests                                                      | PASS (22/22)                 |
+| `turbo run build` (all), then `pnpm lint:deps`                                 | PASS (0 errors, 32 warnings) |
+| Prettier and ESLint on changed source and tests                                | PASS                         |
+| Temporal, database or Collector runs                                           | NOT RUN                      |
 
 ## Limits
 

@@ -4,14 +4,14 @@
 
 ## Target
 
-The smallest real starter catalogue a first story needs, provisioned through existing owners: four built-in Storyteller sensibilities (Novelist is the default), five craft skills, five editable prompt templates and one original prepared experience (*The Bell Beneath the Tide*). No new package and no CMS. A Storyteller is a creative sensibility, not a prose-style dropdown or an engine mode, and the catalogue also tests that the platform is not a conventional character-based RPG.
+The smallest real starter catalogue a first story needs, provisioned through existing owners: four built-in Storyteller sensibilities (Novelist is the default), five craft skills, five editable prompt templates and one original prepared experience (_The Bell Beneath the Tide_). No new package and no CMS. A Storyteller is a creative sensibility, not a prose-style dropdown or an engine mode, and the catalogue also tests that the platform is not a conventional character-based RPG.
 
 ## Files
 
-| File | Role |
-| --- | --- |
+| File                               | Role                                                                                                    |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | [E2-CANDIDATE.md](E2-CANDIDATE.md) | the design: placement, operator publisher, release data, prepared schema, proof, footprint, obligations |
-| [CATALOGUE.md](CATALOGUE.md) | the authored candidate text for independent editorial review |
+| [CATALOGUE.md](CATALOGUE.md)       | the authored candidate text for independent editorial review                                            |
 
 ## Coordination
 

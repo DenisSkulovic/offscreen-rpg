@@ -33,7 +33,7 @@ export const test = base.extend<
   { stack: StackState; sessions: Sessions }
 >({
   // Playwright requires the destructuring form even with no dependency.
-  // eslint-disable-next-line no-empty-pattern
+  // eslint-disable-next-line no-empty-pattern -- Playwright worker fixture requires empty destructure
   stack: [async ({}, provide) => provide(readState()), { scope: 'worker' }],
   sessions: [
     async ({ stack }, provide) => {

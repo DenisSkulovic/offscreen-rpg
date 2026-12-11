@@ -381,9 +381,9 @@ test('a prepared launch never reaches Usage', async () => {
   });
   const d = await deps({
     release,
-    financeTransaction: (() => {
+    financeTransaction: () => {
       throw new Error('Usage was called');
-    }),
+    },
   });
   const expired = fakeDb({ live: false });
   assert.deepEqual(

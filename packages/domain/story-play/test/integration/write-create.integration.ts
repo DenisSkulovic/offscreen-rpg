@@ -128,11 +128,13 @@ async function boundWriteFile(h: WorkingHarness) {
         intentSha256: call.intentSha256,
         toolName: call.toolName,
         toolVersion: MASTRA_TOOL_VERSION,
-        observe: (o) => { call.observe(
+        observe: (o) => {
+          call.observe(
             o.kind === 'known-applied'
               ? { kind: 'known-applied', receiptRef: call.effectKey }
               : { kind: 'known-no-effect' },
-          ); },
+          );
+        },
       }),
   });
   const write = bindings.find((b) => b.name === 'write_file');

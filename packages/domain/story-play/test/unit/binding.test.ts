@@ -105,10 +105,13 @@ test('only a final charge with an effect identity and an amount settles as charg
     outcomeOf('final_charge', { ...final, providerEffectId: null }),
     { kind: 'unknown', effectId: null },
   );
-  assert.deepEqual(outcomeOf('final_charge', { ...final, amountLexeme: null }), {
-    kind: 'unknown',
-    effectId: 'gen-1',
-  });
+  assert.deepEqual(
+    outcomeOf('final_charge', { ...final, amountLexeme: null }),
+    {
+      kind: 'unknown',
+      effectId: 'gen-1',
+    },
+  );
 });
 
 const QUALIFIED_METADATA: Extract<OpenRouterGenerationReceipt, { kind: 'ok' }> =
@@ -164,22 +167,20 @@ test('live final charge requires qualified supplier metadata matching the eviden
   );
 
   // The receipt refuses to commit a final charge it does not qualify.
-  assert.throws(
-    () => { registerObservationOnReceipt(qualified, {
-        kind: 'final_charge',
-        binding,
-        evidence: { ...evidence, amountLexeme: '0.02' },
-      }); },
-    /must match qualified supplier receipt/,
-  );
-  assert.throws(
-    () => { registerObservationOnReceipt(exchange(), {
-        kind: 'final_charge',
-        binding,
-        evidence,
-      }); },
-    /requires qualified supplier metadata/,
-  );
+  assert.throws(() => {
+    registerObservationOnReceipt(qualified, {
+      kind: 'final_charge',
+      binding,
+      evidence: { ...evidence, amountLexeme: '0.02' },
+    });
+  }, /must match qualified supplier receipt/);
+  assert.throws(() => {
+    registerObservationOnReceipt(exchange(), {
+      kind: 'final_charge',
+      binding,
+      evidence,
+    });
+  }, /requires qualified supplier metadata/);
   registerObservationOnReceipt(qualified, {
     kind: 'final_charge',
     binding,

@@ -88,4 +88,6 @@ test('a soft navigation under another session reloads the whole document', async
 });
 
 // An out-of-order response and an unconfirmed paid command both need admitted work.
-test.fixme(`${FUNDING} a pending command and a late response are not replayed to another account`, async () => { void 0; });
+test.fixme(`${FUNDING} a pending command and a late response are not replayed to another account`, async () => {
+  void 0;
+});

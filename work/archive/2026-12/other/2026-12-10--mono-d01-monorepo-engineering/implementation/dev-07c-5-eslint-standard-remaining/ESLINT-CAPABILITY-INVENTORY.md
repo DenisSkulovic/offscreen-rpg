@@ -4,14 +4,14 @@ Generated: 2026-12-09T01:04:59.562Z
 
 ## Installed toolchain
 
-| Package | Version |
-| --- | --- |
-| `eslint` | v10.10.0 |
-| `@eslint/js` | 10.0.1 |
-| `typescript-eslint` | 8.70.0 |
-| `eslint-plugin-react-hooks` | 7.0.1 |
-| `@next/eslint-plugin-next` | 16.3.5 |
-| `@tanstack/eslint-plugin-query` | 5.91.2 |
+| Package                         | Version  |
+| ------------------------------- | -------- |
+| `eslint`                        | v10.10.0 |
+| `@eslint/js`                    | 10.0.1   |
+| `typescript-eslint`             | 8.70.0   |
+| `eslint-plugin-react-hooks`     | 7.0.1    |
+| `@next/eslint-plugin-next`      | 16.3.5   |
+| `@tanstack/eslint-plugin-query` | 5.91.2   |
 
 ## Effective configuration by representative file
 
@@ -101,7 +101,6 @@ Enabled rules: **73** errors, **0** warnings (73 total non-off).
 
 **warn** (0):
 
-
 ### apps/worker
 
 File: `apps/worker/src/main.ts`
@@ -185,7 +184,6 @@ Enabled rules: **73** errors, **0** warnings (73 total non-off).
 - `valid-typeof`
 
 **warn** (0):
-
 
 ### packages/domain/story-play
 
@@ -271,7 +269,6 @@ Enabled rules: **73** errors, **0** warnings (73 total non-off).
 
 **warn** (0):
 
-
 ### packages/ai/models
 
 File: `packages/ai/models/src/execution/step-invoker.ts`
@@ -356,7 +353,6 @@ Enabled rules: **73** errors, **0** warnings (73 total non-off).
 
 **warn** (0):
 
-
 ### packages/commerce/usage
 
 File: `packages/commerce/usage/src/budgets.ts`
@@ -439,7 +435,6 @@ Enabled rules: **72** errors, **0** warnings (72 total non-off).
 - `valid-typeof`
 
 **warn** (0):
-
 
 ### apps/web
 
@@ -653,7 +648,6 @@ Enabled rules: **83** errors, **0** warnings (83 total non-off).
 
 **warn** (0):
 
-
 ### infra/development
 
 File: `infra/development/config.mjs`
@@ -747,7 +741,6 @@ Enabled rules: **83** errors, **0** warnings (83 total non-off).
 - `valid-typeof`
 
 **warn** (0):
-
 
 ## Preset rules beyond current effective config
 
@@ -2119,4 +2112,3 @@ Additional or changed versus effective: **17** rules.
 - `react-hooks/static-components`: preset ["error"]; effective null
 - `react-hooks/unsupported-syntax`: preset ["warn"]; effective null
 - `react-hooks/use-memo`: preset ["error"]; effective null
-

@@ -18,15 +18,15 @@ Deletion of unsupported behavior is proportionate. It leaves one small strict pu
 
 ## Discriminating proof obligations
 
-| Condition (otherwise valid supported authority) | Required result |
-| --- | --- |
-| Explicit false + explicit null from complete discovery | Continue account/platform/resource evaluation; positive supported control can be eligible |
-| Required + absent; required + present | Refuse both, including apparently valid grant |
-| Same account/beneficiary/route/purpose/story, distinct tasks A/B, grant bound to A supplied to either | Both refuse; even matching operation grant unsupported |
-| Not required but present/applicable/unexpected grant | Refuse, even if it would narrow |
-| Entire operationGrant absent, either field absent, unknown applicability, unavailable/stale discovery | Refuse; no inferred false or null |
-| Wrong literal types, undefined instead of explicit null, unknown extra grant field/type, malformed or contradictory facts | Refuse; strict closed input at every relevant boundary |
-| Explicit false/null but missing, wrong-scope, expired, revoked or malformed account grant; missing positive platform/account authority | Refuse independently |
+| Condition (otherwise valid supported authority)                                                                                        | Required result                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Explicit false + explicit null from complete discovery                                                                                 | Continue account/platform/resource evaluation; positive supported control can be eligible |
+| Required + absent; required + present                                                                                                  | Refuse both, including apparently valid grant                                             |
+| Same account/beneficiary/route/purpose/story, distinct tasks A/B, grant bound to A supplied to either                                  | Both refuse; even matching operation grant unsupported                                    |
+| Not required but present/applicable/unexpected grant                                                                                   | Refuse, even if it would narrow                                                           |
+| Entire operationGrant absent, either field absent, unknown applicability, unavailable/stale discovery                                  | Refuse; no inferred false or null                                                         |
+| Wrong literal types, undefined instead of explicit null, unknown extra grant field/type, malformed or contradictory facts              | Refuse; strict closed input at every relevant boundary                                    |
+| Explicit false/null but missing, wrong-scope, expired, revoked or malformed account grant; missing positive platform/account authority | Refuse independently                                                                      |
 
 These are discriminating specification cases, not test execution. §4 explicitly covers positive no-operation-grant facts, both same-tuple distinct-task grant refusals, required-but-missing, unexpected grant and missing/unknown/contradictory facts; §2 step 1 and strict input cover the remaining variants. M01 construction must instantiate the independent malformed/extra-field, required-present and account-grant relabel negatives with no defaults, coercion or strip behavior. No new architecture finding: exact bounded runtime shape and fixture details remain the existing M01 assignment. No production trust may be inferred from synthetic fixtures.
 

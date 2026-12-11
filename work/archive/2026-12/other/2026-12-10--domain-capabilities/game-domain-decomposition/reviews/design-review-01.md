@@ -13,13 +13,13 @@
 
 ## Scope decisions
 
-| Scope | Disposition | Reason |
-|---|---|---|
-| A: E3-01/04/05/06 | Supported at design level | One owner, direct local calls, genuine dead-path retirement; source and witness closure required before construction/acceptance |
-| B: E3-02 durable working-read state | Revise, H01 | Correct state handoff direction, incomplete erasure/forward-authority decision |
-| B: E3-07 publication preflight | Revise, H02 | Correct early rejection direction, incomplete cancellation/deadline contract for added work |
-| B: E3-03 Models signature | Supported at design level | Mechanical narrowing around existing implementation, no financial algorithm replacement |
-| C | Supported | Preserve existing guarantees and explicitly keep remaining publication/recovery activation gates open |
+| Scope                               | Disposition               | Reason                                                                                                                          |
+| ----------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| A: E3-01/04/05/06                   | Supported at design level | One owner, direct local calls, genuine dead-path retirement; source and witness closure required before construction/acceptance |
+| B: E3-02 durable working-read state | Revise, H01               | Correct state handoff direction, incomplete erasure/forward-authority decision                                                  |
+| B: E3-07 publication preflight      | Revise, H02               | Correct early rejection direction, incomplete cancellation/deadline contract for added work                                     |
+| B: E3-03 Models signature           | Supported at design level | Mechanical narrowing around existing implementation, no financial algorithm replacement                                         |
+| C                                   | Supported                 | Preserve existing guarantees and explicitly keep remaining publication/recovery activation gates open                           |
 
 ## Architectural defense
 

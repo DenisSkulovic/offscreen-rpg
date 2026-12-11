@@ -6,15 +6,15 @@ Main `340b10e3ab932e94dba4aca1bef8eb4c26576991`. `packages/foundation/observabil
 
 Bound 2026-12-09 from the specimen lock (`package-lock.json` sha256 `1e9a60df…c275`, `app/instrumentation.mjs` `8d483458…e71d`, matching pass 03), reinstalled in a scratch folder, and `pnpm-lock.yaml`.
 
-| Package | Pin | Where |
-| --- | --- | --- |
-| `@opentelemetry/api` | **1.9.1** | Observability and Models `dependencies`. The lock also holds 1.10.0 for other consumers; the trace SDK, core and resources exclude it (`<1.10.0`) and `@ai-sdk/otel` depends on 1.9.1 exactly |
-| `@opentelemetry/exporter-trace-otlp-proto` | 0.223.1 (already locked) | Observability `dependencies`; Models dev only if the fixture exports |
-| `@opentelemetry/sdk-trace-base` | 2.12.1 (already locked) | already in Observability; Models `devDependencies` |
-| `@opentelemetry/core` | 2.12.1 (already locked) | Models `dependencies` (`suppressTracing`) |
-| `@opentelemetry/context-async-hooks` | 2.12.1 (already locked) | Models `devDependencies` (fixture context manager) |
-| `@ai-sdk/otel` | 1.0.183 (new; depends on `ai@7.0.183`, `provider@4.0.39`) | Models `devDependencies` |
-| `@arizeai/openinference-vercel` | 3.3.7 (new; brings `openinference-core@2.9.2`, `genai@0.4.6`, `semantic-conventions@2.18.1`) | Models `devDependencies`; peer `@opentelemetry/semantic-conventions >=1.41.1 <2` is met by the locked 1.43.0 |
+| Package                                    | Pin                                                                                          | Where                                                                                                                                                                                         |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@opentelemetry/api`                       | **1.9.1**                                                                                    | Observability and Models `dependencies`. The lock also holds 1.10.0 for other consumers; the trace SDK, core and resources exclude it (`<1.10.0`) and `@ai-sdk/otel` depends on 1.9.1 exactly |
+| `@opentelemetry/exporter-trace-otlp-proto` | 0.223.1 (already locked)                                                                     | Observability `dependencies`; Models dev only if the fixture exports                                                                                                                          |
+| `@opentelemetry/sdk-trace-base`            | 2.12.1 (already locked)                                                                      | already in Observability; Models `devDependencies`                                                                                                                                            |
+| `@opentelemetry/core`                      | 2.12.1 (already locked)                                                                      | Models `dependencies` (`suppressTracing`)                                                                                                                                                     |
+| `@opentelemetry/context-async-hooks`       | 2.12.1 (already locked)                                                                      | Models `devDependencies` (fixture context manager)                                                                                                                                            |
+| `@ai-sdk/otel`                             | 1.0.183 (new; depends on `ai@7.0.183`, `provider@4.0.39`)                                    | Models `devDependencies`                                                                                                                                                                      |
+| `@arizeai/openinference-vercel`            | 3.3.7 (new; brings `openinference-core@2.9.2`, `genai@0.4.6`, `semantic-conventions@2.18.1`) | Models `devDependencies`; peer `@opentelemetry/semantic-conventions >=1.41.1 <2` is met by the locked 1.43.0                                                                                  |
 
 Installed interface at 2.12.1: `SpanProcessor` is `onStart`, optional `onEnding`, `onEnd(ReadableSpan)`, `forceFlush`, `shutdown`. A finished span exposes every field T01 inspects; an explicit resource is not merged with defaults; scope is `{ name }` only.
 

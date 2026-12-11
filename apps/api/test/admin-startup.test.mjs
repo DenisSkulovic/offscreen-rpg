@@ -207,7 +207,14 @@ test('API-59 a startup that fails after the admin pool opened closes it', async 
       'silent',
       async () => void (flushed = true),
       async () => ({
-        operations: { stopAdmission: () => { void 0; }, settled: async () => { void 0; } },
+        operations: {
+          stopAdmission: () => {
+            void 0;
+          },
+          settled: async () => {
+            void 0;
+          },
+        },
         close: async () => void (closes += 1),
       }),
     );

@@ -188,7 +188,8 @@ test('acquireCustody refuses stale valid pending', async () => {
     mode: 0o600,
   });
   await assert.rejects(
-    () => acquireCustody(releaseKind.contextName, { stateRoot, lockWaitSec: 1 }),
+    () =>
+      acquireCustody(releaseKind.contextName, { stateRoot, lockWaitSec: 1 }),
     /pending receipt already exists/,
   );
   rmSync(stateRoot, { recursive: true, force: true });
@@ -275,7 +276,8 @@ test('close alone retains pending and blocks later acquisition', async () => {
   retained.close();
   assert.equal(existsSync(paths.pendingPath), true);
   await assert.rejects(
-    () => acquireCustody(releaseKind.contextName, { stateRoot, lockWaitSec: 1 }),
+    () =>
+      acquireCustody(releaseKind.contextName, { stateRoot, lockWaitSec: 1 }),
     /pending receipt already exists/,
   );
   rmSync(stateRoot, { recursive: true, force: true });
@@ -301,7 +303,8 @@ test('acquireCustody refuses symlink lock path', async () => {
   rmSync(paths.lockPath, { force: true });
   symlinkSync('/etc/hosts', paths.lockPath);
   await assert.rejects(
-    () => acquireCustody(releaseKind.contextName, { stateRoot, lockWaitSec: 1 }),
+    () =>
+      acquireCustody(releaseKind.contextName, { stateRoot, lockWaitSec: 1 }),
     /lock path is a symlink/,
   );
   rmSync(stateRoot, { recursive: true, force: true });
@@ -323,7 +326,8 @@ test('unknown schema and replaced records stay fences', async () => {
     valid: false,
   });
   await assert.rejects(
-    () => acquireCustody(releaseKind.contextName, { stateRoot, lockWaitSec: 1 }),
+    () =>
+      acquireCustody(releaseKind.contextName, { stateRoot, lockWaitSec: 1 }),
     /invalid receipt/,
   );
   rmSync(paths.pendingPath);
@@ -399,7 +403,8 @@ test('compare advance binds namespace once and cancellation refuses clear', asyn
   assert.equal(existsSync(paths.pendingPath), true);
   custody.close();
   await assert.rejects(
-    () => acquireCustody(releaseKind.contextName, { stateRoot, lockWaitSec: 1 }),
+    () =>
+      acquireCustody(releaseKind.contextName, { stateRoot, lockWaitSec: 1 }),
     /pending/,
   );
   rmSync(paths.pendingPath);

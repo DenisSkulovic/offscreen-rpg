@@ -48,15 +48,15 @@ Admin E1 candidate uses a unique Usage payer by `owner_user_id` and absolute `sp
 
 Retain the existing local private-file configuration mechanism and `FundingPolicyProvider` seam in Story Play. Extend the local designation (or companion immutable local permission record loaded by the same validated machinery) with **spending permission** fields:
 
-| Field | Requirement |
-| --- | --- |
-| Permission UUID | Unique; identifies the operator's immutable authorization (not an authentication credential). |
-| Actor ID, Usage account UUID, lane UUID | Exact match to designation and admission. |
-| Approved route identity and configuration digest | Exact `routeId`, `routeVersion` and live `priceDigest` (LL-H02). |
-| Mission kind | `diagnostic`, generated **Begin**, or **continuation**. |
-| Selection digest | From existing Story Play quote semantics only (see below). |
-| Phase maxima | Fixed per-phase monetary caps and physical-dispatch maxima. |
-| Expiry | Fixed UTC instant; must outlive the admitted 24-hour operation deadline; no rolling expiry. |
+| Field                                            | Requirement                                                                                   |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| Permission UUID                                  | Unique; identifies the operator's immutable authorization (not an authentication credential). |
+| Actor ID, Usage account UUID, lane UUID          | Exact match to designation and admission.                                                     |
+| Approved route identity and configuration digest | Exact `routeId`, `routeVersion` and live `priceDigest` (LL-H02).                              |
+| Mission kind                                     | `diagnostic`, generated **Begin**, or **continuation**.                                       |
+| Selection digest                                 | From existing Story Play quote semantics only (see below).                                    |
+| Phase maxima                                     | Fixed per-phase monetary caps and physical-dispatch maxima.                                   |
+| Expiry                                           | Fixed UTC instant; must outlive the admitted 24-hour operation deadline; no rolling expiry.   |
 
 **Selection digest sources** (no new browser field):
 
@@ -127,16 +127,16 @@ Recovery: if unknown effect, stop new work, fence sender/key and preserve attemp
 
 ## 6. Work sequencing
 
-| Item | State | Next |
-| --- | --- | --- |
-| DEV-LIVE-01 | Source joined `6afc974854`; acceptance/qualification pending | Rebind shared launcher seams; independent review |
-| LIVE-WIRE-01 | Source joined `bcf538859`; acceptance/qualification pending | Joint proof under live route configuration |
-| LIVE-SETTLE-01 | Source joined `30065de17`; acceptance/qualification pending | Negative proof on held/unresolved paths in live-shaped tests |
-| Admin E1 | Proposed; counterpart convergence recorded | Independent defense and owner ratification |
-| LL-H01 spending permission + LL-H02 route digest | Proposed in this candidate | Owner ratification, then precise source-grounded packets |
-| Financial lane transport + migration | Proposed; not landed | Coordinate with USG E2 owner and DB migration custodian |
-| Provider-free receipt discriminator | Investigation scoped separately | Resolve wire `max_price`, zero request ceiling, effect ID, cost lexeme, usage edge cases before live send packet |
-| Live qualification and gameplay | Gated | After discriminator + ratified permission/route binding + operational preflight |
+| Item                                             | State                                                        | Next                                                                                                             |
+| ------------------------------------------------ | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| DEV-LIVE-01                                      | Source joined `6afc974854`; acceptance/qualification pending | Rebind shared launcher seams; independent review                                                                 |
+| LIVE-WIRE-01                                     | Source joined `bcf538859`; acceptance/qualification pending  | Joint proof under live route configuration                                                                       |
+| LIVE-SETTLE-01                                   | Source joined `30065de17`; acceptance/qualification pending  | Negative proof on held/unresolved paths in live-shaped tests                                                     |
+| Admin E1                                         | Proposed; counterpart convergence recorded                   | Independent defense and owner ratification                                                                       |
+| LL-H01 spending permission + LL-H02 route digest | Proposed in this candidate                                   | Owner ratification, then precise source-grounded packets                                                         |
+| Financial lane transport + migration             | Proposed; not landed                                         | Coordinate with USG E2 owner and DB migration custodian                                                          |
+| Provider-free receipt discriminator              | Investigation scoped separately                              | Resolve wire `max_price`, zero request ceiling, effect ID, cost lexeme, usage edge cases before live send packet |
+| Live qualification and gameplay                  | Gated                                                        | After discriminator + ratified permission/route binding + operational preflight                                  |
 
 Settlement disposition source is no longer blocked on an unimplemented fix. Receipt discriminator and local operational preflight still resolve outstanding material questions before declaring paid activation ready. The owner wants speed but an unresolved financial invariant is not paperwork.
 

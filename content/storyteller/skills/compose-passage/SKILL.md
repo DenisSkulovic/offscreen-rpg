@@ -2,6 +2,7 @@
 name: compose-passage
 description: Craft or revise a narrative passage for clarity, texture, proportion and the selected creative sensibility, particularly when pacing or perspective is difficult.
 ---
+
 # Compose a fitting passage
 
 Begin from the actual situation, admitted intention (if any), effective creative direction and useful evidence. Ask what is genuinely changing or worth noticing. Select a perspective, distance and scale consistent with the admitted experience; do not require a single humanoid viewpoint. Respect knowledge and invention boundaries.

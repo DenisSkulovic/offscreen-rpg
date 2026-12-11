@@ -11,7 +11,11 @@ export const LAB_CLUSTER_NAME = 'offscreen-release';
 export const LAB_CONTEXT_NAME = 'kind-offscreen-release';
 export const CLUSTER_LOCK_PATH = '/tmp/offscreen-k8s-cluster.lock';
 export const MIN_MEM_AVAILABLE_KIB = 4 * 1024 * 1024;
-export const APP_NAMESPACES = new Set(['lab-edge', 'lab-workers', 'lab-authority']);
+export const APP_NAMESPACES = new Set([
+  'lab-edge',
+  'lab-workers',
+  'lab-authority',
+]);
 
 const MUTATING_KUBECTL_VERBS = new Set([
   'delete',
@@ -119,7 +123,11 @@ export function readClusterUid({ runKubectl }) {
     'jsonpath={.metadata.uid}',
   ]);
   if (result.status !== 0) {
-    return { ok: false, reason: 'cluster-uid-unreadable', stderr: result.stderr };
+    return {
+      ok: false,
+      reason: 'cluster-uid-unreadable',
+      stderr: result.stderr,
+    };
   }
   const uid = result.stdout.trim();
   if (!uid) {
@@ -164,11 +172,19 @@ export function parseReleaseRef(raw) {
   }
   const obj = /** @type {{ schema?: string, releaseOwners?: unknown }} */ (raw);
   if (obj.schema !== 'offscreen.chaos-release-ref.v1') {
-    return { ok: false, reason: 'unknown-release', detail: 'unsupported-schema' };
+    return {
+      ok: false,
+      reason: 'unknown-release',
+      detail: 'unsupported-schema',
+    };
   }
   const owners = obj.releaseOwners;
   if (!Array.isArray(owners) || owners.length === 0) {
-    return { ok: false, reason: 'unknown-release', detail: 'missing-releaseOwners' };
+    return {
+      ok: false,
+      reason: 'unknown-release',
+      detail: 'missing-releaseOwners',
+    };
   }
   /** @type {import('./selector.mjs').ReleaseOwner[]} */
   const releaseOwners = [];
@@ -181,23 +197,38 @@ export function parseReleaseRef(raw) {
     const name = typeof o.name === 'string' ? o.name : '';
     const uid = typeof o.uid === 'string' ? o.uid : '';
     const kind = typeof o.kind === 'string' ? o.kind : 'Deployment';
-    const imageDigest =
-      typeof o.imageDigest === 'string' ? o.imageDigest : '';
+    const imageDigest = typeof o.imageDigest === 'string' ? o.imageDigest : '';
     const imageRef = typeof o.imageRef === 'string' ? o.imageRef : '';
     const labels =
       o.labels && typeof o.labels === 'object' && !Array.isArray(o.labels)
         ? /** @type {Record<string, string>} */ (o.labels)
         : {};
     if (!namespace || !name || !uid || !imageDigest || !imageRef) {
-      return { ok: false, reason: 'unknown-release', detail: 'incomplete-owner' };
+      return {
+        ok: false,
+        reason: 'unknown-release',
+        detail: 'incomplete-owner',
+      };
     }
     if (!APP_NAMESPACES.has(namespace) || kind !== 'Deployment') {
       return { ok: false, reason: 'unowned-app-namespace', detail: namespace };
     }
     if (!/^sha256:[a-f0-9]{64}$/i.test(imageDigest)) {
-      return { ok: false, reason: 'image-digest-unavailable', detail: 'release-ref-digest-invalid' };
+      return {
+        ok: false,
+        reason: 'image-digest-unavailable',
+        detail: 'release-ref-digest-invalid',
+      };
     }
-    releaseOwners.push({ namespace, name, uid, kind, imageDigest, imageRef, labels });
+    releaseOwners.push({
+      namespace,
+      name,
+      uid,
+      kind,
+      imageDigest,
+      imageRef,
+      labels,
+    });
   }
   return { ok: true, releaseOwners, schema: obj.schema ?? null };
 }
@@ -306,7 +337,9 @@ export function verifyReleaseOwnersAgainstCluster({ kubectl, releaseOwners }) {
     // A tag-only Deployment is NOT evidence of a digest, but it is not a reason
     // to refuse an otherwise pinned Pod imageID either.
     const template = deployment?.spec?.template ?? {};
-    if (template?.metadata?.labels?.['offscreen.rpg/chaos-eligible'] !== 'true') {
+    if (
+      template?.metadata?.labels?.['offscreen.rpg/chaos-eligible'] !== 'true'
+    ) {
       return {
         ok: false,
         reason: 'missing-chaos-eligibility',
@@ -343,7 +376,9 @@ export function verifyReleaseOwnersAgainstCluster({ kubectl, releaseOwners }) {
  */
 export function resolvePodDeployment(pod, replicaSets) {
   const refs = pod?.metadata?.ownerReferences ?? [];
-  const rsRef = refs.find((r) => r.kind === 'ReplicaSet' && r.controller === true);
+  const rsRef = refs.find(
+    (r) => r.kind === 'ReplicaSet' && r.controller === true,
+  );
   if (!rsRef) return null;
   const ns = pod?.metadata?.namespace ?? '';
   const match = replicaSets.get(`${ns}\0${rsRef.name}`);
@@ -361,19 +396,36 @@ export function snapshotPods({ kubectl, namespaces }) {
   const pods = [];
   const uniqueNamespaces = [...new Set(namespaces)].sort();
   for (const ns of uniqueNamespaces) {
-    const rsResult = kubectl.runKubectl(['get', 'replicasets', '-n', ns, '-o', 'json']);
+    const rsResult = kubectl.runKubectl([
+      'get',
+      'replicasets',
+      '-n',
+      ns,
+      '-o',
+      'json',
+    ]);
     if (rsResult.status !== 0) {
-      return { ok: false, reason: 'snapshot-failed', detail: `replicasets:${ns}` };
+      return {
+        ok: false,
+        reason: 'snapshot-failed',
+        detail: `replicasets:${ns}`,
+      };
     }
     const replicaSets = new Map();
     try {
       const rsList = JSON.parse(rsResult.stdout);
-      if (!Array.isArray(rsList?.items)) throw new Error('missing ReplicaSet items');
+      if (!Array.isArray(rsList?.items))
+        throw new Error('missing ReplicaSet items');
       for (const rs of rsList.items) {
         const ref = (rs?.metadata?.ownerReferences ?? []).find(
           (entry) => entry.kind === 'Deployment' && entry.controller === true,
         );
-        if (ref && rs?.metadata?.namespace === ns && rs?.metadata?.uid && rs?.metadata?.name) {
+        if (
+          ref &&
+          rs?.metadata?.namespace === ns &&
+          rs?.metadata?.uid &&
+          rs?.metadata?.name
+        ) {
           replicaSets.set(`${ns}\0${rs.metadata.name}`, {
             uid: rs.metadata.uid,
             deployment: { kind: 'Deployment', name: ref.name, uid: ref.uid },
@@ -381,7 +433,11 @@ export function snapshotPods({ kubectl, namespaces }) {
         }
       }
     } catch {
-      return { ok: false, reason: 'snapshot-failed', detail: `replicasets-json:${ns}` };
+      return {
+        ok: false,
+        reason: 'snapshot-failed',
+        detail: `replicasets-json:${ns}`,
+      };
     }
     const result = kubectl.runKubectl(['get', 'pods', '-n', ns, '-o', 'json']);
     if (result.status !== 0) {
@@ -396,10 +452,18 @@ export function snapshotPods({ kubectl, namespaces }) {
     try {
       body = JSON.parse(result.stdout);
     } catch {
-      return { ok: false, reason: 'snapshot-failed', detail: `pods-json:${ns}` };
+      return {
+        ok: false,
+        reason: 'snapshot-failed',
+        detail: `pods-json:${ns}`,
+      };
     }
     if (!Array.isArray(body?.items)) {
-      return { ok: false, reason: 'snapshot-failed', detail: `pods-items:${ns}` };
+      return {
+        ok: false,
+        reason: 'snapshot-failed',
+        detail: `pods-items:${ns}`,
+      };
     }
     for (const item of body.items) {
       const pod = podRecordFromK8s(item);
@@ -483,10 +547,7 @@ export function buildChaosPlan(input) {
     return refused('conflicting-run', CLUSTER_LOCK_PATH);
   }
 
-  if (
-    memAvailableKib == null ||
-    memAvailableKib < MIN_MEM_AVAILABLE_KIB
-  ) {
+  if (memAvailableKib == null || memAvailableKib < MIN_MEM_AVAILABLE_KIB) {
     return refused('low-memory', String(memAvailableKib ?? 'unknown'));
   }
 
@@ -528,7 +589,10 @@ export function buildChaosPlan(input) {
   });
 
   if (selection.status !== 'selected') {
-    return refused(selection.reason ?? 'no-eligible-targets', JSON.stringify(selection));
+    return refused(
+      selection.reason ?? 'no-eligible-targets',
+      JSON.stringify(selection),
+    );
   }
 
   return {
@@ -596,8 +660,12 @@ export function runPreflightPlan(options) {
   const kind = readKindClusters({
     runKind: (args) => options.execFile('kind', args, { encoding: 'utf8' }),
   });
-  const ctx = readCurrentKubeContext({ runKubectl: kubectl.runKubectl.bind(kubectl) });
-  const clusterUid = readClusterUid({ runKubectl: kubectl.runKubectl.bind(kubectl) });
+  const ctx = readCurrentKubeContext({
+    runKubectl: kubectl.runKubectl.bind(kubectl),
+  });
+  const clusterUid = readClusterUid({
+    runKubectl: kubectl.runKubectl.bind(kubectl),
+  });
 
   let releaseRef;
   if (options.readReleaseRef) {

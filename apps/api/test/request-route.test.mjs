@@ -64,8 +64,12 @@ PUT /api/stories/:storyId/retries/:operationId
   .split('\n');
 
 class CollectingReader extends MetricReader {
-  async onForceFlush() { void 0; }
-  async onShutdown() { void 0; }
+  async onForceFlush() {
+    void 0;
+  }
+  async onShutdown() {
+    void 0;
+  }
 }
 
 /**
@@ -82,9 +86,13 @@ async function observed(run, { signedIn = false, devOperations } = {}) {
     { write: (line) => lines.push(JSON.parse(line)) },
   );
   const database = {
-    close: async () => { void 0; },
+    close: async () => {
+      void 0;
+    },
     db: {},
-    checkConnection: async () => { void 0; },
+    checkConnection: async () => {
+      void 0;
+    },
   };
   const auth = createAuth(database.db, {
     origin: ORIGIN,
@@ -98,14 +106,23 @@ async function observed(run, { signedIn = false, devOperations } = {}) {
   }
   const app = await createApp(database, auth, ORIGIN, {
     logger,
-    admin: { operations: {}, close: async () => { void 0; } },
+    admin: {
+      operations: {},
+      close: async () => {
+        void 0;
+      },
+    },
     storyArchive: {},
     localInspection: createLocalInspection(devOperations),
     story: {
       keys: { current: { kid: 'k', key: Buffer.alloc(32) }, previous: [] },
       quoteTtlSeconds: 600,
       release: { listTemplates: () => [], listExperiences: () => [] },
-      subscriber: { subscribe: async () => async () => { void 0; } },
+      subscriber: {
+        subscribe: async () => async () => {
+          void 0;
+        },
+      },
       inspection: readInspectionConfig({
         OFFSCREEN_DEPLOYMENT: 'development-poc',
       }),
@@ -233,7 +250,9 @@ for (const [name, status, openDevStream] of [
     undefined,
     (opened) => () => {
       opened();
-      return new Promise(() => { void 0; });
+      return new Promise(() => {
+        void 0;
+      });
     },
   ],
   [

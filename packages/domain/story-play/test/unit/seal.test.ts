@@ -65,7 +65,9 @@ test('an initialization proposal with a passage is refused, by schema and by sea
     passage: { kind: 'direct', text: 'x' },
   } as unknown as Proposal;
   assert.equal(
-    code(() => { validateShape('initialization', withPassage); }),
+    code(() => {
+      validateShape('initialization', withPassage);
+    }),
     'passage-not-allowed',
   );
 });
@@ -81,7 +83,9 @@ test('an opening without intentions is refused, by schema and by seal', () => {
     false,
   );
   assert.equal(
-    code(() => { validateShape('opening', input); }),
+    code(() => {
+      validateShape('opening', input);
+    }),
     'intentions-required',
   );
   validateShape('opening', {
@@ -181,7 +185,9 @@ test('an earlier passage is refused at seal', () => {
   );
   refusePublishedPassages(captured, new Set(['other']));
   assert.throws(
-    () => { refusePublishedPassages(captured, new Set(['d2'])); },
+    () => {
+      refusePublishedPassages(captured, new Set(['d2']));
+    },
     (e: unknown) => e instanceof SealRefusal && e.code === 'published-passage',
   );
 });
@@ -203,11 +209,15 @@ test('an earlier passage is refused at the provider guard, and a non-passage is 
 
 test('draft lists and capacity', () => {
   assert.equal(
-    code(() => { validateDraftLists(['a', 'a'], []); }),
+    code(() => {
+      validateDraftLists(['a', 'a'], []);
+    }),
     'duplicate-retain',
   );
   assert.equal(
-    code(() => { validateDraftLists([], ['x', 'x']); }),
+    code(() => {
+      validateDraftLists([], ['x', 'x']);
+    }),
     'duplicate-release',
   );
   const active = Array.from({ length: 32 }, (_, i) => ({
@@ -231,7 +241,9 @@ test('draft lists and capacity', () => {
     'draft-bytes',
   );
   assert.equal(
-    code(() => { validateDraftCapacity(active, ['nope'], []); }),
+    code(() => {
+      validateDraftCapacity(active, ['nope'], []);
+    }),
     'unknown-draft',
   );
 });
@@ -257,15 +269,21 @@ test('the sealed digest is deterministic and binds every sealed field', () => {
 test('retaining an active draft path is refused unless the proposal releases it', () => {
   const active = [{ id: 'd1', path: '/candidate/a.md' }];
   assert.equal(
-    code(() => { validateDraftPaths(active, ['/candidate/a.md'], []); }),
+    code(() => {
+      validateDraftPaths(active, ['/candidate/a.md'], []);
+    }),
     'draft-path-active',
   );
   assert.equal(
-    code(() => { validateDraftPaths(active, ['/candidate/a.md'], ['d1']); }),
+    code(() => {
+      validateDraftPaths(active, ['/candidate/a.md'], ['d1']);
+    }),
     undefined,
   );
   assert.equal(
-    code(() => { validateDraftPaths(active, ['/candidate/b.md'], []); }),
+    code(() => {
+      validateDraftPaths(active, ['/candidate/b.md'], []);
+    }),
     undefined,
   );
 });
@@ -273,18 +291,21 @@ test('retaining an active draft path is refused unless the proposal releases it'
 test('a seal context that disagrees with the locked rows is refused', () => {
   const locked = { purpose: 'opening', baseEdition: 3 };
   assert.equal(
-    code(() => { validateSealContext({ purpose: 'opening', baseEdition: 3 }, locked); },
-    ),
+    code(() => {
+      validateSealContext({ purpose: 'opening', baseEdition: 3 }, locked);
+    }),
     undefined,
   );
   assert.equal(
-    code(() => { validateSealContext({ purpose: 'continuation', baseEdition: 3 }, locked); },
-    ),
+    code(() => {
+      validateSealContext({ purpose: 'continuation', baseEdition: 3 }, locked);
+    }),
     'purpose-mismatch',
   );
   assert.equal(
-    code(() => { validateSealContext({ purpose: 'opening', baseEdition: 4 }, locked); },
-    ),
+    code(() => {
+      validateSealContext({ purpose: 'opening', baseEdition: 4 }, locked);
+    }),
     'base-edition-mismatch',
   );
 });

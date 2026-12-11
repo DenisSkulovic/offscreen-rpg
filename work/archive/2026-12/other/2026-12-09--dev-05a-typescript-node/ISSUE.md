@@ -8,18 +8,18 @@ Add shared `@offscreen/config/typescript/node` preset (`module`/`moduleResolutio
 
 ## Baseline
 
-| Ref | SHA |
-| --- | --- |
+| Ref                | SHA                                    |
+| ------------------ | -------------------------------------- |
 | Integration target | `main` `172e64e4e` (post DEV-04B join) |
-| Branch | `change/DEV-05A-typescript-node` |
+| Branch             | `change/DEV-05A-typescript-node`       |
 
 ## Proof
 
-| Check | Result |
-| --- | --- |
-| `tsc --showConfig` before/after (20 production configs) | PASS — sorted `compilerOptions`, `include`, `exclude`, and `files` identical for every affected config |
-| `pnpm turbo run typecheck --filter=@offscreen/api --filter=@offscreen/worker --filter=@offscreen/story-play` | PASS — 20/20 tasks |
-| `pnpm exec prettier --check` on changed configuration paths | PASS |
+| Check                                                                                                        | Result                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `tsc --showConfig` before/after (20 production configs)                                                      | PASS — sorted `compilerOptions`, `include`, `exclude`, and `files` identical for every affected config |
+| `pnpm turbo run typecheck --filter=@offscreen/api --filter=@offscreen/worker --filter=@offscreen/story-play` | PASS — 20/20 tasks                                                                                     |
+| `pnpm exec prettier --check` on changed configuration paths                                                  | PASS                                                                                                   |
 
 NOT RUN: CI, full workspace typecheck/build.
 

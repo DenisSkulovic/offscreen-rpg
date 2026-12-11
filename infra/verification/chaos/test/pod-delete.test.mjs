@@ -324,7 +324,12 @@ describe('runController execute pod delete', () => {
       turn03Expected: EXPECTED,
     };
 
-    runController({ ...shared, write: () => { void 0; } });
+    runController({
+      ...shared,
+      write: () => {
+        void 0;
+      },
+    });
     const chunks = [];
     const secondResult = runController({
       ...shared,
@@ -355,7 +360,9 @@ describe('runController execute pod delete', () => {
       readReleaseRef: () => RELEASE_REF,
       readMeminfo: () => MIN_MEM_AVAILABLE_KIB + 1,
       clusterLockExists: () => false,
-      write: () => { void 0; },
+      write: () => {
+        void 0;
+      },
     });
 
     assert.equal(deleteCalls(spy).length, 0);

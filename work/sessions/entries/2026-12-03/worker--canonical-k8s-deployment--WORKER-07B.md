@@ -3,6 +3,7 @@
 **Baseline:** `a40652b80df2ede357411f9732cca0c1cec92c56`
 
 **Proof:**
+
 - `node --test infra/workloads/tests/worker-deployment.test.mjs` PASS
 - `node --test infra/workloads/tests/workload-chart.test.mjs` PASS
 - `node --test infra/workloads/tests/render.test.mjs` PASS

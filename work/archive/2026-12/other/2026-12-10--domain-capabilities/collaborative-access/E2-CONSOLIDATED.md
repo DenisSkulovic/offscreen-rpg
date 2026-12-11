@@ -19,17 +19,17 @@ Each resource owner enforces access. **There is no generic IAM or ACL package.**
 
 ## 2. Enforcement points created or changed by the consolidation
 
-| Surface | Rule | Policy |
-| --- | --- | --- |
-| Mastra `Workspace` construction (Story Play composition) | Every mount is built **after** server-side authorization: exact adoption association, current story/participant/attempt authority, current ordinary rights for ordinary reads. The model cannot name or add a mount. Mastra tools have no authorization concept of their own. | All; D, E |
-| LIB edition provider (read-only) | Bound to one authorized `EditionRef`. Never filtered by upstream lifecycle for adopted editions. Public-only scope reads the current head only. | A, frozen adoption, O1 |
-| Working-file provider | Scoped to one working set. **Writer-private:** never exposed to human routes, including story owners. Every write transaction runs the consumer `fence(tx)`, so a participant removed by E fences effects. | D, E |
-| `grep` and `search_documents` (RET E2) | Scope filter **before** counts, snippets, ranks and line results. The working overlay never reveals a private prior version through a readable successor. | D, A |
-| Mastra BM25 in-memory index | **Not adopted.** It would hold cross-scope content in process memory outside the authorization filter, and its index goes stale. | D |
-| Tool output | **No host or absolute path disclosure.** Providers omit `resolveAbsolutePath` (observed leak with `LocalFilesystem`). | Privacy |
-| Skills (`VersionedSkillSource`) | The exact captured digest is read only. Activation grants nothing. | Wave IV accepted |
-| Research child (Delegation E2) | Read-only subset of the parent's already-authorized mounts. No separate child grant. | E (fence), D |
-| Git alternative (if ever selected) | Git has no ACL. Grants, visibility and fencing would stay in PostgreSQL unchanged. | — |
+| Surface                                                  | Rule                                                                                                                                                                                                                                                                          | Policy                 |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| Mastra `Workspace` construction (Story Play composition) | Every mount is built **after** server-side authorization: exact adoption association, current story/participant/attempt authority, current ordinary rights for ordinary reads. The model cannot name or add a mount. Mastra tools have no authorization concept of their own. | All; D, E              |
+| LIB edition provider (read-only)                         | Bound to one authorized `EditionRef`. Never filtered by upstream lifecycle for adopted editions. Public-only scope reads the current head only.                                                                                                                               | A, frozen adoption, O1 |
+| Working-file provider                                    | Scoped to one working set. **Writer-private:** never exposed to human routes, including story owners. Every write transaction runs the consumer `fence(tx)`, so a participant removed by E fences effects.                                                                    | D, E                   |
+| `grep` and `search_documents` (RET E2)                   | Scope filter **before** counts, snippets, ranks and line results. The working overlay never reveals a private prior version through a readable successor.                                                                                                                     | D, A                   |
+| Mastra BM25 in-memory index                              | **Not adopted.** It would hold cross-scope content in process memory outside the authorization filter, and its index goes stale.                                                                                                                                              | D                      |
+| Tool output                                              | **No host or absolute path disclosure.** Providers omit `resolveAbsolutePath` (observed leak with `LocalFilesystem`).                                                                                                                                                         | Privacy                |
+| Skills (`VersionedSkillSource`)                          | The exact captured digest is read only. Activation grants nothing.                                                                                                                                                                                                            | Wave IV accepted       |
+| Research child (Delegation E2)                           | Read-only subset of the parent's already-authorized mounts. No separate child grant.                                                                                                                                                                                          | E (fence), D           |
+| Git alternative (if ever selected)                       | Git has no ACL. Grants, visibility and fencing would stay in PostgreSQL unchanged.                                                                                                                                                                                            | —                      |
 
 ## 2a. Policy D amended for the committed creative corpus (owner decision 2026-12-05)
 
@@ -61,6 +61,7 @@ Each resource owner enforces access. **There is no generic IAM or ACL package.**
 2. **Add after that bullet** (V1, policy D as amended):
 
    > - Current story members with story read access may read the story's committed supporting documents and their eligible historical versions at exact publications. Spoiler classification is trusted publication metadata applied as a reader viewing preference, not an authorization boundary. Story ownership or participation never grants access to uncommitted writer records, execution internals, financial receipts or independently protected adopted sources, and adoption grants nothing on the source. Recipients of shared published fiction receive no archive access by implication.
+
 3. **Research child sentence** (third-bullet replacement). After "can only narrow the admitted parent scope", append: ", including explicitly scoped read-only working drafts the parent task requires; never scratch, writes or wider authority".
 
 **Consistency check:** the edits do not regress the product decisions already adopted. A–C, E and F are unchanged; D now has V1 meaning; frozen adoption is unchanged.
@@ -71,10 +72,10 @@ None. AUTHZ already refused an ACL package, grant epochs and rights propagation.
 
 ## 4. Remaining decisions and qualification
 
-| ID | Item |
-| --- | --- |
-| AUTHZ-E2-D2 | **Resolved 2026-12-05: V1** (§2a). Canonical product amended. The technical amendment above awaits review and ratification. |
+| ID          | Item                                                                                                                                                                                                                                                                                |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AUTHZ-E2-D2 | **Resolved 2026-12-05: V1** (§2a). Canonical product amended. The technical amendment above awaits review and ratification.                                                                                                                                                         |
 | AUTHZ-E2-Q3 | Archive disclosure negatives: a non-member, a removed member and a reader of shared fiction cannot read the archive; no working, scratch, rejected-proposal, receipt or adopted-source content is reachable through archive routes; history respects each version's class. NOT RUN. |
-| AUTHZ-E2-D1 | **Prepared (§2b); awaits independent review and ratification under the existing lifecycle.** Not applied. |
-| AUTHZ-E2-Q1 | Negative tests per provider: an unauthorized mount cannot be constructed; counts and snippets are filtered before disclosure; no absolute path in any tool output; a removed participant's late write is fenced. NOT RUN. |
-| AUTHZ-E2-Q2 | E1 §4 race and disclosure obligations (carried) |
+| AUTHZ-E2-D1 | **Prepared (§2b); awaits independent review and ratification under the existing lifecycle.** Not applied.                                                                                                                                                                           |
+| AUTHZ-E2-Q1 | Negative tests per provider: an unauthorized mount cannot be constructed; counts and snippets are filtered before disclosure; no absolute path in any tool output; a removed participant's late write is fenced. NOT RUN.                                                           |
+| AUTHZ-E2-Q2 | E1 §4 race and disclosure obligations (carried)                                                                                                                                                                                                                                     |

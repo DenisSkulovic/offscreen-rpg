@@ -85,7 +85,9 @@ function resolving(rows: readonly unknown[]): object {
     {
       get: (_target, key) =>
         key === 'then'
-          ? (resolve: (value: readonly unknown[]) => void) => { resolve(rows); }
+          ? (resolve: (value: readonly unknown[]) => void) => {
+              resolve(rows);
+            }
           : () => builder,
     },
   );
@@ -96,7 +98,9 @@ function resolving(rows: readonly unknown[]): object {
  * The `select` reads of a fake executor, by table: enough for Usage's `readOperation` and
  * `lockPayer` to run for real. A table without rows reads as empty.
  */
-export function usageSelects(tables: Readonly<Record<string, readonly unknown[]>>) {
+export function usageSelects(
+  tables: Readonly<Record<string, readonly unknown[]>>,
+) {
   const select = (projection?: object) => ({
     from: (table: Table) =>
       resolving(selectedRows(projection, tables[getTableName(table)] ?? [])),

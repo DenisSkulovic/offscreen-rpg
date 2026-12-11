@@ -12,48 +12,48 @@ One additional maintained file outside the Part A inventory (`packages/ai/models
 
 ## Scope (Part A inventory)
 
-| File | `curly` (before) |
-| --- | ---: |
-| `tools/db-migrations/test/schema-registry-identity.test.ts` | **1** |
-| `tools/storyteller-publish/src/read-bounded.ts` | **11** |
-| `tools/storyteller-publish/test/publish.test.ts` | **3** |
-| **Total (Part A)** | **15** |
+| File                                                        | `curly` (before) |
+| ----------------------------------------------------------- | ---------------: |
+| `tools/db-migrations/test/schema-registry-identity.test.ts` |            **1** |
+| `tools/storyteller-publish/src/read-bounded.ts`             |           **11** |
+| `tools/storyteller-publish/test/publish.test.ts`            |            **3** |
+| **Total (Part A)**                                          |           **15** |
 
 Design specimens intentionally untouched (byte-identical): `work/designs/open/agent-delegation/specimens/native-nested/flow.ts`, `work/designs/open/foundation-integration/specimens/native-private-payloads/flow.ts`.
 
 ## Rule scope (Part B)
 
-| Config | `curly` enforcement |
-| --- | --- |
-| `eslint.config.mjs` | `files: ['**/*.ts', '**/*.tsx']`, `ignores: ['work/designs/**']`, `curly: ['error', 'all']` in a block adjacent to the standard TypeScript rules block |
-| `eslint.quality.config.mjs` | **removed** (`no-nested-ternary` and `@typescript-eslint/no-non-null-assertion` unchanged) |
+| Config                      | `curly` enforcement                                                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `eslint.config.mjs`         | `files: ['**/*.ts', '**/*.tsx']`, `ignores: ['work/designs/**']`, `curly: ['error', 'all']` in a block adjacent to the standard TypeScript rules block |
+| `eslint.quality.config.mjs` | **removed** (`no-nested-ternary` and `@typescript-eslint/no-non-null-assertion` unchanged)                                                             |
 
 Under standard ESLint, maintained TypeScript/TSX is subject to `curly`; paths under `work/designs/**` are not (specimens preserve historical unbraced shapes). All other standard rules still apply to specimens.
 
 ## Lint delta (repository root JSON)
 
-| Config | Metric | Before (`main` `5f5b90a11`) | After (joined tree) |
-| --- | --- | ---: | ---: |
-| Standard `eslint.config.mjs` | Errors / warnings / fatals | **84** / **5** / **0** | **84** / **5** / **0** |
-| Standard `eslint.config.mjs` | Per-rule error count deltas | — | **none** (including maintained `curly` **0**) |
-| `eslint.quality.config.mjs` | Errors / `curly` / fatals | **996** / **23** / **0** | **973** / **0** / **0** |
-| `eslint.quality.config.mjs` | `no-nested-ternary` | **65** | **65** |
-| `eslint.quality.config.mjs` | `@typescript-eslint/no-non-null-assertion` | **824** | **824** |
+| Config                       | Metric                                     | Before (`main` `5f5b90a11`) |                           After (joined tree) |
+| ---------------------------- | ------------------------------------------ | --------------------------: | --------------------------------------------: |
+| Standard `eslint.config.mjs` | Errors / warnings / fatals                 |      **84** / **5** / **0** |                        **84** / **5** / **0** |
+| Standard `eslint.config.mjs` | Per-rule error count deltas                |                           — | **none** (including maintained `curly` **0**) |
+| `eslint.quality.config.mjs`  | Errors / `curly` / fatals                  |    **996** / **23** / **0** |                       **973** / **0** / **0** |
+| `eslint.quality.config.mjs`  | `no-nested-ternary`                        |                      **65** |                                        **65** |
+| `eslint.quality.config.mjs`  | `@typescript-eslint/no-non-null-assertion` |                     **824** |                                       **824** |
 
 ## Proof
 
-| Check | Result |
-| --- | --- |
-| Part A `curly` eliminated (3 tool files) | **15** |
-| Concurrent fix `packages/ai/models/test/integration/step-invoker-tracing.test.ts` | **3** |
-| Maintained standard `curly` (full repo, excluding `work/designs/**` scope) | **0** |
-| Disposable fixture (unbraced `if` at repo root) | standard ESLint reports `curly` |
-| Design specimen SHA-256 | unchanged vs pre-change |
-| Existing suppression comments | preserved |
-| Prettier `3.9.7` on every changed file | PASS (candidate) |
-| `@offscreen/db-migrations` typecheck + tests | PASS (**11/11**) (candidate) |
-| `@offscreen/storyteller-publish` typecheck + tests | PASS (**17/17**) (candidate) |
-| `pnpm lint:web` | PASS (joined tree) |
+| Check                                                                             | Result                          |
+| --------------------------------------------------------------------------------- | ------------------------------- |
+| Part A `curly` eliminated (3 tool files)                                          | **15**                          |
+| Concurrent fix `packages/ai/models/test/integration/step-invoker-tracing.test.ts` | **3**                           |
+| Maintained standard `curly` (full repo, excluding `work/designs/**` scope)        | **0**                           |
+| Disposable fixture (unbraced `if` at repo root)                                   | standard ESLint reports `curly` |
+| Design specimen SHA-256                                                           | unchanged vs pre-change         |
+| Existing suppression comments                                                     | preserved                       |
+| Prettier `3.9.7` on every changed file                                            | PASS (candidate)                |
+| `@offscreen/db-migrations` typecheck + tests                                      | PASS (**11/11**) (candidate)    |
+| `@offscreen/storyteller-publish` typecheck + tests                                | PASS (**17/17**) (candidate)    |
+| `pnpm lint:web`                                                                   | PASS (joined tree)              |
 
 NOT RUN: full root `pnpm lint` clean baseline.
 

@@ -115,7 +115,12 @@ function attachSnapshotMetadata(identity, snapshotPath) {
  * @param {(command: string, args: string[]) => object} baseRun
  * @param {{ wrongContext?: boolean, targetNamespaceUid?: string | null }} [options]
  */
-function withRecheckFixtureRun(releaseKind, snapshotPath, baseRun, options = {}) {
+function withRecheckFixtureRun(
+  releaseKind,
+  snapshotPath,
+  baseRun,
+  options = {},
+) {
   const raw = readFileSync(snapshotPath, 'utf8').trim();
   const tuple = offlineIdentityTuple({
     dockerContext: 'readiness-fixture-ctx',
@@ -788,7 +793,9 @@ test('classifyInventory wrong runtime image refuses', () => {
   const artifacts = loadArtifacts('release', { verifyArchive: false });
   const snapshot = cloneSnapshot(buildCompleteReleaseSnapshot(artifacts));
   Object.values(snapshot.objects).find(
-    (object) => object.kind === 'Pod' && object.metadata?.name?.startsWith('obs-collector-'),
+    (object) =>
+      object.kind === 'Pod' &&
+      object.metadata?.name?.startsWith('obs-collector-'),
   ).status.containerStatuses[0].imageID =
     'docker.io/example@sha256:1111111111111111111111111111111111111111111111111111111111111111';
   const classified = classifyInventory(snapshot, artifacts);
@@ -818,9 +825,10 @@ test('classifyInventory foreign child controller uid refuses', () => {
   const artifacts = loadArtifacts('release', { verifyArchive: false });
   const snapshot = cloneSnapshot(buildCompleteReleaseSnapshot(artifacts));
   Object.values(snapshot.objects).find(
-    (object) => object.kind === 'Pod' && object.metadata?.name?.startsWith('obs-prometheus-'),
-  ).metadata.ownerReferences[0].uid =
-    'foreign-rs-uid';
+    (object) =>
+      object.kind === 'Pod' &&
+      object.metadata?.name?.startsWith('obs-prometheus-'),
+  ).metadata.ownerReferences[0].uid = 'foreign-rs-uid';
   const classified = classifyInventory(snapshot, artifacts);
   assert.equal(classified.state, 'foreign');
   assert.match(classified.detail, /foreign-child/);

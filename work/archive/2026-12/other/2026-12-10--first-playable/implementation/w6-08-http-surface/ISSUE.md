@@ -1,12 +1,14 @@
 # W6-08 | Player HTTP surface, session incarnation tag and player progress stream
 
 **State: COMMISSIONED — task releases and proof boundaries in the [group](../EPIC.md) and [TASKS](SUBTASKS.md).** Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-08-http-surface`. Dispatch only under the group commission; no paid call, deployment or integration into main is authorized.
+
 - **Kind:** implementation.
 - **Authority:** owner ratification of the Wave VI designs and shared contracts at `7aa286d42` (2026-12-06), scope: design, canon promotion and construction planning.
 
 **Outcome.** The player routes of [FSX §4](../../first-story-experience/E2-CANDIDATE.md#4-http-contract) exist on `/api` as thin Nest modules over package operations. They are guarded by the session incarnation tag ([FSX §6](../../first-story-experience/E2-CANDIDATE.md#6-session-incarnation-h3-g06-cf-8)) and stream player progress hints ([LWP §2–§7](../../live-writer-progress/E2-CANDIDATE.md#2-truth-and-the-three-streams)). All logic stays in packages; the app authorizes, parses, delegates and maps.
 
 **Measurable postconditions** (what W6-09 consumes):
+
 - `GET /api/me` returns `ownerTag`.
   - Every story route refuses a missing tag with 428 `web_owner_required`, a malformed or duplicate tag with 400, and an unequal tag with 409 `web_owner_changed`.
   - The tag check runs before any package call.
@@ -32,14 +34,14 @@
 
 ## Predecessors (exact postconditions consumed)
 
-| Predecessor | Consumed |
-| --- | --- |
-| WVW-04, W6-01 | `createStoryInTransaction`, `requireCurrentParticipant`, `CREATIVE_SETTINGS_LIMITS` and the preset table (options route) |
-| WVW-08 | `readPublication` (Journal detail) |
-| W6-02 | Storyteller selectable profile list and the default resolver (profiles route) |
-| W6-03 | `readStarterRelease(dir)` (templates and experiences routes; this Change wires the directory at boot) |
-| W6-06 | T03/T04 final status/action/phase projection consumes actual status and eligibility; T05 command wiring consumes `@offscreen/story-play/commands`: `quoteLaunch`, `quoteCommand`, launch/decision/opening-start/retry (with `hints`), status reads and `commitUnknown`. No dependency for T02 or independent DTO/stream source. |
-| W6-07 | T05 actual command start consumes `startAdmitted(receipt, {startAttempt, log})` and `startAttempt(client, db, attemptId)` from `./execution`; T04 final progress wiring consumes actual phase sources and `createActivities(deps)` accepting `hints`. No dependency for T02 or independent DTO/subscriber source. |
+| Predecessor   | Consumed                                                                                                                                                                                                                                                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WVW-04, W6-01 | `createStoryInTransaction`, `requireCurrentParticipant`, `CREATIVE_SETTINGS_LIMITS` and the preset table (options route)                                                                                                                                                                                                        |
+| WVW-08        | `readPublication` (Journal detail)                                                                                                                                                                                                                                                                                              |
+| W6-02         | Storyteller selectable profile list and the default resolver (profiles route)                                                                                                                                                                                                                                                   |
+| W6-03         | `readStarterRelease(dir)` (templates and experiences routes; this Change wires the directory at boot)                                                                                                                                                                                                                           |
+| W6-06         | T03/T04 final status/action/phase projection consumes actual status and eligibility; T05 command wiring consumes `@offscreen/story-play/commands`: `quoteLaunch`, `quoteCommand`, launch/decision/opening-start/retry (with `hints`), status reads and `commitUnknown`. No dependency for T02 or independent DTO/stream source. |
+| W6-07         | T05 actual command start consumes `startAdmitted(receipt, {startAttempt, log})` and `startAttempt(client, db, attemptId)` from `./execution`; T04 final progress wiring consumes actual phase sources and `createActivities(deps)` accepting `hints`. No dependency for T02 or independent DTO/subscriber source.               |
 
 ## Scope
 
@@ -86,16 +88,17 @@
 
 ## Planned specification and implementation delta | planned-impact.v1
 
-| Plane | Disposition | Evidence |
-| --- | --- | --- |
-| Product | unchanged: implements ratified FSX and LWP player behavior | owner ratification |
-| Technical | at closure, `http-api-and-client-contracts.md` and `identities-and-access.md` move the session incarnation tag and the story routes from "selected, not implemented" to implemented | canon at `9ec1a05f4` |
-| Code | changed (files above). Negative: no SQL, transaction or business decision in `apps/api`; no credential or actor id from a query parameter; no player DTO field outside the FSX list | [PROOF](VERIFICATION.md) |
-| Related | group README register at closure | link health |
+| Plane     | Disposition                                                                                                                                                                         | Evidence                 |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| Product   | unchanged: implements ratified FSX and LWP player behavior                                                                                                                          | owner ratification       |
+| Technical | at closure, `http-api-and-client-contracts.md` and `identities-and-access.md` move the session incarnation tag and the story routes from "selected, not implemented" to implemented | canon at `9ec1a05f4`     |
+| Code      | changed (files above). Negative: no SQL, transaction or business decision in `apps/api`; no credential or actor id from a query parameter; no player DTO field outside the FSX list | [PROOF](VERIFICATION.md) |
+| Related   | group README register at closure                                                                                                                                                    | link health              |
 
 ## Reconciliation ledger (required before Done)
 
 At closure:
+
 - the group README register;
 - the canon status lines above;
 - the CONVERGENCE §9 row for the HTTP surface.

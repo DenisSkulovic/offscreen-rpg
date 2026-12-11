@@ -32,7 +32,10 @@ import {
 
 export type AttemptRow = typeof usageAttempt.$inferSelect;
 
-export async function lockAttempt(tx: Tx, attemptId: string): Promise<AttemptRow | undefined> {
+export async function lockAttempt(
+  tx: Tx,
+  attemptId: string,
+): Promise<AttemptRow | undefined> {
   const [attempt] = await tx
     .select()
     .from(usageAttempt)
@@ -55,7 +58,10 @@ async function boundOperation(
 }
 
 /** Why the operation cannot take a new reservation or authorization, if it cannot. */
-async function spendingRefusal(tx: Tx, op: OperationRow): Promise<DenyReason | undefined> {
+async function spendingRefusal(
+  tx: Tx,
+  op: OperationRow,
+): Promise<DenyReason | undefined> {
   if (op.closedAt !== null) {
     return 'operation_closed';
   }
@@ -72,7 +78,11 @@ async function existingReservation(
   tx: Tx,
   op: OperationRow,
   call: Reservation,
-): Promise<{ readonly status: 'existing'; readonly attemptId: string } | Conflict | undefined> {
+): Promise<
+  | { readonly status: 'existing'; readonly attemptId: string }
+  | Conflict
+  | undefined
+> {
   const [existing] = await tx
     .select()
     .from(usageAttempt)
@@ -172,7 +182,11 @@ async function ownAttempt(
   if (attempt === undefined) {
     return denied('attempt_missing');
   }
-  const op = await boundOperation(tx, attempt.operationId, parsed.data.execution);
+  const op = await boundOperation(
+    tx,
+    attempt.operationId,
+    parsed.data.execution,
+  );
   return 'status' in op ? op : { attempt, op };
 }
 

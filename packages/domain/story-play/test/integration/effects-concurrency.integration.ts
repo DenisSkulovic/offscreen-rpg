@@ -150,7 +150,9 @@ test('FND-Q5 (in-process): two runtimes with separate pools and trackers refuse 
     const read = async (r: typeof primaryRuntime) => {
       const m = directMount(h, {
         db: r.db,
-        disclose: (d) => { r.tracker.record(d.observation); },
+        disclose: (d) => {
+          r.tracker.record(d.observation);
+        },
       });
       const text = await m.fs.readFile('doc.md');
       const stat = await m.fs.stat('doc.md');
@@ -162,11 +164,13 @@ test('FND-Q5 (in-process): two runtimes with separate pools and trackers refuse 
     assert.equal(b1.text, 'v1', 'read-your-writes across pools');
     assert.deepEqual(a1.token, b1.token);
     assert.equal(
-      (await primaryRuntime.tracker.needsReRead('doc.md', a1.token)).needsReRead,
+      (await primaryRuntime.tracker.needsReRead('doc.md', a1.token))
+        .needsReRead,
       false,
     );
     assert.equal(
-      (await secondaryRuntime.tracker.needsReRead('doc.md', b1.token)).needsReRead,
+      (await secondaryRuntime.tracker.needsReRead('doc.md', b1.token))
+        .needsReRead,
       false,
     );
 
@@ -177,11 +181,13 @@ test('FND-Q5 (in-process): two runtimes with separate pools and trackers refuse 
       { expectedMtime: b1.token },
     );
     assert.equal(
-      (await primaryRuntime.tracker.needsReRead('doc.md', a1.token)).needsReRead,
+      (await primaryRuntime.tracker.needsReRead('doc.md', a1.token))
+        .needsReRead,
       true,
     );
     assert.equal(
-      (await secondaryRuntime.tracker.needsReRead('doc.md', b1.token)).needsReRead,
+      (await secondaryRuntime.tracker.needsReRead('doc.md', b1.token))
+        .needsReRead,
       true,
       'B advanced its own revision, and records only what it read',
     );
@@ -224,9 +230,7 @@ test('FND-Q5 (in-process): two runtimes with separate pools and trackers refuse 
       ]),
     );
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
-    const lost = results.find(
-      (r) => r.status === 'rejected',
-    )!;
+    const lost = results.find((r) => r.status === 'rejected')!;
     assert.ok(lost.reason instanceof StaleFileError);
 
     const [{ n }] = await withMigrator(
@@ -253,5 +257,5 @@ test('FND-Q5 (in-process): two runtimes with separate pools and trackers refuse 
   } finally {
     await second.close();
   }
-  (null as unknown as WorkingHarness);
+  null as unknown as WorkingHarness;
 });

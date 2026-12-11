@@ -83,55 +83,64 @@ test('devDependencies and unknown workspace specs are rejected', () => {
   );
 });
 
-test('prepared API runtime tree resolves @offscreen/db', {
-  skip: !existsSync(path.join(repoRoot, 'apps/api/dist')),
-}, () => {
-  const output = mkdtempSync(path.join(tmpdir(), 'ma12-runtime-'));
-  try {
-    const prepared = spawnSync(
-      'bash',
-      [
-        path.join(
-          repoRoot,
-          'infra/images/release/prepare-runtime-tree.sh',
-        ),
-        'apps/api',
-        output,
-      ],
-      { cwd: repoRoot, encoding: 'utf8' },
-    );
-    assert.equal(prepared.status, 0, prepared.stderr || prepared.stdout);
-    assert.equal(
-      spawnSync('test', ['-d', path.join(output, 'packages/platform/lab-support')])
-        .status,
-      1,
-    );
-    assert.equal(
-      spawnSync('test', ['-d', path.join(output, 'tools/api-lab')]).status,
-      1,
-    );
-    const resolved = createRequire(
-      path.join(output, 'apps/api/package.json'),
-    ).resolve('@offscreen/db');
-    assert.equal(resolved.startsWith(`${output}${path.sep}`), true);
+test(
+  'prepared API runtime tree resolves @offscreen/db',
+  {
+    skip: !existsSync(path.join(repoRoot, 'apps/api/dist')),
+  },
+  () => {
+    const output = mkdtempSync(path.join(tmpdir(), 'ma12-runtime-'));
+    try {
+      const prepared = spawnSync(
+        'bash',
+        [
+          path.join(repoRoot, 'infra/images/release/prepare-runtime-tree.sh'),
+          'apps/api',
+          output,
+        ],
+        { cwd: repoRoot, encoding: 'utf8' },
+      );
+      assert.equal(prepared.status, 0, prepared.stderr || prepared.stdout);
+      assert.equal(
+        spawnSync('test', [
+          '-d',
+          path.join(output, 'packages/platform/lab-support'),
+        ]).status,
+        1,
+      );
+      assert.equal(
+        spawnSync('test', ['-d', path.join(output, 'tools/api-lab')]).status,
+        1,
+      );
+      const resolved = createRequire(
+        path.join(output, 'apps/api/package.json'),
+      ).resolve('@offscreen/db');
+      assert.equal(resolved.startsWith(`${output}${path.sep}`), true);
 
-    rmSync(path.join(output, 'packages/foundation/db'), { recursive: true, force: true });
-    assert.throws(() =>
-      createRequire(path.join(output, 'apps/api/package.json')).resolve(
-        '@offscreen/db',
-      ),
-    );
-  } finally {
-    rmSync(output, { recursive: true, force: true });
-  }
-});
+      rmSync(path.join(output, 'packages/foundation/db'), {
+        recursive: true,
+        force: true,
+      });
+      assert.throws(() =>
+        createRequire(path.join(output, 'apps/api/package.json')).resolve(
+          '@offscreen/db',
+        ),
+      );
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  },
+);
 
 test('native Dockerfiles prune with turbo and do not use the closure helpers', () => {
   const imagesDir = path.join(repoRoot, 'infra/images');
   for (const file of ['Dockerfile.api', 'Dockerfile.web']) {
     const dockerfile = readFileSync(path.join(imagesDir, file), 'utf8');
     assert.match(dockerfile, /turbo prune @offscreen\/(api|web) --docker/);
-    assert.doesNotMatch(dockerfile, /production-workspace-closure|prepare-runtime-tree/);
+    assert.doesNotMatch(
+      dockerfile,
+      /production-workspace-closure|prepare-runtime-tree/,
+    );
   }
 });
 

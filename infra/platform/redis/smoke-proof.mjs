@@ -40,9 +40,7 @@ const NAMESPACE_ABSENT_BUDGET_MS = 120_000;
 const ENDPOINT_RECOVERY_MS = 180_000;
 
 /** @type {Set<string>} */
-export const CANONICAL_FLUSH_REFUSED_NAMESPACES = new Set([
-  'lab-a',
-]);
+export const CANONICAL_FLUSH_REFUSED_NAMESPACES = new Set(['lab-a']);
 
 const DOCUMENTED_NAMESPACE_DEFAULTS = new Set([
   'configmap/kube-root-ca.crt',
@@ -158,9 +156,17 @@ export function classifyScaleZeroOutage(execResult, stdout) {
   }
   const stderr = String(execResult.stderr ?? '');
   const lines = stderr.trim().split('\n');
-  if (!execResult.ok && execResult.status === 1 && !stdout.trim() &&
-      /^Could not connect to Redis at [^\r\n]+:6379:\s*Connection refused$/.test(lines[0]) &&
-      (lines.length === 1 || (lines.length === 2 && lines[1] === 'command terminated with exit code 1'))) {
+  if (
+    !execResult.ok &&
+    execResult.status === 1 &&
+    !stdout.trim() &&
+    /^Could not connect to Redis at [^\r\n]+:6379:\s*Connection refused$/.test(
+      lines[0],
+    ) &&
+    (lines.length === 1 ||
+      (lines.length === 2 &&
+        lines[1] === 'command terminated with exit code 1'))
+  ) {
     return { kind: 'transport-outage', reason: 'ping-transport-failure' };
   }
   if (!execResult.ok) {
@@ -206,11 +212,19 @@ export function validateCleanupInventory(listed, fixture = undefined) {
     if (DOCUMENTED_NAMESPACE_DEFAULTS.has(item)) {
       continue;
     }
-    if (fixture === 'malformed-secret' && item === 'secret/sh.helm.release.v1.redis.v1.bad') continue;
+    if (
+      fixture === 'malformed-secret' &&
+      item === 'secret/sh.helm.release.v1.redis.v1.bad'
+    )
+      continue;
     if (OWNED_STATIC_OBJECTS.includes(item)) {
       continue;
     }
-    if (item.startsWith('event/') || item.startsWith('event.events.k8s.io/') || item.startsWith('events.')) {
+    if (
+      item.startsWith('event/') ||
+      item.startsWith('event.events.k8s.io/') ||
+      item.startsWith('events.')
+    ) {
       continue;
     }
     if (item.startsWith('replicaset.apps/')) {
@@ -295,7 +309,8 @@ async function listNamespacedInventory(runner, target, types) {
     const stderr = (resolved.stderr ?? '').trim();
     const knownEndpointsWarning =
       type === 'endpoints' &&
-      stderr === 'Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice';
+      stderr ===
+        'Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice';
     if (stderr.length > 0 && !knownEndpointsWarning) {
       return { ok: false, reason: 'inventory-type-list-stderr', type };
     }
@@ -317,43 +332,74 @@ async function listNamespacedInventory(runner, target, types) {
 async function verifyCleanupDescendants(run, target, lines) {
   const names = new Set(lines);
   const read = async (kind, name) => {
-    const result = await Promise.resolve(run('kubectl',
-      [...kubectlScopeArgs(target, 'get'), kind, name, '-o', 'json'],
-      { timeoutMs: KUBECTL_READ_MS }));
-    if (!result.ok || result.timedOut || (result.stderr ?? '').trim()) return null;
+    const result = await Promise.resolve(
+      run(
+        'kubectl',
+        [...kubectlScopeArgs(target, 'get'), kind, name, '-o', 'json'],
+        { timeoutMs: KUBECTL_READ_MS },
+      ),
+    );
+    if (!result.ok || result.timedOut || (result.stderr ?? '').trim())
+      return null;
     try {
       const object = JSON.parse(result.stdout ?? '');
       const m = object?.metadata;
-      return m?.name === name && m.namespace === target.namespace &&
-        typeof m.uid === 'string' && m.uid.length && !m.deletionTimestamp ? object : null;
-    } catch { return null; }
+      return m?.name === name &&
+        m.namespace === target.namespace &&
+        typeof m.uid === 'string' &&
+        m.uid.length &&
+        !m.deletionTimestamp
+        ? object
+        : null;
+    } catch {
+      return null;
+    }
   };
   const ownedBy = (object, kind, parent) => {
     const refs = object?.metadata?.ownerReferences;
-    return parent && Array.isArray(refs) && refs.length === 1 &&
-      refs[0].kind === kind && refs[0].uid === parent.metadata.uid &&
-      refs[0].name === parent.metadata.name && refs[0].controller === true;
+    return (
+      parent &&
+      Array.isArray(refs) &&
+      refs.length === 1 &&
+      refs[0].kind === kind &&
+      refs[0].uid === parent.metadata.uid &&
+      refs[0].name === parent.metadata.name &&
+      refs[0].controller === true
+    );
   };
-  const rsNames = [...names].filter(n => n.startsWith('replicaset.apps/'));
-  const podNames = [...names].filter(n => n.startsWith('pod/') && n !== 'pod/redis-client');
-  const slices = [...names].filter(n => n.startsWith('endpointslice.discovery.k8s.io/'));
-  const deployment = rsNames.length || podNames.length
-    ? await read('deployment', DEPLOYMENT_NAME) : null;
+  const rsNames = [...names].filter((n) => n.startsWith('replicaset.apps/'));
+  const podNames = [...names].filter(
+    (n) => n.startsWith('pod/') && n !== 'pod/redis-client',
+  );
+  const slices = [...names].filter((n) =>
+    n.startsWith('endpointslice.discovery.k8s.io/'),
+  );
+  const deployment =
+    rsNames.length || podNames.length
+      ? await read('deployment', DEPLOYMENT_NAME)
+      : null;
   const service = slices.length ? await read('service', SERVICE_NAME) : null;
   const replicaSets = [];
   for (const item of rsNames) {
     const object = await read('replicaset.apps', item.split('/')[1]);
-    if (!ownedBy(object, 'Deployment', deployment)) return { ok: false, reason: 'cleanup-replicaset-owner' };
+    if (!ownedBy(object, 'Deployment', deployment))
+      return { ok: false, reason: 'cleanup-replicaset-owner' };
     replicaSets.push(object);
   }
   for (const item of podNames) {
     const object = await read('pod', item.split('/')[1]);
-    if (!replicaSets.some(rs => ownedBy(object, 'ReplicaSet', rs))) return { ok: false, reason: 'cleanup-pod-owner' };
+    if (!replicaSets.some((rs) => ownedBy(object, 'ReplicaSet', rs)))
+      return { ok: false, reason: 'cleanup-pod-owner' };
   }
   for (const item of slices) {
-    const object = await read('endpointslice.discovery.k8s.io', item.split('/')[1]);
-    if (!ownedBy(object, 'Service', service) ||
-        object?.metadata?.labels?.['kubernetes.io/service-name'] !== SERVICE_NAME) {
+    const object = await read(
+      'endpointslice.discovery.k8s.io',
+      item.split('/')[1],
+    );
+    if (
+      !ownedBy(object, 'Service', service) ||
+      object?.metadata?.labels?.['kubernetes.io/service-name'] !== SERVICE_NAME
+    ) {
       return { ok: false, reason: 'cleanup-endpointslice-owner' };
     }
   }
@@ -553,7 +599,11 @@ async function readSingletonEndpoint(
   } catch {
     return { ok: false, state: 'unreadable', reason: 'endpoints-json' };
   }
-  if (body?.apiVersion !== 'v1' || body?.kind !== 'List' || !Array.isArray(body.items)) {
+  if (
+    body?.apiVersion !== 'v1' ||
+    body?.kind !== 'List' ||
+    !Array.isArray(body.items)
+  ) {
     return { ok: false, state: 'unreadable', reason: 'endpoints-list-shape' };
   }
   /** @type {Array<{ uid?: string, ip: string }>} */
@@ -563,26 +613,54 @@ async function readSingletonEndpoint(
       slice?.apiVersion !== 'discovery.k8s.io/v1' ||
       slice?.kind !== 'EndpointSlice' ||
       slice?.metadata?.namespace !== target.namespace ||
-      slice?.metadata?.labels?.['kubernetes.io/service-name'] !== SERVICE_NAME ||
+      slice?.metadata?.labels?.['kubernetes.io/service-name'] !==
+        SERVICE_NAME ||
       slice?.addressType !== 'IPv4' ||
-      !(Array.isArray(slice.endpoints) || (slice.endpoints === null && slice.ports === null))
+      !(
+        Array.isArray(slice.endpoints) ||
+        (slice.endpoints === null && slice.ports === null)
+      )
     ) {
-      return { ok: false, state: 'unreadable', reason: 'endpoints-slice-shape' };
+      return {
+        ok: false,
+        state: 'unreadable',
+        reason: 'endpoints-slice-shape',
+      };
     }
     // Kubernetes retains a controller-owned empty slice with both fields null.
     for (const entry of slice.endpoints ?? []) {
-      if (!Array.isArray(entry?.addresses) || entry.addresses.length !== 1 ||
-          entry.targetRef?.kind !== 'Pod' || entry.targetRef?.namespace !== target.namespace ||
-          typeof entry.targetRef?.uid !== 'string' ||
-          typeof entry.conditions?.ready !== 'boolean') {
-        return { ok: false, state: 'unreadable', reason: 'endpoint-entry-shape' };
+      if (
+        !Array.isArray(entry?.addresses) ||
+        entry.addresses.length !== 1 ||
+        entry.targetRef?.kind !== 'Pod' ||
+        entry.targetRef?.namespace !== target.namespace ||
+        typeof entry.targetRef?.uid !== 'string' ||
+        typeof entry.conditions?.ready !== 'boolean'
+      ) {
+        return {
+          ok: false,
+          state: 'unreadable',
+          reason: 'endpoint-entry-shape',
+        };
       }
-      if (entry.conditions.ready !== true || entry.conditions.terminating === true) continue;
-      if (entry.conditions.serving !== true ||
-          !Array.isArray(slice.ports) || slice.ports.length !== 1 ||
-          slice.ports[0]?.name !== 'redis' || slice.ports[0]?.port !== 6379 ||
-          slice.ports[0]?.protocol !== 'TCP') {
-        return { ok: false, state: 'unreadable', reason: 'endpoint-ready-shape' };
+      if (
+        entry.conditions.ready !== true ||
+        entry.conditions.terminating === true
+      )
+        continue;
+      if (
+        entry.conditions.serving !== true ||
+        !Array.isArray(slice.ports) ||
+        slice.ports.length !== 1 ||
+        slice.ports[0]?.name !== 'redis' ||
+        slice.ports[0]?.port !== 6379 ||
+        slice.ports[0]?.protocol !== 'TCP'
+      ) {
+        return {
+          ok: false,
+          state: 'unreadable',
+          reason: 'endpoint-ready-shape',
+        };
       }
       addresses.push({ uid: entry.targetRef.uid, ip: entry.addresses[0] });
     }
@@ -667,7 +745,8 @@ async function waitForEndpointRecovery(
   while (Date.now() < deadline) {
     const server = await readServerPodReady(runner, target, serverPodName);
     if (!server.ok) {
-      if (server.reason !== 'server-pod-not-ready') return { ok: false, reason: server.reason ?? 'server-not-ready' };
+      if (server.reason !== 'server-pod-not-ready')
+        return { ok: false, reason: server.reason ?? 'server-not-ready' };
       await new Promise((resolve) => setTimeout(resolve, 500));
       continue;
     }
@@ -705,10 +784,20 @@ async function verifyNamespaceAbsent(runner, target, budgetMs) {
         '-o',
         'json',
       ],
-      { timeoutMs: Math.max(1, Math.min(KUBECTL_READ_MS, deadline - Date.now())) },
+      {
+        timeoutMs: Math.max(
+          1,
+          Math.min(KUBECTL_READ_MS, deadline - Date.now()),
+        ),
+      },
     );
     const resolved = await Promise.resolve(result);
-    if (!resolved.ok || resolved.timedOut || resolved.missing || (resolved.stderr ?? '').trim()) {
+    if (
+      !resolved.ok ||
+      resolved.timedOut ||
+      resolved.missing ||
+      (resolved.stderr ?? '').trim()
+    ) {
       return {
         ok: false,
         uncertain: true,
@@ -763,9 +852,12 @@ export async function runVerifiedSmokeNamespaceCleanup(
       await Promise.resolve(runWrite(command, args, options))
     );
 
-  if (!SMOKE_NAMESPACE_PATTERN.test(target.namespace) ||
-      target.namespace !== `offscreen-redis-proof-${proofNonce}` ||
-      target.contextName !== `kind-offscreen-${profileId}` || profileId !== 'release') {
+  if (
+    !SMOKE_NAMESPACE_PATTERN.test(target.namespace) ||
+    target.namespace !== `offscreen-redis-proof-${proofNonce}` ||
+    target.contextName !== `kind-offscreen-${profileId}` ||
+    profileId !== 'release'
+  ) {
     return { ok: false, detail: 'cleanup-target-refused', retainReceipt: true };
   }
 
@@ -806,11 +898,14 @@ export async function runVerifiedSmokeNamespaceCleanup(
       ok: false,
       detail: inventoryListed.type
         ? `${inventoryListed.reason}:${inventoryListed.type}`
-        : inventoryListed.reason ?? 'proof-inventory-list',
+        : (inventoryListed.reason ?? 'proof-inventory-list'),
       retainReceipt: true,
     };
   }
-  const inventoryCheck = validateCleanupInventory(inventoryListed.lines, deps.fixture);
+  const inventoryCheck = validateCleanupInventory(
+    inventoryListed.lines,
+    deps.fixture,
+  );
   if (!inventoryCheck.ok) {
     return {
       ok: false,
@@ -820,12 +915,20 @@ export async function runVerifiedSmokeNamespaceCleanup(
   }
 
   // Names are only the admission allowlist, not proof of descendant ownership.
-  const owned = await verifyCleanupDescendants(run, target, inventoryListed.lines);
+  const owned = await verifyCleanupDescendants(
+    run,
+    target,
+    inventoryListed.lines,
+  );
   if (!owned.ok) {
     return { ok: false, detail: owned.reason, retainReceipt: true };
   }
   const finalIdentity = await readAndVerifyNamespaceIdentity(
-    run, target, namespaceIdentity, proofNonce, profileId,
+    run,
+    target,
+    namespaceIdentity,
+    proofNonce,
+    profileId,
   );
   if (!finalIdentity.ok) {
     return { ok: false, detail: finalIdentity.reason, retainReceipt: true };
@@ -1053,7 +1156,10 @@ async function listRedisServerPods(runner, target) {
   } catch {
     return { ok: false, reason: 'pods-json' };
   }
-  if (!Array.isArray(body?.items) || body.items.some((pod) => !pod?.metadata?.name || !pod?.metadata?.uid)) {
+  if (
+    !Array.isArray(body?.items) ||
+    body.items.some((pod) => !pod?.metadata?.name || !pod?.metadata?.uid)
+  ) {
     return { ok: false, reason: 'pods-list-shape' };
   }
   const items = body.items;
@@ -1301,7 +1407,9 @@ export async function runRedisSmokeProof(target, profileId, deps = {}) {
     return { ok: false, detail: 'client-count-refused', state: 'refused' };
   }
 
-  const clientDeadline = Date.now() + Math.max(0, Math.min(60_000, remainingMs() - CLEANUP_RESERVE_MS));
+  const clientDeadline =
+    Date.now() +
+    Math.max(0, Math.min(60_000, remainingMs() - CLEANUP_RESERVE_MS));
   let clientReady = { ok: false, reason: 'client-pod-not-ready' };
   while (Date.now() < clientDeadline) {
     clientReady = await readClientPodReady(readRun, target, clientUid);
@@ -1661,16 +1769,34 @@ export async function runRedisSmokeProof(target, profileId, deps = {}) {
     readRun,
     target,
     (pods) => pods.length === 0,
-    Math.max(0, Math.min(ENDPOINT_CLEAR_MS, remainingMs() - CLEANUP_RESERVE_MS)),
+    Math.max(
+      0,
+      Math.min(ENDPOINT_CLEAR_MS, remainingMs() - CLEANUP_RESERVE_MS),
+    ),
   );
   if (!noPods.ok) {
     return { ok: false, detail: 'proof-scale-zero-pods', state: 'refused' };
   }
 
-  const zeroDeadline = Date.now() + Math.max(0, Math.min(ENDPOINT_CLEAR_MS, remainingMs() - CLEANUP_RESERVE_MS));
-  let zeroEndpoints = { ok: false, reason: 'proof-endpoints-not-zero', state: 'unreadable', count: -1 };
+  const zeroDeadline =
+    Date.now() +
+    Math.max(
+      0,
+      Math.min(ENDPOINT_CLEAR_MS, remainingMs() - CLEANUP_RESERVE_MS),
+    );
+  let zeroEndpoints = {
+    ok: false,
+    reason: 'proof-endpoints-not-zero',
+    state: 'unreadable',
+    count: -1,
+  };
   while (Date.now() < zeroDeadline) {
-    zeroEndpoints = await readSingletonEndpoint(readRun, target, serverReady.uid, serverReady.podIP);
+    zeroEndpoints = await readSingletonEndpoint(
+      readRun,
+      target,
+      serverReady.uid,
+      serverReady.podIP,
+    );
     if (!zeroEndpoints.ok || zeroEndpoints.state === 'absent') break;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
@@ -1685,17 +1811,27 @@ export async function runRedisSmokeProof(target, profileId, deps = {}) {
     return { ok: false, detail: 'proof-endpoints-not-zero', state: 'refused' };
   }
 
-  const outageDeadline = Date.now() + Math.max(0, Math.min(60_000, remainingMs() - CLEANUP_RESERVE_MS));
+  const outageDeadline =
+    Date.now() +
+    Math.max(0, Math.min(60_000, remainingMs() - CLEANUP_RESERVE_MS));
   let outageObserved = false;
   let outageReason = 'proof-outage-not-observed';
   while (Date.now() < outageDeadline) {
     const client = await readClientPodReady(readRun, target, clientUid);
-    if (!client.ok) return { ok: false, detail: client.reason, state: 'refused' };
+    if (!client.ok)
+      return { ok: false, detail: client.reason, state: 'refused' };
     const outagePing = await execClientRedisCli(
-      target, CLIENT_POD_NAME, serviceHost, ['PING'], readRun,
+      target,
+      CLIENT_POD_NAME,
+      serviceHost,
+      ['PING'],
+      readRun,
       Math.max(1, Math.min(REDIS_EXEC_MS, outageDeadline - Date.now())),
     );
-    const outageClass = classifyScaleZeroOutage(outagePing, outagePing.stdout ?? '');
+    const outageClass = classifyScaleZeroOutage(
+      outagePing,
+      outagePing.stdout ?? '',
+    );
     if (outageClass.kind === 'transport-outage') {
       outageObserved = true;
       break;
@@ -1705,7 +1841,12 @@ export async function runRedisSmokeProof(target, profileId, deps = {}) {
     if (!outagePing.timedOut && outageClass.kind !== 'unexpected-pong') break;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  if (!outageObserved) return { ok: false, detail: 'proof-outage-' + outageReason, state: 'refused' };
+  if (!outageObserved)
+    return {
+      ok: false,
+      detail: 'proof-outage-' + outageReason,
+      state: 'refused',
+    };
 
   const freshDeployment = await readDeploymentIdentity(readRun, target);
   if (
@@ -1754,7 +1895,10 @@ export async function runRedisSmokeProof(target, profileId, deps = {}) {
     readRun,
     target,
     newServerPod,
-    Math.max(0, Math.min(ENDPOINT_RECOVERY_MS, remainingMs() - CLEANUP_RESERVE_MS)),
+    Math.max(
+      0,
+      Math.min(ENDPOINT_RECOVERY_MS, remainingMs() - CLEANUP_RESERVE_MS),
+    ),
   );
   if (!recovered.ok) {
     return {
@@ -1803,20 +1947,35 @@ export async function runRedisSmokeProof(target, profileId, deps = {}) {
     return { ok: false, detail: 'proof-new-run-id', state: 'refused' };
   }
 
-  const recoveryDeadline = Date.now() + Math.max(0, Math.min(60_000, remainingMs() - CLEANUP_RESERVE_MS));
+  const recoveryDeadline =
+    Date.now() +
+    Math.max(0, Math.min(60_000, remainingMs() - CLEANUP_RESERVE_MS));
   let recoveryConfirmed = false;
   while (Date.now() < recoveryDeadline) {
     const client = await readClientPodReady(readRun, target, clientUid);
-    if (!client.ok) return { ok: false, detail: client.reason, state: 'refused' };
+    if (!client.ok)
+      return { ok: false, detail: client.reason, state: 'refused' };
     const ping = await execClientRedisCli(
-      target, CLIENT_POD_NAME, serviceHost, ['PING'], readRun,
+      target,
+      CLIENT_POD_NAME,
+      serviceHost,
+      ['PING'],
+      readRun,
       Math.max(1, Math.min(REDIS_EXEC_MS, recoveryDeadline - Date.now())),
     );
-    if (ping.ok && !(ping.stderr ?? '').trim() && parsePingReply(ping.stdout ?? '').ok) {
+    if (
+      ping.ok &&
+      !(ping.stderr ?? '').trim() &&
+      parsePingReply(ping.stdout ?? '').ok
+    ) {
       recoveryConfirmed = true;
       break;
     }
-    if (!ping.timedOut && classifyScaleZeroOutage(ping, ping.stdout ?? '').kind !== 'transport-outage') {
+    if (
+      !ping.timedOut &&
+      classifyScaleZeroOutage(ping, ping.stdout ?? '').kind !==
+        'transport-outage'
+    ) {
       break;
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -1847,22 +2006,72 @@ export async function runRedisSmokeProof(target, profileId, deps = {}) {
   }
 
   const postClient = await readClientPodReady(readRun, target, clientUid);
-  if (!postClient.ok) return { ok: false, detail: postClient.reason, state: 'refused' };
-  const recoveryInfo = await execClientRedisCli(target, CLIENT_POD_NAME, serviceHost, ['INFO', 'server'], readRun, REDIS_EXEC_MS);
+  if (!postClient.ok)
+    return { ok: false, detail: postClient.reason, state: 'refused' };
+  const recoveryInfo = await execClientRedisCli(
+    target,
+    CLIENT_POD_NAME,
+    serviceHost,
+    ['INFO', 'server'],
+    readRun,
+    REDIS_EXEC_MS,
+  );
   const recoveryInfoParsed = parseInfoServerReply(recoveryInfo.stdout ?? '');
-  if (!recoveryInfo.ok || (recoveryInfo.stderr ?? '').trim() || !recoveryInfoParsed.ok || recoveryInfoParsed.runId !== newRunId.runId) {
-    return { ok: false, detail: 'proof-recovery-run-id-agreement', state: 'refused' };
+  if (
+    !recoveryInfo.ok ||
+    (recoveryInfo.stderr ?? '').trim() ||
+    !recoveryInfoParsed.ok ||
+    recoveryInfoParsed.runId !== newRunId.runId
+  ) {
+    return {
+      ok: false,
+      detail: 'proof-recovery-run-id-agreement',
+      state: 'refused',
+    };
   }
-  const recoverySet = await writeRun('kubectl', [
-    ...kubectlScopeArgs(target, 'exec'), CLIENT_POD_NAME, '-c', REDIS_CONTAINER,
-    '--', 'redis-cli', '-e', '--raw', '-h', serviceHost, '-p', '6379',
-    'SET', TTL_KEY, ttlValue, 'EX', String(TTL_SECONDS),
-  ], { timeoutMs: REDIS_EXEC_MS });
-  if (!recoverySet.ok || (recoverySet.stderr ?? '').trim() || !parseRedisOkReply(recoverySet.stdout ?? '').ok) {
+  const recoverySet = await writeRun(
+    'kubectl',
+    [
+      ...kubectlScopeArgs(target, 'exec'),
+      CLIENT_POD_NAME,
+      '-c',
+      REDIS_CONTAINER,
+      '--',
+      'redis-cli',
+      '-e',
+      '--raw',
+      '-h',
+      serviceHost,
+      '-p',
+      '6379',
+      'SET',
+      TTL_KEY,
+      ttlValue,
+      'EX',
+      String(TTL_SECONDS),
+    ],
+    { timeoutMs: REDIS_EXEC_MS },
+  );
+  if (
+    !recoverySet.ok ||
+    (recoverySet.stderr ?? '').trim() ||
+    !parseRedisOkReply(recoverySet.stdout ?? '').ok
+  ) {
     return { ok: false, detail: 'proof-recovery-set', state: 'refused' };
   }
-  const recoveryGet = await execClientRedisCli(target, CLIENT_POD_NAME, serviceHost, ['GET', TTL_KEY], readRun, REDIS_EXEC_MS);
-  if (!recoveryGet.ok || (recoveryGet.stderr ?? '').trim() || parseRedisBulkReply(recoveryGet.stdout ?? '').value !== ttlValue) {
+  const recoveryGet = await execClientRedisCli(
+    target,
+    CLIENT_POD_NAME,
+    serviceHost,
+    ['GET', TTL_KEY],
+    readRun,
+    REDIS_EXEC_MS,
+  );
+  if (
+    !recoveryGet.ok ||
+    (recoveryGet.stderr ?? '').trim() ||
+    parseRedisBulkReply(recoveryGet.stdout ?? '').value !== ttlValue
+  ) {
     return { ok: false, detail: 'proof-recovery-get', state: 'refused' };
   }
 

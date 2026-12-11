@@ -3,7 +3,7 @@ name: scoped-revision
 description: Prepare and apply one bounded label correction to a synthetic record when an explicitly admitted editing operation is available. Use for small requested record revisions.
 allowed-tools: read_editable_v1 replace_label_v1
 metadata:
-  version: "1.1"
+  version: '1.1'
 ---
 
 # Scoped revision

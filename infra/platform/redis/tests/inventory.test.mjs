@@ -218,22 +218,26 @@ function createHarness(scenario = {}) {
       if (scenario.endpointsUnreadable) {
         return fail(1, 'Forbidden');
       }
-      return ok(JSON.stringify({
+      return ok(
+        JSON.stringify({
           apiVersion: 'v1',
           kind: 'List',
           items: scenario.endpointsPresent
-            ? [{
-                apiVersion: 'discovery.k8s.io/v1',
-                kind: 'EndpointSlice',
-                metadata: {
-                  name: 'redis-fixture',
-                  namespace: NAMESPACE,
-                  labels: { 'kubernetes.io/service-name': 'redis' },
+            ? [
+                {
+                  apiVersion: 'discovery.k8s.io/v1',
+                  kind: 'EndpointSlice',
+                  metadata: {
+                    name: 'redis-fixture',
+                    namespace: NAMESPACE,
+                    labels: { 'kubernetes.io/service-name': 'redis' },
+                  },
+                  endpoints: [],
                 },
-                endpoints: [],
-              }]
+              ]
             : [],
-        }));
+        }),
+      );
     }
 
     if (

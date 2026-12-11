@@ -9,7 +9,6 @@
 - Accepted scope is promoted to [Agents](../../../../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04).
 - Construction is planned in the [agent-foundation Change group](../implementation/EPIC.md). It is not commissioned.
 
-
 ## Author checkpoint | local design defended, joint seam held
 
 [Updated E1 candidate](E1-DRAFT.md#9-focused-author-self-defense-and-central-freeze-handoff-2026-12-04) reconciles published AGT/CTX/SKL/CAP at `21c720ccba7f7c2d5a7378c6abe09d637a1d7420`, retains native AI SDK schema-only proposals, one bound map, explicit per-call admission, serial E1 (latest AGT §6a), singleton control operations, and domain-owned effect identity. Author DEFENDED for bounded provider-free local component; joint AGT/LLM/Usage proposal-step/original-envelope seam remains EVIDENCE-GATED, not a defect in direct LLM E1. One private reusable local binding/invocation function and shared native fixture/runner custody with AGT, no new workspace or production activation. No independent review, formal freeze, ratification, construction or native proof; central portfolio coordinator owns the next freeze checkpoint.

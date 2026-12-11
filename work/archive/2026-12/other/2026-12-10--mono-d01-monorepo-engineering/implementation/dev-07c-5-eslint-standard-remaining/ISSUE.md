@@ -8,53 +8,53 @@ ChatGPT selects the next targeted standard-ESLint corrections from a complete jo
 
 ## Measurement
 
-| Item | Value |
-| --- | --- |
-| Command | `pnpm exec eslint . -f json` (repository root, `eslint.config.mjs`) |
-| Errors | **84** |
-| Warnings | **5** |
-| Fatals | **0** |
+| Item               | Value                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| Command            | `pnpm exec eslint . -f json` (repository root, `eslint.config.mjs`)                  |
+| Errors             | **84**                                                                               |
+| Warnings           | **5**                                                                                |
+| Fatals             | **0**                                                                                |
 | Maintained `curly` | **0** (after batch 7 enforcement; `work/designs/**` excluded from the `curly` block) |
 
 ### Summary by rule
 
-| Rule | Errors | Warnings |
-| --- | ---: | ---: |
-| `@typescript-eslint/no-unused-vars` | **51** | **0** |
-| `@typescript-eslint/no-require-imports` | **6** | **0** |
-| `no-useless-assignment` | **7** | **0** |
-| `@typescript-eslint/consistent-type-imports` | **5** | **0** |
-| `preserve-caught-error` | **5** | **0** |
-| `no-control-regex` | **5** | **0** |
-| `(unused-eslint-disable)` | **0** | **5** |
-| `no-redeclare` | **3** | **0** |
-| `no-empty` | **2** | **0** |
+| Rule                                         | Errors | Warnings |
+| -------------------------------------------- | -----: | -------: |
+| `@typescript-eslint/no-unused-vars`          | **51** |    **0** |
+| `@typescript-eslint/no-require-imports`      |  **6** |    **0** |
+| `no-useless-assignment`                      |  **7** |    **0** |
+| `@typescript-eslint/consistent-type-imports` |  **5** |    **0** |
+| `preserve-caught-error`                      |  **5** |    **0** |
+| `no-control-regex`                           |  **5** |    **0** |
+| `(unused-eslint-disable)`                    |  **0** |    **5** |
+| `no-redeclare`                               |  **3** |    **0** |
+| `no-empty`                                   |  **2** |    **0** |
 
 `(unused-eslint-disable)` denotes ESLint `reportUnusedDisableDirectives` messages with `ruleId` null.
 
 ### Summary by rule and workspace
 
-| Rule | Workspace | Count |
-| --- | --- | ---: |
-| `@typescript-eslint/no-unused-vars` | `infra/platform` | **21** |
-| `@typescript-eslint/no-unused-vars` | `packages/domain/story-play` | **7** |
-| `@typescript-eslint/no-unused-vars` | `packages/ai/models` | **5** |
-| `@typescript-eslint/consistent-type-imports` | `apps/api` | **5** |
-| `@typescript-eslint/no-require-imports` | `(repository root)` | **3** |
-| `@typescript-eslint/no-require-imports` | `work/designs/open` | **3** |
-| `@typescript-eslint/no-unused-vars` | `apps/worker` | **3** |
-| `@typescript-eslint/no-unused-vars` | `infra/verification` | **3** |
-| `no-control-regex` | `infra/verification` | **3** |
-| `preserve-caught-error` | `infra/development` | **3** |
-| `no-redeclare` | `apps/api` | **3** |
-| `@typescript-eslint/no-unused-vars` | `infra/environments` | **2** |
-| `@typescript-eslint/no-unused-vars` | `work/designs/open` | **2** |
-| `@typescript-eslint/no-unused-vars` | `work/designs/committee` | **2** |
-| `no-empty` | `infra/verification` | **2** |
-| `(unused-eslint-disable)` | `apps/api` | **3** |
-| `(unused-eslint-disable)` | `infra/verification` | **2** |
-| `no-useless-assignment` | `infra/platform` | **3** |
-| All other rule × workspace cells | | **1** each |
+| Rule                                         | Workspace                    |      Count |
+| -------------------------------------------- | ---------------------------- | ---------: |
+| `@typescript-eslint/no-unused-vars`          | `infra/platform`             |     **21** |
+| `@typescript-eslint/no-unused-vars`          | `packages/domain/story-play` |      **7** |
+| `@typescript-eslint/no-unused-vars`          | `packages/ai/models`         |      **5** |
+| `@typescript-eslint/consistent-type-imports` | `apps/api`                   |      **5** |
+| `@typescript-eslint/no-require-imports`      | `(repository root)`          |      **3** |
+| `@typescript-eslint/no-require-imports`      | `work/designs/open`          |      **3** |
+| `@typescript-eslint/no-unused-vars`          | `apps/worker`                |      **3** |
+| `@typescript-eslint/no-unused-vars`          | `infra/verification`         |      **3** |
+| `no-control-regex`                           | `infra/verification`         |      **3** |
+| `preserve-caught-error`                      | `infra/development`          |      **3** |
+| `no-redeclare`                               | `apps/api`                   |      **3** |
+| `@typescript-eslint/no-unused-vars`          | `infra/environments`         |      **2** |
+| `@typescript-eslint/no-unused-vars`          | `work/designs/open`          |      **2** |
+| `@typescript-eslint/no-unused-vars`          | `work/designs/committee`     |      **2** |
+| `no-empty`                                   | `infra/verification`         |      **2** |
+| `(unused-eslint-disable)`                    | `apps/api`                   |      **3** |
+| `(unused-eslint-disable)`                    | `infra/verification`         |      **2** |
+| `no-useless-assignment`                      | `infra/platform`             |      **3** |
+| All other rule × workspace cells             |                              | **1** each |
 
 ## Full inventory
 
@@ -64,10 +64,10 @@ Every finding with path, line, severity and source excerpt, grouped by rule then
 
 Installed-toolchain and `--print-config` effective rules for eight representative paths, plus preset deltas from installed `typescript-eslint` and `eslint-plugin-react-hooks` flat exports (no config or dependency changes):
 
-| Artifact | Purpose |
-| --- | --- |
-| [ESLINT-CAPABILITY-INVENTORY.md](ESLINT-CAPABILITY-INVENTORY.md) | Compact human scan: versions, per-file enabled rule counts and names, preset delta highlights |
-| [ESLINT-CAPABILITY-COMPARISON.json](ESLINT-CAPABILITY-COMPARISON.json) | Full machine-generated comparison for ChatGPT inspection |
+| Artifact                                                               | Purpose                                                                                       |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [ESLINT-CAPABILITY-INVENTORY.md](ESLINT-CAPABILITY-INVENTORY.md)       | Compact human scan: versions, per-file enabled rule counts and names, preset delta highlights |
+| [ESLINT-CAPABILITY-COMPARISON.json](ESLINT-CAPABILITY-COMPARISON.json) | Full machine-generated comparison for ChatGPT inspection                                      |
 
 ## Out of scope (this packet)
 

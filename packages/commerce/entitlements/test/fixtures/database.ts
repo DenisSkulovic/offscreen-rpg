@@ -82,7 +82,9 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     readDatabaseConfig({
       DATABASE_URL: adminUrl(name, 'game_runtime', password),
     }),
-    () => { void 0; },
+    () => {
+      void 0;
+    },
   );
   return {
     db: database.db,

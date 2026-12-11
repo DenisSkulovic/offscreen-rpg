@@ -2,33 +2,33 @@
 
 ## Acceptance
 
-| Item | Value |
-| --- | --- |
+| Item                             | Value                                                  |
+| -------------------------------- | ------------------------------------------------------ |
 | Focused corrective source review | **PASS** — H01–H03 resolved on reviewed launcher scope |
-| Candidate-bound ACCEPT | `47af732e853907fef3670613366f96678941f037` |
-| Branch | `change/live-finality-01-openrouter-settlement` |
-| Baseline | `50153e81c374e9d0869aa87a375f1cf3829d7ef4` |
+| Candidate-bound ACCEPT           | `47af732e853907fef3670613366f96678941f037`             |
+| Branch                           | `change/live-finality-01-openrouter-settlement`        |
+| Baseline                         | `50153e81c374e9d0869aa87a375f1cf3829d7ef4`             |
 
 ## Join
 
-| Item | Value |
-| --- | --- |
-| Join kind | Squash to `main` (owner acceptance 2026-12-08) |
-| Candidate implementation | `47af732e853907fef3670613366f96678941f037` |
-| Joined `main` | `447715b5f7e36918e2ca63f11721ad64b2fa7a98` |
+| Item                     | Value                                          |
+| ------------------------ | ---------------------------------------------- |
+| Join kind                | Squash to `main` (owner acceptance 2026-12-08) |
+| Candidate implementation | `47af732e853907fef3670613366f96678941f037`     |
+| Joined `main`            | `447715b5f7e36918e2ca63f11721ad64b2fa7a98`     |
 
 No owner database reconciliation, spending permission rotation, allowance change, supplier generation or live operator reconcile was performed for this join.
 
 ## Qualification boundary (precise)
 
-| Boundary | Status |
-| --- | --- |
-| **Native provider-free qualification** — disposable PostgreSQL 18; models OpenRouter + live-receipt; Story Play live-finality qualification + reconcile; Usage reconcile-held-generation guard | **PASS** — `bash scripts/run-live-finality-qualification.sh` |
-| **T01** — qualified supplier receipt, runtime observation digest auth (incl. H03 discriminators) | **PASS** — models 15/15 integration (2026-12-08) |
-| **T02** — binding, `generate-step`, settle, live evidence source | **PASS** — story-play binding unit 9/9 on candidate |
-| **T03** — transport-to-settlement on disposable PG18 | **PASS** — 7/7 integration |
-| **T04** — reconcile-held-generation integration guard | **PASS** — usage 1/1; operator reconcile path exercised in T03 reconcile test (fixtures, not owner DB) |
-| **Actual live operational qualification** — owner `DATABASE_URL`, lane resume on owner DB, real OpenRouter generation lookup against production data, `reconcile-held-openrouter-generation.mjs` on owner-held attempts | **NOT RUN** — explicitly out of scope for join; no owner DB mutation |
+| Boundary                                                                                                                                                                                                                | Status                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Native provider-free qualification** — disposable PostgreSQL 18; models OpenRouter + live-receipt; Story Play live-finality qualification + reconcile; Usage reconcile-held-generation guard                          | **PASS** — `bash scripts/run-live-finality-qualification.sh`                                           |
+| **T01** — qualified supplier receipt, runtime observation digest auth (incl. H03 discriminators)                                                                                                                        | **PASS** — models 15/15 integration (2026-12-08)                                                       |
+| **T02** — binding, `generate-step`, settle, live evidence source                                                                                                                                                        | **PASS** — story-play binding unit 9/9 on candidate                                                    |
+| **T03** — transport-to-settlement on disposable PG18                                                                                                                                                                    | **PASS** — 7/7 integration                                                                             |
+| **T04** — reconcile-held-generation integration guard                                                                                                                                                                   | **PASS** — usage 1/1; operator reconcile path exercised in T03 reconcile test (fixtures, not owner DB) |
+| **Actual live operational qualification** — owner `DATABASE_URL`, lane resume on owner DB, real OpenRouter generation lookup against production data, `reconcile-held-openrouter-generation.mjs` on owner-held attempts | **NOT RUN** — explicitly out of scope for join; no owner DB mutation                                   |
 
 Provider-free qualification uses scripted transport with live lane authority where the suite requires it; it does not claim real HTTP/SDK exchange or owner-database operator reconcile.
 

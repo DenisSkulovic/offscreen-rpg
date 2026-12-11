@@ -124,7 +124,7 @@ async function refusal(state: World, accountId = ACCOUNT) {
     spendingRefusal(tx, fin, { userId: ACTOR, storyId: STORY, accountId }),
   );
   assert.equal(result.status, 'committed');
-  return (result).value;
+  return result.value;
 }
 
 test('the price digest covers every price field and nothing else', () => {
@@ -351,10 +351,7 @@ test('only the same enabled payer and a current player may still spend', async (
       refusal(world({ account: { id: ACCOUNT, enabled: false } })),
     ],
     ['payer_missing', refusal(world({ account: undefined }))],
-    [
-      'payer_changed',
-      refusal(world(), '44444444-4444-4444-8444-444444444444'),
-    ],
+    ['payer_changed', refusal(world(), '44444444-4444-4444-8444-444444444444')],
   ] as const;
   for (const [reason, answer] of cases) {
     assert.equal(await answer, reason);

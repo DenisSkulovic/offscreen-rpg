@@ -77,7 +77,9 @@ export async function fundedAccount(
   const account = await run(db, (tx, fin) => createAccount(tx, fin, userId));
   assert.equal(account.status, 'account');
   const { accountId } = account as { accountId: string };
-  await run(db, (tx, fin) => setAccountEnabled(tx, fin, { accountId, enabled: true }));
+  await run(db, (tx, fin) =>
+    setAccountEnabled(tx, fin, { accountId, enabled: true }),
+  );
   for (const [window, amount] of [
     ['lifetime', funding.platformLifetime ?? 1_000_000_000n],
     ['day', funding.platformDay ?? 1_000_000_000n],
@@ -141,7 +143,10 @@ export async function openBound(
   assert.equal(opened.status, 'opened', show(opened));
   const { operationId } = opened as { operationId: string };
   const bound = await run(db, (tx, fin) =>
-    bindExecution(tx, fin, { operationId, execution: options.execution ?? 'exec-1' }),
+    bindExecution(tx, fin, {
+      operationId,
+      execution: options.execution ?? 'exec-1',
+    }),
   );
   assert.equal(bound.status, 'bound');
   return operationId;
@@ -177,7 +182,13 @@ export async function authorized(
   amountMicrousd: bigint,
   source = 'llm',
 ): Promise<string> {
-  const attemptId = await reserved(db, operationId, amountMicrousd, undefined, source);
+  const attemptId = await reserved(
+    db,
+    operationId,
+    amountMicrousd,
+    undefined,
+    source,
+  );
   const result = await run(db, (tx, fin) =>
     authorizeAttempt(tx, fin, { attemptId, execution: 'exec-1' }),
   );

@@ -4,14 +4,14 @@
 
 ## Authority
 
-| Item | Value |
-| --- | --- |
-| Owner commission | Provider-free LIVE-AUTH-01 construction (Cursor 2026-12-08). |
-| Ratified design | `a9f83aed8b154e122e3866c712308a86c10155a0` — [LOCAL-LIVE-CANDIDATE.md](../../LOCAL-LIVE-CANDIDATE.md) §2. |
-| Baseline inspected | `0d1016e9d8c63ed85dfd2ce38476587ee148df4d` |
-| Branch | `change/live-auth-01` (joined; retained) |
-| Joined revision | `main` `4cd9f4efa6` |
-| Integration target | `main` |
+| Item               | Value                                                                                                     |
+| ------------------ | --------------------------------------------------------------------------------------------------------- |
+| Owner commission   | Provider-free LIVE-AUTH-01 construction (Cursor 2026-12-08).                                              |
+| Ratified design    | `a9f83aed8b154e122e3866c712308a86c10155a0` — [LOCAL-LIVE-CANDIDATE.md](../../LOCAL-LIVE-CANDIDATE.md) §2. |
+| Baseline inspected | `0d1016e9d8c63ed85dfd2ce38476587ee148df4d`                                                                |
+| Branch             | `change/live-auth-01` (joined; retained)                                                                  |
+| Joined revision    | `main` `4cd9f4efa6`                                                                                       |
+| Integration target | `main`                                                                                                    |
 
 ## Outcome
 

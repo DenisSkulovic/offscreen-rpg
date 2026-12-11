@@ -44,7 +44,9 @@ after(async () => {
   await fx?.cleanup();
 });
 
-interface Actor { readonly userId: string }
+interface Actor {
+  readonly userId: string;
+}
 const op = () => randomUUID();
 /** A fresh account per test, so catalogue and membership state never leak between tests. */
 const user = (name: string): Actor => ({
@@ -158,7 +160,11 @@ const stillPending = async (promise: Promise<unknown>, ms = 400) => {
       () => 'settled',
       () => 'settled',
     ),
-    new Promise((resolve) => setTimeout(() => { resolve(marker); }, ms)),
+    new Promise((resolve) =>
+      setTimeout(() => {
+        resolve(marker);
+      }, ms),
+    ),
   ]);
   return winner === marker;
 };

@@ -4,15 +4,15 @@
 
 ## Authority
 
-| Item | Value |
-| --- | --- |
-| Ratified design | `a9f83aed8b154e122e3866c712308a86c10155a0` — [LOCAL-LIVE-CANDIDATE.md](../../../../designs/open/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md) §4 |
-| Baseline inspected | `0d1016e9d8c63ed85dfd2ce38476587ee148df4d` |
-| Discriminator receipt | `29f3df994016cc226d6988b3b78a7fef1673167c` |
-| Branch | `change/live-evidence-01-receipt-custody` (retired after join) |
-| Worktree | `/home/dskul/projects/offscreen-rpg-change-live-evidence-01` (retirable after join) |
-| Integration target | `main` |
-| Accepted candidate | `43c68190dec8543e25ccfcd538e178959cc8190a` |
+| Item                  | Value                                                                                                                                               |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ratified design       | `a9f83aed8b154e122e3866c712308a86c10155a0` — [LOCAL-LIVE-CANDIDATE.md](../../../../designs/open/durable-agent-execution/LOCAL-LIVE-CANDIDATE.md) §4 |
+| Baseline inspected    | `0d1016e9d8c63ed85dfd2ce38476587ee148df4d`                                                                                                          |
+| Discriminator receipt | `29f3df994016cc226d6988b3b78a7fef1673167c`                                                                                                          |
+| Branch                | `change/live-evidence-01-receipt-custody` (retired after join)                                                                                      |
+| Worktree              | `/home/dskul/projects/offscreen-rpg-change-live-evidence-01` (retirable after join)                                                                 |
+| Integration target    | `main`                                                                                                                                              |
+| Accepted candidate    | `43c68190dec8543e25ccfcd538e178959cc8190a`                                                                                                          |
 
 ## Outcome
 

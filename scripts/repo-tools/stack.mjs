@@ -10,7 +10,10 @@ import { buildStackPlan } from './stack-lifecycle.mjs';
 import { assessStackHealth, EXPECTED_IMPORT_ROOTS } from './stack-health.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const EDGE_LOCK_SCRIPT = resolve(REPO_ROOT, 'infra/environments/release/edge-route-lock.sh');
+const EDGE_LOCK_SCRIPT = resolve(
+  REPO_ROOT,
+  'infra/environments/release/edge-route-lock.sh',
+);
 
 /**
  * @param {'up' | 'down' | 'reset'} command
@@ -31,7 +34,10 @@ export function runPlannedCommand(command, input, runner) {
       const detail = (result.stderr ?? '').trim() || `${argv.join(' ')} failed`;
       return {
         ok: false,
-        exitCode: result.status === null || result.status === undefined ? 1 : result.status,
+        exitCode:
+          result.status === null || result.status === undefined
+            ? 1
+            : result.status,
         commands: plan.commands,
         ran,
         messages: [detail],
@@ -128,12 +134,25 @@ export function deploymentsFromListJson(namespace, stdout) {
 export function importRootsFromBootstrapLog(text) {
   try {
     const body = JSON.parse(text);
-    if (body?.ok === true && body.match === 'yes' && body.campaignCreated === false &&
-        body.catalogue === false && body.openingCandidate === false &&
-        [body.worldRootHash, body.ruleRootHash, body.startRootHash].every(hash => typeof hash === 'string' && /^[0-9a-f]{64}$/.test(hash))) {
-      return { world: body.worldRootHash, rule: body.ruleRootHash, start: body.startRootHash };
+    if (
+      body?.ok === true &&
+      body.match === 'yes' &&
+      body.campaignCreated === false &&
+      body.catalogue === false &&
+      body.openingCandidate === false &&
+      [body.worldRootHash, body.ruleRootHash, body.startRootHash].every(
+        (hash) => typeof hash === 'string' && /^[0-9a-f]{64}$/.test(hash),
+      )
+    ) {
+      return {
+        world: body.worldRootHash,
+        rule: body.ruleRootHash,
+        start: body.startRootHash,
+      };
     }
-  } catch { /* Historical human-readable fixture receipts remain parseable. */ }
+  } catch {
+    /* Historical human-readable fixture receipts remain parseable. */
+  }
   const match = text.match(
     /content-bootstrap (?:importer|reader) world=([0-9a-f]{64}) rule=([0-9a-f]{64}) start=([0-9a-f]{64})/,
   );
@@ -146,7 +165,9 @@ export function nodesReadyFromListJson(stdout) {
   const items = body.items ?? [];
   if (items.length === 0) return false;
   return items.every((node) =>
-    (node.status?.conditions ?? []).some((condition) => condition.type === 'Ready' && condition.status === 'True'),
+    (node.status?.conditions ?? []).some(
+      (condition) => condition.type === 'Ready' && condition.status === 'True',
+    ),
   );
 }
 
@@ -180,7 +201,15 @@ export function readLiveStatusObservation(runner) {
   /** @type {Array<{ namespace: string, name: string, ready: boolean }>} */
   const deployments = [];
   for (const namespace of ['lab-edge', 'lab-authority', 'lab-workers']) {
-    const listed = runner([...contextArgs, '-n', namespace, 'get', 'deploy', '-o', 'json']);
+    const listed = runner([
+      ...contextArgs,
+      '-n',
+      namespace,
+      'get',
+      'deploy',
+      '-o',
+      'json',
+    ]);
     if (listed.status === 0 && listed.stdout) {
       deployments.push(...deploymentsFromListJson(namespace, listed.stdout));
     }
@@ -201,7 +230,10 @@ export function readLiveStatusObservation(runner) {
   return {
     context: CONTEXT_NAME,
     apiServerAddress: '127.0.0.1',
-    nodesReady: nodes.status === 0 && nodes.stdout ? nodesReadyFromListJson(nodes.stdout) : false,
+    nodesReady:
+      nodes.status === 0 && nodes.stdout
+        ? nodesReadyFromListJson(nodes.stdout)
+        : false,
     memAvailableKib: null,
     durations: {},
     migration,
@@ -248,7 +280,14 @@ export async function runStackCliArgv(argv, deps = {}) {
     // Real down: re-execute under the shared release edge lock (acquired before any observation).
     const locked = spawn(
       'bash',
-      [EDGE_LOCK_SCRIPT, '--', process.execPath, fileURLToPath(import.meta.url), 'down-under-lock', ...argv.slice(1)],
+      [
+        EDGE_LOCK_SCRIPT,
+        '--',
+        process.execPath,
+        fileURLToPath(import.meta.url),
+        'down-under-lock',
+        ...argv.slice(1),
+      ],
       { stdio: 'inherit' },
     );
     return { exitCode: locked.error ? 1 : (locked.status ?? 1) };
@@ -256,10 +295,23 @@ export async function runStackCliArgv(argv, deps = {}) {
   if (argv[0] === 'down-under-lock') {
     // The internal argv is not an authorization grant: require the inherited FD 9 to be the held lock.
     const verified = spawn('bash', [EDGE_LOCK_SCRIPT, '--verify-fd9'], {
-      stdio: ['ignore', 'pipe', 'pipe', 'ignore', 'ignore', 'ignore', 'ignore', 'ignore', 'ignore', 9],
+      stdio: [
+        'ignore',
+        'pipe',
+        'pipe',
+        'ignore',
+        'ignore',
+        'ignore',
+        'ignore',
+        'ignore',
+        'ignore',
+        9,
+      ],
     });
     if (verified.error || verified.status !== 0) {
-      console.error('stack down refused: release edge lock is not held by this process.');
+      console.error(
+        'stack down refused: release edge lock is not held by this process.',
+      );
       return { exitCode: 1 };
     }
     argv = ['down', ...argv.slice(1)];

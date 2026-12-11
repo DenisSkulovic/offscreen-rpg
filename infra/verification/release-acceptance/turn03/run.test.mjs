@@ -83,11 +83,15 @@ function buildHttpStub(opts = {}) {
     }
     if (
       method === 'PUT' &&
-      path === `/api/drafts/${IDENTITY.draftId}/openings/${IDENTITY.generationId}`
+      path ===
+        `/api/drafts/${IDENTITY.draftId}/openings/${IDENTITY.generationId}`
     ) {
       return { status: 202, body: {} };
     }
-    if (method === 'GET' && path === `/api/drafts/${IDENTITY.draftId}/openings/latest`) {
+    if (
+      method === 'GET' &&
+      path === `/api/drafts/${IDENTITY.draftId}/openings/latest`
+    ) {
       return {
         status: 200,
         body: {
@@ -101,7 +105,10 @@ function buildHttpStub(opts = {}) {
     if (method === 'PUT' && path === `/api/stories/${IDENTITY.storyId}/start`) {
       return { status: 200, body: scene1 };
     }
-    if (method === 'GET' && path === `/api/stories/${IDENTITY.storyId}/scenes/1`) {
+    if (
+      method === 'GET' &&
+      path === `/api/stories/${IDENTITY.storyId}/scenes/1`
+    ) {
       return {
         status: 200,
         body: {
@@ -114,7 +121,8 @@ function buildHttpStub(opts = {}) {
     }
     if (
       method === 'PUT' &&
-      path === `/api/stories/${IDENTITY.storyId}/resolutions/${IDENTITY.operationId}`
+      path ===
+        `/api/stories/${IDENTITY.storyId}/resolutions/${IDENTITY.operationId}`
     ) {
       return { status: 202, body: {} };
     }
@@ -135,17 +143,26 @@ function buildHttpStub(opts = {}) {
           : {
               id: IDENTITY.storyId,
               revision: 2,
-              current: { id: '88888888-8888-4888-8888-888888888888', interaction: null },
+              current: {
+                id: '88888888-8888-4888-8888-888888888888',
+                interaction: null,
+              },
             },
       };
     }
-    if (method === 'GET' && path === `/api/stories/${IDENTITY.storyId}/scenes/2`) {
+    if (
+      method === 'GET' &&
+      path === `/api/stories/${IDENTITY.storyId}/scenes/2`
+    ) {
       return {
         status: 200,
         body: {
           id: IDENTITY.storyId,
           revision: 2,
-          current: { id: '88888888-8888-4888-8888-888888888888', interaction: null },
+          current: {
+            id: '88888888-8888-4888-8888-888888888888',
+            interaction: null,
+          },
           checkpointHash: HASH_2,
           canon: { rootHash: ROOT_2 },
         },
@@ -194,7 +211,12 @@ describe('TURN03 R1 public route trace', () => {
       http,
       identity: IDENTITY,
       runDisposableKind: true,
-      poll: { maxAttempts: 2, sleep: async () => { void 0; } },
+      poll: {
+        maxAttempts: 2,
+        sleep: async () => {
+          void 0;
+        },
+      },
     });
 
     assert.deepEqual(
@@ -220,7 +242,10 @@ describe('TURN03 R1 public route trace', () => {
     assert.equal(calls[5].body.submission.answer.kind, 'choice.v1');
     assert.equal(calls[5].body.submission.answer.optionId, 'ask-balmora');
     assert.equal(calls[9].body.sourceCheckpointHash, HASH_1);
-    assert.equal(calls[9].body.sourcePassageId, '66666666-6666-4666-8666-666666666666');
+    assert.equal(
+      calls[9].body.sourcePassageId,
+      '66666666-6666-4666-8666-666666666666',
+    );
     assert.equal(
       calls.filter((call) => call.path.includes('/resolutions/')).length,
       2,
@@ -253,8 +278,9 @@ describe('TURN03 R1 public route trace', () => {
     assert.equal(report.overall, 'BLOCKED');
     assert.equal(stub.sleepCount(), 1);
     assert.equal(
-      stub.calls.filter((call) => call.method === 'PUT' && call.path.includes('/openings/'))
-        .length,
+      stub.calls.filter(
+        (call) => call.method === 'PUT' && call.path.includes('/openings/'),
+      ).length,
       1,
     );
     assert.equal(
@@ -312,7 +338,10 @@ describe('TURN03 R1 public route trace', () => {
       ).length,
       1,
     );
-    assert.equal(stub.calls.some((call) => call.path.includes('/forks/')), false);
+    assert.equal(
+      stub.calls.some((call) => call.path.includes('/forks/')),
+      false,
+    );
   });
 
   it('negative: wrong-owner 401 aborts before later writes', async () => {
@@ -323,7 +352,10 @@ describe('TURN03 R1 public route trace', () => {
       identity: IDENTITY,
       runDisposableKind: true,
     });
-    assert.equal(report.gates.find((gate) => gate.id === 'candidate-start')?.status, 'FAIL');
+    assert.equal(
+      report.gates.find((gate) => gate.id === 'candidate-start')?.status,
+      'FAIL',
+    );
     assert.equal(
       stub.calls.some((call) => call.path.includes('/resolutions/')),
       false,

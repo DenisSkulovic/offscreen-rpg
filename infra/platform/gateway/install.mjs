@@ -792,23 +792,34 @@ function assertAbsentBundleAdmitsInstall(context, run) {
   }
   // CRD absence alone does not establish API absence (e.g. an aggregated API).
   // Query the native discovery root rather than an unregistered resource type.
-  const discovery = run('kubectl', ['--context', context, 'get', '--raw', '/apis']);
+  const discovery = run('kubectl', [
+    '--context',
+    context,
+    'get',
+    '--raw',
+    '/apis',
+  ]);
   if (!discovery.ok || discovery.timedOut || (discovery.stderr ?? '').trim()) {
     throw new Error('gateway API discovery unreadable');
   }
   let groups;
   try {
     const body = JSON.parse(discovery.stdout);
-    if (body.apiVersion !== 'v1' || body.kind !== 'APIGroupList' ||
-        !Array.isArray(body.groups) ||
-        body.groups.some(group => typeof group?.name !== 'string' || !group.name)) {
+    if (
+      body.apiVersion !== 'v1' ||
+      body.kind !== 'APIGroupList' ||
+      !Array.isArray(body.groups) ||
+      body.groups.some(
+        (group) => typeof group?.name !== 'string' || !group.name,
+      )
+    ) {
       throw new Error('invalid discovery');
     }
     groups = body.groups;
   } catch {
     throw new Error('gateway API discovery malformed');
   }
-  if (groups.some(group => group.name === 'gateway.networking.k8s.io')) {
+  if (groups.some((group) => group.name === 'gateway.networking.k8s.io')) {
     throw new Error('gateway API served while gateway api bundle is absent');
   }
   for (const id of HELM_OWNED_IDENTITIES) {
@@ -1357,7 +1368,9 @@ export function ensureGatewayInstall(deps = {}) {
     try {
       assertAbsentBundleAdmitsInstall(context, run);
     } catch (error) {
-      return fail(error instanceof Error ? error.message : 'bundle admission refused');
+      return fail(
+        error instanceof Error ? error.message : 'bundle admission refused',
+      );
     }
     const apply = run(
       'kubectl',
@@ -1741,10 +1754,19 @@ export function ensureGatewayInstall(deps = {}) {
       [`gatewayclass/${GATEWAY_CLASS_NAME}`, 'Accepted', null],
       [`gateway/${GATEWAY_NAME}`, 'Programmed', LAB_EDGE_NAMESPACE],
     ]) {
-      const wait = run('kubectl', [
-        '--context', context, ...(namespace ? ['-n', namespace] : []),
-        'wait', `--for=condition=${condition}`, resource, '--timeout=120s',
-      ], { timeoutMs: 130_000 });
+      const wait = run(
+        'kubectl',
+        [
+          '--context',
+          context,
+          ...(namespace ? ['-n', namespace] : []),
+          'wait',
+          `--for=condition=${condition}`,
+          resource,
+          '--timeout=120s',
+        ],
+        { timeoutMs: 130_000 },
+      );
       if (!wait.ok) return fail(`readiness wait failed: ${resource}`);
     }
   }

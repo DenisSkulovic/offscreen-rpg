@@ -459,7 +459,9 @@ async function saturationLimiter() {
   const counts = await outcome;
   const after = await tally(
     Array.from({ length: permits + maxWaiters }, () =>
-      admission.run(thresholdBytes + 1, async () => { void 0; }),
+      admission.run(thresholdBytes + 1, async () => {
+        void 0;
+      }),
     ),
   );
   return {

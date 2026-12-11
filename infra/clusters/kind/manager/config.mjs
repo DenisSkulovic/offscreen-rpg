@@ -19,7 +19,12 @@ const PROFILE_HOME = Object.freeze({
   }),
 });
 
-const ALLOWED_TOP_LEVEL = new Set(['kind', 'apiVersion', 'networking', 'nodes']);
+const ALLOWED_TOP_LEVEL = new Set([
+  'kind',
+  'apiVersion',
+  'networking',
+  'nodes',
+]);
 const ALLOWED_NETWORKING = new Set(['apiServerAddress', 'apiServerPort']);
 const ALLOWED_NODE = new Set(['role', 'image']);
 
@@ -87,12 +92,14 @@ export function parseKindTopology(text, profileId) {
       bump(networkingCounts, key);
       if (key === 'apiServerAddress') {
         const quoted = value.match(/^"([^"]*)"$/);
-        if (!quoted) throw new Error('apiServerAddress must be a quoted string');
+        if (!quoted)
+          throw new Error('apiServerAddress must be a quoted string');
         apiServerAddress = quoted[1];
       }
       if (key === 'apiServerPort') {
         const port = Number.parseInt(value, 10);
-        if (!Number.isInteger(port)) throw new Error('apiServerPort must be an integer');
+        if (!Number.isInteger(port))
+          throw new Error('apiServerPort must be an integer');
         apiServerPort = port;
       }
       continue;
@@ -108,7 +115,12 @@ export function parseKindTopology(text, profileId) {
       const rest = trimmed.slice(2);
       const itemMatch = rest.match(/^([A-Za-z][\w.-]*):\s*(.+)$/);
       if (itemMatch) {
-        applyNodeField(currentNode, nodeFieldCounts, itemMatch[1], itemMatch[2].trim());
+        applyNodeField(
+          currentNode,
+          nodeFieldCounts,
+          itemMatch[1],
+          itemMatch[2].trim(),
+        );
       }
       continue;
     }
@@ -229,7 +241,11 @@ export function readKindProfile(profileId) {
  */
 export function renderKindConfig(profile, port) {
   if (port !== RELEASE_API_PORT) {
-    throw new Error(`release kind config requires apiServerPort ${RELEASE_API_PORT}`);
+    throw new Error(
+      `release kind config requires apiServerPort ${RELEASE_API_PORT}`,
+    );
   }
-  return profile.kindYamlText.endsWith('\n') ? profile.kindYamlText : `${profile.kindYamlText}\n`;
+  return profile.kindYamlText.endsWith('\n')
+    ? profile.kindYamlText
+    : `${profile.kindYamlText}\n`;
 }

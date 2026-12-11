@@ -6,7 +6,12 @@ import { APIError, createAuth, deriveOwnerTag } from '@offscreen/authn';
 const ORIGIN = 'http://localhost:3000';
 const SECRET = 'auth-me-http-only-placeholder-secret-12';
 
-const database = { close: async () => { void 0; }, db: {} };
+const database = {
+  close: async () => {
+    void 0;
+  },
+  db: {},
+};
 
 function testAuth() {
   return createAuth(database.db, {

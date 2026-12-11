@@ -197,9 +197,7 @@
     "button": {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
       "name": "button",
-      "dependencies": [
-        "cn"
-      ],
+      "dependencies": ["cn"],
       "files": [
         {
           "path": "registry/base-nova/ui/button.tsx",
@@ -218,9 +216,7 @@
     "card": {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
       "name": "card",
-      "dependencies": [
-        "cn"
-      ],
+      "dependencies": ["cn"],
       "files": [
         {
           "path": "registry/base-nova/ui/card.tsx",
@@ -245,13 +241,8 @@
         "lucide-react",
         "@base-ui/react"
       ],
-      "devDependencies": [
-        "tw-animate-css",
-        "shadcn"
-      ],
-      "registryDependencies": [
-        "utils"
-      ],
+      "devDependencies": ["tw-animate-css", "shadcn"],
+      "registryDependencies": ["utils"],
       "files": [],
       "cssVars": {},
       "css": {

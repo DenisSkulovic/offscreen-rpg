@@ -424,10 +424,7 @@ test('assertPlatformTarget expects Kind kubeconfig cluster entries, not Kind clu
     viewed.contexts[0].context.cluster,
     `kind-${releaseKind.clusterName}`,
   );
-  assert.notEqual(
-    viewed.contexts[0].context.cluster,
-    releaseKind.clusterName,
-  );
+  assert.notEqual(viewed.contexts[0].context.cluster, releaseKind.clusterName);
 
   const bareName = makeRunner([
     {
@@ -681,57 +678,179 @@ test('release bootstrap creates only absent baseline after local node identity p
   let writes = 0;
   let dockerHost = 'npipe:////./pipe/dockerDesktopLinuxEngine';
   const run = (command, args, options) => {
-    const ok = stdout => ({ ok: true, stdout });
+    const ok = (stdout) => ({ ok: true, stdout });
     if (command === 'kind') return ok(releaseKind.clusterName);
-    if (command === 'docker' && args[0] === 'context') return ok(args[1] === 'show' ? 'default' : JSON.stringify(dockerHost));
-    if (command === 'docker' && args[0] === 'inspect') return ok(JSON.stringify([{ Config: { Labels: { 'io.x-k8s.kind.cluster': releaseKind.clusterName, 'io.x-k8s.kind.role': 'control-plane' } }, State: { Running: true }, NetworkSettings: { Ports: { '6443/tcp': [{ HostIp: '127.0.0.1', HostPort: '6443' }] } } }]));
-    if (args.includes('config')) return ok(kubectlConfigJson('release', RELEASE_API_PORT));
-    if (args.includes('get')) return ok(existing ? JSON.stringify(existing) : '');
-    if (args.includes('create')) { writes++; existing = JSON.parse(options.input); existing.metadata.uid = 'release-baseline-uid'; return ok('created'); }
+    if (command === 'docker' && args[0] === 'context')
+      return ok(args[1] === 'show' ? 'default' : JSON.stringify(dockerHost));
+    if (command === 'docker' && args[0] === 'inspect')
+      return ok(
+        JSON.stringify([
+          {
+            Config: {
+              Labels: {
+                'io.x-k8s.kind.cluster': releaseKind.clusterName,
+                'io.x-k8s.kind.role': 'control-plane',
+              },
+            },
+            State: { Running: true },
+            NetworkSettings: {
+              Ports: {
+                '6443/tcp': [{ HostIp: '127.0.0.1', HostPort: '6443' }],
+              },
+            },
+          },
+        ]),
+      );
+    if (args.includes('config'))
+      return ok(kubectlConfigJson('release', RELEASE_API_PORT));
+    if (args.includes('get'))
+      return ok(existing ? JSON.stringify(existing) : '');
+    if (args.includes('create')) {
+      writes++;
+      existing = JSON.parse(options.input);
+      existing.metadata.uid = 'release-baseline-uid';
+      return ok('created');
+    }
     throw Error('unexpected command');
   };
   dockerHost = 'tcp://remote.example:2375';
-  assert.throws(() => ensureReleaseOwnershipBaseline({ run }), /nonlocal Docker endpoint/);
+  assert.throws(
+    () => ensureReleaseOwnershipBaseline({ run }),
+    /nonlocal Docker endpoint/,
+  );
   assert.equal(writes, 0);
   dockerHost = 'npipe:////./pipe/dockerDesktopLinuxEngine';
   assert.equal(ensureReleaseOwnershipBaseline({ run }).mutated, true);
   assert.equal(ensureReleaseOwnershipBaseline({ run }).mutated, false);
   assert.equal(writes, 1);
   existing.metadata.labels = {};
-  assert.throws(() => ensureReleaseOwnershipBaseline({ run }), /foreign ownership/);
+  assert.throws(
+    () => ensureReleaseOwnershipBaseline({ run }),
+    /foreign ownership/,
+  );
   assert.equal(writes, 1);
 });
 
-
 test('qualified plural CRD and PV reads remain cluster scoped', () => {
-  for (const resource of ['customresourcedefinitions.apiextensions.k8s.io', 'persistentvolumes', 'clusterroles.rbac.authorization.k8s.io', 'clusterrolebindings.rbac.authorization.k8s.io', 'mutatingwebhookconfigurations.admissionregistration.k8s.io', 'validatingwebhookconfigurations.admissionregistration.k8s.io']) {
+  for (const resource of [
+    'customresourcedefinitions.apiextensions.k8s.io',
+    'persistentvolumes',
+    'clusterroles.rbac.authorization.k8s.io',
+    'clusterrolebindings.rbac.authorization.k8s.io',
+    'mutatingwebhookconfigurations.admissionregistration.k8s.io',
+    'validatingwebhookconfigurations.admissionregistration.k8s.io',
+  ]) {
     const spec = { profileId: 'release', resource, name: 'specimen' };
-    const args = ['--context', releaseKind.contextName, 'get', resource, 'specimen', '--ignore-not-found', '-o', 'json'];
+    const args = [
+      '--context',
+      releaseKind.contextName,
+      'get',
+      resource,
+      'specimen',
+      '--ignore-not-found',
+      '-o',
+      'json',
+    ];
     const body = { metadata: { name: 'specimen' } };
-    const runner = makeRunner([{ command: 'kubectl', args, result: { ok: true, stdout: JSON.stringify(body) } }]);
-    assert.deepEqual(readPlatformObject(spec, { run: runner.run }), { state: 'present', object: body });
-    assert.throws(() => readPlatformObject({ ...spec, namespace: 'default' }, { run: runner.run }), /namespace must not be set/);
+    const runner = makeRunner([
+      {
+        command: 'kubectl',
+        args,
+        result: { ok: true, stdout: JSON.stringify(body) },
+      },
+    ]);
+    assert.deepEqual(readPlatformObject(spec, { run: runner.run }), {
+      state: 'present',
+      object: body,
+    });
+    assert.throws(
+      () =>
+        readPlatformObject(
+          { ...spec, namespace: 'default' },
+          { run: runner.run },
+        ),
+      /namespace must not be set/,
+    );
     assert.equal(runner.calls.length, 1);
-    const absent = makeRunner([{ command: 'kubectl', args, result: { ok: true, stdout: '' } }]);
-    assert.deepEqual(readPlatformObject(spec, { run: absent.run }), { state: 'absent' });
+    const absent = makeRunner([
+      { command: 'kubectl', args, result: { ok: true, stdout: '' } },
+    ]);
+    assert.deepEqual(readPlatformObject(spec, { run: absent.run }), {
+      state: 'absent',
+    });
   }
-  assert.throws(() => readPlatformObject({ profileId: 'release', resource: 'rabbitmqclusters.rabbitmq.com', name: 'specimen' }), /namespace is required/);
+  assert.throws(
+    () =>
+      readPlatformObject({
+        profileId: 'release',
+        resource: 'rabbitmqclusters.rabbitmq.com',
+        name: 'specimen',
+      }),
+    /namespace is required/,
+  );
 });
-
 
 test('RBAC reads accept vendor colon names without widening other identifiers', () => {
   const name = 'cert-manager-webhook:subjectaccessreviews';
-  for (const resource of ['clusterroles.rbac.authorization.k8s.io', 'clusterrolebindings.rbac.authorization.k8s.io', 'roles.rbac.authorization.k8s.io', 'rolebindings.rbac.authorization.k8s.io']) {
-    const namespace = resource.startsWith('cluster') ? undefined : 'cert-manager';
+  for (const resource of [
+    'clusterroles.rbac.authorization.k8s.io',
+    'clusterrolebindings.rbac.authorization.k8s.io',
+    'roles.rbac.authorization.k8s.io',
+    'rolebindings.rbac.authorization.k8s.io',
+  ]) {
+    const namespace = resource.startsWith('cluster')
+      ? undefined
+      : 'cert-manager';
     const spec = { profileId: 'release', resource, name, namespace };
-    const args = ['--context', releaseKind.contextName, 'get', resource, ...(namespace ? ['-n', namespace] : []), name, '--ignore-not-found', '-o', 'json'];
-    const runner = makeRunner([{ command: 'kubectl', args, result: { ok: true, stdout: '' } }]);
-    assert.deepEqual(readPlatformObject(spec, { run: runner.run }), { state: 'absent' });
-    for (const invalid of ['-flag:role', 'role:../other', 'role::other', 'role:other name']) {
-      assert.throws(() => readPlatformObject({ ...spec, name: invalid }, { run: runner.run }), /invalid name/);
+    const args = [
+      '--context',
+      releaseKind.contextName,
+      'get',
+      resource,
+      ...(namespace ? ['-n', namespace] : []),
+      name,
+      '--ignore-not-found',
+      '-o',
+      'json',
+    ];
+    const runner = makeRunner([
+      { command: 'kubectl', args, result: { ok: true, stdout: '' } },
+    ]);
+    assert.deepEqual(readPlatformObject(spec, { run: runner.run }), {
+      state: 'absent',
+    });
+    for (const invalid of [
+      '-flag:role',
+      'role:../other',
+      'role::other',
+      'role:other name',
+    ]) {
+      assert.throws(
+        () =>
+          readPlatformObject({ ...spec, name: invalid }, { run: runner.run }),
+        /invalid name/,
+      );
     }
     assert.equal(runner.calls.length, 1);
   }
-  assert.throws(() => readPlatformObject({ profileId: 'release', resource: 'secret', name, namespace: 'cert-manager' }), /invalid name/);
-  assert.throws(() => readPlatformObject({ profileId: 'release', resource: 'roles.rbac.authorization.k8s.io', name, namespace: 'bad:namespace' }), /invalid namespace/);
+  assert.throws(
+    () =>
+      readPlatformObject({
+        profileId: 'release',
+        resource: 'secret',
+        name,
+        namespace: 'cert-manager',
+      }),
+    /invalid name/,
+  );
+  assert.throws(
+    () =>
+      readPlatformObject({
+        profileId: 'release',
+        resource: 'roles.rbac.authorization.k8s.io',
+        name,
+        namespace: 'bad:namespace',
+      }),
+    /invalid namespace/,
+  );
 });

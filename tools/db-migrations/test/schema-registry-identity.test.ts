@@ -274,67 +274,62 @@ test('actual explicit registry and root exports match rolling terminal identity'
 
 test('duplicate, omitted, unexpected and shadowed table exports are refused', () => {
   const expected = terminalNames();
-  assert.throws(
-    () => { assertRegistry(
-        [...partitions, { duplicateUser: auth.user }],
-        registry,
-        expected,
-      ); },
-    /duplicate qualified name/,
-  );
+  assert.throws(() => {
+    assertRegistry(
+      [...partitions, { duplicateUser: auth.user }],
+      registry,
+      expected,
+    );
+  }, /duplicate qualified name/);
   const { user: omitted, ...withoutUser } = auth;
   assert.equal(omitted, auth.user);
   const { user: omittedRoot, ...withoutRootUser } = registry;
   assert.equal(omittedRoot, auth.user);
-  assert.throws(
-    () => { assertRegistry(
-        [
-          withoutUser,
-          admin,
-          usage,
-          entitlements,
-          storyteller,
-          collections,
-          stories,
-          storyPlay,
-        ],
-        registry,
-        expected,
-      ); },
-    /root\/partition/,
-  );
-  assert.throws(
-    () => { assertRegistry(
-        [
-          withoutUser,
-          admin,
-          usage,
-          entitlements,
-          storyteller,
-          collections,
-          stories,
-          storyPlay,
-        ],
-        withoutRootUser,
-        expected,
-      ); },
-    /terminal\/registry/,
-  );
+  assert.throws(() => {
+    assertRegistry(
+      [
+        withoutUser,
+        admin,
+        usage,
+        entitlements,
+        storyteller,
+        collections,
+        stories,
+        storyPlay,
+      ],
+      registry,
+      expected,
+    );
+  }, /root\/partition/);
+  assert.throws(() => {
+    assertRegistry(
+      [
+        withoutUser,
+        admin,
+        usage,
+        entitlements,
+        storyteller,
+        collections,
+        stories,
+        storyPlay,
+      ],
+      withoutRootUser,
+      expected,
+    );
+  }, /terminal\/registry/);
   const extra = pgTable('dbf_guard_unexpected', {
     id: integer('id').primaryKey(),
   });
-  assert.throws(
-    () => { assertRegistry(
-        [...partitions, { extra }],
-        { ...registry, extra },
-        expected,
-      ); },
-    /terminal\/registry/,
-  );
-  assert.throws(
-    () => { assertRegistry(partitions, { ...registry, user: extra }, expected); },
-    /root export object identity/,
-  );
+  assert.throws(() => {
+    assertRegistry(
+      [...partitions, { extra }],
+      { ...registry, extra },
+      expected,
+    );
+  }, /terminal\/registry/);
+  assert.throws(() => {
+    assertRegistry(partitions, { ...registry, user: extra }, expected);
+  }, /root export object identity/);
 });
 
 test('auth registry partition exposes exactly the five Better Auth tables', () => {

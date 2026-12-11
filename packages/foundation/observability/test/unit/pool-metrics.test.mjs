@@ -89,7 +89,12 @@ test('OBS-19 a count that is missing or invalid is left out, not reported as zer
     options: {},
   };
   const odd = withPoolMetrics(
-    { db: { $client: pool }, close: async () => { void 0; } },
+    {
+      db: { $client: pool },
+      close: async () => {
+        void 0;
+      },
+    },
     'runtime',
   );
   assert.deepEqual((await collect()).points, {
@@ -117,7 +122,12 @@ test('OBS-21 with telemetry off, a telemetry fault or an unreadable pool, the da
   }
   const collect = recording();
   const unreadable = withPoolMetrics(
-    { db: {}, close: async () => { void 0; } },
+    {
+      db: {},
+      close: async () => {
+        void 0;
+      },
+    },
     'runtime',
   );
   assert.deepEqual((await collect()).points, {});

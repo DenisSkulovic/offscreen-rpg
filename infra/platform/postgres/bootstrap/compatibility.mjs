@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 
 const references = Object.freeze({
-  release: JSON.parse(readFileSync(new URL('./reference/release.json', import.meta.url), 'utf8')),
+  release: JSON.parse(
+    readFileSync(new URL('./reference/release.json', import.meta.url), 'utf8'),
+  ),
 });
 
 const quantityPaths = new Set([
@@ -16,10 +18,24 @@ const quantityPaths = new Set([
 /** Compare Kubernetes quantities exactly, without rounding through Number. */
 export function parseQuantity(value) {
   if (typeof value !== 'string' || value.length > 128) return null;
-  const match = /^([0-9]+)(?:\.([0-9]+))?(n|u|m|k|M|G|T|P|E|Ki|Mi|Gi|Ti|Pi|Ei)?$/.exec(value);
+  const match =
+    /^([0-9]+)(?:\.([0-9]+))?(n|u|m|k|M|G|T|P|E|Ki|Mi|Gi|Ti|Pi|Ei)?$/.exec(
+      value,
+    );
   if (!match) return null;
   const [, whole, fraction = '', suffix = ''] = match;
-  const decimal = { n: -9, u: -6, m: -3, '': 0, k: 3, M: 6, G: 9, T: 12, P: 15, E: 18 };
+  const decimal = {
+    n: -9,
+    u: -6,
+    m: -3,
+    '': 0,
+    k: 3,
+    M: 6,
+    G: 9,
+    T: 12,
+    P: 15,
+    E: 18,
+  };
   const binary = { Ki: 10, Mi: 20, Gi: 30, Ti: 40, Pi: 50, Ei: 60 };
   let numerator = BigInt(whole + fraction);
   let denominator = 10n ** BigInt(fraction.length);
@@ -32,8 +48,11 @@ export function parseQuantity(value) {
 function equalQuantity(left, right) {
   const a = parseQuantity(left);
   const b = parseQuantity(right);
-  return a !== null && b !== null &&
-    a.numerator * b.denominator === b.numerator * a.denominator;
+  return (
+    a !== null &&
+    b !== null &&
+    a.numerator * b.denominator === b.numerator * a.denominator
+  );
 }
 
 function isRecord(value) {
@@ -45,22 +64,43 @@ function escapePointer(key) {
 }
 
 /** First typed mismatch, expressed as a JSON pointer, never a raw value. */
-export function firstMismatch(expected, actual, path = '', quantities = new Set()) {
-  if (quantities.has(path)) return equalQuantity(expected, actual) ? null : path;
+export function firstMismatch(
+  expected,
+  actual,
+  path = '',
+  quantities = new Set(),
+) {
+  if (quantities.has(path))
+    return equalQuantity(expected, actual) ? null : path;
   if (Array.isArray(expected)) {
-    if (!Array.isArray(actual) || expected.length !== actual.length) return path || '/';
+    if (!Array.isArray(actual) || expected.length !== actual.length)
+      return path || '/';
     for (let i = 0; i < expected.length; i++) {
-      const mismatch = firstMismatch(expected[i], actual[i], path + '/' + i, quantities);
+      const mismatch = firstMismatch(
+        expected[i],
+        actual[i],
+        path + '/' + i,
+        quantities,
+      );
       if (mismatch !== null) return mismatch;
     }
     return null;
   }
   if (isRecord(expected)) {
     if (!isRecord(actual)) return path || '/';
-    for (const key of new Set([...Object.keys(expected), ...Object.keys(actual)])) {
+    for (const key of new Set([
+      ...Object.keys(expected),
+      ...Object.keys(actual),
+    ])) {
       const child = path + '/' + escapePointer(key);
-      if (!Object.hasOwn(expected, key) || !Object.hasOwn(actual, key)) return child;
-      const mismatch = firstMismatch(expected[key], actual[key], child, quantities);
+      if (!Object.hasOwn(expected, key) || !Object.hasOwn(actual, key))
+        return child;
+      const mismatch = firstMismatch(
+        expected[key],
+        actual[key],
+        child,
+        quantities,
+      );
       if (mismatch !== null) return mismatch;
     }
     return null;
@@ -69,18 +109,27 @@ export function firstMismatch(expected, actual, path = '', quantities = new Set(
 }
 
 export function expectedClusterSpec(profileId, { historical = false } = {}) {
-  if (!Object.hasOwn(references, profileId)) throw new Error('Unknown PostgreSQL profile');
+  if (!Object.hasOwn(references, profileId))
+    throw new Error('Unknown PostgreSQL profile');
   const spec = structuredClone(references[profileId]);
   if (!historical) {
     const initdb = spec.bootstrap.initdb;
-    initdb.postInitSQL = ['REVOKE CONNECT, TEMPORARY ON DATABASE "postgres" FROM PUBLIC;'];
-    initdb.postInitApplicationSQL = ['REVOKE CONNECT, TEMPORARY ON DATABASE "lab" FROM PUBLIC;'];
+    initdb.postInitSQL = [
+      'REVOKE CONNECT, TEMPORARY ON DATABASE "postgres" FROM PUBLIC;',
+    ];
+    initdb.postInitApplicationSQL = [
+      'REVOKE CONNECT, TEMPORARY ON DATABASE "lab" FROM PUBLIC;',
+    ];
   }
   return spec;
 }
 
 /** Ordinary ensure preserves any positive compatible live topology. */
-export function assessClusterSpec(profileId, actual, { exactInstances = false, freshAdmission = false } = {}) {
+export function assessClusterSpec(
+  profileId,
+  actual,
+  { exactInstances = false, freshAdmission = false } = {},
+) {
   const expected = expectedClusterSpec(profileId);
   if (!isRecord(actual)) return { ok: false, path: '/spec' };
   const instances = actual.instances;

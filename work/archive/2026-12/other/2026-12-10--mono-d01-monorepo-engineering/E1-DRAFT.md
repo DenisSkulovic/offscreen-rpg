@@ -12,27 +12,27 @@ Selected first slice (A): truthful CI/current commands, retire provably obsolete
 
 All short names below denote `@offscreen/<name>`. Production/internal edges are from manifest dependencies, excluding shared config dev edges. A blank edge means no declared internal runtime dependency, not no external dependencies. Export subpaths are exact at baseline. Runtime capability labels are interpretations, not a new binding classification.
 
-| Physical workspace | Name | Internal runtime dependencies | Exports |
-|---|---|---|---|
-| apps/api | api | authn, db, observability | ./app, ./config |
-| apps/web | web | authn, authn-web, observability | none |
-| apps/worker | worker | none | none |
-| packages/ai/agents | agents | none | ., ./workflow |
-| packages/ai/models | models | none | . |
-| packages/commerce/entitlements | entitlements | none | ./policy, ./resolution, ./dispatch-authority |
-| packages/domain/content-packages | content-packages | none | . |
-| packages/foundation/cache | cache | none | ., ./core, ./codecs, ./redis, ./strategies, ./memory |
-| packages/foundation/config | config | none | ./typescript/base |
-| packages/foundation/db | db | none | ., ./migrate |
-| packages/foundation/document-versioning | document-versioning | object-storage | . |
-| packages/foundation/object-storage | object-storage | none | . |
-| packages/foundation/observability | observability | none | ., ./startup |
-| packages/platform/authn | authn | none | ., ./schemas, ./db |
-| packages/platform/storyteller-developer | storyteller-developer | agents | ./profile, ./client |
-| packages/web/authn | authn-web | authn | . (source entrypoint) |
-| tools/api-integration | api-integration | api, db, authn | none |
-| tools/db-migrations | db-migrations | authn | none |
-| tools/verification | verification | cache | none |
+| Physical workspace                      | Name                  | Internal runtime dependencies   | Exports                                              |
+| --------------------------------------- | --------------------- | ------------------------------- | ---------------------------------------------------- |
+| apps/api                                | api                   | authn, db, observability        | ./app, ./config                                      |
+| apps/web                                | web                   | authn, authn-web, observability | none                                                 |
+| apps/worker                             | worker                | none                            | none                                                 |
+| packages/ai/agents                      | agents                | none                            | ., ./workflow                                        |
+| packages/ai/models                      | models                | none                            | .                                                    |
+| packages/commerce/entitlements          | entitlements          | none                            | ./policy, ./resolution, ./dispatch-authority         |
+| packages/domain/content-packages        | content-packages      | none                            | .                                                    |
+| packages/foundation/cache               | cache                 | none                            | ., ./core, ./codecs, ./redis, ./strategies, ./memory |
+| packages/foundation/config              | config                | none                            | ./typescript/base                                    |
+| packages/foundation/db                  | db                    | none                            | ., ./migrate                                         |
+| packages/foundation/document-versioning | document-versioning   | object-storage                  | .                                                    |
+| packages/foundation/object-storage      | object-storage        | none                            | .                                                    |
+| packages/foundation/observability       | observability         | none                            | ., ./startup                                         |
+| packages/platform/authn                 | authn                 | none                            | ., ./schemas, ./db                                   |
+| packages/platform/storyteller-developer | storyteller-developer | agents                          | ./profile, ./client                                  |
+| packages/web/authn                      | authn-web             | authn                           | . (source entrypoint)                                |
+| tools/api-integration                   | api-integration       | api, db, authn                  | none                                                 |
+| tools/db-migrations                     | db-migrations         | authn                           | none                                                 |
+| tools/verification                      | verification          | cache                           | none                                                 |
 
 14 declared runtime workspace edges, 17 config dev edges. No cycle in this manifest topology by inspection. Config and verification have no tasks, authn-web has no build; 16 workspaces have build and 17 have test/typecheck. `tools/dev-environments` has source but no workspace manifest; do not invent one merely to group scripts. `packages/*` matches no direct package manifest today. Keep family globs until all package discovery, Docker build input and tooling consumers are checked.
 
@@ -77,15 +77,15 @@ Use native `catalog:` for measured shared exact dependency/dev pins listed in SO
 
 Apps compose public packages; packages never import apps. Test-only tools/api-integration declared public `@offscreen/api/app` and `/config` allowed only in test tool, never a production import permission. No deep/relative sibling imports, undeclared runtime deps, runtime cycles, production-to-tests, Node capability in browser or non-deterministic workflow. Treat type-only contract edges separately (must still be declared/public); package runtime graph acyclic. Family directory is navigation; follow existing architecture law: Web capability → own browser-safe `./schemas` and design-system only, no capability-to-capability Web imports; server app composes features; domain can use intentional lower-level services but not framework/UI/host. Do not invent all-pairs tag registry; new cross-family edges require actual owner justification. Keep package identities/exports unless capability owner accepts changes. `@offscreen/authn/schemas` is runtime-pure Zod today; `@offscreen/authn` and `/db` not browser capabilities. Next app server wrapper uses `server-only` with allowed pure schema; package-wide manifest closure includes authn/Drizzle and is not client bundle closure. Native Next server/client build proof, not Node type check or manifest scanner alone. Server packages do not depend on Next poison package to enforce non-Next consumers. Workflow entrypoint closure must be traced transitively; actual AI SDK/Temporal bundling and replay tests under AI owner, no mere filename whitelist or provider calls. No activation of legacy workflow/runtime. Protect current real API admission and DB role rules outside import tooling.
 
-| Import | Expected |
-|---|---|
-| Web UI `import type { CurrentUser } from '@offscreen/authn/schemas'` | allowed, actual type-only |
-| Next server wrapper `currentUserSchema` from same subpath | allowed runtime, server-only boundary |
-| Web client `@offscreen/authn` or `/db`, `node:fs` or bare `fs`, transitive server reexport | denied |
-| API `@offscreen/db` | allowed public declared |
-| Domain `@offscreen/api/app`, relative sibling dist/src, unknown export | denied |
-| Workflow import of public deterministic owner path | only qualified entry closure, type-only contracts legal |
-| Workflow reachable `@temporalio/client`, Node builtin, provider side effect | denied |
+| Import                                                                                     | Expected                                                |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| Web UI `import type { CurrentUser } from '@offscreen/authn/schemas'`                       | allowed, actual type-only                               |
+| Next server wrapper `currentUserSchema` from same subpath                                  | allowed runtime, server-only boundary                   |
+| Web client `@offscreen/authn` or `/db`, `node:fs` or bare `fs`, transitive server reexport | denied                                                  |
+| API `@offscreen/db`                                                                        | allowed public declared                                 |
+| Domain `@offscreen/api/app`, relative sibling dist/src, unknown export                     | denied                                                  |
+| Workflow import of public deterministic owner path                                         | only qualified entry closure, type-only contracts legal |
+| Workflow reachable `@temporalio/client`, Node builtin, provider side effect                | denied                                                  |
 
 Use package exports, pnpm dependency declarations, TS native resolution and native flat ESLint restrictions. Do not use blanket `@offscreen/authn/*` allow/ban. ESLint native rule direct coverage includes literal imports/reexports; use actual negative tests for dynamic/require/alias and native Next/Temporal closure. Candidate lightweight maintained dependency-cruiser provides graph rules for undeclared deps, cycles, reachability and type-only imports; test actual TS/ESM exports→source mapping (not stale dist), pnpm workspace ownership, mixed entrypoints, no false negatives and source coverage before choosing it. Nx tag graph is credible but needless second task platform at 19 workspaces and does not alone enforce mixed runtime subpaths. Existing 1,594-line module-graph plus 113-line host guard is not an acceptable architecture by inertia; don't add another homemade analyzer. Keep existing invocation/needed controls until corrected or replaced with approved equivalent. Its current false failures mean do not claim clean graph; no broad ignore or false-positive exemption. C proof matrix includes all current source path roots, positive public/type-only/same-package, denied undeclared/unknown/relative escape/app/cycle/prod-to-test/direct+transitive browser/server/workflow, dynamic import/reexport/require/alias, bare and node: builtins. Verify actual rule IDs, resolved graph, negative native bundle and real production build. Computed imports are not statically decidable; require review of actual dynamic loading; no claim graph proves deterministic side effects or authorization. If native plus maintained tool cannot express real invariants, select the smallest focused supplemental check with evidence and ratification, not a general framework.
 
@@ -93,14 +93,14 @@ Upstream: [pnpm catalogs](https://pnpm.io/catalogs), [Turbo tasks/transit nodes]
 
 ## Physical scope and order (design resolution, not dispatch)
 
-| Slice | Actual existing paths / proposed change | Proof/stop |
-|---|---|---|
-| A1 | `package.json`, `.github/workflows/code.yml`, `scripts/repo-tools/root-command-surface.test.mjs`; withdraw broken aliases and reconcile exact CI commands; `focused-integration.mjs`, `reset-test-db.mjs`, `baseline.mjs` executable retirement/refusal after custody; docs links/operational command guidance | Source target existence, no old launch or destructive route, exact selected fixture tests; no actual old SQL invocation. CI DB test 12/12 on isolated service; no credential drift. DB/DEV/INFRA and current custodian confirm shared files/custody. |
-| A2 | `eslint.config.mjs`, `eslint.web-negatives.config.mjs`, `scripts/repo-tools/web-lint-negatives.mjs`, current Web fixture directory; restore real current direct boundary tests and Web scope; remove obsolete prefix rule only | Allowed schema passes; forbidden server import fails specific diagnostic; existing React/Query checks preserved; production route unchanged. Global lint baseline not silently waived. C owns broader graph. |
-| B1 | `pnpm-workspace.yaml`, affected existing manifests, `pnpm-lock.yaml` | Same effective resolutions and security/patch/peer settings; frozen install and pinned versions. Serialize root/lock ownership. No dependency upgrade. |
-| B2 | `turbo.json`, exact 10 duplicate-compilation package scripts, Web/authn-web test aliases, root commands/test fixtures, `affected-check.mjs` callers, CI | Actual pinned task graph, cold/warm and JIT/shared config invalidation, no coverage loss, no accidental live integration. Preserve all direct cold test callers until migration; no partial manifest edit. Full fallback remains; no replacing affected dispatcher without proof. |
-| C | `eslint.config.mjs`, existing `module-graph.mjs`, `module-graph-core.mjs`, `host-domain-imports.mjs` and tests; possible maintained graph config/new devDependency only after successful specimen | actual mixed-entrypoint and negative closure proof; replace only obsolete rules with current equivalence. Evidence-gated, no package authoring delegated to investigate. |
-| D | current DEV/INFRA/OBS runbooks, `offscreen.mjs`, verification/wikicore/retirement helper callers and optional root aliases | counterpart agreement, live legacy custody and safe source disposition, source and recovery proof kept separate. No physical removal/migration/live verification. |
+| Slice | Actual existing paths / proposed change                                                                                                                                                                                                                                                                        | Proof/stop                                                                                                                                                                                                                                                                        |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A1    | `package.json`, `.github/workflows/code.yml`, `scripts/repo-tools/root-command-surface.test.mjs`; withdraw broken aliases and reconcile exact CI commands; `focused-integration.mjs`, `reset-test-db.mjs`, `baseline.mjs` executable retirement/refusal after custody; docs links/operational command guidance | Source target existence, no old launch or destructive route, exact selected fixture tests; no actual old SQL invocation. CI DB test 12/12 on isolated service; no credential drift. DB/DEV/INFRA and current custodian confirm shared files/custody.                              |
+| A2    | `eslint.config.mjs`, `eslint.web-negatives.config.mjs`, `scripts/repo-tools/web-lint-negatives.mjs`, current Web fixture directory; restore real current direct boundary tests and Web scope; remove obsolete prefix rule only                                                                                 | Allowed schema passes; forbidden server import fails specific diagnostic; existing React/Query checks preserved; production route unchanged. Global lint baseline not silently waived. C owns broader graph.                                                                      |
+| B1    | `pnpm-workspace.yaml`, affected existing manifests, `pnpm-lock.yaml`                                                                                                                                                                                                                                           | Same effective resolutions and security/patch/peer settings; frozen install and pinned versions. Serialize root/lock ownership. No dependency upgrade.                                                                                                                            |
+| B2    | `turbo.json`, exact 10 duplicate-compilation package scripts, Web/authn-web test aliases, root commands/test fixtures, `affected-check.mjs` callers, CI                                                                                                                                                        | Actual pinned task graph, cold/warm and JIT/shared config invalidation, no coverage loss, no accidental live integration. Preserve all direct cold test callers until migration; no partial manifest edit. Full fallback remains; no replacing affected dispatcher without proof. |
+| C     | `eslint.config.mjs`, existing `module-graph.mjs`, `module-graph-core.mjs`, `host-domain-imports.mjs` and tests; possible maintained graph config/new devDependency only after successful specimen                                                                                                              | actual mixed-entrypoint and negative closure proof; replace only obsolete rules with current equivalence. Evidence-gated, no package authoring delegated to investigate.                                                                                                          |
+| D     | current DEV/INFRA/OBS runbooks, `offscreen.mjs`, verification/wikicore/retirement helper callers and optional root aliases                                                                                                                                                                                     | counterpart agreement, live legacy custody and safe source disposition, source and recovery proof kept separate. No physical removal/migration/live verification.                                                                                                                 |
 
 Reused untouched: app/runtime business code, DB schema/history, native host and release deployment, packages/README identity, config package, auth/spend/credential handling, Git lifecycle/handoff. A estimated a handful of root/CI/test/source paths plus exact active references, no broad graph replacement. B manifests and lock need serialized integration; C file count depends on selected tool. D no scoped deletion list yet. No Changes created. A and B1 share root manifest/lock; serialize shared edits, B2 after A/B1; C and D do not block unrelated source repairs. Prior design counts and plans are historical, not approved implementation packets.
 

@@ -68,7 +68,9 @@ after(async () => {
   await admin?.end().catch(() => undefined);
   await fx?.cleanup();
 });
-beforeEach(() => { installFetchGuard(); });
+beforeEach(() => {
+  installFetchGuard();
+});
 afterEach(() => {
   const calls = egressCalls();
   removeFetchGuard();
@@ -1102,8 +1104,9 @@ test('Evidence and erasure: every mutation has a revision and an effect row; era
       'select revision_seq::int as s from story_play_working_revision where working_set_id = $1 order by 1',
       [a.setId],
     );
-    revs.forEach((r, i) => { assert.equal(r.s, i + 1, 'contiguous revisions survive settlement'); },
-    );
+    revs.forEach((r, i) => {
+      assert.equal(r.s, i + 1, 'contiguous revisions survive settlement');
+    });
     assert.ok(
       (
         await q(

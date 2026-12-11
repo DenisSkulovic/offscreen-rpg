@@ -9,7 +9,6 @@
 - Accepted scope is promoted to [Agents](../../../../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04).
 - Construction is planned in the [agent-foundation Change group](../implementation/EPIC.md). It is not commissioned.
 
-
 **Working candidate:** [E1-DRAFT.md](E1-DRAFT.md). Ordinary typed assembly, native tool visibility, scoped group discovery and two provider-free synthetic environments; Code Mode investigated but not selected for construction. Exact common framework and peer seams to converge centrally before freeze. No queue/other designer mutation or separate workspace decision.
 
 ## Owner intent and investigation scope

@@ -721,11 +721,22 @@ test('observed API defaults and reordered selectors match the native manifest', 
   live.deployment.spec.template.spec.volumes[0].configMap.defaultMode = 420;
   assert.equal(assessRedisReadyState(live, desired).ok, true);
   const driftCases = [
-    (copy) => { copy.service.spec.ports[0].protocol = 'UDP'; },
-    (copy) => { copy.deployment.spec.template.spec.containers[0].ports[0].hostPort = 6379; },
-    (copy) => { copy.deployment.spec.template.spec.containers[0].readinessProbe.failureThreshold = 4; },
-    (copy) => { copy.deployment.spec.template.spec.containers[0].terminationMessagePolicy = 'FallbackToLogsOnError'; },
-    (copy) => { copy.deployment.spec.template.spec.volumes[0].configMap.defaultMode = 511; },
+    (copy) => {
+      copy.service.spec.ports[0].protocol = 'UDP';
+    },
+    (copy) => {
+      copy.deployment.spec.template.spec.containers[0].ports[0].hostPort = 6379;
+    },
+    (copy) => {
+      copy.deployment.spec.template.spec.containers[0].readinessProbe.failureThreshold = 4;
+    },
+    (copy) => {
+      copy.deployment.spec.template.spec.containers[0].terminationMessagePolicy =
+        'FallbackToLogsOnError';
+    },
+    (copy) => {
+      copy.deployment.spec.template.spec.volumes[0].configMap.defaultMode = 511;
+    },
   ];
   for (const drift of driftCases) {
     const copy = JSON.parse(JSON.stringify(live));

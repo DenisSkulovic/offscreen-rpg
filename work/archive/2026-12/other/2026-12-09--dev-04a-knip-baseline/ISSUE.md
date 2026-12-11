@@ -8,30 +8,30 @@ Add exact root devDependency `knip@6.53.0`, root script `pnpm knip`, and a regen
 
 ## Baseline
 
-| Ref | SHA |
-| --- | --- |
+| Ref                | SHA                                    |
+| ------------------ | -------------------------------------- |
 | Integration target | `main` `f283f74fa` (post DEV-03A join) |
-| Branch | `change/DEV-04A-knip-baseline` |
+| Branch             | `change/DEV-04A-knip-baseline`         |
 
 ## Proof
 
-| Check | Result |
-| --- | --- |
-| `pnpm install --frozen-lockfile` | PASS |
-| `pnpm exec knip --version` | PASS — `6.53.0` |
+| Check                                  | Result                                 |
+| -------------------------------------- | -------------------------------------- |
+| `pnpm install --frozen-lockfile`       | PASS                                   |
+| `pnpm exec knip --version`             | PASS — `6.53.0`                        |
 | `pnpm knip` (defaults, no config file) | PASS — exit 1 with findings (expected) |
 
 ### Initial finding counts (unconfigured)
 
-| Category | Count |
-| --- | ---: |
-| Unused files | 46 |
-| Unused dependencies | 2 |
-| Unlisted dependencies | 9 |
-| Unlisted binaries | 25 |
-| Unused exports | 353 |
-| Unused exported types | 59 |
-| Duplicate exports | 2 |
+| Category              | Count |
+| --------------------- | ----: |
+| Unused files          |    46 |
+| Unused dependencies   |     2 |
+| Unlisted dependencies |     9 |
+| Unlisted binaries     |    25 |
+| Unused exports        |   353 |
+| Unused exported types |    59 |
+| Duplicate exports     |     2 |
 
 No configuration or execution errors. Knip completed analysis; nonzero exit reflects reported issues only.
 

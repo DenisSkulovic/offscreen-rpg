@@ -258,7 +258,10 @@ function buildRun(overrides = {}) {
 test('absent custom API via discovery classifies prerequisite absence', () => {
   const run = (command, args) => {
     if (args.join(' ').includes('get --raw /apis/cert-manager.io/v1')) {
-      return fail(1, 'Error from server (NotFound): the server could not find the requested resource');
+      return fail(
+        1,
+        'Error from server (NotFound): the server could not find the requested resource',
+      );
     }
     return ok('');
   };
@@ -271,7 +274,11 @@ test('absent custom API via discovery classifies prerequisite absence', () => {
 
 test('unestablished CRD refuses custom reads', () => {
   const gate = resolveCustomApiGate('Issuer', releaseTarget, {
-    run: () => fail(1, 'Error from server (NotFound): the server could not find the requested resource'),
+    run: () =>
+      fail(
+        1,
+        'Error from server (NotFound): the server could not find the requested resource',
+      ),
     readObject: () => ({
       state: 'present',
       object: {
@@ -284,8 +291,11 @@ test('unestablished CRD refuses custom reads', () => {
 });
 
 test('denied discovery read returns unknown', () => {
-  const discovery = discoverApiVersion(releaseTarget, 'cert-manager.io', 'v1', () =>
-    fail(1, 'Error from server (Forbidden): denied'),
+  const discovery = discoverApiVersion(
+    releaseTarget,
+    'cert-manager.io',
+    'v1',
+    () => fail(1, 'Error from server (Forbidden): denied'),
   );
   assert.equal(discovery.state, 'unknown');
   assert.equal(discovery.reason, 'discovery-denied');
@@ -336,7 +346,10 @@ test('foreign RabbitmqCluster refuses census', () => {
         );
       }
       if (joined.includes('get --raw')) {
-        return fail(1, 'Error from server (NotFound): the server could not find the requested resource');
+        return fail(
+          1,
+          'Error from server (NotFound): the server could not find the requested resource',
+        );
       }
       if (joined.includes('rabbitmqclusters.rabbitmq.com')) {
         return ok(
@@ -400,7 +413,10 @@ test('partial install refuses census', () => {
         );
       }
       if (joined.includes('get --raw')) {
-        return fail(1, 'Error from server (NotFound): the server could not find the requested resource');
+        return fail(
+          1,
+          'Error from server (NotFound): the server could not find the requested resource',
+        );
       }
       if (joined.includes('rabbitmqclusters.rabbitmq.com')) {
         return ok(JSON.stringify({ items: [] }));
@@ -435,7 +451,11 @@ test('wrong endpoint refuses structural readiness', () => {
   const broker = recognizedBroker();
   const live = happyLiveObjects();
   live.endpointSlice.endpoints[0].targetRef.uid = 'other-pod';
-  const result = observeRabbitmqStructural(releaseTarget, broker, buildRun(live));
+  const result = observeRabbitmqStructural(
+    releaseTarget,
+    broker,
+    buildRun(live),
+  );
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'wrong-endpoint');
 });
@@ -444,7 +464,11 @@ test('missing credential key refuses structural readiness', () => {
   const broker = recognizedBroker();
   const live = happyLiveObjects();
   delete live.secret.data.password;
-  const result = observeRabbitmqStructural(releaseTarget, broker, buildRun(live));
+  const result = observeRabbitmqStructural(
+    releaseTarget,
+    broker,
+    buildRun(live),
+  );
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'missing-credential-key');
 });
@@ -462,7 +486,11 @@ test('wrong storage refuses structural readiness', () => {
   const broker = recognizedBroker();
   const live = happyLiveObjects();
   live.pvc.spec.storageClassName = 'wrong-class';
-  const result = observeRabbitmqStructural(releaseTarget, broker, buildRun(live));
+  const result = observeRabbitmqStructural(
+    releaseTarget,
+    broker,
+    buildRun(live),
+  );
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'wrong-storage');
 });
@@ -537,33 +565,66 @@ test('custom API map matches R8 certificate issuer and rabbitmq cluster resource
   );
 });
 
-
 test('complete vendor and broker census recognizes installation; missing broker or vendor refuses', () => {
   for (const missing of [null, 'broker', 'vendor']) {
     const broker = recognizedBroker();
     const identities = expectedVendorIdentities();
-    const omitted = identities.find(i => i.kind === 'Deployment');
+    const omitted = identities.find((i) => i.kind === 'Deployment');
     const run = (command, args) => {
       const joined = args.join(' ');
-      if (joined.includes('get --raw')) return ok(JSON.stringify({
-        resources: [{ name: 'rabbitmqclusters' }, { name: 'certificates' }, { name: 'issuers' }],
-      }));
-      if (joined.includes('rabbitmqclusters.rabbitmq.com')) return ok(JSON.stringify({ items: missing === 'broker' ? [] : [broker] }));
+      if (joined.includes('get --raw'))
+        return ok(
+          JSON.stringify({
+            resources: [
+              { name: 'rabbitmqclusters' },
+              { name: 'certificates' },
+              { name: 'issuers' },
+            ],
+          }),
+        );
+      if (joined.includes('rabbitmqclusters.rabbitmq.com'))
+        return ok(
+          JSON.stringify({ items: missing === 'broker' ? [] : [broker] }),
+        );
       if (joined.includes('get pv')) return ok(JSON.stringify({ items: [] }));
       throw new Error('unexpected census command: ' + joined);
     };
     const readObject = ({ resource, name, namespace }) => {
       if (name === LEGACY_MESSAGING_NAMESPACE) return { state: 'absent' };
-      if (resource === CUSTOM_API_MAP.RabbitmqCluster.resource) return missing === 'broker' ? { state: 'absent' } : { state: 'present', object: broker };
-      if (missing === 'vendor' && resource === omitted.resource && name === omitted.name && namespace === omitted.namespace) return { state: 'absent' };
-      return { state: 'present', object: {
-        metadata: { name, namespace, labels: { [NATIVE_DESIGN_LABEL]: NATIVE_DESIGN_VALUE } },
-        status: { conditions: [{ type: 'Established', status: 'True' }] },
-        spec: { versions: [{ served: true }] },
-      } };
+      if (resource === CUSTOM_API_MAP.RabbitmqCluster.resource)
+        return missing === 'broker'
+          ? { state: 'absent' }
+          : { state: 'present', object: broker };
+      if (
+        missing === 'vendor' &&
+        resource === omitted.resource &&
+        name === omitted.name &&
+        namespace === omitted.namespace
+      )
+        return { state: 'absent' };
+      return {
+        state: 'present',
+        object: {
+          metadata: {
+            name,
+            namespace,
+            labels: { [NATIVE_DESIGN_LABEL]: NATIVE_DESIGN_VALUE },
+          },
+          status: { conditions: [{ type: 'Established', status: 'True' }] },
+          spec: { versions: [{ served: true }] },
+        },
+      };
     };
-    const result = observeRabbitmqInventory(releaseTarget, { skipTargetAssert: true, run, readObject });
-    assert.equal(result.state, missing === null ? 'recognized' : 'partial', JSON.stringify({ missing, reason: result.reason }));
+    const result = observeRabbitmqInventory(releaseTarget, {
+      skipTargetAssert: true,
+      run,
+      readObject,
+    });
+    assert.equal(
+      result.state,
+      missing === null ? 'recognized' : 'partial',
+      JSON.stringify({ missing, reason: result.reason }),
+    );
   }
 });
 
@@ -571,9 +632,13 @@ test('fresh census counts prerequisite absence once and recognizes empty platfor
   const result = observeRabbitmqInventory(releaseTarget, {
     skipTargetAssert: true,
     readObject: () => ({ state: 'absent' }),
-    run: (command, args) => args.includes('--raw')
-      ? fail(1, 'Error from server (NotFound): the server could not find the requested resource')
-      : ok(JSON.stringify({ items: [] })),
+    run: (command, args) =>
+      args.includes('--raw')
+        ? fail(
+            1,
+            'Error from server (NotFound): the server could not find the requested resource',
+          )
+        : ok(JSON.stringify({ items: [] })),
   });
   assert.equal(result.state, 'absent');
 });

@@ -13,10 +13,7 @@ import {
   readKindProfile,
 } from '../../../clusters/kind/manager/config.mjs';
 import { RELEASE_BASELINE_NAMESPACE } from '../../common/commands.mjs';
-import {
-  acquireRabbitmqLock,
-  resolveGitCommonDirectory,
-} from '../custody.mjs';
+import { acquireRabbitmqLock, resolveGitCommonDirectory } from '../custody.mjs';
 import {
   ensureRabbitmqInstall,
   lockedEnsureRabbitmq,

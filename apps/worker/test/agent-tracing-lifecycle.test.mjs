@@ -104,12 +104,20 @@ describe(
     after(() => server?.kill());
 
     /** Builds, starts and closes one role; returns what it logged. */
-    async function run(startTracing, body = async () => { void 0; }, overrides = {}) {
+    async function run(
+      startTracing,
+      body = async () => {
+        void 0;
+      },
+      overrides = {},
+    ) {
       const logged = [];
       const role = await createStoryPlayRole(
         { ...config, ...overrides },
         (message) => logged.push(message),
-        () => { void 0; },
+        () => {
+          void 0;
+        },
         startTracing,
       );
       await role.start();
@@ -119,7 +127,12 @@ describe(
     }
 
     const tracer =
-      (shutdown, record = () => { void 0; }) =>
+      (
+        shutdown,
+        record = () => {
+          void 0;
+        },
+      ) =>
       () => ({ record, shutdown });
 
     test('WRK-54 WRK-55: tracing starts with the configured route and shuts down on close', async () => {
@@ -149,7 +162,9 @@ describe(
       const records = [];
       await run(
         tracer(
-          async () => { void 0; },
+          async () => {
+            void 0;
+          },
           (record) => records.push(record),
         ),
         async (role) => {
@@ -178,7 +193,9 @@ describe(
       const logged = await run(
         () => {
           started = true;
-          return tracer(async () => { void 0; })();
+          return tracer(async () => {
+            void 0;
+          })();
         },
         undefined,
         { OFFSCREEN_DEPLOYMENT: 'development' },

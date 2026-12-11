@@ -4,7 +4,10 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, before, beforeEach, test } from 'node:test';
-import { bindExecution, financeTransaction } from '@offscreen/usage/composition';
+import {
+  bindExecution,
+  financeTransaction,
+} from '@offscreen/usage/composition';
 import { AuthorityDenied } from '@offscreen/stories';
 import { eraseContent } from '../../src/content/erase.js';
 import { executorRefOf, type RunRef } from '../../src/writing/attempts/bind.js';
@@ -157,16 +160,19 @@ async function reserve(r: Ready, tryNumber = 1): Promise<Reserved> {
 }
 
 const authorize = (r: Ready, reserved: Reserved, tryNumber = 1) =>
-  authorizeStep(h.db, {}, {
-    ...r.input,
-    try: tryNumber,
-    binding: reserved.binding,
-    signal: live(),
-  });
+  authorizeStep(
+    h.db,
+    {},
+    {
+      ...r.input,
+      try: tryNumber,
+      binding: reserved.binding,
+      signal: live(),
+    },
+  );
 
 const release = (r: Ready, tryNumber = 1) =>
   releaseUnsentStep(h.db, { ...r.input, try: tryNumber });
-
 
 const recover = (r: Ready) => recoverStep(h.db, r.input);
 
@@ -625,8 +631,7 @@ test('a wire-unstable try satisfies the table constraints and replays', async ()
       value: { status: 'failed', reason: 'wire-unstable' },
     },
   };
-  const check = () =>
-    prepareStableWire(h.db, invoker, {} as never, step);
+  const check = () => prepareStableWire(h.db, invoker, {} as never, step);
   assert.deepEqual(await check(), expected, h.errors.join());
   assert.deepEqual(await check(), expected);
   const rows = await steps(r);

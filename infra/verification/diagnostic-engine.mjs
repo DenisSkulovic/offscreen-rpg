@@ -7,11 +7,18 @@ const MAX_DETAIL = 12000;
 
 /** Private local diagnostic text, not a guarantee that arbitrary secrets are absent. */
 export function diagnosticExcerpt(value) {
-  return String(value ?? '').replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
+  return String(value ?? '')
+    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
     .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '')
     .split('\n')
-    .filter(line => !/authorization|bearer|password|passwd|secret|token|api.?key|credential|private.?key|connection.?string|database.?url|cookie|:\/\/[^/\s]+@/i.test(line))
-    .join('\n').slice(-MAX_DETAIL);
+    .filter(
+      (line) =>
+        !/authorization|bearer|password|passwd|secret|token|api.?key|credential|private.?key|connection.?string|database.?url|cookie|:\/\/[^/\s]+@/i.test(
+          line,
+        ),
+    )
+    .join('\n')
+    .slice(-MAX_DETAIL);
 }
 
 /**
@@ -35,7 +42,7 @@ export function runCommand(command, args, options = {}) {
     closeGraceMs = 0,
     spawnImpl = spawn,
   } = options;
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     const empty = { stdout: '', stderr: '', code: null, signal: null };
     if (signal?.aborted) {
       resolve({ ...empty, reason: 'aborted' });
@@ -45,7 +52,12 @@ export function runCommand(command, args, options = {}) {
     const deadline = started + timeoutMs;
     const grace = Math.max(0, Math.min(closeGraceMs, timeoutMs));
     let child;
-    let stdout = '', stderr = '', reason = null, killTimer, graceTimer, settled = false;
+    let stdout = '',
+      stderr = '',
+      reason = null,
+      killTimer,
+      graceTimer,
+      settled = false;
     let spawned = false;
     const group = process.platform !== 'win32';
     function finish(result) {
@@ -62,11 +74,22 @@ export function runCommand(command, args, options = {}) {
       try {
         if (group && child.pid) process.kill(-child.pid, 'SIGKILL');
         else child.kill('SIGKILL');
-      } catch { /* close provides the actual outcome */ }
+      } catch {
+        /* close provides the actual outcome */
+      }
     }
     function unconfirmed() {
-      try { child.unref?.(); } catch { /* already closed */ }
-      try { child.stdout?.destroy?.(); child.stderr?.destroy?.(); } catch { /* pipes already gone */ }
+      try {
+        child.unref?.();
+      } catch {
+        /* already closed */
+      }
+      try {
+        child.stdout?.destroy?.();
+        child.stderr?.destroy?.();
+      } catch {
+        /* pipes already gone */
+      }
       finish({ code: null, signal: null, reason: 'close-unconfirmed' });
     }
     function armCloseWait(why) {
@@ -86,7 +109,8 @@ export function runCommand(command, args, options = {}) {
       const text = String(chunk);
       if (stream === 'stdout') stdout += text;
       else stderr += text;
-      const bytes = Buffer.byteLength(stdout, 'utf8') + Buffer.byteLength(stderr, 'utf8');
+      const bytes =
+        Buffer.byteLength(stdout, 'utf8') + Buffer.byteLength(stderr, 'utf8');
       if (bytes > maxCaptureBytes) {
         stdout = stdout.slice(-Math.floor(maxCaptureBytes / 2));
         stderr = stderr.slice(-Math.floor(maxCaptureBytes / 2));
@@ -98,7 +122,14 @@ export function runCommand(command, args, options = {}) {
       return;
     }
     try {
-      child = spawnImpl(command, args, { cwd, env, shell: false, detached: group, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      child = spawnImpl(command, args, {
+        cwd,
+        env,
+        shell: false,
+        detached: group,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
     } catch (error) {
       finish({ code: null, reason: error.code ?? 'spawn-error' });
       return;
@@ -107,9 +138,9 @@ export function runCommand(command, args, options = {}) {
     signal?.addEventListener?.('abort', onAbort, { once: true });
     child.stdout?.setEncoding?.('utf8');
     child.stderr?.setEncoding?.('utf8');
-    child.stdout?.on?.('data', chunk => capture('stdout', chunk));
-    child.stderr?.on?.('data', chunk => capture('stderr', chunk));
-    child.on?.('error', error => {
+    child.stdout?.on?.('data', (chunk) => capture('stdout', chunk));
+    child.stderr?.on?.('data', (chunk) => capture('stderr', chunk));
+    child.on?.('error', (error) => {
       reason = reason ?? error.code ?? 'spawn-error';
       if (grace === 0) finish({ code: null, signal: null, reason });
     });
@@ -122,35 +153,72 @@ export function runCommand(command, args, options = {}) {
 }
 
 export function commandOutcome(result) {
-  if (result.reason === 'ENOENT') return { status: 'BLOCKED', reason: 'executable missing' };
+  if (result.reason === 'ENOENT')
+    return { status: 'BLOCKED', reason: 'executable missing' };
   if (result.reason || result.signal || result.code !== 0) {
-    return { status: 'FAIL', reason: result.reason ?? result.signal ?? 'nonzero exit',
-      exitCode: result.code, detail: diagnosticExcerpt(result.stderr + '\n' + result.stdout) };
+    return {
+      status: 'FAIL',
+      reason: result.reason ?? result.signal ?? 'nonzero exit',
+      exitCode: result.code,
+      detail: diagnosticExcerpt(result.stderr + '\n' + result.stdout),
+    };
   }
   return { status: 'PASS', exitCode: 0 };
 }
 
 /** Sequential, explicit prerequisites. Never turn an exception or missing result green. */
-export async function executeChecks(checks, { onResult = () => { void 0; }, now = () => performance.now() } = {}) {
-  const ids = new Set(), prior = new Map(), rows = [];
+export async function executeChecks(
+  checks,
+  {
+    onResult = () => {
+      void 0;
+    },
+    now = () => performance.now(),
+  } = {},
+) {
+  const ids = new Set(),
+    prior = new Map(),
+    rows = [];
   for (const check of checks) {
-    if (ids.has(check.id) || (check.requires ?? []).some(id => !ids.has(id))) throw new Error('invalid check ordering: ' + check.id);
+    if (ids.has(check.id) || (check.requires ?? []).some((id) => !ids.has(id)))
+      throw new Error('invalid check ordering: ' + check.id);
     ids.add(check.id);
   }
   for (const check of checks) {
     const start = now();
-    const blockers = (check.requires ?? []).filter(id => prior.get(id)?.status !== 'PASS');
+    const blockers = (check.requires ?? []).filter(
+      (id) => prior.get(id)?.status !== 'PASS',
+    );
     let result;
-    if (blockers.length) result = { status: 'BLOCKED', reason: 'prerequisite not passed', blockers };
+    if (blockers.length)
+      result = {
+        status: 'BLOCKED',
+        reason: 'prerequisite not passed',
+        blockers,
+      };
     else {
       try {
         result = await check.run();
-        if (!['PASS', 'FAIL', 'BLOCKED', 'NOT-RUN'].includes(result?.status)) result = { status: 'FAIL', reason: 'invalid check result' };
+        if (!['PASS', 'FAIL', 'BLOCKED', 'NOT-RUN'].includes(result?.status))
+          result = { status: 'FAIL', reason: 'invalid check result' };
       } catch (error) {
-        result = { status: 'FAIL', reason: 'check threw', detail: diagnosticExcerpt(error instanceof Error ? error.message : 'unknown error') };
+        result = {
+          status: 'FAIL',
+          reason: 'check threw',
+          detail: diagnosticExcerpt(
+            error instanceof Error ? error.message : 'unknown error',
+          ),
+        };
       }
     }
-    const row = { ...result, id: check.id, tier: check.tier, capability: check.capability ?? null, command: check.command ?? null, durationMs: Math.max(0, Math.round(now() - start)) };
+    const row = {
+      ...result,
+      id: check.id,
+      tier: check.tier,
+      capability: check.capability ?? null,
+      command: check.command ?? null,
+      durationMs: Math.max(0, Math.round(now() - start)),
+    };
     rows.push(row);
     prior.set(check.id, row);
     await onResult(row);

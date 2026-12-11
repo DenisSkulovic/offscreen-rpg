@@ -20,7 +20,11 @@ type LimitChange = ReturnType<typeof setLimitInput.parse>;
 async function replayOf(
   tx: Tx,
   change: LimitChange,
-): Promise<{ readonly status: 'existing'; readonly version: number } | Conflict | undefined> {
+): Promise<
+  | { readonly status: 'existing'; readonly version: number }
+  | Conflict
+  | undefined
+> {
   const [earlier] = await tx
     .select({ change: usageLimitChange, limit: usageLimit })
     .from(usageLimitChange)
@@ -37,7 +41,9 @@ async function replayOf(
     earlier.change.version === (change.expectedVersion ?? 0) + 1 &&
     earlier.change.operatorId === change.operatorId &&
     earlier.change.reason === change.reason;
-  return same ? { status: 'existing', version: earlier.change.version } : conflict;
+  return same
+    ? { status: 'existing', version: earlier.change.version }
+    : conflict;
 }
 
 /** The limit the change names, or undefined while it does not exist. */
@@ -75,9 +81,14 @@ async function writeLimit(
   const version = (current?.version ?? 0) + 1;
   const limitId = current?.id ?? randomUUID();
   if (current === undefined) {
-    await tx
-      .insert(usageLimit)
-      .values({ id: limitId, mode, accountId, window, amountMicrousd, version });
+    await tx.insert(usageLimit).values({
+      id: limitId,
+      mode,
+      accountId,
+      window,
+      amountMicrousd,
+      version,
+    });
   } else {
     await tx
       .update(usageLimit)
@@ -116,7 +127,10 @@ export async function setLimit(
   if (replay !== undefined) {
     return replay;
   }
-  if (change.accountId !== null && !(await accountExists(tx, change.accountId))) {
+  if (
+    change.accountId !== null &&
+    !(await accountExists(tx, change.accountId))
+  ) {
     return denied('account_missing');
   }
   const current = await limitOf(tx, change);

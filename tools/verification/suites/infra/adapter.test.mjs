@@ -102,15 +102,27 @@ test('createInfraScenarioRunner uses one child invocation per section', async ()
     id: 'source-suite',
     scenarioIds: ['REL-02', 'HOST-02'],
   };
-  const first = await runner({ section, scenarioId: 'REL-02', runContext: { live: false } });
-  const second = await runner({ section, scenarioId: 'HOST-02', runContext: { live: false } });
+  const first = await runner({
+    section,
+    scenarioId: 'REL-02',
+    runContext: { live: false },
+  });
+  const second = await runner({
+    section,
+    scenarioId: 'HOST-02',
+    runContext: { live: false },
+  });
   assert.equal(invokeCount, 1);
   assert.equal(first.status, 'PASS');
   assert.equal(second.status, 'NOT-RUN');
-  assert.equal(first.childReportPath, '.offscreen/verification/run-child/report.json');
+  assert.equal(
+    first.childReportPath,
+    '.offscreen/verification/run-child/report.json',
+  );
   const validated = validateChildReportPath(
     repoRoot,
-  `.offscreen/verification/run-child/report.json`);
+    `.offscreen/verification/run-child/report.json`,
+  );
   assert.equal(validated.ok, true);
 });
 
@@ -120,7 +132,11 @@ test('adapter child path leaves foreign report roots untouched', async () => {
   await invokeInfraVerifyChild({
     repoRoot,
     childSuite: 'source',
-    run: async () => ({ code: 0, stdout: '{"suite":"source","exitCode":0,"scenarios":[]}', stderr: '' }),
+    run: async () => ({
+      code: 0,
+      stdout: '{"suite":"source","exitCode":0,"scenarios":[]}',
+      stderr: '',
+    }),
   });
   assert.equal(existsSync(join(repoRoot, '.offscreen')), before);
 });

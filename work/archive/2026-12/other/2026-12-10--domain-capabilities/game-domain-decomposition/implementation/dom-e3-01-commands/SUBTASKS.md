@@ -2,12 +2,12 @@
 
 Base SHA `0822bd20fe1022a635a397c7f6e84bd9a0838d1f`; actual branch/HEAD must be refreshed. State: draft; selected task: none. Shared path custody and cross-Change dependencies: [group register](../EPIC.md). Cards use current paths; final structural integration is 06. No child staging/commit, no unassigned tests or independent architecture research. Contract anchors: [source map](SOURCE-MAP.md), [proof](VERIFICATION.md).
 
-| Task | Result | Source prerequisites (not a blanket Change wait) |
-| --- | --- | --- |
-| T01 | Prepare purpose-discriminated insert and fixed state validation | none |
-| T02 | Consolidate quote terms and ordinary refusals | none (independent preparation; single writer launch.ts is T02/T03 serial) |
-| T03 | Convert live generated and authored callers | T01/T02 source |
-| T04 | Delete obsolete source and narrow retained replay results | T01/T03; DOM-E3-00 migrated direct witnesses before joined deletion |
+| Task | Result                                                          | Source prerequisites (not a blanket Change wait)                          |
+| ---- | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| T01  | Prepare purpose-discriminated insert and fixed state validation | none                                                                      |
+| T02  | Consolidate quote terms and ordinary refusals                   | none (independent preparation; single writer launch.ts is T02/T03 serial) |
+| T03  | Convert live generated and authored callers                     | T01/T02 source                                                            |
+| T04  | Delete obsolete source and narrow retained replay results       | T01/T03; DOM-E3-00 migrated direct witnesses before joined deletion       |
 
 ## T01 | Prepare purpose-discriminated insert and fixed state validation | DRAFT (design and plan gate)
 

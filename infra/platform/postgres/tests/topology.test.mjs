@@ -21,10 +21,7 @@ import {
   runCnpgTopologyControl,
   waitForCnpgTopologyReadiness,
 } from '../topology.mjs';
-import {
-  RELEASE_CNPG_CLUSTER,
-  parseCnpgPin,
-} from '../config.mjs';
+import { RELEASE_CNPG_CLUSTER, parseCnpgPin } from '../config.mjs';
 import { RELEASE_CNPG_CONTEXT } from '../release-install.mjs';
 
 const postgresRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -229,7 +226,10 @@ test('parseTopologyCliArgs defaults to human and accepts --json', () => {
     '1',
     '--human',
   ]);
-  assert.equal(/** @type {{ outputMode: string }} */ (human).outputMode, 'human');
+  assert.equal(
+    /** @type {{ outputMode: string }} */ (human).outputMode,
+    'human',
+  );
 
   const json = parseTopologyCliArgs([
     'node',

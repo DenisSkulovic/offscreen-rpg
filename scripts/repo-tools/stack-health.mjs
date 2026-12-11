@@ -51,7 +51,9 @@ function importRootsMatch(roots) {
  * @returns {boolean}
  */
 function deploymentReady(deployments, namespace, name) {
-  const entry = deployments.find((d) => d.namespace === namespace && d.name === name);
+  const entry = deployments.find(
+    (d) => d.namespace === namespace && d.name === name,
+  );
   return entry?.ready === true;
 }
 
@@ -102,7 +104,9 @@ export function assessStackHealth(observation) {
   }
 
   if (context !== CONTEXT_NAME) {
-    cluster.diagnostics.push(`Cluster context must be ${CONTEXT_NAME}; got ${context ?? 'null'}.`);
+    cluster.diagnostics.push(
+      `Cluster context must be ${CONTEXT_NAME}; got ${context ?? 'null'}.`,
+    );
   } else if (!nodesReady) {
     cluster.diagnostics.push('Cluster nodes are not ready.');
   } else {
@@ -111,7 +115,9 @@ export function assessStackHealth(observation) {
 
   if (cluster.ready) {
     if (migration === 'failed') {
-      service.diagnostics.push('Migration Job game-migrate in namespace lab-edge failed.');
+      service.diagnostics.push(
+        'Migration Job game-migrate in namespace lab-edge failed.',
+      );
     } else if (migration === 'unreadable') {
       service.diagnostics.push(
         'Migration Job game-migrate in namespace lab-edge is unreadable.',
@@ -143,11 +149,17 @@ export function assessStackHealth(observation) {
       if (importRoots === null) {
         playable.diagnostics.push('Import roots are missing.');
       } else if (importRoots.world !== EXPECTED_IMPORT_ROOTS.world) {
-        playable.diagnostics.push('Import root world does not match pinned fixture.');
+        playable.diagnostics.push(
+          'Import root world does not match pinned fixture.',
+        );
       } else if (importRoots.rule !== EXPECTED_IMPORT_ROOTS.rule) {
-        playable.diagnostics.push('Import root rule does not match pinned fixture.');
+        playable.diagnostics.push(
+          'Import root rule does not match pinned fixture.',
+        );
       } else {
-        playable.diagnostics.push('Import root start does not match pinned fixture.');
+        playable.diagnostics.push(
+          'Import root start does not match pinned fixture.',
+        );
       }
     } else {
       playable.ready = true;

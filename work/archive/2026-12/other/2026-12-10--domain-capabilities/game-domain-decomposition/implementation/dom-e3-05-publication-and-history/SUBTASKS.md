@@ -2,13 +2,13 @@
 
 Base SHA `0822bd20fe1022a635a397c7f6e84bd9a0838d1f`; actual branch/HEAD must be refreshed. State: draft; selected task: none. Shared path custody and cross-Change dependencies: [group register](../EPIC.md). Cards use current paths; final structural integration is 06. No child staging/commit, no unassigned tests or independent architecture research. Contract anchors: [source map](SOURCE-MAP.md), [proof](VERIFICATION.md).
 
-| Task | Result | Source prerequisites (not a blanket Change wait) |
-| --- | --- | --- |
-| T01 | Expose existing pure collision rule and prepare exact selected edition | none |
-| T02 | Wire trusted submission cancellation and exact fresh-seal boundary | T01; 02 snapshotChecks/statementCanceller; 03 forward fence; 04 runtime context contract |
-| T03 | Keep atomic publication and retire forwarding wrapper | none for source authorship; 00 T03/T05 fixture refit before joined deletion |
-| T04 | Retire older archive convenience operations | none for source authorship; 00 T05 witness refit and exact external census before join |
-| T05 | Author focused seal/preflight witnesses | T01/T02 contracts; may author independently; shared fixtures 00 T03 supplies trusted deadline context |
+| Task | Result                                                                 | Source prerequisites (not a blanket Change wait)                                                      |
+| ---- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| T01  | Expose existing pure collision rule and prepare exact selected edition | none                                                                                                  |
+| T02  | Wire trusted submission cancellation and exact fresh-seal boundary     | T01; 02 snapshotChecks/statementCanceller; 03 forward fence; 04 runtime context contract              |
+| T03  | Keep atomic publication and retire forwarding wrapper                  | none for source authorship; 00 T03/T05 fixture refit before joined deletion                           |
+| T04  | Retire older archive convenience operations                            | none for source authorship; 00 T05 witness refit and exact external census before join                |
+| T05  | Author focused seal/preflight witnesses                                | T01/T02 contracts; may author independently; shared fixtures 00 T03 supplies trusted deadline context |
 
 ## T01 | Expose existing pure collision rule and prepare exact selected edition | DRAFT (design and plan gate)
 

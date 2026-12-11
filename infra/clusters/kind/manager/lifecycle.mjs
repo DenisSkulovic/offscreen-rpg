@@ -21,14 +21,19 @@ const RESTORE_TIMEOUT_MS = 15000;
  *   },
  * }} deps
  */
-export function createKindCluster({ profile, port, previousContext, config }, deps) {
+export function createKindCluster(
+  { profile, port, previousContext, config },
+  deps,
+) {
   if (profile !== 'release') {
     return {
       ok: false,
       mutated: false,
       clusterName: null,
       contextRestored: false,
-      refusals: [{ id: 'invalid-profile', detail: `unknown kind profile ${profile}` }],
+      refusals: [
+        { id: 'invalid-profile', detail: `unknown kind profile ${profile}` },
+      ],
     };
   }
 
@@ -41,7 +46,12 @@ export function createKindCluster({ profile, port, previousContext, config }, de
       mutated: false,
       clusterName,
       contextRestored: false,
-      refusals: [{ id: 'invalid-port', detail: `release create requires apiServerPort ${RELEASE_API_PORT}` }],
+      refusals: [
+        {
+          id: 'invalid-port',
+          detail: `release create requires apiServerPort ${RELEASE_API_PORT}`,
+        },
+      ],
     };
   }
 
@@ -63,11 +73,17 @@ export function createKindCluster({ profile, port, previousContext, config }, de
     }
   } finally {
     const restoreTarget =
-      typeof previousContext === 'string' && previousContext.length > 0 ? previousContext : null;
+      typeof previousContext === 'string' && previousContext.length > 0
+        ? previousContext
+        : null;
     if (restoreTarget) {
-      const restored = deps.run('kubectl', ['config', 'use-context', restoreTarget], {
-        timeoutMs: RESTORE_TIMEOUT_MS,
-      });
+      const restored = deps.run(
+        'kubectl',
+        ['config', 'use-context', restoreTarget],
+        {
+          timeoutMs: RESTORE_TIMEOUT_MS,
+        },
+      );
       contextRestored = restored.ok;
       if (!restored.ok) {
         restoreFailed = true;

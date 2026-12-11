@@ -332,7 +332,9 @@ test('a reporter that throws changes no answer', async () => {
 });
 
 test('four requests run at once, and shutdown waits for them', async () => {
-  let finish = () => { void 0; };
+  let finish = () => {
+    void 0;
+  };
   const blocked = new Promise<void>((resolve) => (finish = resolve));
   const { operations, caller, events } = setup({ authnBlocks: blocked });
   const running = [1, 2, 3, 4].map(() =>

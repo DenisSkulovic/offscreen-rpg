@@ -20,7 +20,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** A session exists only when the request carries the test cookie. */
 function testAuth() {
-  const database = { close: async () => { void 0; }, db: {} };
+  const database = {
+    close: async () => {
+      void 0;
+    },
+    db: {},
+  };
   const auth = createAuth(database.db, {
     origin: ORIGIN,
     secret: 'http-contract-only-placeholder-secret-12',

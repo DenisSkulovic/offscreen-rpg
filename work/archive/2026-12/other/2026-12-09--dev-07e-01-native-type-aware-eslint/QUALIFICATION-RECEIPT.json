@@ -24,22 +24,10 @@
     "warnings": 3,
     "fatals": [],
     "byRule": [
-      [
-        "@typescript-eslint/no-unused-vars",
-        6
-      ],
-      [
-        "@typescript-eslint/consistent-type-imports",
-        5
-      ],
-      [
-        "(parser)",
-        3
-      ],
-      [
-        "preserve-caught-error",
-        1
-      ]
+      ["@typescript-eslint/no-unused-vars", 6],
+      ["@typescript-eslint/consistent-type-imports", 5],
+      ["(parser)", 3],
+      ["preserve-caught-error", 1]
     ],
     "byWorkspaceAndRule": [
       {
@@ -77,18 +65,9 @@
     "warnings": 7,
     "fatals": [],
     "additionalByRule": [
-      [
-        "@typescript-eslint/no-floating-promises",
-        11
-      ],
-      [
-        "@typescript-eslint/switch-exhaustiveness-check",
-        3
-      ],
-      [
-        "@typescript-eslint/only-throw-error",
-        2
-      ]
+      ["@typescript-eslint/no-floating-promises", 11],
+      ["@typescript-eslint/switch-exhaustiveness-check", 3],
+      ["@typescript-eslint/only-throw-error", 2]
     ],
     "additionalByWorkspaceAndRule": [
       {
@@ -136,142 +115,40 @@
     "warnings": 4,
     "fatals": [],
     "byRule": [
-      [
-        "@typescript-eslint/no-non-null-assertion",
-        49
-      ],
-      [
-        "@typescript-eslint/no-unnecessary-condition",
-        32
-      ],
-      [
-        "@typescript-eslint/no-confusing-void-expression",
-        31
-      ],
-      [
-        "@typescript-eslint/prefer-optional-chain",
-        30
-      ],
-      [
-        "@typescript-eslint/consistent-type-definitions",
-        28
-      ],
-      [
-        "@typescript-eslint/restrict-template-expressions",
-        21
-      ],
-      [
-        "@typescript-eslint/require-await",
-        20
-      ],
-      [
-        "@typescript-eslint/no-unnecessary-type-assertion",
-        18
-      ],
-      [
-        "@typescript-eslint/dot-notation",
-        18
-      ],
-      [
-        "@typescript-eslint/no-unnecessary-type-conversion",
-        17
-      ],
-      [
-        "@typescript-eslint/no-extraneous-class",
-        10
-      ],
-      [
-        "@typescript-eslint/no-empty-function",
-        7
-      ],
-      [
-        "@typescript-eslint/no-meaningless-void-operator",
-        6
-      ],
-      [
-        "@typescript-eslint/no-unused-vars",
-        6
-      ],
-      [
-        "(parser)",
-        4
-      ],
-      [
-        "@typescript-eslint/no-unsafe-argument",
-        3
-      ],
-      [
-        "@typescript-eslint/no-unsafe-assignment",
-        3
-      ],
-      [
-        "@typescript-eslint/consistent-indexed-object-style",
-        3
-      ],
-      [
-        "@typescript-eslint/non-nullable-type-assertion-style",
-        3
-      ],
-      [
-        "@typescript-eslint/no-unnecessary-boolean-literal-compare",
-        2
-      ],
-      [
-        "@typescript-eslint/no-deprecated",
-        2
-      ],
-      [
-        "@typescript-eslint/only-throw-error",
-        2
-      ],
-      [
-        "@typescript-eslint/no-unnecessary-type-parameters",
-        2
-      ],
-      [
-        "preserve-caught-error",
-        1
-      ],
-      [
-        "@typescript-eslint/no-dynamic-delete",
-        1
-      ],
-      [
-        "@typescript-eslint/unbound-method",
-        1
-      ],
-      [
-        "@typescript-eslint/no-redundant-type-constituents",
-        1
-      ],
-      [
-        "@typescript-eslint/restrict-plus-operands",
-        1
-      ],
-      [
-        "@typescript-eslint/no-unsafe-member-access",
-        1
-      ],
-      [
-        "@typescript-eslint/no-invalid-void-type",
-        1
-      ],
-      [
-        "@typescript-eslint/no-duplicate-type-constituents",
-        1
-      ],
-      [
-        "@typescript-eslint/prefer-nullish-coalescing",
-        1
-      ],
-      [
-        "@typescript-eslint/no-unsafe-enum-comparison",
-        1
-      ],
-      [
-        "@typescript-eslint/no-misused-spread",
-        1
-      ]
+      ["@typescript-eslint/no-non-null-assertion", 49],
+      ["@typescript-eslint/no-unnecessary-condition", 32],
+      ["@typescript-eslint/no-confusing-void-expression", 31],
+      ["@typescript-eslint/prefer-optional-chain", 30],
+      ["@typescript-eslint/consistent-type-definitions", 28],
+      ["@typescript-eslint/restrict-template-expressions", 21],
+      ["@typescript-eslint/require-await", 20],
+      ["@typescript-eslint/no-unnecessary-type-assertion", 18],
+      ["@typescript-eslint/dot-notation", 18],
+      ["@typescript-eslint/no-unnecessary-type-conversion", 17],
+      ["@typescript-eslint/no-extraneous-class", 10],
+      ["@typescript-eslint/no-empty-function", 7],
+      ["@typescript-eslint/no-meaningless-void-operator", 6],
+      ["@typescript-eslint/no-unused-vars", 6],
+      ["(parser)", 4],
+      ["@typescript-eslint/no-unsafe-argument", 3],
+      ["@typescript-eslint/no-unsafe-assignment", 3],
+      ["@typescript-eslint/consistent-indexed-object-style", 3],
+      ["@typescript-eslint/non-nullable-type-assertion-style", 3],
+      ["@typescript-eslint/no-unnecessary-boolean-literal-compare", 2],
+      ["@typescript-eslint/no-deprecated", 2],
+      ["@typescript-eslint/only-throw-error", 2],
+      ["@typescript-eslint/no-unnecessary-type-parameters", 2],
+      ["preserve-caught-error", 1],
+      ["@typescript-eslint/no-dynamic-delete", 1],
+      ["@typescript-eslint/unbound-method", 1],
+      ["@typescript-eslint/no-redundant-type-constituents", 1],
+      ["@typescript-eslint/restrict-plus-operands", 1],
+      ["@typescript-eslint/no-unsafe-member-access", 1],
+      ["@typescript-eslint/no-invalid-void-type", 1],
+      ["@typescript-eslint/no-duplicate-type-constituents", 1],
+      ["@typescript-eslint/prefer-nullish-coalescing", 1],
+      ["@typescript-eslint/no-unsafe-enum-comparison", 1],
+      ["@typescript-eslint/no-misused-spread", 1]
     ],
     "byWorkspaceAndRule": [
       {
@@ -635,18 +512,14 @@
     {
       "package": "@offscreen/usage",
       "mainTsconfig": "packages/commerce/usage/tsconfig.json",
-      "namedTestTsconfigs": [
-        "packages/commerce/usage/tsconfig.test.json"
-      ],
+      "namedTestTsconfigs": ["packages/commerce/usage/tsconfig.test.json"],
       "testFilesTotal": 26,
       "uncoveredByProjectServiceTsconfigs": []
     },
     {
       "package": "@offscreen/story-play",
       "mainTsconfig": "packages/domain/story-play/tsconfig.json",
-      "namedTestTsconfigs": [
-        "packages/domain/story-play/tsconfig.test.json"
-      ],
+      "namedTestTsconfigs": ["packages/domain/story-play/tsconfig.test.json"],
       "testFilesTotal": 80,
       "uncoveredByProjectServiceTsconfigs": []
     },

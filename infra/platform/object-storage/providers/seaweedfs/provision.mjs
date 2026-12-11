@@ -279,15 +279,27 @@ export function classifyTenantObservation(tenant, observation) {
   }
   if (
     !Array.isArray(observation.policyInventory) ||
-    observation.policyInventory.some(name => typeof name !== 'string' || !name) ||
-    new Set(observation.policyInventory).size !== observation.policyInventory.length ||
+    observation.policyInventory.some(
+      (name) => typeof name !== 'string' || !name,
+    ) ||
+    new Set(observation.policyInventory).size !==
+      observation.policyInventory.length ||
     typeof observation.groupsEmpty !== 'boolean' ||
     !Array.isArray(observation.bucketPolicies)
   ) {
     return { state: 'unknown', reason: 'required-inventory-missing' };
   }
-  if (observation.bucketPolicies.some((entry) => !entry || typeof entry.name !== 'string' || !entry.name || !['absent', 'present'].includes(entry.state)) ||
-      new Set(observation.bucketPolicies.map(entry => entry.name)).size !== observation.bucketPolicies.length) {
+  if (
+    observation.bucketPolicies.some(
+      (entry) =>
+        !entry ||
+        typeof entry.name !== 'string' ||
+        !entry.name ||
+        !['absent', 'present'].includes(entry.state),
+    ) ||
+    new Set(observation.bucketPolicies.map((entry) => entry.name)).size !==
+      observation.bucketPolicies.length
+  ) {
     return { state: 'unknown', reason: 'bucket-policy-unknown' };
   }
 
@@ -326,11 +338,16 @@ export function classifyTenantObservation(tenant, observation) {
   }
 
   const reuseChecks = () => {
-    if (!observation.bucket || observation.bucket.name !== tenant.bucket || observation.bucket.owner !== tenant.user) {
+    if (
+      !observation.bucket ||
+      observation.bucket.name !== tenant.bucket ||
+      observation.bucket.owner !== tenant.user
+    ) {
       return 'bucket-owner-mismatch';
     }
     const user = observation.user;
-    if (!user || user.name !== tenant.user || user.enabled !== true) return 'user-disabled';
+    if (!user || user.name !== tenant.user || user.enabled !== true)
+      return 'user-disabled';
     if (user.source !== 'dynamic') return 'user-source';
     if (
       !Array.isArray(user.policies) ||
@@ -348,15 +365,22 @@ export function classifyTenantObservation(tenant, observation) {
     ) {
       return 'user-service-accounts';
     }
-    if (!observation.secret || observation.secret.name !== tenant.secret ||
-        typeof observation.secret.uid !== 'string' || !observation.secret.uid) {
+    if (
+      !observation.secret ||
+      observation.secret.name !== tenant.secret ||
+      typeof observation.secret.uid !== 'string' ||
+      !observation.secret.uid
+    ) {
       return 'secret-name';
     }
     const credentials = user.credentials ?? [];
-    if (!Array.isArray(credentials) || credentials.length !== 1) return 'credential-count';
+    if (!Array.isArray(credentials) || credentials.length !== 1)
+      return 'credential-count';
     const credential = credentials[0];
     if (
-      !credential || typeof credential.accessKey !== 'string' || !credential.accessKey ||
+      !credential ||
+      typeof credential.accessKey !== 'string' ||
+      !credential.accessKey ||
       typeof credential.status !== 'string' ||
       credential.status.toLowerCase() !== 'active'
     ) {
@@ -444,9 +468,17 @@ export async function ensureObjectStorageTenant(profileId, deps) {
         state: 'refused',
       };
     }
-    const after = classifyTenantObservation(tenant, await deps.readObservation(tenant));
+    const after = classifyTenantObservation(
+      tenant,
+      await deps.readObservation(tenant),
+    );
     if (after.state !== 'reuse') {
-      return { ok: false, mutated: true, reason: after.reason, state: after.state === 'absent' ? 'unknown' : after.state };
+      return {
+        ok: false,
+        mutated: true,
+        reason: after.reason,
+        state: after.state === 'absent' ? 'unknown' : after.state,
+      };
     }
     return { ok: true, mutated: true, reason: after.reason, state: 'reuse' };
   } catch (error) {

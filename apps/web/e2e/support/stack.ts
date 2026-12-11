@@ -12,7 +12,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSessions, type TestUser } from '../fixtures/auth';
 import { createStackDatabase, type StackDatabase } from './database';
-import { fundUser, provisionScriptedLimits, type FundingState } from './funding';
+import {
+  fundUser,
+  provisionScriptedLimits,
+  type FundingState,
+} from './funding';
 import { startGateway } from './gateway';
 import type { Preconditions } from './preconditions';
 import { freePort, httpOk, ManagedProcess, run } from './processes';
@@ -113,7 +117,8 @@ async function retried(
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     try {
-      await step(); return;
+      await step();
+      return;
     } catch (error) {
       if (Date.now() > deadline) {
         throw error;

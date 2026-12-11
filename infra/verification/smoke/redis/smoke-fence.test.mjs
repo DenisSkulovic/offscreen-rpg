@@ -235,22 +235,26 @@ function createSmokeHarness(namespace, target, scenario = {}) {
     }
 
     if (args.includes('endpointslices.discovery.k8s.io')) {
-      return ok(JSON.stringify({
+      return ok(
+        JSON.stringify({
           apiVersion: 'v1',
           kind: 'List',
           items: scenario.endpointsPresent
-            ? [{
-                apiVersion: 'discovery.k8s.io/v1',
-                kind: 'EndpointSlice',
-                metadata: {
-                  name: 'redis-fixture',
-                  namespace: namespace,
-                  labels: { 'kubernetes.io/service-name': 'redis' },
+            ? [
+                {
+                  apiVersion: 'discovery.k8s.io/v1',
+                  kind: 'EndpointSlice',
+                  metadata: {
+                    name: 'redis-fixture',
+                    namespace: namespace,
+                    labels: { 'kubernetes.io/service-name': 'redis' },
+                  },
+                  endpoints: [],
                 },
-                endpoints: [],
-              }]
+              ]
             : [],
-        }));
+        }),
+      );
     }
 
     return fail(1, 'unexpected kubectl');

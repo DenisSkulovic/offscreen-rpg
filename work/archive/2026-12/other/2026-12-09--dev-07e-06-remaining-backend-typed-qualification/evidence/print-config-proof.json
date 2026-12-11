@@ -12,25 +12,15 @@
             "checkThenables": true
           }
         ],
-        "@typescript-eslint/no-misused-promises": [
-          2
-        ],
-        "@typescript-eslint/await-thenable": [
-          2
-        ],
-        "@typescript-eslint/switch-exhaustiveness-check": [
-          2
-        ],
-        "@typescript-eslint/only-throw-error": [
-          2
-        ]
+        "@typescript-eslint/no-misused-promises": [2],
+        "@typescript-eslint/await-thenable": [2],
+        "@typescript-eslint/switch-exhaustiveness-check": [2],
+        "@typescript-eslint/only-throw-error": [2]
       },
       "architectureRules": {
         "import/no-unresolved": null,
         "import/no-cycle": null,
-        "@typescript-eslint/consistent-type-imports": [
-          2
-        ]
+        "@typescript-eslint/consistent-type-imports": [2]
       }
     },
     {
@@ -45,25 +35,15 @@
             "checkThenables": true
           }
         ],
-        "@typescript-eslint/no-misused-promises": [
-          2
-        ],
-        "@typescript-eslint/await-thenable": [
-          2
-        ],
-        "@typescript-eslint/switch-exhaustiveness-check": [
-          2
-        ],
-        "@typescript-eslint/only-throw-error": [
-          2
-        ]
+        "@typescript-eslint/no-misused-promises": [2],
+        "@typescript-eslint/await-thenable": [2],
+        "@typescript-eslint/switch-exhaustiveness-check": [2],
+        "@typescript-eslint/only-throw-error": [2]
       },
       "architectureRules": {
         "import/no-unresolved": null,
         "import/no-cycle": null,
-        "@typescript-eslint/consistent-type-imports": [
-          2
-        ]
+        "@typescript-eslint/consistent-type-imports": [2]
       }
     },
     {
@@ -78,25 +58,15 @@
             "checkThenables": true
           }
         ],
-        "@typescript-eslint/no-misused-promises": [
-          2
-        ],
-        "@typescript-eslint/await-thenable": [
-          2
-        ],
-        "@typescript-eslint/switch-exhaustiveness-check": [
-          2
-        ],
-        "@typescript-eslint/only-throw-error": [
-          2
-        ]
+        "@typescript-eslint/no-misused-promises": [2],
+        "@typescript-eslint/await-thenable": [2],
+        "@typescript-eslint/switch-exhaustiveness-check": [2],
+        "@typescript-eslint/only-throw-error": [2]
       },
       "architectureRules": {
         "import/no-unresolved": null,
         "import/no-cycle": null,
-        "@typescript-eslint/consistent-type-imports": [
-          2
-        ]
+        "@typescript-eslint/consistent-type-imports": [2]
       }
     },
     {
@@ -111,25 +81,15 @@
             "checkThenables": true
           }
         ],
-        "@typescript-eslint/no-misused-promises": [
-          2
-        ],
-        "@typescript-eslint/await-thenable": [
-          2
-        ],
-        "@typescript-eslint/switch-exhaustiveness-check": [
-          2
-        ],
-        "@typescript-eslint/only-throw-error": [
-          2
-        ]
+        "@typescript-eslint/no-misused-promises": [2],
+        "@typescript-eslint/await-thenable": [2],
+        "@typescript-eslint/switch-exhaustiveness-check": [2],
+        "@typescript-eslint/only-throw-error": [2]
       },
       "architectureRules": {
         "import/no-unresolved": null,
         "import/no-cycle": null,
-        "@typescript-eslint/consistent-type-imports": [
-          2
-        ]
+        "@typescript-eslint/consistent-type-imports": [2]
       }
     },
     {
@@ -144,25 +104,15 @@
             "checkThenables": true
           }
         ],
-        "@typescript-eslint/no-misused-promises": [
-          2
-        ],
-        "@typescript-eslint/await-thenable": [
-          2
-        ],
-        "@typescript-eslint/switch-exhaustiveness-check": [
-          2
-        ],
-        "@typescript-eslint/only-throw-error": [
-          2
-        ]
+        "@typescript-eslint/no-misused-promises": [2],
+        "@typescript-eslint/await-thenable": [2],
+        "@typescript-eslint/switch-exhaustiveness-check": [2],
+        "@typescript-eslint/only-throw-error": [2]
       },
       "architectureRules": {
         "import/no-unresolved": null,
         "import/no-cycle": null,
-        "@typescript-eslint/consistent-type-imports": [
-          2
-        ]
+        "@typescript-eslint/consistent-type-imports": [2]
       }
     },
     {
@@ -177,25 +127,15 @@
             "checkThenables": true
           }
         ],
-        "@typescript-eslint/no-misused-promises": [
-          2
-        ],
-        "@typescript-eslint/await-thenable": [
-          2
-        ],
-        "@typescript-eslint/switch-exhaustiveness-check": [
-          2
-        ],
-        "@typescript-eslint/only-throw-error": [
-          2
-        ]
+        "@typescript-eslint/no-misused-promises": [2],
+        "@typescript-eslint/await-thenable": [2],
+        "@typescript-eslint/switch-exhaustiveness-check": [2],
+        "@typescript-eslint/only-throw-error": [2]
       },
       "architectureRules": {
         "import/no-unresolved": null,
         "import/no-cycle": null,
-        "@typescript-eslint/consistent-type-imports": [
-          2
-        ]
+        "@typescript-eslint/consistent-type-imports": [2]
       }
     },
     {
@@ -210,25 +150,15 @@
             "checkThenables": true
           }
         ],
-        "@typescript-eslint/no-misused-promises": [
-          2
-        ],
-        "@typescript-eslint/await-thenable": [
-          2
-        ],
-        "@typescript-eslint/switch-exhaustiveness-check": [
-          2
-        ],
-        "@typescript-eslint/only-throw-error": [
-          2
-        ]
+        "@typescript-eslint/no-misused-promises": [2],
+        "@typescript-eslint/await-thenable": [2],
+        "@typescript-eslint/switch-exhaustiveness-check": [2],
+        "@typescript-eslint/only-throw-error": [2]
       },
       "architectureRules": {
         "import/no-unresolved": null,
         "import/no-cycle": null,
-        "@typescript-eslint/consistent-type-imports": [
-          2
-        ]
+        "@typescript-eslint/consistent-type-imports": [2]
       }
     },
     {
@@ -243,25 +173,15 @@
             "checkThenables": true
           }
         ],
-        "@typescript-eslint/no-misused-promises": [
-          2
-        ],
-        "@typescript-eslint/await-thenable": [
-          2
-        ],
-        "@typescript-eslint/switch-exhaustiveness-check": [
-          2
-        ],
-        "@typescript-eslint/only-throw-error": [
-          2
-        ]
+        "@typescript-eslint/no-misused-promises": [2],
+        "@typescript-eslint/await-thenable": [2],
+        "@typescript-eslint/switch-exhaustiveness-check": [2],
+        "@typescript-eslint/only-throw-error": [2]
       },
       "architectureRules": {
         "import/no-unresolved": null,
         "import/no-cycle": null,
-        "@typescript-eslint/consistent-type-imports": [
-          2
-        ]
+        "@typescript-eslint/consistent-type-imports": [2]
       }
     },
     {
@@ -276,25 +196,15 @@
             "checkThenables": true
           }
         ],
-        "@typescript-eslint/no-misused-promises": [
-          2
-        ],
-        "@typescript-eslint/await-thenable": [
-          2
-        ],
-        "@typescript-eslint/switch-exhaustiveness-check": [
-          2
-        ],
-        "@typescript-eslint/only-throw-error": [
-          2
-        ]
+        "@typescript-eslint/no-misused-promises": [2],
+        "@typescript-eslint/await-thenable": [2],
+        "@typescript-eslint/switch-exhaustiveness-check": [2],
+        "@typescript-eslint/only-throw-error": [2]
       },
       "architectureRules": {
         "import/no-unresolved": null,
         "import/no-cycle": null,
-        "@typescript-eslint/consistent-type-imports": [
-          2
-        ]
+        "@typescript-eslint/consistent-type-imports": [2]
       }
     },
     {
@@ -309,25 +219,15 @@
             "checkThenables": true
           }
         ],
-        "@typescript-eslint/no-misused-promises": [
-          2
-        ],
-        "@typescript-eslint/await-thenable": [
-          2
-        ],
-        "@typescript-eslint/switch-exhaustiveness-check": [
-          2
-        ],
-        "@typescript-eslint/only-throw-error": [
-          2
-        ]
+        "@typescript-eslint/no-misused-promises": [2],
+        "@typescript-eslint/await-thenable": [2],
+        "@typescript-eslint/switch-exhaustiveness-check": [2],
+        "@typescript-eslint/only-throw-error": [2]
       },
       "architectureRules": {
         "import/no-unresolved": null,
         "import/no-cycle": null,
-        "@typescript-eslint/consistent-type-imports": [
-          2
-        ]
+        "@typescript-eslint/consistent-type-imports": [2]
       }
     },
     {
@@ -342,25 +242,15 @@
             "checkThenables": true
           }
         ],
-        "@typescript-eslint/no-misused-promises": [
-          2
-        ],
-        "@typescript-eslint/await-thenable": [
-          2
-        ],
-        "@typescript-eslint/switch-exhaustiveness-check": [
-          2
-        ],
-        "@typescript-eslint/only-throw-error": [
-          2
-        ]
+        "@typescript-eslint/no-misused-promises": [2],
+        "@typescript-eslint/await-thenable": [2],
+        "@typescript-eslint/switch-exhaustiveness-check": [2],
+        "@typescript-eslint/only-throw-error": [2]
       },
       "architectureRules": {
         "import/no-unresolved": null,
         "import/no-cycle": null,
-        "@typescript-eslint/consistent-type-imports": [
-          2
-        ]
+        "@typescript-eslint/consistent-type-imports": [2]
       }
     },
     {
@@ -375,25 +265,15 @@
             "checkThenables": true
           }
         ],
-        "@typescript-eslint/no-misused-promises": [
-          2
-        ],
-        "@typescript-eslint/await-thenable": [
-          2
-        ],
-        "@typescript-eslint/switch-exhaustiveness-check": [
-          2
-        ],
-        "@typescript-eslint/only-throw-error": [
-          2
-        ]
+        "@typescript-eslint/no-misused-promises": [2],
+        "@typescript-eslint/await-thenable": [2],
+        "@typescript-eslint/switch-exhaustiveness-check": [2],
+        "@typescript-eslint/only-throw-error": [2]
       },
       "architectureRules": {
         "import/no-unresolved": null,
         "import/no-cycle": null,
-        "@typescript-eslint/consistent-type-imports": [
-          2
-        ]
+        "@typescript-eslint/consistent-type-imports": [2]
       }
     },
     {
@@ -408,25 +288,15 @@
             "checkThenables": true
           }
         ],
-        "@typescript-eslint/no-misused-promises": [
-          2
-        ],
-        "@typescript-eslint/await-thenable": [
-          2
-        ],
-        "@typescript-eslint/switch-exhaustiveness-check": [
-          2
-        ],
-        "@typescript-eslint/only-throw-error": [
-          2
-        ]
+        "@typescript-eslint/no-misused-promises": [2],
+        "@typescript-eslint/await-thenable": [2],
+        "@typescript-eslint/switch-exhaustiveness-check": [2],
+        "@typescript-eslint/only-throw-error": [2]
       },
       "architectureRules": {
         "import/no-unresolved": null,
         "import/no-cycle": null,
-        "@typescript-eslint/consistent-type-imports": [
-          2
-        ]
+        "@typescript-eslint/consistent-type-imports": [2]
       }
     },
     {
@@ -441,25 +311,15 @@
             "checkThenables": true
           }
         ],
-        "@typescript-eslint/no-misused-promises": [
-          2
-        ],
-        "@typescript-eslint/await-thenable": [
-          2
-        ],
-        "@typescript-eslint/switch-exhaustiveness-check": [
-          2
-        ],
-        "@typescript-eslint/only-throw-error": [
-          2
-        ]
+        "@typescript-eslint/no-misused-promises": [2],
+        "@typescript-eslint/await-thenable": [2],
+        "@typescript-eslint/switch-exhaustiveness-check": [2],
+        "@typescript-eslint/only-throw-error": [2]
       },
       "architectureRules": {
         "import/no-unresolved": null,
         "import/no-cycle": null,
-        "@typescript-eslint/consistent-type-imports": [
-          2
-        ]
+        "@typescript-eslint/consistent-type-imports": [2]
       }
     }
   ]

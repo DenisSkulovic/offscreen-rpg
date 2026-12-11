@@ -15,14 +15,14 @@ Composer report, supplied by owner, based on previously decoded Temporal history
 - Run: 2026-12-08 19:52:01.7Z to 19:53:23.6Z, 81.9 s, 89 events, 14 activities (bind, six `generateStep`, six `invokeTool`, closeFinance), all completed on first try. Workflow completion is not business success. Purpose initialization, opening policy continue, no terminal proposal or publication.
 - Captured application `StepRequest` for S1-S6 contains actual instructions, accumulated messages, exposure, terminal and remaining limits. The bound writer uses a profile, filesystem mounts and five skills; fourteen tool names exposed. Actual supplier wire body and full serialized tool schemas were not captured; current source is not proof of historical wire content. No nonempty reasoning detail or plain assistant text recovered. Manifest digests are not full definitions.
 
-| Generation | Activity duration (s) | Observed outcome / subsequent tools |
-| --- | ---: | --- |
-| S1 | 11.1 | `skill(interpret-premise)` OK |
-| S2 | 18.2 | Two `write_file` calls OK, revisions 1 and 2 |
-| S3 | 14.7 | `write_file` OK, revision 3 |
-| S4 | 13.7 | `write_file` OK, revision 4 |
-| S5 | 12.2 | `list_changes` OK, four added files |
-| S6 | 11.3 | `{kind: unknown, code: pending}`; no tool invocation |
+| Generation | Activity duration (s) | Observed outcome / subsequent tools                  |
+| ---------- | --------------------: | ---------------------------------------------------- |
+| S1         |                  11.1 | `skill(interpret-premise)` OK                        |
+| S2         |                  18.2 | Two `write_file` calls OK, revisions 1 and 2         |
+| S3         |                  14.7 | `write_file` OK, revision 3                          |
+| S4         |                  13.7 | `write_file` OK, revision 4                          |
+| S5         |                  12.2 | `list_changes` OK, four added files                  |
+| S6         |                  11.3 | `{kind: unknown, code: pending}`; no tool invocation |
 
 Four candidate documents totaled 6,999 bytes at list_changes. All six proposed and invoked tool inputs matched, all six tools returned OK. Accumulated context included prior tool calls and results. These demonstrate skill selection, multi-tool handling, workspace writes/revisions, context accumulation and change inspection in one live specimen. They do **not** establish persistent publication or complete mission/continuation correctness. Activity duration includes financial operations; not pure model latency. No `submit_proposal`, seal, publish or opening reached. The S6 response is missing from history; the hypothesis that it was the terminal proposal is plausible but unproved. No automatic replay/resumption is authorized.
 

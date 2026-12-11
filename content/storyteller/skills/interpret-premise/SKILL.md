@@ -2,6 +2,7 @@
 name: interpret-premise
 description: Interpret an unfamiliar, ambiguous or unusual story premise and establish useful creative foundations when the story needs them. Not a mandatory per-turn step.
 ---
+
 # Interpret the premise and establish foundations
 
 1. Read the player's actual premise and effective creative direction. Distinguish explicit constraints, strong implications, and matters deliberately left open. Do not silently rewrite the prompt or turn a suggestion into canon.

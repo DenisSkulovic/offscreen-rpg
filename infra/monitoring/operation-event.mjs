@@ -53,7 +53,9 @@ const CHANGE_BRANCH_RE = /^change\/([a-z0-9]+)-/i;
 /**
  * @param {string | undefined} value
  */
-export function resolveMonitorStateRoot(value = process.env.OFFSCREEN_MONITOR_STATE_ROOT) {
+export function resolveMonitorStateRoot(
+  value = process.env.OFFSCREEN_MONITOR_STATE_ROOT,
+) {
   if (typeof value === 'string' && value.trim()) {
     return value.trim();
   }
@@ -72,7 +74,12 @@ export function looksLikeSecret(value) {
   if (text.length > 256) return true;
   if (SECRET_PATTERN.test(text)) return true;
   if (/^Bearer\s+/i.test(text)) return true;
-  if (text.includes('=') && text.length > 48 && /^[A-Za-z0-9+/=_-]+$/.test(text)) return true;
+  if (
+    text.includes('=') &&
+    text.length > 48 &&
+    /^[A-Za-z0-9+/=_-]+$/.test(text)
+  )
+    return true;
   return false;
 }
 
@@ -95,7 +102,10 @@ export function rejectSecretFields(fields) {
  */
 export function sanitizeResultCode(code) {
   if (typeof code !== 'string') return null;
-  const normalized = code.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+  const normalized = code
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-');
   if (!normalized || normalized.length > 32) return null;
   if (!OPERATION_RESULT_CODES.includes(normalized)) return null;
   return normalized;
@@ -123,14 +133,24 @@ export function stableRepoRef(repoRoot) {
     const canonical = realpathSync(repoRoot);
     const base = basename(canonical);
     if (base && !canonical.startsWith('/home/')) {
-      return { kind: 'hash', value: createHash('sha256').update(canonical).digest('hex').slice(0, 16) };
+      return {
+        kind: 'hash',
+        value: createHash('sha256')
+          .update(canonical)
+          .digest('hex')
+          .slice(0, 16),
+      };
     }
     if (base && /^offscreen-rpg[-a-z0-9]*$/i.test(base)) {
       return { kind: 'basename', value: base.slice(0, 64) };
     }
-    return { kind: 'hash', value: createHash('sha256').update(canonical).digest('hex').slice(0, 16) };
+    return {
+      kind: 'hash',
+      value: createHash('sha256').update(canonical).digest('hex').slice(0, 16),
+    };
   } catch {
-    const fallback = basename(String(repoRoot || 'unknown')).slice(0, 64) || 'unknown';
+    const fallback =
+      basename(String(repoRoot || 'unknown')).slice(0, 64) || 'unknown';
     return { kind: 'basename', value: fallback };
   }
 }
@@ -145,7 +165,10 @@ export function resolveChangeId(input = {}) {
     process.env.OFFSCREEN_MONITOR_CHANGE_ID ??
     process.env.OFFSCREEN_CHANGE_ID ??
     null;
-  if (typeof approved === 'string' && /^[a-z0-9]{2,16}$/i.test(approved.trim())) {
+  if (
+    typeof approved === 'string' &&
+    /^[a-z0-9]{2,16}$/i.test(approved.trim())
+  ) {
     return approved.trim().toLowerCase();
   }
   const branch = input.branch;
@@ -175,12 +198,16 @@ export function buildScopeId(installationId, bootId, runtimeBoundary = 'host') {
  */
 export function readProcessStartTicks(pid, readStat) {
   if (!Number.isInteger(pid) || pid <= 0) return null;
-  const read = readStat ?? ((target) => readFileSync(`/proc/${target}/stat`, 'utf8'));
+  const read =
+    readStat ?? ((target) => readFileSync(`/proc/${target}/stat`, 'utf8'));
   try {
     const statText = read(pid);
     const close = statText.lastIndexOf(')');
     if (close < 0) return null;
-    const fields = statText.slice(close + 2).trim().split(/\s+/);
+    const fields = statText
+      .slice(close + 2)
+      .trim()
+      .split(/\s+/);
     const start = fields[19];
     if (!start || !/^[0-9]+$/.test(start)) return null;
     return start;
@@ -193,13 +220,15 @@ export function readProcessStartTicks(pid, readStat) {
  * @param {() => string | null} [readBootId]
  */
 export function readBootId(readBootId) {
-  const read = readBootId ?? (() => {
-    try {
-      return readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim();
-    } catch {
-      return null;
-    }
-  });
+  const read =
+    readBootId ??
+    (() => {
+      try {
+        return readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim();
+      } catch {
+        return null;
+      }
+    });
   const value = read();
   if (typeof value === 'string' && /^[0-9a-f-]{8,}$/i.test(value)) {
     return value.toLowerCase();
@@ -239,7 +268,11 @@ export function readGitIdentityAtOperationBegin(repoRoot, runGit) {
 export function parseOperationRecordLine(raw, options = {}) {
   if (typeof raw === 'string') raw = Buffer.from(raw, 'utf8');
   if (!Buffer.isBuffer(raw)) {
-    return { state: RECORD_LINE_STATE.CORRUPT, record: null, message: 'raw must be bytes' };
+    return {
+      state: RECORD_LINE_STATE.CORRUPT,
+      record: null,
+      message: 'raw must be bytes',
+    };
   }
   const stripped = raw.toString('utf8').replace(/\r?\n$/, '');
   if (!stripped) {
@@ -249,16 +282,26 @@ export function parseOperationRecordLine(raw, options = {}) {
   try {
     value = JSON.parse(stripped);
   } catch (error) {
-    const state = options.partialAtEof ? RECORD_LINE_STATE.PARTIAL : RECORD_LINE_STATE.CORRUPT;
+    const state = options.partialAtEof
+      ? RECORD_LINE_STATE.PARTIAL
+      : RECORD_LINE_STATE.CORRUPT;
     return { state, record: null, message: String(error) };
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return { state: RECORD_LINE_STATE.CORRUPT, record: null, message: 'JSON value is not an object' };
+    return {
+      state: RECORD_LINE_STATE.CORRUPT,
+      record: null,
+      message: 'JSON value is not an object',
+    };
   }
   try {
     validateOperationRecord(value);
   } catch (error) {
-    return { state: RECORD_LINE_STATE.CORRUPT, record: null, message: String(error) };
+    return {
+      state: RECORD_LINE_STATE.CORRUPT,
+      record: null,
+      message: String(error),
+    };
   }
   return { state: RECORD_LINE_STATE.COMPLETE, record: value, message: '' };
 }
@@ -281,8 +324,10 @@ export function validateOperationRecord(record) {
   for (const field of required) {
     if (!(field in record)) throw new Error(`missing required field ${field}`);
   }
-  if (record.schemaVersion !== SCHEMA_VERSION) throw new Error('unsupported schemaVersion');
-  if (record.kind !== OPERATION_RECORD_KIND) throw new Error('unsupported kind');
+  if (record.schemaVersion !== SCHEMA_VERSION)
+    throw new Error('unsupported schemaVersion');
+  if (record.kind !== OPERATION_RECORD_KIND)
+    throw new Error('unsupported kind');
   if (typeof record.collectorSession !== 'string' || !record.collectorSession) {
     throw new Error('collectorSession must be a non-empty string');
   }
@@ -292,7 +337,10 @@ export function validateOperationRecord(record) {
   if (typeof record.observedAt !== 'string' || !record.observedAt) {
     throw new Error('observedAt must be a non-empty string');
   }
-  if (typeof record.monotonicNs !== 'string' || !/^\d+$/.test(record.monotonicNs)) {
+  if (
+    typeof record.monotonicNs !== 'string' ||
+    !/^\d+$/.test(record.monotonicNs)
+  ) {
     throw new Error('monotonicNs must be a decimal string');
   }
   if (!Number.isInteger(record.sequence) || record.sequence < 0) {
@@ -318,7 +366,11 @@ export function operationSpanIsComplete(completeRecords, operationId) {
     const op = record.operation;
     if (!op || op.operationId !== operationId) continue;
     if (op.event === 'start') sawStart = true;
-    if (op.event === 'end' || op.event === 'failure' || op.event === 'rollback') {
+    if (
+      op.event === 'end' ||
+      op.event === 'failure' ||
+      op.event === 'rollback'
+    ) {
       sawTerminal = true;
     }
   }
@@ -336,14 +388,18 @@ export function createInjectableClock(wallSeconds, hrtimeBigint) {
   return {
     wallSeconds: wall,
     observedAtUtc(explicit) {
-      if (typeof explicit === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(explicit)) {
+      if (
+        typeof explicit === 'string' &&
+        /^\d{4}-\d{2}-\d{2}T/.test(explicit)
+      ) {
         return explicit.endsWith('Z') ? explicit : `${explicit}Z`;
       }
       const instant = new Date(wall() * 1000);
       return instant.toISOString();
     },
     monotonicNs(explicit) {
-      if (typeof explicit === 'string' && /^\d+$/.test(explicit)) return explicit;
+      if (typeof explicit === 'string' && /^\d+$/.test(explicit))
+        return explicit;
       return mono().toString();
     },
   };
@@ -362,17 +418,22 @@ function observedAtUtc(clock, explicit) {
  */
 export function createOperationEventWriter(deps = {}) {
   const stateRoot = deps.stateRoot ?? resolveMonitorStateRoot();
-  const disabled = deps.disabled ?? process.env.OFFSCREEN_MONITOR_DISABLED === '1';
-  const clock = deps.clock ?? createInjectableClock(deps.wallSeconds, deps.hrtimeBigint);
+  const disabled =
+    deps.disabled ?? process.env.OFFSCREEN_MONITOR_DISABLED === '1';
+  const clock =
+    deps.clock ?? createInjectableClock(deps.wallSeconds, deps.hrtimeBigint);
   const collectorSession = deps.collectorSession ?? randomUUID();
   const installationId =
     deps.installationId ??
     process.env.OFFSCREEN_MONITOR_INSTALLATION_ID ??
     'offscreen-operation-writer';
   const bootId = deps.bootId ?? readBootId(deps.readBootId);
-  const scopeId = deps.scopeId ?? buildScopeId(installationId, bootId, deps.runtimeBoundary ?? 'host');
+  const scopeId =
+    deps.scopeId ??
+    buildScopeId(installationId, bootId, deps.runtimeBoundary ?? 'host');
   const pid = deps.pid ?? process.pid;
-  const starttimeTicks = deps.starttimeTicks ?? readProcessStartTicks(pid, deps.readStat);
+  const starttimeTicks =
+    deps.starttimeTicks ?? readProcessStartTicks(pid, deps.readStat);
   const repoRoot = deps.repoRoot ?? process.cwd();
   const repoRef = deps.repoRef ?? stableRepoRef(repoRoot);
 
@@ -462,9 +523,13 @@ export function createOperationEventWriter(deps = {}) {
           ? { parentOperationId: operationBody.parentOperationId }
           : {}),
         ...(operationBody.phaseId ? { phaseId: operationBody.phaseId } : {}),
-        ...(operationBody.parentPhaseId ? { parentPhaseId: operationBody.parentPhaseId } : {}),
+        ...(operationBody.parentPhaseId
+          ? { parentPhaseId: operationBody.parentPhaseId }
+          : {}),
         ...(operationBody.name ? { name: operationBody.name } : {}),
-        ...(operationBody.phaseName ? { phaseName: operationBody.phaseName } : {}),
+        ...(operationBody.phaseName
+          ? { phaseName: operationBody.phaseName }
+          : {}),
         ...(operationBody.result ? { result: operationBody.result } : {}),
         repoRef,
         ...(operationBody.changeId ? { changeId: operationBody.changeId } : {}),
@@ -518,12 +583,15 @@ export function createOperationEventWriter(deps = {}) {
         : null;
     const parentOperationId =
       input.parentOperationId ??
-      (inheritedParent && /^[0-9a-f-]{36}$/i.test(inheritedParent) ? inheritedParent : null);
+      (inheritedParent && /^[0-9a-f-]{36}$/i.test(inheritedParent)
+        ? inheritedParent
+        : null);
 
     const operationId = input.operationId ?? randomUUID();
     const skipGit = Boolean(input.skipGit ?? deps.skipGit);
     const git =
-      input.git ?? (skipGit ? null : readGitIdentityAtOperationBegin(repoRoot, deps.runGit));
+      input.git ??
+      (skipGit ? null : readGitIdentityAtOperationBegin(repoRoot, deps.runGit));
     const changeId = resolveChangeId({
       approvedChangeId: input.changeId,
       branch: git?.branch,
@@ -573,7 +641,8 @@ export function createOperationEventWriter(deps = {}) {
     }
 
     function endPhase(resultCode, phaseOptions = {}) {
-      if (ended || !activePhaseId) return { written: false, reason: 'no_active_phase' };
+      if (ended || !activePhaseId)
+        return { written: false, reason: 'no_active_phase' };
       const phaseId = activePhaseId;
       const phaseName = activePhaseName;
       activePhaseId = null;
@@ -669,7 +738,10 @@ export function createOperationEventWriter(deps = {}) {
 }
 
 export function childOperationEnv(operationId) {
-  if (typeof operationId !== 'string' || !/^[0-9a-f-]{36}$/i.test(operationId)) {
+  if (
+    typeof operationId !== 'string' ||
+    !/^[0-9a-f-]{36}$/i.test(operationId)
+  ) {
     return {};
   }
   return { OFFSCREEN_MONITOR_OPERATION_ID: operationId };

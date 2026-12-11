@@ -15,7 +15,10 @@ const changeDir = path.dirname(evidenceDir);
 const baselineSha = '5fd486a40bcbe2a140008461529abe91991c193d';
 const reviewedCandidateSha = '3058cc7784e9458e3f416eca9b8431c58063407e';
 const maintainedConfigPath = path.join(repoRoot, 'eslint.config.mjs');
-const candidateBackupPath = path.join(evidenceDir, '.custody-candidate-eslint.config.mjs');
+const candidateBackupPath = path.join(
+  evidenceDir,
+  '.custody-candidate-eslint.config.mjs',
+);
 const selectedConfig = path.join(
   repoRoot,
   'work/changes/archive/2026-12/other/2026-12-09--dev-07e-01-native-type-aware-eslint/eslint.qualify-selected.config.mjs',
@@ -80,7 +83,8 @@ function runPrintConfigProbe(targetFile, outPath) {
   const stdout = execFileSync(
     'pnpm',
     ['exec', 'eslint', '--print-config', targetFile],
-  { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1024 * 1024 * 8 });
+    { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1024 * 1024 * 8 },
+  );
   const parsed = JSON.parse(stdout);
   const parserOptions = parsed.parserOptions ?? {};
   const rules = parsed.rules ?? {};
@@ -122,7 +126,9 @@ function runEslintJson(configPath, globs, { jsonOut, timeOut }) {
   }
   fs.writeFileSync(jsonOut, stdout || '[]', 'utf8');
   const timeBody = [
-    exitCode === 0 ? 'Command exited with status 0' : 'Command exited with non-zero status ' + exitCode,
+    exitCode === 0
+      ? 'Command exited with status 0'
+      : 'Command exited with non-zero status ' + exitCode,
     stderr.trim(),
   ]
     .filter(Boolean)
@@ -168,7 +174,9 @@ function summarize(results) {
     fatals: fatals.length,
     selectedCount: selected.length,
     selected: selected.map((r) => r.ruleId),
-    byRule: Object.fromEntries([...byRule.entries()].sort((a, b) => b[1] - a[1])),
+    byRule: Object.fromEntries(
+      [...byRule.entries()].sort((a, b) => b[1] - a[1]),
+    ),
   };
 }
 
@@ -189,10 +197,14 @@ function main() {
 
   fs.copyFileSync(maintainedConfigPath, candidateBackupPath);
   const candidateSha256AtStart = sha256File(candidateBackupPath);
-  const candidateGitBlob = execFileSync('git', ['hash-object', maintainedConfigPath], {
-    cwd: repoRoot,
-    encoding: 'utf8',
-  }).trim();
+  const candidateGitBlob = execFileSync(
+    'git',
+    ['hash-object', maintainedConfigPath],
+    {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    },
+  ).trim();
 
   const trap = () => {
     try {
@@ -218,7 +230,9 @@ function main() {
     path.join(evidenceDir, 'pre-baseline-print-config-probe.json'),
   );
   if (baselineProbe.projectService) {
-    throw new Error('Baseline print-config still shows projectService on apps/api/src/main.ts');
+    throw new Error(
+      'Baseline print-config still shows projectService on apps/api/src/main.ts',
+    );
   }
   for (const key of FIVE_RULE_KEYS) {
     if (baselineProbe.selectedRules[key] != null) {
@@ -237,7 +251,9 @@ function main() {
 
   restoreCandidateConfig();
   if (!fileBytesMatch(candidateBackupPath, maintainedConfigPath)) {
-    throw new Error('Restored eslint.config.mjs does not byte-match candidate backup');
+    throw new Error(
+      'Restored eslint.config.mjs does not byte-match candidate backup',
+    );
   }
   const candidateSha256AfterRestore = sha256File(maintainedConfigPath);
 
@@ -250,7 +266,9 @@ function main() {
     );
   }
   if (preTypedSummary.fatals !== 0) {
-    throw new Error(`Typed qualification reports ${preTypedSummary.fatals} fatals`);
+    throw new Error(
+      `Typed qualification reports ${preTypedSummary.fatals} fatals`,
+    );
   }
 
   const provenance = {
@@ -271,10 +289,14 @@ function main() {
       qualifySelected: { exit: preTyped.exitCode, ...preTypedSummary },
     },
     preBlobShas: {
-      preStandard: execFileSync('git', ['hash-object', path.join(evidenceDir, 'pre-standard.json')], {
-        cwd: repoRoot,
-        encoding: 'utf8',
-      }).trim(),
+      preStandard: execFileSync(
+        'git',
+        ['hash-object', path.join(evidenceDir, 'pre-standard.json')],
+        {
+          cwd: repoRoot,
+          encoding: 'utf8',
+        },
+      ).trim(),
       preTypedSelected: execFileSync(
         'git',
         ['hash-object', path.join(evidenceDir, 'pre-typed-selected.json')],

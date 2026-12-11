@@ -10,9 +10,9 @@
 | Worktree            | `/home/dskul/projects/offscreen-rpg-dev-07e-04-green-scoped-production-lint` |
 | Candidate base      | `ca14bf4f0cc6e29923ceb4b4e54b665127ad8bd9`                                   |
 | Published candidate | `fcc150fd952ebbbd0b8f7fdafae2ce97043236c7`                                   |
-| Integration head    | `f266002f7d8ea6aafa3c92580269fb7355a8fe99` (archive + L01 before squash)       |
+| Integration head    | `f266002f7d8ea6aafa3c92580269fb7355a8fe99` (archive + L01 before squash)     |
 | Review baseline     | `ca14bf4f0cc6e29923ceb4b4e54b665127ad8bd9`                                   |
-| Joined `main`       | `fa4a4d489822a8872d72db43c7bd338c6fc84797` (squash)                            |
+| Joined `main`       | `fa4a4d489822a8872d72db43c7bd338c6fc84797` (squash)                          |
 
 ## Review
 
@@ -53,15 +53,15 @@ Raw JSON: [evidence/pre-lint-typed.json](evidence/pre-lint-typed.json).
 
 ## Proof
 
-| Check                                                                                                            | Result                                                                                                               |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `@offscreen/models` / `@offscreen/story-play` / `@offscreen/api` typecheck                                       | PASS (integration receipt)                                                                                           |
-| Models `stream-guard.test.mjs`                                                                                   | **17** pass                                                                                                          |
-| Story Play focused unit files (`local-live-funding`, `usage-binding`, `steps`, `commands`, `admission`)          | **70** pass                                                                                                          |
-| API (`synthetic-funding`, `story-routes`, `dev-stories`, `telemetry-startup-failure`, `events-missing-response`) | **26** pass                                                                                                          |
+| Check                                                                                                            | Result                                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@offscreen/models` / `@offscreen/story-play` / `@offscreen/api` typecheck                                       | PASS (integration receipt)                                                                                                                                                                                        |
+| Models `stream-guard.test.mjs`                                                                                   | **17** pass                                                                                                                                                                                                       |
+| Story Play focused unit files (`local-live-funding`, `usage-binding`, `steps`, `commands`, `admission`)          | **70** pass                                                                                                                                                                                                       |
+| API (`synthetic-funding`, `story-routes`, `dev-stories`, `telemetry-startup-failure`, `events-missing-response`) | **26** pass                                                                                                                                                                                                       |
 | `pnpm lint:typed`                                                                                                | exit **0**; **245** files; **0** errors, **0** warnings, **0** fatals; **5** pre-existing `suppressedMessages` unchanged ([join JSON](evidence/join-lint-typed.json), [post JSON](evidence/post-lint-typed.json)) |
-| `pnpm lint:web`                                                                                                  | exit **0**                                                                                                           |
-| ESLint config / lockfile / CI                                                                                    | unchanged                                                                                                            |
+| `pnpm lint:web`                                                                                                  | exit **0**                                                                                                                                                                                                        |
+| ESLint config / lockfile / CI                                                                                    | unchanged                                                                                                                                                                                                         |
 
 **Limits:** provider-free harnesses only; no live stack, paid providers, or DB integration beyond existing unit/API tests.
 

@@ -23,18 +23,18 @@ test/                    working-view, native transaction and consumer tests
 
 Story Play supplies actual story/attempt/purpose, admitted exact sources, class policy and current authority; it calls the workbench, which calls Collections and Workspace owner exports. Workbench may use the existing native DB executor for its own metadata only. If RET's preferred placement is accepted, committed retrieval belongs to Collections' search feature, called by Workbench. If separately placed, Workbench calls RET (RET never imports Workbench in that variant). No direct foreign table writes, no generic platform -> domain imports, no Agents dependency for ordinary document functions. Agent SDK tool binding, task/finance fences, final narrative validation, exact seal and publish remain consumer responsibilities. App is a composition root, never the business owner. Workbench is neither a policy engine nor a publisher. A single bound author/editor interface can be reused by an agent and ordinary server-side editor without providing raw DB, object keys or authority tokens to either end user.
 
-| Physical operation (G unless named D/E) | Input / return | Owner and dependencies |
-| --- | --- | --- |
-| `describeView` | bound exact scope -> concise available source aliases, at-hand metadata, capabilities | Workbench; scoped Collections `listSourceMembers` (D) and existing availability state if selected |
-| `listDocuments` | view alias, prefix, cursor -> eligible current metadata | Workbench; Collections list + working correspondence and WSP `list` (D) |
-| `readDocument` | qualified path or exact prior hit, optional range -> exact source and bounded slice | Workbench resolves; Collections `readSourceRange` (D) or WSP `read` (D); existing TextVersioning.read (E) |
-| `searchDocuments` | selected view/query/mode/cursor -> scoped leads and exact ranges where supported | Workbench composes eligible overlay; RET/Collections searches base and bounded working bodies (section 5) |
-| `createDocument` | target path/text and admitted purpose -> new private proposed doc | Workbench calls WSP `mutate` (D) and binds correspondence; no canonical version |
-| `editDocument` | path, exact old/new text or agreed replacement operation -> exact edit receipt | Workbench resolves and atomically checks out if needed; WSP `mutate` (D) |
-| `moveDocument` / `removeDocument` | current qualified path and destination if relevant -> proposed rename or deletion | Workbench owns semantic intent; WSP move/remove where required, not inferred canon |
-| `listChanges` / `discardChange` | eligible scope/selection -> bounded change descriptions or explicitly discarded proposal | Workbench; WSP retains exact file custody; no canonical mutation |
-| `captureSelectedChanges` | selected labels, live owner scope -> exact base/target and selected bytes | Workbench composes WSP `readSelected` (D); consumer freezes creative writes and attaches class/authority |
-| `reconcilePublishedChanges` | authoritative publication receipt + exact new edition -> eligible clean-reference reconciliation | Workbench, called after confirmed consumer publication; not a new publish transaction |
+| Physical operation (G unless named D/E) | Input / return                                                                                   | Owner and dependencies                                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `describeView`                          | bound exact scope -> concise available source aliases, at-hand metadata, capabilities            | Workbench; scoped Collections `listSourceMembers` (D) and existing availability state if selected         |
+| `listDocuments`                         | view alias, prefix, cursor -> eligible current metadata                                          | Workbench; Collections list + working correspondence and WSP `list` (D)                                   |
+| `readDocument`                          | qualified path or exact prior hit, optional range -> exact source and bounded slice              | Workbench resolves; Collections `readSourceRange` (D) or WSP `read` (D); existing TextVersioning.read (E) |
+| `searchDocuments`                       | selected view/query/mode/cursor -> scoped leads and exact ranges where supported                 | Workbench composes eligible overlay; RET/Collections searches base and bounded working bodies (section 5) |
+| `createDocument`                        | target path/text and admitted purpose -> new private proposed doc                                | Workbench calls WSP `mutate` (D) and binds correspondence; no canonical version                           |
+| `editDocument`                          | path, exact old/new text or agreed replacement operation -> exact edit receipt                   | Workbench resolves and atomically checks out if needed; WSP `mutate` (D)                                  |
+| `moveDocument` / `removeDocument`       | current qualified path and destination if relevant -> proposed rename or deletion                | Workbench owns semantic intent; WSP move/remove where required, not inferred canon                        |
+| `listChanges` / `discardChange`         | eligible scope/selection -> bounded change descriptions or explicitly discarded proposal         | Workbench; WSP retains exact file custody; no canonical mutation                                          |
+| `captureSelectedChanges`                | selected labels, live owner scope -> exact base/target and selected bytes                        | Workbench composes WSP `readSelected` (D); consumer freezes creative writes and attaches class/authority  |
+| `reconcilePublishedChanges`             | authoritative publication receipt + exact new edition -> eligible clean-reference reconciliation | Workbench, called after confirmed consumer publication; not a new publish transaction                     |
 
 Function names are semantic seams, not a mandatory public export for every internal helper. Group features with present cohesion; use WSP/LIB existing proposed native executor APIs. `searchDocuments` and `readDocument` in this table are working-view composition, not duplicate committed query implementations. Ordinary non-agent source browsing can call Collections directly. Workbench `captureSelectedChanges` is not a request to commit everything that was touched.
 
@@ -43,8 +43,13 @@ Function names are semantic seams, not a mandatory public export for every inter
 Separate the three lifetimes: (i) admitted exact collection views, (ii) an attempt-private writable root and explicit change correspondence, (iii) optionally persistent convenience inventory/draft custody across successful tasks. The model sees `story:characters/steve.md`, `folklore:legends.md`, concise status and exact short scoped evidence handles. The host resolves them; no model-supplied UUID, stamp, grant, root or operation key is trusted. The following is one conceptual discriminated union; not DDL, not a new global handle registry:
 
 ```ts
-type Source = { collectionId: string; edition: number;
-  documentId: string; versionId: string; path: string };
+type Source = {
+  collectionId: string;
+  edition: number;
+  documentId: string;
+  versionId: string;
+  path: string;
+};
 type Working = { workspaceId: string; path: string; stamp: string };
 type Change =
   | { kind: 'add'; target: string; working: Working }
@@ -61,20 +66,20 @@ For rename-only changes, compare a metadata-only target with no copied body vs o
 
 Initial C@1 contains D42/V1 `characters/steve.md` = `Steve trusts Bob.` and D43/V2 Bob. Reference F@17 is read-only. Working root W has no Steve copy. At-hand may reference D42/V1 but body is absent until read or explicitly included. Every row below is an illustrative proposed trace, not a runtime receipt.
 
-| Step | Exact state/result | Physical operations |
-| --- | --- | --- |
-| Read Steve | C@1/D42/V1 body; W unchanged | Workbench `readDocument` -> Collections `readSourceRange`; optional availability observation separate from read |
-| First edit | W `characters/steve.md` stamp 7 = `Steve is increasingly suspicious of Bob.`; update D42/V1 target unchanged | exact full base read outside lock; native owner tx revalidates attempt/base, WSP create+edit and correspondence/effect together |
-| Rename | W `characters/stephen.md` stamp 8; same base D42/V1, target changed | Workbench `moveDocument` -> WSP `mutate(move)` + correspondence atomically |
-| Read old path | working view old path absent; committed explicit C@1 still old path/body | Workbench resolves explicit view, no latest fallback; exact old working hit stale |
-| Create new Steve | W `characters/steve.md` stamp 9; add with no base, not D42 | Workbench `createDocument` -> WSP `mutate(write expected null)` + add correspondence |
-| Propose remove Bob | D43/V2 explicit removal; no Bob body copy required for remove-only | Workbench `removeDocument`; current working view masks D43, committed unchanged |
-| Write scratch | W `scratch/alternate.md` stamp 10; never canonical eligible | WSP ordinary private file mutation under bound scratch scope; no proposed change inferred |
-| Write passage | W `manuscript/0002.md` stamp 11; explicit new passage candidate | Workbench `createDocument` -> WSP mutation; Story Play validates text/interaction at submission |
-| Inspect | update D42 to `stephen.md`, add new `steve.md` and passage, remove D43; scratch separate | Workbench `listChanges`; no body/context dump |
-| Discard Bob removal | remove intent withdrawn; D43 visible again in working view | Workbench `discardChange` under same scope/receipt; no source write |
-| Capture selected update + new docs | exact D42/V1 and W stamp 8, W stamps 9 and 11; scratch omitted | consumer fences creative mutation, Workbench `captureSelectedChanges` -> WSP `readSelected` and exact trusted selection |
-| Publish confirmed | C@2 has D42 new version/path, new document identity at `steve.md`, new passage, Bob unchanged | Collections `prepareManagedEdition` outside SQL, Story Play `publishSealed` -> `commitManagedEdition` inside native joint transaction |
+| Step                               | Exact state/result                                                                                           | Physical operations                                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Read Steve                         | C@1/D42/V1 body; W unchanged                                                                                 | Workbench `readDocument` -> Collections `readSourceRange`; optional availability observation separate from read                       |
+| First edit                         | W `characters/steve.md` stamp 7 = `Steve is increasingly suspicious of Bob.`; update D42/V1 target unchanged | exact full base read outside lock; native owner tx revalidates attempt/base, WSP create+edit and correspondence/effect together       |
+| Rename                             | W `characters/stephen.md` stamp 8; same base D42/V1, target changed                                          | Workbench `moveDocument` -> WSP `mutate(move)` + correspondence atomically                                                            |
+| Read old path                      | working view old path absent; committed explicit C@1 still old path/body                                     | Workbench resolves explicit view, no latest fallback; exact old working hit stale                                                     |
+| Create new Steve                   | W `characters/steve.md` stamp 9; add with no base, not D42                                                   | Workbench `createDocument` -> WSP `mutate(write expected null)` + add correspondence                                                  |
+| Propose remove Bob                 | D43/V2 explicit removal; no Bob body copy required for remove-only                                           | Workbench `removeDocument`; current working view masks D43, committed unchanged                                                       |
+| Write scratch                      | W `scratch/alternate.md` stamp 10; never canonical eligible                                                  | WSP ordinary private file mutation under bound scratch scope; no proposed change inferred                                             |
+| Write passage                      | W `manuscript/0002.md` stamp 11; explicit new passage candidate                                              | Workbench `createDocument` -> WSP mutation; Story Play validates text/interaction at submission                                       |
+| Inspect                            | update D42 to `stephen.md`, add new `steve.md` and passage, remove D43; scratch separate                     | Workbench `listChanges`; no body/context dump                                                                                         |
+| Discard Bob removal                | remove intent withdrawn; D43 visible again in working view                                                   | Workbench `discardChange` under same scope/receipt; no source write                                                                   |
+| Capture selected update + new docs | exact D42/V1 and W stamp 8, W stamps 9 and 11; scratch omitted                                               | consumer fences creative mutation, Workbench `captureSelectedChanges` -> WSP `readSelected` and exact trusted selection               |
+| Publish confirmed                  | C@2 has D42 new version/path, new document identity at `steve.md`, new passage, Bob unchanged                | Collections `prepareManagedEdition` outside SQL, Story Play `publishSealed` -> `commitManagedEdition` inside native joint transaction |
 
 This deliberately stresses rename/reuse/deletion rather than only text replacement. Working view resolution must first resolve explicit target changes, then unmasked committed members (not bare old path). The source document identity is the mask, not its old filename alone. Check final target namespace (including ancestor collisions) before acceptance. A discard is not publication or a new collection edition; a stale working stamp is not permission to read the replacement file. Old source bytes remain historical. Exact authoritative seal recovery cannot be rebuilt from newer mutable bytes. No external storage calls inside native SQL locks; use agreed owner/finance/story/collection/workspace lock order. Unknown first edit, selection or publication outcome follows existing owner effect/custody readback; no independent Workbench job/retry/receipt framework. First-edit create+edit versus single validated replacement remains an explicit comparison from 03, not selected simplification.
 
@@ -96,11 +101,11 @@ Hypothetical human or agent with an ordinary editable docs collection Cdocs@12 a
 
 ## 7. Placement decision briefing (recommendation, not acceptance)
 
-| Option | Benefit | Cost / risk | Capabilities lost |
-| --- | --- | --- | --- |
-| A. Ordinary Story Play modules | Fewest physical packages, easy direct consumer composition | Source correspondence and retrieval overlay become game-owned; future reuse needs extraction and durable metadata migration | None intended |
-| B. Extend Workspace or Collections | One fewer manifest; co-locate closely related operations | Makes ordinary file/collection owner import and understand the other capability unless carefully separated; blurs state ownership | None intended |
-| C. Small dedicated Workbench package | Owns a coherent document editing view and correspondence, both primitives remain independently usable | Additional import/API/metadata owner and tests, cross-owner transaction contract; risk of speculative abstraction if thin glue only | None intended |
+| Option                               | Benefit                                                                                               | Cost / risk                                                                                                                         | Capabilities lost |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| A. Ordinary Story Play modules       | Fewest physical packages, easy direct consumer composition                                            | Source correspondence and retrieval overlay become game-owned; future reuse needs extraction and durable metadata migration         | None intended     |
+| B. Extend Workspace or Collections   | One fewer manifest; co-locate closely related operations                                              | Makes ordinary file/collection owner import and understand the other capability unless carefully separated; blurs state ownership   | None intended     |
+| C. Small dedicated Workbench package | Owns a coherent document editing view and correspondence, both primitives remain independently usable | Additional import/API/metadata owner and tests, cross-owner transaction contract; risk of speculative abstraction if thin glue only | None intended     |
 
 **Recommendation:** launch a bounded dedicated Workbench investigation, not ratify option C yet. DOM/WSP/CAM already identify its concrete operations. Option C is strongest current placement hypothesis because the same group of functions and nontrivial correspondence invariants change together independently of game publication or file primitive CRUD. A is the ordinary baseline and a legitimate fallback if actual composition is only a few calls. B is acceptable only if standalone primitives and graph remain coherent. No new database/service/worker, registry, generalized VFS, automatic merge, permission framework or agent context layer. Prefer existing native owner exports. Scope is one proposed package, illustrative three behavior feature directories and possibly one owned metadata feature; actual file count/tables not yet evidenced. Do not scaffold before proof. Separate design launch requires explicit owner selection; existing LIB/WSP/RET/CAM/DOM/FND continue. No currently planned feature or design is reduced, moved, closed or silently superseded by this offer.
 

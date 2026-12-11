@@ -35,10 +35,7 @@
   ],
   "creativeDefaults": {
     "tone": {
-      "tags": [
-        "quiet",
-        "attentive"
-      ]
+      "tags": ["quiet", "attentive"]
     },
     "dramaticRhythm": {
       "policy": "quiet"

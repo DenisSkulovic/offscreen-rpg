@@ -167,9 +167,15 @@ async function readBothModes(
   userId: string,
   observedAt: string,
 ): Promise<unknown> {
-  const scripted = await readAccountUsage(usageDb, { userId, mode: 'scripted' });
+  const scripted = await readAccountUsage(usageDb, {
+    userId,
+    mode: 'scripted',
+  });
   const live = await readAccountUsage(usageDb, { userId, mode: 'live' });
-  if (scripted.status === 'account_missing' || live.status === 'account_missing') {
+  if (
+    scripted.status === 'account_missing' ||
+    live.status === 'account_missing'
+  ) {
     return { status: 'missingAccount', observedAt };
   }
   return {

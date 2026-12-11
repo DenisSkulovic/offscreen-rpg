@@ -7,6 +7,7 @@
 ## 1. Outcome and boundary
 
 While a real writer turn is outstanding, show honest, timely progress.
+
 - A **player** sees safe coarse milestones, not the writer's private activity.
 - A **developer** with inspection authority (DWB) sees admitted tools, outcomes and provisional text.
 - A disconnected browser recovers durable progress. Previews are deliberately lossy.
@@ -15,15 +16,16 @@ Neither SSE nor an LLM stream authorizes anything, commits story state, settles 
 
 ## 2. Truth and the three streams
 
-| Stream | Audience | Content | Identity and replay |
-| --- | --- | --- | --- |
-| **Player progress** | story reader | safe current phase, then hints that prompt a refetch of the owner GET. Derived from public owner state: preparation, writing or research (only where disclosure is safe), awaiting publication, held, failed, completed | no private cursor. On connect it sends the current safe phase. No tool names or counts, private paths, raw text, provider cost, cursor gaps or worker errors. A separate DTO and endpoint, never a filtered dev DTO |
-| **Dev timeline** | designated developer (DWB) | durable `story_play_step` and `story_play_tool_effect` rows, replayed from the [CONVERGENCE §4.1](../CONVERGENCE.md#41-records-story-play) records | SSE `id` and `Last-Event-ID` = `<attemptId>:<ordinal>`; `ordinal` is the per-attempt commit order, not a causal order across research children |
-| **Ephemeral preview** | designated developer | provisional model text and provisional tool-proposal metadata | no SSE `id`; never advances the durable cursor; never replayed |
+| Stream                | Audience                   | Content                                                                                                                                                                                                                 | Identity and replay                                                                                                                                                                                                 |
+| --------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Player progress**   | story reader               | safe current phase, then hints that prompt a refetch of the owner GET. Derived from public owner state: preparation, writing or research (only where disclosure is safe), awaiting publication, held, failed, completed | no private cursor. On connect it sends the current safe phase. No tool names or counts, private paths, raw text, provider cost, cursor gaps or worker errors. A separate DTO and endpoint, never a filtered dev DTO |
+| **Dev timeline**      | designated developer (DWB) | durable `story_play_step` and `story_play_tool_effect` rows, replayed from the [CONVERGENCE §4.1](../CONVERGENCE.md#41-records-story-play) records                                                                      | SSE `id` and `Last-Event-ID` = `<attemptId>:<ordinal>`; `ordinal` is the per-attempt commit order, not a causal order across research children                                                                      |
+| **Ephemeral preview** | designated developer       | provisional model text and provisional tool-proposal metadata                                                                                                                                                           | no SSE `id`; never advances the durable cursor; never replayed                                                                                                                                                      |
 
 Truth routes are `GET /api/stories/:id` (player) and `GET /api/dev/stories/:id/workbench` (dev, DWB). The stream routes are `GET /api/stories/:id/events` and `GET /api/dev/stories/:id/events`, same-origin cookie auth with the existing owner/session-incarnation tag (redacted in logs, not a bearer grant). Credentials and actor ids are never accepted from query parameters, and there is no fallback to another endpoint when denied.
 
 Preview rules:
+
 - never used for execution, finalization or committed text;
 - no raw reasoning and no partially assembled tool arguments in player events;
 - the dev stream may show provisional proposal metadata, and partial input is never executed;
@@ -46,6 +48,7 @@ Preview rules:
 Connection order: **subscribe → read an authorized snapshot → replay durable rows after the cursor → drain the coalesced dirty flag**. This closes the subscription startup race. The initial cursor is sent only after the authorized snapshot.
 
 Reconcile (re-read the owner state or replay after the cursor) happens:
+
 - on every connect and reconnect;
 - on Redis subscriber reconnect, for all local streams;
 - through a cheap `status_ordinal` check with each 15 s heartbeat.
@@ -53,6 +56,7 @@ Reconcile (re-read the owner state or replay after the cursor) happens:
 There is **no 2 s per-connection reconcile**. Any number of hints coalesce into a single dirty bit.
 
 Cursors:
+
 - A malformed or foreign `Last-Event-ID` is treated like an unknown one, without leaking existence.
 - An expired, future, mismatched or unavailable cursor resets the client to a fresh authoritative snapshot.
 - Switching attempts resets rather than appends.
@@ -66,14 +70,14 @@ Only when SSE is unavailable, the browser polls the owner GET every 2 s (foregro
 
 Initial values, to be validated by proof:
 
-| Limit | Value |
-| --- | --- |
-| Streams per user per story | 2 (a reconnect or second tab); the player UI opens one |
-| Streams per API replica | 20 |
-| Replay page | 100 rows and 256 KiB, whichever first |
-| Queue per connection | 64 events or 256 KiB; a slow client is closed or reset, with no unbounded RxJS buffer or per-subscriber queue |
-| Preview batch | at most 5/s and 4 KiB each. The Models caps are preview caps: reaching them turns preview off, never generation (§8) |
-| Heartbeat | 15 s |
+| Limit                      | Value                                                                                                                |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Streams per user per story | 2 (a reconnect or second tab); the player UI opens one                                                               |
+| Streams per API replica    | 20                                                                                                                   |
+| Replay page                | 100 rows and 256 KiB, whichever first                                                                                |
+| Queue per connection       | 64 events or 256 KiB; a slow client is closed or reset, with no unbounded RxJS buffer or per-subscriber queue        |
+| Preview batch              | at most 5/s and 4 KiB each. The Models caps are preview caps: reaching them turns preview off, never generation (§8) |
+| Heartbeat                  | 15 s                                                                                                                 |
 
 No browser listener or broker failure may launch, retry, settle or cancel paid work.
 
@@ -86,6 +90,7 @@ No browser listener or broker failure may launch, retry, settle or cancel paid w
 ## 8. Models preview sink (amendment, owner: Models)
 
 The single native stream consumer offers deltas to a **non-blocking, bounded local handoff**.
+
 - A full buffer, broker failure or downstream loss drops the preview and marks it interrupted. It **never stops or retries generation**.
 - Every preview stop condition in today's `execute-generation.ts` `emit()` (L349–413) becomes **preview off, generation continues**: the cumulative `maxPreviewCount`/`maxPreviewBytes` cap (`limit`, L370), `canDisclose` false (`denied`, L374, including a designation revoked mid-step), and `sink-stalled`/`sink-failed` (one statement at L411). Deadline and cleanup stops keep their current meaning, because they stop generation for reasons unrelated to preview.
 - `emit()` returns `true` whenever generation may continue, including after preview has been switched off. It returns `false` only for deadline, caller abort or cleanup stops; the native consumer loop treats `false` as refusal and cancels the reader.
@@ -105,30 +110,30 @@ Replay has **no window of its own**: the dev stream replays the story-lifetime e
 
 Read at `main` `e17001ae3` (E1 baseline, reconciled at `f310273bb`). Nothing here is a local execution.
 
-| Owner | Anchor | Fact |
-| --- | --- | --- |
-| Agents | `packages/ai/agents/src/turn/outcome.ts`, `ports.ts`, `run-turn.ts` | The outcome recorder is in memory: it counts reserved steps and attempted tools. Step identity and the tool effect key already cross the ports. Reserved is not completed. Not a durable ordered trace, so the typed records of CONVERGENCE §4.1 supply it |
-| Models | `packages/ai/models/src/execution/execute-generation.ts`, `stream-guard.ts` | Single-step streaming exists with one native consumer, bounded preview handoff and cleanup. The proposal lane exposes no sink. Sink stall, cap and disclosure denial can stop the lane |
-| Models | `packages/ai/models/package.json` | AI SDK `7.0.183`, Temporal `1.24.0` |
-| Usage | `packages/commerce/usage/src/db/tables.ts` | Admission, physical attempt and settlement own money and unknown outcomes. Quantities and allowance are never inferred from expense |
-| Temporal | `packages/ai/models/test/integration/agent-turn-durable.test.ts` | A provider-free specimen. History is recovery authority, not a browser event feed |
-| Cache | `packages/foundation/cache/src/client.ts` | RESP2 Redis client with a bounded queue, no offline queue, a 100 ms command timeout and a 30 s socket timeout, reconnect. No pub/sub facility yet |
-| API / worker | `apps/api/src/modules/auth/auth.guard.ts`, `apps/worker/src/main.ts` | A session guard that authenticates only, and a worker stub |
-| Edge | Traefik | Idle timeout 180 s, write timeout 0 |
+| Owner        | Anchor                                                                      | Fact                                                                                                                                                                                                                                                       |
+| ------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agents       | `packages/ai/agents/src/turn/outcome.ts`, `ports.ts`, `run-turn.ts`         | The outcome recorder is in memory: it counts reserved steps and attempted tools. Step identity and the tool effect key already cross the ports. Reserved is not completed. Not a durable ordered trace, so the typed records of CONVERGENCE §4.1 supply it |
+| Models       | `packages/ai/models/src/execution/execute-generation.ts`, `stream-guard.ts` | Single-step streaming exists with one native consumer, bounded preview handoff and cleanup. The proposal lane exposes no sink. Sink stall, cap and disclosure denial can stop the lane                                                                     |
+| Models       | `packages/ai/models/package.json`                                           | AI SDK `7.0.183`, Temporal `1.24.0`                                                                                                                                                                                                                        |
+| Usage        | `packages/commerce/usage/src/db/tables.ts`                                  | Admission, physical attempt and settlement own money and unknown outcomes. Quantities and allowance are never inferred from expense                                                                                                                        |
+| Temporal     | `packages/ai/models/test/integration/agent-turn-durable.test.ts`            | A provider-free specimen. History is recovery authority, not a browser event feed                                                                                                                                                                          |
+| Cache        | `packages/foundation/cache/src/client.ts`                                   | RESP2 Redis client with a bounded queue, no offline queue, a 100 ms command timeout and a 30 s socket timeout, reconnect. No pub/sub facility yet                                                                                                          |
+| API / worker | `apps/api/src/modules/auth/auth.guard.ts`, `apps/worker/src/main.ts`        | A session guard that authenticates only, and a worker stub                                                                                                                                                                                                 |
+| Edge         | Traefik                                                                     | Idle timeout 180 s, write timeout 0                                                                                                                                                                                                                        |
 
 Each step's Run, physical attempt and effect identity come from the Usage and DUR records. A provider call id is correlation only, never effect identity. Research children and root attempts have distinct ordinals, and no wall-clock total order is claimed between children. A missing row is shown as not recorded, never invented. A replayed row whose body reads erased, corrupt or busy is shown as that gap; the row and its ordinal stay. A body that reads `busy` in a replay page is sent as a `busy` gap and can be fetched later through the authorized detail read; it never stalls the stream.
 
 ## 11. Rejected alternatives
 
-| Mechanism | Why not |
-| --- | --- |
-| WebSockets / a custom protocol | Bidirectional and custom-framed for one-way delivery. EventSource gives reconnect and `Last-Event-ID` natively |
-| Polling only | Reliable but not smooth in-step preview, and load scales with viewers. Kept as the fallback |
-| Native AI SDK UI message stream | Designed for the AI chat protocol, not the story contract; raw reasoning is not an authorized summary. Provides no durable cross-process replay or admission |
-| PostgreSQL LISTEN/NOTIFY | Hints only: no replay, a listener startup race, a small payload visible to listeners. A second delivery mechanism beside Redis for little benefit. Preferred only if the owner narrows the live-preview requirement |
-| Redis Streams | A second durable retention and cursor system duplicating the owner facts |
-| Temporal Query | Needs a serving worker, is not durable inspection across attempts and is not an in-Activity token feed. Workflow handles and History are never exposed to the browser |
-| A generic `story_play_attempt_observation` relation | Replaced by the typed step and effect records, which paid-result custody needs anyway (CONVERGENCE §4.1). A second step-result ledger or read-observation table adds nothing |
+| Mechanism                                           | Why not                                                                                                                                                                                                             |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WebSockets / a custom protocol                      | Bidirectional and custom-framed for one-way delivery. EventSource gives reconnect and `Last-Event-ID` natively                                                                                                      |
+| Polling only                                        | Reliable but not smooth in-step preview, and load scales with viewers. Kept as the fallback                                                                                                                         |
+| Native AI SDK UI message stream                     | Designed for the AI chat protocol, not the story contract; raw reasoning is not an authorized summary. Provides no durable cross-process replay or admission                                                        |
+| PostgreSQL LISTEN/NOTIFY                            | Hints only: no replay, a listener startup race, a small payload visible to listeners. A second delivery mechanism beside Redis for little benefit. Preferred only if the owner narrows the live-preview requirement |
+| Redis Streams                                       | A second durable retention and cursor system duplicating the owner facts                                                                                                                                            |
+| Temporal Query                                      | Needs a serving worker, is not durable inspection across attempts and is not an in-Activity token feed. Workflow handles and History are never exposed to the browser                                               |
+| A generic `story_play_attempt_observation` relation | Replaced by the typed step and effect records, which paid-result custody needs anyway (CONVERGENCE §4.1). A second step-result ledger or read-observation table adds nothing                                        |
 
 ## 12. Physical footprint (proposed, none exists)
 

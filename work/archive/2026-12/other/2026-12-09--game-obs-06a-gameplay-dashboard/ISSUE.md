@@ -14,13 +14,13 @@ The Overview dashboard gains HTTP and gameplay panels computed from Loki records
 
 ## Proof
 
-| Check | Result |
-| --- | --- |
-| `infra/platform/observability/tests/d1-*.test.mjs` | PASS (87/87) |
-| `infra/development/*observability*.test.mjs` | PASS (45/45) |
-| Every Loki query of the dashboard against a throwaway pinned Loki with `dev/loki.yaml` and synthetic records | PASS, below |
-| The dashboard loaded and drawn in Grafana | NOT RUN |
-| Records from running applications | NOT RUN |
+| Check                                                                                                        | Result       |
+| ------------------------------------------------------------------------------------------------------------ | ------------ |
+| `infra/platform/observability/tests/d1-*.test.mjs`                                                           | PASS (87/87) |
+| `infra/development/*observability*.test.mjs`                                                                 | PASS (45/45) |
+| Every Loki query of the dashboard against a throwaway pinned Loki with `dev/loki.yaml` and synthetic records | PASS, below  |
+| The dashboard loaded and drawn in Grafana                                                                    | NOT RUN      |
+| Records from running applications                                                                            | NOT RUN      |
 
 **Loki specimen (2026-12-09).** Records were pushed over Loki's OTLP endpoint, not through the Collector, then each panel query was read with `query_range` and a 5 minute window. The container was removed.
 

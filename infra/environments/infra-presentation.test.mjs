@@ -118,7 +118,6 @@ test('status refusal omits refusal message', () => {
   assert.match(text, /refusals: invalid-services/);
 });
 
-
 test('parse-level payload never prints raw message', () => {
   const text = formatInfraResult(
     'status',

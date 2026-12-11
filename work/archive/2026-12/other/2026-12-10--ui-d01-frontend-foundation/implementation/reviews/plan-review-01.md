@@ -4,13 +4,13 @@ Review date: 2026-12-06. Repository: `DenisSkulovic/offscreen-rpg`; integration:
 
 ## Verdict
 
-| Change | Verdict | First eligible work after commission |
-| --- | --- | --- |
-| UI-D01-02 | READY | Independent root; acquire declared dependency/manifest custody, establish branch guard, then implement theme and exact families |
-| UI-D01-03 | READY (dependency-gated) | 02 coherent dependency/source checkpoint on Design target; nine form/feedback families |
-| UI-D01-04 | READY (dependency-gated) | Same 02 checkpoint; nine navigation/overlay families |
-| UI-D01-05 | READY (dependency-gated) | Configuration/fixture authorship after 02; composition/import integration after applicable 03/04 exports |
-| UI-D01-06 | READY (dependency-gated) | Early eligible acceptance-lead proof at stable checkpoints; final integrated P1–P4 after 02–05 |
+| Change    | Verdict                  | First eligible work after commission                                                                                            |
+| --------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| UI-D01-02 | READY                    | Independent root; acquire declared dependency/manifest custody, establish branch guard, then implement theme and exact families |
+| UI-D01-03 | READY (dependency-gated) | 02 coherent dependency/source checkpoint on Design target; nine form/feedback families                                          |
+| UI-D01-04 | READY (dependency-gated) | Same 02 checkpoint; nine navigation/overlay families                                                                            |
+| UI-D01-05 | READY (dependency-gated) | Configuration/fixture authorship after 02; composition/import integration after applicable 03/04 exports                        |
+| UI-D01-06 | READY (dependency-gated) | Early eligible acceptance-lead proof at stable checkpoints; final integrated P1–P4 after 02–05                                  |
 
 **Batch READY. Zero Critical or High findings. No planner-blocked Change. No execution authority granted.** Readiness is distinct from dependency release, integration approval, qualification, and deployment. Use the existing source-checkpoint approval boundary or an explicitly authorized schedule in a later commission; do not invoke the final Design lifecycle for unfinished qualification.
 
@@ -55,16 +55,16 @@ MONO04 observed `5bf9111b79002357d1065300a83e5a0db499ac20` (ancestor, 82 behind 
 
 ## G0–G7 worksheet
 
-| Gate | Result | Basis |
-| --- | --- | --- |
-| G0 | PASS | Exact ancestry, current governance, ratification and uncommissioned scope verified |
-| G1 | PASS | Actual source anchors, E1 contracts and upstream template exports inspected; execution evidence reserved for qualification |
-| G2 | PASS | All 31 families mapped; native dependency/API and no speculative specialists; no reopening defended selection |
-| G3 | PASS | All embedded tasks have bounded implementation/proof ownership and ordinary resolved native design; no separate cards required |
-| G4 | PASS | One legal root after commission, explicit source dependencies and bounded parent coordination |
-| G5 | PASS | Disjoint construction; shared barrel/manifest/CI/lock serialized; exact rebind and owner custody at actual joins |
-| G6 | PASS | All ratified proof obligations preserved and owned; source integration distinct from final acceptance; E1 first checkpoint witness and import-enforcement limitations recorded |
-| G7 | PASS | Five coherent Changes, no repetitive full suite or per-component review gate; parallel authored proof and focused review; heavy acceptance separate |
+| Gate | Result | Basis                                                                                                                                                                          |
+| ---- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| G0   | PASS   | Exact ancestry, current governance, ratification and uncommissioned scope verified                                                                                             |
+| G1   | PASS   | Actual source anchors, E1 contracts and upstream template exports inspected; execution evidence reserved for qualification                                                     |
+| G2   | PASS   | All 31 families mapped; native dependency/API and no speculative specialists; no reopening defended selection                                                                  |
+| G3   | PASS   | All embedded tasks have bounded implementation/proof ownership and ordinary resolved native design; no separate cards required                                                 |
+| G4   | PASS   | One legal root after commission, explicit source dependencies and bounded parent coordination                                                                                  |
+| G5   | PASS   | Disjoint construction; shared barrel/manifest/CI/lock serialized; exact rebind and owner custody at actual joins                                                               |
+| G6   | PASS   | All ratified proof obligations preserved and owned; source integration distinct from final acceptance; E1 first checkpoint witness and import-enforcement limitations recorded |
+| G7   | PASS   | Five coherent Changes, no repetitive full suite or per-component review gate; parallel authored proof and focused review; heavy acceptance separate                            |
 
 Two nonblocking execution clarifications: early E1 witness is the existing compatibility requirement applied at globally active CSS seam, not a new whole-P4 gate; P1 must report automated direct-import limits and use actual-source inspection, not claim enforcement that does not exist. Planner/DS acceptance lead owns these within existing 02/06 and group checkpoint rules. Optional scheduling improvement: if coordinator can establish a stable 02 dependency/theme snapshot under existing custody, independent fixture/test authorship can overlap remaining 02 family work; do not invent partial joins or dispatch beyond the documented predecessor without explicit updated schedule. No new blocker or approval layer. Existing 5 Medium + 1 Low committee findings retain their named owners and triggers (native contracts/provenance, actual deep/wide P5 capacity, CSS/build closure, actual browser qualification, upgrade/retirement provenance, product/PX/docs missing link). The old semantic-design-foundation link in product documentation did not resolve; inherited low-severity documentation issue, not missing ratified UI contract.
 

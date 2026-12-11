@@ -2,6 +2,7 @@
 name: reconcile-continuity
 description: Resolve a consequential continuity question, conflicting account, forgotten promise or callback by investigating the relevant exact story or reference evidence.
 ---
+
 # Reconcile continuity before writing
 
 Start with the precise uncertainty: what must be true, remembered, distinguished or kept unresolved for this passage to work? Consult the appropriate authorized pinned sources. Use search to locate evidence, then read the exact relevant material; a search hit or remembered summary is not the source itself.

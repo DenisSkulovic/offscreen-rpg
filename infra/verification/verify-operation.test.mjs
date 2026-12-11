@@ -12,7 +12,9 @@ function tempStateRoot() {
 function readOperationRecords(stateRoot) {
   return readdirSync(stateRoot, { withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.startsWith('events-op-'))
-    .map((entry) => JSON.parse(readFileSync(join(stateRoot, entry.name), 'utf8')));
+    .map((entry) =>
+      JSON.parse(readFileSync(join(stateRoot, entry.name), 'utf8')),
+    );
 }
 
 test('infra verify source success records operation end', () => {
@@ -33,14 +35,20 @@ test('infra verify source success records operation end', () => {
   });
   assert.equal(exitCode, 0);
   assert.match(written, /infra:verify suite=source/);
-  assert.ok(readOperationRecords(stateRoot).some((record) => record.operation.event === 'end'));
+  assert.ok(
+    readOperationRecords(stateRoot).some(
+      (record) => record.operation.event === 'end',
+    ),
+  );
   rmSync(stateRoot, { recursive: true, force: true });
 });
 
 test('infra verify source failure records operation failure', () => {
   const stateRoot = tempStateRoot();
   const exitCode = runVerifyCli(['--suite', 'source'], {
-    write: () => { void 0; },
+    write: () => {
+      void 0;
+    },
     runVerification: () => ({
       suite: 'source',
       exitCode: 1,
@@ -85,7 +93,8 @@ test('infra verify args refusal is not wrapped', () => {
     assert.equal(readOperationRecords(stateRoot).length, 0);
     assert.equal(parseVerifyArgs([]).ok, false);
   } finally {
-    if (previousRoot === undefined) delete process.env.OFFSCREEN_MONITOR_STATE_ROOT;
+    if (previousRoot === undefined)
+      delete process.env.OFFSCREEN_MONITOR_STATE_ROOT;
     else process.env.OFFSCREEN_MONITOR_STATE_ROOT = previousRoot;
     rmSync(stateRoot, { recursive: true, force: true });
   }
@@ -93,7 +102,9 @@ test('infra verify args refusal is not wrapped', () => {
 
 test('disabled monitor leaves verify cli exit code unchanged', () => {
   const exitCode = runVerifyCli(['--suite', 'source'], {
-    write: () => { void 0; },
+    write: () => {
+      void 0;
+    },
     runVerification: () => ({
       suite: 'source',
       exitCode: 0,

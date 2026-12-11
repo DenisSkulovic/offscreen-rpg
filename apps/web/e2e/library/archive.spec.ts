@@ -26,7 +26,9 @@ test('a delayed body of an earlier selection is never shown', async ({
   await sessions.signIn(page);
   await openArchive(page);
   expect(await documents(page).count()).toBeGreaterThan(1);
-  let release = () => { void 0; };
+  let release = () => {
+    void 0;
+  };
   const held = new Promise<void>((resolve) => (release = resolve));
   let first = true;
   await page.route(DOCUMENT, async (route) => {
@@ -140,7 +142,13 @@ test('hostile Markdown renders as safe text without a network request', async ({
   expect(outside).toEqual([]);
 });
 
-test.fixme(`${FUNDING} a stored hostile document written by a story renders as safe text`, async () => { void 0; });
-test.fixme('[BLOCKED: no stack with the fixture user in DEV_INSPECTORS] a player/developer switch shows no stale body or prefetch', async () => { void 0; });
+test.fixme(`${FUNDING} a stored hostile document written by a story renders as safe text`, async () => {
+  void 0;
+});
+test.fixme('[BLOCKED: no stack with the fixture user in DEV_INSPECTORS] a player/developer switch shows no stale body or prefetch', async () => {
+  void 0;
+});
 // A launch with references is a custom launch, which admits a writer step.
-test.fixme(`${FUNDING} a source revoke racing a catalogue launch has one acquisition order (browser and 20 API races)`, async () => { void 0; });
+test.fixme(`${FUNDING} a source revoke racing a catalogue launch has one acquisition order (browser and 20 API races)`, async () => {
+  void 0;
+});

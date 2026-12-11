@@ -11,14 +11,37 @@ function specimen() {
   const spec = expectedClusterSpec('release');
   spec.instances = 2;
   return {
-    profile, operator: { state: 'ready' },
-    namespace: { state: 'present', object: { apiVersion: 'v1', kind: 'Namespace',
-      metadata: { name: ns, uid: 'ns-1', labels: { [profile.ownerLabel + '/lab']: profile.ownerValue } },
-      status: { phase: 'Active' } } },
-    cluster: { state: 'present', object: { apiVersion: 'postgresql.cnpg.io/v1', kind: 'Cluster',
-      metadata: { name, namespace: ns, uid: 'pg-1' },
-      spec, status: { instances: 2, readyInstances: 2, phase: 'Cluster in healthy state',
-        currentPrimary: name + '-2', conditions: [{ type: 'Ready', status: 'True' }] } } },
+    profile,
+    operator: { state: 'ready' },
+    namespace: {
+      state: 'present',
+      object: {
+        apiVersion: 'v1',
+        kind: 'Namespace',
+        metadata: {
+          name: ns,
+          uid: 'ns-1',
+          labels: { [profile.ownerLabel + '/lab']: profile.ownerValue },
+        },
+        status: { phase: 'Active' },
+      },
+    },
+    cluster: {
+      state: 'present',
+      object: {
+        apiVersion: 'postgresql.cnpg.io/v1',
+        kind: 'Cluster',
+        metadata: { name, namespace: ns, uid: 'pg-1' },
+        spec,
+        status: {
+          instances: 2,
+          readyInstances: 2,
+          phase: 'Cluster in healthy state',
+          currentPrimary: name + '-2',
+          conditions: [{ type: 'Ready', status: 'True' }],
+        },
+      },
+    },
   };
 }
 
@@ -31,20 +54,35 @@ test('compatible topology preserves observed count', () => {
 });
 test('extra HBA, superuser access and storage changes refuse', () => {
   for (const alter of [
-    spec => { spec.postgresql.pg_hba = ['host all all all trust']; },
-    spec => { spec.enableSuperuserAccess = true; },
-    spec => { spec.storage.size = '999Gi'; },
+    (spec) => {
+      spec.postgresql.pg_hba = ['host all all all trust'];
+    },
+    (spec) => {
+      spec.enableSuperuserAccess = true;
+    },
+    (spec) => {
+      spec.storage.size = '999Gi';
+    },
   ]) {
     const observation = specimen();
     alter(observation.cluster.object.spec);
-    assert.equal(assessBaselineObservation(observation).cluster, 'incompatible');
+    assert.equal(
+      assessBaselineObservation(observation).cluster,
+      'incompatible',
+    );
   }
 });
 test('missing namespace, foreign ownership and partial operator refuse', () => {
   for (const alter of [
-    observation => { observation.namespace = { state: 'absent' }; },
-    observation => { observation.namespace.object.metadata.labels = {}; },
-    observation => { observation.operator.state = 'partial'; },
+    (observation) => {
+      observation.namespace = { state: 'absent' };
+    },
+    (observation) => {
+      observation.namespace.object.metadata.labels = {};
+    },
+    (observation) => {
+      observation.operator.state = 'partial';
+    },
   ]) {
     const observation = specimen();
     alter(observation);

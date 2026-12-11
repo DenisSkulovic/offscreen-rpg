@@ -64,7 +64,7 @@ The record is `…/specimens/mastra-reuse/workspace-reuse/RESULTS.md`. It holds 
   - frozen adoption that survives a forced upstream rewrite plus `gc --prune=now`;
   - historical reads and removal that is not erasure;
   - a 2.6 MB document.
-- **Git rename detection failed both identity cases.** A different document created at the old path was reported as a *modification*. Identity must be a front-matter id with validation at publication (NOT RUN).
+- **Git rename detection failed both identity cases.** A different document created at the old path was reported as a _modification_. Identity must be a front-matter id with validation at publication (NOT RUN).
 - Storage: a 34 KB pack against 11.6 MB of full snapshots.
 
 **E4:** both credible compositions remove the same three proposed packages:

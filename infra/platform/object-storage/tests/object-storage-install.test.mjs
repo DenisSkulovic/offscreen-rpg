@@ -764,13 +764,19 @@ test('legacy unlabeled Secret refuses without writes or credential rotation', as
   assertNoMutations(calls);
 });
 
-
 test('versioned pending record refuses status and authorized ensure without any run or write', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'os-install-pend-'));
-  const { pending } = resolveObjectStorageLockPaths(stateRoot, 'kind-offscreen-release');
-  writeFileSync(pending, JSON.stringify({ schema: 2, operation: 'upgrade-metrics' }), {
-    mode: 0o600,
-  });
+  const { pending } = resolveObjectStorageLockPaths(
+    stateRoot,
+    'kind-offscreen-release',
+  );
+  writeFileSync(
+    pending,
+    JSON.stringify({ schema: 2, operation: 'upgrade-metrics' }),
+    {
+      mode: 0o600,
+    },
+  );
   const calls = [];
   const run = (...args) => {
     calls.push(args);

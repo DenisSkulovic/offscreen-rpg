@@ -14,30 +14,30 @@
 
 Measured compare `3a8d4fa4a42bf0c71127b7e2c969876881860fa0..0f8aa91d366bd0f3163f198bf61a2c6ed011cc96`, source file physical lines retrieved at candidate. Production +1059/-2/net +1057 (affected files 1338 → 2395); tests +1537/-12/net +1525; documentation +74/-1/net +73. Per production file, actual before/add/remove/after and retained responsibility:
 
-| File | Before | + | - | After | Necessary change |
-| --- | ---: | ---: | ---: | ---: | --- |
-| `apps/api/src/modules/dev-stories/dev-stories.providers.ts` | 27 | 2 | 0 | 29 | one existing provider entry and import |
-| `apps/api/src/modules/dev-stories/workbench.controller.ts` | 137 | 34 | 0 | 171 | one guarded no-store HTTP route, no business logic |
-| `packages/commerce/usage/src/composition/expense-read.ts` | 0 | 390 | 0 | 390 | scoped bounded read; exact SQL money, disposition and final metering; pinned policy verification |
-| `packages/commerce/usage/src/composition/index.ts` | 65 | 9 | 0 | 74 | restricted existing composition export and types |
-| `packages/domain/story-play/src/inspection/attempt-expense.ts` | 0 | 279 | 0 | 279 | existing audit and transaction, exact association, page cursor and safe DTO |
-| `packages/domain/story-play/src/inspection/index.ts` | 25 | 2 | 0 | 27 | inspection export |
-| `packages/domain/story-play/src/schemas/index.ts` | 143 | 7 | 0 | 150 | schema exports for API/browser |
-| `packages/domain/story-play/src/schemas/inspection.ts` | 265 | 101 | 0 | 366 | one strict bounded wire DTO; declarative schema budget exception |
-| `packages/web/story-workbench/src/components/agent-panel.tsx` | 143 | 19 | 1 | 161 | one additional tab and props using existing shell |
-| `packages/web/story-workbench/src/components/inspection-session.tsx` | 197 | 23 | 0 | 220 | one existing query lifecycle, fallback refresh and concealment |
-| `packages/web/story-workbench/src/components/usage-view.tsx` | 0 | 162 | 0 | 162 | one direct display with exact money and explicit coverage states |
-| `packages/web/story-workbench/src/queries.ts` | 119 | 27 | 0 | 146 | one native infinite query using shared transport/key prefix |
-| `packages/web/story-workbench/src/screens/workbench-screen.tsx` | 217 | 4 | 1 | 220 | existing standalone tab selection |
+| File                                                                 | Before |   + |   - | After | Necessary change                                                                                 |
+| -------------------------------------------------------------------- | -----: | --: | --: | ----: | ------------------------------------------------------------------------------------------------ |
+| `apps/api/src/modules/dev-stories/dev-stories.providers.ts`          |     27 |   2 |   0 |    29 | one existing provider entry and import                                                           |
+| `apps/api/src/modules/dev-stories/workbench.controller.ts`           |    137 |  34 |   0 |   171 | one guarded no-store HTTP route, no business logic                                               |
+| `packages/commerce/usage/src/composition/expense-read.ts`            |      0 | 390 |   0 |   390 | scoped bounded read; exact SQL money, disposition and final metering; pinned policy verification |
+| `packages/commerce/usage/src/composition/index.ts`                   |     65 |   9 |   0 |    74 | restricted existing composition export and types                                                 |
+| `packages/domain/story-play/src/inspection/attempt-expense.ts`       |      0 | 279 |   0 |   279 | existing audit and transaction, exact association, page cursor and safe DTO                      |
+| `packages/domain/story-play/src/inspection/index.ts`                 |     25 |   2 |   0 |    27 | inspection export                                                                                |
+| `packages/domain/story-play/src/schemas/index.ts`                    |    143 |   7 |   0 |   150 | schema exports for API/browser                                                                   |
+| `packages/domain/story-play/src/schemas/inspection.ts`               |    265 | 101 |   0 |   366 | one strict bounded wire DTO; declarative schema budget exception                                 |
+| `packages/web/story-workbench/src/components/agent-panel.tsx`        |    143 |  19 |   1 |   161 | one additional tab and props using existing shell                                                |
+| `packages/web/story-workbench/src/components/inspection-session.tsx` |    197 |  23 |   0 |   220 | one existing query lifecycle, fallback refresh and concealment                                   |
+| `packages/web/story-workbench/src/components/usage-view.tsx`         |      0 | 162 |   0 |   162 | one direct display with exact money and explicit coverage states                                 |
+| `packages/web/story-workbench/src/queries.ts`                        |    119 |  27 |   0 |   146 | one native infinite query using shared transport/key prefix                                      |
+| `packages/web/story-workbench/src/screens/workbench-screen.tsx`      |    217 |   4 |   1 |   220 | existing standalone tab selection                                                                |
 
-| Test | Before | + | - | After |
-| --- | ---: | ---: | ---: | ---: |
-| `apps/api/test/dev-stories.test.mjs` | 345 | 46 | 8 | 383 |
-| `packages/commerce/usage/test/integration/expense-read.integration.ts` | 0 | 459 | 0 | 459 |
-| `packages/commerce/usage/test/unit/expense-read.test.ts` | 0 | 149 | 0 | 149 |
-| `packages/domain/story-play/test/integration/inspection-expense.integration.ts` | 0 | 477 | 0 | 477 |
-| `packages/domain/story-play/test/unit/inspection-reads.test.ts` | 633 | 194 | 0 | 827 |
-| `packages/web/story-workbench/test/embedded-workbench.test.tsx` | 599 | 212 | 4 | 807 |
+| Test                                                                            | Before |   + |   - | After |
+| ------------------------------------------------------------------------------- | -----: | --: | --: | ----: |
+| `apps/api/test/dev-stories.test.mjs`                                            |    345 |  46 |   8 |   383 |
+| `packages/commerce/usage/test/integration/expense-read.integration.ts`          |      0 | 459 |   0 |   459 |
+| `packages/commerce/usage/test/unit/expense-read.test.ts`                        |      0 | 149 |   0 |   149 |
+| `packages/domain/story-play/test/integration/inspection-expense.integration.ts` |      0 | 477 |   0 |   477 |
+| `packages/domain/story-play/test/unit/inspection-reads.test.ts`                 |    633 | 194 |   0 |   827 |
+| `packages/web/story-workbench/test/embedded-workbench.test.tsx`                 |    599 | 212 |   4 |   807 |
 
 Relative to rejected source: Usage reader 369 → 390 (+21); Story Play reader 309 → 279 (-30); schema +2; usage-view +7; combined production net unchanged. Aggregate affected production scopes: Usage 65 → 464 (+399); Story Play 433 → 822 (+389); API 164 → 200 (+36); web 676 → 909 (+233). Test additions are focused on actual custody transitions, historical evidence, authority, pagination and real UI states; no additional fixture framework. Native expense suites remain below 500 lines each. Existing large unit and component test files grow by their necessary local witnesses; their existing fixture owners and suite conventions remain, not a mandate to split or rewrite unrelated tests.
 

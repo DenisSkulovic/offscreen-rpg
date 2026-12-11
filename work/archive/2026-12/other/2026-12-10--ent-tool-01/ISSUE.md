@@ -27,12 +27,12 @@ The dependency and lint rules no longer forbid `packages/commerce/entitlements/s
 
 ## Specification impact
 
-| Specification | Disposition | Evidence or decision                                                                 |
-| ------------- | ----------- | ------------------------------------------------------------------------------------ |
-| Product       | unchanged   | Controls carry no product behavior                                                   |
-| System        | unchanged   | No system requirement names entitlements purity                                       |
-| Component     | unchanged   | ENT-11 already makes Entitlements the owner of its tables (ENT-REQ-02)                |
-| Related pages | unchanged   | No rule page names the removed entries                                               |
+| Specification | Disposition | Evidence or decision                                                   |
+| ------------- | ----------- | ---------------------------------------------------------------------- |
+| Product       | unchanged   | Controls carry no product behavior                                     |
+| System        | unchanged   | No system requirement names entitlements purity                        |
+| Component     | unchanged   | ENT-11 already makes Entitlements the owner of its tables (ENT-REQ-02) |
+| Related pages | unchanged   | No rule page names the removed entries                                 |
 
 ## Verification plan
 

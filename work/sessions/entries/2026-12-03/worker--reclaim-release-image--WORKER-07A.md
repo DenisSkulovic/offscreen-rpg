@@ -5,6 +5,7 @@
 **Decision:** Owner direction. Bounded packaging correction of the existing release worker image. No Kubernetes, Helm, Tilt, or shared pin changes.
 
 **Proof:**
+
 - `node --test infra/images/release/test/dockerfile-guard.test.mjs` PASS (5/5)
 - Built `offscreen-worker-verify:b85f9e5b5` image ID `sha256:5add23ee04c22fac0160418148ef9adae798140f5bf63d63976a614468db5df2` (946MB) via `OFFSCREEN_LAB_WORKER_IMAGE` + `bash infra/images/release/build-worker.sh`
 - Image CMD `node apps/worker/dist/main.js`, user `node`, EXPOSE 3003, no baked `WORKER_ROLE` or application secrets
