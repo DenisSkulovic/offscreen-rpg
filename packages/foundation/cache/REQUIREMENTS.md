@@ -4,11 +4,11 @@ Component requirements of `@offscreen/cache`, ID prefix `CA`. **Owns:** the Redi
 
 ## Purpose
 
-Give each process that uses Redis, for optional cache-aside reads, shared counters such as the API's rate limits and publish and subscribe, a validated connection setting, a command client that fails fast instead of waiting on Redis, and one long-lived subscriber connection. Redis is never authority: losing it loses no truth ([data integrity](../../../docs/system/data-integrity.md#invariants)). Consumers: the API and Worker composition roots (setting, client and subscriber), Story Play's progress hints (it publishes on the client and subscribes through the subscriber, [0009](../../../work/open/architecture-decisions/drafts/0009-redis-progress-hints.md)) and the API's story integration fixture.
+Give each process that uses Redis, for optional cache-aside reads, shared counters such as the API's rate limits and publish and subscribe, a validated connection setting, a command client that fails fast instead of waiting on Redis, and one long-lived subscriber connection. Redis is never authority: losing it loses no truth ([data integrity](../../../docs/system/data-integrity.md#invariants)). Consumers: the API and Worker composition roots (setting, client and subscriber), Story Play's progress hints (it publishes on the client and subscribes through the subscriber, [0009](../../../docs/decisions/0009-redis-progress-hints.md)) and the API's story integration fixture.
 
 ## Required behavior
 
-**Connection setting.** Constrained by the separate Redis users of [0009](../../../work/open/architecture-decisions/drafts/0009-redis-progress-hints.md#decision) and by [no credentials in telemetry or errors](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
+**Connection setting.** Constrained by the separate Redis users of [0009](../../../docs/decisions/0009-redis-progress-hints.md#decision) and by [no credentials in telemetry or errors](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
 
 - **CA-1** `readRedisConfig(env)` returns `undefined` when `REDIS_URL` is unset; the host then runs without Redis.
 - **CA-2** When `REDIS_URL` is a `redis:` or `rediss:` URL that names a host, a user other than `default` with a password, and no database or database 0, the call returns it unchanged as `url`.
@@ -23,7 +23,7 @@ Give each process that uses Redis, for optional cache-aside reads, shared counte
 - **CA-8** When the connection drops, the commands waiting on it reject, none is sent again, and the client reconnects by itself until it is destroyed.
 - **CA-9** Every error event of a client or subscriber connection calls `report`, a synchronous function, with no arguments, so no message, URL or credential reaches it. An exception thrown by `report` is discarded, and the connection keeps running.
 
-**Subscriber.** Constrained by [0009](../../../work/open/architecture-decisions/drafts/0009-redis-progress-hints.md#consequences) and [progress hints are advisory](../../../docs/system/data-integrity.md#required-behavior). The interface specification is `RedisSubscriber` in [`src/subscriber.ts`](src/subscriber.ts).
+**Subscriber.** Constrained by [0009](../../../docs/decisions/0009-redis-progress-hints.md#consequences) and [progress hints are advisory](../../../docs/system/data-integrity.md#required-behavior). The interface specification is `RedisSubscriber` in [`src/subscriber.ts`](src/subscriber.ts).
 
 - **CA-10** `createSubscriber(client, report)` returns a subscriber with its own connection to the client's server, under the client's user. Creating it opens no connection, `connect()` opens it, and neither uses a connection of `client`.
 - **CA-11** `subscribe(channel, listener)` resolves once the server has confirmed the subscription. From then on, the listener receives each message published on the channel, as published.

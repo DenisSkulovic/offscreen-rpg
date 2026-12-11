@@ -1,7 +1,7 @@
 # 0005 | Use Next.js App Router and React for the web application
 
 - **Status:** Accepted
-- **Date:** 2026-12-10
+- **Date:** 2026-12-11
 - **Scope:** Architecture
 - **Decided by:** Owner
 
@@ -16,7 +16,7 @@ This record supersedes [0002](0002-react-next-client.md). It covers only the web
 ## Decision drivers
 
 - **A fast first look for visitors**, who have no account and little time ([visitor](../product/foundations/stakeholders.md#visitor), [context of use](../product/foundations/stakeholders.md#context-of-use)).
-- **Private data stays private.** An owner-scoped read is the only truth and private responses are not cached ([reads and progress hints](../system/data-integrity.md#required-behavior), [authorization](../system/identity-and-access.md#authorization)).
+- **Private data stays private.** An owner-scoped read is the only truth and private responses are not cached ([reads and progress hints](../system/data-integrity.md#required-behavior), [what a response carries](../system/privacy-and-data-lifecycle.md#what-a-response-carries)).
 - **The browser side is separate.** Browser code reaches the backend only over HTTP and holds no business rules ([P1](../architecture/solution-strategy.md#p1-applications-are-composition-roots), [P3](../architecture/solution-strategy.md#p3-the-browser-side-is-separate)).
 - **Accessibility** of every story, scene and choice ([accessibility](../product/policies/accessibility.md#required-behavior)).
 - **Maintainability.** A conventional, widely documented framework that engineers and coding agents already know.
@@ -33,9 +33,9 @@ We will build the web application with Next.js App Router and React, as a thin a
 
 ## Consequences
 
-- Public pages can be served prerendered, and private pages know the session before they render.
+- Pages render per request, each with its own Content Security Policy nonce, and private pages know the session before they render.
 - Web and API are two server processes to build, run and deploy.
-- Each private read has to opt out of framework caching explicitly, and review checks it.
+- Private content must never be cached by the framework, and review checks it.
 - Next.js server code is a rendering layer, not a second backend. Business rules and data access stay in packages behind the API.
 - Screens live in `web` packages as plain React, which limits how far Next.js-specific code spreads, but a framework change would still touch every route and layout.
 - Next.js major releases change rendering and caching defaults, so each upgrade is reviewed against the privacy drivers.

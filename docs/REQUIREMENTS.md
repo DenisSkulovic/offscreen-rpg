@@ -33,7 +33,7 @@ Component requirements of the documentation tree `docs/`, ID prefix `DOC`. **Own
 
 - **DOC-8** What an opening line states is true of the page: it holds what its Owns, Concern or Task names, and the pages it names under Does not own hold those things. (inspection)
 - **DOC-9** A reference to another Markdown page is a link, never a path in code formatting. The file names `README.md`, `REQUIREMENTS.md` and `CONTRACT.md` in code formatting name a kind of file, not a page.
-- **DOC-10** No page links `work/`, `evidence/`, `research/` or a revision pinned by commit SHA, except where its type requires it: a decision record's Context links the design proposal at its full revision; an architecture view links the accepted design and work item of a labelled _Target_, and a risk links the work item that addresses it; a runbook's Exercised line links the record of its last run. `(not built)`: decision records 0001 and 0002.
+- **DOC-10** No page links `work/`, `evidence/`, `research/` or a revision pinned by commit SHA, except where its type requires it: a decision record's Context links the design proposal at its full revision; an architecture view links the accepted design and work item of a labelled _Target_, and a risk links the work item that addresses it; a runbook's Exercised line links the record of its last run.
 
 **Product specification.** `docs/product/` is the owner-accepted target behavior of the product as its users experience it (ISO/IEC/IEEE 29148 stakeholder requirements). Participants and operators are user classes of one product: their pages share the types and folders below.
 
@@ -112,16 +112,16 @@ Component requirements of the documentation tree `docs/`, ID prefix `DOC`. **Own
 **Decision records.** `docs/decisions/` is the append-only log of consequential choices (Nygard's architecture decision records, MADR format).
 
 - **DOC-36** Every page other than the router is named `NNNN-<slug>.md`, with a four-digit number no other record uses.
-- **DOC-37** Every record has, in this order and nothing else: the title `# NNNN | <decision>`; the metadata lines Status, Date, Scope and Decided by; and the headings Context, Decision drivers, Considered options, Decision, Consequences, Revisit when and Realized in. `(not built)`: 0001 and 0002.
-- **DOC-38** A record's status is exactly one of `Accepted`, `Superseded by [MMMM](<file>)` linking an existing record, or `Deprecated: <reason>`. There are no proposed, draft or rejected records. `(not built)`: 0001 and 0002 have no status line.
+- **DOC-37** Every record has, in this order and nothing else: the title `# NNNN | <decision>`; the metadata lines Status, Date, Scope and Decided by; and the headings Context, Decision drivers, Considered options, Decision, Consequences, Revisit when and Realized in.
+- **DOC-38** A record's status is exactly one of `Accepted`, `Superseded by [MMMM](<file>)` linking an existing record, or `Deprecated: <reason>`. There are no proposed, draft or rejected records.
 - **DOC-39** A record decides one choice that selects a lasting technology, sets structure, sets a contract style for an external or persisted interface, trades quality attributes, is costly to reverse, or is a lasting product trade-off the owner selected. Choices the requirements fully determine, local reversible choices, conventions and requirements themselves get no record. (inspection)
 - **DOC-40** A record compares at least two real options against its decision drivers, and each driver links a requirement heading or names a quality attribute. (inspection)
-- **DOC-41** The Realized in section of a record that is not deprecated links at least one requirement or architecture page. `(not built)`: 0001 and 0002.
+- **DOC-41** The Realized in section of a record that is not deprecated links at least one requirement or architecture page.
 - **DOC-42** No requirement, guarantee, configuration value, command or construction standing appears in a record. (inspection)
 - **DOC-43** Revisit when names an observable condition. (inspection)
 - **DOC-44** After acceptance, a record changes only in its status line, typos and links. Numbers are never reused, and a deprecated record is deleted only with the owner's approval. (inspection: `git log -p` of the record)
 - **DOC-45** Every accepted record with Architecture scope is linked from the solution strategy and reflected in at least one view. (inspection)
-- **DOC-46** The router lists every record with its number, title, status and scope, and each listed status equals the record's status line. `(not built)`: 0001 and 0002.
+- **DOC-46** The router lists every record with its number, title, status and scope, and each listed status equals the record's status line.
 
 **Runbooks.** `docs/runbooks/` holds procedures for operating a named environment on one trigger (SRE practice).
 

@@ -1,7 +1,7 @@
 # 0004 | Build a modular monolith run as separate Web, API and Worker processes, not a service per capability
 
 - **Status:** Accepted
-- **Date:** 2026-12-10
+- **Date:** 2026-12-11
 - **Scope:** Architecture
 - **Decided by:** Owner
 

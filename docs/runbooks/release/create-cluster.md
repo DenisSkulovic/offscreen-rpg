@@ -1,6 +1,8 @@
 # Create the cluster
 
-**Type:** runbook. **Environment:** [release](../../architecture/deployment.md#release), on the local [Kind cluster](../../../infra/kind/README.md). **Trigger:** the cluster does not exist and must be provisioned.
+**Type:** runbook. **Environment:** [release](../../architecture/deployment.md#release). **Trigger:** the cluster does not exist and must be provisioned.
+
+This provisions the local [Kind cluster](../../../infra/kind/README.md).
 
 ## Trigger
 
@@ -90,4 +92,4 @@ The cluster holds nothing others rely on until [deploy](deploy.md) runs. To undo
 
 Escalate to the owner when the node, the operator or the database cluster does not become ready. Record the step reached, the commands run and the observed state in the issue record that authorized the provisioning. Never record a credential value.
 
-**Exercised:** 2026-12-11 during INFRA-01 conformance, steps 1 to 4 and the verification.
+**Exercised:** [INFRA-01 conformance on Kind, 2026-12-11](../../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md#progress)

@@ -107,7 +107,7 @@ describe('Navigation', () => {
 });
 
 describe('Every page', () => {
-  const OPENING = {
+  const openingForms = {
     'product and system': [
       /^docs\/(product|system)\//,
       /^\*\*Type:\*\* [^*]+\. \*\*Owns:\*\* .+ \*\*Does not own:\*\* .+/s,
@@ -126,7 +126,7 @@ describe('Every page', () => {
     ],
   };
 
-  for (const [kind, [area, form]] of Object.entries(OPENING)) {
+  for (const [kind, [area, form]] of Object.entries(openingForms)) {
     test(`DOC-7 every ${kind} page opens with the opening line of its kind`, () => {
       const inArea = typed('docs/').filter((page) => area.test(page));
       assert.deepEqual(
@@ -196,7 +196,6 @@ describe('Every page', () => {
 
   test(
     'DOC-10 decision records link work, evidence, research and SHA-pinned revisions only from their Context',
-    { todo: 'DOC-10 (not built): 0001 and 0002' },
     () => {
       assert.deepEqual(pages().filter(isRecord).flatMap(stray), []);
     },
@@ -204,7 +203,7 @@ describe('Every page', () => {
 });
 
 describe('Product specification', () => {
-  const TYPES = {
+  const productTypes = {
     vision: (page) => page === 'docs/product/foundations/vision.md',
     'stakeholders and context of use': (page) =>
       page === 'docs/product/foundations/stakeholders.md',
@@ -223,7 +222,7 @@ describe('Product specification', () => {
 
   test('DOC-11 every product page names a product type and lives in that type location', () => {
     assert.deepEqual(
-      failures(product, (page) => TYPES[typeOf(page)]?.(page)),
+      failures(product, (page) => productTypes[typeOf(page)]?.(page)),
       [],
     );
   });
@@ -285,7 +284,7 @@ describe('Product specification', () => {
 });
 
 describe('System requirements', () => {
-  const CONCERNS = [
+  const systemConcerns = [
     'identity-and-access',
     'security-boundaries',
     'privacy-and-data-lifecycle',
@@ -299,9 +298,9 @@ describe('System requirements', () => {
   ].map((concern) => `docs/system/${concern}.md`);
 
   test('DOC-21 docs/system holds exactly the ten concern pages, each typed as system requirements', () => {
-    assert.deepEqual(typed('docs/system/').sort(), [...CONCERNS].sort());
+    assert.deepEqual(typed('docs/system/').sort(), [...systemConcerns].sort());
     assert.deepEqual(
-      failures(CONCERNS, (page) =>
+      failures(systemConcerns, (page) =>
         openingLine(page).startsWith('**Type:** system requirements.'),
       ),
       [],
@@ -309,12 +308,12 @@ describe('System requirements', () => {
   });
 
   test('DOC-22 every concern page uses only the requirement-set headings, in order', () => {
-    assert.deepEqual(failures(CONCERNS, usesRequirementSetHeadings), []);
+    assert.deepEqual(failures(systemConcerns, usesRequirementSetHeadings), []);
   });
 });
 
 describe('Architecture description', () => {
-  const VIEWS = [
+  const architectureViews = [
     'README',
     'context',
     'solution-strategy',
@@ -330,11 +329,11 @@ describe('Architecture description', () => {
 
   test('DOC-25 docs/architecture holds exactly the views', () => {
     const extra = pages('docs/architecture/').filter(
-      (page) => !VIEWS.includes(page) && !flowsAndConcepts.includes(page),
+      (page) => !architectureViews.includes(page) && !flowsAndConcepts.includes(page),
     );
     assert.deepEqual(extra, []);
     assert.deepEqual(
-      failures(VIEWS, (view) => pages('docs/architecture/').includes(view)),
+      failures(architectureViews, (view) => pages('docs/architecture/').includes(view)),
       [],
     );
   });
@@ -373,9 +372,9 @@ describe('Architecture description', () => {
 describe('Decision records', () => {
   const records = typed('docs/decisions/');
   const number = (page) => path.basename(page).slice(0, 4);
-  const STATUS =
+  const statusPattern =
     /^- \*\*Status:\*\* (Accepted|Superseded by \[(\d{4})\]\((\d{4}-[a-z0-9-]+\.md)\)|Deprecated: .+)$/m;
-  const statusOf = (page) => STATUS.exec(read(page).source);
+  const statusOf = (page) => statusPattern.exec(read(page).source);
 
   test('DOC-36 every record is NNNN-<slug>.md with a unique number', () => {
     assert.deepEqual(
@@ -389,7 +388,6 @@ describe('Decision records', () => {
 
   test(
     'DOC-37 every record has the title, the metadata lines and the seven headings, in order',
-    { todo: 'DOC-37 (not built)' },
     () => {
       const shaped = (page) => {
         const { source } = read(page);
@@ -412,7 +410,6 @@ describe('Decision records', () => {
 
   test(
     'DOC-38 every status is Accepted, Superseded by an existing record, or Deprecated',
-    { todo: 'DOC-38 (not built)' },
     () => {
       const valid = (page) => {
         const status = statusOf(page);
@@ -427,7 +424,6 @@ describe('Decision records', () => {
 
   test(
     'DOC-41 Realized in links a requirement or architecture page',
-    { todo: 'DOC-41 (not built)' },
     () => {
       const realized = (page) =>
         statusOf(page)?.[1].startsWith('Deprecated') ||
@@ -442,13 +438,14 @@ describe('Decision records', () => {
 
   test(
     'DOC-46 the router lists every record with the status of its status line',
-    { todo: 'DOC-46 (not built)' },
     () => {
       const router = read('docs/decisions/README.md').source;
       const listed = (page) => {
         const row = router
           .split('\n')
-          .find((line) => line.includes(`](${path.basename(page)})`));
+          .find((line) =>
+            line.split('|')[1]?.includes(`](${path.basename(page)})`),
+          );
         const status = statusOf(page)?.[0].replace('- **Status:** ', '');
         return (
           Boolean(row && status) &&
@@ -532,7 +529,7 @@ describe('Runbooks and guides', () => {
     const { scripts } = JSON.parse(
       readFileSync(path.join(ROOT, 'package.json'), 'utf8'),
     );
-    const BUILTIN = new Set([
+    const builtinNames = new Set([
       'add',
       'audit',
       'config',
@@ -573,7 +570,7 @@ describe('Runbooks and guides', () => {
         )
         .filter(
           (name) =>
-            !name.startsWith('-') && !BUILTIN.has(name) && !(name in scripts),
+            !name.startsWith('-') && !builtinNames.has(name) && !(name in scripts),
         )
         .map((name) => `${page}: pnpm ${name}`),
     );

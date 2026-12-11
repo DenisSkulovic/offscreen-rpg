@@ -1,13 +1,13 @@
 # 0011 | Better Auth with GitHub sign-in and database-backed cookie sessions
 
 - **Status:** Accepted
-- **Date:** 2026-12-10
+- **Date:** 2026-12-11
 - **Scope:** Architecture
 - **Decided by:** Owner
 
 ## Context
 
-Storyhand has to know who a request is before any owning package decides what that person may see or do. Participants and operators use the same sign-in; an operator is an ordinary account with a grant held by admin. The API is the authenticated boundary, and the Web server asks the API for the session instead of reading it itself.
+Storyhand has to know who a request is before any owning package decides what that person may see or do. Participants and operators use the same sign-in; an operator is an ordinary account given exact grants in trusted configuration. The API is the authenticated boundary, and the Web server asks the API for the session instead of reading it itself.
 
 The [first technical architecture](https://github.com/DenisSkulovic/offscreen-rpg/blob/fd4b424ac202cf0630e7d1164279fd6c08a40bf7/docs/technical/architecture.md) recommended Better Auth with one OAuth provider: identity and session flows handled by a library and owned by the API, with an integration spike before the scaffold was committed. Its [identity notes](https://github.com/DenisSkulovic/offscreen-rpg/blob/fd4b424ac202cf0630e7d1164279fd6c08a40bf7/docs/technical/client-and-identity.md) added that the library, not Storyhand, handles provider callbacks, state and session lifecycle, and that session tokens live in HttpOnly cookies. GitHub was the first provider.
 
@@ -45,14 +45,14 @@ We will authenticate with Better Auth, using GitHub OAuth as the only sign-in me
 - OAuth protocol details, session lifecycle and route rate limits come from a maintained library instead of Storyhand code.
 - Revocation and expiry take effect at every API replica, because each read checks the database.
 - Every authenticated request costs one database read; the session store's availability is part of the API's availability.
-- Participants need a GitHub account. This suits a private audience and narrows a public one; opening registration or adding a sign-in method is a separate owner decision, and a second method also needs an account-linking decision.
-- The library's defaults do not always match the required guarantees, so the authentication package carries corrections at the host boundary, and each library upgrade has to recheck them.
-- Staff step-up and terminal pairing are intended capabilities that will need their own credential designs on top of this session model.
+- Participants need a GitHub account. This suits a private audience and narrows a public one; closing registration, exposing the product publicly or adding a sign-in method is a separate owner decision, and a second method also needs an account-linking decision.
+- The library's defaults do not always match the required guarantees, so the authentication package carries configuration corrections and an exact-version patch, and each library upgrade has to recheck them.
+- Operator step-up and paired devices are intended capabilities that will need their own credential designs on top of this session model.
 
 ## Revisit when
 
-- The owner selects public registration and it needs a sign-in method other than GitHub, or an identity feature the library cannot provide.
-- A required credential, such as terminal pairing or staff step-up, cannot be expressed with Better Auth sessions.
+- The owner decides on public exposure and it needs a sign-in method other than GitHub, or an identity feature the library cannot provide.
+- A required credential, such as paired devices or operator step-up, cannot be expressed with Better Auth sessions.
 - Measured session reads become a material share of API request latency or database load.
 - Better Auth stops publishing security fixes for the release line in use.
 

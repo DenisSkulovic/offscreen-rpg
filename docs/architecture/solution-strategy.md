@@ -62,15 +62,15 @@ Model output is a proposal. What becomes part of a story, what is spent and who 
 
 | Choice | Where it applies | Decision record |
 | --- | --- | --- |
-| A TypeScript monorepo on pnpm workspaces and Turborepo | Every unit | [Not yet recorded](risks-and-debt.md) |
-| Next.js and React for the web application | Web, `web` packages | [0002](../decisions/0002-react-next-client.md) |
-| NestJS on Express for the HTTP API | API | Not yet recorded |
-| PostgreSQL as the one authoritative store, through Drizzle | Every package with state | Not yet recorded |
-| Temporal for durable execution | Worker, story-play, API | Not yet recorded |
-| Better Auth with GitHub sign-in and database sessions | authn, API | Not yet recorded |
-| An agent loop on the AI SDK with Mastra workspace tools, reaching models through OpenRouter | agents, models, story-play | Not yet recorded |
-| A modular monolith of packages with separate API and Worker processes, not services per capability | Every unit | Not yet recorded |
-| Redis publish and subscribe for progress hints | API, Worker, story-play | Not yet recorded |
-| S3-compatible object storage for large immutable bytes | temporal-payloads, API, Worker | Not yet recorded |
-| OpenTelemetry for logs, traces and metrics | observability, every application | Not yet recorded |
-| Kubernetes on any conforming cluster (Kind locally) with CloudNativePG, the Gateway API and Helm for release | Release | Not yet recorded |
+| A TypeScript monorepo on pnpm workspaces and Turborepo | Every unit | [0003](../decisions/0003-typescript-monorepo.md) |
+| Next.js and React for the web application | Web, `web` packages | [0005](../decisions/0005-next-react-web.md) |
+| NestJS on Express for the HTTP API | API | [0006](../decisions/0006-nestjs-api.md) |
+| PostgreSQL as the one authoritative store, through Drizzle | Every package with state | [0007](../decisions/0007-postgresql-drizzle.md) |
+| Temporal for durable execution | Worker, story-play, API | [0008](../decisions/0008-temporal-durable-execution.md) |
+| Better Auth with GitHub sign-in and database sessions | authn, API | [0011](../decisions/0011-better-auth-github.md) |
+| An agent loop on the AI SDK with Mastra workspace tools, reaching models through OpenRouter | agents, models, story-play | [0012](../decisions/0012-mastra-ai-sdk-openrouter.md) |
+| A modular monolith of packages run as separate Web, API and Worker processes, not services per capability | Every unit | [0004](../decisions/0004-modular-monolith.md) |
+| Redis publish and subscribe for progress hints | API, Worker, story-play | [0009](../decisions/0009-redis-progress-hints.md) |
+| S3-compatible object storage for large immutable bytes | temporal-payloads, API, Worker | [0010](../decisions/0010-s3-object-storage.md) |
+| OpenTelemetry for logs, traces and metrics | observability, every application | [0013](../decisions/0013-opentelemetry.md) |
+| Kubernetes on any conforming cluster (Kind locally) with CloudNativePG, the Gateway API and Helm charts under one Helmfile, for release | Release | [0014](../decisions/0014-kubernetes-deployment.md) |

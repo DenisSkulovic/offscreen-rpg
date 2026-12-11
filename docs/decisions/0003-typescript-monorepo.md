@@ -1,7 +1,7 @@
 # 0003 | Keep all of Storyhand in one TypeScript monorepo on pnpm workspaces and Turborepo
 
 - **Status:** Accepted
-- **Date:** 2026-12-10
+- **Date:** 2026-12-11
 - **Scope:** Architecture
 - **Decided by:** Owner
 
@@ -19,7 +19,7 @@ Two later choices refined it. On 2026-11-27 the owner selected [grouped package 
 - **Concurrent, reproducible change.** A small team and its agents change any part of the workspace at once, and every result builds reproducibly ([engineering environment purpose](../system/engineering-environment.md#purpose), [engineering system](../system/engineering-environment.md#engineering-system)).
 - **Conventional tools, no custom machinery.** The engineering system uses maintained tools in their usual shape ([engineering system](../system/engineering-environment.md#engineering-system)).
 - **Enforceable package boundaries.** Dependencies point one way and public surfaces are deliberate ([P2](../architecture/solution-strategy.md#p2-dependencies-point-one-way), [P5](../architecture/solution-strategy.md#p5-public-surfaces-are-deliberate)).
-- **Per-application release closure.** Each application image is built from only the dependencies it uses ([image requirements](../../infra/images/README.md#required-behavior)).
+- **Per-application release closure.** Each application image is built from only the dependencies it uses ([image requirements](../../infra/images/REQUIREMENTS.md#required-behavior)).
 - **Maintainability.** An engineer new to the code finds a capability by where it lives.
 
 ## Considered options
@@ -41,7 +41,7 @@ Applications live under `apps/` and developer tools under `tools/`. A family dir
 - One lockfile and one toolchain serve every workspace, so a dependency or toolchain upgrade can affect all of them at once, and the lockfile is a shared point of conflict between concurrent branches.
 - The repository layout does not stop a bad import. Dependency rules and package `exports` carry that, and they are maintained alongside the code.
 - Turborepo's cache is trusted only where a restored result is known to equal a fresh run. Its cache restore can leave stale files that Nx would have removed, so that equivalence is established per task.
-- Every component is written in TypeScript on Node. Libraries that exist only in other ecosystems, such as much of Python's machine-learning tooling, are reached over a network boundary or not at all.
+- Every application and package is written in TypeScript on Node; only workstation tooling outside the workspace, such as the Python monitor in `infra/monitoring/`, is not. Libraries that exist only in other ecosystems, such as much of Python's machine-learning tooling, are reached over a network boundary or not at all.
 - Moving a package to another family is a path change across workspace globs, images and links, so a wrong classification has a cost.
 
 ## Revisit when
@@ -53,5 +53,6 @@ Applications live under `apps/` and developer tools under `tools/`. A family dir
 ## Realized in
 
 - [Engineering environment: engineering system](../system/engineering-environment.md#engineering-system) and [invariants](../system/engineering-environment.md#invariants)
+- [Engineering tour: selected monorepo engineering direction](../../ENGINEERING.md#selected-monorepo-engineering-direction)
 - [Building blocks: package families](../architecture/building-blocks.md#package-families)
 - [Solution strategy: P2](../architecture/solution-strategy.md#p2-dependencies-point-one-way) and [P5](../architecture/solution-strategy.md#p5-public-surfaces-are-deliberate)

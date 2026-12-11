@@ -1,14 +1,43 @@
-# D-0002 | React, Next.js, TanStack Query
+# 0002 | React, Next.js and TanStack Query for the client
 
-**Original decision:** 2026-11-12, recorded 2026-11-16.
-**Current standing (2026-12-03):** historical client stack selection. React and Next.js survive in [the web application](../../apps/web/README.md). The detailed campaign client architecture has been retired; this record does not establish current adoption or renewed selection of the other libraries and transports.
+- **Status:** Superseded by [0005](0005-next-react-web.md)
+- **Date:** 2026-11-16
+- **Scope:** Architecture
+- **Decided by:** Owner
 
-## Historical choice
+## Context
 
-Next.js App Router with server-rendered private reads, TanStack Query as the sole remote-data cache, React Hook Form and Zod for edits, and authenticated SSE as an invalidation hint with HTTP GET providing committed truth.
+The first campaign client needed a web stack that reads private story state on the server, keeps one remote-data cache, edits forms safely and learns about committed changes without trusting the browser. The choice was made on 2026-11-12 and recorded on 2026-11-16 ([original record](https://github.com/DenisSkulovic/offscreen-rpg/blob/43cc44b0643e629ea0c7960208b66249b8ea428d/docs/decisions/D-0002--react-next-client.md)). The detailed client architecture was later retired.
 
-Rejected: duplicate client stores for the same story, persisted private query caches, WebSockets or Redis pub/sub as the player update bus, and optimistic committed game outcomes. Those technology choices require deliberate review when the client grows again. The underlying safety requirements remain: private data must be scoped and protected; browser state cannot confer permissions or turn a speculative outcome into committed truth.
+## Decision drivers
 
-The old stack selection is not a commission to reinstall its libraries or build its transport before the actual product need. A new client design must justify any changes and preserve authentication, privacy and authoritative-state boundaries. See [current web source](../../apps/web/README.md) and [open designs](../../work/README.md).
+- **Privacy.** Private data is scoped to its reader and never persisted in a shared client cache.
+- **One source of truth.** Browser state never confers permissions or turns a speculative outcome into committed truth.
+- **Industry convention.** Mainstream, well-documented libraries.
 
-[Original full ADR](https://github.com/DenisSkulovic/offscreen-rpg/blob/43cc44b0643e629ea0c7960208b66249b8ea428d/docs/decisions/D-0002--react-next-client.md).
+## Considered options
+
+**Next.js App Router with server-rendered private reads, TanStack Query as the only remote-data cache, React Hook Form and Zod for edits, and authenticated server-sent events as an invalidation hint with HTTP GET as committed truth.** Meets every driver.
+
+**Duplicate client stores for the same story, or persisted private query caches.** Two sources of truth, and private data left in the browser.
+
+**WebSockets or Redis publish and subscribe as the player update bus.** A push channel that becomes a second source of truth.
+
+**Optimistic committed game outcomes.** Shows outcomes the server has not committed.
+
+## Decision
+
+We will build the client on Next.js App Router and React, with TanStack Query as the only remote-data cache, React Hook Form and Zod for edits, and server-sent events only as a hint to read again.
+
+## Consequences
+
+- Committed truth always comes from an HTTP read.
+- The libraries beyond React and Next.js need a fresh decision when the client grows again.
+
+## Revisit when
+
+- The client grows beyond the first campaign screens and needs a different data or transport model.
+
+## Realized in
+
+- [Building blocks](../architecture/building-blocks.md)

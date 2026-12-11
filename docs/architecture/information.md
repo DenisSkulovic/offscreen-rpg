@@ -27,6 +27,7 @@ PostgreSQL is the one authoritative store, and each kind of data has one owning 
 | Large workflow payloads | Encrypted payloads over 128 KiB, replaced in history by a reference | Object storage | Write-once, addressed by content hash | story-play tables |
 | Progress hints | A publication or status change | Redis publish and subscribe | Not stored; a missed hint is recovered by the next read | story-play tables |
 | Development writing previews | The Storyteller's in-progress text | Redis publish and subscribe, on a separate Redis user | Not stored; development inspection only | story-play tables |
+| Rate-limit counts | Requests per client in the current window, shared by all API processes | Redis | Expire with their window; without Redis each process counts alone | API |
 | Telemetry and agent traces | Application logs, spans and metrics | OpenTelemetry backends and Phoenix, when configured | Backend retention | Not product data |
 
 ## Data that leaves Storyhand

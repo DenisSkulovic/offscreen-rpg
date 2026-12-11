@@ -1,7 +1,7 @@
 # 0012 | Agents run on the Vercel AI SDK with Mastra workspace tools, reaching models through OpenRouter
 
 - **Status:** Accepted
-- **Date:** 2026-12-10
+- **Date:** 2026-12-11
 - **Scope:** Architecture
 - **Decided by:** Owner
 
@@ -20,8 +20,8 @@ The [Wave V technology consolidation](https://github.com/DenisSkulovic/offscreen
 ## Decision drivers
 
 - **Spending custody on every physical send.** Each model call is admitted, permitted once and settled, and an uncertain send is not retried ([durability and recovery](../system/durability-and-recovery.md#required-behavior), [financial integrity](../system/financial-integrity.md#required-behavior)).
-- **One durable progress authority.** The same turn runs as Temporal workflow code, and Temporal alone records progress ([Agents required behavior](../../packages/ai/agents/REQUIREMENTS.md#required-behavior)).
-- **Admitted, authorized tool effects.** A whole proposal batch is admitted before any effect, and each effect is authorized by its owner ([Agents required behavior](../../packages/ai/agents/REQUIREMENTS.md#required-behavior)).
+- **One durable progress authority.** The same turn runs as Temporal workflow code, and Temporal alone records progress ([durable execution](../architecture/concepts/durable-execution.md), [Agents invariants](../../packages/ai/agents/REQUIREMENTS.md#invariants)).
+- **Admitted, authorized tool effects.** A whole proposal batch is admitted before any effect, and each effect is authorized by its owner ([model tools and agent execution](../system/security-boundaries.md#model-tools-and-agent-execution)).
 - **Bounded work.** Steps, calls, attempts and context stay within admitted limits ([Agents bounds](../../packages/ai/agents/REQUIREMENTS.md#bounds)).
 - **Model choice without per-provider accounts or an operated gateway.** Operability and cost.
 - **Maintainability.** Little application-owned machinery where a maintained library provides the same thing.
@@ -51,7 +51,7 @@ Mastra's Agent, Memory, Workflows and Server are not part of this decision, and 
 - Temporal stays the only progress record, and every model call passes through the guarded step that Usage controls.
 - Storyhand owns the turn loop and its tests: admission, outcomes, context assembly and limits.
 - Changing model or provider is a route choice inside OpenRouter, not new integration code.
-- Mastra's tool schemas apply their own defaults, so the bindings record both the raw and the effective input for each effect. Known Mastra tool defects, such as host paths in write results and a stale-write check that is not atomic, have to be contained in the bindings.
+- Mastra's tool schemas apply their own defaults, so the bindings record both the raw and the effective input for each effect. Mastra tool behavior that the guarantees do not accept has to be contained in the bindings.
 - Mastra releases very often, so each upgrade of the pinned version needs the tool behavior rechecked.
 - OpenRouter is a single point of failure for story writing and adds a fee on top of model prices. Structured output and tool support vary by underlying provider, so each route has to be checked.
 - Streaming, delegation and conversations are not provided by this loop and need their own designs.
@@ -64,9 +64,10 @@ Mastra's Agent, Memory, Workflows and Server are not part of this decision, and 
 
 ## Realized in
 
-- [Agents selected boundary](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/agent-core.md#selected-boundary)
+- [Durable execution](../architecture/concepts/durable-execution.md)
+- [Security boundaries: model tools and agent execution](../system/security-boundaries.md#model-tools-and-agent-execution)
 - [Agents required behavior](../../packages/ai/agents/REQUIREMENTS.md#required-behavior)
-- [AI-D01 OpenRouter-first E1](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/inference.md#ai-d01-openrouter-first-e1)
+- [Models requirements](../../packages/ai/models/CONTRACT.md)
 - [Building blocks](../architecture/building-blocks.md)
 - [Context](../architecture/context.md)
 - [Continuing a story](../architecture/runtime/continuing-a-story.md)

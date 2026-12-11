@@ -1,7 +1,7 @@
 # 0013 | OpenTelemetry and Pino for logs, traces and metrics, with agent traces sent separately to Phoenix
 
 - **Status:** Accepted
-- **Date:** 2026-12-10
+- **Date:** 2026-12-11
 - **Scope:** Architecture
 - **Decided by:** Owner
 
@@ -17,11 +17,11 @@ For agent trajectories, the [agent observability design](https://github.com/Deni
 
 ## Decision drivers
 
-- **Telemetry does not change the outcome.** Export failure, outage or overflow loses telemetry and nothing else ([observability invariants](../system/observability-and-operability.md#invariants), [package invariants](../../packages/foundation/observability/README.md#invariants)).
+- **Telemetry does not change the outcome.** Export failure, outage or overflow loses telemetry and nothing else ([observability invariants](../system/observability-and-operability.md#invariants), [package invariants](../../packages/foundation/observability/REQUIREMENTS.md#invariants)).
 - **No protected content in ordinary telemetry.** No story text, prompts, model output, credentials or user identifiers, with bounded vocabularies ([privacy invariants](../system/privacy-and-data-lifecycle.md#invariants)).
 - **Optional activation and useful coverage.** Logs, runtime metrics, HTTP and database diagnostics, and a navigable operator view, all switched off unless configured ([telemetry](../system/observability-and-operability.md#telemetry)).
 - **Agent observability.** A developer can inspect a selected Storyteller attempt, failed and held attempts included ([telemetry](../system/observability-and-operability.md#telemetry)).
-- **Bounded workstation resources.** Every queue and service has a ceiling ([observability bounds](../../infra/kubernetes/platform/observability/REQUIREMENTS.md)).
+- **Bounded workstation resources.** Every queue and service has a ceiling ([development group bounds](../../infra/platform/observability/dev/REQUIREMENTS.md#bounds), [Phoenix bounds](../../infra/platform/observability/phoenix/REQUIREMENTS.md#bounds)).
 - **Replaceable backends.** Applications know only a standard endpoint, not a vendor. Portability.
 - **Maintainability.** Native SDKs instead of application-owned telemetry machinery.
 
@@ -50,11 +50,11 @@ We will instrument every Node process with one OpenTelemetry Node SDK and Pino, 
 - Several OpenTelemetry JavaScript packages are still pre-1.0, so upgrades need care.
 - Phoenix annotations and its interface are mutable working analysis, not authoritative records; Story Play, Usage and Temporal stay the records.
 - Inspecting real prompts and outputs of an attempt needs a further design for per-read audit and erasure before Phoenix can serve it.
-- The release environment's telemetry has to live outside the cluster's failure domain, which this decision does not settle.
+- Release telemetry leaves the cluster through a Collector exporting OTLP to a backend in a separate failure domain, as the [release observability requirements](../../infra/kubernetes/platform/observability/REQUIREMENTS.md) state.
 
 ## Revisit when
 
-- The release environment design selects an off-cluster telemetry destination that cannot receive OTLP.
+- The release backend can no longer receive OTLP.
 - Phoenix cannot meet the protected-inspection requirements for real attempts, such as per-read audit and erasure.
 - A measured application-side telemetry overhead misses an objective set for it.
 - Agent trace volume exceeds what Phoenix can hold within the workstation bounds.
@@ -64,6 +64,7 @@ We will instrument every Node process with one OpenTelemetry Node SDK and Pino, 
 - [Telemetry](../architecture/concepts/telemetry.md)
 - [Context](../architecture/context.md)
 - [Deployment](../architecture/deployment.md)
-- [Accepted observability architecture](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/observability-native-infrastructure.md#accepted-architecture)
-- [Agent observability](https://github.com/DenisSkulovic/offscreen-rpg/blob/95ee240012257ed3c21e5df664e62678a5029407/docs/system/platform/observability-native-infrastructure.md#agent-observability)
+- [Development Grafana group requirements](../../infra/platform/observability/dev/REQUIREMENTS.md)
+- [Development Phoenix requirements](../../infra/platform/observability/phoenix/REQUIREMENTS.md)
+- [Release observability requirements](../../infra/kubernetes/platform/observability/REQUIREMENTS.md)
 - [Observability package requirements](../../packages/foundation/observability/REQUIREMENTS.md)

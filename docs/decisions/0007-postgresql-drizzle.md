@@ -1,7 +1,7 @@
 # 0007 | PostgreSQL is the one authoritative store, reached through Drizzle and node-postgres, and each package owns its tables
 
 - **Status:** Accepted
-- **Date:** 2026-12-10
+- **Date:** 2026-12-11
 - **Scope:** Architecture
 - **Decided by:** Owner
 
@@ -77,4 +77,4 @@ The database foundation package provides the pool, the Drizzle client and the mi
 - [Solution strategy: one owner for each kind of state](../architecture/solution-strategy.md#p4-one-owner-for-each-kind-of-state)
 - [Transactions and idempotency](../architecture/concepts/transactions-and-idempotency.md)
 - [Data integrity: invariants](../system/data-integrity.md#invariants)
-- [Data ownership](../../../../.agents/rules/stack-data.md#ownership)
+- [Database package requirements](../../packages/foundation/db/REQUIREMENTS.md)

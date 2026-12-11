@@ -1,7 +1,7 @@
 # DOC-REQ-01 | The documentation tree has a target requirement set and specification tests
 
 **Type:** Documentation
-**State:** Done, 2026-12-11. The owner settled decisions D1 to D5, chose the operator service health page, and asked for the work to be committed and pushed to `main`. Decision records 0001 and 0002 stay `(not built)` under the [retrospective decision records proposal](../../../../open/architecture-decisions/PROPOSAL.md).
+**State:** Done, 2026-12-11. The owner settled decisions D1 to D5, chose the operator service health page, and asked for the work to be committed and pushed to `main`. Decision records 0001 and 0002 stay `(not built)` under the [retrospective decision records proposal](../../other/2026-12-11--architecture-decisions/PROPOSAL.md).
 **Parent:** [Component requirements](../../../../open/component-requirements/EPIC.md)
 **Target branch:** `main`
 **Selected by:** owner, 2026-12-11 (in conversation)
@@ -73,7 +73,7 @@ Moved, not dropped: the rules keep the boundary tests, the "belongs elsewhere" t
 
 ## Handoff
 
-- **Not built:** decision records 0001 and 0002 (DOC-10, DOC-37, DOC-38, DOC-41, DOC-46). The [retrospective decision records proposal](../../../../open/architecture-decisions/PROPOSAL.md) supersedes them with 0004 and 0005 once the owner accepts its batch.
+- **Not built:** decision records 0001 and 0002 (DOC-10, DOC-37, DOC-38, DOC-41, DOC-46). The [retrospective decision records proposal](../../other/2026-12-11--architecture-decisions/PROPOSAL.md) supersedes them with 0004 and 0005 once the owner accepts its batch.
 - **Resolved after the merge:** the operator Jobs table states goals, not requirements; the vision's "shows their failed or stale states" clause moved to a new [operator service health](../../../../../docs/product/experience/operator-service-health.md) page as a not-built statement (owner decision, 2026-12-11).
 - **Outside D4 scope:** eight component requirement sets (`domain/admin`, `domain/stories`, `domain/story-play`, `foundation/config`, `tools/api-integration`, `tools/storyteller-publish`, `infra/host`, `infra/monitoring`) still use an older opening and no statement IDs. They are open rows of the [component requirements epic](../../../../open/component-requirements/EPIC.md); each gets the template opening when its unit issue rewrites the set.
 - **Inspection-only statements:** 37 of 67; 30 are tested. Each rule's audit checks the inspection statements by ID.

@@ -1,7 +1,7 @@
 # 0009 | Redis publish and subscribe carries progress hints and development previews from the Worker to the API
 
 - **Status:** Accepted
-- **Date:** 2026-12-10
+- **Date:** 2026-12-11
 - **Scope:** Architecture
 - **Decided by:** Owner
 
@@ -9,7 +9,7 @@
 
 While the Storyteller writes, an open browser should learn that a passage was published or that a status changed, so it can read the new state. In the development deployment, a developer who opted a story into inspection also sees the in-progress text. The Worker does the writing, but the browser's event stream is held by the API, which may run as several processes. Something has to carry a signal from the Worker to every API process.
 
-The [first live writer progress design](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/agent-streaming/E1-DRAFT.md) compared Redis publish and subscribe, PostgreSQL LISTEN/NOTIFY, plain polling, Redis Streams and Temporal queries. The [current candidate (LWP-D01)](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/other/2026-12-10--first-playable/live-writer-progress/E2-CANDIDATE.md), ratified by the owner on 2026-12-06, selected Redis publish and subscribe, with server-sent events to the browser and polling as the fallback. Redis was already a selected optional foundation ([data integrity invariants](../system/data-integrity.md#invariants)), and the 2026-09-17 architecture had named live fan-out as one of its possible uses.
+The [first live writer progress design](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/agent-streaming/E1-DRAFT.md) compared Redis publish and subscribe, PostgreSQL LISTEN/NOTIFY, plain polling, Redis Streams and Temporal queries. The [current candidate (LWP-D01)](https://github.com/DenisSkulovic/offscreen-rpg/blob/e6949d8c7f405f6575cc52b822061829731323a0/work/archive/2026-12/other/2026-12-10--first-playable/live-writer-progress/E2-CANDIDATE.md), ratified by the owner on 2026-12-06, selected Redis publish and subscribe, with server-sent events to the browser and polling as the fallback. Redis was already a selected optional foundation, and the 2026-09-17 architecture had named live fan-out as one of its possible uses.
 
 ## Decision drivers
 
@@ -53,7 +53,7 @@ Previews use a separate Redis user from hints and caching. PostgreSQL reads stay
 - A lost hint, a Redis restart or a dropped subscription loses nothing; the stream reconciles from PostgreSQL on connect, on reconnect and with its heartbeat.
 - Each API process holds a dedicated long-lived subscriber connection, separate from the command client and its short timeouts.
 - The story routes in development need a running Redis.
-- In-progress story text passes through Redis in development. Until access isolation of the preview user is proven, the preview stays held ([risks and debt](../architecture/risks-and-debt.md)).
+- Previews would carry in-progress story text through Redis in development; the development Redis has no preview user today, and the preview stays held until access isolation of that user is proven ([risks and debt](../architecture/risks-and-debt.md)).
 - There is no ordering or delivery guarantee for hints, so a hint is only ever a prompt to re-read.
 
 ## Revisit when

@@ -1,7 +1,7 @@
 # 0010 | S3-compatible object storage holds large immutable bytes, with SeaweedFS locally
 
 - **Status:** Accepted
-- **Date:** 2026-12-10
+- **Date:** 2026-12-11
 - **Scope:** Architecture
 - **Decided by:** Owner
 
@@ -17,7 +17,7 @@ Object storage was not new to the project. The 2026-09-17 architecture listed S3
 
 - **Bounded execution history.** A step whose input exceeds its bound, or an attempt whose history reaches its cutoff, sends no further step ([writing execution](../../packages/domain/story-play/REQUIREMENTS.md#writing-execution)).
 - **Erasure with a stated bound.** Encrypted, access-restricted claim copies held for the execution engine expire under their lifecycle bound ([erasure](../../packages/domain/story-play/REQUIREMENTS.md#erasure)).
-- **Write-once bytes, owned keys.** The storage package does conditional immutable writes and exact bounded reads; callers own keys, authorization and reconciliation ([object storage package](../../packages/foundation/object-storage/README.md), [write-once and read semantics](../../packages/foundation/object-storage/README.md#write-once-and-read-semantics)).
+- **Write-once bytes, owned keys.** The storage package does conditional immutable writes and exact bounded reads; callers own keys, authorization and reconciliation ([object storage requirements](../../packages/foundation/object-storage/REQUIREMENTS.md#required-behavior)).
 - **Portability.** The same code runs against a local provider and a hosted one.
 - **Cost and operability.** Keep the authoritative database and the workflow store free of bulk transient bytes.
 - **Confidentiality.** Large payloads stay encrypted at rest, readable only by the service identities that need them.
@@ -47,14 +47,14 @@ Object storage was not new to the project. The 2026-09-17 architecture listed S3
 
 We will keep large immutable bytes, today the encrypted Temporal payloads too large to keep in history, in a private S3-compatible bucket, written once under content-hash keys through the AWS SDK S3 client, with SeaweedFS as the local provider.
 
-Workflow history and PostgreSQL keep only references to these objects. The storage package knows nothing of Temporal; the shared Temporal payload converter is its consumer.
+Workflow history keeps only a digest-and-size reference to each object. The storage package knows nothing of Temporal; the shared Temporal payload converter is its consumer.
 
 ## Consequences
 
 - Workflow history stays small, so long attempts do not hit the SDK's payload ceiling.
 - Changing provider is a configuration change, provided the provider supports conditional writes.
 - The story routes need a running object store; when it is unavailable, workflow tasks retry until it recovers, and no activity runs meanwhile.
-- Each environment provisions its bucket, lifecycle rule and scoped credentials; the application creates none of them.
+- Each environment provisions its bucket and scoped credentials, and the release environment its expiry rule; the application creates none of them. Development has no expiry rule.
 - Erasure of story content is not instant for claim blobs: they stay encrypted and access-restricted until the lifecycle rule removes them.
 - S3-compatible providers differ in edge behavior, such as conditional write races, so each provider is checked before it is relied on.
 
@@ -70,5 +70,6 @@ Workflow history and PostgreSQL keep only references to these objects. The stora
 - [Building blocks](../architecture/building-blocks.md)
 - [Durable execution](../architecture/concepts/durable-execution.md)
 - [Deployment](../architecture/deployment.md)
-- [Object storage package](../../packages/foundation/object-storage/README.md)
+- [Object storage requirements](../../packages/foundation/object-storage/REQUIREMENTS.md)
+- [Object storage platform](../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior)
 - [Erasure](../../packages/domain/story-play/REQUIREMENTS.md#erasure)
