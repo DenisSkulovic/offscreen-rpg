@@ -46,7 +46,7 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 - **WEB-21** With the panels on, the story and launch pages show the same player screens as without them, with the panels around them.
 - **WEB-22** Under the development server only, Web forwards `/api` and every path below it, and no other path, to the configured loopback API. In every other phase it forwards nothing.
 - **WEB-23** The development forwarding verifies the API's certificate against the checkout's own API certificate, trusting no other authority and disabling no check, before it sends a cookie or a body; a foreign listener on the API's address, including after the API is replaced, receives no cookie. (demonstration)
-- **WEB-55** The development forwarding removes the `traceparent`, `tracestate` and `baggage` headers from each browser request it forwards, so only Web's own server sets trace context on a request to the API. (not built)
+- **WEB-55** The development forwarding removes the `traceparent`, `tracestate` and `baggage` headers from each browser request it forwards, so only Web's own server sets trace context on a request to the API.
 
 **Response headers.** Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust-boundaries), and by the OWASP Secure Headers and Content Security Policy guidance and the [Next.js Content Security Policy guide](https://nextjs.org/docs/app/guides/content-security-policy).
 
@@ -83,10 +83,10 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 **Diagnostics.** Constrained by [telemetry](../../docs/system/observability-and-operability.md#telemetry); the provider is the [observability package](../../packages/foundation/observability/REQUIREMENTS.md), and the content rules are [no private content in ordinary telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants).
 
 - **WEB-39** The server enrolls in the common telemetry as `game-web`, with export off unless it is enabled.
-- **WEB-40** Each request for a page or a route handler records one duration observation with its method, route template, status, and whether it completed or was aborted. Static assets are not observed. (not built)
-- **WEB-41** Each server-side request is one trace: a server span named by its route template, with a child span for each API call made while serving it, and that call carries the trace context to the API. (not built)
-- **WEB-42** Each failed server-side request (an unexpected error, a status of `500` or above, or an abort) writes one log record with the route template, the status or abort, the error's class, its reference and the trace identifier. (not built)
-- **WEB-43** The reference the error page shows (WEB-28) is the reference recorded for that failure (WEB-42), so a reference a person quotes finds its record. (not built)
+- **WEB-40** Each request for a page or a route handler records one duration observation with its method, route template, status, and whether it completed or was aborted. Static assets are not observed.
+- **WEB-41** Each server-side request is one trace: a server span named by its route template, with a child span for each API call made while serving it, and that call carries the trace context to the API.
+- **WEB-42** Each failed server-side request (an unexpected error, a status of `500` or above, or an abort) writes one log record with the route template, the status or abort, the error's class, its reference and the trace identifier.
+- **WEB-43** The reference the error page shows (WEB-28) is the reference recorded for that failure (WEB-42), so a reference a person quotes finds its record.
 
 **Browser diagnostics.** Constrained by [telemetry](../../docs/system/observability-and-operability.md#telemetry) and [no private content in ordinary telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants); the metrics are the [Core Web Vitals](https://web.dev/articles/vitals).
 

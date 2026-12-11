@@ -1,13 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { register } from 'node:module';
+import { trace } from '@opentelemetry/api';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-grpc';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-grpc';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-grpc';
 import { PinoInstrumentation } from '@opentelemetry/instrumentation-pino';
 import { RuntimeNodeInstrumentation } from '@opentelemetry/instrumentation-runtime-node';
+import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
-import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
+import {
+  AggregationType,
+  PeriodicExportingMetricReader,
+  type ViewOptions,
+} from '@opentelemetry/sdk-metrics';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import {
   BatchSpanProcessor,
@@ -30,6 +36,13 @@ export interface TelemetryOptions {
   readonly traces?: boolean | undefined;
   /** With traces on, a span for which this is not `true` is dropped before the export queue. */
   readonly admitSpan?: ((span: ReadableSpan) => boolean) | undefined;
+  /**
+   * With traces on, the only span attribute keys exported. Events and status descriptions are
+   * never exported then: they carry exception messages and stacks.
+   */
+  readonly spanAttributes?: readonly string[] | undefined;
+  /** With traces on, a client span for each `fetch`, which carries its trace context. */
+  readonly fetch?: boolean | undefined;
   /** Fraction of new traces recorded, in [0, 1]; default 1 (every trace). */
   readonly sampleRatio?: number | undefined;
   /** `pg` query durations, and no `pg` spans; API and Worker set it in development. */
@@ -57,40 +70,73 @@ const BATCH = {
 } as const;
 const METRIC_INTERVAL_MS = 15_000;
 
-/** Passes `next` only the ended spans `admit` accepts. A span `admit` throws on is dropped. */
-function dropUnadmitted(
-  admit: (span: ReadableSpan) => boolean,
-  next: SpanProcessor,
-): SpanProcessor {
+/** The `fetch` instrumentation's own metric names its peer; only its spans are wanted. */
+const NO_FETCH_METRICS: ViewOptions = {
+  meterName: '@opentelemetry/instrumentation-undici',
+  aggregation: { type: AggregationType.DROP },
+};
+
+/** A copy of `span` with only the `keys` attributes, and no events, links or status description. */
+function withOnly(keys: ReadonlySet<string>, span: ReadableSpan): ReadableSpan {
+  const kept = Object.fromEntries(
+    Object.entries(span.attributes).filter(([key]) => keys.has(key)),
+  );
   return {
-    onStart: (span, parentContext) => {
-      next.onStart(span, parentContext);
-    },
-    onEnd(span) {
-      let admitted = false;
-      try {
-        admitted = admit(span) === true;
-      } catch {
-        // Unreadable spans are not exported.
-      }
-      if (admitted) {
-        next.onEnd(span);
-      }
-    },
-    forceFlush: () => next.forceFlush(),
-    shutdown: () => next.shutdown(),
+    name: span.name,
+    kind: span.kind,
+    spanContext: () => span.spanContext(),
+    ...(span.parentSpanContext && {
+      parentSpanContext: span.parentSpanContext,
+    }),
+    startTime: span.startTime,
+    endTime: span.endTime,
+    status: { code: span.status.code },
+    attributes: kept,
+    links: [],
+    events: [],
+    duration: span.duration,
+    ended: span.ended,
+    resource: span.resource,
+    instrumentationScope: span.instrumentationScope,
+    droppedAttributesCount:
+      span.droppedAttributesCount +
+      Object.keys(span.attributes).length -
+      Object.keys(kept).length,
+    droppedEventsCount: span.droppedEventsCount + span.events.length,
+    droppedLinksCount: span.droppedLinksCount + span.links.length,
   };
 }
 
-function spanExport(
-  url: string,
-  admit: TelemetryOptions['admitSpan'],
-): SpanProcessor {
+/**
+ * Queues each ended span `admitSpan` accepts (a span it throws on is dropped), reduced to the
+ * `spanAttributes` keys when they are given.
+ */
+function spanExport(url: string, options: TelemetryOptions): SpanProcessor {
   const batch = new BatchSpanProcessor(
     new OTLPTraceExporter({ url, timeoutMillis: BATCH.exportTimeoutMillis }),
     BATCH,
   );
-  return admit ? dropUnadmitted(admit, batch) : batch;
+  const { admitSpan } = options;
+  const keys = options.spanAttributes && new Set(options.spanAttributes);
+  return {
+    onStart: (span, parentContext) => {
+      batch.onStart(span, parentContext);
+    },
+    onEnd(span) {
+      let admitted: boolean;
+      try {
+        admitted = admitSpan ? admitSpan(span) === true : true;
+      } catch {
+        // Unreadable spans are not exported.
+        admitted = false;
+      }
+      if (admitted) {
+        batch.onEnd(keys ? withOnly(keys, span) : span);
+      }
+    },
+    forceFlush: () => batch.forceFlush(),
+    shutdown: () => batch.shutdown(),
+  };
 }
 
 /**
@@ -129,6 +175,31 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
   }
 }
 
+/** The service, a new instance id and the deployment: every signal's only resource attributes. */
+function identity(options: TelemetryOptions) {
+  return resourceFromAttributes({
+    'service.name': options.serviceName,
+    'service.instance.id': randomUUID(),
+    ...(options.deployment
+      ? { 'deployment.environment.name': options.deployment }
+      : {}),
+  });
+}
+
+/** Span export, sampling and the `fetch` client spans; nothing without `traces`. */
+function traceParts(url: string, options: TelemetryOptions, ratio: number) {
+  if (options.traces !== true) {
+    return { spanProcessors: [], instrumentations: [], views: [] };
+  }
+  const fetch = options.fetch === true;
+  return {
+    spanProcessors: [spanExport(url, options)],
+    sampler: new TraceIdRatioBasedSampler(ratio),
+    instrumentations: fetch ? [new UndiciInstrumentation()] : [],
+    views: fetch ? [NO_FETCH_METRICS] : [],
+  };
+}
+
 function startSdk(
   options: TelemetryOptions,
   url: string,
@@ -140,18 +211,12 @@ function startSdk(
     register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
   }
 
-  const traces = options.traces === true;
+  const tracing = traceParts(url, options, ratio);
   const postgres = options.postgres === true ? postgresMetrics() : undefined;
   const sdk = new NodeSDK({
     // Explicit identity only: no host, process or environment-derived resource attributes.
     autoDetectResources: false,
-    resource: resourceFromAttributes({
-      'service.name': options.serviceName,
-      'service.instance.id': randomUUID(),
-      ...(options.deployment
-        ? { 'deployment.environment.name': options.deployment }
-        : {}),
-    }),
+    resource: identity(options),
     logRecordProcessors: [
       new BatchLogRecordProcessor({
         exporter: new OTLPLogExporter({
@@ -171,16 +236,22 @@ function startSdk(
         exportTimeoutMillis: BATCH.exportTimeoutMillis,
       }),
     ],
-    spanProcessors: traces ? [spanExport(url, options.admitSpan)] : [],
-    ...(traces ? { sampler: new TraceIdRatioBasedSampler(ratio) } : {}),
+    spanProcessors: tracing.spanProcessors,
+    ...(tracing.sampler ? { sampler: tracing.sampler } : {}),
     instrumentations: [
       new PinoInstrumentation(),
       new RuntimeNodeInstrumentation({ monitoringPrecision: 5000 }),
       ...(postgres ? [postgres.instrumentation] : []),
+      ...tracing.instrumentations,
     ],
-    ...(postgres ? { views: postgres.views } : {}),
+    views: [...(postgres?.views ?? []), ...tracing.views],
   });
   sdk.start();
+  // Bound to the registered provider explicitly: a bundler (Next's, for Web) can give an
+  // instrumentation its own copy of the API, whose tracer then never records.
+  for (const instrumentation of tracing.instrumentations) {
+    instrumentation.setTracerProvider(trace.getTracerProvider());
+  }
   postgres?.withoutSpans();
 
   let stopped: Promise<void> | undefined;

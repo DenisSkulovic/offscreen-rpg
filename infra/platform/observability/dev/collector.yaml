@@ -21,7 +21,8 @@ processors:
     log_statements:
       - set(log.cache["keys"], Len(log.attributes))
       # `service` is the logger's own name, on every record.
-      - keep_keys(log.attributes, ["service", "requestId", "responseTime", "method", "status", "route"]) where IsMatch(log.body, "^request (completed|failed|aborted)$")
+      - keep_keys(log.attributes, ["service", "requestId", "responseTime", "method", "status", "route"]) where resource.attributes["service.name"] == "game-api" and IsMatch(log.body, "^request (completed|failed|aborted)$")
+      - keep_keys(log.attributes, ["service", "method", "status", "route", "errorClass", "reference"]) where resource.attributes["service.name"] == "game-web" and IsMatch(log.body, "^request (failed|aborted)$")
       - keep_keys(log.attributes, ["service", "requestId", "status", "code"]) where log.body == "request exception"
       - keep_keys(log.attributes, ["service", "port"]) where log.body == "api listening"
       - keep_keys(log.attributes, ["service", "activity", "role", "system", "source", "unitId", "attempt"]) where log.body == "activity started"
@@ -50,6 +51,8 @@ processors:
       - set(span.cache["keys"], Len(span.attributes))
       - keep_keys(span.attributes, ["http.request.method", "offscreen.http.outcome", "http.response.status_code", "http.route"]) where scope.name == "offscreen.http"
       - keep_keys(span.attributes, ["offscreen.operation.outcome"]) where scope.name == "offscreen.api.operations"
+      - keep_keys(span.attributes, ["next.span_type", "next.route", "next.rsc", "http.route", "http.method", "http.status_code", "error.type"]) where scope.name == "next.js"
+      - keep_keys(span.attributes, ["http.request.method", "http.response.status_code", "error.type"]) where scope.name == "@opentelemetry/instrumentation-undici"
       - keep_keys(span.attributes, ["messaging.system", "messaging.destination.name", "offscreen.worker.role", "offscreen.worker.unit.kind", "offscreen.worker.unit.attempt", "offscreen.worker.outcome", "messaging.operation.type", "messaging.message.id"]) where scope.name == "offscreen.worker"
       - set(span.attributes["offscreen.undeclared"], true) where Len(span.attributes) != span.cache["keys"]
   filter/admission:
@@ -60,7 +63,7 @@ processors:
       - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
       - log.attributes["offscreen.undeclared"] == true
       - not IsString(log.body)
-      - resource.attributes["service.name"] == "game-web"
+      - resource.attributes["service.name"] == "game-web" and not IsMatch(log.body, "^(request failed|request aborted)$")
       - resource.attributes["service.name"] == "game-api" and not IsMatch(log.body, "^(request completed|request failed|request aborted|request exception|api listening|database connection error outside a request|api startup failed|api fatal error|api shutdown forced|nest warning|nest error|redis connection error|story play attempt start failed; left to the reconciler)$")
       - resource.attributes["service.name"] == "game-worker" and not IsMatch(log.body, "^(worker starting|worker stopped|worker failed|worker diagnostic|database connection error|redis error|redis connection error|story play opening start failed; left to the reconciler|story play reconciliation of a row failed|story play attempt start failed; left to the reconciler|activity started|activity completed|activity cancelled|activity failed)$")
     metric_conditions:
@@ -68,7 +71,7 @@ processors:
       - resource.attributes["deployment.environment.name"] != "development"
       - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
       - datapoint.attributes["offscreen.undeclared"] == true
-      - resource.attributes["service.name"] == "game-web" and not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active)$")
+      - resource.attributes["service.name"] == "game-web" and not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active|http[.]server[.]request[.]duration)$")
       - resource.attributes["service.name"] == "game-api" and not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active|http[.]server[.]request[.]duration|db[.]client[.]connection[.]count|db[.]client[.]connection[.]limit|db[.]client[.]connection[.]pending_requests|db[.]client[.]operation[.]duration)$")
       - resource.attributes["service.name"] == "game-worker" and not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active|db[.]client[.]connection[.]count|db[.]client[.]connection[.]limit|db[.]client[.]connection[.]pending_requests|db[.]client[.]operation[.]duration|messaging[.]process[.]duration|offscreen[.]worker[.]unit[.](wait[.]duration|active|limit|unstarted)|offscreen[.]worker[.]drain[.](duration|units_stopped)|offscreen[.]worker[.]source[.](state|connected))$")
     trace_conditions:
@@ -76,9 +79,9 @@ processors:
       - resource.attributes["deployment.environment.name"] != "development"
       - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
       - span.attributes["offscreen.undeclared"] == true
-      - resource.attributes["service.name"] == "game-web"
       - resource.attributes["service.name"] == "game-api" and scope.name != "offscreen.http" and scope.name != "offscreen.api.operations"
       - resource.attributes["service.name"] == "game-worker" and scope.name != "offscreen.worker"
+      - resource.attributes["service.name"] == "game-web" and scope.name != "offscreen.http" and scope.name != "next.js" and scope.name != "@opentelemetry/instrumentation-undici"
   transform/sanitize:
     error_mode: propagate
     log_statements:

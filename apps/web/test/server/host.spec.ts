@@ -212,6 +212,7 @@ test.describe('the process lifecycle', () => {
         OFFSCREEN_TEST_CRASH: crash,
       });
       try {
+        web.process.kill('SIGUSR2');
         const code = await Promise.race([
           web.exited,
           new Promise((resolve) =>

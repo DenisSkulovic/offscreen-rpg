@@ -38,6 +38,7 @@ const markers = {
   message: randomUUID(),
   resource: `leak-host-${randomBytes(4).toString('hex')}`,
   foreign: randomUUID(),
+  web: randomUUID(),
   staging: randomUUID(),
 };
 
@@ -178,6 +179,10 @@ before(
       timeoutMs: 180_000,
     });
     await produce('game-api', 'development');
+    await produce('game-web', 'development', {
+      declared: markers.web,
+      resource: undefined,
+    });
     await produce('game-unknown', 'development', {
       declared: markers.foreign,
       resource: undefined,
@@ -550,16 +555,75 @@ test(
   },
 );
 
-// (not built) The Web's request, failure, span and browser report signals.
+test('OBG-30 the Web request metric, failure records and spans are admitted', async () => {
+  const streams = await eventually(async () => {
+    const found = await logs(
+      `{service_name="game-web"} | reference="${markers.web}"`,
+    );
+    return found.length > 0 ? found : undefined;
+  });
+  assert.ok(streams, 'the Web failure record never arrived');
+  assert.equal(streams[0].stream.errorClass, 'SessionBackendError');
+  const traceId = streams[0].stream.trace_id;
+  const trace = await eventually(async () => {
+    const found = await proxy('offscreen-traces', `/api/traces/${traceId}`);
+    return found.status === 200 && found.text.includes('instrumentation-undici')
+      ? found
+      : undefined;
+  });
+  assert.ok(trace, 'Tempo does not hold the whole Web trace');
+  assert.match(trace.text, /GET \/stories\/\[storyId\]/);
+  assert.match(trace.text, /render route \(app\)/);
+  const series = await eventually(async () => {
+    const found = await prom(
+      'http_server_request_duration_seconds_count{service_name="game-web",http_route="/stories/[storyId]"}',
+    );
+    return found.length > 0 ? found : undefined;
+  });
+  assert.ok(series, 'the Web request duration was dropped');
+});
+
+test('OBG-31 the Overview dashboard shows the Web request rate, server errors and latency by route template', () => {
+  const overview = JSON.parse(
+    readFileSync(
+      join(
+        ROOT,
+        'infra/platform/observability/dashboards/shared/overview.json',
+      ),
+      'utf8',
+    ),
+  );
+  const web = overview.panels
+    .flatMap((panel) => panel.targets ?? [])
+    .map(({ expr }) => expr ?? '')
+    .filter((expr) => expr.includes('service_name="game-web"'));
+  assert.ok(
+    web.some(
+      (expr) =>
+        /http_route/.test(expr) &&
+        /rate\(http_server_request_duration_seconds_count/.test(expr),
+    ),
+    'no Web request rate by route',
+  );
+  assert.ok(
+    web.some((expr) => /http_response_status_code=~"5\.\."/.test(expr)),
+    'no Web server errors',
+  );
+  assert.ok(
+    web.some((expr) =>
+      /histogram_quantile\(0\.95, sum by \(le, http_route\)/.test(expr),
+    ),
+    'no Web latency by route',
+  );
+});
+
+// (not built) The Web's browser report signals arrive with the browser reports (WEB-51 to WEB-54).
+test('OBG-30 Web Vitals and browser error records are admitted', {
+  todo: 'OBG-30 is not built for browser reports',
+});
 test(
-  'OBG-30 the Web request metric, failure records, spans and Web Vitals are admitted',
+  'OBG-31 the Overview dashboard shows Web Vitals at p75 by route template',
   {
-    todo: 'OBG-30 is not built',
-  },
-);
-test(
-  'OBG-31 the Overview dashboard shows the Web by route template, with Web Vitals at p75',
-  {
-    todo: 'OBG-31 is not built',
+    todo: 'OBG-31 is not built for Web Vitals',
   },
 );

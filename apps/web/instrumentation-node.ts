@@ -7,19 +7,28 @@ import type { Logger } from '@offscreen/observability';
 const SHUTDOWN_DEADLINE_MS = 20_000;
 
 /**
+ * The only span attributes Web exports (WEB-47): methods, statuses, route templates, outcomes
+ * and error types. Next's own spans and `fetch` spans also carry URLs, peers and exceptions.
+ */
+const SPAN_ATTRIBUTES = [
+  'http.request.method',
+  'http.response.status_code',
+  'http.route',
+  'offscreen.http.outcome',
+  'error.type',
+  'http.method',
+  'http.status_code',
+  'next.span_type',
+  'next.route',
+  'next.rsc',
+];
+
+/**
  * The Node server's startup, imported by `instrumentation.ts` only in the Node runtime. It refuses
- * invalid configuration, makes an unhandled failure end the process, bounds shutdown, and enrolls
- * in telemetry: logs and Node runtime metrics, no tracer provider, export off unless enabled.
+ * invalid configuration, enrolls in telemetry (export off unless enabled), observes requests,
+ * makes an unhandled failure end the process, and bounds shutdown.
  */
 export async function registerNodeServer() {
-  const { createLogger } = await import('@offscreen/observability');
-  const logger = createLogger({ serviceName: 'game-web' });
-  // Crash-only in production; `next dev` keeps Next's overlay for an unhandled failure.
-  if (process.env.NODE_ENV === 'production') {
-    exitOnUnhandledFailure(logger);
-  }
-  limitShutdown(logger);
-
   const { readTelemetryConfig } =
     await import('@offscreen/observability/config');
   const { resolveApiInternalUrl } =
@@ -39,20 +48,43 @@ export async function registerNodeServer() {
     invalid.push(...(names ? names.split(', ') : ['telemetry settings']));
   }
   if (!telemetry || invalid.length > 0) {
-    logger.fatal({ invalid }, 'web startup refused');
+    const { createLogger } = await import('@offscreen/observability');
+    createLogger({ serviceName: 'game-web' }).fatal(
+      { invalid },
+      'web startup refused',
+    );
     process.exit(1);
   }
 
+  // Next's own fetch spans name the URL; the `fetch` instrumentation's span replaces them.
+  process.env.NEXT_OTEL_FETCH_DISABLED = '1';
   const { startTelemetry } = await import('@offscreen/observability/startup');
   startTelemetry({
     serviceName: 'game-web',
     enabled: telemetry.enabled,
     endpoint: telemetry.endpoint,
     deployment: telemetry.deployment,
-    traces: false,
+    traces: true,
+    fetch: true,
+    spanAttributes: SPAN_ATTRIBUTES,
+    // Next starts the proxy's span from the browser's trace context, whatever is active; it is
+    // the only span outside the request's own trace (WEB-41).
+    admitSpan: (span) =>
+      span.attributes['next.span_type'] !== 'Middleware.execute',
     // Next standalone does not trace the hook package.
     esmHook: false,
   });
+
+  // Loaded after the start, so its records are exported.
+  const { createLogger } = await import('@offscreen/observability');
+  const logger = createLogger({ serviceName: 'game-web' });
+  const { observeRequests } = await import('./src/server/request-telemetry');
+  observeRequests(logger);
+  // Crash-only in production; `next dev` keeps Next's overlay for an unhandled failure.
+  if (process.env.NODE_ENV === 'production') {
+    exitOnUnhandledFailure(logger);
+  }
+  limitShutdown(logger);
 }
 
 /**
@@ -61,8 +93,7 @@ export async function registerNodeServer() {
  */
 function exitOnUnhandledFailure(logger: Logger): void {
   const fail = (error: unknown) => {
-    const errorClass =
-      error instanceof Error ? error.constructor.name : typeof error;
+    const errorClass = error instanceof Error ? error.name : typeof error;
     logger.fatal({ errorClass }, 'web process failed');
     process.exit(1);
   };

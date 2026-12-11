@@ -6,6 +6,9 @@ import { NextResponse, type NextRequest } from 'next/server';
  * layout renders dynamically so that every page carries it.
  */
 export function proxy(request: NextRequest): NextResponse {
+  if (request.nextUrl.pathname.startsWith('/api/')) {
+    return forwardToApi(request);
+  }
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const policy = contentSecurityPolicy(
     nonce,
@@ -16,6 +19,24 @@ export function proxy(request: NextRequest): NextResponse {
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('content-security-policy', policy);
   return response;
+}
+
+const TRACE_CONTEXT = ['traceparent', 'tracestate', 'baggage'];
+
+/**
+ * Development forwards `/api` to the API (next.config.ts). Only Web's own server may set the
+ * trace an API request joins, so the browser's trace context is removed first (WEB-55). In
+ * release the gateway routes `/api` and this never runs for it.
+ */
+function forwardToApi(request: NextRequest): NextResponse {
+  if (process.env.NODE_ENV !== 'development') {
+    return NextResponse.next();
+  }
+  const headers = new Headers(request.headers);
+  for (const name of TRACE_CONTEXT) {
+    headers.delete(name);
+  }
+  return NextResponse.next({ request: { headers } });
 }
 
 function contentSecurityPolicy(nonce: string, development: boolean): string {
@@ -37,10 +58,11 @@ function contentSecurityPolicy(nonce: string, development: boolean): string {
 
 export const config = {
   matcher: [
+    // Every forwarded API request, prefetches included (development only, see forwardToApi).
+    '/api/:path*',
     {
-      // Pages only: not the API, static assets, the image optimizer or the probes.
-      source:
-        '/((?!api(?:/|$)|_next/static|_next/image|healthz/|favicon\\.ico).*)',
+      // Pages: not the API, static assets, the image optimizer or the probes.
+      source: '/((?!api/|_next/static|_next/image|healthz/|favicon\\.ico).*)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },
         { type: 'header', key: 'purpose', value: 'prefetch' },

@@ -12,3 +12,12 @@ export async function register() {
     await registerNodeServer();
   }
 }
+
+/** Next reports each error it handles while serving a request (WEB-42, WEB-43). */
+export async function onRequestError(error: unknown) {
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { recordRequestError } =
+      await import('./src/server/request-telemetry');
+    recordRequestError(error);
+  }
+}

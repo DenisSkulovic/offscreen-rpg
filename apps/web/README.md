@@ -32,7 +32,8 @@ Routes, the screen each one mounts and the product page it realizes:
 - `src/story-host/`: the story and launch page hosts. `ordinary.tsx` is the default; `next.config.ts` swaps in `dev.tsx`, which adds the developer panels, only under `next dev` with `OFFSCREEN_DEV_WORKBENCH=1`.
 - `app/globals.css`, `postcss.config.mjs`: the single Tailwind entry. It imports `@offscreen/design-system/theme.css` and registers each activated app directory and workspace package with an explicit `@source`. `next.config.ts` `transpilePackages` and the `apps/web` dependencies name those same packages: JIT workspace source, no build step, no second compiler.
 - `next.config.ts`: the security headers on every non-`/api` path, and under `next dev` only the `/api/:path*` rewrite to the loopback HTTPS API.
-- `instrumentation.ts`, `instrumentation-node.ts`: process startup (the Node-only part in its own module): refuses invalid configuration, exits on an unhandled failure, bounds shutdown, enrolls in telemetry as `game-web`.
+- `instrumentation.ts`, `instrumentation-node.ts`: process startup (the Node-only part in its own module): refuses invalid configuration, exits on an unhandled failure, bounds shutdown, enrolls in telemetry as `game-web`, with Next's spans reduced to an attribute allowlist and the proxy's span left out.
+- `src/server/request-telemetry.ts`: each request's duration, its own trace (the parent of Next's and `fetch`'s spans) and its failure record, through Node's `http.server.request.start` channel; `onRequestError` adds the error's name and reference. `src/telemetry/routes.ts`: the route templates telemetry may name.
 - `proxy.ts`: the per-request nonce Content Security Policy on pages.
 - `test/server/`: the built-server specification suite (Playwright, stub API, the e2e host alias and egress guard).
 - `e2e/`: the Playwright journey suite of the whole local stack (product and system journeys, not this set's specification tests). The header comment of each spec file says whether its cases have been run.
@@ -57,6 +58,6 @@ Host development refuses app-local `.env*` files in `apps/web`, which Next would
 
 Against the [requirement set](REQUIREMENTS.md), the statements marked `(not built)` and, beyond them:
 
-- **Diagnostics reach nobody.** Web sends only runtime metrics, and the development Collector drops every `game-web` log record ([OBG-30](../../infra/platform/observability/dev/REQUIREMENTS.md)). Next's own spans carry full URLs, so request diagnostics (WEB-40 to WEB-43) need a sanitizing export in the observability package first.
+- **Browser diagnostics.** The browser reports no Web Vitals or errors yet (WEB-51 to WEB-54), so a failure in the browser has no reference (WEB-28).
 - **Release routing.** The release chart still routes `/healthz` publicly and has no pre-stop delay ([workloads WL-14, WL-16](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)).
 - **Knip leads:** `zod` is declared but unused; `page.dev.tsx` and `@offscreen/story-workbench-web` are reported unused because Knip does not read the development page extension.

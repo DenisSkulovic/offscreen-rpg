@@ -33,6 +33,62 @@ const declared = {
   'http.route': '/probe/:id',
 };
 
+// The Web's own signals (OBG-30): a request trace with Next's span and the API call's span, its
+// failure record inside it, and its duration point.
+if (options.service === 'game-web') {
+  const route = '/stories/[storyId]';
+  api.trace.getTracer('offscreen.http').startActiveSpan(
+    `GET ${route}`,
+    {
+      kind: api.SpanKind.SERVER,
+      attributes: {
+        ...declared,
+        'http.route': route,
+        'http.response.status_code': 500,
+      },
+    },
+    (span) => {
+      api.trace.getTracer('next.js', '0.0.1').startActiveSpan(
+        `render route (app) ${route}`,
+        {
+          attributes: {
+            'next.span_type': 'AppRender.getBodyResult',
+            'next.route': route,
+          },
+        },
+        (render) => {
+          api.trace
+            .getTracer('@opentelemetry/instrumentation-undici', '0.33.0')
+            .startSpan('GET', {
+              kind: api.SpanKind.CLIENT,
+              attributes: {
+                'http.request.method': 'GET',
+                'http.response.status_code': 500,
+              },
+            })
+            .end();
+          render.end();
+        },
+      );
+      log.error(
+        {
+          method: 'GET',
+          status: 500,
+          route,
+          errorClass: 'SessionBackendError',
+          reference: markers.declared,
+        },
+        'request failed',
+      );
+      span.end();
+    },
+  );
+  api.metrics
+    .getMeter('offscreen.http')
+    .createHistogram('http.server.request.duration', { unit: 's' })
+    .record(0.01, { ...declared, 'http.route': route });
+}
+
 // Declared: a request span with its request record inside it, and its duration point. The meter's
 // version is one no producer uses (OBG-5).
 api.trace
