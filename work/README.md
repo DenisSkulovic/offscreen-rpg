@@ -48,7 +48,7 @@ Standing is summarized here; each record owns the detail.
 | [SPG-D01 Story Play generation step](open/story-play-generation-step/PROPOSAL.md) | Baseline approved 2026-12-09; [epic](open/story-play-generation-step/implementation/EPIC.md): SPG-01 planned, not selected |
 | [Agent observability](open/agent-observability/EPIC.md) (epic) | Boundary A approved ([design](open/agent-observability/WRITER-QUALITY-EVALUATION.md)); OBS-01 to OBS-03 merged; [OBS-06](open/agent-observability/obs-06-local-acceptance/ISSUE.md) open |
 | [Component requirements](open/component-requirements/EPIC.md) (epic) | Skill, template, worked example and stubs in place; one issue per unit, not selected |
-| [Strict enforcement](open/strict-enforcement/EPIC.md) (epic) | Baseline approved 2026-12-11 (MONO-REQ-02); MONO-05 Done; [fix inventory](open/strict-enforcement/mono-fix-inventory/ISSUE.md) recorded, not selected; MONO-06 next tooling |
+| [Strict enforcement](open/strict-enforcement/EPIC.md) (epic) | Baseline approved 2026-12-11 (MONO-REQ-02); MONO-05 Done; [MONO-04A](open/strict-enforcement/mono-04a-restricted-disables/ISSUE.md) Done; [fix inventory](open/strict-enforcement/mono-fix-inventory/ISSUE.md) recorded; MONO-06 next remaining tooling |
 | [GRAF-D01 operational observability](open/grafana-observability/PROPOSAL.md) | D1 baseline approved; [epic](open/grafana-observability/implementation/EPIC.md): issue 04 open, joint G1–G4 not passed |
 
 ## Elsewhere

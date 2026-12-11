@@ -442,6 +442,17 @@ export default ts.config(
       '@eslint-community/eslint-comments/require-description': 'error',
       // ESLint's reportUnusedDisableDirectives owns unused directives, `eslint-enable` included.
       '@eslint-community/eslint-comments/no-unused-enable': 'off',
+      // Correctness-boundary rules cannot be silenced in source. A finding of that
+      // kind is fixed in the code or decided in this configuration.
+      '@eslint-community/eslint-comments/no-restricted-disable': [
+        'error',
+        '@typescript-eslint/no-explicit-any',
+        '@typescript-eslint/no-non-null-assertion',
+        '@typescript-eslint/no-unsafe-*',
+        '@typescript-eslint/ban-ts-comment',
+        '@typescript-eslint/no-deprecated',
+        'n/no-unsupported-features/*',
+      ],
     },
   },
   {
