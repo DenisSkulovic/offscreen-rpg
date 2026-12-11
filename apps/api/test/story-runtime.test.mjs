@@ -9,6 +9,7 @@ import {
   closeProcessRedis,
   openProcessRedis,
 } from '../dist/src/bootstrap/process-redis.js';
+import { traceIntoExecutions } from '../dist/src/bootstrap/execution-trace.js';
 import { createStoryRuntime } from '../dist/src/bootstrap/story-runtime.js';
 import { readConfig } from '../dist/src/config/env.schema.js';
 
@@ -132,4 +133,23 @@ test('API-62 an unreachable Redis writes a fixed warning and nothing from the er
     ]);
   }
   assert.doesNotMatch(JSON.stringify(lines), /secret-canary|ECONNREFUSED/);
+});
+
+test('API-69 the story runtime starts every execution through the trace interceptor', async (t) => {
+  t.mock.method(Connection, 'connect', async () => ({
+    close: async () => {},
+    plugins: [],
+    workflowService: {},
+  }));
+  const quiet = { warn: () => undefined };
+  const redis = openProcessRedis(readConfig(STORY_ENV).redisUrl, quiet);
+  const runtime = await createStoryRuntime(STORY_ENV, quiet, redis);
+  try {
+    assert.deepEqual(runtime.execution.client.workflow.options.interceptors, [
+      traceIntoExecutions,
+    ]);
+  } finally {
+    await runtime.close();
+    closeProcessRedis(redis);
+  }
 });

@@ -74,6 +74,7 @@ Statements under this heading hold for every role and every source. How each sou
 - **WRK-40** Metrics report the process lifecycle: the drain duration, units stopped at the end of a drain, and changes of each source's connection state.
 - **WRK-41** The process reports its database pool and, in development, the duration of its queries, when its role uses the database ([OBS-15](../../packages/foundation/observability/REQUIREMENTS.md#required-behavior), [OBS-18](../../packages/foundation/observability/REQUIREMENTS.md#required-behavior)). (inspection)
 - **WRK-42** When a unit carries trace context, the Worker continues that trace with one span for the unit, and the unit's log records carry the trace and span identity. A unit without trace context starts a new trace.
+- **WRK-59** A Workflow passes the trace context it was started with (`_tracer-data`, as the API sets it, [API-69](../api/REQUIREMENTS.md#required-behavior)) on to each Activity it schedules, unchanged, so that Activity's unit continues the trace of the request that started the execution (WRK-42). The Workflow makes no span of its own. (not built)
 
 **Configuration and access.** Constrained by [secrets in output](../../docs/system/security-boundaries.md) and the [`apps/worker` law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod).
 

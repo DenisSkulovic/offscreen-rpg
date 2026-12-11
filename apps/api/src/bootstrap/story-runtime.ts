@@ -6,6 +6,7 @@ import {
 import { readStarterRelease } from '@offscreen/content-packages';
 import { createObjectStorage } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
+import { traceIntoExecutions } from './execution-trace.js';
 import {
   composeStoryPlayAuthorities,
   storyPlayRuntime,
@@ -72,7 +73,12 @@ export async function createStoryRuntime(
   });
   // Connected before Redis, so a failure here leaves nothing open.
   const connection = await Connection.connect({ address });
-  const client = new Client({ connection, namespace, dataConverter });
+  const client = new Client({
+    connection,
+    namespace,
+    dataConverter,
+    interceptors: { workflow: [traceIntoExecutions] },
+  });
   const { subscriber, previewSubscriber } = openHintSubscribers(
     redis,
     previewUrl,

@@ -452,9 +452,6 @@ test('API-60 an unhandled rejection writes one fixed record and exits nonzero', 
 });
 
 test.todo(
-  'API-69: in development, a durable execution started by a request carries its trace context',
-);
-test.todo(
   'API-70: a webhook delivery with a missing or invalid signature is refused and nothing is recorded',
 );
 test.todo(

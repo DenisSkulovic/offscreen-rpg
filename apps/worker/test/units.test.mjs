@@ -321,3 +321,7 @@ test('WRK-42: a unit continues the trace it carries in one span, and runs within
   assert.deepEqual(fresh.status, { code: 2 });
   assert.deepEqual(fresh.events, []);
 });
+
+test.todo(
+  'WRK-59: a Workflow passes the trace context it was started with on to each Activity it schedules',
+);
