@@ -32,3 +32,13 @@ Each tooling issue changes quality controls, so its join needs `--allow-control-
 - From MONO-02 review: `@offscreen/web#lint` runs an uncached `next build`, so CI builds Next twice; `next typegen` is the cheaper prerequisite if CI time matters (MONO-06).
 - Workspace `lint` scripts decide admission but are held by review, not the gate, until MONO-06's manifest check.
 - From MONO-03 review: the gate protects plugin umbrella packages (`@eslint-react/eslint-plugin`, `typescript-eslint`) but not the packages that hold their rules; review owns that closure today.
+
+## Owner decisions open (2026-12-11)
+
+- **External wire keys.** `@typescript-eslint/naming-convention` reports about 940 object keys named by external contracts (SQL rows such as `document_id`, provider JSON such as `finish_reason`, SDK fields such as S3 `Body` or OpenAI `baseURL`). As written, code quality allows them only as inline exceptions with a reason. Decide: keep that, or write an exception for keys that mirror an external contract.
+- **Destructured and imported names.** MONO-04 exempts names read from their source (`const { story_id } = row`); code quality does not say so. Confirm or drop the exemption.
+- **Import cycles.** MONO-04 left cycles to dependency-cruiser `no-cycle`, which MONO-05 made an error. Acknowledge the move.
+
+## Next
+
+MONO-06 starts by drafting the `@offscreen/config` requirement set for owner approval, then the manifest linter. The red findings on main (`pnpm lint` about 5,800, `pnpm lint:deps` 13 including 4 `web-peer-isolation` from AW-CONF-01 `a18c1a486`) are fixed by MONO-FIX issues per family.
