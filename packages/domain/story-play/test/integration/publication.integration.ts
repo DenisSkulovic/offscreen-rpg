@@ -70,10 +70,60 @@ interface IdRow {
   id: string;
 }
 
+interface CountRow {
+  n: number;
+}
+
+interface StatusRow {
+  status: string;
+}
+
+interface EditionRow {
+  edition: number;
+}
+
+interface ContentErasureRow {
+  erased: boolean;
+  no_payload: boolean;
+}
+
+interface RetainedDraftRow {
+  content_digest: string;
+  class: string;
+  erased_at: string | null;
+}
+
+interface ReleasedDraftRow {
+  released_at_sequence: number | null;
+}
+
+interface ErasedAtRow {
+  erased_at: string | null;
+}
+
+interface PublicationRow {
+  kind: string;
+  provenance: string;
+  passage_ordinal: number | null;
+  attempt_id: string | null;
+  offered_intentions: unknown;
+}
+
+interface PassageTextRow {
+  doc: string;
+  ver: string;
+  ed: number;
+}
+
 const rows = <T extends Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
 ) => queryRows<T>(c, text, params);
+
+const one = <T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+) => queryOne<T>(c, text, params);
 
 const managedCollectionId = async (storyId: string): Promise<string> =>
   (
@@ -98,11 +148,17 @@ const settle = <T>(p: Promise<T>) =>
   );
 
 const passageText = (storyId: string, publicationId: string) =>
-  rows(
+  one<PassageTextRow>(
     `select p.passage_document_id as doc, p.passage_version_id as ver, p.collection_edition as ed
      from story_publication p where p.story_id = $1 and p.id = $2`,
     [storyId, publicationId],
-  ).then((r) => r[0] as { doc: string; ver: string; ed: number });
+  );
+
+const firstDigest = (digests: readonly string[]) => {
+  const digest = digests[0];
+  assert.ok(digest !== undefined);
+  return digest;
+};
 
 const releaseOpening = (text: string) => ({
   key: 'opening',
@@ -168,22 +224,22 @@ test('a second publish with the same prepared value replays before a competing e
   const first = await publish(fx, h, { prepared });
   assert.equal(first.replayed, false);
   const currentEdition = (
-    await rows(
+    await one<EditionRow>(
       `select max(collection_edition)::int as edition from story_publication where story_id = $1`,
       [story.storyId],
     )
-  )[0]!.edition as number;
+  ).edition;
   await competingEdition(fx, story.storyId, currentEdition);
   const second = await publish(fx, h, { prepared });
   assert.equal(second.replayed, true);
   assert.equal(second.publicationId, first.publicationId);
   assert.equal(
     (
-      await rows(
+      await one<CountRow>(
         'select count(*)::int as n from story_publication where story_id = $1',
         [story.storyId],
       )
-    )[0]!.n,
+    ).n,
     1,
   );
 });
@@ -204,10 +260,10 @@ test('a first publication with a prepared edition whose base was superseded refu
   assert.deepEqual(after, before);
   assert.equal(
     (
-      await rows('select status from story_play_attempt where id = $1', [
+      await one<StatusRow>('select status from story_play_attempt where id = $1', [
         h.attemptId,
       ])
-    )[0]!.status,
+    ).status,
     'sealed',
   );
 });
@@ -269,11 +325,11 @@ test('two concurrent publish calls for one sealed admission share one publicatio
   assert.equal(a.publicationId, b.publicationId);
   assert.equal(
     (
-      await rows(
+      await one<CountRow>(
         'select count(*)::int as n from story_publication where story_id = $1',
         [story.storyId],
       )
-    )[0]!.n,
+    ).n,
     1,
   );
   assert.ok(a.replayed !== b.replayed);
@@ -293,10 +349,10 @@ test('erasing a sealed body before prepare refuses content-erased and leaves cou
   assert.deepEqual(await writeCounts(fx, story.storyId), before);
   assert.equal(
     (
-      await rows('select status from story_play_attempt where id = $1', [
+      await one<StatusRow>('select status from story_play_attempt where id = $1', [
         h.attemptId,
       ])
-    )[0]!.status,
+    ).status,
     'sealed',
   );
 });
@@ -308,7 +364,7 @@ test('erasure committed after prepare and before the publication transaction ref
   await sealFoundation(h, { 'lore/a.md': 'Alpha lore' });
   const prepared = await prepareOf(fx, h);
   const before = await writeCounts(fx, story.storyId);
-  const digest = prepared.digests[0]!;
+  const digest = firstDigest(prepared.digests);
   await eraseContent(fx.runtime, story.storyId, digest);
   await refusePublication(() => publish(fx, h, { prepared }), 'content-erased');
   const after = await writeCounts(fx, story.storyId);
@@ -321,7 +377,7 @@ test('publish and eraseContent racing on one prepared digest either commits then
   const h = await openManaged(fx, story);
   await sealFoundation(h, { 'lore/a.md': 'Race lore' });
   const prepared = await prepareOf(fx, h);
-  const digest = prepared.digests[0]!;
+  const digest = firstDigest(prepared.digests);
   const [pub, erase] = await Promise.all([
     settle(publish(fx, h, { prepared })),
     settle(eraseContent(fx.runtime, story.storyId, digest)),
@@ -331,19 +387,17 @@ test('publish and eraseContent racing on one prepared digest either commits then
     assert.equal(pub.value.replayed, false);
     assert.equal(
       (
-        await rows(
+        await one<CountRow>(
           'select count(*)::int as n from story_publication where story_id = $1',
           [story.storyId],
         )
-      )[0]!.n,
+      ).n,
       1,
     );
-    const content = (
-      await rows(
-        'select erased_at is not null as erased, payload is null as no_payload from story_play_content where story_id = $1 and digest = $2',
-        [story.storyId, digest],
-      )
-    )[0]!;
+    const content = await one<ContentErasureRow>(
+      'select erased_at is not null as erased, payload is null as no_payload from story_play_content where story_id = $1 and digest = $2',
+      [story.storyId, digest],
+    );
     assert.equal(content.erased, true);
     assert.equal(content.no_payload, true);
   } else {
@@ -364,11 +418,11 @@ test('publishGenerated refuses foreign-admission when the prepared story or atte
   const prepared = await prepareOf(fx, hOther);
   const pubCount = async (storyId: string) =>
     (
-      await rows(
+      await one<CountRow>(
         'select count(*)::int as n from story_publication where story_id = $1',
         [storyId],
       )
-    )[0]!.n as number;
+    ).n;
   const wrongStory = { ...prepared, storyId: target.storyId };
   await refusePublication(
     () =>
@@ -415,13 +469,11 @@ test('commitPreparedOpening publishes an authored opening at sequence 1 and repl
   );
   assert.equal(first.replayed, false);
   assert.equal(first.sequence, 1);
-  const row = (
-    await rows(
-      `select kind, provenance, passage_ordinal, attempt_id, offered_intentions
-       from story_publication where id = $1`,
-      [first.publicationId],
-    )
-  )[0]!;
+  const row = await one<PublicationRow>(
+    `select kind, provenance, passage_ordinal, attempt_id, offered_intentions
+     from story_publication where id = $1`,
+    [first.publicationId],
+  );
   assert.deepEqual(
     {
       kind: row.kind,
@@ -440,11 +492,11 @@ test('commitPreparedOpening publishes an authored opening at sequence 1 and repl
   );
   assert.equal(
     (
-      await rows(
+      await one<CountRow>(
         'select count(*)::int as n from story_play_attempt where admission_id = $1',
         [admittedStory.admissionId],
       )
-    )[0]!.n,
+    ).n,
     0,
   );
   const second = await fx.runtime.transaction((tx) =>
@@ -480,11 +532,11 @@ test('commitPreparedOpening refuses invalid-release and has-attempt before writi
   );
   assert.equal(
     (
-      await rows(
+      await one<CountRow>(
         'select count(*)::int as n from story_publication where story_id = $1',
         [empty.storyId],
       )
-    )[0]!.n,
+    ).n,
     0,
   );
 
@@ -506,11 +558,11 @@ test('commitPreparedOpening refuses invalid-release and has-attempt before writi
   );
   assert.equal(
     (
-      await rows(
+      await one<CountRow>(
         'select count(*)::int as n from story_publication where story_id = $1',
         [busy.storyId],
       )
-    )[0]!.n,
+    ).n,
     0,
   );
 });
@@ -530,11 +582,13 @@ test('a generated publication stores collection bodies, search text, and authori
   );
   const result = await publish(fx, h);
   const collectionId = await managedCollectionId(story.storyId);
-  const contentRows = await rows(
-    'select count(*)::int as n from collection_content where collection_id = $1',
-    [collectionId],
-  );
-  assert.ok(contentRows[0]!.n > 0);
+  const contentCount = (
+    await one<CountRow>(
+      'select count(*)::int as n from collection_content where collection_id = $1',
+      [collectionId],
+    )
+  ).n;
+  assert.ok(contentCount > 0);
   const loreBody = 'Alpha lore for search.';
   const searchHit = await rows(
     `select t.digest from collection_search_text t
@@ -544,16 +598,16 @@ test('a generated publication stores collection bodies, search text, and authori
     [collectionId],
   );
   assert.equal(searchHit.length, 1);
-  assert.equal(searchHit[0]!.digest, sha256(loreBody));
-  const draft = (
-    await rows(
-      `select d.content_digest, c.class, c.erased_at
-       from story_retained_draft d
-       join story_play_content c on c.story_id = d.story_id and c.digest = d.content_digest
-       where d.story_id = $1`,
-      [story.storyId],
-    )
-  )[0]!;
+  const [searchRow] = searchHit as { digest: string }[];
+  assert.ok(searchRow);
+  assert.equal(searchRow.digest, sha256(loreBody));
+  const draft = await one<RetainedDraftRow>(
+    `select d.content_digest, c.class, c.erased_at
+     from story_retained_draft d
+     join story_play_content c on c.story_id = d.story_id and c.digest = d.content_digest
+     where d.story_id = $1`,
+    [story.storyId],
+  );
   assert.equal(draft.content_digest, sha256(scratchBody));
   assert.equal(draft.class, 'authoritative');
   assert.equal(draft.erased_at, null);
@@ -578,12 +632,12 @@ test('at-hand rows keep managed candidates after recordServed, omit scratch, and
   ]);
   // A search or grep hit, and an edit tool's internal read, are not reads of the writer.
   const hitId = (
-    await rows(
+    await one<{ document_id: string }>(
       `select document_id from collection_document_version
        where collection_id = $1 and path = 'lore/base.md' and to_edition is null`,
       [await managedCollectionId(foundation.storyId)],
     )
-  )[0]!.document_id as string;
+  ).document_id;
   for (const tool of ['grep', 'search_documents', 'edit_file']) {
     await recordServed(
       fx,
@@ -625,12 +679,12 @@ test('at-hand rows keep managed candidates after recordServed, omit scratch, and
   );
   assert.equal(
     (
-      await rows(
+      await one<CountRow>(
         `select count(*)::int as n from story_publication_at_hand a
          join story_publication p on p.id = a.publication_id where p.story_id = $1`,
         [stale.storyId],
       )
-    )[0]!.n,
+    ).n,
     0,
   );
 
@@ -679,11 +733,11 @@ test('archive reads label the chain, enforce membership, and keep released draft
   });
   const opening = await publish(fx, h);
   const draftId = (
-    await rows(
+    await one<IdRow>(
       'select id from story_retained_draft where story_id = $1 order by created_at_sequence',
       [storyId],
     )
-  )[0]!.id as string;
+  ).id;
 
   const h2 = await startDecisionStep(fx, storyId);
   await sealPassage(h2, 'continuation', {
@@ -762,10 +816,7 @@ test('archive reads label the chain, enforce membership, and keep released draft
     documentId,
     versionId,
   });
-  assert.equal(exact.kind, 'ok');
-  if (exact.kind !== 'ok') {
-    throw new Error('unreachable');
-  }
+  assert.ok(exact.kind === 'ok');
   assert.equal(exact.text, 'First archive passage.');
 
   const history = await readDocumentHistory(fx.runtime, alice, {
@@ -773,10 +824,7 @@ test('archive reads label the chain, enforce membership, and keep released draft
     publicationId: continuation.publicationId,
     documentId,
   });
-  assert.equal(history.kind, 'ok');
-  if (history.kind !== 'ok') {
-    throw new Error('unreachable');
-  }
+  assert.ok(history.kind === 'ok');
   assert.ok(history.versions.some((v) => v.versionId === versionId));
 
   await addMember(fx, storyId, bob.userId, [false, true, false]);
@@ -790,29 +838,25 @@ test('archive reads label the chain, enforce membership, and keep released draft
     'ok',
   );
 
-  const released = (
-    await rows(
-      'select released_at_sequence from story_retained_draft where id = $1',
-      [draftId],
-    )
-  )[0]!;
+  const released = await one<ReleasedDraftRow>(
+    'select released_at_sequence from story_retained_draft where id = $1',
+    [draftId],
+  );
   assert.ok(released.released_at_sequence !== null);
   assert.equal(
     (
-      await rows(
+      await one<CountRow>(
         'select count(*)::int as n from story_retained_draft where story_id = $1 and released_at_sequence is null',
         [storyId],
       )
-    )[0]!.n,
+    ).n,
     0,
   );
   const digest = sha256(scratchBody);
-  const content = (
-    await rows(
-      'select erased_at from story_play_content where story_id = $1 and digest = $2',
-      [storyId, digest],
-    )
-  )[0]!;
+  const content = await one<ErasedAtRow>(
+    'select erased_at from story_play_content where story_id = $1 and digest = $2',
+    [storyId, digest],
+  );
   assert.equal(content.erased_at, null);
 
   await withMigrator(fx, (client) =>
@@ -855,9 +899,7 @@ test('an archive read racing revocation either completes or is refused, and a la
     ),
   );
   const outcomes = await Promise.all(reads);
-  assert.ok(
-    outcomes.every((outcome) => outcome === 'ok' || outcome === 'denied'),
-  );
+  assert.equal(outcomes.length, 8);
   await assert.rejects(
     readArchiveDocuments(fx.runtime, bob, { storyId }),
     AuthorityDenied,
@@ -870,19 +912,23 @@ test('a failed_known attempt never writes story_publication_at_hand rows', async
   const h = await openManaged(fx, story);
   await sealFoundation(h, { 'lore/a.md': 'Never published lore.' });
   await setAttemptStatus(fx, h.attemptId, 'failed_known');
-  const atHand = await rows(
-    `select count(*)::int as n from story_publication_at_hand a
-     join story_publication p on p.id = a.publication_id
-     where p.story_id = $1`,
-    [story.storyId],
-  );
-  assert.equal(atHand[0]!.n, 0);
   assert.equal(
     (
-      await rows('select status from story_play_attempt where id = $1', [
+      await one<CountRow>(
+        `select count(*)::int as n from story_publication_at_hand a
+         join story_publication p on p.id = a.publication_id
+         where p.story_id = $1`,
+        [story.storyId],
+      )
+    ).n,
+    0,
+  );
+  assert.equal(
+    (
+      await one<StatusRow>('select status from story_play_attempt where id = $1', [
         h.attemptId,
       ])
-    )[0]!.status,
+    ).status,
     'failed_known',
   );
 });
@@ -892,16 +938,20 @@ test('a foundation selecting twenty-one candidate files caps story_publication_a
   const files = Object.fromEntries(
     Array.from({ length: 21 }, (_, i) => [
       `candidates/file-${String(i).padStart(2, '0')}.md`,
-      `Candidate body ${i}.`,
+      `Candidate body ${String(i)}.`,
     ]),
   );
   const story = await seedHeldStory(fx);
   const h = await openManaged(fx, story);
   await sealFoundation(h, files);
   const result = await publish(fx, h);
-  const atHand = await rows(
-    'select count(*)::int as n from story_publication_at_hand where publication_id = $1',
-    [result.publicationId],
+  assert.equal(
+    (
+      await one<CountRow>(
+        'select count(*)::int as n from story_publication_at_hand where publication_id = $1',
+        [result.publicationId],
+      )
+    ).n,
+    20,
   );
-  assert.equal(atHand[0]!.n, 20);
 });

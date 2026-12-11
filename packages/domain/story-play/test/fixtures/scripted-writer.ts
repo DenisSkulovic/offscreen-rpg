@@ -11,6 +11,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type { SkillSource } from '@mastra/core/workspace';
 import type {
+  ProposedCall,
   StepObservation,
   TurnPorts,
   ToolOutcome,
@@ -61,12 +62,31 @@ export { runWriterTurn };
 let fetchCalls: string[] = [];
 const realFetch = globalThis.fetch;
 
+function fetchTarget(input: unknown): string {
+  if (typeof input === 'string') {
+    return input;
+  }
+  if (input instanceof URL) {
+    return input.href;
+  }
+  if (
+    typeof input === 'object' &&
+    input !== null &&
+    'url' in input &&
+    typeof input.url === 'string'
+  ) {
+    return input.url;
+  }
+  return JSON.stringify(input);
+}
+
 /** Any provider or network call from a step trips this guard; assert `egressCalls()` is empty in `afterEach`. */
 export function installFetchGuard(): void {
   fetchCalls = [];
   globalThis.fetch = (input: unknown) => {
-    fetchCalls.push(String(input));
-    throw new Error(`egress attempted: ${String(input)}`);
+    const target = fetchTarget(input);
+    fetchCalls.push(target);
+    throw new Error(`egress attempted: ${target}`);
   };
 }
 export function removeFetchGuard(): void {
@@ -83,27 +103,30 @@ export interface ToolResult {
 }
 export type Step = (prior: readonly ToolResult[]) => StepObservation;
 
-export const call = (id: string, toolName: string, input: unknown = {}) => ({
+export const call = (
+  id: string,
+  toolName: string,
+  input: ProposedCall['input'] = {},
+): ProposedCall => ({
   toolCallId: id,
   toolName,
-  input: input as never,
+  input,
 });
-export const proposals = (...calls: ReturnType<typeof call>[]) =>
-  ({
-    kind: 'proposals' as const,
-    calls,
-    responseMessages: [
-      {
-        role: 'assistant' as const,
-        content: calls.map((c) => ({
-          type: 'tool-call' as const,
-          toolCallId: c.toolCallId,
-          toolName: c.toolName,
-          input: c.input,
-        })),
-      },
-    ],
-  }) as StepObservation;
+export const proposals = (...calls: ProposedCall[]): StepObservation => ({
+  kind: 'proposals',
+  calls,
+  responseMessages: [
+    {
+      role: 'assistant',
+      content: calls.map((c) => ({
+        type: 'tool-call',
+        toolCallId: c.toolCallId,
+        toolName: c.toolName,
+        input: c.input,
+      })),
+    },
+  ],
+});
 
 export interface ScriptRun {
   readonly outcome: Awaited<ReturnType<typeof runWriterTurn>>;
@@ -123,12 +146,12 @@ export async function runScripted(
   const results: ToolResult[] = [];
   let generateCalls = 0;
   const ports: TurnPorts = {
-    async generateStep() {
+    generateStep() {
       const step = steps[generateCalls++];
       if (step === undefined) {
         throw new Error('unscripted generateStep');
       }
-      return step(results);
+      return Promise.all([]).then(() => step(results));
     },
     async invokeTool(c) {
       await hooks.beforeInvoke?.(c.toolName, c.ordinal);
@@ -213,14 +236,16 @@ export async function startAttempt(
   const executorRef = `exec-${randomUUID()}`;
   const setId = randomUUID();
   const base = await withMigrator(fx, async (c) => {
-    const row = (
-      await c.query(
-        `select s.managed_collection_id as cid,
-                (select max(edition) from collection_edition e where e.collection_id = s.managed_collection_id)::int as edition
-           from story s where s.id = $1`,
-        [launched.storyId],
-      )
-    ).rows[0] as { cid: string; edition: number };
+    const storyRow = await c.query<{ cid: string; edition: number }>(
+      `select s.managed_collection_id as cid,
+              (select max(edition) from collection_edition e where e.collection_id = s.managed_collection_id)::int as edition
+         from story s where s.id = $1`,
+      [launched.storyId],
+    );
+    const row = storyRow.rows[0];
+    if (row === undefined) {
+      throw new Error(`no story ${launched.storyId}`);
+    }
     await c.query(
       'update story_play_attempt set executor_ref = $2 where id = $1',
       [attemptId, executorRef],
@@ -281,18 +306,19 @@ export async function composeFor(
     db,
     { attemptId: started.attemptId, executorRef: started.executorRef },
     {
-      loadContext: async (_db, identity) => ({
-        userId: started.userId,
-        profileBody: 'Narrate plainly.',
-        missionContext:
-          options.missionContext ?? `The ${identity.purpose} mission.`,
-        direction: 'Begin at dawn.',
-        atHand: options.atHand ?? [],
-        references: options.references ?? [],
-        ...(options.skillSource === undefined
-          ? {}
-          : { skillSource: options.skillSource }),
-      }),
+      loadContext: (db, identity) =>
+        db.transaction((_tx) => ({
+          userId: started.userId,
+          profileBody: 'Narrate plainly.',
+          missionContext:
+            options.missionContext ?? `The ${identity.purpose} mission.`,
+          direction: 'Begin at dawn.',
+          atHand: options.atHand ?? [],
+          references: options.references ?? [],
+          ...(options.skillSource === undefined
+            ? {}
+            : { skillSource: options.skillSource }),
+        })),
       readBase: (tx, digest) => readBaseByDigest(tx, started, digest),
       seal: sealFor(db, started, await purposeOf(db, started.attemptId)),
     },
@@ -309,7 +335,11 @@ async function purposeOf(
     sql`select ad.purpose from story_play_admission ad
           join story_play_attempt a on a.admission_id = ad.id where a.id = ${attemptId}`,
   );
-  return rows[0]!.purpose;
+  const row = rows[0];
+  if (row === undefined) {
+    throw new Error(`no purpose for attempt ${attemptId}`);
+  }
+  return row.purpose;
 }
 
 /** A base document's body by body digest in the story's managed collection (the exact-version read). */
@@ -333,12 +363,13 @@ async function readBaseByDigest(
     ref: { collectionId: started.collectionId, edition: started.baseEdition },
     documentId: row.document_id,
     versionId: row.version_id,
-    authorize: async () => undefined,
+    authorize: (authTx) =>
+      authTx.execute(sql`select 1`).then(() => undefined),
   });
-  if ((r as { kind: string }).kind !== 'ok') {
-    throw new Error(`base read: ${(r as { kind: string }).kind}`);
+  if (r.kind !== 'ok') {
+    throw new Error(`base read: ${r.kind}`);
   }
-  return (r as unknown as { text: string }).text;
+  return r.text;
 }
 
 // ---- publication -------------------------------------------------------------------------
@@ -348,7 +379,7 @@ export async function storyCollectionId(
   storyId: string,
 ): Promise<string> {
   return withMigrator(fx, async (c) => {
-    const result = await c.query(
+    const result = await c.query<{ id: string }>(
       'select managed_collection_id as id from story where id = $1',
       [storyId],
     );
@@ -453,7 +484,7 @@ export async function competingEdition(
   }
   await db.transaction(async (tx) => {
     const r = await commitManagedEdition(tx, manager, prepared.prepared);
-    if ((r as { kind: string }).kind !== 'committed') {
+    if (r.kind !== 'committed') {
       throw new Error(`competing edition: ${JSON.stringify(r)}`);
     }
   });

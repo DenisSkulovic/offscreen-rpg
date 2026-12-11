@@ -12,6 +12,7 @@ import {
   StaleFileError,
 } from '@mastra/core/workspace';
 import { Client } from 'pg';
+import type { Tx } from '@offscreen/db';
 import { AuthorityDenied } from '@offscreen/stories';
 import {
   InvalidWorkingPathError,
@@ -60,10 +61,29 @@ interface WorkingRevisionRow {
   content_digest: string;
 }
 
+interface ServedObservationRow {
+  scope: string;
+  document_id: string;
+  revision: number;
+}
+
+interface ToolServedRow {
+  served_observations: ServedObservationRow[];
+}
+
+interface CountRow {
+  n: number;
+}
+
 const rows = <T extends Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
 ) => queryRows<T>(admin, text, params);
+
+const one = <T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+) => queryOne<T>(admin, text, params);
 
 const revisionsOf = (setId: string) =>
   rows<WorkingRevisionRow>(
@@ -77,8 +97,8 @@ const mtime = async (
 ) => (await h.mount().fs.stat(path)).modifiedAt.getTime();
 const tx = <T>(
   h: Awaited<ReturnType<typeof openWorking>>,
-  fn: Parameters<StoryPlayFixture['runtime']['transaction']>[0],
-) => h.fx.runtime.transaction(fn as never) as Promise<T>;
+  fn: (t: Tx) => Promise<T>,
+) => h.fx.runtime.transaction(fn);
 
 test('read-your-writes through another connection; one revision per mutation, each in its own transaction', async () => {
   const h = await openWorking(fx);
@@ -125,19 +145,25 @@ test('read-your-writes through another connection; one revision per mutation, ea
     { path: 'notes/b.md', cur: 3, rev: 3 },
   ]);
   // The reads recorded what they served; the writes recorded their receipts.
-  const served = await rows(
+  const served = await rows<ToolServedRow>(
     `select served_observations from story_play_tool_effect
      where attempt_id = $1 and served_observations is not null`,
     [h.attemptId],
   );
   assert.equal(served.length, 2);
-  assert.equal(served[0].served_observations[0].scope, 'working:candidate');
-  assert.equal(served[0].served_observations[0].revision, 1);
-  const ok = await rows(
-    `select count(*)::int as n from story_play_tool_effect where attempt_id = $1 and receipt_ref is not null`,
-    [h.attemptId],
+  const firstObservation = served[0]?.served_observations[0];
+  assert.ok(firstObservation);
+  assert.equal(firstObservation.scope, 'working:candidate');
+  assert.equal(firstObservation.revision, 1);
+  assert.equal(
+    (
+      await one<CountRow>(
+        `select count(*)::int as n from story_play_tool_effect where attempt_id = $1 and receipt_ref is not null`,
+        [h.attemptId],
+      )
+    ).n,
+    3,
   );
-  assert.equal(ok[0].n, 3);
 });
 
 test('CAS race on two connections: exactly one write applies, the loser is stale and appends nothing', async () => {
@@ -166,7 +192,9 @@ test('CAS race on two connections: exactly one write applies, the loser is stale
     const rejected = [ra, rb].filter((r) => r.status === 'rejected');
     assert.equal(fulfilled.length, 1);
     assert.equal(rejected.length, 1);
-    assert.ok(rejected[0]!.reason instanceof StaleFileError);
+    const [rejectedOutcome] = rejected;
+    assert.ok(rejectedOutcome?.status === 'rejected');
+    assert.ok(rejectedOutcome.reason instanceof StaleFileError);
   } finally {
     await holder.end();
   }
@@ -354,8 +382,10 @@ test('tombstone masking is by identity: removal, path reuse with a fresh id, and
       'lore/c.md': 'C body',
     },
   });
-  const a = h.base.documents.get('lore/a.md')!;
-  const b = h.base.documents.get('lore/b.md')!;
+  const a = h.base.documents.get('lore/a.md');
+  const b = h.base.documents.get('lore/b.md');
+  assert.ok(a);
+  assert.ok(b);
   assert.equal(await h.mount().fs.readFile('lore/a.md'), 'A body');
 
   // Removal leaves a tombstone; the document is gone from every view.
@@ -401,7 +431,8 @@ test('tombstone masking is by identity: removal, path reuse with a fresh id, and
   assert.equal(await h.mount().fs.readFile('lore/b2.md'), 'B body');
   await assert.rejects(h.mount().fs.readFile('lore/b.md'), FileNotFoundError);
   changes = await tx(h, (t) => listChanges(t, h.setId));
-  const moved = changes.find((c) => c.kind === 'moved')!;
+  const moved = changes.find((c) => c.kind === 'moved');
+  assert.ok(moved);
   assert.equal(moved.documentId, b.documentId);
   assert.equal(moved.path, 'lore/b2.md');
   assert.equal(moved.basePath, 'lore/b.md');
@@ -498,11 +529,15 @@ test('path reuse after discard gives a fresh id and a token that was never issue
   await h.mount().fs.writeFile('n.md', 'first');
   tokens.push(await mtime(h, 'n.md'));
   ids.push(await idAt());
-  const oldToken = new Date(tokens[0]!);
+  const firstToken = tokens[0];
+  assert.ok(firstToken !== undefined);
+  const oldToken = new Date(firstToken);
   await h.mount().fs.deleteFile('n.md'); // a new document: discarded, not tombstoned
   await assert.rejects(h.mount().fs.readFile('n.md'), FileNotFoundError);
+  const lastRevision = (await revisionsOf(h.setId)).at(-1);
+  assert.ok(lastRevision);
   assert.equal(
-    (await revisionsOf(h.setId)).at(-1)!.state,
+    lastRevision.state,
     'discarded',
     'deleting a new document discards it',
   );
@@ -676,8 +711,10 @@ test('scratch content is never capturable', async () => {
     h,
     (t) => captureSelected(t, h.setId, [{ path: '/story/story.md' }]),
   );
-  assert.equal(captured[0]!.kind, 'added');
-  assert.equal(captured[0]!.bodySha256, sha256('story text'));
+  const [firstCapture] = captured;
+  assert.ok(firstCapture);
+  assert.equal(firstCapture.kind, 'added');
+  assert.equal(firstCapture.bodySha256, sha256('story text'));
 });
 
 test('every provider error maps to its class; no host or absolute path appears', async () => {
@@ -725,7 +762,8 @@ test('every provider error maps to its class; no host or absolute path appears',
 
   // No host or absolute path surfaces anywhere a model could read it.
   assert.equal('resolveAbsolutePath' in m(), false);
-  const info = await m().getInfo!();
+  const info = await m().getInfo?.();
+  assert.ok(info);
   const seen: string[] = [JSON.stringify(info)];
   for (const op of [
     () => m().readFile('missing.md'),
@@ -734,7 +772,9 @@ test('every provider error maps to its class; no host or absolute path appears',
     () => m().deleteFile('nothing.md'),
     () => m().readdir('nowhere'),
   ]) {
-    await op().catch((e: Error) => seen.push(e.message));
+    await op().catch((e: unknown) =>
+      seen.push(e instanceof Error ? e.message : String(e)),
+    );
   }
   seen.push(JSON.stringify(await m().stat('dir/file.md')));
   seen.push(JSON.stringify(await m().readdir('/', { recursive: true })));

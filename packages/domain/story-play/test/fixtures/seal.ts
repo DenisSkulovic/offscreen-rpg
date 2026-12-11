@@ -1,7 +1,11 @@
 // Helpers for the seal and writer-composition native suite (WVW-08 T06b part 2). Raw SQL only for
 // setup no source function performs (publications, retained drafts, fault injection).
 import { createHash, randomUUID } from 'node:crypto';
-import type { TurnPorts } from '@offscreen/agents/turn';
+import type {
+  ProposedCall,
+  StepObservation,
+  TurnPorts,
+} from '@offscreen/agents/turn';
 import { readDocument } from '@offscreen/document-collections';
 import type {
   Invocation,
@@ -57,7 +61,8 @@ let probes = 0;
 /** One `submit_proposal` invocation with a recorded observation sink. */
 export function sealInvocation(effectKey?: string, intent?: string): Probe {
   probes += 1;
-  const key = effectKey ?? `seal-${probes}-${randomUUID().slice(0, 6)}`;
+  const key =
+    effectKey ?? `seal-${probes.toString()}-${randomUUID().slice(0, 6)}`;
   const observed: Observation[] = [];
   return {
     observed,
@@ -85,12 +90,11 @@ export function openingProposal(
 ): Proposal {
   return {
     passage,
-    changes: [],
-    privateRetain: [],
-    releaseDrafts: [],
+    changes: extra.changes ?? [],
+    privateRetain: extra.privateRetain ?? [],
+    releaseDrafts: extra.releaseDrafts ?? [],
     offeredIntentions: intentions,
-    ...extra,
-  } as unknown as Proposal;
+  };
 }
 
 /** An initialization proposal (no passage, no intentions). */
@@ -109,16 +113,21 @@ export async function attemptRow(h: WorkingHarness): Promise<{
   sealed_digest: string | null;
   sealed_proposal: Record<string, unknown> | null;
 }> {
-  return withMigrator(
-    h.fx,
-    async (c) =>
-      (
-        await c.query(
-          'select status, sealed_digest, sealed_proposal from story_play_attempt where id = $1',
-          [h.attemptId],
-        )
-      ).rows[0],
-  );
+  return withMigrator(h.fx, async (c) => {
+    const result = await c.query<{
+      status: string;
+      sealed_digest: string | null;
+      sealed_proposal: Record<string, unknown> | null;
+    }>(
+      'select status, sealed_digest, sealed_proposal from story_play_attempt where id = $1',
+      [h.attemptId],
+    );
+    const row = result.rows[0];
+    if (row === undefined) {
+      throw new Error(`no attempt row ${h.attemptId}`);
+    }
+    return row;
+  });
 }
 
 /** Seal receipts and effect rows of the attempt. */
@@ -127,15 +136,20 @@ export async function sealFacts(
   effectKey: string,
 ): Promise<{ receipts: number; effectStatus: string | undefined }> {
   return withMigrator(h.fx, async (c) => {
-    const r = await c.query(
+    const r = await c.query<{ n: number }>(
       `select count(*)::int as n from working_receipt where working_set_id = $1 and effect_key = $2`,
       [h.setId, effectKey],
     );
-    const e = await c.query(
+    const e = await c.query<{ status: string }>(
       `select status from story_play_tool_effect where attempt_id = $1 and effect_key = $2`,
       [h.attemptId, effectKey],
     );
-    return { receipts: r.rows[0].n, effectStatus: e.rows[0]?.status };
+    const receiptRow = r.rows[0];
+    const effectRow = e.rows[0];
+    return {
+      receipts: receiptRow === undefined ? 0 : receiptRow.n,
+      effectStatus: effectRow?.status,
+    };
   });
 }
 
@@ -143,16 +157,17 @@ export async function contentRowCount(
   h: WorkingHarness,
   text: string,
 ): Promise<number> {
-  return withMigrator(
-    h.fx,
-    async (c) =>
-      (
-        await c.query(
-          'select count(*)::int as n from story_play_content where story_id = $1 and digest = $2',
-          [h.storyId, digest(text)],
-        )
-      ).rows[0].n,
-  );
+  return withMigrator(h.fx, async (c) => {
+    const result = await c.query<{ n: number }>(
+      'select count(*)::int as n from story_play_content where story_id = $1 and digest = $2',
+      [h.storyId, digest(text)],
+    );
+    const row = result.rows[0];
+    if (row === undefined) {
+      return 0;
+    }
+    return row.n;
+  });
 }
 
 /**
@@ -214,7 +229,7 @@ export async function insertActiveDrafts(
   const d = await insertContentRow(
     h,
     storyId,
-    `draft-body-${storyId}-${byteLength}`,
+    `draft-body-${storyId}-${byteLength.toString()}`,
     byteLength,
   );
   const ids: string[] = [];
@@ -224,7 +239,7 @@ export async function insertActiveDrafts(
       ids.push(id);
       await c.query(
         `insert into story_retained_draft (id, story_id, path, content_digest, created_at_sequence) values ($1, $2, $3, $4, 1)`,
-        [id, storyId, paths?.[i] ?? `draft-${i}.md`, d],
+        [id, storyId, paths?.[i] ?? `draft-${i.toString()}.md`, d],
       );
     }
   });
@@ -263,17 +278,17 @@ export function baseReader(h: WorkingHarness): {
 export const toolCall = (
   id: string,
   toolName: string,
-  input: Record<string, unknown>,
-) => ({ toolCallId: id, toolName, input });
+  input: ProposedCall['input'],
+): ProposedCall => ({ toolCallId: id, toolName, input });
 
-export const proposals = (...calls: ReturnType<typeof toolCall>[]) => ({
-  kind: 'proposals' as const,
+export const proposals = (...calls: ProposedCall[]): StepObservation => ({
+  kind: 'proposals',
   calls,
   responseMessages: [
     {
-      role: 'assistant' as const,
+      role: 'assistant',
       content: calls.map((c) => ({
-        type: 'tool-call' as const,
+        type: 'tool-call',
         toolCallId: c.toolCallId,
         toolName: c.toolName,
         input: c.input,
@@ -298,12 +313,12 @@ export function scriptedPorts(
   }[] = [];
   let step = 0;
   const ports: TurnPorts = {
-    async generateStep() {
+    generateStep() {
       const entry = generate[step++];
       if (entry === undefined) {
         throw new Error('unscripted generateStep');
       }
-      return entry as never;
+      return Promise.all([]).then(() => entry);
     },
     async invokeTool(invocation) {
       const result = await mission.bindings.invoke(

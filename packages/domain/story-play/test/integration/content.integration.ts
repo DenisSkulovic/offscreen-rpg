@@ -69,10 +69,9 @@ interface CountRow {
   n: number;
 }
 
-const rows = <T extends Record<string, unknown>>(
-  text: string,
-  params: unknown[] = [],
-) => queryRows<T>(admin, text, params);
+interface WorkingRevisionDigestRow {
+  content_digest: string;
+}
 
 type Class = 'authoritative' | 'optional';
 
@@ -80,7 +79,7 @@ const prose = (lines: number, salt = 0) =>
   Array.from(
     { length: lines },
     (_, i) =>
-      `Line ${i}: the quick brown fox ${(i * 7919 + salt) % 1000} jumps over the lazy dog.`,
+      `Line ${String(i)}: the quick brown fox ${String((i * 7919 + salt) % 1000)} jumps over the lazy dog.`,
   ).join('\n');
 
 /** One capture as the write path does it: encode against the captured parent, then insert under the shared scope lock. */
@@ -130,7 +129,7 @@ test('a parentless capture is one full frame; replaying a write is idempotent', 
   assert.ok(r.plen < Buffer.byteLength(text) / 4, 'compressed');
   assert.equal(await read(storyId, digest), text);
   console.log(
-    `parentless full-frame capture of ${Buffer.byteLength(text)} bytes: ${ms.toFixed(1)} ms`,
+    `parentless full-frame capture of ${String(Buffer.byteLength(text))} bytes: ${ms.toFixed(1)} ms`,
   );
 
   // Incompressible tiny text is stored raw.
@@ -216,8 +215,10 @@ test('a delta records its base, depth and the chain bytes of its ancestors; the 
   const r2 = await row(storyId, d2);
   assert.equal(r1.encoding, 'zstd-delta');
   assert.equal(r1.base_digest, d0);
+  assert.ok(r1.plen !== null);
   assert.deepEqual([r1.depth, r1.chain_bytes], [1, r1.plen]);
   assert.equal(r2.base_digest, d1);
+  assert.ok(r2.plen !== null);
   assert.deepEqual([r2.depth, r2.chain_bytes], [2, r1.plen + r2.plen]);
   assert.equal(r0.depth, 0);
   assert.equal(await read(storyId, d2), t2);
@@ -231,7 +232,7 @@ test('chain policy under the base lock: at most K live dependents and depth 32, 
   const children: string[] = [];
   for (let i = 0; i < CHAIN_POLICY.maxDependents + 1; i += 1) {
     children.push(
-      await put(storyId, `${base}\nedit ${i}`, 'authoritative', base),
+      await put(storyId, `${base}\nedit ${String(i)}`, 'authoritative', base),
     );
   }
   const kinds = [];
@@ -242,12 +243,15 @@ test('chain policy under the base lock: at most K live dependents and depth 32, 
     kinds.filter((r) => r.base_digest === baseDigest).length,
     CHAIN_POLICY.maxDependents,
   );
-  const last = kinds[kinds.length - 1]!;
+  const last = kinds.at(-1);
+  assert.ok(last, 'a dependent row exists');
   assert.equal(last.base_digest, null, 'the 17th dependent is a full frame');
   assert.notEqual(last.encoding, 'zstd-delta');
+  const lastChild = children.at(-1);
+  assert.ok(lastChild, 'the last child digest exists');
   assert.equal(
-    await read(storyId, children[children.length - 1]!),
-    `${base}\nedit ${CHAIN_POLICY.maxDependents}`,
+    await read(storyId, lastChild),
+    `${base}\nedit ${String(CHAIN_POLICY.maxDependents)}`,
   );
 
   // Depth: 32 deltas stack on the root; the 33rd edit is a full frame.
@@ -256,7 +260,7 @@ test('chain policy under the base lock: at most K live dependents and depth 32, 
   const depths = [0];
   let deepest: { digest: string; text: string } | undefined;
   for (let i = 1; i <= CHAIN_POLICY.maxDepth + 1; i += 1) {
-    const next = `${text}\nextra ${i}`;
+    const next = `${text}\nextra ${String(i)}`;
     digest = await put(storyId, next, 'authoritative', text);
     const r = await row(storyId, digest);
     depths.push(r.depth);
@@ -275,7 +279,8 @@ test('chain policy under the base lock: at most K live dependents and depth 32, 
   assert.equal(depths[33], 0, 'depth 33 is refused: a full frame');
   assert.equal(await read(storyId, digest), text);
   // A read follows the deepest chain a write was permitted.
-  assert.equal(await read(storyId, deepest!.digest), deepest!.text);
+  assert.ok(deepest, 'depth cap was reached');
+  assert.equal(await read(storyId, deepest.digest), deepest.text);
 });
 
 test('the class rule: an authoritative row never deltas on an optional base; an optional row may', async () => {
@@ -384,7 +389,8 @@ test('corruption reads corrupt with nothing substituted: a bad payload, a wrong 
   };
 
   const bad = await mk('bad payload');
-  await rows(
+  await queryRows<Record<string, never>>(
+    admin,
     'update story_play_content set payload = $3 where story_id = $1 and digest = $2',
     [storyId, bad.digest, Buffer.from('not a zstd frame')],
   );
@@ -392,7 +398,8 @@ test('corruption reads corrupt with nothing substituted: a bad payload, a wrong 
 
   const wrong = await put(storyId, prose(120, 6), 'authoritative');
   const other = await encodeFull('a different text');
-  await rows(
+  await queryRows<Record<string, never>>(
+    admin,
     'update story_play_content set payload = $3, encoding = $4 where story_id = $1 and digest = $2',
     [storyId, wrong, other.payload, other.encoding],
   );
@@ -403,7 +410,8 @@ test('corruption reads corrupt with nothing substituted: a bad payload, a wrong 
   const baseB = prose(180, 7);
   const bb = await put(storyId, baseB, 'authoritative');
   const dep = await put(storyId, `${baseB}\ndep`, 'authoritative', baseB);
-  await rows(
+  await queryRows<Record<string, never>>(
+    admin,
     'update story_play_content set payload = null, base_digest = null, erased_at = now() where story_id = $1 and digest = $2',
     [storyId, bb],
   );
@@ -422,7 +430,8 @@ test('corruption reads corrupt with nothing substituted: a bad payload, a wrong 
   // Through the filesystem the same corruption is the same class, never a substituted text.
   const h = await openWorking(fx);
   await h.mount().fs.writeFile('c.md', 'corruptible body');
-  await rows(
+  await queryRows<Record<string, never>>(
+    admin,
     'update story_play_content set payload = $3 where story_id = $1 and digest = $2',
     [h.storyId, sha256('corruptible body'), Buffer.from('garbage')],
   );
@@ -436,18 +445,20 @@ test('CodecBusyError maps to busy and leaves the row alone', async () => {
   const digest = await put(storyId, big, 'authoritative');
   const stored = await row(storyId, digest);
   assert.equal(stored.encoding, 'zstd');
+  assert.ok(stored.plen !== null, 'payload length');
   assert.ok(
     stored.plen > 1_048_576,
-    `payload ${stored.plen} must need a permit`,
+    `payload ${String(stored.plen)} must need a permit`,
   );
+  assert.ok(stored.payload, 'zstd payload bytes');
   const frame = {
     encoding: 'zstd' as const,
-    payload: stored.payload as Buffer,
+    payload: stored.payload,
   };
 
-  let stop = false;
+  const floodControl = { stop: false };
   const flood = (async () => {
-    while (!stop) {
+    while (!floodControl.stop) {
       for (let i = 0; i < 80; i += 1) {
         decodeChain([frame], digest).catch(() => undefined);
       }
@@ -467,7 +478,7 @@ test('CodecBusyError maps to busy and leaves the row alone', async () => {
       }
     }
   } finally {
-    stop = true;
+    floodControl.stop = true;
     await flood;
   }
   assert.ok(
@@ -510,37 +521,44 @@ test('an 8 MiB document with small edits stays inside the chain policy and reads
   const digests = [digestOf(text)];
   for (let i = 0; i < 4; i += 1) {
     const at = 1000 + i * 40_000;
-    text = `${text.slice(0, at)}EDIT-${i}${text.slice(at + 5)}`;
+    text = `${text.slice(0, at)}EDIT-${String(i)}${text.slice(at + 5)}`;
     const started = process.hrtime.bigint();
     await h.mount().fs.writeFile('big.md', text);
     timings.push(Number(process.hrtime.bigint() - started) / 1e6);
     digests.push(digestOf(text));
   }
-  const stored = [];
+  const stored: ContentStateRow[] = [];
   for (const d of digests) {
     stored.push(await row(h.storyId, d));
   }
-  assert.notEqual(stored[0]!.encoding, 'zstd-delta');
+  const rootStored = stored[0];
+  assert.ok(rootStored, 'full-frame capture row');
+  assert.notEqual(rootStored.encoding, 'zstd-delta');
   for (let i = 1; i < stored.length; i += 1) {
-    assert.equal(stored[i]!.encoding, 'zstd-delta', `edit ${i}`);
-    assert.equal(stored[i]!.base_digest, digests[i - 1]);
-    assert.equal(stored[i]!.depth, i);
-    assert.ok(stored[i]!.plen < 64 * 1024, `delta ${stored[i]!.plen} bytes`);
+    const editRow = stored[i];
+    assert.ok(editRow, `stored row for edit ${String(i)}`);
+    assert.equal(editRow.encoding, 'zstd-delta', `edit ${String(i)}`);
+    assert.equal(editRow.base_digest, digests[i - 1]);
+    assert.equal(editRow.depth, i);
+    assert.ok(editRow.plen !== null);
+    assert.ok(editRow.plen < 64 * 1024, `delta ${String(editRow.plen)} bytes`);
     assert.ok(
-      stored[i]!.chain_bytes <=
+      editRow.chain_bytes <=
         CHAIN_POLICY.maxChainFactor * Buffer.byteLength(text),
     );
   }
   const started = process.hrtime.bigint();
   assert.equal(await h.mount().fs.readFile('big.md'), text);
   const readMs = Number(process.hrtime.bigint() - started) / 1e6;
+  const fullCaptureMs = timings[0];
+  assert.ok(fullCaptureMs !== undefined, 'full capture timing');
   console.log(
-    `8 MiB document: full capture ${timings[0]!.toFixed(0)} ms, edits ${timings
+    `8 MiB document: full capture ${fullCaptureMs.toFixed(0)} ms, edits ${timings
       .slice(1)
       .map((t) => t.toFixed(0))
       .join('/')} ms, depth-4 read ${readMs.toFixed(0)} ms, delta bytes ${stored
       .slice(1)
-      .map((s) => s.plen)
+      .map((s) => String(s.plen))
       .join('/')}`,
   );
 });
@@ -556,10 +574,14 @@ test('an erased digest stays erased: reads return content-erased, writes are ref
   assert.equal(gap.payload, null);
 
   // The honest gap: the revision and its document remain; the read is the recoverable class.
-  const [rev] = await rows(
-    'select content_digest from story_play_working_revision where working_set_id = $1',
-    [h.setId],
-  );
+  const rev = (
+    await queryRows<WorkingRevisionDigestRow>(
+      admin,
+      'select content_digest from story_play_working_revision where working_set_id = $1',
+      [h.setId],
+    )
+  )[0];
+  assert.ok(rev, 'working revision row');
   assert.equal(rev.content_digest, digest);
   await assert.rejects(read(h.storyId, digest), (e: unknown) => {
     assert.ok(e instanceof ContentErasedError);
@@ -567,7 +589,10 @@ test('an erased digest stays erased: reads return content-erased, writes are ref
     assert.equal(contentFailureClass(e), 'content-erased');
     return true;
   });
-  await assert.rejects(h.mount().fs.readFile('gone.md'), AuthorityDenied);
+  await assert.rejects(h.mount().fs.readFile('gone.md'), (e: unknown) => {
+    assert.ok(e instanceof AuthorityDenied, String(e));
+    return true;
+  });
   await clearErasureMarker(fx, h.attemptId);
   await assert.rejects(h.mount().fs.readFile('gone.md'), ContentErasedRefusal);
 
@@ -584,26 +609,29 @@ test('an erased digest stays erased: reads return content-erased, writes are ref
     ContentErasedError,
   );
   // The write path refuses it as a recoverable content-erased, never reading its own write as erased.
-  const before = (
-    await rows(
+  const beforeRow = (
+    await queryRows<CountRow>(
+      admin,
       'select count(*)::int as n from story_play_working_revision where working_set_id = $1',
       [h.setId],
     )
-  )[0].n;
+  )[0];
+  assert.ok(beforeRow, 'revision count before');
+  const before = beforeRow.n;
   await assert.rejects(
     h.mount().fs.writeFile('again.md', 'text that will be erased'),
     (e: unknown) =>
       e instanceof ContentErasedRefusal && e.message === 'content-erased',
   );
-  assert.equal(
-    (
-      await rows(
-        'select count(*)::int as n from story_play_working_revision where working_set_id = $1',
-        [h.setId],
-      )
-    )[0].n,
-    before,
-  );
+  const afterCountRow = (
+    await queryRows<CountRow>(
+      admin,
+      'select count(*)::int as n from story_play_working_revision where working_set_id = $1',
+      [h.setId],
+    )
+  )[0];
+  assert.ok(afterCountRow, 'revision count after');
+  assert.equal(afterCountRow.n, before);
   const after = await row(h.storyId, digest);
   assert.deepEqual(
     [after.erased, after.payload, after.base_digest],
@@ -666,7 +694,8 @@ test('the tolerant read omits only erased targets, in one recursive statement pe
 
   // A corrupted live target next to an erased sibling still fails closed.
   const bad = await put(storyId, prose(120, 10), 'authoritative');
-  await rows(
+  await queryRows<Record<string, never>>(
+    admin,
     'update story_play_content set payload = $3 where story_id = $1 and digest = $2',
     [storyId, bad, Buffer.from('not a zstd frame')],
   );

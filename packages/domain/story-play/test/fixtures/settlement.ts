@@ -41,8 +41,9 @@ export function settlementDouble(
     },
     insert: () => ({
       values: () => ({
-        onConflictDoUpdate: async () => {
+        onConflictDoUpdate: () => {
           contentRows += 1;
+          return Promise.resolve();
         },
       }),
     }),
@@ -59,13 +60,13 @@ export function settlementDouble(
       },
     } as unknown as Db,
     storyId: 's',
-    fence: (async () => {
+    fence: (() => {
       const denied =
         typeof over.denied === 'function' ? over.denied() : over.denied;
       if (denied === true) {
-        throw new AuthorityDenied();
+        return Promise.reject(new AuthorityDenied());
       }
-      return { attemptId: 'a' };
+      return Promise.resolve({ attemptId: 'a' });
     }) as never,
     invocation: {
       effectKey: 'k',
