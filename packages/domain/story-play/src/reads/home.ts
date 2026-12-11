@@ -89,8 +89,12 @@ export async function readHome(db: Db, actor: Actor): Promise<HomeView> {
       if (page.items.length > 1) {
         return { view: 'my-stories', ...launches };
       }
-      const [only] = await summarizeStories(tx, page.items);
-      return { view: 'continue', story: only!, ...launches };
+      const summaries = await summarizeStories(tx, page.items);
+      const only = summaries[0];
+      if (only === undefined) {
+        throw new Error('one member row without summary');
+      }
+      return { view: 'continue', story: only, ...launches };
     },
     { isolationLevel: 'repeatable read' },
   );

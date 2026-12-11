@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
   FileExistsError,
@@ -317,16 +318,13 @@ export function workingEdits(
           throw new FileExistsError(path);
         }
         const expected = writeOptions?.expectedMtime;
-        if (
-          existing === undefined
-            ? expected !== undefined
-            : !tokenMatches(expected, existing.revision)
-        ) {
-          throw new StaleFileError(
-            path,
-            expected!,
-            new Date(existing?.revision ?? 0),
-          );
+        if (existing === undefined) {
+          if (expected !== undefined) {
+            throw new StaleFileError(path, expected, new Date(0));
+          }
+        } else if (!tokenMatches(expected, existing.revision)) {
+          assert.ok(expected !== undefined);
+          throw new StaleFileError(path, expected, new Date(existing.revision));
         }
         await quota(tx, path, {
           createsEntry:

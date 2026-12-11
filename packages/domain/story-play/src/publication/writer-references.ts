@@ -101,9 +101,15 @@ export function parseAdoptionScope(
   scope: string,
 ): { collectionId: string; edition: number } | undefined {
   const m = /^adoption:([0-9a-f-]{36})@(\d+)$/.exec(scope);
-  return m === null
-    ? undefined
-    : { collectionId: m[1]!, edition: Number(m[2]) };
+  if (m === null) {
+    return undefined;
+  }
+  const collectionId = m[1];
+  const edition = m[2];
+  if (collectionId === undefined || edition === undefined) {
+    return undefined;
+  }
+  return { collectionId, edition: Number(edition) };
 }
 
 /** Versions open at `edition` for the documents of one collection. */
@@ -156,7 +162,7 @@ export async function loadObservations(
         out.push({
           scope: o.scope,
           documentId: o.document_id,
-          ordinal: Number(r.ordinal),
+          ordinal: r.ordinal,
         });
       }
     }
@@ -174,7 +180,11 @@ export async function loadAdoptionScopes(
     sql`select collection_id, edition from story_configuration_reference
         where story_id = ${storyId} and configuration_revision = ${configurationRevision}`,
   );
-  return new Set(rows.map((r) => `adoption:${r.collection_id}@${r.edition}`));
+  return new Set(
+    rows.map(
+      (r) => `adoption:${r.collection_id}@${String(r.edition)}`,
+    ),
+  );
 }
 
 /**

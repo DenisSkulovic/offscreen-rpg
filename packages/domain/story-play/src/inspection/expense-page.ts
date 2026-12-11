@@ -15,6 +15,25 @@ import {
 
 const cursorSchema = z.tuple([z.uuid(), z.uuid(), z.int().positive()]);
 
+export const isExpectedOperation = (
+  operation: OperationView | undefined,
+  expected: {
+    readonly taskKey: string;
+    readonly storyId: string;
+    readonly purpose: string;
+    readonly actorId: string;
+  },
+): operation is OperationView => {
+  if (operation?.taskKey !== expected.taskKey) {
+    return false;
+  }
+  return (
+    operation.storyId === expected.storyId &&
+    operation.purpose === expected.purpose &&
+    operation.actorId === expected.actorId
+  );
+};
+
 export const encodeExpenseCursor = (
   storyId: string,
   attemptId: string,
@@ -159,8 +178,8 @@ const rowOf = (
     attempt.state === 'settled'
       ? {
           source: attempt.settledBy === 'runtime' ? 'runtime' : 'operator',
-          inputTokens: attempt.measurements?.['input_tokens'] ?? null,
-          outputTokens: attempt.measurements?.['output_tokens'] ?? null,
+          inputTokens: attempt.measurements?.input_tokens ?? null,
+          outputTokens: attempt.measurements?.output_tokens ?? null,
         }
       : null,
 });

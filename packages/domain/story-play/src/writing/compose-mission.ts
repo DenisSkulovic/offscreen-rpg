@@ -150,7 +150,7 @@ export async function composeWriterMission(
             onRead: ({ documentId }) => {
               disclose({
                 observation: {
-                  scope: `adoption:${r.edition.collectionId}@${r.edition.edition}`,
+                  scope: `adoption:${r.edition.collectionId}@${String(r.edition.edition)}`,
                   document_id: documentId,
                   revision: r.edition.edition,
                 },

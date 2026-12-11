@@ -52,9 +52,8 @@ export function workingFilesystem(
   const { db, storyId, setId, area, fence, invocation } = options;
   const refuse =
     (operation: string) =>
-    async (path?: string): Promise<never> => {
-      throw new PermissionError(path ?? '/', operation);
-    };
+    (path?: string): Promise<never> =>
+      Promise.reject(new PermissionError(path ?? '/', operation));
 
   const recordRefusal = async (error: Refusal): Promise<void> => {
     invocation.observe({ kind: 'known-no-effect', reason: error.name });
@@ -77,15 +76,15 @@ export function workingFilesystem(
     status: 'ready',
     readOnly: false,
 
-    async getInfo(): Promise<FilesystemInfo> {
-      return {
+    getInfo(): Promise<FilesystemInfo> {
+      return Promise.resolve({
         id: filesystem.id,
         name: filesystem.name,
         provider: filesystem.provider,
         status: 'ready',
         readOnly: false,
         metadata: { area },
-      };
+      });
     },
 
     ...reads.operations,

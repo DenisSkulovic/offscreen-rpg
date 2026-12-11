@@ -75,7 +75,7 @@ export function refusalOf(error: unknown): LocalToolRefusal | undefined {
     error instanceof DiscardRefusal ||
     error instanceof GrepRefusal
   ) {
-    return new LocalToolRefusal('recoverable', error.code ?? 'refused');
+    return new LocalToolRefusal('recoverable', error.code);
   }
   if (error instanceof CaptureRefusal) {
     return new LocalToolRefusal('recoverable', error.code);

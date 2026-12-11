@@ -1,6 +1,5 @@
 import { sql } from 'drizzle-orm';
 import { StoryCreationRefused } from '@offscreen/stories';
-import type { DenyReason } from '@offscreen/usage';
 import type {
   financeTransaction,
   FinanceLock,
@@ -82,18 +81,19 @@ export async function runPreparedLaunchTransaction<T>(
   db: Db,
   body: (tx: Tx) => Promise<T>,
 ): Promise<T | Refused | Unknown> {
-  let completed = false;
+  const phase = { bodyFinished: false };
+  const bodyFinished = (): boolean => phase.bodyFinished;
   try {
     return await db.transaction(
       async (tx) => {
         const value = await body(tx);
-        completed = true;
+        phase.bodyFinished = true;
         return value;
       },
       { isolationLevel: 'read committed' },
     );
   } catch (error) {
-    if (completed) {
+    if (bodyFinished()) {
       return { status: 'commitUnknown' };
     }
     return thrownRefusal(error);

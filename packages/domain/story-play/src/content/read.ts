@@ -132,6 +132,18 @@ export const readContentTexts = (
   digests: readonly string[],
 ): Promise<Map<string, string>> => reconstruct(tx, storyId, digests, 'throw');
 
+/** A digest present in the map after `readContentTexts`, or an internal error. */
+export function contentTextOf(
+  texts: ReadonlyMap<string, string>,
+  digest: string,
+): string {
+  const text = texts.get(digest);
+  if (text === undefined) {
+    throw new Error('content digest missing from read');
+  }
+  return text;
+}
+
 /** As `readContentTexts`, but an erased target is left out: it is gone by design. */
 export const readUnerasedTexts = (
   tx: Tx,

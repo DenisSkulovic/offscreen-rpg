@@ -31,13 +31,13 @@ export interface DiscardOptions {
   readonly invocation: Invocation;
 }
 
-type FileRow = {
+interface FileRow {
   document_id: string;
   state: string;
   path: string;
   base_version_id: string | null;
   base_path: string | null;
-};
+}
 
 /**
  * Pure occupancy rule: restoring a base document at `basePath` is refused when another live

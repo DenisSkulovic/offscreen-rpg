@@ -121,7 +121,7 @@ export const problemSchema = z
     ({ code, certainAfter }) =>
       certainAfter === undefined || code === 'launch_unknown',
     {
-      message: 'certainAfter belongs to launch_unknown',
+      error: 'certainAfter belongs to launch_unknown',
       path: ['certainAfter'],
     },
   );

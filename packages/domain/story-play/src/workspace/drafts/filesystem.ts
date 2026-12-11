@@ -25,11 +25,11 @@ export interface DraftsFilesystemOptions {
 }
 
 const norm = (p: string): string => p.replace(/^\/+/, '').replace(/\/+$/, '');
+const baseName = (p: string): string => p.split('/').pop() ?? p;
 const refuse =
   (operation: string) =>
-  async (path?: string): Promise<never> => {
-    throw new PermissionError(path ?? '/', operation);
-  };
+  (path?: string): Promise<never> =>
+    Promise.reject(new PermissionError(path ?? '/', operation));
 
 /** Read-only Mastra filesystem over the active drafts (WVW-08 `/drafts`). */
 export function draftsFilesystem(
@@ -49,19 +49,16 @@ export function draftsFilesystem(
     provider: 'story-play',
     status: 'ready',
     readOnly: true,
-    async init() {},
-    async destroy() {},
-    async isReady() {
-      return true;
-    },
-    async getInfo() {
-      return {
+    init: () => Promise.resolve(),
+    destroy: () => Promise.resolve(),
+    isReady: () => Promise.resolve(true),
+    getInfo: () =>
+      Promise.resolve({
         id: 'story-play-drafts',
         name: 'drafts',
         provider: 'story-play',
         status: 'ready',
-      };
-    },
+      }),
     async readFile(path: string) {
       const draft = await find(path);
       options.onRead?.(draft);
@@ -121,7 +118,7 @@ export function draftsFilesystem(
       const file = drafts.find((d) => d.path === p);
       if (file !== undefined) {
         return {
-          name: p.split('/').pop() as string,
+          name: baseName(p),
           path: `/${p}`,
           type: 'file',
           size: Buffer.byteLength(file.text),
@@ -131,7 +128,7 @@ export function draftsFilesystem(
       }
       if (drafts.some((d) => d.path.startsWith(`${p}/`))) {
         return {
-          name: p.split('/').pop() as string,
+          name: baseName(p),
           path: `/${p}`,
           type: 'directory',
           size: 0,

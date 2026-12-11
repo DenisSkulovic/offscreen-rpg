@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import {
   readOperation,
-  type FinanceLock,
   type OperationView,
 } from '@offscreen/usage/composition';
 import type { Tx } from '@offscreen/db';
@@ -47,8 +46,10 @@ export async function retryCleared(
   },
 ): Promise<boolean> {
   const operation = await readOperation(tx, { operationId: usageOperationId });
+  if (operation === undefined) {
+    return false;
+  }
   return (
-    operation !== undefined &&
     operation.actorId === scope.actorId &&
     operation.accountId === scope.accountId &&
     operation.purpose === scope.purpose &&

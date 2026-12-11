@@ -17,7 +17,7 @@ import {
   type ContentClass,
   type StoredBase,
 } from './policy.js';
-import { readContentTexts, textArray } from './read.js';
+import { contentTextOf, readContentTexts, textArray } from './read.js';
 
 export const byDigest = (a: string, b: string) => {
   if (a === b) {
@@ -107,8 +107,8 @@ export async function lockRows(
         digest: r.digest,
         encoding: r.encoding,
         baseDigest: r.base_digest,
-        depth: Number(r.depth),
-        chainBytes: Number(r.chain_bytes),
+        depth: r.depth,
+        chainBytes: r.chain_bytes,
         class: r.class,
         erased: r.erased_at !== null,
       },
@@ -264,7 +264,7 @@ async function reencodeIfOptionalBase(
     return;
   }
   const body =
-    text ?? (await readContentTexts(tx, storyId, [digest])).get(digest)!;
+    text ?? contentTextOf(await readContentTexts(tx, storyId, [digest]), digest);
   const full = await encodeFull(body);
   await tx.execute(sql`
     update story_play_content

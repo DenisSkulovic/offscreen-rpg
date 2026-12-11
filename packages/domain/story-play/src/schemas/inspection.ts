@@ -112,9 +112,7 @@ export const workbenchContextSchema = z.discriminatedUnion('state', [
       revisionId: z.uuid(),
       revision: positiveInt,
       // PostgreSQL counts code points, not UTF-16 units.
-      name: z
-        .string()
-        .refine((n) => [...n].length >= 1 && [...n].length <= 120),
+      name: z.string().refine((n) => ((len: number) => len >= 1 && len <= 120)(Array.from(n).length)),
     }),
     skills: z
       .array(

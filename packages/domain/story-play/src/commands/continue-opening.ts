@@ -122,9 +122,9 @@ async function blockOpening(
  * Begin (shared contracts section 1.3). The caller owns the finance transaction and commits
  * every returned result, including `blocked`. Repeating the call is safe.
  */
-type OpeningAdvanceDeps = {
+interface OpeningAdvanceDeps {
   readonly authority: StoryPlayAuthorityByTransport;
-};
+}
 
 export async function admitOpeningInTransaction(
   tx: Tx,

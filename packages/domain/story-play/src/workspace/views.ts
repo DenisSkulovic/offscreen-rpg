@@ -59,7 +59,7 @@ export interface ViewFilter {
   readonly documentId?: string;
 }
 
-type Row = {
+interface Row {
   document_id: string;
   path: string;
   revision: string | number;
@@ -67,7 +67,7 @@ type Row = {
   byte_length: string | number;
   origin: 'working' | 'base';
   base_version_id: string | null;
-};
+}
 
 /**
  * `effective_documents(W)` (WSP E2 §3a): the live working rows of the area, plus, for the

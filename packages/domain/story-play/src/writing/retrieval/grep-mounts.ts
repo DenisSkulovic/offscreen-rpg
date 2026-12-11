@@ -73,7 +73,7 @@ export function editionGrepMount(options: {
         scan.add({
           path: r.path,
           source: {
-            scope: `adoption:${collectionId}@${edition}`,
+            scope: `adoption:${collectionId}@${String(edition)}`,
             document_id: r.documentId,
             revision: edition,
           },

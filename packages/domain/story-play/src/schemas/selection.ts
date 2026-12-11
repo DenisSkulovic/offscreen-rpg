@@ -13,7 +13,7 @@ export type ExecutionMode = z.infer<typeof executionModeSchema>;
 const premise = z
   .string()
   .refine((value) => value.length <= STORY_LIMITS.directionUnits, {
-    message: 'premise_too_long',
+    error: 'premise_too_long',
   })
   .refine((value) => value.trim().length > 0 && !/\p{Cs}/u.test(value));
 
@@ -30,7 +30,7 @@ const references = z
       edition: z.int().min(0).max(2_147_483_647),
     }),
   )
-  .max(STORY_LIMITS.maxReferences, { message: 'too_many_references' })
+  .max(STORY_LIMITS.maxReferences, { error: 'too_many_references' })
   .refine(
     (refs) => new Set(refs.map((r) => r.collectionId)).size === refs.length,
   );

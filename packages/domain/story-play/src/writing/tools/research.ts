@@ -72,7 +72,9 @@ export function createSettledHistory(o: {
     let result: DocumentHistoryResult;
     try {
       result = await documentHistory(o.db, o.edition, query.documentId, {
-        authorize: async (tx) => void (await o.readFence(tx)),
+        authorize: async (tx) => {
+          await o.readFence(tx);
+        },
         limit: query.limit,
         ...(query.beforeEdition === undefined
           ? {}

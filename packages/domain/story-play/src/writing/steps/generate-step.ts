@@ -35,7 +35,6 @@ import {
   registerObservationOnReceipt,
   settlementObservationKind,
   type AttemptBinding,
-  type EvidenceMeasurement,
   type StepEvidence,
 } from './binding.js';
 import {
@@ -132,6 +131,14 @@ export class StepUnacknowledged extends Error {
   }
 }
 
+function requireBinding(binding: AttemptBinding | undefined): AttemptBinding {
+  if (binding === undefined) {throw new StepUnacknowledged();}
+  return binding;
+}
+function requirePermit(permit: DispatchPermit | undefined): DispatchPermit {
+  if (permit === undefined) {throw new StepUnacknowledged();}
+  return permit;
+}
 type Messages = StepRequest['messages'][number];
 type Tools = ReturnType<AgentBindings['toolsFor']>;
 type Native = LaneNativeResult<Messages, unknown>;
@@ -174,22 +181,18 @@ function accepted(native: NativeOk): StepObservation {
 function metadataMeasurements(
   receipt: Extract<OpenRouterGenerationReceipt, { kind: 'ok' }>,
 ): StepEvidence['measurements'] {
-  const items: EvidenceMeasurement[] = [];
-  if (receipt.tokens.prompt !== undefined) {
-    items.push({
+  return [
+    {
       state: 'known',
       name: 'input_tokens',
       value: String(receipt.tokens.prompt),
-    });
-  }
-  if (receipt.tokens.completion !== undefined) {
-    items.push({
+    },
+    {
       state: 'known',
       name: 'output_tokens',
       value: String(receipt.tokens.completion),
-    });
-  }
-  return items;
+    },
+  ];
 }
 
 function streamContradictsMetadata(
@@ -199,14 +202,12 @@ function streamContradictsMetadata(
 ): boolean {
   if (
     native?.tokens?.input !== undefined &&
-    metadata.tokens.prompt !== undefined &&
     native.tokens.input !== metadata.tokens.prompt
   ) {
     return true;
   }
   if (
     native?.tokens?.output !== undefined &&
-    metadata.tokens.completion !== undefined &&
     native.tokens.output !== metadata.tokens.completion
   ) {
     return true;
@@ -233,7 +234,7 @@ function liveGenerationLookupDiagnostic(
     generationId,
     stepId: request.stepId,
     try: String(tryNumber),
-    logicalAttemptId: `${request.stepId}:${tryNumber}`,
+    logicalAttemptId: `${request.stepId}:${String(tryNumber)}`,
     lookupAttempts: trace?.lookupAttempts ?? '1',
     lookupElapsedMs: trace?.lookupElapsedMs ?? '0',
     boundedReason,
@@ -350,6 +351,7 @@ export async function generateStep(
   /** Replaces the lane's answer where custody knows better. */
   let override: StepObservation | undefined;
   let unacknowledged = false;
+  const custodyUnacknowledged = (): boolean => unacknowledged;
   /** Thrown custody errors reach the lane as `unknown`; remember them. */
   const guard = async <T>(run: () => Promise<T>): Promise<T> => {
     try {
@@ -363,7 +365,7 @@ export async function generateStep(
   const observed = () => ({
     ...step,
     run: input.run,
-    binding: binding!,
+    binding: requireBinding(binding),
     observedAt: new Date().toISOString(),
   });
   const liveSettleDeps = (): SettleStepDeps => ({
@@ -429,7 +431,7 @@ export async function generateStep(
         const result = await custody.authorizeStep(db, {}, {
           ...step,
           run: input.run,
-          binding: binding!,
+          binding: requireBinding(binding),
           signal,
         });
         if (result.kind === 'authorized') {
@@ -468,7 +470,7 @@ export async function generateStep(
       native = await ctx.invoker.invokeNative(capped as never, {
         ...(preview && { preview }),
         consume: (bytes) =>
-          custody.consumePermit(permit!, signal, bytes).status ===
+          custody.consumePermit(requirePermit(permit), signal, bytes).status ===
           'consumed',
         onEffectId: (id) => {
           if (identityConflict !== undefined) {
@@ -482,7 +484,7 @@ export async function generateStep(
               builder.withIdentity(id);
               registerObservationOnReceipt(builder, {
                 kind: 'uncertain',
-                binding: binding!,
+                binding: requireBinding(binding),
                 evidence: {
                   providerEffectId: id,
                   amountLexeme: null,
@@ -513,7 +515,7 @@ export async function generateStep(
           });
         },
       });
-      if (native?.kind === 'ok') {
+      if (native.kind === 'ok') {
         markDispatchSent(facts);
       }
       // Bounded and never awaited: a slow broker cannot delay a paid step; drain rejections are contained.
@@ -678,7 +680,6 @@ export async function generateStep(
         if (erased) {
           override = { kind: 'failed', code: 'content-erased' };
         }
-        const observedAt = new Date().toISOString();
         const builtReceipt = liveReceiptBuilder?.build();
         const observationKind = settlementObservationKind(
           purposePolicy,
@@ -695,7 +696,7 @@ export async function generateStep(
         if (liveReceiptBuilder !== undefined) {
           registerObservationOnReceipt(liveReceiptBuilder, {
             kind: observationKind,
-            binding: binding!,
+            binding: requireBinding(binding),
             evidence,
           });
         }
@@ -753,7 +754,6 @@ export async function generateStep(
         const amount = evidence.amountLexeme;
         if (
           observationKind === 'final_charge' &&
-          identityConflict === undefined &&
           effectId !== undefined &&
           amount !== null &&
           USD_DECIMAL.test(amount)
@@ -772,14 +772,14 @@ export async function generateStep(
     {
       ...request,
       finalOnly,
-      logicalAttemptId: `${request.stepId}:${input.try}`,
+      logicalAttemptId: `${request.stepId}:${String(input.try)}`,
       // The one deadline of this step: the turn's own, or the step bound if that comes first.
       remaining: { ...request.remaining, deadlineAt },
     },
     ports,
     signal,
   );
-  if (unacknowledged) {
+  if (custodyUnacknowledged()) {
     throw new StepUnacknowledged();
   }
   return override ?? (result as StepObservation);

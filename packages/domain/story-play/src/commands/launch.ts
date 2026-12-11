@@ -21,7 +21,6 @@ import { verifyPreparedRelease } from '../publication/verify-prepared.js';
 import { launchRequestSchema } from '../schemas/commands.js';
 import type { ExecutionMode } from '../schemas/selection.js';
 import { admissionCompositionDigest } from '../writing/composition-digest.js';
-import type { WriterAdmissionPolicy } from '../writing/route-policy.js';
 import {
   requirePolicyForMode,
   type StoryPlayAuthorityByTransport,
@@ -88,7 +87,7 @@ export const launchInputSchema = z
   .refine(
     ({ selection, openingPolicy }) =>
       selection.kind !== 'prepared' || openingPolicy === 'continue',
-    { message: 'a prepared launch has no opening to hold' },
+    { error: 'a prepared launch has no opening to hold' },
   );
 
 export type LaunchInput = z.input<typeof launchInputSchema>;

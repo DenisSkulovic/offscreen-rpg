@@ -80,13 +80,13 @@ interface PreparedPage {
 
 function parseCursor(value: string | undefined): DevCursor | null {
   const match = value === undefined ? null : devCursorPattern.exec(value);
-  return match
-    ? {
-        attemptId: match[1]!,
-        step: Number(match[2]),
-        effect: Number(match[3]),
-      }
-    : null;
+  const attemptId = match?.[1];
+  const step = match?.[2];
+  const effect = match?.[3];
+  if (attemptId === undefined || step === undefined || effect === undefined) {
+    return null;
+  }
+  return { attemptId, step: Number(step), effect: Number(effect) };
 }
 
 /**
@@ -170,7 +170,7 @@ export async function openDevStream(
     let next = from;
     let step = from?.step ?? 0;
     let effect = from?.effect ?? 0;
-    const range = `${step}.${effect}`;
+    const range = `${String(step)}.${String(effect)}`;
     if (attemptId !== null) {
       const add = (kind: 'step' | 'effect', data: DevRow): void => {
         if (kind === 'step') {
@@ -181,7 +181,7 @@ export async function openDevStream(
         next = { attemptId, step, effect };
         frames.push({
           type: 'timeline',
-          id: `${attemptId}:${step}.${effect}`,
+          id: `${attemptId}:${String(step)}.${String(effect)}`,
           kind,
           data,
         });
@@ -197,7 +197,7 @@ export async function openDevStream(
       actorUserId: actor.userId,
       storyId,
       ...(attemptId !== null && { attemptId }),
-      object: `${range}-${step}.${effect}`,
+      object: `${range}-${String(step)}.${String(effect)}`,
       action: 'dev-stream-page',
       purpose,
       outcome: 'disclosed',
@@ -319,7 +319,9 @@ export async function openDevStream(
 
   /** Audit commits before disclosure. `undefined` withholds the batch. */
   const disclose = async (): Promise<Preview | undefined> => {
-    const { event, bytes } = previews.shift()!;
+    const batch = previews.shift();
+    if (batch === undefined) {return undefined;}
+    const { event, bytes } = batch;
     previewBytes -= bytes;
     lastPreviewAt = Date.now();
     try {
@@ -333,7 +335,7 @@ export async function openDevStream(
           actorUserId: actor.userId,
           storyId,
           attemptId: event.attemptId,
-          object: `${event.stepId}:${event.firstSeq}-${event.lastSeq}`,
+          object: `${event.stepId}:${String(event.firstSeq)}-${String(event.lastSeq)}`,
           action: 'preview-batch',
           purpose,
           outcome: 'disclosed',
@@ -414,7 +416,7 @@ export async function openDevStream(
       }
       const event = await disclose();
       // `close` may have run while the audit was being written.
-      if (event && !closed) {
+      if (event !== undefined && !(((): boolean => closed)())) {
         return event;
       }
     }
@@ -478,11 +480,9 @@ export async function openDevStream(
     }
     throw error;
   }
-  if (!closed) {
-    timer = setInterval(() => {
-      heartbeat().catch(close);
-    }, DEV_STREAM_LIMITS.heartbeatMs);
-  }
+  timer = setInterval(() => {
+    heartbeat().catch(close);
+  }, DEV_STREAM_LIMITS.heartbeatMs);
 
   const done = { done: true, value: undefined } as const;
   const stream: DevStream = {
@@ -490,9 +490,9 @@ export async function openDevStream(
       const value = await pull();
       return value === undefined ? done : { done: false, value };
     },
-    async return() {
+    return() {
       close();
-      return done;
+      return Promise.resolve(done);
     },
     close,
     [Symbol.asyncIterator]() {

@@ -222,7 +222,7 @@ async function checkSelection(
       select digest, byte_length from story_play_content
       where story_id = ${storyId} and digest = any(${sql.param(digests)}::text[])`),
   );
-  const sizeOf = new Map(sizes.map((r) => [r.digest, Number(r.byte_length)]));
+  const sizeOf = new Map(sizes.map((r) => [r.digest, r.byte_length]));
   const totalBytes = digests.reduce(
     (total, digest) => total + (sizeOf.get(digest) ?? 0),
     Buffer.byteLength(directText ?? '', 'utf8'),
@@ -257,8 +257,8 @@ async function checkSelection(
   }
 
   // The same preparation publication runs, so paths, titles and bodies get the same checks.
-  const baseEdition = Number(set.base_edition);
-  const publicationSequence = Number(set.publication_sequence);
+  const baseEdition = set.base_edition;
+  const publicationSequence = set.publication_sequence;
   const edition = prepareEdition({
     storyId,
     // Only names the author in a digest that is thrown away with this edition.
@@ -317,7 +317,7 @@ async function basePaths(
         ref: { collectionId, edition },
         ...(afterPath === undefined ? {} : { afterPath }),
         // Nothing read here is returned to the caller; the seal's fence decides authority.
-        authorize: async () => {},
+        authorize: () => Promise.resolve(),
       }),
     );
     if (page.kind !== 'ok') {

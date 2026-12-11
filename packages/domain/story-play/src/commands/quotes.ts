@@ -68,7 +68,7 @@ export const quoteTtlSecondsSchema = z
  * writer-facing overrides as one canonical JSON body. `prepareIntent` takes this shape.
  */
 export function selectionContent(selection: EffectiveSelection): {
-  readonly envelope: { readonly [key: string]: JsonValue };
+  readonly envelope: Readonly<Record<string, JsonValue>>;
   readonly texts: Readonly<Record<string, string>>;
 } {
   if (selection.kind === 'custom') {
@@ -84,9 +84,7 @@ export function selectionContent(selection: EffectiveSelection): {
         ...rest,
         ...(executionMode === undefined ? {} : { executionMode }),
         creativeSettings: choices,
-      } as {
-        [key: string]: JsonValue;
-      },
+      } as Record<string, JsonValue>,
       texts: {
         premise: text,
         overrides: canonicalIntentJson(overrides),

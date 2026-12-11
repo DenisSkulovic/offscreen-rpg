@@ -13,7 +13,8 @@ export function inspectionLaunchDeps(
     return {};
   }
   return {
-    holdPermitted: async (_tx, actor) => holdPermitted(cfg, actor),
+    holdPermitted: (_tx, actor) =>
+      Promise.resolve(holdPermitted(cfg, actor)),
     // Returned, not thrown: the finance transaction would report a thrown code as
     // `transaction_failed`.
     designate: async (tx, actor, storyId) => {

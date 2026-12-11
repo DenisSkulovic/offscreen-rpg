@@ -85,8 +85,8 @@ export async function commitPublication(
   ) {
     throw new PublicationRefusal('foreign-admission');
   }
-  const sequence = Number(admission.publication_sequence);
-  const baseSequence = Number(admission.base_sequence);
+  const sequence = admission.publication_sequence;
+  const baseSequence = admission.base_sequence;
 
   // 2. Replay by admission, before the stale-base check and before any body is needed.
   const { rows: existing } = await tx.execute<{ id: string }>(sql`
@@ -228,7 +228,7 @@ export async function commitPublication(
   const atHand = await computeAtHand(tx, {
     storyId: p.storyId,
     attemptId: input.provenance === 'generated' ? p.attemptId : null,
-    configurationRevision: Number(admission.configuration_revision),
+    configurationRevision: admission.configuration_revision,
     collectionId: p.collectionId,
     edition: edition.edition,
     changedSupporting: edition.changed

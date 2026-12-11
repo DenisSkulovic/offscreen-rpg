@@ -14,9 +14,9 @@ Columns: `workspace`, `file`, `line`, `column`, `rule`, `group`, `severity`, `me
 
 ## Already clear
 
-`packages/web/admin`, `packages/web/document-viewer`, `packages/web/http`, `packages/web/library`, `packages/foundation/object-storage`, `packages/web/story-workbench`, `packages/web/stories`, `packages/web/story-play`, `tools/verification`. Their lint exits 0. They have no rows.
+`packages/web/admin`, `packages/web/document-viewer`, `packages/web/http`, `packages/web/library`, `packages/foundation/object-storage`, `packages/web/story-workbench`, `packages/web/stories`, `packages/web/story-play`, `packages/domain/story-play`, `tools/verification`. Their lint exits 0. They have no rows.
 
-## Lint | 1,495 rows | evidence/lint.tsv
+## Lint | 1,368 rows | evidence/lint.tsv
 
 Re-recorded 2026-12-11 after the naming and program-entry rules. The first snapshot had 5,616 rows. Copied keys, unused `_` bindings, class and story names, program shebangs and `process.exit`, and everything under `work/archive/` are no longer rows. What remains is a real miss against the current rules. Ten of the rows are warnings; `--max-warnings 0` still fails the script.
 
@@ -35,7 +35,7 @@ Re-recorded 2026-12-11 after the naming and program-entry rules. The first snaps
 
 | Workspace                              | Status | Model   | Total | Cheap | Careful |
 | -------------------------------------- | ------ | ------- | ----: | ----: | ------: |
-| packages/domain/story-play             | open   | careful |   127 |     0 |     127 |
+| packages/domain/story-play             | clear  | careful |     0 |     0 |       0 |
 | packages/platform/document-collections | open   | careful |   485 |     0 |     485 |
 | apps/web                               | open   | careful |   129 |     0 |     129 |
 | root                                   | open   | careful |    48 |     0 |      48 |

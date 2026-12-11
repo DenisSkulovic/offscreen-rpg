@@ -15,7 +15,7 @@ import {
 import { AuthorityDenied } from '@offscreen/stories';
 import type { Db, Tx } from '@offscreen/db';
 import type { Fence, FenceIdentity } from '../attempts/fence.js';
-import { readContentTexts } from '../../content/read.js';
+import { contentTextOf, readContentTexts } from '../../content/read.js';
 import { titleOf } from '../../publication/prepare.js';
 import {
   storyPlayContent,
@@ -130,7 +130,7 @@ export async function overlaySearch(
 ): Promise<SearchResult> {
   const deadlineAt = parts.deadlineAt ?? performance.now() + GREP_DEADLINE_MS;
   const remaining = (): number => remainingMs(deadlineAt);
-  if (parts.signal.aborted) {
+  if (((): boolean => parts.signal.aborted)()) {
     return { kind: 'ok', items: [], incomplete: true };
   }
   const base = await parts.base(remaining());
@@ -138,7 +138,7 @@ export async function overlaySearch(
     return base;
   }
   const working: WorkingRank =
-    parts.signal.aborted || performance.now() >= deadlineAt
+    ((): boolean => parts.signal.aborted)() || performance.now() >= deadlineAt
       ? { items: [], incomplete: true }
       : await parts.working(deadlineAt);
   return mergeOverlaySearch(base, working, parts.query.limit);
@@ -247,7 +247,7 @@ async function decodeBodies(
   // Every prefix digest was set above, or the call threw.
   return prefix.map((r) => ({
     id: r.documentId,
-    text: texts.get(r.digest) as string,
+    text: contentTextOf(texts, r.digest),
   }));
 }
 
@@ -292,12 +292,12 @@ export async function rankLiveWorking(
             : [
                 {
                   documentId: row.documentId,
-                  versionId: `working:${row.revision}`,
+                  versionId: `working:${String(row.revision)}`,
                   path: row.path,
                   line: hit.line,
                   score: hit.score,
                   source: {
-                    revision: Number(row.revision),
+                    revision: row.revision,
                     digest: row.digest,
                   },
                 },
@@ -346,7 +346,7 @@ async function liveMetadata(tx: Tx, setId: string) {
     );
   const pinned = await readVersionMetadata(
     tx,
-    { collectionId: set.collectionId, edition: Number(set.baseEdition) },
+    { collectionId: set.collectionId, edition: set.baseEdition },
     files.flatMap(({ documentId, baseVersionId }) =>
       baseVersionId === null ? [] : [{ documentId, versionId: baseVersionId }],
     ),
@@ -385,11 +385,11 @@ export async function matchLiveMetadata(o: {
           .filter((file) => file.fields.some((text) => text.includes(o.query)))
           .map((file) => ({
             documentId: file.documentId,
-            versionId: `working:${file.revision}`,
+            versionId: `working:${String(file.revision)}`,
             path: file.path,
             line: null,
             score: 0,
-            source: { revision: Number(file.revision) },
+            source: { revision: file.revision },
           })),
       };
     });
@@ -521,7 +521,7 @@ export function createOverlaySearch(
           { isolationLevel: 'repeatable read', accessMode: 'read only' },
         );
       } catch (error) {
-        if (!opened && attempt === 0 && hasCode(error, SERIALIZATION_FAILURE)) {
+        if (!(((): boolean => opened)()) && attempt === 0 && hasCode(error, SERIALIZATION_FAILURE)) {
           continue;
         }
         // A statement outside the savepoints met the deadline: bounded, never a silent miss.

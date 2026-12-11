@@ -95,7 +95,7 @@ export const passagePathFor = (sequence: number): string =>
 export function titleOf(path: string): string {
   const last = path.split('/').at(-1) ?? '';
   const stem = last.replace(/\.[^.]*$/, '') || last || 'Untitled';
-  return [...stem].slice(0, 200).join('');
+  return Array.from(stem).slice(0, 200).join('');
 }
 
 type EditionChange =
@@ -281,7 +281,7 @@ export async function preparePublication(
         ...(sealed.passage === null ? [] : [sealed.passage.digest]),
       ];
       const texts = await readContentTexts(tx, row.story_id, wanted);
-      const sequence = Number(row.publication_sequence);
+      const sequence = row.publication_sequence;
       const passagePath = passagePathFor(sequence);
       const built = editionChanges({
         changes: sealed.changes,

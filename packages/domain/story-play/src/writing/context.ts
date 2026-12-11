@@ -47,7 +47,7 @@ async function textAt(
     ref,
     documentId,
     versionId,
-    authorize: async () => undefined,
+    authorize: () => Promise.resolve(undefined),
   });
   if (read.kind !== 'ok') {
     throw new Error('base document is not readable');
@@ -128,7 +128,7 @@ export const loadWriterContext: WriterDeps['loadContext'] = (db, identity) =>
       );
     } else if (identity.purpose === 'opening') {
       parts.push(
-        `The committed foundation is edition ${identity.baseEdition}, readable under /story.`,
+        `The committed foundation is edition ${String(identity.baseEdition)}, readable under /story.`,
         `<premise>\n${capture.direction}\n</premise>`,
       );
     } else {
