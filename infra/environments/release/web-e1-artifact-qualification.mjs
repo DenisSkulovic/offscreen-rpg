@@ -97,7 +97,7 @@ export function webRunArgv({ runId, imageId, network, profile = 'release-edge', 
 export function peerRunArgv({ runId, imageId, network }) {
   if (!DOCKER_ID.test(imageId)) fail('invalid-image-id');
   return ['run', '-d', '--pull', 'never', '--network', network, ...labelArgs(runId), '--entrypoint', 'node', imageId,
-    '-e', 'setInterval(() => {}, 1_000_000)'];
+    '-e', 'setInterval(() => { void 0; }, 1_000_000)'];
 }
 
 export const networkCreateArgv = (runId) => ['network', 'create', '--internal', ...labelArgs(runId), names(runId).network];
@@ -321,8 +321,16 @@ export async function qualify(deps, opts) {
     runtimeBetterAuth: `BA-RUN-${deps.canarySeeds[2]}`, runtimeGithub: `GH-RUN-${deps.canarySeeds[3]}`,
   };
   const secrets = Object.values(canaries);
-  const A = BINDINGS.a; const B = BINDINGS.b;
-  const identifiers = [A.cookie, B.cookie, A.tag, B.tag, A.canary, B.canary];
+  const bindingA = BINDINGS.a;
+  const bindingB = BINDINGS.b;
+  const identifiers = [
+    bindingA.cookie,
+    bindingB.cookie,
+    bindingA.tag,
+    bindingB.tag,
+    bindingA.canary,
+    bindingB.canary,
+  ];
   detectorSelfCheck([...secrets, ...identifiers]);
   const run = (cmd, args, o = {}) => deps.run(cmd, args, { timeoutMs: TIMEOUTS.command, ...o });
   const docker = dockerRunner(deps);
@@ -423,10 +431,10 @@ export async function qualify(deps, opts) {
 
     // Public and local health while the upstream is absent (no fixture exists yet).
     {
-      const web = startWeb(A.namespace);
-      const local = probe(web, A.cookie, PLANS.health);
+      const web = startWeb(bindingA.namespace);
+      const local = probe(web, bindingA.cookie, PLANS.health);
       const peer = start(peerRunArgv({ runId, imageId, network }));
-      const pub = probe(peer, A.cookie, PLANS.health, { host: `${WEB_ALIAS}:3000` });
+      const pub = probe(peer, bindingA.cookie, PLANS.health, { host: `${WEB_ALIAS}:3000` });
       const bad = [];
       for (const [name, p] of [['local', local], ['public', pub]]) {
         for (const [k, v] of Object.entries(p.results)) if (v.status !== 200) bad.push(`${name}:${k}`);
@@ -456,7 +464,7 @@ export async function qualify(deps, opts) {
 
     // Invalid profiles: live, readiness exactly 503, zero upstream requests of any kind.
     const invalidCases = [
-      { name: 'wrong-profile', profile: 'local-compat', namespace: A.namespace },
+      { name: 'wrong-profile', profile: 'local-compat', namespace: bindingA.namespace },
       { name: 'missing-namespace', namespace: undefined },
       { name: 'malformed-namespace', namespace: 'Not_A_Namespace!' },
       { name: 'foreign-namespace', namespace: FOREIGN_NAMESPACE },
@@ -464,7 +472,7 @@ export async function qualify(deps, opts) {
     for (const c of invalidCases) {
       const api = startFixture('a');
       const web = startWeb(c.namespace, c.profile);
-      const p = probe(web, A.cookie, PLANS.invalid);
+      const p = probe(web, bindingA.cookie, PLANS.invalid);
       const counts = readCounts(api);
       const failures = evaluateInvalid(p, counts);
       sortProbe(`invalid-${c.name}`, p);
@@ -476,10 +484,10 @@ export async function qualify(deps, opts) {
 
     // Control upstreams: bounded refusal, no partial private content; redirect target host must stay untouched.
     for (const mode of Object.keys(CONTROL_EXPECTATIONS)) {
-      const api = startFixture('a', mode, mode === 'redirect' ? B.alias : '');
+      const api = startFixture('a', mode, mode === 'redirect' ? bindingB.alias : '');
       const target = mode === 'redirect' ? startFixture('b') : undefined;
-      const web = startWeb(A.namespace);
-      const p = probe(web, A.cookie, PLANS.control);
+      const web = startWeb(bindingA.namespace);
+      const p = probe(web, bindingA.cookie, PLANS.control);
       const counts = readCounts(api);
       const targetCounts = target ? readCounts(target) : undefined;
       const failures = evaluateControl(mode, p, counts, targetCounts);
@@ -496,8 +504,11 @@ export async function qualify(deps, opts) {
     const everything = [...secrets, ...identifiers];
     const publicLeaks = scanForCanaries([...publicBuffers, ...diagnostics], everything);
     if (publicLeaks.length) receipt.failures.push(`public-or-diagnostic-leak:${publicLeaks.length}`);
-    const authorizedLeaks = [['a', B], ['b', A]].reduce((n, [bd, foreign]) => n
-      + scanForCanaries(authorizedBuffers[bd], [...secrets, A.cookie, B.cookie, foreign.canary, foreign.tag]).length, 0);
+    const authorizedLeaks = [
+      ['a', bindingB],
+      ['b', bindingA],
+    ].reduce((n, [bd, foreign]) => n
+      + scanForCanaries(authorizedBuffers[bd], [...secrets, bindingA.cookie, bindingB.cookie, foreign.canary, foreign.tag]).length, 0);
     if (authorizedLeaks) receipt.failures.push(`authorized-leak:${authorizedLeaks}`);
     receipt.scans = { buffers: publicBuffers.length + diagnostics.length, authorizedBuffers: authorizedBuffers.a.length + authorizedBuffers.b.length, publicLeaks: publicLeaks.length };
 

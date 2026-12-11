@@ -87,26 +87,27 @@ function entryIdentity(io, path) {
   return { dev: st.dev, ino: st.ino };
 }
 
-function sameOpaque(reported, P, distro, io) {
+function sameOpaque(reported, sourcePath, distro, io) {
   const m = /^\/run\/desktop\/mnt\/host\/wsl\/docker-desktop-bind-mounts\/([^/]+)\/([^/]+)$/.exec(
     reported,
   );
   if (!m || !/^[0-9a-f]{64}$/.test(m[2])) return refuse('opaque-malformed');
   const [, reportedDistro, hash] = m;
   if (reportedDistro !== distro) return refuse('opaque-distro-mismatch');
-  if (createHash('sha256').update(P, 'utf8').digest('hex') !== hash) return refuse('hash-mismatch');
+  if (createHash('sha256').update(sourcePath, 'utf8').digest('hex') !== hash)
+    return refuse('hash-mismatch');
   let real;
   try {
-    real = io.realpathSync(P);
+    real = io.realpathSync(sourcePath);
   } catch {
     return refuse('stat-failed');
   }
-  if (real !== P) return refuse('realpath-differs');
+  if (real !== sourcePath) return refuse('realpath-differs');
   const entry = entryIdentity(io, `${MIRROR_DIR}/${reportedDistro}/${hash}`);
   if (entry.ok === false) return entry;
   let src;
   try {
-    src = io.statSync(P);
+    src = io.statSync(sourcePath);
   } catch {
     return refuse('stat-failed');
   }
@@ -117,13 +118,13 @@ function sameOpaque(reported, P, distro, io) {
   return accept('opaque');
 }
 
-function sameUnc(reported, P, distro, io) {
+function sameUnc(reported, sourcePath, distro, io) {
   const m = /^\\\\wsl\.localhost\\([^\\]+)(?:\\|$)/.exec(reported);
   if (!m) return refuse('unc-path-mismatch');
   if (m[1] !== distro) return refuse('unc-distro-mismatch');
   let expected;
   try {
-    expected = io.wslpath(P);
+    expected = io.wslpath(sourcePath);
   } catch {
     return refuse('wslpath-failed');
   }

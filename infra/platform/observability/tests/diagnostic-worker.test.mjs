@@ -131,13 +131,13 @@ test('linux process-group cancellation leaves no surviving descendant', async (t
   const marker = `obs-worker-${process.pid}`;
   const result = await runCommand(
     process.execPath,
-    ['-e', "process.on('SIGTERM',()=>{});setInterval(()=>{},50);"],
+    ['-e', "process.on('SIGTERM',() => { void 0; });setInterval(() => { void 0; },50);"],
     { timeoutMs: 150 },
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
   const processes = execSync('ps -eo args=', { encoding: 'utf8' });
   assert.equal(result.reason, 'timeout');
-  assert.equal(processes.includes('setInterval(()=>{},50)'), false);
+  assert.equal(processes.includes('setInterval(() => { void 0; },50)'), false);
   assert.ok(marker.length > 0);
   assert.ok(
     OBSERVABILITY_SUPERVISOR_MS >= OBSERVABILITY_WORKER_BUDGET_MS + 15_000,

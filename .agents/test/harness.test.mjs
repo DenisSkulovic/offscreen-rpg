@@ -102,7 +102,7 @@ describe('Entry', () => {
 
   test('AH-6 every pnpm script the harness names exists in the root package.json', () => {
     const { scripts } = JSON.parse(source('package.json'));
-    const BUILTIN = new Set([
+    const pnpmBuiltinScripts = new Set([
       'add',
       'audit',
       'config',
@@ -145,7 +145,7 @@ describe('Entry', () => {
           (name) =>
             !name.startsWith('-') &&
             !name.startsWith('<') &&
-            !BUILTIN.has(name) &&
+            !pnpmBuiltinScripts.has(name) &&
             !(name in scripts),
         )
         .map((name) => `${page}: pnpm ${name}`),
@@ -211,7 +211,7 @@ describe('Layers', () => {
 });
 
 describe('Skills', () => {
-  const SPEC_FIELDS = new Set([
+  const specFields = new Set([
     'name',
     'description',
     'license',
@@ -228,7 +228,7 @@ describe('Skills', () => {
           typeof fields.description === 'string' &&
           fields.description.trim().length > 0 &&
           fields.description.length <= 1024 &&
-          Object.keys(fields).every((key) => SPEC_FIELDS.has(key))
+          Object.keys(fields).every((key) => specFields.has(key))
         );
       }),
       [],
@@ -290,7 +290,7 @@ describe('Client adapters', () => {
     );
   });
 
-  const AGENT_FILES = [
+  const agentFiles = [
     ...markdown('.claude/agents/'),
     ...markdown('.cursor/agents/'),
   ];
@@ -298,7 +298,7 @@ describe('Client adapters', () => {
   test('AH-22 every native agent is named as its file', () => {
     assert.deepEqual(
       failures(
-        AGENT_FILES,
+        agentFiles,
         (file) => frontmatter(file)?.name === path.basename(file, '.md'),
       ),
       [],
@@ -310,11 +310,11 @@ describe('Client adapters', () => {
     const {
       verdictForModel,
     } = require('../../.cursor/hooks/model-budget-guard.cjs');
-    const CLAUDE_MODELS = new Set(['haiku', 'sonnet', 'opus']);
-    const refused = AGENT_FILES.filter((file) => {
+    const claudeModels = new Set(['haiku', 'sonnet', 'opus']);
+    const refused = agentFiles.filter((file) => {
       const model = frontmatter(file)?.model;
       return file.startsWith('.claude/')
-        ? !CLAUDE_MODELS.has(model)
+        ? !claudeModels.has(model)
         : verdictForModel(model, true) !== null;
     });
     assert.deepEqual(refused, []);

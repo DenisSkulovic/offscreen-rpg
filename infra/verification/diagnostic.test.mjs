@@ -67,7 +67,7 @@ test('missing and nonzero commands cannot pass', async () => {
 test('real child timeout is failure', async () => {
   const result = await runCommand(
     process.execPath,
-    ['-e', 'setInterval(()=>{},1000)'],
+    ['-e', 'setInterval(() => { void 0; },1000)'],
     { timeoutMs: 100 },
   );
   assert.equal(result.reason, 'timeout');

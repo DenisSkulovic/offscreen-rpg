@@ -37,7 +37,7 @@ function parentWithInheritedChild(commonDir, contextName, holdMs) {
     }
     const sleeper = spawn(
       process.execPath,
-      ['-e', `setTimeout(() => {}, ${holdMs})`],
+      ['-e', `setTimeout(() => { void 0; }, ${holdMs})`],
       { stdio: ['ignore', 'ignore', 'ignore', fd], detached: false },
     );
     sleeper.unref();

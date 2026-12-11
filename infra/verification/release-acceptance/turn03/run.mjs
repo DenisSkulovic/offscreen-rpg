@@ -172,7 +172,7 @@ export async function runTurn03ColdTrace(options) {
   try {
     const identity = assertFrozenIdentity(options.identity);
     const maxAttempts = options.poll?.maxAttempts ?? 3;
-    const sleep = options.poll?.sleep ?? (async () => {});
+    const sleep = options.poll?.sleep ?? (async () => { void 0; });
     const traced = await runPublicRouteTrace({
       identity,
       maxAttempts,

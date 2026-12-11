@@ -412,7 +412,7 @@ test('whole-row shape refuses scope, inventory and ownership drift', () => {
 });
 
 // ------------------------------------------------ T03: operational
-function operational(id, mutate = () => {}) {
+function operational(id, mutate = () => { void 0; }) {
   const snapshot = base(row(id));
   snapshot.namespace.uid = 'ns-uid-1';
   snapshot.pending = false;

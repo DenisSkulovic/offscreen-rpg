@@ -143,7 +143,7 @@ test('ignored TERM is killed, cancel of exit 0 is not success, and overflow stop
   const ignorePath = join(root, 'ignore.mjs');
   writeFileSync(
     ignorePath,
-    "process.on('SIGTERM', () => {});\nsetTimeout(() => {}, 60_000);\n",
+    "process.on('SIGTERM', () => { void 0; });\nsetTimeout(() => { void 0; }, 60_000);\n",
   );
   const started = performance.now();
   const ignored = startOwnedChild(process.execPath, [ignorePath], {
@@ -160,7 +160,7 @@ test('ignored TERM is killed, cancel of exit 0 is not success, and overflow stop
   const exitPath = join(root, 'exit.mjs');
   writeFileSync(
     exitPath,
-    "process.on('SIGTERM', () => process.exit(0));\nsetTimeout(() => {}, 60_000);\n",
+    "process.on('SIGTERM', () => process.exit(0));\nsetTimeout(() => { void 0; }, 60_000);\n",
   );
   const cancellable = startOwnedChild(process.execPath, [exitPath], {
     deadline: performance.now() + 10_000,
@@ -209,7 +209,7 @@ test('stdin EPIPE is a failed attempt and parent death kills the direct child', 
   const helper = `
     import { spawn } from 'node:child_process';
     import { writeFileSync } from 'node:fs';
-    const child = spawn(process.argv[2], [process.argv[3], String(process.pid), '0', process.execPath, '-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+    const child = spawn(process.argv[2], [process.argv[3], String(process.pid), '0', process.execPath, '-e', 'setInterval(() => { void 0; }, 1000)'], { stdio: 'ignore' });
     writeFileSync(process.argv[4], String(child.pid));
     setTimeout(() => process.kill(process.pid, 'SIGKILL'), 300);
   `;
@@ -257,7 +257,7 @@ test('inherited descriptor keeps the lock until the owned child closes', async (
   assert.equal(held.ok, true, held.stderr);
   const sleeper = startOwnedChild(
     process.execPath,
-    ['-e', 'setTimeout(() => {}, 800)'],
+    ['-e', 'setTimeout(() => { void 0; }, 800)'],
     {
       fds: [fd],
       deadline: performance.now() + 5_000,

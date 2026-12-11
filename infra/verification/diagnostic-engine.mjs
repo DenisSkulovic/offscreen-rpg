@@ -131,7 +131,7 @@ export function commandOutcome(result) {
 }
 
 /** Sequential, explicit prerequisites. Never turn an exception or missing result green. */
-export async function executeChecks(checks, { onResult = () => {}, now = () => performance.now() } = {}) {
+export async function executeChecks(checks, { onResult = () => { void 0; }, now = () => performance.now() } = {}) {
   const ids = new Set(), prior = new Map(), rows = [];
   for (const check of checks) {
     if (ids.has(check.id) || (check.requires ?? []).some(id => !ids.has(id))) throw new Error('invalid check ordering: ' + check.id);

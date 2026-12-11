@@ -92,11 +92,11 @@ test('parsers reject malformed or incomplete output', () => {
 });
 
 test('evaluators discriminate: zero upstream counts cannot certify successful private SSR', () => {
-  const A = BINDINGS.a;
+  const bindingA = BINDINGS.a;
   const ok = { results: Object.fromEntries(PLANS.full.map(([p, w]) => [`${p}|${w}`, entry(200)])), assets: { '/_next/static/a.js': entry(200, 'js') } };
   const set = (k, v) => { ok.results[k] = v; };
-  set('/stories|right', entry(200, `<h1>${A.canary}</h1>`, { cacheControl: 'private, no-store' }));
-  set('/stories|rsc', entry(200, `1:${A.canary}`));
+  set('/stories|right', entry(200, `<h1>${bindingA.canary}</h1>`, { cacheControl: 'private, no-store' }));
+  set('/stories|rsc', entry(200, `1:${bindingA.canary}`));
   set('/stories|anon', entry(307, '', { location: '/sign-in' }));
   set('/stories|wrong', entry(307, '', { location: '/sign-in' }));
   for (const w of ['anon', 'wrong', 'right']) set(`/api/web/v1/me|${w}`, entry(404));
@@ -107,7 +107,7 @@ test('evaluators discriminate: zero upstream counts cannot certify successful pr
   assert.ok(evaluateBinding('a', ok, { ...good, unexpected: 1 }, 'b').includes('unexpected-upstream-path'));
   assert.ok(evaluateBinding('a', { ...ok, assets: {} }, good, 'b').includes('assets-missing'));
   assert.ok(evaluateBinding('a', { ...ok, assets: { '/x': entry(0) } }, good, 'b').includes('asset-fetch-failed'));
-  set('/stories|wrong', entry(200, A.canary));
+  set('/stories|wrong', entry(200, bindingA.canary));
   assert.ok(evaluateBinding('a', ok, good, 'b').some((f) => f.startsWith('unauthenticated-not-refused:wrong')));
   assert.ok(evaluateBinding('a', ok, good, 'b').includes('private-leak:wrong'));
   set('/stories|wrong', entry(307, '', { location: '/sign-in' }));
@@ -129,7 +129,7 @@ test('evaluators discriminate: zero upstream counts cannot certify successful pr
   assert.ok(evaluateControl('delay', slow, { ...ZERO, me: 1, delayed: 2 }, undefined).includes('refusal-not-bounded'));
   const bounded = { ...ctl, results: { ...ctl.results, '/stories|right': entry(500, '', { ms: 5200 }) } };
   assert.deepEqual(evaluateControl('delay', bounded, { ...ZERO, me: 1, stories: 1, drafts: 1, delayed: 2 }, undefined), []);
-  const leaked = { ...ctl, results: { ...ctl.results, '/stories|right': entry(200, A.canary) } };
+  const leaked = { ...ctl, results: { ...ctl.results, '/stories|right': entry(200, bindingA.canary) } };
   assert.ok(evaluateControl('unmarked', leaked, { ...ZERO, me: 1 }, undefined).includes('private-leak'));
 });
 
@@ -235,7 +235,7 @@ function harness(opts = {}) {
     trace, sleeps, containers, run,
     deps: {
       run, runId: RUN, canarySeeds: ['aaaaaa', 'bbbbbb', 'cccccc', 'dddddd'], fixtureFile: '/x/fixture.mjs', sleep: (ms) => sleeps.push(ms),
-      makeTempDir: () => '/tmp/scratch', memAvailableGiB: () => 32, verifyArtifact: () => {},
+      makeTempDir: () => '/tmp/scratch', memAvailableGiB: () => 32, verifyArtifact: () => { void 0; },
       readTree: () => [{ path: 'server.js', data: Buffer.from('s') }, { path: '.next/static/a.js', data: Buffer.from('clean') }],
     },
   };

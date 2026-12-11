@@ -95,7 +95,7 @@ function settledHandle(result) {
     stop() {
       return done;
     },
-    onOutput() {},
+    onOutput() { void 0; },
   };
 }
 
@@ -233,9 +233,9 @@ export function startOwnedChild(command, args, options = {}) {
   const listeners = [];
 
   /** @type {(value: object) => void} */
-  let resolveOutcome = () => {};
+  let resolveOutcome = () => { void 0; };
   /** @type {(value: object) => void} */
-  let resolveClosed = () => {};
+  let resolveClosed = () => { void 0; };
   const outcome = new Promise((resolve) => {
     resolveOutcome = resolve;
   });
@@ -404,7 +404,7 @@ export function startOwnedChild(command, args, options = {}) {
       stop() {
         return outcome;
       },
-      onOutput() {},
+      onOutput() { void 0; },
     };
   }
 

@@ -45,7 +45,7 @@ export function createKindCluster({ profile, port, previousContext, config }, de
     };
   }
 
-  let createOk = false;
+  let createOk;
   let createDetail = '';
   let contextRestored = false;
   let restoreFailed = false;

@@ -221,7 +221,7 @@ test('runMutation TERM then KILL for ignore-TERM child and keeps pending', async
   const slowPath = join(script, 'slow.mjs');
   writeFileSync(
     slowPath,
-    `process.on('SIGTERM', () => {});\nsetTimeout(() => {}, 60_000);\n`,
+    `process.on('SIGTERM', () => { void 0; });\nsetTimeout(() => { void 0; }, 60_000);\n`,
     { mode: 0o700 },
   );
   const custody = await acquireCustody(releaseKind.contextName, {
@@ -466,7 +466,7 @@ test('close-unconfirmed mutation retains the lock fd and pending record', async 
   const paths = prepareState(stateRoot);
   const script = mkdtempSync(join(tmpdir(), 'obs-unconfirmed-'));
   const slowPath = join(script, 'slow.mjs');
-  writeFileSync(slowPath, 'setTimeout(() => {}, 60_000);\n');
+  writeFileSync(slowPath, 'setTimeout(() => { void 0; }, 60_000);\n');
   const custody = await acquireCustody(releaseKind.contextName, {
     stateRoot,
     lockWaitSec: 5,

@@ -24,7 +24,7 @@ test('mutation requires actual acquired custody', () => {
 test('bounded subprocess cannot ignore timeout', () => {
   const custody = createBaselineCustody({ budgetMs: 3000 });
   try {
-    const result = custody.run(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { timeoutMs: 100 });
+    const result = custody.run(process.execPath, ['-e', 'setInterval(() => { void 0; }, 1000)'], { timeoutMs: 100 });
     assert.equal(result.ok, false);
     assert.equal(result.timedOut, true);
     assert.equal(result.signal, 'SIGKILL');

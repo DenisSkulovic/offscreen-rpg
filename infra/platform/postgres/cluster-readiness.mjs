@@ -135,7 +135,7 @@ export function isOperatorDeploymentAvailable(deployment) {
  */
 export function waitForCnpgClusterReadiness(env, target, deps) {
   const now = deps.now ?? Date.now;
-  const sleep = deps.sleep ?? (() => {});
+  const sleep = deps.sleep ?? (() => { void 0; });
   const deadline =
     now() + (deps.readinessTimeoutMs ?? TOPOLOGY_READINESS_TIMEOUT_MS);
   let last = {

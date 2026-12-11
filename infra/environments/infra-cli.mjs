@@ -366,7 +366,7 @@ export function verifyReleaseLocalPathProvisioner(run, contextName) {
 /**
  * @param {object} deployment
  */
-function deploymentIsReady(deployment) {
+function _deploymentIsReady(deployment) {
   if (!deployment || typeof deployment !== 'object') return false;
   const desired = deployment.spec?.replicas ?? 1;
   const available = deployment.status?.availableReplicas ?? 0;

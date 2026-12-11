@@ -600,9 +600,9 @@ export async function withRedisMutation(profileId, operation, deps = {}) {
     process.removeListener('SIGTERM', onSignal);
     process.removeListener('SIGINT', onSignal);
     if (shuttingDownChildren || writeLatchCancelled) {
-      await awaitActiveChildren().catch(() => {});
+      await awaitActiveChildren().catch(() => { void 0; });
     } else {
-      await awaitActiveChildren().catch(() => {});
+      await awaitActiveChildren().catch(() => { void 0; });
     }
     if (lockFd !== undefined) {
       closeSync(lockFd);

@@ -377,7 +377,7 @@ function runFreshInstall(ctx) {
     baselineUid,
     runKubectl,
     waitStage = defaultWaitStage,
-    poll = () => {},
+    poll = () => { void 0; },
     writeRun,
   } = ctx;
   const dispatchWrite =

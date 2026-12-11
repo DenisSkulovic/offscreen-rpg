@@ -52,7 +52,7 @@ function parentDeath(mode, stateRoot, contextName, holdMs) {
     }
 
     const script =
-      mode === 'sleep' ? `setTimeout(() => {}, ${holdMs})` : 'process.exit(1)';
+      mode === 'sleep' ? `setTimeout(() => { void 0; }, ${holdMs})` : 'process.exit(1)';
     const sleeper = spawn(process.execPath, ['-e', script], {
       stdio: ['ignore', 'ignore', 'ignore', fd],
       detached: false,

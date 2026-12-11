@@ -182,7 +182,7 @@ before(
 after(
   async () => {
     if (copy) {
-      await compose('down', '--volumes', '--timeout', '5').catch(() => {});
+      await compose('down', '--volumes', '--timeout', '5').catch(() => { void 0; });
       rmSync(copy, { recursive: true, force: true });
     }
   },

@@ -40,7 +40,7 @@ test('infra verify source success records operation end', () => {
 test('infra verify source failure records operation failure', () => {
   const stateRoot = tempStateRoot();
   const exitCode = runVerifyCli(['--suite', 'source'], {
-    write: () => {},
+    write: () => { void 0; },
     runVerification: () => ({
       suite: 'source',
       exitCode: 1,
@@ -93,7 +93,7 @@ test('infra verify args refusal is not wrapped', () => {
 
 test('disabled monitor leaves verify cli exit code unchanged', () => {
   const exitCode = runVerifyCli(['--suite', 'source'], {
-    write: () => {},
+    write: () => { void 0; },
     runVerification: () => ({
       suite: 'source',
       exitCode: 0,

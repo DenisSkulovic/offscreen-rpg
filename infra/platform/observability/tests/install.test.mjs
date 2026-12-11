@@ -492,7 +492,7 @@ function makeEnsureDeps(options = {}) {
       }
       stored = null;
     },
-    close() {},
+    close() { void 0; },
   };
 
   return {
@@ -1178,7 +1178,7 @@ test('replaced pending record cannot be cleared', async () => {
 });
 
 // ---------------------------------------------------------------- OBS-E2-10 T01
-async function ensure(options = {}, tweak = () => {}) {
+async function ensure(options = {}, tweak = () => { void 0; }) {
   const prior = process.env.OFFSCREEN_OBSERVABILITY_ENSURE;
   process.env.OFFSCREEN_OBSERVABILITY_ENSURE = 'authorized';
   try {

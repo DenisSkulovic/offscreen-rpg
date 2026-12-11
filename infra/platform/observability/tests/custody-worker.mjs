@@ -51,7 +51,7 @@ function parentDeath(stateRoot, contextName, holdMs) {
       throw new Error('helper could not acquire observability lock');
     }
 
-    const script = `setTimeout(() => {}, ${holdMs})`;
+    const script = `setTimeout(() => { void 0; }, ${holdMs})`;
     const sleeper = spawn(process.execPath, ['-e', script], {
       stdio: ['ignore', 'ignore', 'ignore', fd],
       detached: false,

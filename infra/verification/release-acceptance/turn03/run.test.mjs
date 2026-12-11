@@ -194,7 +194,7 @@ describe('TURN03 R1 public route trace', () => {
       http,
       identity: IDENTITY,
       runDisposableKind: true,
-      poll: { maxAttempts: 2, sleep: async () => {} },
+      poll: { maxAttempts: 2, sleep: async () => { void 0; } },
     });
 
     assert.deepEqual(

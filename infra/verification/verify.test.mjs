@@ -345,7 +345,7 @@ test('buildCatalogScenarios never marks live acceptance PASS from source', () =>
 });
 
 test('runVerifyCli returns exit 2 for invalid suite without live commands', () => {
-  const code = runVerifyCli(['--suite', 'smoke'], { write: () => {} });
+  const code = runVerifyCli(['--suite', 'smoke'], { write: () => { void 0; } });
   assert.equal(code, 2);
 });
 

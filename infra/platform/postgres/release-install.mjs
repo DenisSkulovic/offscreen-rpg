@@ -55,7 +55,7 @@ export function installReleaseCnpg({ operatorManifestPath, repoRoot }) {
     if (!before.ok) throw new Error('guard begin failed');
     began = true;
     // Keep the deadline and lock alive through the final read-only release guard.
-    const workerCustody = { ...custody, close() {} };
+    const workerCustody = { ...custody, close() { void 0; } };
     result = ensureBaseline('release', {
       authorized: true,
       maintenance: process.env.OFFSCREEN_POSTGRES_MAINTENANCE === 'authorized',

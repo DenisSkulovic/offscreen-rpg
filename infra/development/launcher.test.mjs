@@ -1819,8 +1819,8 @@ test('an opaque bind source is refused in the real-io tree (no mirror entry), ev
 
 test('UNC refusals: other distro, other path, case variants and wrong labels never mutate', async () => {
   const init = `${tree}/infra/development/postgres-init.sh`;
-  const WD = 'com.docker.compose.project.working_dir';
-  const CF = 'com.docker.compose.project.config_files';
+  const workingDirLabel = 'com.docker.compose.project.working_dir';
+  const configFilesLabel = 'com.docker.compose.project.config_files';
   const cases = {
     'source of another path': (c) => {
       c.mounts[1].Source = unc(`${tree}/infra/development/other.sh`, 'Real');
@@ -1835,10 +1835,10 @@ test('UNC refusals: other distro, other path, case variants and wrong labels nev
       c.mounts[1].Source = unc(init, 'Other');
     },
     'label of another distro': (c) => {
-      c.labels[WD] = unc(tree, 'Other');
+      c.labels[workingDirLabel] = unc(tree, 'Other');
     },
     'label of another path': (c) => {
-      c.labels[CF] = unc('/elsewhere/compose.yaml', 'Real');
+      c.labels[configFilesLabel] = unc('/elsewhere/compose.yaml', 'Real');
     },
   };
   for (const [name, change] of Object.entries(cases)) {

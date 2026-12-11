@@ -3712,105 +3712,50 @@ packages/web/story-play	packages/web/story-play/test/story-ordering.test.ts	58	4
 packages/web/story-play	packages/web/story-play/test/story-ordering.test.ts	62	8	@typescript-eslint/no-deprecated	typescript	error	`fetchInfiniteQuery` is deprecated. Use queryClient.infiniteQuery(options) instead. This method will be removed in the next major version.
 packages/web/story-play	packages/web/story-play/test/story-ordering.test.ts	63	20	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 root	.agents/test/harness.test.mjs	8	1	import-x/no-extraneous-dependencies	imports	error	'yaml' should be listed in the project's dependencies, not devDependencies.
-root	.agents/test/harness.test.mjs	105	11	@typescript-eslint/naming-convention	naming-other	error	Variable name `BUILTIN` must match one of the following formats: strictCamelCase
-root	.agents/test/harness.test.mjs	214	9	@typescript-eslint/naming-convention	naming-snake-key	error	Variable name `SPEC_FIELDS` must match one of the following formats: strictCamelCase
-root	.agents/test/harness.test.mjs	293	9	@typescript-eslint/naming-convention	naming-snake-key	error	Variable name `AGENT_FILES` must match one of the following formats: strictCamelCase
-root	.agents/test/harness.test.mjs	313	11	@typescript-eslint/naming-convention	naming-snake-key	error	Variable name `CLAUDE_MODELS` must match one of the following formats: strictCamelCase
 root	.cursor/hooks/model-budget-guard.test.cjs	2	16	@typescript-eslint/no-require-imports	typescript	error	A `require()` style import is forbidden.
 root	.cursor/hooks/model-budget-guard.test.cjs	3	14	@typescript-eslint/no-require-imports	typescript	error	A `require()` style import is forbidden.
 root	.cursor/hooks/model-budget-guard.test.cjs	4	39	@typescript-eslint/no-require-imports	typescript	error	A `require()` style import is forbidden.
 root	.dependency-cruiser.cjs	22	7	@typescript-eslint/no-unused-vars	typescript	error	'PRODUCTION_SOURCE' is assigned a value but never used. Allowed unused vars must match /^_/u.
-root	infra/clusters/kind/manager/lifecycle.mjs	48	7	no-useless-assignment	other	error	The value assigned to 'createOk' is not used in subsequent statements.
 root	infra/development/compose.test.mjs	34	18	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
-root	infra/development/config.test.mjs	1431	27	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'checkMigrated'.
-root	infra/development/docker-identity.mjs	90	31	@typescript-eslint/naming-convention	naming-other	error	Parameter name `P` must match one of the following formats: strictCamelCase
-root	infra/development/docker-identity.mjs	120	28	@typescript-eslint/naming-convention	naming-other	error	Parameter name `P` must match one of the following formats: strictCamelCase
 root	infra/development/host-identity.mjs	122	7	preserve-caught-error	other	error	There is no `cause` attached to the symptom error being thrown.
 root	infra/development/host-identity.mjs	125	5	preserve-caught-error	other	error	There is no `cause` attached to the symptom error being thrown.
 root	infra/development/host-identity.mjs	328	12	preserve-caught-error	other	error	There is no `cause` attached to the symptom error being thrown.
-root	infra/development/host-identity.test.mjs	186	29	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	infra/development/host-identity.test.mjs	208	24	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'sleep'.
-root	infra/development/host-identity.test.mjs	237	28	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'sleep'.
-root	infra/development/host-identity.test.mjs	256	26	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'sleep'.
-root	infra/development/launcher.test.mjs	1822	9	@typescript-eslint/naming-convention	naming-other	error	Variable name `WD` must match one of the following formats: strictCamelCase
-root	infra/development/launcher.test.mjs	1823	9	@typescript-eslint/naming-convention	naming-other	error	Variable name `CF` must match one of the following formats: strictCamelCase
-root	infra/development/local-admin.e2e.mjs	305	11	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	infra/environments/infra-cli.mjs	369	10	@typescript-eslint/no-unused-vars	typescript	error	'deploymentIsReady' is defined but never used. Allowed unused vars must match /^_/u.
-root	infra/environments/infra-cli.test.mjs	957	23	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'writeError'.
-root	infra/environments/infra-cli.test.mjs	979	25	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'writeError'.
-root	infra/environments/infra-cli.test.mjs	1002	27	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'writeError'.
-root	infra/environments/infra-cli.test.mjs	1663	32	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'write'.
-root	infra/environments/infra-cli.test.mjs	1663	54	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'writeError'.
-root	infra/environments/infra-presentation.mjs	55	10	@typescript-eslint/no-unused-vars	typescript	error	'allowlistedPhase' is defined but never used. Allowed unused vars must match /^_/u.
 root	infra/environments/infra-presentation.test.mjs	11	16	no-control-regex	other	error	Unexpected control character(s) in regular expression: \x1b.
-root	infra/environments/release/web-e1-artifact-qualification.mjs	324	9	@typescript-eslint/naming-convention	naming-other	error	Variable name `A` must match one of the following formats: strictCamelCase
-root	infra/environments/release/web-e1-artifact-qualification.mjs	324	31	@typescript-eslint/naming-convention	naming-other	error	Variable name `B` must match one of the following formats: strictCamelCase
-root	infra/environments/release/web-e1-artifact-qualification.test.mjs	95	9	@typescript-eslint/naming-convention	naming-other	error	Variable name `A` must match one of the following formats: strictCamelCase
 root	infra/environments/release/web-e1-artifact-qualification.test.mjs	229	38	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
-root	infra/environments/release/web-e1-artifact-qualification.test.mjs	238	91	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'verifyArtifact'.
-root	infra/images/common/workspace-graph.mjs	99	9	no-useless-assignment	other	error	The value assigned to 'entries' is not used in subsequent statements.
-root	infra/images/distribution/kind-image-loader.test.mjs	12	8	import-x/no-duplicates	imports	error	'/home/dskul/projects/offscreen-rpg/infra/images/distribution/kind-image-loader.mjs' imported multiple times.
-root	infra/images/distribution/kind-image-loader.test.mjs	601	8	import-x/no-duplicates	imports	error	'/home/dskul/projects/offscreen-rpg/infra/images/distribution/kind-image-loader.mjs' imported multiple times.
-root	infra/images/distribution/kind-image-loader.test.mjs	647	38	import-x/no-duplicates	imports	error	'/home/dskul/projects/offscreen-rpg/infra/images/distribution/kind-image-loader.mjs' imported multiple times.
 root	infra/images/release/release-process-env-shim.mjs	50	24	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
-root	infra/platform/common/tests/commands.test.mjs	11	8	import-x/no-duplicates	imports	error	'/home/dskul/projects/offscreen-rpg/infra/platform/common/commands.mjs' imported multiple times.
-root	infra/platform/common/tests/commands.test.mjs	678	48	import-x/no-duplicates	imports	error	'/home/dskul/projects/offscreen-rpg/infra/platform/common/commands.mjs' imported multiple times.
-root	infra/platform/object-storage/providers/seaweedfs/mutation-guard.mjs	1	23	import-x/no-duplicates	imports	error	'node:child_process' imported multiple times.
-root	infra/platform/object-storage/providers/seaweedfs/mutation-guard.mjs	2	27	import-x/no-duplicates	imports	error	'node:child_process' imported multiple times.
 root	infra/platform/object-storage/providers/seaweedfs/mutation-guard.mjs	603	7	preserve-caught-error	other	error	There is no `cause` attached to the symptom error being thrown.
 root	infra/platform/object-storage/providers/seaweedfs/mutation-guard.mjs	612	7	no-useless-assignment	other	error	The value assigned to 'operationOk' is not used in subsequent statements.
-root	infra/platform/object-storage/providers/seaweedfs/mutation-guard.mjs	749	36	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 root	infra/platform/object-storage/providers/seaweedfs/observe.mjs	119	28	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/object-storage/providers/seaweedfs/observe.mjs	221	28	@typescript-eslint/no-unused-vars	typescript	error	'profileId' is defined but never used. Allowed unused args must match /^_/u.
 root	infra/platform/object-storage/providers/seaweedfs/observe.mjs	1620	37	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/object-storage/providers/seaweedfs/provision.mjs	66	38	@typescript-eslint/no-unused-vars	typescript	error	'fieldName' is defined but never used. Allowed unused args must match /^_/u.
 root	infra/platform/object-storage/providers/seaweedfs/provision.mjs	452	12	@typescript-eslint/no-unused-vars	typescript	error	'error' is defined but never used. Allowed unused caught errors must match /^_/u.
 root	infra/platform/object-storage/tests/object-storage-install.test.mjs	375	5	@typescript-eslint/no-unused-vars	typescript	error	'nativeCompatible' is assigned a value but never used. Allowed unused vars must match /^_/u.
-root	infra/platform/observability/forward.mjs	3	27	import-x/no-duplicates	imports	error	'node:fs' imported multiple times.
-root	infra/platform/observability/forward.mjs	4	28	import-x/no-duplicates	imports	error	'node:fs' imported multiple times.
 root	infra/platform/observability/forward.mjs	43	16	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/observability/forward.mjs	47	18	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
-root	infra/platform/observability/forward.mjs	99	16	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'onOutput'.
-root	infra/platform/observability/forward.mjs	237	30	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	infra/platform/observability/forward.mjs	239	29	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	infra/platform/observability/forward.mjs	408	18	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'onOutput'.
 root	infra/platform/observability/install.mjs	491	7	no-useless-assignment	other	error	The value assigned to 'artifactSet' is not used in subsequent statements.
 root	infra/platform/observability/readiness.mjs	171	10	@typescript-eslint/no-unused-vars	typescript	error	'inventoryRowKey' is defined but never used. Allowed unused vars must match /^_/u.
 root	infra/platform/observability/readiness.mjs	754	10	@typescript-eslint/no-unused-vars	typescript	error	'verifyHelmRevisions' is defined but never used. Allowed unused vars must match /^_/u.
 root	infra/platform/observability/tests/dev-group-producer.mjs	26	13	import-x/no-extraneous-dependencies	imports	error	'@opentelemetry/api' should be listed in the project's dependencies. Run 'pnpm add @opentelemetry/api' to add it
 root	infra/platform/observability/tests/dev-group-producer.mjs	161	7	import-x/no-extraneous-dependencies	imports	error	'@opentelemetry/sdk-logs' should be listed in the project's dependencies. Run 'pnpm add @opentelemetry/sdk-logs' to add it
-root	infra/platform/observability/tests/dev-group.integration.mjs	201	73	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 root	infra/platform/observability/tests/e2-history.test.mjs	344	28	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/observability/tests/e2-history.test.mjs	351	47	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/observability/tests/e2-history.test.mjs	366	47	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/observability/tests/e2-history.test.mjs	367	47	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/observability/tests/e2-history.test.mjs	405	47	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
-root	infra/platform/observability/tests/e2-history.test.mjs	415	41	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	infra/platform/observability/tests/install.test.mjs	495	13	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'close'.
-root	infra/platform/observability/tests/install.test.mjs	1181	51	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	infra/platform/observability/tests/phoenix.integration.mjs	185	72	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 root	infra/platform/observability/tests/readiness.test.mjs	406	14	@typescript-eslint/naming-convention	naming-wire-caps	error	Variable name `imageID` must match one of the following formats: strictCamelCase
-root	infra/platform/observability/tests/snapshot-fixtures.mjs	2	44	import-x/no-duplicates	imports	error	'/home/dskul/projects/offscreen-rpg/infra/platform/observability/inventory.mjs' imported multiple times.
-root	infra/platform/observability/tests/snapshot-fixtures.mjs	3	38	import-x/no-duplicates	imports	error	'/home/dskul/projects/offscreen-rpg/infra/platform/observability/inventory.mjs' imported multiple times.
 root	infra/platform/observability/tests/snapshot-fixtures.mjs	96	9	@typescript-eslint/naming-convention	naming-other	error	Variable name `NS` must match one of the following formats: strictCamelCase
 root	infra/platform/observability/tests/snapshot-fixtures.mjs	160	9	@typescript-eslint/naming-convention	naming-other	error	Variable name `NS` must match one of the following formats: strictCamelCase
 root	infra/platform/observability/tests/snapshot-fixtures.mjs	291	9	no-useless-assignment	other	error	The value assigned to 'podOwner' is not used in subsequent statements.
 root	infra/platform/postgres/bootstrap/operator.mjs	129	124	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
-root	infra/platform/postgres/cluster-readiness.mjs	138	38	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	infra/platform/postgres/release-install.mjs	58	49	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'close'.
 root	infra/platform/postgres/temporal-persistence/prepare.mjs	259	56	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/postgres/tests/baseline-compatibility.test.mjs	59	37	@typescript-eslint/no-dynamic-delete	typescript	error	Do not delete dynamically computed property keys.
 root	infra/platform/postgres/tests/release-install.test.mjs	79	10	@typescript-eslint/no-unused-vars	typescript	error	'healthyClusterJson' is defined but never used. Allowed unused vars must match /^_/u.
 root	infra/platform/postgres/tests/topology-presentation.test.mjs	13	16	no-control-regex	other	error	Unexpected control character(s) in regular expression: \x1b.
 root	infra/platform/postgres/tests/topology.test.mjs	824	31	@typescript-eslint/no-unused-vars	typescript	error	'options' is defined but never used. Allowed unused args must match /^_/u.
-root	infra/platform/rabbitmq/install.mjs	380	18	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 root	infra/platform/rabbitmq/readiness.mjs	260	68	@typescript-eslint/naming-convention	naming-wire-caps	error	Parameter name `podIP` must match one of the following formats: strictCamelCase
 root	infra/platform/rabbitmq/readiness.mjs	467	9	@typescript-eslint/naming-convention	naming-wire-caps	error	Variable name `podIPs` must match one of the following formats: strictCamelCase
 root	infra/platform/rabbitmq/readiness.mjs	470	9	@typescript-eslint/naming-convention	naming-wire-caps	error	Variable name `podIP` must match one of the following formats: strictCamelCase
-root	infra/platform/redis/custody.mjs	22	38	import-x/no-duplicates	imports	error	'/home/dskul/projects/offscreen-rpg/infra/platform/common/commands.mjs' imported multiple times.
-root	infra/platform/redis/custody.mjs	23	36	import-x/no-duplicates	imports	error	'/home/dskul/projects/offscreen-rpg/infra/platform/common/commands.mjs' imported multiple times.
-root	infra/platform/redis/custody.mjs	601	47	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	infra/platform/redis/custody.mjs	603	47	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 root	infra/platform/redis/smoke-proof.mjs	636	9	@typescript-eslint/naming-convention	naming-wire-caps	error	Variable name `podIP` must match one of the following formats: strictCamelCase
 root	infra/platform/redis/smoke-proof.mjs	648	9	@typescript-eslint/naming-convention	naming-wire-caps	error	Variable name `containerID` must match one of the following formats: strictCamelCase
 root	infra/platform/redis/smoke-proof.mjs	1327	9	@typescript-eslint/naming-convention	naming-wire-caps	error	Variable name `preContainerID` must match one of the following formats: strictCamelCase
@@ -3820,38 +3765,14 @@ root	infra/verification/chaos/bounded-load.mjs	235	0	@eslint-community/eslint-co
 root	infra/verification/chaos/bounded-load.mjs	235	7	(unused-disable)	other	error	Unused eslint-disable directive (no problems were reported from 'no-await-in-loop').
 root	infra/verification/chaos/bounded-load.mjs	249	0	@eslint-community/eslint-comments/require-description	local-style	error	Unexpected undescribed directive comment. Include descriptions to explain why the comment is necessary.
 root	infra/verification/chaos/bounded-load.mjs	249	11	(unused-disable)	other	error	Unused eslint-disable directive (no problems were reported from 'no-await-in-loop').
-root	infra/verification/chaos/test/bounded-load.test.mjs	88	26	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'providerSpy'.
-root	infra/verification/chaos/test/pod-delete.test.mjs	327	45	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'write'.
-root	infra/verification/chaos/test/pod-delete.test.mjs	358	20	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'write'.
 root	infra/verification/chaos/test/scripted-driver.test.mjs	100	55	@typescript-eslint/no-unused-vars	typescript	error	'picked' is defined but never used. Allowed unused args must match /^_/u.
 root	infra/verification/diagnostic-engine.mjs	10	38	no-control-regex	other	error	Unexpected control character(s) in regular expression: \x1b.
 root	infra/verification/diagnostic-engine.mjs	11	14	no-control-regex	other	error	Unexpected control character(s) in regular expression: \x00, \x08, \x0b, \x1f.
-root	infra/verification/diagnostic-engine.mjs	134	64	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	infra/verification/diagnostic-engine.test.mjs	50	22	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	infra/verification/diagnostic-engine.test.mjs	51	23	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	infra/verification/diagnostic-engine.test.mjs	73	22	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	infra/verification/diagnostic-engine.test.mjs	74	23	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	infra/verification/diagnostic-engine.test.mjs	75	32	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	infra/verification/diagnostic-engine.test.mjs	76	32	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
-root	infra/verification/diagnostic-live.mjs	13	8	import-x/no-duplicates	imports	error	'/home/dskul/projects/offscreen-rpg/infra/environments/infra-cli.mjs' imported multiple times.
-root	infra/verification/diagnostic-live.mjs	15	45	import-x/no-duplicates	imports	error	'/home/dskul/projects/offscreen-rpg/infra/environments/infra-cli.mjs' imported multiple times.
 root	infra/verification/release-acceptance/turn03/live-http.mjs	141	32	no-control-regex	other	error	Unexpected control character(s) in regular expression: \x00, \x1f.
-root	infra/verification/release-acceptance/turn03/live-http.test.mjs	56	26	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'cancel'.
-root	infra/verification/release-acceptance/turn03/player-smoke.test.mjs	202	28	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'sleep'.
-root	infra/verification/release-acceptance/turn03/player-smoke.test.mjs	362	26	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'sleep'.
 root	infra/verification/release-acceptance/turn03/preflight.mjs	62	17	@typescript-eslint/naming-convention	naming-wire-caps	error	Function name `isOAuthEnvSatisfied` must match one of the following formats: strictCamelCase, StrictPascalCase
 root	infra/verification/release-acceptance/turn03/run.mjs	170	7	no-useless-assignment	other	error	The value assigned to 'forkProofPresent' is not used in subsequent statements.
-root	infra/verification/release-acceptance/turn03/run.mjs	175	55	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async arrow function.
-root	infra/verification/release-acceptance/turn03/run.test.mjs	197	50	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty async method 'sleep'.
-root	infra/verification/resource-snapshot.mjs	2	36	import-x/no-duplicates	imports	error	'/home/dskul/projects/offscreen-rpg/infra/platform/common/commands.mjs' imported multiple times.
-root	infra/verification/resource-snapshot.mjs	5	38	import-x/no-duplicates	imports	error	'/home/dskul/projects/offscreen-rpg/infra/platform/common/commands.mjs' imported multiple times.
 root	infra/verification/resource-snapshot.mjs	35	227	no-empty	other	error	Empty block statement.
 root	infra/verification/resource-snapshot.mjs	36	129	no-empty	other	error	Empty block statement.
-root	infra/verification/verify-operation.test.mjs	43	18	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'write'.
-root	infra/verification/verify-operation.test.mjs	96	18	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'write'.
-root	infra/verification/verify.test.mjs	2	28	import-x/no-duplicates	imports	error	'node:fs' imported multiple times.
-root	infra/verification/verify.test.mjs	3	55	import-x/no-duplicates	imports	error	'node:fs' imported multiple times.
-root	infra/verification/verify.test.mjs	344	66	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty method 'write'.
 root	scripts/repo-tools/check-structure.mjs	429	9	no-empty	other	error	Empty block statement.
 root	scripts/repo-tools/check-structure.test.mjs	343	41	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.
 root	scripts/repo-tools/check-structure.test.mjs	427	41	@typescript-eslint/no-empty-function	typescript	error	Unexpected empty arrow function.

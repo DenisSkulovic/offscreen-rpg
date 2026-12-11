@@ -68,7 +68,7 @@ function withHungKubectl(body) {
       `  require('node:fs').writeFileSync(${JSON.stringify(marker)}, '');\n` +
       '  process.exit(0);\n' +
       '});\n' +
-      'setInterval(() => {}, 1000);\n',
+      'setInterval(() => { void 0; }, 1000);\n',
   );
   chmodSync(kubectl, 0o755);
   const savedPath = process.env.PATH;

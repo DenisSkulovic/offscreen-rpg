@@ -199,7 +199,7 @@ function smoke(overrides = {}) {
         identity: IDENTITY,
         request: fake.request,
         maxAttempts: 3,
-        sleep: async () => {},
+        sleep: async () => { void 0; },
         ...overrides.args,
       }),
   };
@@ -359,7 +359,7 @@ describe('scripted player smoke injected route', () => {
         throw new Error(`boom ${SECRET}`);
       },
       maxAttempts: 2,
-      sleep: async () => {},
+      sleep: async () => { void 0; },
     });
     assert.equal(result.status, 'FAIL');
     assert.equal(result.code, 'trace-failed');

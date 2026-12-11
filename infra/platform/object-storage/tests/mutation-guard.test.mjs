@@ -113,7 +113,7 @@ test('second writer times out while the first holds the lock', async () => {
   const lockFd = acquireLockFd(stateRoot, contextName);
   const holder = spawn(
     process.execPath,
-    ['-e', 'setInterval(() => {}, 1000)'],
+    ['-e', 'setInterval(() => { void 0; }, 1000)'],
     {
       stdio: ['ignore', 'ignore', 'ignore', lockFd],
       detached: true,
@@ -150,7 +150,7 @@ test('parent killed child retains lock until exit then acquire fails until child
   closeSync(lockFd);
   const parent = spawn(
     process.execPath,
-    ['-e', 'setInterval(() => {}, 1000)'],
+    ['-e', 'setInterval(() => { void 0; }, 1000)'],
     {
       stdio: 'ignore',
       detached: true,

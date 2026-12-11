@@ -24,7 +24,7 @@ test('pre-abort does not spawn', async () => {
 test('timeout after start is not a zero exit', async () => {
   const result = await runCommand(
     process.execPath,
-    ['-e', 'setInterval(() => {}, 1000)'],
+    ['-e', 'setInterval(() => { void 0; }, 1000)'],
     { timeoutMs: 80 },
   );
   assert.equal(result.reason, 'timeout');
@@ -47,8 +47,8 @@ test('late zero exit stays failed after abort', async () => {
   child.stdout = new EventEmitter();
   child.stderr = new EventEmitter();
   child.pid = 4242;
-  child.kill = () => {};
-  child.unref = () => {};
+  child.kill = () => { void 0; };
+  child.unref = () => { void 0; };
   const controller = new AbortController();
   const pending = runCommand('fixture', [], {
     signal: controller.signal,
@@ -70,10 +70,10 @@ test('unconfirmed close is not success', async () => {
   child.stdout = new EventEmitter();
   child.stderr = new EventEmitter();
   child.pid = 7;
-  child.kill = () => {};
-  child.unref = () => {};
-  child.stdout.destroy = () => {};
-  child.stderr.destroy = () => {};
+  child.kill = () => { void 0; };
+  child.unref = () => { void 0; };
+  child.stdout.destroy = () => { void 0; };
+  child.stderr.destroy = () => { void 0; };
   const result = await runCommand('fixture', [], {
     timeoutMs: 30,
     closeGraceMs: 20,
@@ -100,9 +100,9 @@ test('ordinary nonzero contract is unchanged', async () => {
 test('linux group kill reaches a non-detached grandchild', { skip: process.platform === 'win32' }, async () => {
   const script = `
     const { spawn } = require('child_process');
-    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: false, stdio: 'ignore' });
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => { void 0; }, 1000)'], { detached: false, stdio: 'ignore' });
     console.log(String(child.pid));
-    setInterval(() => {}, 1000);
+    setInterval(() => { void 0; }, 1000);
   `;
   const result = await runCommand(process.execPath, ['-e', script], { timeoutMs: 400 });
   assert.equal(result.reason, 'timeout');

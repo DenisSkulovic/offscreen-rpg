@@ -53,7 +53,7 @@ function jsonResponse(options = {}) {
             sent = true;
             return { done: false, value: bytes };
           },
-          async cancel() {},
+          async cancel() { void 0; },
         };
       },
     },

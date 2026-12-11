@@ -96,7 +96,7 @@ function loadWorkspaceIndex(root) {
   const byDir = new Map();
   for (const parentRel of SCAN_PARENTS) {
     const parent = path.join(root, parentRel);
-    let entries = [];
+    let entries;
     try {
       entries = readdirSync(parent);
     } catch (error) {

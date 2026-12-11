@@ -85,7 +85,7 @@ describe('runBoundedLoad', () => {
       identities: ['a'],
       actionsPerIdentity: 1,
       memoryKib: 300_000,
-      providerSpy: () => {},
+      providerSpy: () => { void 0; },
       command: async () => {
         opts.providerSpy();
         return {

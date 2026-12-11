@@ -745,7 +745,7 @@ export async function withObjectStorageMutation(
       active = false;
       if (inFlight) {
         writeFailed = true;
-        await inFlight.catch(() => {});
+        await inFlight.catch(() => { void 0; });
       }
     }
     operationOk = outcome?.ok === true && !writeFailed;
