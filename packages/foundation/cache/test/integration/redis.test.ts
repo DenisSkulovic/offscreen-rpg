@@ -1,146 +1,150 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import { test } from 'node:test';
+import { randomBytes } from 'node:crypto';
+import { after, before, test } from 'node:test';
 import {
   createRedisClient,
+  createSubscriber,
   readRedisConfig,
-  withRedisDeadline,
   type RedisClient,
+  type RedisSubscriber,
 } from '../../src/index.js';
 
-// Real Redis fixture. NOT run by `test` or CI. Requires an owner-authorized, freshly created, disposable
-// loopback Redis with generated ACL credentials supplied privately as CACHE_TEST_REDIS_URL. It never reads
-// REDIS_URL, never prints the URL, never flushes or reconfigures the server and only touches its own keys.
+// The client and subscriber statements against a real Redis, confirming what the unit tests show
+// against the loopback stub. NOT run by `test` or CI. Requires CACHE_TEST_ADMIN_URL, the
+// administrator of a disposable loopback Redis. The suite creates its own ACL user with a generated
+// password, deletes it afterwards, touches only its own keys and channels and never prints a URL.
 
-const supplied = process.env['CACHE_TEST_REDIS_URL'];
-const config = readRedisConfig(
-  supplied === undefined ? {} : { REDIS_URL: supplied },
+const adminUrl = process.env['CACHE_TEST_ADMIN_URL'];
+assert.ok(
+  adminUrl,
+  'CACHE_TEST_ADMIN_URL is required for the integration suite',
 );
-assert.ok(config, 'CACHE_TEST_REDIS_URL is required for the integration suite');
-const target = new URL(config.url);
+const target = new URL(adminUrl);
 assert.ok(
   target.hostname === '127.0.0.1' || target.hostname === '[::1]',
   'integration suite connects to loopback only',
 );
 
-const prefix = `cache-test:${randomUUID()}:`;
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const suffix = randomBytes(4).toString('hex');
+const user = `cache-test-${suffix}`;
+const keys = `cache-test:${suffix}:`;
+const channels = `cache-test:${suffix}:`;
+let url: string;
+let admin: RedisClient;
+const opened: { destroy?: () => void; close?: () => void }[] = [];
 
-async function connect(url: string, ms = 2000): Promise<RedisClient> {
-  const client = createRedisClient(url, () => undefined);
-  let timer: NodeJS.Timeout | undefined;
-  const connecting = client.connect();
-  connecting.catch(() => undefined);
-  try {
-    await Promise.race([
-      connecting,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('connect timeout')), ms);
-      }),
-    ]);
-    return client;
-  } catch (error) {
-    client.destroy();
-    throw error;
-  } finally {
-    clearTimeout(timer);
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function until(done: () => boolean, ms = 5000): Promise<void> {
+  const deadline = Date.now() + ms;
+  while (!done()) {
+    assert.ok(Date.now() < deadline, 'timed out');
+    await sleep(20);
   }
 }
 
-test(
-  'GET miss, SET with expiry, exact read, DEL and isolation by key',
-  { timeout: 10_000 },
-  async () => {
-    const client = await connect(config.url);
-    const a = `${prefix}a`;
-    const b = `${prefix}b`;
-    try {
-      assert.equal(await withRedisDeadline(client, (r) => r.get(a)), null);
-      await withRedisDeadline(client, (r) =>
-        r.set(a, 'one', { expiration: { type: 'EX', value: 30 } }),
-      );
-      await withRedisDeadline(client, (r) =>
-        r.set(b, 'two', { expiration: { type: 'EX', value: 30 } }),
-      );
-      assert.equal(await withRedisDeadline(client, (r) => r.get(a)), 'one');
-      await withRedisDeadline(client, (r) => r.del(a));
-      assert.equal(await withRedisDeadline(client, (r) => r.get(a)), null);
-      assert.equal(await withRedisDeadline(client, (r) => r.get(b)), 'two');
-    } finally {
-      await withRedisDeadline(client, (r) => r.del([a, b])).catch(
-        () => undefined,
-      );
-      client.destroy();
-    }
-  },
-);
+async function client(): Promise<RedisClient> {
+  const created = createRedisClient(url, () => undefined);
+  opened.push(created);
+  await created.connect();
+  return created;
+}
 
-test(
-  'absolute expiry removes a key without refreshing it',
-  { timeout: 10_000 },
-  async () => {
-    const client = await connect(config.url);
-    const key = `${prefix}expiry`;
-    try {
-      const at = new Date(Date.now() + 1500);
-      await withRedisDeadline(client, (r) =>
-        r.set(key, 'v', { expiration: { type: 'PXAT', value: at.getTime() } }),
-      );
-      assert.equal(await withRedisDeadline(client, (r) => r.get(key)), 'v');
-      for (let i = 0; i < 20; i += 1) {
-        await wait(250);
-        if ((await withRedisDeadline(client, (r) => r.get(key))) === null) {
-          return;
-        }
-      }
-      assert.fail('key did not expire');
-    } finally {
-      await withRedisDeadline(client, (r) => r.del(key)).catch(() => undefined);
-      client.destroy();
-    }
-  },
-);
+async function subscriber(): Promise<RedisSubscriber> {
+  const created = createSubscriber(
+    createRedisClient(url, () => undefined),
+    () => undefined,
+  );
+  opened.push(created);
+  await created.connect();
+  return created;
+}
 
-test(
-  'wrong credentials fail once on a one-shot diagnostic client without retrying',
-  { timeout: 10_000 },
-  async () => {
-    const wrong = new URL(config.url);
-    wrong.password = `wrong-${randomUUID()}`;
-    const { createClient } = await import('redis');
-    const client = createClient({
-      url: wrong.toString(),
-      socket: { reconnectStrategy: false, connectTimeout: 500 },
-    });
-    client.on('error', () => undefined);
-    try {
-      await assert.rejects(
-        Promise.race([
-          client.connect(),
-          wait(2000).then(() => Promise.reject(new Error('auth timeout'))),
-        ]),
-        (error: unknown) =>
-          error instanceof Error && error.message !== 'auth timeout',
-      );
-    } finally {
-      client.destroy();
-    }
-  },
-);
+before(async () => {
+  admin = createRedisClient(adminUrl, () => undefined);
+  await admin.connect();
+  const password = randomBytes(24).toString('hex');
+  await admin.sendCommand([
+    'ACL',
+    'SETUSER',
+    user,
+    'reset',
+    'on',
+    `>${password}`,
+    `~${keys}*`,
+    `&${channels}*`,
+    '+get',
+    '+set',
+    '+ping',
+    '+publish',
+    '+subscribe',
+    '+unsubscribe',
+    '+client|setinfo',
+  ]);
+  const port = target.port === '' ? '' : `:${target.port}`;
+  url = readRedisConfig({
+    REDIS_URL: `redis://${user}:${password}@${target.hostname}${port}`,
+  })!.url;
+});
 
-test(
-  'runtime ACL permits GET/SET/DEL and denies read-only admin commands',
-  { timeout: 10_000 },
-  async () => {
-    const client = await connect(config.url);
-    try {
-      await assert.rejects(
-        withRedisDeadline(client, (r) => r.configGet('maxmemory')),
-        (error: unknown) =>
-          error instanceof Error && /NOPERM/i.test(error.message),
-      );
-    } finally {
-      client.destroy();
-    }
-  },
-);
+after(async () => {
+  for (const entry of opened) {
+    (entry.close ?? entry.destroy)?.call(entry);
+  }
+  await admin.sendCommand(['CLIENT', 'UNPAUSE']);
+  await admin.sendCommand(['ACL', 'DELUSER', user]);
+  admin.destroy();
+});
+
+test('CA-2 a configured user connects and runs commands', async () => {
+  const redis = await client();
+  await redis.set(`${keys}a`, 'one', { expiration: { type: 'EX', value: 30 } });
+  assert.equal(await redis.get(`${keys}a`), 'one');
+});
+
+test('CA-7 a sent command without a reply within the deadline rejects, and the client keeps serving', async () => {
+  const redis = await client();
+  await redis.set(`${keys}b`, 'own', { expiration: { type: 'EX', value: 30 } });
+  await admin.sendCommand(['CLIENT', 'PAUSE', '400', 'ALL']);
+  const started = Date.now();
+  await assert.rejects(redis.get(`${keys}b`), /timed out/);
+  assert.ok(Date.now() - started < 400, 'rejected before the server answered');
+  await sleep(450);
+  assert.equal(await redis.get(`${keys}b`), 'own');
+});
+
+test('CA-8 a killed connection reconnects by itself', async () => {
+  const redis = await client();
+  let reconnected = 0;
+  redis.on('ready', () => (reconnected += 1));
+  await admin.sendCommand(['CLIENT', 'KILL', 'USER', user]);
+  await until(() => reconnected === 1);
+  assert.equal(await redis.ping(), 'PONG');
+});
+
+test('CA-11 CA-12 a permitted channel delivers, and a refused one rejects with the server error', async () => {
+  const listening = await subscriber();
+  const publisher = await client();
+  const seen: (string | null)[] = [];
+  await listening.subscribe(`${channels}a`, (message) => seen.push(message));
+  await assert.rejects(
+    listening.subscribe('other-channel', () => undefined),
+    /NOPERM/,
+  );
+  await publisher.publish(`${channels}a`, 'é one');
+  await until(() => seen.length === 1);
+  assert.deepEqual(seen, ['é one']);
+});
+
+test('CA-13 after a killed connection the subscription returns, then the listener gets null', async () => {
+  const listening = await subscriber();
+  const publisher = await client();
+  const seen: (string | null)[] = [];
+  await listening.subscribe(`${channels}b`, (message) => seen.push(message));
+  await admin.sendCommand(['CLIENT', 'KILL', 'USER', user]);
+  await until(() => seen.includes(null));
+  await until(() => publisher.isReady);
+  assert.equal(await publisher.publish(`${channels}b`, 'after'), 1);
+  await until(() => seen.includes('after'));
+  assert.equal(seen.filter((message) => message === null).length, 1);
+});

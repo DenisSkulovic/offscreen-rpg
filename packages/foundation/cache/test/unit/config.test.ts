@@ -2,11 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readRedisConfig } from '../../src/config.js';
 
-const message = 'Invalid REDIS_URL configuration';
 const read = (REDIS_URL?: string) =>
   readRedisConfig(REDIS_URL === undefined ? {} : { REDIS_URL });
 
-test('absent REDIS_URL disables the cache; unknown keys are ignored', () => {
+test('CA-1 an unset REDIS_URL means no Redis; other variables are ignored', () => {
   assert.equal(readRedisConfig({}), undefined);
   assert.equal(read(undefined), undefined);
   assert.equal(
@@ -15,7 +14,7 @@ test('absent REDIS_URL disables the cache; unknown keys are ignored', () => {
   );
 });
 
-test('valid URLs are returned byte-for-byte for the SDK', () => {
+test('CA-2 a valid URL is returned unchanged', () => {
   for (const url of [
     'redis://cache:s3cret@redis.internal:6379',
     'redis://cache:s3cret@redis.internal:6379/0',
@@ -28,7 +27,17 @@ test('valid URLs are returned byte-for-byte for the SDK', () => {
   }
 });
 
-test('invalid URLs throw the static message with no cause and no input', () => {
+test('CA-3 a URL without a port is accepted', () => {
+  for (const url of [
+    'redis://cache:pw@redis.internal',
+    'redis://cache:pw@redis.internal/0',
+    'rediss://cache:pw@redis.internal:',
+  ]) {
+    assert.deepEqual(read(url), { url });
+  }
+});
+
+test('CA-4 any other value throws a fixed message with no value and no cause', () => {
   const secret = 'SENTINEL-pw';
   const invalid = [
     '',
@@ -40,8 +49,6 @@ test('invalid URLs throw the static message with no cause and no input', () => {
     `http://cache:${secret}@host:6379`,
     `cache:${secret}@host:6379`,
     `redis://cache:${secret}@:6379`,
-    `redis://cache:${secret}@host`,
-    `redis://cache:${secret}@host:`,
     `redis://cache:${secret}@host:0`,
     `redis://cache:${secret}@host:65536`,
     `redis://cache:${secret}@host:6379/1`,
@@ -64,7 +71,11 @@ test('invalid URLs throw the static message with no cause and no input', () => {
       () => read(value),
       (error: unknown) => {
         assert.ok(error instanceof Error);
-        assert.equal(error.message, message, JSON.stringify(value));
+        assert.equal(
+          error.message,
+          'Invalid REDIS_URL configuration',
+          JSON.stringify(value),
+        );
         assert.equal('cause' in error, false);
         assert.equal(String(error).includes(secret), false);
         return true;

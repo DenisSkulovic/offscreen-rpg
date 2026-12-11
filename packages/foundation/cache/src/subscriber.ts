@@ -8,7 +8,7 @@ export type SubscriberListener = (message: string | null) => void;
 
 export interface RedisSubscriber {
   connect(): Promise<void>;
-  /** Resolves once the server has the subscription; returns its release. */
+  /** Resolves once the server has the subscription; returns its release. Rejects at once when not connected. */
   subscribe(
     channel: string,
     listener: SubscriberListener,
@@ -31,7 +31,8 @@ export function createSubscriber(
     commandOptions: undefined,
     socket,
   } as unknown as Parameters<RedisClient['duplicate']>[0]);
-  const listeners = new Set<SubscriberListener>();
+  // One entry per subscription, so releasing one never removes another of the same listener.
+  const subscriptions = new Set<{ listener: SubscriberListener }>();
   let connected = false;
   connection.on('error', () => {
     try {
@@ -40,11 +41,11 @@ export function createSubscriber(
       // A failing reporter must never escape into the SDK event loop.
     }
   });
-  // The SDK resubscribes itself; the first `ready` is the initial connection.
+  // The SDK resubscribes itself before `ready`; the first `ready` is the initial connection.
   connection.on('ready', () => {
     if (connected) {
-      for (const listener of [...listeners]) {
-        listener(null);
+      for (const { listener } of [...subscriptions]) {
+        deliver(listener, null);
       }
     }
     connected = true;
@@ -54,19 +55,32 @@ export function createSubscriber(
       await connection.connect();
     },
     async subscribe(channel, listener) {
+      if (!connection.isReady) {
+        throw new Error('Redis subscriber is not connected');
+      }
+      const subscription = { listener };
       const onMessage = (message: string) => {
-        listener(message);
+        deliver(listener, message);
       };
       await connection.subscribe(channel, onMessage);
-      listeners.add(listener);
+      subscriptions.add(subscription);
       return async () => {
-        listeners.delete(listener);
+        subscriptions.delete(subscription);
         await connection.unsubscribe(channel, onMessage);
       };
     },
     close() {
-      listeners.clear();
+      subscriptions.clear();
       connection.destroy();
     },
   };
+}
+
+/** One failing listener must not stop the others or reach the shared connection. */
+function deliver(listener: SubscriberListener, message: string | null): void {
+  try {
+    listener(message);
+  } catch {
+    // Discarded: the listener's owner handles its own failures.
+  }
 }

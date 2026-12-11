@@ -734,11 +734,6 @@
       "count": 1
     }
   },
-  "packages/foundation/cache/src/config.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "packages/foundation/object-storage/src/s3-object-storage.ts": {
     "complexity": {
       "count": 1

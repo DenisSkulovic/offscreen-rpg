@@ -1,11 +1,20 @@
 import { createClient } from 'redis';
 
+// Policy values; the requirements they serve are in REQUIREMENTS.md (CA-7, CA-17, CA-20 to CA-22).
+const COMMAND_DEADLINE_MS = 100;
+const QUEUE_LIMIT = 256;
+const CONNECT_TIMEOUT_MS = 500;
+const RECONNECT_BASE_MS = 50;
+const RECONNECT_CAP_MS = 2000;
+const RECONNECT_JITTER_MS = 200;
+const HEARTBEAT_MS = 10_000;
+const IDLE_SOCKET_TIMEOUT_MS = 30_000;
+
 /**
- * Create a disconnected client with the cache's fixed safety settings: no offline queue, bounded command
- * queue, RESP2, a 100 ms per-command timeout, heartbeat and capped, jittered reconnect backoff.
- * The caller connects it once, checks `isReady` dynamically, and destroys it after draining.
- * `report` runs synchronously on SDK error events, without arguments (no raw message or credential);
- * anything it throws is swallowed.
+ * Create a disconnected client that fails fast: no offline queue, a bounded command queue, a
+ * deadline on every command (sent or not) and capped, jittered reconnection. The host connects it,
+ * checks `isReady` and destroys it. `report` runs synchronously on SDK error events, without
+ * arguments, so no raw message or credential reaches it; anything it throws is discarded.
  */
 export function createRedisClient(
   url: string,
@@ -22,23 +31,27 @@ export function createRedisClient(
   return client;
 }
 
-/** The official SDK client type, as configured here (RESP2). Callers use its commands directly. */
+/** The official SDK client type, as configured here. Callers use its commands directly. */
 export type RedisClient = ReturnType<typeof createConfiguredClient>;
 
 function createConfiguredClient(url: string) {
   return createClient({
     url,
     disableOfflineQueue: true,
-    commandsQueueMaxLength: 256,
+    commandsQueueMaxLength: QUEUE_LIMIT,
+    // RESP2 keeps replies plain JavaScript values; Pub/Sub has its own connection anyway.
     RESP: 2,
-    commandOptions: { timeout: 100 },
-    pingInterval: 10_000,
+    // `rejectInFlight` extends the deadline to commands already sent (node-redis 6.4).
+    commandOptions: { timeout: COMMAND_DEADLINE_MS, rejectInFlight: true },
+    pingInterval: HEARTBEAT_MS,
     socket: {
-      connectTimeout: 500,
-      socketTimeout: 30_000,
+      connectTimeout: CONNECT_TIMEOUT_MS,
+      socketTimeout: IDLE_SOCKET_TIMEOUT_MS,
       reconnectStrategy: (retries) =>
-        Math.min(50 * 2 ** Math.min(retries, 6), 2000) +
-        Math.floor(Math.random() * 200),
+        Math.min(
+          RECONNECT_BASE_MS * 2 ** Math.min(retries, 6),
+          RECONNECT_CAP_MS,
+        ) + Math.floor(Math.random() * RECONNECT_JITTER_MS),
     },
   });
 }

@@ -9,11 +9,11 @@ import {
 } from '../../src/index.js';
 
 // Proves the isolation of the story channel users on a real Redis. NOT run by `test` or CI; skipped
-// without CACHE_ACL_TEST_ADMIN_URL, the administrator of a disposable loopback Redis. It creates its
+// without CACHE_TEST_ADMIN_URL, the administrator of a disposable loopback Redis. It creates its
 // own users with generated passwords, deletes them afterwards and never prints a URL.
 
-const adminUrl = process.env['CACHE_ACL_TEST_ADMIN_URL'];
-const skip = adminUrl === undefined && 'CACHE_ACL_TEST_ADMIN_URL is not set';
+const adminUrl = process.env['CACHE_TEST_ADMIN_URL'];
+const skip = adminUrl === undefined && 'CACHE_TEST_ADMIN_URL is not set';
 
 const story = randomUUID();
 const hint = `story:${story}:hint`;

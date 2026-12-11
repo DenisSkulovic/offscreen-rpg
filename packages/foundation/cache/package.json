@@ -16,8 +16,7 @@
     "test:integration": "rm -rf build/cache-tests && tsc -p tsconfig.test.json && node --test build/cache-tests/test/integration/*.test.js"
   },
   "dependencies": {
-    "redis": "6.4.0",
-    "zod": "4.6.5"
+    "redis": "6.4.0"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
