@@ -2,7 +2,7 @@
 
 Requirements: the target set is the [object storage platform](../../kubernetes/platform/object-storage/REQUIREMENTS.md); conformance replaces this source.
 
-S3-compatible object storage for Kubernetes, part of the infrastructure toolkit: the provider chart and installer, scoped workload authorization and the resolved binding that consumers read. Operation is [below](#operating). The storage client contract belongs to [`@offscreen/object-storage`](../../../packages/foundation/object-storage/README.md); daily development uses the Compose object store of [infra/development](../../development/README.md#requirements).
+S3-compatible object storage for Kubernetes, part of the infrastructure toolkit: the provider chart and installer, scoped workload authorization and the resolved binding that consumers read. Operation is [below](#operating). The storage client contract belongs to [`@offscreen/object-storage`](../../../packages/foundation/object-storage/README.md); daily development uses the Compose object store of [infra/development](../../development/REQUIREMENTS.md).
 
 ## Operating
 

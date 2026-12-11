@@ -1,29 +1,8 @@
 # Development
 
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 The backing services and launcher configuration of host development. One isolated PostgreSQL 18.7 per checkout is defined by [`compose.yaml`](../../compose.yaml) and first-empty role setup in [`postgres-init.sh`](postgres-init.sh). This is the database half of host development ([guide](../../docs/guides/fresh-clone-bootstrap.md)): `pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>` generates the local files and the host TLS identity (`host-identity.mjs`), `pnpm dev:db` starts it, `scripts/dev.sh` is the only launcher and `config.mjs` the only reader of those files. A checkout whose `.env.compose` has no `API_PORT` works for `db`, `migrate` and `stop` only; add the port by hand and run `bash scripts/dev.sh host-identity`. The application never receives the bootstrap credential.
-
-## Requirements
-
-### Purpose
-
-Provide each checkout's backing services for host development, PostgreSQL by default and optional services on request, and the launcher configuration that binds the host applications to them. The independence of checkouts and the explicit, data-preserving lifecycle are [local environment](../../docs/system/engineering-environment.md#local-environments) guarantees.
-
-### Required behavior
-
-- **Optional services by name.** The cache, object store, durable-execution dev server, trace viewer and observability group are each operated by name when [requested](../../docs/system/engineering-environment.md#local-environments). An operation on one service never reconciles, adopts by name, prunes, takes down or deletes the data of a sibling.
-- **Disposable local cache.** The local cache is disposable acceleration and never an authority: no persistence, authenticated named access with the default user off. There is no shared durable cache.
-- **Local object store for one checkout.** The object store serves one checkout's story play, for trusted local use only. It uses one generated identity, publishes only its S3 port on loopback, and story play preparation creates its bucket when the bucket is absent.
-- **Local durable-execution dev server.** The dev server keeps a persistent local store, uses an explicit namespace and loopback ports, and activates no workload by itself.
-
-### Bounds
-
-- Each service runs under a configured container memory ceiling, set in its Compose file. The ceilings are configuration, not measured capacity.
-
-### Not required
-
-- Isolation inside the object store's own network (its internal listeners bind all interfaces), or fine-grained object-store identities.
-- Production persistence, authentication or topology for the durable-execution dev server.
-- Application containers or Kubernetes for daily development.
 
 ## Local files (ignored by Git, never committed)
 
@@ -97,6 +76,8 @@ Requirements: [development Grafana group](../platform/observability/dev/REQUIREM
 These need a real Docker engine and run separately from the source checks: first-init TCP and role credentials; runtime denied DDL, other databases and the ledger; no application schema created automatically; persistence across restart; two projects with distinct ports; failed initialization; uncertain migration. In each fresh environment verify the database owner is distinct, `public` is owned directly by `game_migrate`, `drizzle` is initially absent and afterwards owned by `game_migrate`. Run the compiled DB CLI with `DATABASE_URL` (real migrator credential), `DB_MIGRATE_EXPECTED_DATABASE=game` and `DB_MIGRATE_EXPECTED_ROLE=game_migrate`: first migration, matching no-op, relation ownership, runtime DML allowed but CREATE/ALTER/TRUNCATE and ledger access denied, and on a separately authorized disposable wrong-owner fixture a refusal before application DDL without repair. An uncertain migration outcome is never replayed automatically.
 
 ## Known gaps
+
+- Not yet built to the [requirements](REQUIREMENTS.md): one Compose definition with profiles (DEV-1; today one file per service), digest pins and release-matching majors for every image (DEV-2), and a health check on every optional service (DEV-3). The launcher's engine and bind-source verification ([`docker-identity.mjs`](docker-identity.mjs)) and per-service ownership checks are not required (DEV, Not required) and are retired by conformance ([INFRA-REQ-01](../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
 
 - The behavior after a lost migration `COMMIT` acknowledgement is not verified.
 - Stopping the optional Redis service under bind-source verification exits 1, and the file watcher and credential-rewrite paths are not verified against the verifier.

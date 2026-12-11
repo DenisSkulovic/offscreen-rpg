@@ -124,7 +124,7 @@ test('renders exactly one project-scoped postgres service with the selected shap
   assert.equal(service.healthcheck.test.includes('game_runtime'), true);
 });
 
-test('a missing port is refused and two projects stay independent', () => {
+test('DEV-5 a missing port is refused and two projects stay independent', () => {
   const missing = compose(
     fixture('none', undefined),
     'offscreen-fixture-none',

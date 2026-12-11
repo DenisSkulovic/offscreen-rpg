@@ -2,7 +2,7 @@
 
 Requirements: the target set is the [Redis platform](../../kubernetes/platform/redis/REQUIREMENTS.md); conformance replaces this source.
 
-Optional disposable Redis instance for Kubernetes, part of the infrastructure toolkit: its chart, installer, readiness observer and recovery fence. Operation is [below](#operating). The cache client contract belongs to [`@offscreen/cache`](../../../packages/foundation/cache/README.md); daily development uses the Compose Redis of [infra/development](../../development/README.md#requirements).
+Optional disposable Redis instance for Kubernetes, part of the infrastructure toolkit: its chart, installer, readiness observer and recovery fence. Operation is [below](#operating). The cache client contract belongs to [`@offscreen/cache`](../../../packages/foundation/cache/README.md); daily development uses the Compose Redis of [infra/development](../../development/REQUIREMENTS.md).
 
 ## Source map
 

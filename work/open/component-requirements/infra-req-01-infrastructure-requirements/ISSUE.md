@@ -139,7 +139,7 @@ Each is the upstream chart or operator at a pinned version with environment valu
 
 ### DEV: development
 
-The current [section](../../../../infra/development/README.md#requirements) is a candidate set. It is rewritten in the same shape; its only infrastructure change proposed here is that Compose service definitions mirror the release services' major versions. [CD environment parity, CONV]
+The current [section](../../../../infra/development/REQUIREMENTS.md) is a candidate set. It is rewritten in the same shape; its only infrastructure change proposed here is that Compose service definitions mirror the release services' major versions. [CD environment parity, CONV]
 
 ## Owner decisions
 
@@ -162,6 +162,12 @@ All seven were approved as recommended by the owner on 2026-12-11, including the
 | `KND`                                             | [infra/kind](../../../../infra/kind/REQUIREMENTS.md)                                                                                                                                                                                                     | `infra/kind/tests/cluster.test.mjs`, all todo            | written   |
 | `WL`, `PG`, `GW`, `TMP`, `RDS`, `MQ`, `OS`, `OBR` | under [infra/kubernetes](../../../../infra/kubernetes/)                                                                                                                                                                                                  | one `tests/*.test.mjs` per unit, all todo                | written   |
 | `IMG`                                             | [infra/images](../../../../infra/images/REQUIREMENTS.md)                                                                                                                                                                                                 | `native-artifacts.test.mjs` retitled: 9 PASS, IMG-7 todo | written   |
-| `DEV`                                             | [infra/development](../../../../infra/development/README.md#requirements) (section)                                                                                                                                                                      |                                                          | next      |
+| `DEV`                                             | [infra/development](../../../../infra/development/REQUIREMENTS.md) (section)                                                                                                                                                                             |                                                          | next      |
 
 The old README requirement sections and sets of the units these replace stay until each conformance issue moves its source and retires them; dependent requirement sets that cite the old installer behavior (for example `OBG`, `OBP`, `CA`) are re-checked against the new lifecycle rule in their own conformance.
+
+### Untraced tests (DEV)
+
+- `docker-identity.test.mjs` (18 tests) and the launcher tests of engine, bind-source and per-service ownership verification: implementation tests of machinery DEV declares not required; they go with that machinery in conformance.
+- `usage-operator.test.mjs`, `provision-cli.test.mjs` and the Admin launcher tests: they prove Usage provisioning, story-writing lanes and local Admin, which their own units own; they move with that tooling, not into DEV.
+- The remaining launcher and config tests are implementation tests of today's launcher; conformance replaces the launcher with plain Compose commands and keeps only tests that prove DEV statements.

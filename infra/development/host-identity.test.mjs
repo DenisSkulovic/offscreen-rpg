@@ -39,7 +39,7 @@ function identity(project = 'offscreen-aaaaaaaaaaaaaaaa') {
   return { root, project, paths: identityPaths(root) };
 }
 
-test('setup creates a private, valid, project-bound identity exactly once', () => {
+test('DEV-13 setup creates a private, valid, project-bound identity exactly once', () => {
   const { root, project, paths } = identity();
   assert.equal(statSync(paths.dir).mode & 0o777, 0o700);
   assert.equal(statSync(paths.trust).mode & 0o777, 0o700);
@@ -149,7 +149,7 @@ test('copied, expired, key-mismatched, multi-cert, symlinked and loose-mode iden
   assert.ok(validateIdentity(root, project, { key: true }));
 });
 
-test('derived environments carry paths only and Web never receives the key', () => {
+test('DEV-13 derived environments carry paths only and Web never receives the key', () => {
   const { root, paths } = identity();
   assert.deepEqual(derivedEnv(root, 'api'), {
     DEV_API_TLS_CERT_FILE: paths.cert,
@@ -276,7 +276,7 @@ test('probe enforces the per-attempt and total monotonic deadlines', async () =>
   assert.ok(seen.length >= 1 && seen.length <= 60);
 });
 
-test('real loopback: trusts only the checkout leaf and rejects a different identity', async () => {
+test('DEV-13 real loopback: trusts only the checkout leaf and rejects a different identity', async () => {
   const good = identity();
   const evil = identity();
   const serve = (pair) =>

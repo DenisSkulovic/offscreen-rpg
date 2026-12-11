@@ -19,7 +19,7 @@ test('bucketNamesFromWeedList reads the first column from weed shell listing lin
   assert.deepEqual(bucketNamesFromWeedList('\n  \n'), []);
 });
 
-test('bucketListed detects the development bucket without partial-name matches', () => {
+test('DEV-11 bucketListed detects the development bucket without partial-name matches', () => {
   assert.equal(OBJECTS_BUCKET, 'offscreen-dev');
   assert.equal(bucketListed(SAMPLE_LISTING, OBJECTS_BUCKET), true);
   assert.equal(bucketListed(SAMPLE_LISTING, 'offscreen-dev-extra'), false);
