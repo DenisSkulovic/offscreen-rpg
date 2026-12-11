@@ -104,7 +104,7 @@ function harness() {
     readEvents(_tx: unknown, _story: string, after: DevCursor | null) {
       state.reads.push(after);
       if (after && after.step > (state.steps.at(-1) ?? 0)) {
-        return null;
+        return Promise.resolve(null);
       }
       const from = after?.attemptId === state.attempt ? after : null;
       const rows = (all: number[], past: number) =>

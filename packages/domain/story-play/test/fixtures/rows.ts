@@ -663,11 +663,11 @@ export async function scopeLockState(
   observer: Client,
   storyId: string,
 ): Promise<ScopeLockState> {
-  type ScopeLockRow = {
+  interface ScopeLockRow {
     shared_granted: number;
     exclusive_granted: number;
     waiting: number;
-  };
+  }
   const row = await queryOne<ScopeLockRow>(
     observer,
     `select count(*) filter (where granted and mode = 'ShareLock')::int as shared_granted,
@@ -852,7 +852,7 @@ export function directMount(
   const id = { ...identityOf(h), ...o.identity };
   effects += 1;
   const effectKey =
-    o.effectKey ?? `direct-${String(effects)}-${Math.random()}`;
+    o.effectKey ?? `direct-${String(effects)}-${String(Math.random())}`;
   const observed: Observation[] = [];
   const invocation: Invocation = {
     effectKey,
@@ -928,14 +928,14 @@ export async function runtimeBackends(
     query: string;
   }[]
 > {
-  type BackendRow = {
+  interface BackendRow {
     pid: number;
     state: string;
     wait_event_type: string | null;
     idle_ms: number;
     has_xmin: boolean;
     query: string;
-  };
+  }
   return withSuperuser(fx, (c) =>
     queryRows<BackendRow>(
       c,
@@ -1016,13 +1016,13 @@ export async function effectsFor(
     result_digest: string | null;
   }[]
 > {
-  type EffectRow = {
+  interface EffectRow {
     status: string;
     served_observations:
       | { scope: string; document_id: string; revision: number }[]
       | null;
     result_digest: string | null;
-  };
+  }
   return withMigrator(fx, (c) =>
     queryRows<EffectRow>(
       c,

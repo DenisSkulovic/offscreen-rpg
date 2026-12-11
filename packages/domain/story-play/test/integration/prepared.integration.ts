@@ -18,7 +18,14 @@ import {
 import { PublicationRefusal } from '../../src/publication/prepare.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { insertAttempt } from '../fixtures/publication.js';
-import { alice, bob, newProfile, seedStory } from '../fixtures/rows.js';
+import {
+  alice,
+  bob,
+  newProfile,
+  queryOne,
+  queryRows,
+  seedStory,
+} from '../fixtures/rows.js';
 import {
   TAMPERED_TEXT,
   altered,
@@ -39,19 +46,81 @@ before(async () => {
   ({ release, pin } = await bell());
 });
 after(async () => {
-  await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  await admin.end().catch(() => undefined);
+  await fx.cleanup();
 });
 
-const rows = async (text: string, params: unknown[] = []) =>
-  (await admin.query(text, params)).rows;
+interface IdRow {
+  id: string;
+}
+
+interface TableCountsRow {
+  stories: number;
+  admissions: number;
+  publications: number;
+  versions: number;
+  attempts: number;
+}
+
+interface OpeningPublicationRow {
+  id: string;
+  collection_edition: number;
+  passage_document_id: string;
+  passage_version_id: string;
+}
+
+interface PreparedOpeningPublicationRow {
+  kind: string;
+  provenance: string;
+  passage_ordinal: number;
+  attempt_id: string | null;
+  offered_intentions: unknown;
+  prepared_release_key: string;
+  prepared_release_version: string;
+  prepared_release_digest: string;
+}
+
+interface UsageNoneRow {
+  attempts: number;
+  operations: number;
+  dispatches: number;
+  settlements: number;
+  accounts: number;
+}
+
+interface CountRow {
+  n: number;
+}
+
+interface CorpusVersionRow {
+  document_id: string;
+  version_id: string;
+  from_edition: number;
+  to_edition: number | null;
+  path: string;
+}
+
+interface PathRow {
+  path: string;
+}
+
+const rows = <T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+) => queryRows<T>(admin, text, params);
+
+const oneRow = <T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+) => queryOne<T>(admin, text, params);
 
 async function collectionOf(storyId: string): Promise<string> {
-  const [row] = await rows(
-    'select managed_collection_id as id from story where id = $1',
-    [storyId],
-  );
-  return row.id as string;
+  return (
+    await oneRow<IdRow>(
+      'select managed_collection_id as id from story where id = $1',
+      [storyId],
+    )
+  ).id;
 }
 
 interface Target {
@@ -80,23 +149,25 @@ const publish = (
     publishPreparedOpening(tx, { ...target, pin, release, ...over }),
   );
 
-async function counts() {
-  const [row] = await rows(
+function counts(): Promise<TableCountsRow> {
+  return oneRow<TableCountsRow>(
     `select (select count(*)::int from story) as stories,
             (select count(*)::int from story_play_admission) as admissions,
             (select count(*)::int from story_publication) as publications,
             (select count(*)::int from collection_document_version) as versions,
             (select count(*)::int from story_play_attempt) as attempts`,
   );
-  return row as Record<string, number>;
 }
 
-const refusal = (code: string) => (error: unknown) =>
-  error instanceof PublicationRefusal && error.code === code;
+const refusal = (code: string) => (error: unknown) => {
+  assert.ok(error instanceof PublicationRefusal, String(error));
+  assert.equal(error.code, code);
+  return true;
+};
 
 /** The opening publication (sequence 1) and the exact documents of its edition. */
 async function documentsOf(storyId: string) {
-  const [publication] = await rows(
+  const publication = await oneRow<OpeningPublicationRow>(
     `select id, collection_edition, passage_document_id, passage_version_id
      from story_publication where story_id = $1 and sequence = 1`,
     [storyId],
@@ -114,16 +185,15 @@ async function documentsOf(storyId: string) {
       documentId,
       versionId,
     });
-    const found = read as unknown as { kind: string; text: string };
-    assert.equal(found.kind, 'ok');
-    return found.text;
+    assert.ok(read.kind === 'ok');
+    return read.text;
   };
   const bodies = new Map<string, string>();
   for (const d of listed.items) {
     bodies.set(d.documentId, await textOf(d.documentId, d.versionId));
   }
   return {
-    publicationId: publication.id as string,
+    publicationId: publication.id,
     edition: listed.edition,
     documents: listed.items,
     passage: await textOf(
@@ -184,7 +254,7 @@ test('the Bell opening publishes into a prepared-origin story with no attempt or
 
   const first = await publish(target);
   assert.deepEqual([first.sequence, first.replayed], [1, false]);
-  const [row] = await rows(
+  const row = await oneRow<PreparedOpeningPublicationRow>(
     `select kind, provenance, passage_ordinal, attempt_id, offered_intentions,
             prepared_release_key, prepared_release_version, prepared_release_digest
      from story_publication where story_id = $1`,
@@ -215,7 +285,7 @@ test('the Bell opening publishes into a prepared-origin story with no attempt or
       .map(bellText)
       .sort(),
   );
-  const [none] = await rows(
+  const none = await oneRow<UsageNoneRow>(
     `select (select count(*)::int from story_play_attempt where admission_id = $1) as attempts,
             (select count(*)::int from usage_operation) as operations,
             (select count(*)::int from usage_attempt) as dispatches,
@@ -239,11 +309,11 @@ test('replay and two concurrent calls give one publication', async () => {
   assert.equal(a.publicationId, b.publicationId);
   assert.deepEqual([a.replayed, b.replayed].sort(), [false, true]);
   assert.deepEqual(await publish(target), { ...a, replayed: true });
-  const [n] = await rows(
+  const { n } = await oneRow<CountRow>(
     'select count(*)::int as n from story_publication where story_id = $1',
     [target.storyId],
   );
-  assert.equal(n.n, 1);
+  assert.equal(n, 1);
 });
 
 test('two launches have independent publications, editions and documents', async () => {
@@ -262,7 +332,7 @@ test('two launches have independent publications, editions and documents', async
 
   // An edit in one story's corpus changes nothing in the other.
   const corpus = (collectionId: string) =>
-    rows(
+    rows<CorpusVersionRow>(
       `select document_id, version_id, from_edition, to_edition, path
        from collection_document_version
        where collection_id = $1 order by document_id, from_edition`,
@@ -272,10 +342,13 @@ test('two launches have independent publications, editions and documents', async
     await corpus(one.collectionId),
     await corpus(two.collectionId),
   ];
-  const [documentId, text] = [...a.bodies][0]!;
-  const target = a.documents.find((d) => d.documentId === documentId)!;
+  const firstBody = [...a.bodies][0];
+  assert.ok(firstBody !== undefined);
+  const [documentId, text] = firstBody;
+  const target = a.documents.find((d) => d.documentId === documentId);
+  assert.ok(target !== undefined);
   const scope = { scopeId: `story:${one.storyId}`, actorId: alice.userId };
-  const [at] = await rows(
+  const at = await oneRow<PathRow>(
     `select path from collection_document_version where version_id = $1`,
     [target.versionId],
   );
@@ -288,7 +361,7 @@ test('two launches have independent publications, editions and documents', async
         kind: 'update',
         documentId,
         expectedVersionId: target.versionId,
-        path: at.path as string,
+        path: at.path,
         body: `${text} Edited.`,
       },
     ],

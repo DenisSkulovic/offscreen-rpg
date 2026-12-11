@@ -13,7 +13,14 @@ import { inspectionConfigSchema } from '../../src/inspection/config.js';
 import { designateInTransaction } from '../../src/inspection/designation.js';
 import { AuditUnavailable } from '../../src/inspection/audit.js';
 import { readWorkbench } from '../../src/inspection/workbench.js';
-import { readPublicationChanges } from '../../src/inspection/publication-changes.js';
+import {
+  readPublicationChanges,
+  type ReadPublicationChangesResult,
+} from '../../src/inspection/publication-changes.js';
+import type {
+  PublicationChange,
+  PublicationChangesPage,
+} from '../../src/schemas/inspection.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
   publish,
@@ -62,10 +69,94 @@ interface IdRow {
   id: string;
 }
 
+interface PublicationEditionRow {
+  id: string;
+  collection_edition: number;
+}
+
+interface StoryPublicationRow {
+  id: string;
+  sequence: number;
+  collection_edition: number;
+}
+
+interface CollectionDocumentRow {
+  document_id: string;
+  version_id: string;
+  path: string;
+}
+
+interface PublicationChangesAuditRow {
+  object: string;
+  action: string;
+  outcome: string;
+}
+
+interface PublicationChangesOutcomeRow {
+  outcome: string;
+}
+
+interface CountRow {
+  n: number;
+}
+
+interface PrivilegeRow {
+  privilege_type: string;
+}
+
+interface Pub {
+  id: string;
+  sequence: number;
+  edition: number;
+}
+
+type AvailableChangesPage = Extract<
+  PublicationChangesPage,
+  { state: 'available' }
+>;
+
+function atIndex<T>(items: readonly T[], index: number): T {
+  const value = items[index];
+  assert.ok(value !== undefined, `expected index ${String(index)}`);
+  return value;
+}
+
+function isAvailableChanges(
+  result: ReadPublicationChangesResult,
+): result is {
+  readonly kind: 'ok';
+  readonly page: AvailableChangesPage;
+} {
+  return result.kind === 'ok' && result.page.state === 'available';
+}
+
+function availableChanges(
+  result: ReadPublicationChangesResult,
+): AvailableChangesPage {
+  assert.equal(result.kind, 'ok');
+  if (!isAvailableChanges(result)) {
+    return assert.fail(
+      `expected available publication changes page, got ${JSON.stringify(result)}`,
+    );
+  }
+  return result.page;
+}
+
+function changePath(change: PublicationChange): string {
+  const side = change.after ?? change.before;
+  assert.ok(side, 'expected change path');
+  return side.path;
+}
+
 const rows = <T extends Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
 ) => queryRows<T>(admin, text, params);
+
+const oneRow = <T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+): Promise<T> => queryOne<T>(admin, text, params);
 
 /** A story with its authored opening published; returns the ids. */
 async function published(designated = true) {
@@ -90,15 +181,15 @@ async function published(designated = true) {
       designateInTransaction(tx, cfg, alice, seeded.storyId),
     );
   }
-  const [publication] = await rows(
-    'select id, collection_edition from story_publication where story_id = $1 and sequence = 1',
+  const publication = await oneRow<PublicationEditionRow>(
+    'select id, collection_edition::int as collection_edition from story_publication where story_id = $1 and sequence = 1',
     [seeded.storyId],
   );
   return {
     storyId: seeded.storyId,
-    collectionId: root.id as string,
-    publicationId: publication.id as string,
-    edition: publication.collection_edition as number,
+    collectionId: root.id,
+    publicationId: publication.id,
+    edition: publication.collection_edition,
   };
 }
 
@@ -117,24 +208,19 @@ const read = (
 
 test('the authored opening lists exactly the documents its edition added', async () => {
   const one = await published();
-  const result = await read(one.storyId, one.publicationId);
-  assert.equal(result.kind, 'ok');
-  assert.ok(result.kind === 'ok' && result.page.state === 'available');
-  if (result.kind !== 'ok' || result.page.state !== 'available') {
-    return;
-  }
+  const page = availableChanges(await read(one.storyId, one.publicationId));
   assert.equal(one.edition, 1);
-  assert.equal(result.page.baseEdition, 0);
-  assert.equal(result.page.edition, 1);
-  assert.equal(result.page.provenance, 'authored');
+  assert.equal(page.baseEdition, 0);
+  assert.equal(page.edition, 1);
+  assert.equal(page.provenance, 'authored');
 
-  const truth = await rows(
+  const truth = await rows<CollectionDocumentRow>(
     `select document_id, version_id, path from collection_document_version
      where collection_id = $1 and from_edition = 1 order by document_id`,
     [one.collectionId],
   );
   assert.deepEqual(
-    result.page.changes.map((c) => [
+    page.changes.map((c) => [
       c.documentId,
       c.after?.versionId,
       c.after?.path,
@@ -142,18 +228,18 @@ test('the authored opening lists exactly the documents its edition added', async
     truth.map((r) => [r.document_id, r.version_id, r.path]),
   );
   assert.ok(
-    result.page.changes.every((c) => c.kind === 'added' && c.before === null),
+    page.changes.every((c) => c.kind === 'added' && c.before === null),
   );
-  assert.ok(result.page.changes.every((c) => c.role !== null));
-  assert.equal(result.page.nextCursor, null);
+  assert.ok(page.changes.every((c) => c.role !== null));
+  assert.equal(page.nextCursor, null);
 
   // Metadata only: no body, digest or title key anywhere in the response.
   assert.doesNotMatch(
-    JSON.stringify(result.page),
+    JSON.stringify(page),
     /sha256|digest|title|body|text/i,
   );
 
-  const [audit] = await rows(
+  const audit = await oneRow<PublicationChangesAuditRow>(
     `select object, action, outcome from story_diagnostic_access
      where story_id = $1 and action = 'publication-changes'`,
     [one.storyId],
@@ -197,14 +283,12 @@ test('a stored edition that breaks base + 1 is corrupt, not an empty list', asyn
   });
   const result = await read(one.storyId, one.publicationId);
   assert.equal(result.kind, 'corrupt');
-  if (result.kind === 'corrupt') {
-    assert.deepEqual(result.page, {
-      state: 'unavailable',
-      publicationId: one.publicationId,
-      coverage: 'corrupt',
-    });
-  }
-  const [audit] = await rows(
+  assert.deepEqual(result.page, {
+    state: 'unavailable',
+    publicationId: one.publicationId,
+    coverage: 'corrupt',
+  });
+  const audit = await oneRow<PublicationChangesOutcomeRow>(
     `select outcome from story_diagnostic_access
       where story_id = $1 and action = 'publication-changes' order by created_at desc limit 1`,
     [one.storyId],
@@ -237,11 +321,11 @@ async function chain(
     await fx.runtime.transaction((tx) =>
       designateInTransaction(tx, cfg, alice, storyId),
     );
-    const [first] = await rows(
+    const first = await oneRow<IdRow>(
       'select id from story_publication where story_id = $1 and sequence = 1',
       [storyId],
     );
-    await atFoundation(storyId, first.id as string);
+    await atFoundation(storyId, first.id);
   }
   const h1 = await startOpeningStep(fx, storyId);
   await sealPassage(h1, 'opening', {
@@ -264,64 +348,51 @@ async function chain(
       designateInTransaction(tx, cfg, alice, storyId),
     );
   }
-  const pubs = await rows(
-    'select id, sequence, collection_edition from story_publication where story_id = $1 order by sequence',
+  const pubs = await rows<StoryPublicationRow>(
+    `select id, sequence::int as sequence, collection_edition::int as collection_edition
+     from story_publication where story_id = $1 order by sequence`,
     [storyId],
   );
-  const [root] = await rows(
+  const root = await oneRow<IdRow>(
     'select managed_collection_id as id from story where id = $1',
     [storyId],
   );
+  const mapped: Pub[] = pubs.map((p) => ({
+    id: p.id,
+    sequence: p.sequence,
+    edition: p.collection_edition,
+  }));
+  assert.equal(mapped.length, 3);
   return {
     storyId,
-    collectionId: root.id as string,
-    pubs: pubs.map((p) => ({
-      id: p.id as string,
-      sequence: p.sequence as number,
-      edition: p.collection_edition as number,
-    })) as [Pub, Pub, Pub],
+    collectionId: root.id,
+    pubs: [atIndex(mapped, 0), atIndex(mapped, 1), atIndex(mapped, 2)],
   };
-}
-
-interface Pub {
-  id: string;
-  sequence: number;
-  edition: number;
 }
 
 /** All pages of one publication, following cursors; every page is an available page. */
 async function allChanges(storyId: string, publicationId: string) {
-  const pages: Awaited<ReturnType<typeof read>>[] = [];
-  const changes: {
-    documentId: string;
-    kind: string;
-    before: { versionId: string; path: string } | null;
-    after: { versionId: string; path: string } | null;
-    role: string | null;
-  }[] = [];
+  const pages: ReadPublicationChangesResult[] = [];
+  const changes: PublicationChange[] = [];
   let cursor: string | undefined;
   do {
     const result = await read(storyId, publicationId, cursor);
-    assert.equal(result.kind, 'ok');
-    assert.ok(result.kind === 'ok' && result.page.state === 'available');
-    if (result.kind !== 'ok' || result.page.state !== 'available') {
-      throw new Error('unreachable');
-    }
+    const page = availableChanges(result);
     pages.push(result);
-    changes.push(...result.page.changes);
-    cursor = result.page.nextCursor ?? undefined;
+    changes.push(...page.changes);
+    cursor = page.nextCursor ?? undefined;
   } while (cursor !== undefined);
   return { pages, changes };
 }
 
 /** The Collections truth for one edition: what ended at it and what began at it. */
 async function truthAt(collectionId: string, edition: number) {
-  const ended = await rows(
+  const ended = await rows<CollectionDocumentRow>(
     `select document_id, version_id, path from collection_document_version
       where collection_id = $1 and to_edition = $2`,
     [collectionId, edition],
   );
-  const began = await rows(
+  const began = await rows<CollectionDocumentRow>(
     `select document_id, version_id, path from collection_document_version
       where collection_id = $1 and from_edition = $2`,
     [collectionId, edition],
@@ -367,7 +438,11 @@ test('each edition of a generated chain lists exactly its added, changed and rem
   for (const pub of c.pubs) {
     const { changes } = await allChanges(c.storyId, pub.id);
     const truth = await truthAt(c.collectionId, pub.edition);
-    assert.equal(changes.length, truth.size, `edition ${pub.edition}`);
+    assert.equal(
+      changes.length,
+      truth.size,
+      `edition ${String(pub.edition)}`,
+    );
     for (const change of changes) {
       const expected = truth.get(change.documentId);
       assert.ok(expected, change.documentId);
@@ -377,20 +452,22 @@ test('each edition of a generated chain lists exactly its added, changed and rem
       );
     }
   }
-  const second = await allChanges(c.storyId, c.pubs[1].id);
+  const second = await allChanges(c.storyId, atIndex(c.pubs, 1).id);
   const kinds = Object.fromEntries(
-    second.changes.map((x) => [(x.after ?? x.before)!.path, x.kind]),
+    second.changes.map((x) => [changePath(x), x.kind]),
   );
   assert.equal(kinds['lore/a.md'], 'changed');
   assert.equal(kinds['chapter-1.md'], 'added');
-  const third = await allChanges(c.storyId, c.pubs[2].id);
+  const third = await allChanges(c.storyId, atIndex(c.pubs, 2).id);
   const removed = third.changes.find((x) => x.kind === 'removed');
-  assert.equal(removed?.before?.path, 'lore/b.md');
-  assert.equal(removed?.after, null);
-  assert.equal(removed?.role, null);
+  assert.ok(removed);
+  assert.equal(removed.before.path, 'lore/b.md');
+  assert.equal(removed.after, null);
+  assert.equal(removed.role, null);
   const moved = third.changes.find((x) => x.kind === 'moved');
-  assert.equal(moved?.before?.path, 'lore/c.md');
-  assert.equal(moved?.after?.path, 'lore/c-renamed.md');
+  assert.ok(moved);
+  assert.equal(moved.before.path, 'lore/c.md');
+  assert.equal(moved.after.path, 'lore/c-renamed.md');
   assert.ok(
     third.changes.some(
       (x) => x.kind === 'added' && x.after?.path === 'chapter-2.md',
@@ -400,7 +477,10 @@ test('each edition of a generated chain lists exactly its added, changed and rem
 
 test('a 63-document edition pages 50 then 13 in document id order without duplicates', async () => {
   const c = await chain();
-  const { pages, changes } = await allChanges(c.storyId, c.pubs[0].id);
+  const { pages, changes } = await allChanges(
+    c.storyId,
+    atIndex(c.pubs, 0).id,
+  );
   assert.equal(changes.length, 63);
   assert.equal(pages.length, 2);
   const sizes = pages.map((p) =>
@@ -425,9 +505,9 @@ test('an earlier edition reads the same after later publications', async () => {
     c.pubs.map((p) => p.edition),
     [1, 2, 3],
   );
-  const after = await allChanges(c.storyId, c.pubs[0].id);
+  const after = await allChanges(c.storyId, atIndex(c.pubs, 0).id);
   assert.deepEqual(after.changes, before.changes);
-  const truth = await truthAt(c.collectionId, c.pubs[0].edition);
+  const truth = await truthAt(c.collectionId, atIndex(c.pubs, 0).edition);
   assert.equal(after.changes.length, truth.size);
   assert.ok(after.changes.every((x) => x.kind === 'added'));
   // The later editions did not leak into the earlier list.
@@ -436,8 +516,10 @@ test('an earlier edition reads the same after later publications', async () => {
 
 test('only the attempt that published carries the publication id; a failed earlier attempt carries none', async () => {
   const story = await seedHeldStory(fx);
+  const failedAttemptId = story.attemptId;
+  assert.ok(failedAttemptId);
   // Only one attempt per admission may be live, so the first one fails before the retry starts.
-  await setAttemptStatus(fx, story.attemptId!, 'failed_known');
+  await setAttemptStatus(fx, failedAttemptId, 'failed_known');
   const retry = await withMigrator(fx, (c) =>
     insertAttempt(c, story.admissionId, 2),
   );
@@ -447,7 +529,7 @@ test('only the attempt that published carries the publication id; a failed earli
   await fx.runtime.transaction((tx) =>
     designateInTransaction(tx, cfg, alice, story.storyId),
   );
-  const [pub] = await rows(
+  const pub = await oneRow<IdRow>(
     'select id from story_publication where story_id = $1',
     [story.storyId],
   );
@@ -458,15 +540,15 @@ test('only the attempt that published carries the publication id; a failed earli
       requestCorrelation: 'req-retry',
     });
     assert.equal(m.kind, 'ok');
-    return m.kind === 'ok' ? m.workbench.selected?.publicationId : undefined;
+    return m.workbench.selected?.publicationId ?? null;
   };
   assert.equal(await manifestOf(retry), pub.id);
-  assert.equal(await manifestOf(story.attemptId!), null);
+  assert.equal(await manifestOf(failedAttemptId), null);
 });
 
 test('a read discloses nothing when its audit row cannot be inserted or committed', async () => {
   const c = await chain();
-  const before = await rows(
+  const before = await oneRow<CountRow>(
     "select count(*)::int as n from story_diagnostic_access where story_id = $1 and action = 'publication-changes'",
     [c.storyId],
   );
@@ -475,7 +557,10 @@ test('a read discloses nothing when its audit row cannot be inserted or committe
     admin.query('revoke insert on story_diagnostic_access from game_runtime'),
   );
   try {
-    await assert.rejects(read(c.storyId, c.pubs[1].id), AuditUnavailable);
+    await assert.rejects(
+      read(c.storyId, atIndex(c.pubs, 1).id),
+      AuditUnavailable,
+    );
   } finally {
     await withSuperuser(fx, (admin) =>
       admin.query('grant insert on story_diagnostic_access to game_runtime'),
@@ -494,26 +579,26 @@ test('a read discloses nothing when its audit row cannot be inserted or committe
   });
   try {
     // The refusal surfaces at COMMIT as a database error; nothing is returned either way.
-    await assert.rejects(read(c.storyId, c.pubs[1].id));
+    await assert.rejects(read(c.storyId, atIndex(c.pubs, 1).id));
   } finally {
     await withSuperuser(fx, async (admin) => {
       await admin.query('drop trigger audit_gate on story_diagnostic_access');
       await admin.query('drop function public.audit_gate()');
     });
   }
-  const after = await rows(
+  const after = await oneRow<CountRow>(
     "select count(*)::int as n from story_diagnostic_access where story_id = $1 and action = 'publication-changes'",
     [c.storyId],
   );
-  assert.equal(after[0].n, before[0].n);
+  assert.equal(after.n, before.n);
   // With the gate gone, the read works again.
-  assert.equal((await read(c.storyId, c.pubs[1].id)).kind, 'ok');
+  assert.equal((await read(c.storyId, atIndex(c.pubs, 1).id)).kind, 'ok');
 });
 
 test('the runtime role may insert and read audit rows but not change them', async () => {
   const c = await chain();
-  await read(c.storyId, c.pubs[0].id);
-  const grants = await rows(
+  await read(c.storyId, atIndex(c.pubs, 0).id);
+  const grants = await rows<PrivilegeRow>(
     `select privilege_type from information_schema.role_table_grants
       where grantee = 'game_runtime' and table_name = 'story_diagnostic_access'
       order by privilege_type`,
