@@ -1,6 +1,6 @@
 ---
 name: documentation-reconciliation
-description: Resolve stale, contradictory or bloated Offscreen RPG product/technical documentation after a change or focused audit, preserving one authoritative owner per decision.
+description: 'Use when product or technical documentation is stale, contradictory or bloated after a change or audit, to restore one current owner per fact. Not for writing a unit''s requirement set (component-requirements).'
 ---
 
 # Documentation reconciliation

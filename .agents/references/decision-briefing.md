@@ -1,6 +1,8 @@
 # Decision briefing | presenting a decision to the owner
 
-**A decision request is a presentation obligation, not a checkbox.** The owner supervises several concurrent pieces of work and must understand the particular decision without reconstructing the design proposal. Whoever asks for a material owner decision (baseline approval, selection, acceptance, an exceptional permission) delivers this briefing first, unprompted. It is how the existing approvals are presented, not an extra gate or a new file.
+**Owns:** how a material owner decision (baseline approval, selection, acceptance, an exceptional permission) is presented: whoever asks for one delivers this briefing first, unprompted. **Does not own:** which decisions belong to the owner ([decision rights](../rules/decision-rights.md)) or the approvals themselves ([process model](../../WORKFLOW.md#roles-and-decision-rights)); it is how existing approvals are presented, not an extra gate or a new file.
+
+**A decision request is a presentation obligation, not a checkbox.** The owner supervises several concurrent pieces of work and must understand the particular decision without reconstructing the design proposal.
 
 ## Which decision is it?
 

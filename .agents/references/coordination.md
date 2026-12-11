@@ -1,6 +1,8 @@
 # Coordination | running a selected issue with delegated subtasks
 
-**Owns:** how a coordinator builds a selected issue or batch: dispatching independent subtasks, concurrent-write custody, integrating results, the gate at checkpoints and merges, and closing the issue. [Decision rights](../rules/decision-rights.md) owns selection, permissions and stop conditions; [Git lifecycle](../rules/git-lifecycle.md) owns branches, locks and merges; [verification](../rules/verification.md) owns what is verified; [planning](planning.md#subtasks) owns what a developer receives and returns. This procedure does not select work or grant live-resource permission.
+**Owns:** how a coordinator builds a selected issue or batch: dispatching independent subtasks, concurrent-write custody, integrating results, the gate at checkpoints and merges, and closing the issue. **Does not own:** selection, permissions and stop conditions ([decision rights](../rules/decision-rights.md)), branches, locks and merges ([Git lifecycle](../rules/git-lifecycle.md)), what is verified ([verification](../rules/verification.md)), or what a developer receives and returns ([planning](planning.md#subtasks)).
+
+This procedure does not select work or grant live-resource permission.
 
 ## Parallel dispatch
 
@@ -14,7 +16,7 @@ When several subtasks need the same unsettled factual answer (current paths, com
 
 ## Before dispatch
 
-Follow the [issue branch procedure](../rules/git-lifecycle.md#issue-branch-procedure) for the target, worktree, pre-edit checks and locked merge; the coordinator owns staging, commits and the merge. Read `CHANGE.md`, the `TASKS.md` index, the branch and worktree, and the first Ready subtask. Return a plan that is incoherent, unsafe or forces architectural invention, naming the exact gap; a size signal alone is not a reason. Do not repeat the tech lead's investigation.
+Follow the [issue branch procedure](../rules/git-lifecycle.md#issue-branch-procedure) for the target, worktree, pre-edit checks and locked merge; the coordinator owns staging, commits and the merge. Read the issue record (`ISSUE.md`), its `SUBTASKS.md` index, the branch and worktree, and the first Ready subtask. Return a plan that is incoherent, unsafe or forces architectural invention, naming the exact gap; a size signal alone is not a reason. Do not repeat the tech lead's investigation.
 
 The coordinator edits directly only for a mechanical, locally understood change cheaper than delegation, and records why. A client without native subagents runs the same subtasks directly and says so. Model choice belongs to the client's policy: [Cursor](../../.cursor/MODEL-POLICY.md), [Claude Code](../../.claude/MODEL-POLICY.md). Delegate a deterministic chore (status and ref summaries, link collection, decided documentation edits, test counts) to the client's utility route when its output would crowd the coordinator; never an architectural, security or transaction decision.
 
@@ -38,12 +40,12 @@ For each subtask verification record:
 ## Gate at checkpoints and merges
 
 - **Checkpoint** (after about five subtasks, a risky integration or an ownership transition): run `pnpm check:structure` on the combined tree and the tests that point owns. Commit the coherent milestone, not one commit per developer. Then continue without another approval.
-- **Merge:** under the target lock, the integrator runs the target's copy of the gate ([structure gate at merge](../rules/git-lifecycle.md#structure-gate-at-merge)). After inherited debt is fixed, run `pnpm check:structure --prune` so the baseline only shrinks.
+- **Merge:** under the target lock, the integrator runs the target's copy of the gate ([structure gate at merge](../rules/git-lifecycle.md#structure-gate-at-merge)).
 - Run broader suites only at the point that owns them; reuse trustworthy unchanged evidence.
 
 ## Closing the issue
 
-When the issue's own gate passes, archive the issue record in the same selection, transfer outstanding epic obligations to the epic plan without marking them passed, reconcile catalogs and inbound links, and merge into the recorded target under [closing an issue](../rules/git-lifecycle.md#closing-an-issue). An epic's issue merges into its epic branch, never `main`. Before starting, check the target (`git ls-tree -r --name-only <target> work/changes/`) so an archived issue is not rerun. If indispensable issue-level verification is pending, record **In verification**, keep the worktree and do not merge. When a merge releases a dependent, prioritize it. Retire the clean merged worktree afterwards. No automatic next issue.
+When the issue's own gate passes, archive the issue record in the same selection, transfer outstanding epic obligations to the epic plan without marking them passed, reconcile catalogs and inbound links, and merge into the recorded target under [closing an issue](../rules/git-lifecycle.md#closing-an-issue). An epic's issue merges into its epic branch, never `main`. Before starting, check the target (`git ls-tree -r --name-only <target> work/archive/`) so an archived issue is not rerun. If indispensable issue-level verification is pending, record **In verification**, keep the worktree and do not merge. When a merge releases a dependent, prioritize it. Retire the clean merged worktree afterwards. No automatic next issue.
 
 Never claim Done from a structural check, a developer's completion or a commit count. Guards detect structural defects, not semantic correctness.
 
@@ -55,10 +57,10 @@ Subtasks: completed; failed or NOT RUN with reason
 Removed: mechanisms, state and tests removed across the issue
 Gate: check:structure result at checkpoint; target-copy gate at merge; authorized control revision or none
 Verification: commands, results, negatives, or NOT RUN; test level
-State: Done + archived | In verification | Blocked (by what)
+State: Done + archived | In verification; Blocked flag: by what, owned by whom
 Resources/Git: uncommitted paths, worktree, final target SHA if merged
 Next: exact acceptance, planning or permission condition
 Usage: measured cost and time, or unknown
 ```
 
-Write a [session entry](../../work/sessions/README.md) only when recovery needs it.
+Record session minutes as the [session minutes rule](../rules/session-minutes.md) requires.

@@ -38,7 +38,7 @@ function evaluate(payload, options = {}) {
   const problem = verdictForModel(payload.subagent_model, grokApproved);
   if (problem) return {
     permission: "deny",
-    user_message: "Offscreen RPG subagent blocked: " + problem +
+    user_message: "Storyhand subagent blocked: " + problem +
       ". Use Auto only for bounded utility missions; otherwise default to Composer Standard. Never disable this guard as a model fallback."
   };
   return {permission: "allow"};

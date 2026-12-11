@@ -1,6 +1,6 @@
 ---
 name: ui-art-direction
-description: Select and critique meaningful interface art direction using professional visual hierarchy, typography, information architecture and content-specific design knowledge. Read-only design role by default, not React coding.
+description: 'Use when an important screen or a new design direction needs its visual hierarchy, typography and art direction chosen or critiqued. Read-only. Not for screen behavior (story-experience-design) or React code (frontend-engineering).'
 ---
 
 # UI art direction and critique

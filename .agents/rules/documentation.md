@@ -1,6 +1,6 @@
 # Documentation and discovery maintenance
 
-**Owns:** authority, current-state editing, page structure, retrieval, semantic quality and maintenance of repository documentation, including documentation issues. [Repository structure](../../REPOSITORY-STRUCTURE.md) owns placement and retirement; [planning](../references/planning.md#issue-record-files-and-scale) owns issue record files and scale.
+**Owns:** authority, the requirement-set shape, current-state editing, page structure, retrieval, semantic quality and maintenance of repository documentation, including documentation issues. **Does not own:** placement and retirement ([repository structure](../../REPOSITORY-STRUCTURE.md)), issue record files and scale ([planning](../references/planning.md#issue-record-files-and-scale)), or what `docs/` must hold ([documentation requirements](../../docs/REQUIREMENTS.md)).
 
 ## Documentation is the product bible
 
@@ -125,7 +125,7 @@ Product prose explains the participant or operator promise, agency, consequences
 | Code location or cross-file route        | Nearest source map, linking the contract                          |
 | Non-obvious local invariant              | Comment beside the governing code                                 |
 | Repeated operating mistake               | The existing agent rule or skill; one policy owner                |
-| Human decision, alternatives and handoff | Session history; promote lasting meaning separately               |
+| Human decision, alternatives and handoff | Session minutes; promote lasting meaning separately               |
 
 Find the existing owner before creating one. An initiative needs its brief (`INITIATIVE.md`); the [process model](../../WORKFLOW.md#work-items) defines it.
 

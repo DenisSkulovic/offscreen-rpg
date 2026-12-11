@@ -1,6 +1,8 @@
 # Commit messages
 
-Every new commit, by a person or an agent, including writes through the GitHub API, follows this format. It builds on [Conventional Commits](https://www.conventionalcommits.org/) and adds evidence trailers, so the history works as an index of what was done, why, and what was proved. Never rewrite published history to apply it.
+**Owns:** the commit message format and its evidence trailers, for every new commit by a person or an agent, including writes through the GitHub API. **Does not own:** branches, merges and closure ([Git lifecycle](git-lifecycle.md)), or what a change must prove ([verification](verification.md)).
+
+It builds on [Conventional Commits](https://www.conventionalcommits.org/) and adds evidence trailers, so the history works as an index of what was done, why, and what was proved. Never rewrite published history to apply it.
 
 ## Format
 

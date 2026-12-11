@@ -1,5 +1,7 @@
 # Agent instructions | file index
 
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it states the requirements law and routes each task to what it needs. [HARNESS.md](HARNESS.md) explains what each client loads and when. The [process model](../WORKFLOW.md) defines the lifecycle, artifacts, work items, roles and terms. [Repository structure](../REPOSITORY-STRUCTURE.md) owns where files belong; check it before adding instruction files.
 
 ## Where knowledge lives
@@ -37,7 +39,6 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [decision-records](rules/decision-records.md) | Decision records (ADRs): when required, format, lifecycle and the compliance audit |
 | [session-minutes](rules/session-minutes.md)                | Continuity of owner intent and decisions across sessions                          |
 | [domain-design](rules/domain-design.md)                    | Shared domain invariants and the benchmark corpus                                 |
-| [storyteller](rules/storyteller.md)                        | Tuning the product's Storyteller                                                    |
 | [spending](rules/spending.md)                              | Live model calls during development                                               |
 
 ## References
@@ -63,6 +64,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [documentation-reconciliation](skills/documentation-reconciliation/SKILL.md)       | Repairing stale or contradictory specifications             |
 | [component-requirements](skills/component-requirements/SKILL.md)                   | Writing or refining one unit's requirement set              |
 | [harness-audit](skills/harness-audit/SKILL.md)                                     | Agent setup problems and expensive sessions                 |
+| [storyteller-tuning](skills/storyteller-tuning/SKILL.md) | Tuning or diagnosing the product's Storyteller |
 | [architecture-boundary-review](skills/architecture-boundary-review/SKILL.md), [api-contract-design](skills/api-contract-design/SKILL.md), [data-model-review](skills/data-model-review/SKILL.md), [transactional-correctness-review](skills/transactional-correctness-review/SKILL.md), [cache-performance-review](skills/cache-performance-review/SKILL.md), [security-architecture-review](skills/security-architecture-review/SKILL.md), [observability-design-review](skills/observability-design-review/SKILL.md), [release-readiness-review](skills/release-readiness-review/SKILL.md) | Specialist design and review                           |
 | [frontend-engineering](skills/frontend-engineering/SKILL.md), [story-experience-design](skills/story-experience-design/SKILL.md), [ui-art-direction](skills/ui-art-direction/SKILL.md) | User interface design and implementation |
 
@@ -70,5 +72,5 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 
 - `pnpm check:structure`: the structure gate. Run it while building and before handoff; `--prune` after fixing inherited debt; merges run the target's copy ([Git lifecycle](rules/git-lifecycle.md#structure-gate-at-merge)).
 - `pnpm repo:footprint --base <ref>`: lines added and removed per package and kind of file.
-- `pnpm docs:check`: broken Markdown links and heading anchors, then the specification tests of the [documentation requirements](../docs/REQUIREMENTS.md). Passing it does not make a page true.
+- `pnpm docs:check`: broken Markdown links and heading anchors, then the specification tests of the [documentation requirements](../docs/REQUIREMENTS.md) and of the [harness requirements](REQUIREMENTS.md), then `pnpm agents:lint` (agnix: agent-configuration errors fail, size and clarity warnings are reported). Passing it does not make a page true.
 - `pnpm repo:snapshot`: writes `out/offscreen-snapshot.zip` from committed HEAD, without closed work records and session notes.

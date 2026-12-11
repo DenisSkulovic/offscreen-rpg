@@ -1,6 +1,8 @@
 # Design practice | requirements analysis, design and design review
 
-**Applies to:** rigor levels 2 and 3 in the [process model](../../WORKFLOW.md#rigor-levels): evolutionary subsystem work and architecturally significant work. Routine work under settled requirements and architecture needs none of this beyond citing the requirement it serves. [Decision rights](decision-rights.md) owns who decides; [review policy](review-policy.md) owns severity; [verification](verification.md) owns test scheduling; [Git lifecycle](git-lifecycle.md) owns branches and merges.
+**Owns:** requirements analysis, increments, design proposals, prototypes, the gate before planning and the independent design review, for rigor levels 2 and 3 in the [process model](../../WORKFLOW.md#rigor-levels). **Does not own:** who decides ([decision rights](decision-rights.md)), severity ([review policy](review-policy.md)), test scheduling ([verification](verification.md)), or branches and merges ([Git lifecycle](git-lifecycle.md)).
+
+Routine work under settled requirements and architecture needs none of this beyond citing the requirement it serves.
 
 ## Requirements analysis comes first
 
@@ -29,7 +31,7 @@ Steps 2 to 4 iterate ([Twin Peaks](../../WORKFLOW.md#the-lifecycle)): sketching 
 
 1. **One decision owner per mechanism.** One design or ADR owns the decisions about a given mechanism. Adjacent designs must not each decide parts of it; designs that already share one get a single owner at their next touch.
 2. **Every mechanism serves a target requirement, and every capability has a consumer.** A mechanism that supports no requirement (including necessary integration, migration, safety and operational obligations) is not built or kept. An increment builds a capability only for a consumer in that same increment or for an intent the owner has expressed. Everything else stays a recorded candidate.
-3. **State the final shape and what disappears:** the package and folder tree, responsibilities, state owners and interfaces, and the code, configuration, tests and documents it replaces and deletes. Temporary coexistence of old and new needs a concrete obligation, its owner and its removal trigger.
+3. **State the final shape and what disappears:** the package and folder tree, responsibilities, state owners and interfaces, and the code, configuration, tests and documents it replaces and deletes. Temporary coexistence follows [code quality](code-quality.md#replacing-and-retiring-code-before-production).
 4. **No design by committee union.** Review and convergence select one coherent design; they never merge adjacent proposals by keeping the union of their capabilities, modes or hosts.
 
 ## Start from the standard solution
@@ -126,7 +128,7 @@ Architecturally significant work needs all of these before any planning or const
 2. prototypes where behavior was uncertain, and settled interface, lifecycle, security, state and failure contracts, with a feasible verification plan;
 3. an integration and cutover map: consumers, compatibility, authority, retained, replaced and retired state, rollback or refusal;
 4. a passed [self-review](#self-review) and an [independent design review](#independent-design-review) of the exact candidate;
-5. owner approval of the baseline, with the accepted requirements written into product and system specifications and ADRs recorded, presented with a [decision briefing](../references/decision-briefing.md) that includes the before and after repository structure.
+5. owner approval of the baseline, with the accepted requirements written into the product, system and component specifications and ADRs recorded, presented with a [decision briefing](../references/decision-briefing.md) that includes the before and after repository structure.
 
 Narrow authorized experiments may come first. A dependency on another issue is not a design blocker. Proportion never leaves a consequential architecture decision to the developer or skips verification an established guarantee requires.
 
@@ -146,14 +148,14 @@ Record the candidate revision and scope, ranked objections, evidence and limits,
 
 **Required for architecturally significant work,** after self-review and before baseline approval or planning of that scope; not required for routine or evolutionary work that keeps the accepted architecture and authority model. This is a technical review in the IEEE 1028 sense, by a reviewer who did not author the candidate; another persona in the designer's conversation is not independent. A later increment is a new scope and does not reopen an accepted earlier one.
 
-**Submission.** Self-review passed, a coherent target, the integration map and a feasible verification matrix. Freeze the candidate SHA, baseline revision, branch, proposal path and exact scope, and pause edits to that scope. Give a neutral prompt without expected answers. A review the owner asks for early is a CONSULTATION and approves nothing.
+**Submission.** Self-review passed, a coherent target, the integration map and a feasible verification matrix. Freeze the candidate SHA, baseline revision, branch, proposal path and exact scope, and pause edits to that scope. Give a neutral prompt without expected answers. A review the owner asks for early is advisory and approves nothing.
 
 **Review.**
 
 1. Read the current rules on the integration branch, and verify repository, baseline, branch and candidate. Missing critical access evidence-gates the affected scope.
 2. Answer the design column of [what every review checks](review-policy.md#what-every-review-checks). Establish the conventional solution from independent evidence before reading the author's rationale. Check one decision owner per mechanism and a consumer or owner intent for each capability. Derive your own future-change scenarios. Distinguish established defects, plausible risks and unknowns. Be demanding and fair: no invented objections, no rewards for volume. Seek every discoverable material concern in one pass.
-3. Deliver a verdict bound to the candidate SHA, baseline, scope, role and date, with evidence, limits, stable finding IDs with severity, closure criteria for blocking findings, and one of: **PASS** (affirmative reasons, no unresolved Critical or High finding in scope), **REVISE**, **EVIDENCE-GATED** or **CONSULTATION**. Keep deferred advice apart from blocking corrections.
-4. **Record it.** A reviewer with write access writes `reviews/review-NN.md` in the proposal on the reviewed branch and checks it at the committed SHA. A read-only reviewer delivers the same text for the integrator, who checks that it matches the reviewed candidate and commits it. A complete verdict awaiting a commit is not an incomplete review. Never attach a verdict to later edits or lose review history. The reviewer does not redesign, merge, mutate live systems, spend or select work.
+3. Deliver a verdict bound to the candidate SHA, baseline, scope, role and date, with evidence, limits, stable finding IDs with severity, closure criteria for blocking findings, and one of the [review verdicts](review-policy.md#verdicts). Keep deferred advice apart from blocking corrections.
+4. **Record it.** A reviewer with write access writes `reviews/design-review-NN.md` in the proposal on the reviewed branch and checks it at the committed SHA. A read-only reviewer delivers the same text for the integrator, who checks that it matches the reviewed candidate and commits it. A complete verdict awaiting a commit is not an incomplete review. Never attach a verdict to later edits or lose review history. The reviewer does not redesign, merge, mutate live systems, spend or select work.
 5. Report what is done: analysis, verdict delivered, verdict recorded. Baseline approval is still the owner's and nothing is selected. Give every substantive deferred finding an owner and disposition.
 
 **Correction.** The designer fixes every known Critical and High finding in one coordinated pass, in the owning sections, with evidence or a reasoned rebuttal. Revisit the conventional solution before adding machinery. Replace the incorrect text in place; no response appendix. Medium and Low findings stay deferred.

@@ -1,6 +1,6 @@
 ---
 name: transactional-correctness-review
-description: Investigate or review transactional correctness for Offscreen RPG PostgreSQL/Drizzle, outbox and Temporal execution: state authority, locks, retries, ambiguous provider effects and exactly-once business outcomes. Read-only unless coding explicitly assigned.
+description: 'Use when correctness depends on transactions, locks, retries, the outbox, Temporal execution or ambiguous provider effects: establishes state authority and exactly-once business outcomes. Read-only unless coding is assigned.'
 ---
 
 # Transactional and asynchronous correctness review
@@ -19,7 +19,7 @@ For a consequential design/review, select the relevant section of [durable opera
 2. Map **points of no return**: before/after reservation, SQL commit, provider request dispatch, provider response reception, publication and acknowledgement. A network timeout after dispatch is neither a proven failure nor permission to send it again.
 3. Analyze at least these interleavings when applicable: duplicate request, two parallel workers, stale expected revision, crash before commit, commit before ack, timeout after external charge, late completion after cancellation, retried publication, stale document root. Use concrete rows/IDs/locks, not slogans.
 4. Determine what is **actually exactly once** (business outcome under unique key/revision fencing) versus delivered at least once (workflow/outbox), merely reserved (money), or best effort (external provider). A unit test of a pure helper is not evidence about transaction ordering.
-5. Evaluate lock order/deadlocks, account/story isolation, conflict-checked updates, idempotent replay, release vs settle, and whether rollback leaves staged documents or uncertain liabilities observable. Never globally stop unrelated accounts to handle an account-specific error without explicit platform policy.
+5. Evaluate lock order/deadlocks, account/story isolation, conflict-checked updates, idempotent replay, release vs settle, and whether rollback leaves staged documents or uncertain liabilities observable. A financial flag restricts only its own attempt ([financial integrity](../../../docs/system/financial-integrity.md#required-behavior)); never stop unrelated accounts to handle an account-specific error.
 6. Identify missing tests as **discriminating scenarios**, not 100 copy-pasted fixture cases. Prefer deterministic injected faults/retries over live provider calls or non-disposable database mutation.
 
 ## Expected output

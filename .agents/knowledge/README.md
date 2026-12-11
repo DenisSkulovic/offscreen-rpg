@@ -1,6 +1,6 @@
 # Engineering guides for coding agents
 
-**For:** designers, tech leads, developers, reviewers, test strategists and coordinators working on Offscreen RPG. **Not:** the product's Storyteller, and not a replacement for the product and technical specifications.
+**For:** designers, tech leads, developers, reviewers, test strategists and coordinators working on Storyhand. **Not:** the product's Storyteller, and not a replacement for the product and technical specifications.
 
 A capable coding model can explain an engineering trade-off _when challenged_ and still deliver its first convenient answer without considering it. These guides bring the professional design space forward before the first recommendation: mental models, legitimate approaches, when and why to choose each, interacting constraints, implementation techniques, change costs, failure mechanisms and evidence. They are meant to shape the initial recommendation, not only to help debug a poor one later.
 

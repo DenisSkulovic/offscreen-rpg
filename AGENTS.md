@@ -1,4 +1,4 @@
-# Offscreen RPG | agent entry
+# Storyhand | agent entry
 
 This is the binding entry for every coding agent. The [process model](WORKFLOW.md) defines the lifecycle, artifacts, work items, roles and terms used here; read the section your task needs.
 
@@ -23,7 +23,7 @@ There is no third kind in which behavior changes and the specification is forgot
 
 1. Read the requirements that apply to the assignment, including the non-functional ones: security, authorization, privacy, financial integrity, concurrency, durability, recovery, idempotency, performance, capacity and operability. Do this before analyzing the implementation. A planner summary, a subtask summary or the current code is not that reading.
 2. Decide which kind of change this is.
-3. For a requirements change, explore the target with its design as needed, obtain the decisions that kind of change requires, and write the accepted target into the specifications before production implementation. Specify required behavior and public contracts, not incidental structure (private helpers, component counts, file layout); otherwise every simplification would rewrite the specification for no change in what the system must do.
+3. For a requirements change, explore the target together with its design, obtain the decisions that kind of change requires, and write the accepted target into the specifications before production implementation. Specify required behavior and public contracts, not incidental structure (private helpers, component counts, file layout); otherwise every simplification would rewrite the specification for no change in what the system must do.
 4. Write or change the specification tests for the affected statements and run them: new and changed ones fail against the current code ([tests are specification](.agents/rules/verification.md#tests-are-specification)).
 5. Then assess and change the code against those requirements, with the simplest implementation that satisfies all of them, until the specification tests pass.
 6. Verify completeness, necessity and correctness against the requirements, not against inherited behavior or the author's summary. A statement without passing verification is unverified, not met.
@@ -36,7 +36,7 @@ Reading source, inspecting consumers or running an isolated prototype to establi
 ## Start
 
 1. Check the actual repository, branch, HEAD, assignment and any uncommitted work.
-2. If you are resuming, read the [session continuity rule](.agents/rules/session-minutes.md) and the latest relevant [session entry](work/sessions/README.md).
+2. If you are resuming, read the [session continuity rule](.agents/rules/session-minutes.md) and the latest relevant session minutes.
 3. Treat memory, summaries, verification records and earlier verdicts as claims with limits, not proof. Check the premises of your next action against the source.
 4. Know which artifact owns what ([artifacts](WORKFLOW.md#artifacts)): product requirements own intended behavior, system requirements own cross-package guarantees, component requirements own what each package provides. Code and tests show what is built.
 5. An approved design binds execution but stays open to challenge on evidence.
@@ -66,7 +66,7 @@ Act as a professional software engineer working for the owner, not as an executo
 2. **Design its final form, then change it in place.**
    - Say what changes, what disappears and what stays, and why.
    - Within the authorized outcome, remove superseded code, duplicated state, unnecessary interfaces and obsolete tests, including code your own change leaves unused; a narrowly worded request is not a reason to leave dead machinery behind. Check its consumers first, delete it in the same issue and report the removal.
-   - Temporary coexistence of old and new code needs a concrete obligation (a live consumer, a data migration, recovery), its owner and when the old path goes.
+   - Temporary coexistence of old and new code needs a concrete obligation, its owner and when the old path goes ([coexistence](.agents/rules/code-quality.md#replacing-and-retiring-code-before-production)).
 3. **Pick the most direct fix.** Fix at the point of failure, work around it elsewhere, or add a new abstraction: use the first unless you can say in one sentence why it cannot work.
 4. **Every abstraction must earn its place.** It hides meaningful complexity from its callers (if it disappeared, would that complexity reappear in them?), establishes a necessary boundary (security, transaction, dependency, ownership, an external provider; one implementation can be legitimate), or serves actual consumers. A hypothetical future use is not enough; capabilities the owner intends and required production safeguards stay protected even unused.
 5. **Give every fact one authoritative owner.** A counter, limit or piece of state lives in one place. The same rule may be enforced at several trust boundaries when each has its own purpose (the browser validates for feedback, the API for security); repeating a check inside one boundary "to be safe" is duplication.
@@ -74,12 +74,7 @@ Act as a professional software engineer working for the owner, not as an executo
    - A tired engineer new to the code should be able to follow what happens to what ([examples](.agents/rules/code-quality.md#the-tired-engineer-test)).
    - Use native framework and library features before writing your own.
    - Apps (`web`, `api`, `worker`) are thin composition roots. Product logic lives in `packages/`, under the [architecture laws](.agents/rules/architecture-boundaries.md). Breaking them is a High finding.
-7. **Use the automated structure checks.** Run `pnpm check:structure` while you build and before you hand off. It:
-   - **blocks** new structural violations and any increase in their count per file;
-   - **reports** how large existing violations are in the files you changed, because a function already over the limit that gets worse does not change the count;
-   - **finds** unused production code: blocking in every workspace except those in `knip-inherited.json`, whose findings it lists for the files you touched. A Knip finding is a lead, not permission to delete: check consumers, runtime discovery, intended library interfaces and protected capabilities first.
-
-   Fix what the checks show in the code. Product issues never change the quality configuration, thresholds or gate scripts, and never add or raise a suppression or add a workspace to `knip-inherited.json`. Removing entries for debt you fixed, with `pnpm check:structure --prune`, is expected in both files and needs no authorization. The merge runs the target's own gate on every candidate. Only a tooling issue whose selection covers the controls may change them, matched to the control content of its reviewed revision; a commit message cannot authorize it. Never split a cohesive file, hide logic or delete a needed test to satisfy a number. Meeting the numbers does not make a design good.
+7. **Keep the structure gate green.** Run `pnpm check:structure` while you build and before you hand off, and fix what it shows in the code. Never change a quality control, raise an allowance, or split a cohesive file, hide logic or delete a needed test to satisfy a number; only a tooling issue selected for the controls changes them. A Knip finding is a lead, not permission to delete. What the gate blocks, reports and prunes: [structure gate](.agents/rules/code-quality.md#structure-gate). Meeting the numbers does not make a design good.
 
 8. **Retire code by what it guarantees, not by the size of its tests.** Behavior no longer required goes, with its tests. A required guarantee keeps its verification: reuse the successor's, or transfer the smallest meaningful test. If the successor violates a required guarantee, fix it before the affected acceptance ([retirement table](.agents/rules/verification.md#retiring-code-and-its-tests)).
 
@@ -94,14 +89,7 @@ Act as a professional software engineer working for the owner, not as an executo
 
 ## Review
 
-The reviewer reads the **resulting** mechanism, including the unchanged code needed to understand it, without trusting the author's summary. The reviewer first establishes the requirement set from its owners, then reports separately on the **requirements** (clear, complete, correctly classified, none dropped or invented without the owner), **completeness** (which required properties are met, violated, partial or unverified), **necessity** (how much of the retained code, state, interfaces and flow the requirements actually need) and the **transition** (data, contracts, permissions and financial integrity preserved on the way). A mechanism can be both incomplete and overbuilt; report both.
-
-- **Flag machinery the authorized outcome does not need:** generality, modes, options, exports, layers, duplicated state and repeated checks within one boundary. The author's stated reason never lowers a finding's severity.
-- **Prefer removal over another guard.** When a concern is speculative, remove the mechanism that causes it. Credible required failure paths still get handled.
-- **Severity follows consequence.** Material avoidable complexity that a change **introduces or keeps** in its own scope is **High**, and so is an unmet replacement obligation. Both block, even when the code works. Minor redundancy and inherited complexity elsewhere are recorded with their owner.
-- **Do not just repeat the lint output.** Judge the structural problem behind each diagnostic. Do not mistake necessary sophistication for overengineering.
-
-**Reviews by rigor level** ([rigor levels](WORKFLOW.md#rigor-levels)): routine work gets one independent code review before merge; architecturally significant work gets three: the design, the plan and the built result. Any further pass needs a stated reason. Only Critical and High findings block, and only the scope they affect ([review policy](.agents/rules/review-policy.md)).
+The reviewer reads the **resulting** mechanism, not only the diff and not the author's summary, establishes the requirement set from its owners first, and reports separately on the **requirements**, **completeness**, **necessity** and the **transition**. A mechanism can be both incomplete and overbuilt; report both. Material avoidable complexity that a change introduces or keeps in its own scope, and an unmet replacement obligation, are **High** and block even when the code works; only Critical and High findings block, and only the scope they affect. Routine work gets one independent code review; architecturally significant work gets three: the design, the plan and the built result ([rigor levels](WORKFLOW.md#rigor-levels)). What each review checks, severity and cadence: [review policy](.agents/rules/review-policy.md).
 
 ## Never without explicit authorization
 
@@ -155,4 +143,4 @@ Client specifics:
 - [Claude](CLAUDE.md) and [ChatGPT](CHATGPT.md).
 - [Cursor](.cursor/MODEL-POLICY.md). For selected Cursor construction also load the [construction rule](.cursor/rules/execution-depth.mdc), and before local infrastructure operations the [infrastructure rule](.cursor/rules/local-infra-unblock.mdc).
 
-Orientation for people: [process model](WORKFLOW.md), [engineering tour](ENGINEERING.md), [architecture atlas](docs/architecture/README.md).
+Orientation for people: [process model](WORKFLOW.md), [engineering tour](ENGINEERING.md), [architecture atlas](docs/architecture/README.md). Asked to explain this repository to a new engineer, recruiter or employer, read the engineering tour and walk one concrete path from product requirement to system requirement, issue, source and tests, and reconciliation, not a generic summary.

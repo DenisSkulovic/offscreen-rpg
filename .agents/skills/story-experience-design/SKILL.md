@@ -1,6 +1,6 @@
 ---
 name: story-experience-design
-description: Design or review an Offscreen RPG participant-facing screen, narrative interaction or return experience against actual states and the product vision, not generic React/UI advice. Use for meaningful UX changes, not a CSS typo.
+description: 'Use when designing or reviewing what a participant-facing screen or narrative interaction shows and lets the participant do, in every state, against the product specification. Not for a CSS fix, visual style (ui-art-direction) or React code (frontend-engineering).'
 ---
 
 # Story experience design
@@ -11,9 +11,9 @@ description: Design or review an Offscreen RPG participant-facing screen, narrat
 
 Read only the relevant portions of the affected page under `docs/product/experience/`, `docs/product/story/options-and-choices.md`, `docs/product/policies/responsiveness.md` and the Story Play requirements in `packages/domain/story-play/`. Routes are in `apps/web/app/` and screens in `packages/web/*`; use `docs/README.md` to find the actual owners.
 
-The intended UI is a place to **inhabit a character's situation**. A current scene and the available interaction lead; possessions, mechanics, event history and developer traces are secondary unless the participant explicitly opens them. Quiet life must not become a mandatory escalation carousel. A debug state machine is not a participant-first hierarchy.
+The intended UI is a place to **inhabit a character's situation**. A current scene and the available interaction lead; possessions, mechanics, event history and developer traces are secondary unless the participant explicitly opens them. A debug state machine is not a participant-first hierarchy, and the screen keeps the engine's [creative neutrality](../../../docs/product/foundations/vision.md#the-engine-is-creatively-unopinionated): quiet life is not pushed into escalation.
 
-**Never invent state authority:** UI reads public server projections, submits authorized commands, and shows genuine pending/settled/blocked states. An offered choice can be narrative, a finite mechanical action or an extended activity. Prose does not earn resources or travel time; a timer's wall-clock delay is not automatically fictional effort; a generated candidate is not a published passage.
+**Never invent state authority:** UI reads public server projections, submits authorized commands, and shows genuine pending/settled/blocked states. An offered choice can be narrative, a finite mechanical action or an extended activity. Prose never settles mechanics ([rules are not overridden by prose](../../../docs/product/foundations/vision.md#rules-the-story-enables-are-not-overridden-by-prose)), and a generated candidate is not a published passage ([role and authority](../../../docs/product/storyteller/role-and-authority.md#what-the-storyteller-never-decides)).
 
 ## Design against concrete state paths
 

@@ -1,6 +1,8 @@
 # Spending | live model calls during development
 
-This is a personally funded project with a strict allowance. The rule covers paid or potentially billable calls to model providers (OpenRouter) during development and play. [Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md) owns account profiles, strictest-limit resolution, usage windows, and hold and recovery in the product itself.
+**Owns:** when an agent may make a paid or potentially billable call to a model provider (OpenRouter) during development and play, the development limits, accounting after every action, and custody of the development credential. **Does not own:** what the product guarantees about spending ([financial integrity](../../docs/system/financial-integrity.md), [charges and spending](../../docs/product/policies/charges-and-spending.md)), or account profiles, limits, usage windows, holds and recovery in the product ([Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md)).
+
+This is a personally funded project with a strict allowance.
 
 ## When live calls are allowed
 
@@ -39,10 +41,10 @@ Never widen limits because the current schema does not fit. Commercial profile f
 
 ## Limits
 
-| Limit                                    | Value                                                                                                                                        |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| OpenRouter credit                        | USD 10 in total, deposited 2026-09-17 and intended to last at least a month. A ceiling, not a target; never replenished or reset by an agent |
-| Deliberate development inference per day | At most USD 1.00 on any local calendar day. A ceiling, not a target or permission for unattended play                                        |
+| Limit                                    | Value                                                                                                 |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| OpenRouter credit                        | USD 10 in total. A ceiling, not a target; never replenished or reset by an agent                      |
+| Deliberate development inference per day | At most USD 1.00 on any local calendar day. A ceiling, not a target or permission for unattended play |
 
 A recurring quota reset is not:
 
@@ -52,22 +54,7 @@ A recurring quota reset is not:
 
 Track actual consumption separately from the deposited amount. Never assume the balance is still USD 10.
 
-**Storyteller exploration and canonical-memory work.** Application-assigned task recipes and one shared operation envelope must bound:
-
-- cumulative input retransmission;
-- output and reasoning;
-- tools;
-- repair;
-- attributable maintenance.
-
-None of the following are allowed:
-
-- an independent subagent or queue budget;
-- automatic model compaction;
-- hidden paid retrieval;
-- model escalation.
-
-Cache savings are optional; account for cache-write premiums. These are requirements on the implementation, not claims that the current adapter already enforces each of them.
+**Storyteller exploration and canonical-memory work** is bounded by the guarantees of [financial integrity](../../docs/system/financial-integrity.md): one task is one financial operation, every send goes through the admitted path, and cumulative work comes from one admitted allowance.
 
 ## Accounting after every action
 
@@ -106,11 +93,4 @@ The key is stored locally in the ignored `.env.openrouter`.
 - Never print it, commit it, put it in browser code or copy it into documentation.
 - Its presence enables nothing.
 
-Paid evaluation requires all of the following in the implementation:
-
-- explicit opt-in;
-- a conservative per-run allowance;
-- bounded input, output and attempts;
-- persistent cumulative usage and reservations shared by all runs.
-
-Verify current model pricing when you select a model, and stop when usage is uncertain or the allowance is unavailable. No automatic top-ups or monthly resets.
+What the implementation must enforce for paid evaluation is stated in [financial integrity](../../docs/system/financial-integrity.md) and the [Usage requirements](../../packages/commerce/usage/REQUIREMENTS.md). Verify current model pricing when you select a model, and stop when usage is uncertain or the allowance is unavailable. No automatic top-ups or monthly resets.

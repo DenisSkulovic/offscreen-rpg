@@ -1,6 +1,6 @@
 # Release and delivery engineering: move correct artifacts into a running system
 
-**Roles:** release manager, platform/SRE architect, backend/DB migration designer, security reviewer, test strategist and developer shipping a consequential change. **Trigger:** first hosted deploy, persistent schema change, background worker rollout, secrets/config, release compatibility, rollback, CI/CD, feature flags or operational readiness. Not a mandate to install Kubernetes, paid CI or a release approval board for local prototype edits.
+**For:** release manager, platform/SRE architect, backend/DB migration designer, security reviewer, test strategist and developer shipping a consequential change. **Trigger:** first hosted deploy, persistent schema change, background worker rollout, secrets/config, release compatibility, rollback, CI/CD, feature flags or operational readiness. Not a mandate to install Kubernetes, paid CI or a release approval board for local prototype edits.
 
 **Route:** [release semantics](#1-distinguish-code-build-deploy-and-release) · [delivery models](#2-choose-a-delivery-model-that-fits-the-product) · [artifact chain](#3-build-provenance-identity-and-environment) · [rollout](#4-progressive-rollout-and-mixed-version-compatibility) · [data and workers](#5-migrations-background-work-and-external-side-effects) · [rollback and recovery](#6-rollback-is-a-business-and-data-protocol) · [evidence](#7-release-gates-and-operational-proof).
 
@@ -45,7 +45,7 @@ A **Git tag, image tag and container digest** are different identifiers. A mutab
 
 **Do not prescribe Kubernetes as proof of seriousness.** A pre-POC monorepo may be better served by Docker Compose and a small hosted environment. An AI coding agent should be able to explain what reliability or scaling need justifies each extra moving part, and the _smaller valid alternative_.
 
-For a future hosted Offscreen RPG, [compatibility and delivery](../../docs/system/compatibility-and-delivery.md) defines current intended directions. This guide doesn't authorize changing that architecture.
+For a future hosted Storyhand, [compatibility and delivery](../../docs/system/compatibility-and-delivery.md) defines current intended directions. This guide doesn't authorize changing that architecture.
 
 ## 3. Build provenance, identity and environment
 

@@ -1,6 +1,11 @@
+---
+name: storyteller-tuning
+description: 'Use when tuning the product''s Storyteller (quality, profiles, prompts, context, structured output or model routes) or diagnosing a disappointing generation or a continuity failure, by finding the layer that owns the behavior first. Not for the coding-agent harness.'
+---
+
 # Storyteller tuning
 
-Read this before tuning quality, profiles, prompts, context, output contracts or model routes. The [tuning manual](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/research/storyteller/README.md) (pinned to the revision where it last existed) holds the investigation method. [Spending](spending.md) controls provider calls independently.
+Use this skill before changing what the product's Storyteller does: its quality, profiles, prompts, context, output contracts or model routes, and when diagnosing a disappointing generation or a continuity failure. What the Storyteller must do is owned by the [Storyteller specification](../../../docs/product/storyteller/role-and-authority.md) and the [vision](../../../docs/product/foundations/vision.md); this skill is the method, not a requirement. Live provider calls follow [spending](../../rules/spending.md).
 
 ## Find the owning layer first
 
@@ -36,17 +41,9 @@ Treat the schema sent to the model as a task interface, not a mirror of the pers
 
 Semantic validation stays as defense in depth. Verify the provider's strict-schema subset separately from local type parsing. These constraints may enforce authority and validity, never a preferred creative style.
 
-## Creative neutrality
+## Judge against the configured experience
 
-Creative neutrality is an engine invariant. The shared runtime has no preferred:
-
-- pace or flavor;
-- dramatic intensity;
-- initiative level;
-- choice density;
-- kind of enjoyment.
-
-Judge generated story first against the exact captured profile, story direction, opening and established fiction. A reviewer's taste can reject that configured experience or motivate a profile change. It cannot become an implicit engine default. Neutrality does not weaken engine authority over declared rules, time, evidence, persistence, permissions, safety or spending.
+The engine is creatively unopinionated ([vision](../../../docs/product/foundations/vision.md#the-engine-is-creatively-unopinionated), [creative behavior](../../../docs/product/storyteller/creative-behavior.md)). Judge generated story first against the exact captured profile, story direction, opening and established fiction. A reviewer's taste can reject that configured experience or motivate a profile change; it cannot become an implicit engine default.
 
 ## Continuity diagnosis
 

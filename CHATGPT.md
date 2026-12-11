@@ -10,7 +10,7 @@ The owner's ChatGPT session has read-only GitHub access. It investigates, design
 
 A new chat does not see this file unless it retrieves it. Load `AGENTS.md` and this adapter from the active branch, then follow planning, before any handoff. If current files are unavailable, say so and ask for a snapshot or repository access.
 
-Cold-start prompt: "Offscreen RPG planning: load AGENTS.md and CHATGPT.md from the active branch, then follow .agents/references/planning.md before any implementation handoff."
+Cold-start prompt: "Storyhand planning: load AGENTS.md and CHATGPT.md from the active branch, then follow .agents/references/planning.md before any implementation handoff."
 
 ## Delivering repository edits
 

@@ -30,6 +30,7 @@ catalog:
   vite: 7.3.8
   vitest: 3.2.7
 allowBuilds:
+  agnix: true
   esbuild: true
   '@nestjs/core': true
   sharp: true

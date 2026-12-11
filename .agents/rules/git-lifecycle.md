@@ -1,6 +1,8 @@
 # Git lifecycle | branches, merges and the structure gate
 
-**Owns:** integration targets, issue branches and linked worktrees, locked merges, the structure gate at merge, issue closure, epic integration to `main`, shared-record custody and recovery. The model is trunk-based development with short-lived branches. [Decision rights](decision-rights.md) owns selection; [verification](verification.md) owns what must be verified; [repository structure](../../REPOSITORY-STRUCTURE.md) owns placement and retention records.
+**Owns:** integration targets, issue branches and linked worktrees, locked merges, the structure gate at merge, issue closure, epic integration to `main`, shared-record custody and recovery. **Does not own:** selection ([decision rights](decision-rights.md)), what must be verified ([verification](verification.md)), or placement and retention records ([repository structure](../../REPOSITORY-STRUCTURE.md)).
+
+The model is trunk-based development with short-lived branches.
 
 ## Branches
 
@@ -37,7 +39,6 @@ Under the merge lock, in the candidate worktree with dependencies installed from
 
 1. Run the **target's** copy of the gate, never the candidate's command, so a candidate cannot weaken the check that judges it:
    `git show <target>:scripts/repo-tools/check-structure.mjs | node --input-type=module - --target <target>`
-   It refuses unauthorized control changes before it changes anything, then blocks new structural violations, more violations per file, Knip findings outside `knip-inherited.json` and a growing allowance in either inherited-debt file. It prints the magnitude report and unused code in the touched files of inherited workspaces for judgment.
 2. **A product issue that changes a quality control is refused.** Fix the code, not the controls. Do not bypass the gate or edit the controls in the integration checkout to make it pass.
 3. **A selected tooling or harness issue** whose selection covers the controls adds `--allow-control-change <reviewed revision>`. The integrator takes that revision from the issue's selection and its review record, never from commit text. Authority comes from that verified identity; what may change is bound by content: the controls in the tree being merged must equal those at the reviewed revision, and the allowances may only be smaller. Ancestry is not required, so this works for a squash merge and for the push that publishes it (`CHECK_STRUCTURE_FLAGS="--allow-control-change <reviewed revision>"`). If the target moved after review and the merged tree needs different control content, that is a new revision to review. The integrator records the revision in the merge's verification record. While the gate is not yet on the target, the first tooling issue runs the reviewed revision's copy under the same rule.
 
@@ -82,7 +83,7 @@ Before requesting owner acceptance or an explicitly requested integration approv
 
 ## Parallel work and recovery
 
-**Parallel work.** Before splitting an epic, map its issue dependency graph. Prefer independently useful issues built around independent mechanisms. Serialize only for a real source dependency, a safety boundary or a shared write; an ownership collision is not a directional dependency. Never split an atomic transaction, authority, migration or safety boundary to create parallelism. An epic keeps one group directory, `work/changes/open/<epic-slug>/`, whose README is its plan and execution index; standalone issues stay directly under `open/`. The group is not an issue and has no branch of its own. See [coordination](../references/coordination.md#parallel-dispatch).
+**Parallel work.** Before splitting an epic, map its issue dependency graph. Prefer independently useful issues built around independent mechanisms. Serialize only for a real source dependency, a safety boundary or a shared write; an ownership collision is not a directional dependency. Never split an atomic transaction, authority, migration or safety boundary to create parallelism. An epic keeps one folder under `work/open/`, whose `EPIC.md` is its plan ([planning](../references/planning.md)); standalone issues stay directly under `work/open/`. See [coordination](../references/coordination.md#parallel-dispatch).
 
 **Commits and hooks.** Inspect status before broad editing and before committing; do not push silently when the handoff is unclear. [Commit policy](git-commits.md) owns commit messages. `pnpm repo:hooks:install` installs the local hooks (commit-msg and pre-push); check first that no custom hooks path is set.
 

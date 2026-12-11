@@ -1,6 +1,6 @@
 ---
 name: api-contract-design
-description: Design or review a consequential HTTP/API/client-server contract, resource or command lifecycle, error/retry semantics, pagination, caching, streaming and compatibility. Uses professional API/network knowledge on demand.
+description: 'Use when designing or reviewing a consequential HTTP or client-server contract: resource or command lifecycle, errors and retries, pagination, caching headers, streaming or compatibility. Not for internal package interfaces (architecture-boundary-review).'
 ---
 
 # API and network contract design

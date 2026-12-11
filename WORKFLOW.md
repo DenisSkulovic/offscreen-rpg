@@ -130,7 +130,7 @@ Each work item has its own folder inside its parent's folder; top-level items si
 | -------------------- | ------------------------------------------------------------ | -------------------------------------------------------------- |
 | Verification records | What ran, at which revision, with which result and limits    | The issue record or design proposal that owns the verification |
 | Closure ledger       | The disposition of each closed work item and its Git locator | `work/ledger/`                                                 |
-| Session logs         | Handoff state for resuming work                              | `work/sessions/`                                               |
+| Session minutes      | Handoff state for resuming work                              | `work/sessions/`                                               |
 | Source history       | Every version of every artifact                              | Git                                                            |
 
 ## Work items

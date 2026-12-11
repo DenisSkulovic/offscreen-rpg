@@ -1,7 +1,7 @@
 ---
 name: test-strategist
 description: Use only when explicitly requested to plan an independent, risk-based test matrix before unit, integration or E2E test code is written.
-model: inherit
+model: composer-2.5[fast=false]
 readonly: true
 ---
 

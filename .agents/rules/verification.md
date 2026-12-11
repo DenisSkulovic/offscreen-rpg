@@ -1,6 +1,8 @@
 # Verification | the smallest convincing evidence
 
-Neither "no checks by habit" nor "every check after every edit" is efficient. Choose the **cheapest check that can catch a plausible regression at a point where it is useful**. This file owns specification tests, test levels, verification planning, retirement of code and its tests, and truthful verification records. [Design practice](design.md) owns how an increment is designed, [review policy](review-policy.md) owns severity and [Git lifecycle](git-lifecycle.md) owns merges. Do not create a separate verification ledger, registry, deferral form or committee.
+**Owns:** specification tests, test levels, verification planning, retirement of code and its tests, and truthful verification records. **Does not own:** how an increment is designed ([design practice](design.md)), severity ([review policy](review-policy.md)), or merges ([Git lifecycle](git-lifecycle.md)).
+
+Neither "no checks by habit" nor "every check after every edit" is efficient. Choose the **cheapest check that can catch a plausible regression at a point where it is useful**. Do not create a separate verification ledger, registry, deferral form or committee.
 
 ## Tests are specification
 
@@ -13,11 +15,11 @@ A unit's specification has two parts: its [requirement set](documentation.md#req
 
 **Every statement says how it is verified.** By default, a specification test. A statement verified otherwise carries its method: `(inspection)`, `(analysis)` or `(demonstration)`. A statement with no passing verification is reported as unverified, never as met. A passing suite shows only what its tests assert.
 
-**Order of work** ([two kinds of change](../../WORKFLOW.md#two-kinds-of-change)):
+**Order of work** follows the [two kinds of change](../../WORKFLOW.md#two-kinds-of-change). In test terms:
 
-- **Requirements change.** Write the statements, then add or change their specification tests and run them: the new and changed ones fail against the current code. A test that already passes does not prove the change. Then change the code until they pass.
-- **Corrective maintenance.** First a specification test that fails because of the defect, under the statement the defect violates. If no statement covers the defect, the gap goes to the requirement's owner before the fix.
-- **Perfective, adaptive and preventive maintenance.** The specification tests stay unchanged and pass before and after. Needing to edit one means the requirement is changing (stop, it is the other kind) or the test was coupled to the implementation (rewrite it against its statement, and say so in the handoff).
+- A new or changed specification test fails against the current code before the change; a test that already passes does not prove it.
+- If no statement covers a defect, the gap goes to the requirement's owner before the fix.
+- Under perfective, adaptive or preventive maintenance, needing to edit a specification test means the requirement is changing (stop: it is the other kind) or the test was coupled to the implementation (rewrite it against its statement, and say so in the handoff).
 
 **What a specification test asserts:** the observable result its statement names: the returned value, the error and the state left unchanged, rows read back through the unit's contract, the emitted event, the HTTP response. Not mock call counts, internal structure or log text, unless the statement is about them.
 
@@ -31,7 +33,7 @@ We use the ordinary test levels: **unit**, **integration**, **system (qualificat
 
 **Specification tests first, broad runs at the end.** The specification tests of the statements a subtask implements are written, and seen to fail, before its production change; the subtask is finished when they pass. The broad runs are batched: full suites, builds, multi-service, browser and database runs happen on the epic branch or, when the checkpoint criteria below hold, on `main`. Pull a broad check earlier only for a reason under [verification points](#verification-points). The structure gate runs continuously because it is cheap and catches growth while it is easy to fix.
 
-Overlap is encouraged: a test author may write specification tests and fixtures against a settled requirement set while source is built, or run checks against an exact committed snapshot while later source is built elsewhere. Record the tested revision, reconcile affected changes and rerun invalidated checks before acceptance. Use separate build outputs, fixtures and resources, or serialize the real collision.
+Overlap is encouraged: the test lead may write specification tests and fixtures against a settled requirement set while source is built, or run checks against an exact committed snapshot while later source is built elsewhere. Record the tested revision, reconcile affected changes and rerun invalidated checks before acceptance. Use separate build outputs, fixtures and resources, or serialize the real collision.
 
 An epic may contain construction, integration and qualification issues; ten construction issues and one qualification issue is a valid shape, not a quota. One issue may combine purposes:
 
@@ -145,10 +147,10 @@ A known financial-integrity defect or an unsafe live operation stops the affecte
 
 ## Commands and environment
 
-- Structure gate, while building and before handoff: `pnpm check:structure`. After fixing inherited debt, `pnpm check:structure --prune` so the suppression baseline only shrinks. Merges run the target's copy of the gate ([Git lifecycle](git-lifecycle.md#structure-gate-at-merge)). Per-package growth: `pnpm repo:footprint --base <ref>`.
+- Structure gate, while building and before handoff: `pnpm check:structure` ([structure gate](code-quality.md#structure-gate)). Per-package growth: `pnpm repo:footprint --base <ref>`.
 - Formatting of edited files, when useful: `pnpm exec prettier --check <paths>`; fix only owned files with `pnpm exec prettier --write <paths>`.
 - Web-only typecheck without a production build: `pnpm --filter @offscreen/web typecheck` (Next `typegen`, incremental `tsc`). Cross-package typecheck: `pnpm exec turbo run typecheck --filter=@offscreen/<package>` (builds workspace dependencies).
-- Narrow package tests: `pnpm exec turbo run test --filter=@offscreen/api`; inspect the selected scripts. Compiled-test packages depend on their own `build`, which compiles tests into a cleaned package-owned `build/`; Web, Authn Web, Design System and API Integration tests depend on `^build` only. Do not call `pnpm --filter <pkg> test` for a package whose tests import built `dist`; it does not build first.
+- Narrow package tests: `pnpm exec turbo run test --filter=@offscreen/api`; inspect the selected scripts. Compiled-test packages depend on their own `build`, which compiles tests into a cleaned package-owned `build/`; some packages' tests depend on `^build` only, as `turbo.json` declares. Do not call `pnpm --filter <pkg> test` for a package whose tests import built `dist`; it does not build first.
 - Repository-wide checks at a verification point, not after each construction edit: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
 - `pnpm test:db` only after verifying an independently owned, isolated, disposable PostgreSQL admin target, the command scope and safe capacity under standing experiment authority; never a shared or production instance.
 - Docker startup, browser installs, Story mode and other side-effectful checks are not reflexive verification. Understand prerequisites and side effects first.

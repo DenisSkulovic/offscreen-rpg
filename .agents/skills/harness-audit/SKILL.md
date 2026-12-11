@@ -1,6 +1,6 @@
 ---
 name: harness-audit
-description: Audit, troubleshoot or improve the coding-agent harness - AGENTS.md, client adapters, rules, skills, context loading, cost of agent sessions and handoffs. Not for the product's Storyteller or product code.
+description: 'Use when the coding-agent harness misbehaves or costs too much: AGENTS.md, client adapters, rules, skills, context loading, sessions and handoffs. Not for the product''s Storyteller or product code.'
 ---
 
 # Harness audit

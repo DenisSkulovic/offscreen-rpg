@@ -1,6 +1,8 @@
 # Code quality | readable, strongly typed and safe implementation
 
-**Applies whenever code, public types, schemas, queries or tests are created or materially changed.** [AGENTS.md](../../AGENTS.md) owns the construction rules and who decides; [architecture boundaries](architecture-boundaries.md) own where code lives; [verification](verification.md) owns proof. This file says how code is written once placed; the [engineering environment requirements](../../docs/system/engineering-environment.md) say what the quality system as a whole must guarantee. Clean formatting, a passing compiler or green tests are not a readability or security review.
+**Owns:** how code, public types, schemas, queries and tests are written once placed: readability, convention tiers, TypeScript, dependencies and the structure gate. **Does not own:** the construction rules and who decides ([AGENTS.md](../../AGENTS.md)), where code lives ([architecture boundaries](architecture-boundaries.md)), proof ([verification](verification.md)), or what the quality system as a whole must guarantee ([engineering environment](../../docs/system/engineering-environment.md)).
+
+Clean formatting, a passing compiler or green tests are not a readability or security review.
 
 **Stack conventions:** load only the one matching the code you touch: [web](stack-web.md) (Next.js, React, UI, styling, client state, forms), [data](stack-data.md) (PostgreSQL, Drizzle, migrations, Redis) or [server](stack-server.md) (Nest, HTTP, authorization, async, SDKs, Temporal, configuration, observability).
 
@@ -97,9 +99,9 @@ The [tired-engineer test](#the-tired-engineer-test) is the bar; these habits mee
 
 ## Replacing and retiring code before production
 
-This project has no production compatibility obligation by default. Under [AGENTS.md](../../AGENTS.md), engineers replace the implementation of an approved outcome in place and remove what it supersedes without further owner approval, as long as behavior, intended capabilities, contracts, architectural boundaries and guarantees are kept; the handoff lists the removals. Leaving unnecessary machinery in place is what needs justification. No `legacy` or `v2` names, deprecated aliases, dual dispatch, old flags, compatibility exports or dead tests kept just in case. Versioned persisted contracts are not legacy because they are old.
+This project has no production compatibility obligation by default; who may replace and remove what is in [AGENTS.md](../../AGENTS.md#before-you-change-code-every-role). No `legacy` or `v2` names, deprecated aliases, dual dispatch, old flags, compatibility exports or dead tests kept just in case. Versioned persisted contracts are not legacy because they are old.
 
-Before removing, confirm actual consumers and incoming assignments, then update callers, exports, dependency declarations, tests, comments and docs in the same issue. Retire tests by the guarantee they prove, using the [retirement table](verification.md#retiring-code-and-its-tests): tests of behavior no longer required go with it; a guarantee the successor already proves keeps that proof only; an indispensable unproved guarantee gets the smallest meaningful witness before acceptance. Old tests have no authority just because they exist.
+Before removing, confirm actual consumers and incoming assignments, then update callers, exports, dependency declarations, tests, comments and docs in the same issue. Retire tests by the guarantee they prove ([retirement table](verification.md#retiring-code-and-its-tests)).
 
 Temporary coexistence needs a concrete obligation (a live consumer, a data migration, recovery or concurrent construction): record the path, reason, owner and removal trigger in the issue record or owning contract. A possible future rollback, a theoretical consumer or avoiding deletion is not a reason. Never erase applied migrations, weaken authority, destroy recovery evidence or remove an intended feature or infrastructure as cleanup; those are owner decisions.
 

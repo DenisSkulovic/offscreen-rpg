@@ -1,6 +1,6 @@
 # Planning | from a baseline to issues and subtasks
 
-**Owns:** the tech lead's method: source investigation, the mechanism map, issue shape, dependencies and parallel dispatch, the verification plan, issue record files and scale, the subtask format, developer duties and the artifact handoff. Architecturally significant work first passes [design practice](../rules/design.md). [Coordination](coordination.md) owns running a selected issue; [review policy](../rules/review-policy.md#plan-review) owns the plan review. Client adapters such as [CHATGPT.md](../../CHATGPT.md) describe only that client's access.
+**Owns:** the tech lead's method: source investigation, the mechanism map, issue shape, dependencies and parallel dispatch, the verification plan, issue record files and scale, the subtask format and the artifact handoff. **Does not own:** the developer's procedure ([implementation](../skills/implementation/SKILL.md)), design of architecturally significant work ([design practice](../rules/design.md)), running a selected issue ([coordination](coordination.md)), the plan review ([review policy](../rules/review-policy.md#plan-review)), or a client's access, which its adapter such as [CHATGPT.md](../../CHATGPT.md) describes.
 
 ## Deliver the whole assignment
 
@@ -8,7 +8,7 @@
 
 ### Own the progress
 
-Every agent owns progress within its scope; a coordinator or design owner also owns moving its increment toward a measurable outcome. A reviewer owns a decisive, bounded verdict, not indefinite improvement. Owning momentum grants no extra permission and never relaxes required verification.
+Every agent owns progress within its scope; a coordinator or designer also owns moving its increment toward a measurable outcome. A reviewer owns a decisive, bounded verdict, not indefinite improvement. Owning momentum grants no extra permission and never relaxes required verification.
 
 At kickoff, on resume, at each substantive result and before another iteration, check from actual records and source:
 
@@ -116,7 +116,7 @@ Order: T01, T02 in parallel → T03
 ```
 
 ```text
-## T01 | <outcome> | READY / BLOCKED BY PLANNING / MERGED
+## T01 | <outcome> | Ready / Blocked / Done
 Mechanism: <bounded mechanism owned>
 Outcome: <observable result>
 Requires: <predecessor evidence, or none>
@@ -136,15 +136,7 @@ A client may attach its own dispatch metadata, such as a model identifier, besid
 
 ### Developer duties
 
-1. **Verify the assignment:** selection, worktree, base, prerequisites and the named starting points.
-2. **Read the requirements first.** Open the linked requirement headings in their specifications before assessing the mechanism; the subtask's summary is not that reading. Classify the work as a [requirements change or maintenance](../../WORKFLOW.md#two-kinds-of-change). If the requirements are missing, contradictory or stale for the subtask, or the subtask would change behavior they do not authorize, stop and report. Do not invent the requirement from the code.
-3. **Read the whole mechanism and its external contract** before rewriting: purpose, callers, state, guarantees and tests. Never silently narrow behavior, remove failure handling, or weaken security, financial, durability or recovery guarantees to get smaller code.
-4. **Design its final form, then change it in place.** Remove superseded code, duplicated state, unused interfaces and obsolete tests within the mechanism. Follow [code quality](../rules/code-quality.md) and the matching stack file.
-5. **Specify before building.** Write or change the specification tests for the subtask's statement IDs and run them: they fail before your production change and pass after. Do not edit a specification test of a statement the subtask does not change; if one blocks you, stop and report.
-6. **Keep the gate green.** Run `pnpm check:structure` while building and before handoff; fix what it shows in the code. Never edit quality controls, split cohesive files, hide logic or delete needed tests to satisfy a number. Run the subtask's tests.
-7. **Stay inside the mechanism.** Ordinary local type, import and fixture repairs are in scope. If the subtask omits a consequential contract, or the source contradicts it, stop and report. An unexpected local failure gets one focused diagnosis and one materially changed retry.
-
-A developer never spawns other agents, stages or commits in a shared checkout, merges, reads secrets, makes paid calls or performs destructive operations.
+The developer follows the [implementation skill](../skills/implementation/SKILL.md); write subtasks so that it can be followed without redoing settled design.
 
 ### Subtask verification record
 

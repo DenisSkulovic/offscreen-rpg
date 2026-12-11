@@ -10,13 +10,13 @@ It does not cover the product's Storyteller, its prompts or model behavior. The 
 
 ## What each client loads
 
-| Client                           | Loaded at start                                                                                    | On demand                                                                                                                                                                |
-| -------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Claude Code                      | `CLAUDE.md`, which imports `AGENTS.md` with `@AGENTS.md`                                           | Skill descriptions from `.claude/skills/` (thin adapters to `.agents/skills/`); native agents and model routing in [.claude/MODEL-POLICY.md](../.claude/MODEL-POLICY.md) |
-| Cursor                           | `AGENTS.md` (native support)                                                                       | `.cursor/rules/*.mdc` by description or path match; skills; [.cursor/MODEL-POLICY.md](../.cursor/MODEL-POLICY.md)                                                        |
-| Codex                            | `AGENTS.md` (native support)                                                                       | Skills, rules and references                                                                                                                                             |
-| GitHub Copilot                   | [.github/copilot-instructions.md](../.github/copilot-instructions.md), which points to `AGENTS.md` | Rules and references                                                                                                                                                     |
-| ChatGPT (read-only, no checkout) | Nothing; load `AGENTS.md` and [CHATGPT.md](../CHATGPT.md) from the active branch                   | Through repository access or a `pnpm repo:snapshot` archive                                                                                                              |
+| Client                           | Loaded at start                                                                                    | On demand                                                                                                                                                                                                                                        |
+| -------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Claude Code                      | `CLAUDE.md`, which imports `AGENTS.md` with `@AGENTS.md`                                           | Skill descriptions from `.claude/skills/` (thin adapters to `.agents/skills/`); native agents and model routing in [.claude/MODEL-POLICY.md](../.claude/MODEL-POLICY.md)                                                                         |
+| Cursor                           | `AGENTS.md` (native support)                                                                       | `.cursor/rules/*.mdc` by description or path match (none is always applied); skills from `.agents/skills/`; native agents in `.cursor/agents/` under [.cursor/MODEL-POLICY.md](../.cursor/MODEL-POLICY.md), enforced by the `subagentStart` hook |
+| Codex                            | `AGENTS.md` (native support)                                                                       | Whatever `AGENTS.md` routes to, read as files; native skill discovery is not verified                                                                                                                                                            |
+| GitHub Copilot                   | [.github/copilot-instructions.md](../.github/copilot-instructions.md), which points to `AGENTS.md` | Whatever `AGENTS.md` routes to, read as files                                                                                                                                                                                                    |
+| ChatGPT (read-only, no checkout) | Nothing; load `AGENTS.md` and [CHATGPT.md](../CHATGPT.md) from the active branch                   | Through repository access or a `pnpm repo:snapshot` archive                                                                                                                                                                                      |
 
 `AGENTS.md` is the only always-loaded instruction. Its routing table says what each task loads; the [file index](README.md) lists everything. Do not preload rules, skills, documentation or code because the context window is large.
 
@@ -28,23 +28,13 @@ It does not cover the product's Storyteller, its prompts or model behavior. The 
 | [`.agents/knowledge/`](knowledge/README.md) | A consequential design or review decision needs that domain  |
 | `docs/`, packages and tests                 | After scope and requirements are known: the relevant section |
 
-## The structure gate
-
-Written policy guides behavior but cannot guarantee it, so structural growth is checked mechanically.
-
-- **Agents** run `pnpm check:structure` while building and before handoff.
-- **The locked merge** runs the target branch's copy of the gate, so a branch cannot weaken it.
-- **The pre-push hook and CI** give earlier signals, but they can be bypassed.
-
-The quality controls belong to the owner, and a product issue cannot change them. [Code quality](rules/code-quality.md#structure-gate) owns what the gate checks. The [Git lifecycle](rules/git-lifecycle.md#structure-gate-at-merge) owns how merges enforce it.
-
 ## Context budget
 
 Optimize accepted, maintainable work per unit of total cost. That cost includes subscription allowance, billed usage, human attention, elapsed time, repeated context and rework. A smaller prompt that omits a crucial invariant is not cheaper.
 
 Context is spent in three places:
 
-1. **Startup:** the always-on `AGENTS.md`, `CLAUDE.md`, Cursor rules and skill descriptions. Each repeated instruction costs attention in every session.
+1. **Startup:** the always-on `AGENTS.md`, `CLAUDE.md` and skill descriptions; [agnix](REQUIREMENTS.md#best-effort) reports their size. Each repeated instruction costs attention in every session.
 2. **Per task:** requirement sections, code, skill bodies, logs and review output. Load only what resolves the current uncertainty.
 3. **Accumulated conversation:** obsolete tool output, repeated debate and copied file content. This often outweighs the startup cost.
 
@@ -130,7 +120,7 @@ The separation of engineering roles from the clients and models that perform the
 
 ## Proving that clients load it
 
-Static Markdown checks do not prove client behavior. After an instruction change, open a fresh session in each client: Claude Code, Cursor, Codex, and one delegated Claude subagent. In each, check that the agent:
+Static Markdown checks do not prove client behavior. After an instruction change, open a fresh session in each client that can be run (Claude Code, Cursor, Codex, GitHub Copilot) and in one delegated Claude subagent, and record the result in the issue record ([AH-25](REQUIREMENTS.md#required-behavior)). In each, check that the agent:
 
 - can state the requirements law: requirements are the authority, code is the artifact, and the requirements are read before the implementation is assessed;
 - names the file to load for a sample task, such as a database migration;

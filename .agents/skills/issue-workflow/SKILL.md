@@ -1,6 +1,6 @@
 ---
 name: issue-workflow
-description: Take one issue (feature, fix, improvement, documentation, spike or operation) from its baseline through planning, implementation or execution, verification, merge and closure. Not for exploring an unsettled design; use design-review and the design rule for that.
+description: 'Use when you own one whole issue (feature, fix, improvement, documentation, spike or operation) from its baseline through planning, construction or execution, verification, merge and closure. Not for one subtask (implementation) or an unsettled design (design-review).'
 ---
 
 # Issue workflow

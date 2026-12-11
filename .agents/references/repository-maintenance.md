@@ -1,6 +1,8 @@
 # Repository maintenance | periodic code health assessment
 
-AI-assisted construction must stay ownable by a human engineer. This assessment finds accumulated low-quality code, unnecessary abstraction, stale code, redundant tests and tooling, and planning noise before they need another large cleanup. It is preventive maintenance in the [ISO/IEC 14764](../../WORKFLOW.md#two-kinds-of-change) sense.
+**Owns:** the periodic repository health assessment: finding accumulated low-quality code, unnecessary abstraction, stale code, redundant tests and tooling, and planning noise before they need another large cleanup (preventive maintenance in the [ISO/IEC 14764](../../WORKFLOW.md#two-kinds-of-change) sense). **Does not own:** the structure gate and its thresholds ([code quality](../rules/code-quality.md#structure-gate)), or documentation integrity ([documentation](../rules/documentation.md)).
+
+AI-assisted construction must stay ownable by a human engineer.
 
 A green build, an approved design, a high test count or a reassuring handoff report does not replace reading the code. `pnpm docs:check` proves that links resolve, not that a page is current or true.
 
@@ -58,7 +60,7 @@ It is an owner-requested investigation. It is not a CI gate, a quota, a standing
      - whether further evidence or an owner decision is needed.
    - Separate confirmed defects from suspicious volume, justified complexity and unclassified mass.
    - Report the actual sample coverage and what was omitted. Never invent a quality percentage or a savings figure.
-   - Summarize the main findings in the owning design proposal or the relevant session entry, not in a new registry. For significant readability decisions, show the owner representative code with before-and-after alternatives.
+   - Summarize the main findings in the owning design proposal or the relevant session minutes, not in a new registry. For significant readability decisions, show the owner representative code with before-and-after alternatives.
 6. **Act proportionately.**
    - Route confirmed problems to their existing owner as an issue, and avoid duplicates.
    - Do not pause unrelated delivery for a volume warning.

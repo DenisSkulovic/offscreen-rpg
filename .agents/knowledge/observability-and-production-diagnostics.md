@@ -1,6 +1,6 @@
 # Observability, performance and operations: engineer for explanation and recovery
 
-**Audience:** observability specialist, backend/platform architect, on-call investigator, performance reviewer, test strategist and independent reviewer. **Trigger:** new async/external integration, difficult failure diagnosis, meaningful scale/latency requirement, telemetry design, deployment risk or unreproducible incident. Not a mandate to instrument every helper or deploy monitoring products in a pre-POC.
+**For:** observability specialist, backend/platform architect, on-call investigator, performance reviewer, test strategist and independent reviewer. **Trigger:** new async/external integration, difficult failure diagnosis, meaningful scale/latency requirement, telemetry design, deployment risk or unreproducible incident. Not a mandate to instrument every helper or deploy monitoring products in a pre-POC.
 
 **Route:** [questions first](#1-begin-with-operational-questions) · [signals](#2-choose-logs-metrics-traces-and-profiles-for-different-jobs) · [correlation](#3-track-one-business-operation-across-boundaries) · [performance](#4-understand-latency-capacity-and-queueing) · [instrumentation](#5-design-telemetry-with-semantic-meaning-and-limits) · [operations](#6-alerting-deployment-and-recovery-choices) · [proof](#7-diagnostic-exercises-and-role-evidence).
 

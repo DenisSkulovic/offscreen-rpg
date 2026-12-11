@@ -7,6 +7,10 @@ on:
       - '.remarkrc.json'
       - '.remarkignore'
       - 'docs/test/**'
+      - '.agents/test/**'
+      - '.agnix.toml'
+      - '.claude/**'
+      - '.cursor/**'
       - 'package.json'
       - '.github/workflows/docs.yml'
   pull_request:

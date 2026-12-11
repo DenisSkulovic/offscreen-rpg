@@ -84,6 +84,9 @@ importers:
       '@tanstack/eslint-plugin-query':
         specifier: 5.91.2
         version: 5.91.2(eslint@10.10.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@9.4.0)(typescript@5.9.3)
+      agnix:
+        specifier: 0.62.0
+        version: 0.62.0
       dependency-cruiser:
         specifier: 18.9.0
         version: 18.9.0
@@ -5319,6 +5322,13 @@ packages:
   agent-base@7.1.4:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
     engines: {node: '>= 14'}
+
+  agnix@0.62.0:
+    resolution: {integrity: sha512-t74TBbeNtzO2YQjmmonJZOoSVf1kzhlET1vy/y70W0Ea39fb+leuKwqXn3hecwNiH4+ThYw6HrBXrMLbYxBRJQ==}
+    engines: {node: '>=16.0.0'}
+    cpu: [x64, arm64]
+    os: [darwin, linux, win32]
+    hasBin: true
 
   ai@7.0.183:
     resolution: {integrity: sha512-rrPZNiuOKr8L6j9acxrWpE/lKWgR+rYNHDYr9bOvfMLM8RlsX75WMJsMw4LBPZkX6tdjFL8fiLXhTKN29wkkYQ==}
@@ -12146,6 +12156,8 @@ snapshots:
 
   agent-base@7.1.4:
     optional: true
+
+  agnix@0.62.0: {}
 
   ai@7.0.183(zod@4.6.7):
     dependencies:

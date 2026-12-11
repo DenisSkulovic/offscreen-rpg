@@ -1,6 +1,6 @@
 # Software architecture: design space and consequences
 
-**For:** designers, tech leads, independent design reviewers and code reviewers. **Not:** a mandated architecture style or a copy of the Offscreen RPG technical specification. Use when a decision crosses components, changes responsibilities or has a consequential long-term cost. A small local edit needs none of it.
+**For:** designers, tech leads, independent design reviewers and code reviewers. **Not:** a mandated architecture style or a copy of the Storyhand technical specification. Use when a decision crosses components, changes responsibilities or has a consequential long-term cost. A small local edit needs none of it.
 
 **Quick route:** [frame the decision](#1-design-the-problem-before-the-solution) · [architecture patterns](#2-architectural-patterns-solve-different-problems) · [boundary decisions](#3-ownership-cohesion-and-change-coupling) · [data and communication](#4-data-communication-and-deployment-choices) · [change economics](#5-reversibility-evolution-and-delivery-economics) · [decision examples](#6-case-studies-that-defeat-automatic-answers) · [how roles use it](#7-how-roles-use-this-guide).
 

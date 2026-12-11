@@ -1,6 +1,6 @@
 # Case studies: design exercises that expose omitted considerations
 
-**Use:** read-only design, review and test-design exercises for coding agents, and held-out material for [evaluating the engineering guides](README.md#evaluating-the-guides). Every case is **fictional**: not an approved Offscreen RPG feature and not a benchmark result. Each gives a deceptively easy brief. The goal is to recognize _which missing factors can reverse the proposed design_ before writing code.
+**For:** read-only design, review and test-design exercises for coding agents, and held-out material for [evaluating the engineering guides](README.md#evaluating-the-guides). Every case is **fictional**: not an approved Storyhand feature and not a benchmark result. Each gives a deceptively easy brief. The goal is to recognize _which missing factors can reverse the proposed design_ before writing code.
 
 ## How to run one exercise
 

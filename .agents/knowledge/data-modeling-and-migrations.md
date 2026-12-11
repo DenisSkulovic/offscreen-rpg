@@ -1,6 +1,6 @@
 # Data modeling and schema evolution: choose a truth model that survives change
 
-**Roles:** data architect, backend engineer, API architect, database reviewer, migration/release engineer and test strategist. **Trigger:** a persistent entity or relation, authority/identity decision, new query pattern, schema change, document-versus-relational choice, history/retention or migration. Not necessary for an isolated query typo.
+**For:** data architect, backend engineer, API architect, database reviewer, migration/release engineer and test strategist. **Trigger:** a persistent entity or relation, authority/identity decision, new query pattern, schema change, document-versus-relational choice, history/retention or migration. Not necessary for an isolated query typo.
 
 **Navigate:** [domain model](#1-model-the-domain-and-identities-before-tables) · [representation choices](#2-choose-how-facts-are-represented-and-owned) · [constraints](#3-model-invariants-relationships-and-time) · [access paths](#4-design-queries-indexes-and-read-models-together) · [online change](#5-online-schema-evolution-is-a-multi-version-protocol) · [PostgreSQL/Drizzle mechanics](#6-postgresql-and-drizzle-migration-mechanics) · [proof](#7-review-and-verification-contract).
 
@@ -135,7 +135,7 @@ A DDL command can be fast **once it gets a lock** but wait behind a long transac
 
 **Critical integration detail:** a migration runner that wraps **every migration in a transaction** is not automatically compatible with PostgreSQL's concurrent index build. Confirm the actual runner contract; split operations or use a supported mode deliberately. Do not work around the PostgreSQL rule by inventing unsupported SQL.
 
-**Offscreen RPG ownership:** [DB package](../../packages/foundation/db/README.md), migration files and [development safety](../../docs/guides/testing.md) are the local implementation maps. The current project may intentionally use destructive disposable-db operations for POC testing. Those procedures **do not transfer to a live or non-disposable DB**.
+**Storyhand ownership:** [DB package](../../packages/foundation/db/README.md), migration files and [development safety](../../docs/guides/testing.md) are the local implementation maps. The current project may intentionally use destructive disposable-db operations for POC testing. Those procedures **do not transfer to a live or non-disposable DB**.
 
 ## 7. Review and verification contract
 

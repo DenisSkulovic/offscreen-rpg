@@ -1,6 +1,6 @@
 # Interface design craft: a professional decision guide
 
-**Audience:** UX/visual designers, design-system stewards, UI critics, frontend architects and developers. **Use for:** an important screen, new design direction, major visual revision, or a review of generic-looking UI. **Not for:** tiny CSS corrections or changes where the visual contract is already settled. This is development-agent expertise, not a new Offscreen RPG product requirement.
+**For:** UX/visual designers, design-system stewards, UI critics, frontend architects and developers. **Use for:** an important screen, new design direction, major visual revision, or a review of generic-looking UI. **Not for:** tiny CSS corrections or changes where the visual contract is already settled. This is development-agent expertise, not a new Storyhand product requirement.
 
 **Read selectively:** [Design brief](#1-form-a-visual-thesis) · [Information architecture](#2-select-the-right-interface-pattern) · [Hierarchy](#3-compose-attention-and-content) · [Design language](#4-type-color-spacing-and-surface) · [Interaction](#5-behavior-feedback-and-accessibility) · [Systems](#6-design-system-economics) · [Critique](#7-critique-before-implementation) · [Role evidence](#8-professional-handoff-and-proof).
 
@@ -42,7 +42,7 @@ Produce **one sentence of visual direction with consequences**, not “make it s
 
 Ask which pattern best supports **the next meaningful user action**, and which information must remain accessible without dominating the screen. A hybrid may be appropriate; “mix them all” isn't a design rationale.
 
-For Offscreen RPG, don't assume every world uses a human body, inventory, combat, a map or medieval atmosphere. Product authority: [product specification](../../docs/product/README.md), [Storyteller creative behavior](../../docs/product/storyteller/creative-behavior.md). This guide supplies options, not game rules.
+For Storyhand, don't assume every world uses a human body, inventory, combat, a map or medieval atmosphere. Product authority: [product specification](../../docs/product/README.md), [Storyteller creative behavior](../../docs/product/storyteller/creative-behavior.md). This guide supplies options, not game rules.
 
 ## 3. Compose attention and content
 

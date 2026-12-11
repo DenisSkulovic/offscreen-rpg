@@ -1,6 +1,6 @@
 ---
 name: cache-performance-review
-description: Analyze or design caching, Redis, SQL/query optimization, Node/React latency, concurrency and capacity decisions from workload evidence rather than automatically introducing infrastructure. Read-only design review.
+description: 'Use when a path is slow or expensive, or someone proposes a cache, Redis, a read model or a query optimization: decides from workload evidence whether and what to change. Read-only. Not for correctness under concurrency (transactional-correctness-review).'
 ---
 
 # Caching and performance architecture

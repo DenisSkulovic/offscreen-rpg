@@ -1,6 +1,6 @@
 ---
 name: release-readiness-review
-description: Design or independently review deployment compatibility, build provenance, migrations, worker rollout, feature exposure, rollback and recovery for an Offscreen RPG release. Read-only; no deployments or CI runs by default.
+description: 'Use when a change will be deployed and its compatibility, build provenance, migrations, worker rollout, feature exposure, rollback or recovery must be designed or reviewed. Read-only; no deployments or CI runs by default.'
 ---
 
 # Release and delivery readiness

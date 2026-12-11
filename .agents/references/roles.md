@@ -1,6 +1,6 @@
 # Roles | specialist roles, assignment and handoff
 
-The process roles (owner, designer, tech lead, developer, coordinator, reviewer, test lead, integrator) and their approvals are defined in [WORKFLOW.md](../../WORKFLOW.md#roles-and-decision-rights); [decision rights](../rules/decision-rights.md) owns their detail. This file covers the specialist roles that work inside them, how to choose and assign them, and what passes between them.
+**Owns:** the specialist roles that work inside the process roles, how to choose and assign them, and what passes between them. **Does not own:** the process roles (owner, designer, tech lead, developer, coordinator, reviewer, test lead, integrator) and their approvals ([process model](../../WORKFLOW.md#roles-and-decision-rights)), or their decision rights ([decision rights](../rules/decision-rights.md)).
 
 A **role** is a responsibility with a deliverable and decision rights. A **skill** is a method. A **session or subagent** is a context boundary. A **model or client** is a capability and cost choice. These are independent: one session may hold several roles in sequence, a role may use several skills, and loading a skill grants no authority.
 
@@ -21,26 +21,26 @@ One responsible agent handles a straightforward issue. Add a role only when its 
 
 Combine a role with a specialization rather than inventing a new role: a "test strategist for React async state" is the test strategist using [frontend engineering](../skills/frontend-engineering/SKILL.md).
 
-| Role                          | Delivers                                                                                            | Method                                                                                                           |
-| ----------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Product strategist            | Opportunity, user value, non-goals and trade-offs, independent of the current implementation        | Owner approves                                                                                                   |
-| Product requirements author   | Accepted participant behavior written as product requirements with examples and negative acceptance | [Documentation](../rules/documentation.md#requirement-sets)                                                      |
-| UX designer                   | Journeys, information architecture, states, flows and recovery                                      | `story-experience-design`                                                                                        |
-| Visual designer               | Typography, composition, responsive design language, component states                               | `ui-art-direction`                                                                                               |
-| Accessibility reviewer        | Keyboard, focus, semantics, contrast and recovery, checked in a real browser                        | `frontend-engineering`                                                                                           |
-| Source investigator           | One question answered from actual paths, symbols and behavior, with competing causes                | `codebase-investigation`; read-only                                                                              |
-| Solution architect            | Ownership and interface options, failure semantics and costs; proposed technical requirements       | `architecture-boundary-review`, `api-contract-design`                                                            |
-| Design reviewer               | The alternative and counterexample that could invalidate a design                                   | `design-review`; independent context                                                                             |
-| Data architect                | Schema, identity, source of truth, revision and migration options                                   | `data-model-review`; owner approves the boundary                                                                 |
-| Transaction reviewer          | Race, lock, retry, idempotency and partial-failure analysis                                         | `transactional-correctness-review`                                                                               |
-| Security and privacy reviewer | Authorization across identities, secrets, input trust and data exposure                             | `security-architecture-review`; no silent permission expansion                                                   |
-| Performance specialist        | The actual bottleneck, query, cache and async options, freshness and resource cost                  | `cache-performance-review`; no new infrastructure by default                                                     |
-| Observability specialist      | Diagnostic signals, traces, redaction and operability                                               | `observability-design-review`; telemetry is never story authority                                                |
-| AI systems specialist         | The Storyteller's task contracts, retrieval, prompt boundaries and model evaluation                 | [Storyteller](../rules/storyteller.md), [spending](../rules/spending.md); separate from the coding-agent harness |
-| Test strategist               | Before code: success, rejection, edge and concurrency cases and the level each is proved at         | `test-strategy`; read-only                                                                                       |
-| Code reviewer                 | Findings against requirements, completeness and necessity in an actual diff                         | `diff-review`; independent context                                                                               |
-| Documentation maintainer      | Navigation, single ownership and current facts in maintained documents                              | `documentation-reconciliation`                                                                                   |
-| Release reviewer              | Deployment, migration, rollback and production risk; never deploys by default                       | `release-readiness-review`                                                                                       |
+| Role                          | Delivers                                                                                            | Method                                                                                                                                |
+| ----------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Product strategist            | Opportunity, user value, non-goals and trade-offs, independent of the current implementation        | Owner approves                                                                                                                        |
+| Product requirements author   | Accepted participant behavior written as product requirements with examples and negative acceptance | [Documentation](../rules/documentation.md#requirement-sets)                                                                           |
+| UX designer                   | Journeys, information architecture, states, flows and recovery                                      | `story-experience-design`                                                                                                             |
+| Visual designer               | Typography, composition, responsive design language, component states                               | `ui-art-direction`                                                                                                                    |
+| Accessibility reviewer        | Keyboard, focus, semantics, contrast and recovery, checked in a real browser                        | `frontend-engineering`                                                                                                                |
+| Source investigator           | One question answered from actual paths, symbols and behavior, with competing causes                | `codebase-investigation`; read-only                                                                                                   |
+| Solution architect            | Ownership and interface options, failure semantics and costs; proposed technical requirements       | `architecture-boundary-review`, `api-contract-design`                                                                                 |
+| Design reviewer               | The alternative and counterexample that could invalidate a design                                   | `design-review`; independent context                                                                                                  |
+| Data architect                | Schema, identity, source of truth, revision and migration options                                   | `data-model-review`; owner approves the boundary                                                                                      |
+| Transaction reviewer          | Race, lock, retry, idempotency and partial-failure analysis                                         | `transactional-correctness-review`                                                                                                    |
+| Security and privacy reviewer | Authorization across identities, secrets, input trust and data exposure                             | `security-architecture-review`; no silent permission expansion                                                                        |
+| Performance specialist        | The actual bottleneck, query, cache and async options, freshness and resource cost                  | `cache-performance-review`; no new infrastructure by default                                                                          |
+| Observability specialist      | Diagnostic signals, traces, redaction and operability                                               | `observability-design-review`; telemetry is never story authority                                                                     |
+| AI systems specialist         | The Storyteller's task contracts, retrieval, prompt boundaries and model evaluation                 | [storyteller-tuning](../skills/storyteller-tuning/SKILL.md), [spending](../rules/spending.md); separate from the coding-agent harness |
+| Test strategist               | Before code: success, rejection, edge and concurrency cases and the level each is proved at         | `test-strategy`; read-only                                                                                                            |
+| Code reviewer                 | Findings against requirements, completeness and necessity in an actual diff                         | `diff-review`; independent context                                                                                                    |
+| Documentation maintainer      | Navigation, single ownership and current facts in maintained documents                              | `documentation-reconciliation`                                                                                                        |
+| Release reviewer              | Deployment, migration, rollback and production risk; never deploys by default                       | `release-readiness-review`                                                                                                            |
 
 ## Execution vehicle
 
@@ -75,7 +75,7 @@ NEXT: [who consumes the result and what they need]
 ## Handoff report
 
 ```text
-ROLE: [name]   STATUS: done | blocked | needs decision
+ROLE: [name]   STATUS: Done | Blocked | Needs owner decision
 RESULT: [only what this role was authorized to settle]
 EVIDENCE: [headings, source paths, revision, check results]
 RATIONALE: [options considered, deciding constraints, what would reverse it]

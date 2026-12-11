@@ -1,29 +1,21 @@
 ---
 name: implementation
-description: Implement one assigned subtask or one small issue as its developer - read its requirements, then the whole mechanism, write the specification tests first, change it in place, keep the structure gate green, verify and report removals. Not for designing a whole feature.
+description: Use when you are the developer of one assigned subtask or one small issue - read its requirements, then the whole mechanism, write the specification tests first, change it in place, keep the structure gate green, verify and report removals. Not for designing a whole feature or planning issues.
 ---
 
 # Implementation
 
-The [developer duties](../../references/planning.md#developer-duties) are binding; this skill sequences them. Do not preload planning or design manuals.
+The developer's procedure for one [subtask](../../references/planning.md#subtasks) of a selected issue, or one small issue. These steps are binding on every developer, whatever client or agent runs them. Do not preload planning or design manuals.
 
-1. Confirm the assignment: the issue is selected, and the worktree, base branch, prerequisites and the subtask's starting points match what it names.
-2. Read the requirement headings the subtask or issue links, before you assess the code. Then read the whole mechanism: purpose, callers, state, guarantees and tests.
-3. For each statement ID the subtask implements, write or change its [specification tests](../../rules/verification.md#tests-are-specification) and run them: they fail now. A defect fix starts with the test the defect escaped.
-4. Design its final form and change it in place until those tests pass, under [code quality](../../rules/code-quality.md) and the matching stack rule ([web](../../rules/stack-web.md), [data](../../rules/stack-data.md), [server](../../rules/stack-server.md)).
-   - Remove what the mechanism no longer needs.
-   - Keep behavior, intended capabilities, contracts, boundaries and guarantees.
-   - Use [frontend engineering](../frontend-engineering/SKILL.md) when it applies.
-5. Run `pnpm check:structure` while building and before handoff, together with the subtask's assigned checks. Never edit the quality controls to make them pass.
-6. Return the [subtask verification record](../../references/planning.md#subtask-verification-record), including what you removed.
+1. **Verify the assignment:** the issue is selected, and the worktree, base, prerequisites and named starting points match the subtask.
+2. **Read the requirements first.** Open the linked requirement headings in their specifications before assessing the code; the subtask's summary is not that reading. Classify the work as a [requirements change or maintenance](../../../WORKFLOW.md#two-kinds-of-change). If the requirements are missing, contradictory or stale for the subtask, or the subtask would change behavior they do not authorize, stop and report. Do not invent the requirement from the code.
+3. **Read the whole mechanism and its external contract** before rewriting: purpose, callers, state, guarantees and tests, not only the lines the subtask names. Never silently narrow behavior, remove failure handling, or weaken security, financial, durability or recovery guarantees to get smaller code.
+4. **Specify before building.** For each statement ID the subtask implements, write or change its [specification tests](../../rules/verification.md#tests-are-specification) and run them: they fail now. A defect fix starts with the test the defect escaped. Do not edit a specification test of a statement the subtask does not change; if one blocks you, stop and report.
+5. **Design its final form, then change it in place** until those tests pass, under [code quality](../../rules/code-quality.md) and the matching stack rule ([web](../../rules/stack-web.md), [data](../../rules/stack-data.md), [server](../../rules/stack-server.md)); use [frontend engineering](../frontend-engineering/SKILL.md) when it applies. Remove superseded code, duplicated state, unused interfaces and obsolete tests within the mechanism; keep behavior, intended capabilities, contracts, boundaries and guarantees.
+6. **Keep the [structure gate](../../rules/code-quality.md#structure-gate) green** while building and before handoff, and run the subtask's assigned checks.
+7. **Stay inside the mechanism.** Ordinary local type, import and fixture repairs are in scope; another subtask's mechanism and shared resources you do not own are not. An unexpected local failure gets one focused diagnosis and one materially changed retry.
+8. **Return the [subtask verification record](../../references/planning.md#subtask-verification-record):** paths, what you removed and why, what you kept and why, the gate result, tests (PASS, FAIL or NOT RUN) and any mismatch with the source. Not the whole diff or a new plan.
 
-**Stop and return** when a consequential requirement is missing or the source contradicts the plan.
+**Stop and return** `subtask | missing or contradicted contract | file:symbol | decision needed from the tech lead` when the subtask omits a consequential contract (transaction, security, financial, migration, a consequential algorithm) or the source contradicts it. Do not invent the contract.
 
-**Never:**
-
-- stage in a shared checkout;
-- merge;
-- start further agents;
-- read secrets;
-- make paid calls;
-- perform destructive operations.
+**Never:** select more work; stage, commit or merge in a shared checkout; start other agents; read secrets; make paid calls; perform destructive operations.

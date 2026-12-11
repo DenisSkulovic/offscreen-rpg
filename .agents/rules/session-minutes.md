@@ -1,6 +1,6 @@
 # Session minutes | continuity of owner intent and decisions
 
-Session minutes keep the owner's consequential technical thinking available across context limits, client switches and agent handoffs. That thinking includes intent, constraints, doubts, decisions and next steps. Minutes are a **record**: they say what was discussed and decided. They are not a specification, an issue or permission to implement. This rule applies to every agent working on the repository.
+**Owns:** how session minutes keep the owner's consequential technical thinking (intent, constraints, doubts, decisions and next steps) available across context limits, client switches and agent handoffs, for every agent working on the repository. **Does not own:** specifications, issues or permission to implement: minutes are a record of what was discussed and decided, not any of those.
 
 ## When to write
 
@@ -58,7 +58,7 @@ Never write credentials, tokens, provider payloads, unredacted personal data, un
 ## Reading and writing access
 
 - **Fresh substantial session:**
-  - Read the [sessions index](../../work/sessions/README.md) and the latest relevant date, plus the [roadmap](../../ROADMAP.md) and [queue](../../work/QUEUE.md) as needed.
+  - Read the latest relevant entries ([finding entries](#reading-and-writing-access)), plus the [roadmap](../../ROADMAP.md) and [queue](../../work/QUEUE.md) as needed.
   - For a focused known task, start from its issue and read minutes only when earlier intent matters.
   - Never preload the whole archive.
 - **During work:** create your own entry when documentation edits and Git writes are authorized.

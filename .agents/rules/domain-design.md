@@ -1,6 +1,6 @@
 # Domain design and the benchmark corpus
 
-Read this before changing shared domain contracts, progression, or benchmark and fixture behavior.
+**Owns:** how a change to shared domain contracts, progression, or benchmark and fixture behavior is designed against the benchmark corpus, and how the corpus is maintained. **Does not own:** what the story domain must do, which the [product specification](../../docs/product/README.md) states (among it the [vision](../../docs/product/foundations/vision.md#design-pillars), [mechanics](../../docs/product/story/mechanics.md) and the Storyteller's [role and authority](../../docs/product/storyteller/role-and-authority.md)); the guarantees on state, transactions and recovery ([data integrity](../../docs/system/data-integrity.md), [durability and recovery](../../docs/system/durability-and-recovery.md), [financial integrity](../../docs/system/financial-integrity.md)); or general design practice ([design](design.md)).
 
 ## Design against the benchmarks
 
@@ -47,22 +47,3 @@ Then:
 - never weaken an expectation to make a run pass.
 
 When prompt composition or authority is under investigation, inspect the exact provider requests without dispatching them before any live inference. Do this only after the application flow has produced representative authoritative state.
-
-## Shared domain invariants
-
-- **The engine is world-independent and creatively neutral.**
-  - Its core is D&D checks, Storyteller judgment and time.
-  - Scenario content supplies currency, employment, wages, species and example activities. None of these is ever a mandatory character or outcome field.
-  - Favor generic story progression over a simulation per activity or population.
-  - The selected profile and world determine tone, pace and fiction.
-- **Story and application authority** owns mechanics, fictional time, rights, persistence, the model budget and publication. Fixtures use ordinary application authority, never hidden scenario-specific behavior.
-- **Narrative units.** [Glossary](../../docs/product/foundations/glossary.md) distinguishes the Storyteller turn, scene, passage, model round and memory segment. Do not use chapters as a substitute for these.
-- **Generated content is a proposal.** Narration, offers and generated changes stay proposals until validated and published against authoritative state. Never convert fictional prose into mechanical effects without admission.
-- **Preserve these guarantees:**
-  - idempotency;
-  - clock advancement;
-  - transaction ordering;
-  - durable outbox and Temporal execution;
-  - document-root commits;
-  - budget reservations;
-  - ambiguous provider failure boundaries.

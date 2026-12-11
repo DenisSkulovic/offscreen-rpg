@@ -1,6 +1,6 @@
 ---
 name: story-experience-design
-description: Design or review an Offscreen RPG participant-facing screen, narrative interaction or return experience against actual states and the product vision, not generic React/UI advice. Use for meaningful UX changes, not a CSS typo.
+description: 'Use when designing or reviewing what a participant-facing screen or narrative interaction shows and lets the participant do, in every state, against the product specification. Not for a CSS fix, visual style (ui-art-direction) or React code (frontend-engineering).'
 ---
 
 Read and follow [the canonical story experience design procedure](../../../.agents/skills/story-experience-design/SKILL.md). This adapter adds no separate policy.

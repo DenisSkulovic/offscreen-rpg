@@ -1,6 +1,6 @@
 # Architecture boundaries | binding laws for apps and packages
 
-**Standing:** binding. **This file owns** how agents enforce the architecture: severity, the engineering laws, the code-level shape of apps and packages, the standard-first procedure and the review checklist. The architecture principles themselves (P1–P8: placement of logic, dependency direction, browser separation, state ownership, public surfaces, guarantees, durable admission, model proposals) are owned by the [solution strategy](../../docs/architecture/solution-strategy.md#principles) and are not restated here. Code-level craft: [code quality](code-quality.md). Package inventory and activation: [packages/README](../../packages/README.md).
+**Owns:** how agents enforce the architecture: finding severity, the engineering laws, the code-level shape of apps and packages, the standard-first procedure and the review checklist. **Does not own:** the architecture principles P1–P8 ([solution strategy](../../docs/architecture/solution-strategy.md#principles)), code-level craft ([code quality](code-quality.md)), or the package inventory ([packages/README](../../packages/README.md)).
 
 **Applies to every role that writes, plans, reviews or selects code work**: new files, new packages, new folders, new dependencies, new abstractions, and any edit that adds logic to an app. Load it before choosing where code lives. If a plan or diff conflicts with a law below, stop and report; do not rationalize.
 

@@ -1,6 +1,6 @@
 ---
 name: frontend-engineering
-description: Review or design React 19 and Next.js App Router implementation decisions in Offscreen RPG, including server/client boundaries, state, effects, async races, accessibility and UI verification. Coding-agent expertise, not the product's Storyteller behavior.
+description: 'Use when writing or reviewing React and Next.js App Router code: server and client boundaries, state, effects, async races, accessibility and UI verification. Not for what a screen should show (story-experience-design) or its visual style (ui-art-direction).'
 ---
 
 # React / Next.js frontend engineering

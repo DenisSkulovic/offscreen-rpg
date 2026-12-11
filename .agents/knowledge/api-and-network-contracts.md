@@ -1,6 +1,6 @@
 # API and network contracts: design the promise, not just the endpoint
 
-**For:** API architect, backend/frontend engineer, network/platform specialist, reviewer and test strategist. **Trigger:** designing or changing a client/server interface, pagination, caching, long-running operations, streaming, third-party integrations, proxies, API compatibility or transport behavior. This is **coding-agent expertise**, not a new Offscreen RPG API specification.
+**For:** API architect, backend/frontend engineer, network/platform specialist, reviewer and test strategist. **Trigger:** designing or changing a client/server interface, pagination, caching, long-running operations, streaming, third-party integrations, proxies, API compatibility or transport behavior. This is **coding-agent expertise**, not a new Storyhand API specification.
 
 **Route:** [what is the contract](#1-begin-with-the-observable-promise) · [interface styles](#2-choose-rest-rpc-graphql-or-events-by-what-the-client-needs) · [HTTP semantics](#3-method-status-identity-and-retry-semantics) · [data compatibility](#4-serialization-validation-pagination-and-evolution) · [transport/proxy](#5-networks-proxies-and-caches-are-part-of-the-system) · [sync/async/streaming](#6-communication-and-delivery-shapes) · [verification](#7-design-checklist-and-contract-proof).
 

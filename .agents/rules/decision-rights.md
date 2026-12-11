@@ -1,6 +1,8 @@
 # Decision rights | roles, approvals, permissions and stop conditions
 
-**Owns:** who decides what, simplification authority, selection, informed owner decisions, completion and stop conditions, and resource permissions. The [process model](../../WORKFLOW.md#roles-and-decision-rights) defines the roles and approvals; [Git lifecycle](git-lifecycle.md) owns branch and merge custody. No rule grants access that is not available.
+**Owns:** who decides what, simplification authority, selection, informed owner decisions, completion and stop conditions, and resource permissions. **Does not own:** the definition of the roles and approvals ([process model](../../WORKFLOW.md#roles-and-decision-rights)), or branch and merge custody ([Git lifecycle](git-lifecycle.md)).
+
+No rule grants access that is not available.
 
 ## Roles
 
@@ -18,12 +20,11 @@ Every change falls into one of three categories.
 | **Implementation choices** | Helpers, internal types, private interfaces, module layout, local control flow                                                                                                                                                                                                | Engineers decide and simplify freely within the approved outcome                                            |
 | **Unnecessary machinery**  | Superseded implementations, meaningless configuration, duplicate state, speculative generality, unused options and layers                                                                                                                                                     | Presumed removed once real consumers and guarantees are checked. **Keeping it is what needs justification** |
 
-1. **Engineers simplify without further approval** when behavior, intended capabilities, contracts, architectural boundaries and guarantees are kept. List what you removed in the handoff so reviewers can check it.
-2. **Every abstraction earns its place:** it hides meaningful complexity from its callers, establishes a necessary boundary (security, transaction, dependency, ownership, external provider; one implementation can be legitimate) or serves actual consumers. A hypothetical future use is not enough.
-3. **Each fact has one authoritative owner.** An invariant may be enforced at several trust boundaries when each has its own purpose; repeating a check inside one boundary is duplication.
-4. **Protected outcomes stay with the owner.** Never silently remove, narrow, defer or change the meaning of a capability the owner intends, including intent recorded in a proposal not yet approved. Never retire infrastructure because nothing uses it today. If unsure whether something is an owner requirement, ask.
-5. **Proposing a change to a protected outcome.** Do the engineering first: the issue, current intent, proposed change, benefit, lost capabilities or changed guarantees, trade-offs and scope, presented as an [owner decision](#informed-owner-decisions). Batch such questions. Proposing is not adopting: keep the existing direction while approval is pending and continue unaffected work. A request to review, align, finish or implement a design is not approval of a protected-outcome change.
-6. **Challenge stays open.** An accepted, implemented or reviewed mechanism binds execution but remains open to challenge on evidence. Do not reopen settled decisions without a concrete reason.
+The construction rules on simplification, abstractions and one owner per fact are in [AGENTS.md](../../AGENTS.md#before-you-change-code-every-role); simplification authority is in [who decides](../../AGENTS.md#who-decides).
+
+1. **Protected outcomes stay with the owner.** Never silently remove, narrow, defer or change the meaning of a capability the owner intends, including intent recorded in a proposal not yet approved. Never retire infrastructure because nothing uses it today. If unsure whether something is an owner requirement, ask.
+2. **Proposing a change to a protected outcome.** Do the engineering first: the issue, current intent, proposed change, benefit, lost capabilities or changed guarantees, trade-offs and scope, presented as an [owner decision](#informed-owner-decisions). Batch such questions. Proposing is not adopting: keep the existing direction while approval is pending and continue unaffected work. A request to review, align, finish or implement a design is not approval of a protected-outcome change.
+3. **Challenge stays open.** An accepted, implemented or reviewed mechanism binds execution but remains open to challenge on evidence. Do not reopen settled decisions without a concrete reason.
 
 ## Selection and authorization
 
@@ -51,7 +52,7 @@ A selection may name a batch; its eligible issues then proceed on the planned de
 
 ## Completion and stop conditions
 
-A selection authorizes the full routine lifecycle of that issue. Resolve the issue record, target, prerequisites and permissions; finish the work and its assigned checks, which always include `pnpm check:structure`; close it under [Git lifecycle](git-lifecycle.md#closing-an-issue); and return a factual verification record. Do not stop at an intermediate result while safe steps remain, and do not start an unselected successor. The planner role likewise delivers the complete assignment it was given, continuing through internal checkpoints. Switching client never changes scope, verification or permissions; resume only from a verified handoff with exclusive worktree ownership. Do not claim progress the environment cannot perform.
+A selection authorizes the full routine lifecycle of that issue. Resolve the issue record, target, prerequisites and permissions; finish the work and its assigned checks, which always include `pnpm check:structure`; close it under [Git lifecycle](git-lifecycle.md#closing-an-issue); and return a factual verification record. Do not stop at an intermediate result while safe steps remain, and do not start an unselected successor. The tech lead likewise delivers the complete assignment they were given, continuing through internal checkpoints. Switching client never changes scope, verification or permissions; resume only from a verified handoff with exclusive worktree ownership. Do not claim progress the environment cannot perform.
 
 **Not a reason to stop:** a finished subtask, a clean intermediate commit, a passing focused test, a finished source diff, an optional improvement, a different selector after an explicit selection, ordinary docs, Git or cheap-test work, or a wish for another opinion. Pending epic-level acceptance does not stop an issue whose own Definition of Done is met when the epic allows the merge.
 

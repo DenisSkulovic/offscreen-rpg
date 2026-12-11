@@ -1,6 +1,6 @@
 # Frontend state and asynchronous correctness: field guide
 
-**Audience:** React/Next.js architects, developers, independent reviewers, test strategists and UX-state designers. **Trigger:** changing identity-scoped UI state, fetches, subscriptions, forms, mutations, loading/recovery or client/server boundaries. **Not:** routine static styling. This is engineering knowledge, **not** new product requirements.
+**For:** React/Next.js architects, developers, independent reviewers, test strategists and UX-state designers. **Trigger:** changing identity-scoped UI state, fetches, subscriptions, forms, mutations, loading/recovery or client/server boundaries. **Not:** routine static styling. This is engineering knowledge, **not** new product requirements.
 
 **Navigate:** [ownership](#1-state-inventory-before-library-choice) · [Effects](#2-effects-are-lifetimes-not-generic-event-handlers) · [two race defects](#3-races-can-break-update-authority-and-display-consistency) · [cache](#4-server-state-is-a-cache-with-identity) · [optimistic updates](#5-mutations-and-optimism-are-temporary-claims) · [SSR and security](#6-rendering-and-identity-boundaries) · [testing](#7-adversarial-proof-matrix).
 

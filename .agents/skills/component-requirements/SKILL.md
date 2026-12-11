@@ -1,6 +1,6 @@
 ---
 name: component-requirements
-description: Write, refine or audit the requirement set of one unit (a package, an app, a tool or an infrastructure unit) and its specification tests, from its product, system and consumer sources, in the repository's requirement-set shape. Not for system requirements in docs/system or for product pages.
+description: 'Use when writing, refining or auditing the requirement set and specification tests of one unit (a package, an app, a tool or an infrastructure unit) from its product, system and consumer sources. Not for system requirements in docs/system or for product pages.'
 ---
 
 # Component requirements
@@ -12,7 +12,7 @@ Use this skill to write or refine **one unit's** specification: its requirement 
 - [Technical documentation](../../rules/technical-documentation.md): the type boundaries (type 2 component requirements, type 3 interface specification, type 6 README) and the compliance audit.
 - [Where requirements live](../../../REPOSITORY-STRUCTURE.md#where-requirements-live): placement.
 
-This skill is the procedure and the writing practice. [assets/REQUIREMENTS.md](assets/REQUIREMENTS.md) is the template. [Text Versioning](../../../packages/foundation/text-versioning/CONTRACT.md) and [its unit tests](../../../packages/foundation/text-versioning/test/unit/codec.test.mjs) are the worked example: a small unit with a persisted format, policy values, a bound, best effort, exclusions, and tests titled with the IDs they prove.
+This skill is the procedure and the writing practice; [its industry basis](references/industry-basis.md) lists the standards it follows. [assets/REQUIREMENTS.md](assets/REQUIREMENTS.md) is the template. [Text Versioning](../../../packages/foundation/text-versioning/CONTRACT.md) and [its unit tests](../../../packages/foundation/text-versioning/test/unit/codec.test.mjs) are the worked example: a small unit with a persisted format, policy values, a bound, best effort, exclusions, and tests titled with the IDs they prove.
 
 ## Authority: what you may write
 
@@ -132,11 +132,3 @@ Before handing off, check each item and fix every failure:
 12. Every statement has a verification method: a specification test whose title names its ID, or `(inspection)`, `(analysis)` or `(demonstration)`.
 13. Every specification test names only IDs that exist; every other test is an implementation test or is listed as untraced; the unit's tests pass apart from the marked expected failures of `(not built)` statements.
 14. A unit that persists state has Owned data, and its schema is linked, not copied.
-
-## Industry basis
-
-- ISO/IEC/IEEE 29148:2018, _Requirements engineering_: characteristics of individual requirements (necessary, appropriate, unambiguous, complete, singular, feasible, verifiable, correct, conforming) and of sets (complete, consistent, feasible, comprehensible, able to be validated).
-- INCOSE, _Guide to Writing Requirements_ (v4, 2023): the rules behind those characteristics.
-- Mavin et al., _Easy Approach to Requirements Syntax_ (EARS): the five sentence patterns.
-- Meyer, _Design by Contract_: preconditions, postconditions and invariants for library interfaces, and the substitution rule.
-- ISO/IEC/IEEE 29119 and the requirements traceability practice of 29148: each requirement traced to the tests that verify it, and each test to its requirement.

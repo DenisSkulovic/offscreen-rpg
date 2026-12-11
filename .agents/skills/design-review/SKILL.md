@@ -1,6 +1,6 @@
 ---
 name: design-review
-description: Independently challenge a proposed feature or technical design against its requirements, professional engineering knowledge, current source evidence and failure cases before it is planned or built. Informal critique is read-only; a formal design review delivers a verdict bound to the exact candidate revision.
+description: 'Use when a proposed feature or technical design must be challenged against its requirements, source evidence and failure cases before it is planned or built, informally or as a formal review with a verdict. Not for a built diff (diff-review).'
 ---
 
 # Design review

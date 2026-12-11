@@ -1,6 +1,6 @@
 ---
 name: data-model-review
-description: Choose or review persistent data models, relational versus documents, identities, constraints, query access paths and online PostgreSQL/Drizzle migration design before implementation. Read-only; never migrate a database.
+description: 'Use when adding or changing persistent entities, identities, constraints, query access paths or a PostgreSQL/Drizzle migration, before implementation. Read-only; never migrates a database. Not for locking and retry semantics (transactional-correctness-review).'
 ---
 
 # Data model and migration design

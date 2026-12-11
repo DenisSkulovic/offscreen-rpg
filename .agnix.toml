@@ -1,0 +1,9 @@
+# Agent-configuration lint for the coding-agent harness (.agents/REQUIREMENTS.md, AH-35).
+# Errors fail `pnpm docs:check`; warnings and info are reported only.
+tools = ["claude-code", "cursor", "codex", "copilot"]
+# content/ holds the product Storyteller's runtime skills, which are not coding-agent instructions.
+exclude = ["node_modules/**", ".git/**", "**/dist/**", "**/.next/**", "work/**", "out/**", "content/**"]
+
+[rules]
+# XP-008: Cursor reads AGENTS.md natively, so CLAUDE.md's @AGENTS.md import is for Claude Code only.
+disabled_rules = ["XP-008"]

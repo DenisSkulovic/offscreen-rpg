@@ -1,6 +1,6 @@
 # Caching and performance: a decision guide for faster, correct systems
 
-**Roles:** performance architect, backend/React engineer, database specialist, caching designer, operational reviewer and test strategist. **Trigger:** slow or expensive path, new cache proposal, throughput/latency target, stale UI, read-model choice, Redis incident, request waterfall, memory or contention. Not a mandatory primer for routine code edits.
+**For:** performance architect, backend/React engineer, database specialist, caching designer, operational reviewer and test strategist. **Trigger:** slow or expensive path, new cache proposal, throughput/latency target, stale UI, read-model choice, Redis incident, request waterfall, memory or contention. Not a mandatory primer for routine code edits.
 
 **Navigate:** [start with a budget](#1-define-performance-in-terms-of-workload-and-user-outcome) · [diagnose first](#2-identify-the-bottleneck-before-changing-the-architecture) · [cache options](#3-choose-a-cache-location-and-consistency-contract) · [invalidation](#4-freshness-invalidation-and-race-design) · [Redis realities](#5-redis-is-an-operational-system-not-just-a-map) · [other optimizations](#6-performance-is-more-than-caching) · [evidence](#7-design-and-measurement-evidence).
 

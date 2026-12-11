@@ -1,6 +1,6 @@
 # Product documentation
 
-**Owns:** how to write product documents: how the document set is decided, where misplaced content belongs, how to write a product requirement, and how to audit `docs/product/`. What `docs/product/` must be (its types, their locations and content, the router and the scenario shape) is stated by the [documentation requirements](../../docs/REQUIREMENTS.md#required-behavior), statements DOC-11 to DOC-20, with DOC-7 to DOC-10 for every page. [Documentation](documentation.md) owns the requirement-set shape, current-state editing, page structure and editorial craft; it applies here unchanged. [Repository structure](../../REPOSITORY-STRUCTURE.md) owns placement outside `docs/product/`.
+**Owns:** how to write product documents: how the document set is decided, where misplaced content belongs, how to write a product requirement, and how to audit `docs/product/`. **Does not own:** what `docs/product/` must be ([documentation requirements](../../docs/REQUIREMENTS.md#required-behavior), DOC-7 to DOC-20), the requirement-set shape, current-state editing, page structure and editorial craft, which apply here unchanged ([documentation](documentation.md)), or placement outside `docs/product/` ([repository structure](../../REPOSITORY-STRUCTURE.md)).
 
 Read this before writing, restructuring or reviewing any product document, and before auditing `docs/product/` for compliance. An audit applies the requirements and the practice below; it does not substitute the auditor's own idea of a good document set.
 

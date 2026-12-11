@@ -54,10 +54,10 @@ Record the actual selected model and speed, or say they are unverified. Record C
 | evidence-runner          | **Composer 2.5 Standard**          | Run the exact authorized command and return a factual verification record. Do not fix by default.   |
 | documentation-integrator | **Composer 2.5 Standard**          | Update approved specifications, links and issue status with named owners.                           |
 | failure-localizer        | **Composer 2.5 Standard**          | One failing stack or result, one root cause and a proposed correction. No code.                     |
+| design-reviewer          | **Composer 2.5 Standard**          | Read-only critique of a design before planning. Does not replace a required independent review.     |
+| test-strategist          | **Composer 2.5 Standard**          | Read-only risk-based test matrix before test code is written.                                       |
 | careful-engineer         | Grok 4.6 Medium **exception only** | A named, owner-authorized high-risk implementation or diagnosis.                                    |
 | boundary-reviewer        | Grok 4.6 Medium **exception only** | A named independent adversarial diff review. Not mandatory per issue.                               |
-
-`design-reviewer` and `test-strategist` currently declare inherit and are **not approved for invocation**. Inherit is forbidden even for a manual launch. Do not use them unless the model is explicitly pinned to an approved route and the owner authorizes that assignment. Prefer an independent review context that already satisfies the shared review rule.
 
 ## Execution depth is not model price
 
