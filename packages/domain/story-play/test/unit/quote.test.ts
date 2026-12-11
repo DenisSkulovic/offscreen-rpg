@@ -145,11 +145,11 @@ function fakeDb(over: Partial<World> = {}) {
   });
   const tx = {
     select,
-    execute: async (statement: SQL) => {
+    execute:  (statement: SQL) => {
       const { sql, params } = new PgDialect().sqlToQuery(statement);
       assert.match(sql, /^select .*clock_timestamp\(\)/);
       const [ttl] = params as [number];
-      return { rows: [{ expiresAtMs: String(NOW_MS + ttl * 1000) }] };
+      return Promise.resolve({ rows: [{ expiresAtMs: String(NOW_MS + ttl * 1000) }] })
     },
   };
   return {

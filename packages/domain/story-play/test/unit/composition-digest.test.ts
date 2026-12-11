@@ -15,10 +15,7 @@ import {
   type WriterRuntime,
 } from '../../src/writing/composition-digest.js';
 import { writerToolDefinition } from '../../src/writing/admission-tools.js';
-import {
-  WRITER_PURPOSES,
-  type WriterPurpose,
-} from '../../src/writing/policy.js';
+import { WRITER_PURPOSES } from '../../src/writing/policy.js';
 import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
 
 // --- Composition integrity (AGT-A01-01) ---
@@ -46,9 +43,8 @@ const CAP_MICROUSD = {
   continuation: '100',
 };
 const policy = writerAdmissionPolicy({ ...ROUTE, capMicrousd: CAP_MICROUSD });
-type Capture = Parameters<typeof admissionCompositionDigest>[2];
 const captureOf = (skillVersionIds: string[]) =>
-  ({ profile: { revisionId: 'rev-1', skillVersionIds } }) as unknown as Capture;
+  ({ profile: { revisionId: 'rev-1', skillVersionIds } });
 
 /** The descriptor `composeAgent` admits for one tool at `version`. */
 function descriptorOf(binding: LocalToolBinding, version: string) {
@@ -82,7 +78,7 @@ function alteredTool(
       inputSchema: change.schema ?? z.strictObject({ a: z.string() }),
       outputSchema: z.strictObject({}),
     },
-    async () => ({}),
+    () => Promise.resolve({}),
   );
   const base = descriptorOf(binding, '1.0.0');
   const next = descriptorOf(binding, change.version ?? '1.0.0');
@@ -124,7 +120,7 @@ test('every part of the configuration changes the digest', async () => {
     await admissionCompositionDigest(policy, 'opening', base),
     await admissionCompositionDigest(policy, 'opening', {
       profile: { revisionId: 'rev-2', skillVersionIds: ['skill-a'] },
-    } as unknown as Capture),
+    }),
     await admissionCompositionDigest(
       policy,
       'opening',
@@ -272,13 +268,16 @@ test('a changed execution bound refuses execution without any version label chan
   const stored = [await admissionCompositionDigest(policy, 'opening', capture)];
   /** The actual runtime with one bound changed. */
   const changedAt = (path: string[], value: unknown): WriterRuntime => {
-    const changed = JSON.parse(JSON.stringify(WRITER_RUNTIME.policy));
-    let at = changed;
+    const changed = structuredClone(WRITER_RUNTIME.policy);
+    let at: unknown = changed;
     for (const key of path.slice(0, -1)) {
-      at = at[key];
+      assert.ok(typeof at === 'object' && at !== null);
+      at = Reflect.get(at, key);
     }
-    assert.notEqual(at[path.at(-1)!], value);
-    at[path.at(-1)!] = value;
+    const leaf = path.at(-1);
+    assert.ok(typeof at === 'object' && at !== null && leaf);
+    assert.notEqual(Reflect.get(at, leaf), value);
+    Reflect.set(at, leaf, value);
     return { ...WRITER_RUNTIME, policy: changed };
   };
   const changed: [string, WriterRuntime][] = [

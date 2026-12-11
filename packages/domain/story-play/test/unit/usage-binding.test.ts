@@ -105,7 +105,7 @@ function fakeDb(world: World) {
   });
   const tx = {
     // The finance transaction restores the lock timeout it read.
-    execute: async () => ({ rows: [{ previous: '0' }] }),
+    execute: () => Promise.resolve({ rows: [{ previous: '0' }] }),
     select,
   };
   return {
@@ -313,6 +313,11 @@ test('unsafe microusd conversion refuses before dispatch', () => {
   );
 });
 
+const routeWithout = <K extends keyof WriterRouteConfiguration>(key: K) => {
+  const { [key]: _removed, ...rest } = ROUTE;
+  return rest;
+};
+
 test('the route configuration is strict and has no default', () => {
   for (const missing of [
     'issuer',
@@ -320,10 +325,8 @@ test('the route configuration is strict and has no default', () => {
     'capMicrousd',
     'maxOutputTokensPerStep',
   ] as const) {
-    const route: Partial<WriterRouteConfiguration> = { ...ROUTE };
-    delete route[missing];
     assert.throws(() =>
-      writerAdmissionPolicy(route as WriterRouteConfiguration),
+      writerAdmissionPolicy(routeWithout(missing) as WriterRouteConfiguration),
     );
   }
   assert.throws(() =>

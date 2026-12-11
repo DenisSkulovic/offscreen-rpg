@@ -18,9 +18,12 @@ import {
   alice,
   bounded,
   i1Violations,
+  queryOne,
+  queryRows,
   seedStory,
   openWorking,
   insertAttempt,
+  testAdminUrl,
   withMigrator,
   scopeLockState,
   setAttemptStatus,
@@ -37,27 +40,47 @@ before(async () => {
   fx = await provision();
   admin = new Client({ connectionString: fx.migratorUrl });
   await admin.connect();
-  const url = new URL(process.env.DB_TEST_ADMIN_URL!);
+  const url = testAdminUrl();
   url.pathname = new URL(fx.migratorUrl).pathname;
   observer = new Client({ connectionString: url.toString() });
   await observer.connect();
 });
 after(async () => {
-  await observer?.end().catch(() => undefined);
-  await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  await observer.end().catch(() => undefined);
+  await admin.end().catch(() => undefined);
+  await fx.cleanup();
 });
 
 type Class = 'authoritative' | 'optional';
 
-const rows = async (text: string, params: unknown[] = []) =>
-  (await admin.query(text, params)).rows;
+interface CountRow {
+  n: number;
+}
+
+interface IdRow {
+  id: string;
+}
+
+interface ContentStateRow {
+  encoding: string;
+  base_digest: string | null;
+  depth: number;
+  chain_bytes: number;
+  class: string;
+  erased: boolean;
+  plen: number | null;
+}
+
+const rows = <T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+) => queryRows<T>(admin, text, params);
 
 const prose = (lines: number, salt = 0) =>
   Array.from(
     { length: lines },
     (_, i) =>
-      `Line ${i}: the quick brown fox ${(i * 7919 + salt) % 1000} jumps over the lazy dog.`,
+      `Line ${String(i)}: the quick brown fox ${String((i * 7919 + salt) % 1000)} jumps over the lazy dog.`,
   ).join('\n');
 
 async function put(
@@ -84,15 +107,14 @@ const read = (storyId: string, digest: string) =>
     (await readContentTexts(tx, storyId, [digest])).get(digest),
   );
 
-const row = async (storyId: string, digest: string) =>
-  (
-    await rows(
-      `select encoding, base_digest, depth::int as depth, chain_bytes::int as chain_bytes, class,
-              erased_at is not null as erased, octet_length(payload)::int as plen
-       from story_play_content where story_id = $1 and digest = $2`,
-      [storyId, digest],
-    )
-  )[0];
+const row = (storyId: string, digest: string) =>
+  queryOne<ContentStateRow>(
+    admin,
+    `select encoding, base_digest, depth::int as depth, chain_bytes::int as chain_bytes, class,
+            erased_at is not null as erased, octet_length(payload)::int as plen
+     from story_play_content where story_id = $1 and digest = $2`,
+    [storyId, digest],
+  );
 
 /** I-1 after a step: the checker returns no violation line. */
 const assertI1 = async (storyId: string, step: string) => {
@@ -548,13 +570,12 @@ test('at most K dependents stay deltas on the parent; the rest become full frame
   await assertI1(storyId, 'K-setup');
   const res = await eraseContent(fx.runtime, storyId, target.d);
   assert.equal(res.kind, 'erased');
-  const { n } = (
-    await rows(
-      `select count(*)::int as n from story_play_content
-       where story_id = $1 and base_digest = $2 and erased_at is null`,
-      [storyId, rootD],
-    )
-  )[0];
+  const { n } = await queryOne<CountRow>(
+    admin,
+    `select count(*)::int as n from story_play_content
+     where story_id = $1 and base_digest = $2 and erased_at is null`,
+    [storyId, rootD],
+  );
   assert.ok(n <= CHAIN_POLICY.maxDependents, `parent has ${n} live dependents`);
   const moved = [];
   for (const g of grand) {
@@ -887,12 +908,13 @@ test('an erasure across several attempts locks attempts in id order, then workin
   const sorted = [...attemptIds].sort();
   assert.equal(
     (
-      await rows(
+      await queryOne<CountRow>(
+        admin,
         `select count(distinct s.attempt_id)::int as n from story_play_working_revision r
          join working_set s on s.id = r.working_set_id where r.story_id = $1 and r.content_digest = $2`,
         [launched.storyId, digest],
       )
-    )[0].n,
+    ).n,
     3,
   );
 
@@ -949,12 +971,14 @@ test('an erasure across several attempts locks attempts in id order, then workin
   // Phase 2: with all attempts free again, a holder on one working set shows the erasure has
   // already taken every attempt (attempts before working sets, each in id order).
   const digest2 = digestOf(text2);
-  const setRows = await rows(
+  const setRows = await rows<IdRow>(
     `select distinct s.id from story_play_working_revision r join working_set s on s.id = r.working_set_id
      where r.story_id = $1 and r.content_digest = $2 order by 1`,
     [launched.storyId, digest2],
   );
-  const lastSet = setRows[setRows.length - 1].id as string;
+  const lastSetRow = setRows[setRows.length - 1];
+  assert.ok(lastSetRow);
+  const lastSet = lastSetRow.id;
   await holder.query('begin');
   await holder.query(
     'select id from working_set where id = $1 for no key update',

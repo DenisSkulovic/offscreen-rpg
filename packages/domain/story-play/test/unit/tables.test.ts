@@ -146,8 +146,9 @@ test('attempt unique key and one-live partial index', () => {
   const live = t.indexes.find(
     (i) => i.config.name === 'story_play_attempt_one_live_key',
   );
-  assert.equal(live?.config.unique, true);
-  assert.ok(live?.config.where);
+  assert.ok(live);
+  assert.equal(live.config.unique, true);
+  assert.ok(live.config.where);
 });
 
 test('content delta base is same-story NO ACTION; no root-depth check', () => {
@@ -155,9 +156,10 @@ test('content delta base is same-story NO ACTION; no root-depth check', () => {
   const fk = c.foreignKeys.find(
     (f) => f.getName() === 'story_play_content_base_fkey',
   );
-  assert.equal(fk?.onDelete, 'no action');
+  assert.ok(fk);
+  assert.equal(fk.onDelete, 'no action');
   assert.deepEqual(
-    fk?.reference().columns.map((x) => x.name),
+    fk.reference().columns.map((x) => x.name),
     ['story_id', 'base_digest'],
   );
   assert.ok(
@@ -177,12 +179,13 @@ test('working file has no body column and a live-only partial unique path', () =
   const idx = f.indexes.find(
     (i) => i.config.name === 'working_file_live_path_key',
   );
-  assert.equal(idx?.config.unique, true);
+  assert.ok(idx);
+  assert.equal(idx.config.unique, true);
   assert.deepEqual(
-    idx?.config.columns.map((c) => ('name' in c ? c.name : '')),
+    idx.config.columns.map((c) => ('name' in c ? c.name : '')),
     ['working_set_id', 'area', 'path'],
   );
-  assert.ok(idx?.config.where);
+  assert.ok(idx.config.where);
 });
 
 test('publication relations, constraints and FKs', () => {
@@ -400,9 +403,10 @@ test('admission composition digest and attempt start columns', () => {
   const pending = cfg(attempt).indexes.find(
     (i) => i.config.name === 'story_play_attempt_pending_start_idx',
   );
+  assert.ok(pending);
   assert.deepEqual(
-    pending?.config.columns.map((c) => (c as { name: string }).name),
+    pending.config.columns.map((c) => (c as { name: string }).name),
     ['start_state', 'start_requested_at'],
   );
-  assert.ok(pending?.config.where);
+  assert.ok(pending.config.where);
 });

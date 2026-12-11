@@ -153,7 +153,7 @@ function fakeDb(world: World = {}) {
         return chain;
       },
     }),
-    execute: async (statement: SQL) => {
+    execute:  (statement: SQL) => {
       const { sql, params } = new PgDialect().sqlToQuery(statement);
       if (sql.includes('current_setting')) {
         return { rows: [{ level: 'read committed', previous: '0' }] };
@@ -167,7 +167,7 @@ function fakeDb(world: World = {}) {
       } else if (sql.includes('advisory') || params.includes(714092631)) {
         log.push('finance lock');
       }
-      return { rows: [] };
+      return Promise.resolve({ rows: [] })
     },
   };
   const db = {
@@ -228,7 +228,7 @@ test('the finance result maps to the launch result, and only an admission hints'
   const hinted: string[] = [];
   for (const [finance, expected] of cases) {
     const d = await deps({
-      financeTransaction: (async () => finance) as never,
+      financeTransaction: ( () => Promise.resolve(finance)) as never,
       hints: {
         storyChanged: (storyId) => {
           hinted.push(storyId);

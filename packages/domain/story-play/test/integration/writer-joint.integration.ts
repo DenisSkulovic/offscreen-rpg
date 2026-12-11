@@ -49,6 +49,8 @@ import {
   carol,
   key,
   newBaseCollection,
+  queryOne,
+  queryRows,
   seedNextAdmission,
   seedStory,
   withMigrator,
@@ -65,8 +67,8 @@ before(async () => {
   await admin.connect();
 });
 after(async () => {
-  await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  await admin.end().catch(() => undefined);
+  await fx.cleanup();
 });
 beforeEach(() => {
   installFetchGuard();
@@ -77,8 +79,126 @@ afterEach(() => {
   assert.deepEqual(calls, [], 'a step attempted a provider or network call');
 });
 
-const q = async (text: string, params: unknown[] = []) =>
-  (await admin.query(text, params)).rows;
+interface PublicationRow {
+  id: string;
+  sequence: number;
+  kind: string;
+  provenance: string;
+  passage_ordinal: number | null;
+  attempt_id: string | null;
+  admission_id: string;
+  prior_publication_id: string | null;
+  offered_intentions: unknown;
+  collection_edition: number;
+};
+
+interface AdmissionOpeningPolicyRow {
+  purpose: string;
+  base_sequence: number;
+  base_kind: string | null;
+  opening_policy: string | null;
+};
+
+interface AdmissionBaseRow {
+  purpose: string;
+  base_sequence: number;
+  base_kind: string | null;
+};
+
+interface AdmissionContinuationRow extends AdmissionBaseRow {
+  chosen_option_ordinal: number;
+}
+
+interface PathRow {
+  path: string;
+}
+interface DocumentIdRow {
+  document_id: string;
+}
+interface DocVersionRow {
+  document_id: string;
+  version_id: string;
+}
+
+interface RetainedDraftRow {
+  id: string;
+  path: string;
+  created_at_sequence: number;
+  released_at_sequence: number | null;
+};
+
+interface ServedObservationRow {
+  scope: string;
+  document_id: string;
+};
+
+interface ToolEffectCensusRow {
+  effect_key: string;
+  tool_name: string;
+  status: string;
+  receipt_ref: string | null;
+  result_digest: string | null;
+  served_observations: ServedObservationRow[] | null;
+};
+
+interface CountRow {
+  n: number;
+}
+interface IdRow {
+  id: string;
+}
+interface ConstraintNameRow {
+  conname: string;
+}
+
+interface PreparedReleaseRelRow {
+  prepared_release_key: string;
+  prepared_release_version: string;
+  prepared_release_digest: string;
+};
+
+interface AtHandRow {
+  sequence: number;
+  ordinal: number;
+  scope: string;
+  document_id: string;
+};
+
+interface RevisionSeqRow {
+  s: number;
+}
+interface ContentDigestRow {
+  content_digest: string;
+}
+interface ErasedAtRow {
+  erased_at: Date | null;
+}
+interface ReceiptIntentRow {
+  intent_sha256: string;
+}
+interface DraftReleasedRow {
+  released_at_sequence: number | null;
+}
+
+type ArchiveDocumentsOk = Extract<
+  Awaited<ReturnType<typeof readArchiveDocuments>>,
+  { kind: 'ok' }
+>;
+
+function requireArchiveOk(
+  listed: Awaited<ReturnType<typeof readArchiveDocuments>>,
+): ArchiveDocumentsOk {
+  if (listed.kind !== 'ok') {
+    assert.fail(`expected archive ok, got ${listed.kind}`);
+  }
+  return listed;
+}
+
+const q = <T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+) => queryRows<T>(admin, text, params);
+
 const sealedSummary = (r: { outcome: { code: string } }) =>
   JSON.stringify(r.outcome);
 const mdSkill = (name: string) =>
@@ -96,34 +216,34 @@ function memorySource(files: Record<string, string>) {
   });
   const isDir = (p: string) => paths.some((x) => x.startsWith(`${p}/`));
   return {
-    exists: async (p: string) => p in files || isDir(p),
-    stat: async (p: string) => stat(p, p in files ? 'file' : 'directory'),
-    readFile: async (p: string) => {
+    exists: (p: string) => Promise.resolve(p in files || isDir(p)),
+    stat: (p: string) =>
+      Promise.resolve(stat(p, p in files ? 'file' : 'directory')),
+    readFile: (p: string) => {
       if (files[p] === undefined) {
-        throw new Error(`ENOENT ${p}`);
+        return Promise.reject(new Error(`ENOENT ${p}`));
       }
-      return files[p];
+      return Promise.resolve(files[p]);
     },
-    readdir: async (p: string) => {
+    readdir: (p: string) => {
       const names = new Map<string, 'file' | 'directory'>();
       for (const x of paths) {
         if (!x.startsWith(`${p}/`)) {
           continue;
         }
         const rest = x.slice(p.length + 1);
-        names.set(
-          rest.split('/')[0]!,
-          rest.includes('/') ? 'directory' : 'file',
-        );
+        const seg = rest.split('/')[0];
+        assert.ok(seg !== undefined);
+        names.set(seg, rest.includes('/') ? 'directory' : 'file');
       }
-      return [...names].map(([name, type]) => ({ name, type }));
+      return Promise.resolve([...names].map(([name, type]) => ({ name, type })));
     },
-    realpath: async (p: string) => p,
+    realpath: (p: string) => Promise.resolve(p),
   };
 }
 
 const pubs = (storyId: string) =>
-  q(
+  q<PublicationRow>(
     `select id, sequence, kind, provenance, passage_ordinal, attempt_id, admission_id,
             prior_publication_id, offered_intentions, collection_edition
        from story_publication where story_id = $1 order by sequence`,
@@ -131,8 +251,12 @@ const pubs = (storyId: string) =>
   );
 const statusOf = async (attemptId: string) =>
   (
-    await q('select status from story_play_attempt where id = $1', [attemptId])
-  )[0].status as string;
+    await queryOne<{ status: string }>(
+      admin,
+      'select status from story_play_attempt where id = $1',
+      [attemptId],
+    )
+  ).status;
 
 const submit = (id: string, input: Record<string, unknown>) =>
   call(id, 'submit_proposal', input);
@@ -169,7 +293,7 @@ const scopeOf = (path: string): string => {
   if (path.startsWith('/drafts/')) {
     return 'draft';
   }
-  return `adoption:${A.lore.collectionId}@${A.lore.edition}`;
+  return `adoption:${A.lore.collectionId}@${String(A.lore.edition)}`;
 };
 
 /**
@@ -180,12 +304,12 @@ async function census(
   started: StartedAttempt,
   results: readonly ToolResult[],
 ): Promise<void> {
-  const rows = await q(
+  const rows = await q<ToolEffectCensusRow>(
     `select effect_key, tool_name, status, receipt_ref, result_digest, served_observations
        from story_play_tool_effect where attempt_id = $1 and effect_key not like 'inject-%'`,
     [started.attemptId],
   );
-  const byKey = new Map(rows.map((r) => [r.effect_key as string, r]));
+  const byKey = new Map(rows.map((r) => [r.effect_key, r]));
   let expected = 0;
   for (const { name, effectKey, input, outcome } of results) {
     const what = `${name} ${effectKey}`;
@@ -226,10 +350,7 @@ async function census(
       sha256(JSON.stringify(outcome.output)),
       what,
     );
-    const served = row.served_observations as {
-      scope: string;
-      document_id: string;
-    }[];
+    const served = row.served_observations ?? [];
     if (name === 'read_file') {
       assert.deepEqual(
         served.map((o) => o.scope),
@@ -272,9 +393,6 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
     'pacing',
   );
   assert.equal(skill.status, 'published');
-  if (skill.status !== 'published') {
-    return;
-  }
   const pin = await profileWithSkills(
     fx.runtime,
     alice.userId,
@@ -288,12 +406,11 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
   });
   A.storyId = launched.storyId;
   A.admissionId = launched.admissionId;
-  const admission = (
-    await q(
-      'select purpose, base_sequence, base_kind, opening_policy from story_play_admission where id = $1',
-      [launched.admissionId],
-    )
-  )[0];
+  const admission = await queryOne<AdmissionOpeningPolicyRow>(
+    admin,
+    'select purpose, base_sequence, base_kind, opening_policy from story_play_admission where id = $1',
+    [launched.admissionId],
+  );
   assert.equal(admission.purpose, 'initialization');
   assert.equal(admission.base_sequence, 0);
   assert.equal(admission.base_kind, null);
@@ -306,7 +423,7 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
       {
         alias: 'lore',
         edition: { collectionId: lore.collectionId, edition: lore.edition },
-        authorizeAlias: async () => undefined,
+        authorizeAlias: () => Promise.resolve(undefined),
       },
     ],
     skillSource: await skillSourceFor(fx.runtime, [skill.skillVersionId]),
@@ -385,7 +502,7 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
   assert.equal(await statusOf(started.attemptId), 'published');
 
   // CAM-Q1: only the selected files are in the edition; scratch is not; the private file is a draft.
-  const docs = await q(
+  const docs = await q<PathRow>(
     `select d.path from story_publication_document pd
        join collection_document_version d on d.version_id = pd.version_id
       where pd.publication_id = $1 order by d.path`,
@@ -395,14 +512,16 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
     docs.map((d) => d.path),
     ['characters/a.md', 'places/b.md', 'plans/c.md'],
   );
-  const drafts = await q(
+  const drafts = await q<RetainedDraftRow>(
     'select id, path, created_at_sequence, released_at_sequence from story_retained_draft where story_id = $1',
     [launched.storyId],
   );
   assert.equal(drafts.length, 1);
-  assert.equal(drafts[0].released_at_sequence, null);
-  assert.equal(drafts[0].created_at_sequence, 1);
-  A.draftId = drafts[0].id;
+  const draft0 = drafts[0];
+  assert.ok(draft0);
+  assert.equal(draft0.released_at_sequence, null);
+  assert.equal(draft0.created_at_sequence, 1);
+  A.draftId = draft0.id;
   // A retry of the settled attempt is fenced: the executor is no longer admitted.
   const late = await mission.bindings.invoke(
     'write_file',
@@ -414,12 +533,11 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
 
 test('Scenario A / opening: passage ordinal 1 publishes at sequence 2', async () => {
   const opened = await seedNextAdmission(fx, A.storyId);
-  const row = (
-    await q(
-      'select purpose, base_sequence, base_kind from story_play_admission where id = $1',
-      [opened.admissionId],
-    )
-  )[0];
+  const row = await queryOne<AdmissionBaseRow>(
+    admin,
+    'select purpose, base_sequence, base_kind from story_play_admission where id = $1',
+    [opened.admissionId],
+  );
   assert.deepEqual(
     [row.purpose, row.base_sequence, row.base_kind],
     ['opening', 1, 'foundation'],
@@ -462,21 +580,22 @@ test('Scenario A / opening: passage ordinal 1 publishes at sequence 2', async ()
 });
 
 test('Scenario A / continuation 1: stale-read protection after a concurrent write, rename keeps the document id; sequence 3, ordinal 2', async () => {
-  const beforeRows = await q(
+  const beforeRows = await q<DocumentIdRow>(
     `select d.document_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path = 'places/b.md'`,
     [A.foundationId],
   );
   assert.equal(beforeRows.length, 1);
-  const before = beforeRows[0].document_id;
+  const beforeRow = beforeRows[0];
+  assert.ok(beforeRow);
+  const before = beforeRow.document_id;
   assert.equal(typeof before, 'string');
   assert.ok(before.length > 0);
   const chosen = await seedNextAdmission(fx, A.storyId, 1);
-  const adm = (
-    await q(
-      'select purpose, base_sequence, base_kind, chosen_option_ordinal from story_play_admission where id = $1',
-      [chosen.admissionId],
-    )
-  )[0];
+  const adm = await queryOne<AdmissionContinuationRow>(
+    admin,
+    'select purpose, base_sequence, base_kind, chosen_option_ordinal from story_play_admission where id = $1',
+    [chosen.admissionId],
+  );
   assert.deepEqual(
     [adm.purpose, adm.base_sequence, adm.base_kind, adm.chosen_option_ordinal],
     ['continuation', 2, 'passage', 1],
@@ -556,8 +675,10 @@ test('Scenario A / continuation 1: stale-read protection after a concurrent writ
   assert.equal(run.outcome.code, 'ok', sealedSummary(run));
   const edits = run.results.filter((r) => r.name === 'edit_file');
   assert.equal(edits.length, 2);
-  assert.equal(edits[0]!.outcome.kind, 'recoverable');
-  assert.equal((edits[0]!.outcome as { code?: string }).code, 'read-required');
+  const edit0 = edits[0];
+  assert.ok(edit0);
+  assert.equal(edit0.outcome.kind, 'recoverable');
+  assert.equal((edit0.outcome as { code?: string }).code, 'read-required');
   const reread = run.results.filter(
     (r) =>
       r.name === 'read_file' &&
@@ -568,23 +689,23 @@ test('Scenario A / continuation 1: stale-read protection after a concurrent writ
     'ok',
     'the refused edit is followed by a successful reread',
   );
-  assert.equal(
-    edits[1]!.outcome.kind,
-    'ok',
-    'the edit after the reread is applied',
-  );
+  const edit1 = edits[1];
+  assert.ok(edit1);
+  assert.equal(edit1.outcome.kind, 'ok', 'the edit after the reread is applied');
   await census(started, run.results);
   await publishSealed(fx.runtime, started);
   const all = await pubs(A.storyId);
   const p = all[2];
   assert.deepEqual([p.sequence, p.passage_ordinal], [3, 2]);
   A.passageIds.push(p.id);
-  const afterRows = await q(
+  const afterRows = await q<DocumentIdRow>(
     `select d.document_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path = 'places/landing.md'`,
     [p.id],
   );
   assert.equal(afterRows.length, 1);
-  const after = afterRows[0].document_id;
+  const afterRow = afterRows[0];
+  assert.ok(afterRow);
+  const after = afterRow.document_id;
   assert.equal(typeof after, 'string');
   assert.ok(after.length > 0);
   assert.equal(after, before, 'a rename keeps the document id');
@@ -596,7 +717,8 @@ test('Scenario A / continuation 2: draft read, published-passage refusal, recove
   A.attempts.push(started);
   const mission = await composeFor(fx.runtime, started);
   const draftPath = '/drafts/scratch/idea.md';
-  const [researched] = await q(
+  const researched = await queryOne<DocumentIdRow>(
+    admin,
     `select d.document_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id
       where pd.publication_id = $1 and d.path = 'characters/a.md'`,
     [A.foundationId],
@@ -666,25 +788,31 @@ test('Scenario A / continuation 2: draft read, published-passage refusal, recove
     5,
     'no generateStep after the successful submission',
   );
-  const edit = run.results.find((r) => r.name === 'edit_file')!.outcome;
+  const editFile = run.results.find((r) => r.name === 'edit_file');
+  assert.ok(editFile);
+  const edit = editFile.outcome;
   assert.deepEqual(
     [edit.kind, (edit as { code?: string }).code],
     ['recoverable', 'published-passage'],
   );
   const subs = run.results.filter((r) => r.name === 'submit_proposal');
+  const sub0 = subs[0];
+  assert.ok(sub0);
   assert.equal(
-    subs[0]!.outcome.kind,
+    sub0.outcome.kind,
     'recoverable',
     'a scratch path in the proposal is a recoverable refusal',
   );
-  assert.equal(subs.at(-1)!.outcome.kind, 'ok');
+  const subLast = subs.at(-1);
+  assert.ok(subLast);
+  assert.equal(subLast.outcome.kind, 'ok');
   // the mixed batch is submission-not-alone and nothing in it executed
   assert.equal(
     run.results.filter((r) => r.name === 'submit_proposal').length,
     2,
   );
   assert.equal(
-    await q(
+    await q<Record<string, unknown>>(
       `select 1 from working_file where working_set_id = $1 and path like '%never.md'`,
       [started.setId],
     ).then((r) => r.length),
@@ -704,12 +832,11 @@ test('Scenario A / continuation 2: draft read, published-passage refusal, recove
   const p = (await pubs(A.storyId))[3];
   assert.deepEqual([p.sequence, p.passage_ordinal], [4, 3]);
   A.passageIds.push(p.id);
-  const draft = (
-    await q(
-      'select released_at_sequence from story_retained_draft where id = $1',
-      [A.draftId],
-    )
-  )[0];
+  const draft = await queryOne<DraftReleasedRow>(
+    admin,
+    'select released_at_sequence from story_retained_draft where id = $1',
+    [A.draftId],
+  );
   assert.equal(draft.released_at_sequence, 4);
 });
 
@@ -751,13 +878,13 @@ test('Scenario A / continuation 3: remove and recreate a path, discard, lost sea
   assert.equal(run.outcome.code, 'ok', sealedSummary(run));
   await census(started, run.results);
   // lost acknowledgement: the seal committed; resolve the effect by key
-  const submitCall = run.results.find((r) => r.name === 'submit_proposal')!;
-  const receipt = (
-    await q(
-      `select r.intent_sha256 from working_receipt r where r.working_set_id = $1 and r.effect_key = $2`,
-      [started.setId, submitCall.effectKey],
-    )
-  )[0];
+  const submitCall = run.results.find((r) => r.name === 'submit_proposal');
+  assert.ok(submitCall);
+  const receipt = await queryOne<ReceiptIntentRow>(
+    admin,
+    `select r.intent_sha256 from working_receipt r where r.working_set_id = $1 and r.effect_key = $2`,
+    [started.setId, submitCall.effectKey],
+  );
   const resolved = await resolveWorkingEffect(fx.runtime, {
     attemptId: started.attemptId,
     executorRef: started.executorRef,
@@ -771,11 +898,9 @@ test('Scenario A / continuation 3: remove and recreate a path, discard, lost sea
     userId: started.userId,
   });
   const first = await publishSealed(fx.runtime, started, prepared);
-  await competingEdition(
-    fx.runtime,
-    started,
-    (await pubs(A.storyId)).at(-1)!.collection_edition,
-  );
+  const latestPub = (await pubs(A.storyId)).at(-1);
+  assert.ok(latestPub);
+  await competingEdition(fx.runtime, started, latestPub.collection_edition);
   const replay = await publishSealed(fx.runtime, started, prepared);
   assert.equal(replay.publicationId, first.publicationId);
   assert.equal(replay.sequence, first.sequence);
@@ -785,16 +910,18 @@ test('Scenario A / continuation 3: remove and recreate a path, discard, lost sea
   assert.equal(all.length, 5);
   assert.deepEqual([all[4].sequence, all[4].passage_ordinal], [5, 4]);
   A.passageIds.push(all[4].id);
-  const created = await q(
+  const created = await q<DocumentIdRow>(
     `select d.document_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path = 'plans/c.md'`,
     [all[4].id],
   );
-  const original = await q(
+  const original = await q<DocumentIdRow>(
     `select d.document_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path = 'plans/c.md'`,
     [all[0].id],
   );
   assert.equal(original.length, 1);
-  const originalId = original[0].document_id;
+  const originalRow = original[0];
+  assert.ok(originalRow);
+  const originalId = originalRow.document_id;
   assert.equal(typeof originalId, 'string');
   assert.ok(originalId.length > 0);
   assert.ok(created.length > 0);
@@ -832,19 +959,19 @@ test('Scenario B: authored prepared opening publishes ordinal 1 at sequence 1, t
   assert.equal((p.offered_intentions as unknown[]).length, 3);
   assert.equal(
     (
-      await q(
+      await queryOne<CountRow>(
+        admin,
         'select count(*)::int as n from story_play_attempt a join story_play_admission ad on ad.id = a.admission_id where ad.story_id = $1',
         [launched.storyId],
       )
-    )[0].n,
+    ).n,
     0,
   );
-  const rel = (
-    await q(
-      'select prepared_release_key, prepared_release_version, prepared_release_digest from story_publication where id = $1',
-      [p.id],
-    )
-  )[0];
+  const rel = await queryOne<PreparedReleaseRelRow>(
+    admin,
+    'select prepared_release_key, prepared_release_version, prepared_release_digest from story_publication where id = $1',
+    [p.id],
+  );
   assert.deepEqual(
     [
       rel.prepared_release_key,
@@ -855,12 +982,11 @@ test('Scenario B: authored prepared opening publishes ordinal 1 at sequence 1, t
   );
 
   const next = await seedNextAdmission(fx, launched.storyId, 1);
-  const adm = (
-    await q(
-      'select purpose, base_sequence, base_kind, chosen_option_ordinal from story_play_admission where id = $1',
-      [next.admissionId],
-    )
-  )[0];
+  const adm = await queryOne<AdmissionContinuationRow>(
+    admin,
+    'select purpose, base_sequence, base_kind, chosen_option_ordinal from story_play_admission where id = $1',
+    [next.admissionId],
+  );
   assert.deepEqual(
     [adm.purpose, adm.base_sequence, adm.base_kind, adm.chosen_option_ordinal],
     ['continuation', 1, 'passage', 1],
@@ -911,14 +1037,14 @@ test('Lifecycle refusals: shapes, intentions, composite FKs', async () => {
   );
   assert.equal((await pubs(pre.storyId)).length, 0);
   // composite FKs hold on every publication row
-  const bad = await q(
+  const bad = await q<IdRow>(
     `select p.id from story_publication p
       left join story_play_admission a on a.id = p.admission_id and a.story_id = p.story_id
         and a.publication_sequence = p.sequence and a.publication_kind = p.kind and a.publication_provenance = p.provenance
       where a.id is null`,
   );
   assert.equal(bad.length, 0);
-  const invalid = await q(
+  const invalid = await q<ConstraintNameRow>(
     `select conname from pg_constraint where not convalidated`,
   );
   assert.deepEqual(invalid, []);
@@ -953,12 +1079,11 @@ test('CAM-Q4 / AUTHZ-Q3: archive reads exact versions; can_read without can_play
   assert.ok(foundation.kind === 'ok');
   assert.equal(foundation.edition, all[0].collection_edition);
   // history keeps each version of the edited document
-  const docA = (
-    await q(
-      `select d.document_id, d.version_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path like '%characters/a.md'`,
-      [all[2].id],
-    )
-  )[0];
+  const docA = await queryOne<DocVersionRow>(
+    admin,
+    `select d.document_id, d.version_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path like '%characters/a.md'`,
+    [all[2].id],
+  );
   const exact = await readArchiveDocument(fx.runtime, bob, {
     storyId: A.storyId,
     publicationId: all[2].id,
@@ -972,17 +1097,21 @@ test('CAM-Q4 / AUTHZ-Q3: archive reads exact versions; can_read without can_play
     documentId: docA.document_id,
   });
   assert.ok(JSON.stringify(history).length > 0);
+  const expectDenied = (error: unknown) => {
+    assert.ok(error instanceof AuthorityDenied);
+    return true;
+  };
   for (const actor of [carol, { userId: 'dave' }]) {
     await assert.rejects(
       listPublications(fx.runtime, actor, { storyId: A.storyId }),
-      AuthorityDenied,
+      expectDenied,
     );
     await assert.rejects(
       readArchiveDocuments(fx.runtime, actor, {
         storyId: A.storyId,
         publicationId: all[0].id,
       }),
-      AuthorityDenied,
+      expectDenied,
     );
   }
   // no working, scratch, draft, receipt or adopted-source content is reachable: not in the player's
@@ -992,26 +1121,28 @@ test('CAM-Q4 / AUTHZ-Q3: archive reads exact versions; can_read without can_play
     /Maybe the flood comes early|late/,
   );
   for (const publication of all) {
-    const listed = await readArchiveDocuments(fx.runtime, bob, {
-      storyId: A.storyId,
-      publicationId: publication.id,
-    });
-    assert.ok(listed.kind === 'ok');
-    for (const d of listed.items) {
-      assert.doesNotMatch(d.path, /scratch|idea|never|late|extra/);
-    }
+    const listed = requireArchiveOk(
+      await readArchiveDocuments(fx.runtime, bob, {
+        storyId: A.storyId,
+        publicationId: publication.id,
+      }),
+    );
+    assert.doesNotMatch(
+      JSON.stringify(listed.items),
+      /scratch|idea|never|late|extra/,
+    );
   }
 });
 
 test('CAM-Q5: at-hand rows per publication drop scratch and unselected files and keep the adoption scope', async () => {
-  const rows = await q(
+  const rows = await q<AtHandRow>(
     `select p.sequence, h.ordinal, h.scope, h.document_id from story_publication_at_hand h
        join story_publication p on p.id = h.publication_id where p.story_id = $1 order by p.sequence, h.ordinal`,
     [A.storyId],
   );
   assert.ok(rows.length > 0);
   for (const r of rows) {
-    assert.ok(!/scratch/.test(r.scope), 'scratch never appears');
+    assert.ok(!r.scope.includes('scratch'), 'scratch never appears');
   }
   assert.ok(rows.every((r) => r.ordinal < 20));
   // The adopted body read in the initialization is at hand; the body only grep matched is not.
@@ -1021,8 +1152,12 @@ test('CAM-Q5: at-hand rows per publication drop scratch and unselected files and
     [
       [
         1,
-        `adoption:${A.lore.collectionId}@${A.lore.edition}`,
-        A.lore.documents.get('lore/rivers.md')!.documentId,
+        `adoption:${A.lore.collectionId}@${String(A.lore.edition)}`,
+        (() => {
+          const doc = A.lore.documents.get('lore/rivers.md');
+          assert.ok(doc);
+          return doc.documentId;
+        })(),
       ],
     ],
   );
@@ -1076,7 +1211,11 @@ test('Concurrency: two concurrent publications of one admission return one publi
     ).then(
       () => 'ok' as const,
       (e: unknown) =>
-        e instanceof AuthorityDenied ? ('denied' as const) : Promise.reject(e),
+        e instanceof AuthorityDenied
+          ? ('denied' as const)
+          : Promise.reject(
+              e instanceof Error ? e : new Error(String(e)),
+            ),
     ),
   );
   await withMigrator(fx, (c) =>
@@ -1086,21 +1225,25 @@ test('Concurrency: two concurrent publications of one admission return one publi
     ]),
   );
   const outcomes = await Promise.all(reads);
-  assert.ok(outcomes.every((o) => o === 'ok' || o === 'denied'));
+  const allowed: readonly ('ok' | 'denied')[] = ['ok', 'denied'];
+  assert.ok(outcomes.every((o) => allowed.includes(o)));
   await assert.rejects(
     readArchiveDocuments(
       fx.runtime,
       { userId: reader },
       { storyId: l.storyId },
     ),
-    AuthorityDenied,
+    (error: unknown) => {
+      assert.ok(error instanceof AuthorityDenied);
+      return true;
+    },
   );
 });
 
 test('Evidence and erasure: every mutation has a revision and an effect row; erasing a sealed body before publication refuses it; eraseContent on a draft reads as erased', async () => {
   // contiguous revision ordinals and an effect row per tool invocation for every set of Scenario A
   for (const a of A.attempts) {
-    const revs = await q(
+    const revs = await q<RevisionSeqRow>(
       'select revision_seq::int as s from story_play_working_revision where working_set_id = $1 order by 1',
       [a.setId],
     );
@@ -1109,11 +1252,12 @@ test('Evidence and erasure: every mutation has a revision and an effect row; era
     });
     assert.ok(
       (
-        await q(
+        await queryOne<CountRow>(
+          admin,
           'select count(*)::int as n from working_receipt where working_set_id = $1',
           [a.setId],
         )
-      )[0].n > 0,
+      ).n > 0,
     );
   }
   // erase a sealed body before publication: publication refuses with nothing written
@@ -1140,11 +1284,12 @@ test('Evidence and erasure: every mutation has a revision and an effect row; era
   ]);
   assert.equal(run.outcome.code, 'ok', sealedSummary(run));
   const digest = (
-    await q(
+    await queryOne<ContentDigestRow>(
+      admin,
       `select content_digest from story_play_working_revision where working_set_id = $1 order by revision_seq desc limit 1`,
       [started.setId],
     )
-  )[0].content_digest as string;
+  ).content_digest;
   const erased = await eraseContent(fx.runtime, l.storyId, digest);
   assert.equal(erased.kind, 'erased');
   await assert.rejects(publishSealed(fx.runtime, started), /content-erased/);
@@ -1152,24 +1297,31 @@ test('Evidence and erasure: every mutation has a revision and an effect row; era
   assert.equal(await statusOf(started.attemptId), 'sealed');
   // a retained draft erased: draft, revision and effect read as erased with no substitution
   const draftDigest = (
-    await q('select content_digest from story_retained_draft where id = $1', [
-      A.draftId,
-    ])
-  )[0].content_digest as string;
+    await queryOne<ContentDigestRow>(
+      admin,
+      'select content_digest from story_retained_draft where id = $1',
+      [A.draftId],
+    )
+  ).content_digest;
   assert.equal(
     (await eraseContent(fx.runtime, A.storyId, draftDigest)).kind,
     'erased',
   );
-  const erasedRows = await q(
+  const erasedRows = await q<ErasedAtRow>(
     'select erased_at from story_play_content where story_id = $1 and digest = $2',
     [A.storyId, draftDigest],
   );
-  assert.ok(erasedRows[0].erased_at);
+  const erased0 = erasedRows[0];
+  assert.ok(erased0);
+  assert.ok(erased0.erased_at);
   assert.equal(
-    await q(
-      'select count(*)::int as n from story_play_content c where c.story_id = $1 and c.erased_at is null and c.base_digest = $2',
-      [A.storyId, draftDigest],
-    ).then((r) => r[0].n),
+    (
+      await queryOne<CountRow>(
+        admin,
+        'select count(*)::int as n from story_play_content c where c.story_id = $1 and c.erased_at is null and c.base_digest = $2',
+        [A.storyId, draftDigest],
+      )
+    ).n,
     0,
     'I-1: no live row keeps an erased base',
   );
@@ -1201,7 +1353,7 @@ test('Grep safety: a polynomial pattern over /story returns incomplete deadline 
     r.outcome as unknown as { output: { incomplete: string | null } }
   ).output;
   assert.equal(out.incomplete, 'deadline');
-  assert.ok(elapsed < 5000 + 2500, `grep took ${elapsed}ms`);
+  assert.ok(elapsed < 5000 + 2500, `grep took ${String(elapsed)}ms`);
   if (elapsed > 500) {
     assert.ok(ticks > 0, 'the event loop stayed responsive');
   }

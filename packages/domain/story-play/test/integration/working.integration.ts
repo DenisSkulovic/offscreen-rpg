@@ -28,6 +28,8 @@ import { DiscardRefusal } from '../../src/workspace/discard.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
   bounded,
+  queryOne,
+  queryRows,
   seedStory,
   openWorking,
   recordExecutor,
@@ -47,14 +49,24 @@ before(async () => {
   await admin.connect();
 });
 after(async () => {
-  await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  await admin.end().catch(() => undefined);
+  await fx.cleanup();
 });
 
-const rows = async (text: string, params: unknown[] = []) =>
-  (await admin.query(text, params)).rows;
+interface WorkingRevisionRow {
+  document_id: string;
+  seq: number;
+  state: string;
+  content_digest: string;
+}
+
+const rows = <T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+) => queryRows<T>(admin, text, params);
+
 const revisionsOf = (setId: string) =>
-  rows(
+  rows<WorkingRevisionRow>(
     `select document_id, revision_seq::int as seq, state, content_digest
      from story_play_working_revision where working_set_id = $1 order by revision_seq`,
     [setId],

@@ -74,32 +74,34 @@ function harness() {
     return builder;
   };
   const insert = () => ({
-    values: async (row: { action: string }) => {
+    values:  (row: { action: string }) => {
       if (state.auditDown) {
         throw new Error('audit down');
       }
       state.audits.push(row);
+      return Promise.resolve();
     },
   });
   const db = {
-    transaction: async (run: (tx: unknown) => unknown) =>
-      run({ select, insert }),
+    transaction:  (run: (tx: unknown) => unknown) =>
+      Promise.resolve(run({ select, insert })),
   } as unknown as Db;
   const deps = {
     db,
     inspection: cfg,
     subscriber: {
-      async subscribe(
+       subscribe(
         channel: string,
         listener: (message: string | null) => void,
       ) {
         state.channels.set(channel, listener);
-        return async () => {
+        return Promise.resolve(() => {
           state.channels.delete(channel);
-        };
+          return Promise.resolve();
+        });
       },
     },
-    async readEvents(_tx: unknown, _story: string, after: DevCursor | null) {
+    readEvents(_tx: unknown, _story: string, after: DevCursor | null) {
       state.reads.push(after);
       if (after && after.step > (state.steps.at(-1) ?? 0)) {
         return null;
@@ -107,17 +109,17 @@ function harness() {
       const from = after?.attemptId === state.attempt ? after : null;
       const rows = (all: number[], past: number) =>
         all.filter((ordinal) => ordinal > past).map((ordinal) => ({ ordinal }));
-      return {
+      return Promise.resolve({
         attemptId: state.attempt,
         steps: rows(state.steps, from?.step ?? 0),
         effects: rows(state.effects, from?.effect ?? 0),
         more: false,
-      };
+      })
     },
     limits: createStreamLimits(),
-    verifySession: async () => state.session,
+    verifySession:  () => Promise.resolve(state.session),
     previewSubscriber: {
-      async subscribe(
+       subscribe(
         channel: string,
         listener: (message: string | null) => void,
       ) {
@@ -125,9 +127,10 @@ function harness() {
           throw new Error('NOPERM');
         }
         state.channels.set(channel, listener);
-        return async () => {
+        return Promise.resolve(() => {
           state.channels.delete(channel);
-        };
+          return Promise.resolve();
+        });
       },
     },
   };
@@ -349,22 +352,23 @@ test('a synchronous unsubscribe exception does not block remaining cleanup', asy
   let hintUnsub = false;
   let previewUnsub = false;
   h.deps.subscriber = {
-    async subscribe(channel, listener) {
+     subscribe(channel, listener) {
       h.state.channels.set(channel, listener);
-      return (): Promise<void> => {
+      return Promise.resolve((): Promise<void> => {
         hintUnsub = true;
         h.state.channels.delete(channel);
         throw new Error('hint unsubscribe sync');
-      };
+      })
     },
   };
   h.deps.previewSubscriber = {
-    async subscribe(channel, listener) {
+     subscribe(channel, listener) {
       h.state.channels.set(channel, listener);
-      return async () => {
+      return Promise.resolve(() => {
         previewUnsub = true;
         h.state.channels.delete(channel);
-      };
+        return Promise.resolve();
+      });
     },
   };
   const stream = await open(h);
@@ -417,8 +421,9 @@ test('an audit failure withholds the batch while the step publishes on', async (
   await take(stream, 5);
   const publish = createPreviewPublisher(
     {
-      async publish(channel, message) {
+      publish(channel, message) {
         h.send(channel, message);
+        return Promise.resolve();
       },
     },
     createPreviewDisclosure(h.db, cfg),
@@ -443,8 +448,9 @@ test('no publish call in production configuration or without a working check', a
   const h = harness();
   let calls = 0;
   const redis = {
-    async publish() {
+    publish() {
       calls += 1;
+      return Promise.resolve();
     },
   };
   const target = { storyId: STORY, attemptId: ATTEMPT, stepId: 's1' };
@@ -454,9 +460,7 @@ test('no publish call in production configuration or without a working check', a
       inspectionConfigSchema.parse({ OFFSCREEN_DEPLOYMENT: 'production' }),
     ),
     undefined,
-    async () => {
-      throw new Error('down');
-    },
+    () => Promise.reject(new Error('down')),
   ]) {
     assert.equal(
       await createPreviewPublisher(redis, check).forStep(target)('text'),
@@ -470,16 +474,17 @@ test('a disclosure answer is reused for under 2 s; a slow one publishes nothing'
   t.mock.timers.enable({ apis: ['Date'] });
   const sent: string[] = [];
   const redis = {
-    async publish(_channel: string, message: string) {
+    publish(_channel: string, message: string) {
       sent.push(message);
+      return Promise.resolve();
     },
   };
   const target = { storyId: STORY, attemptId: ATTEMPT, stepId: 's1' };
   let allowed = true;
   let checks = 0;
-  const publish = createPreviewPublisher(redis, async () => {
+  const publish = createPreviewPublisher(redis,  () => {
     checks += 1;
-    return allowed;
+    return Promise.resolve(allowed);
   }).forStep(target);
   await publish('é'.repeat(PREVIEW_BATCH_BYTES));
   assert.equal(sent.length, 2);
@@ -491,9 +496,9 @@ test('a disclosure answer is reused for under 2 s; a slow one publishes nothing'
   assert.equal(await publish('b'), false);
   assert.equal(sent.length, 3);
 
-  const slow = createPreviewPublisher(redis, async () => {
+  const slow = createPreviewPublisher(redis,  () => {
     t.mock.timers.tick(2000);
-    return true;
+    return Promise.resolve(true)
   }).forStep(target);
   assert.equal(await slow('c'), false);
   assert.equal(sent.length, 3);
@@ -513,8 +518,8 @@ test('an ended session closes before the next preview batch and on the heartbeat
   const idle = harness();
   const quiet = await open(idle);
   await take(quiet, 5);
-  idle.deps.verifySession = async () => {
-    throw new Error('identity unavailable');
+  idle.deps.verifySession =  () => {
+    return Promise.reject(new Error('identity unavailable'))
   };
   t.mock.timers.tick(15_000);
   assert.equal((await quiet.next()).done, true);
@@ -544,9 +549,9 @@ test('a refused or absent preview subscription keeps the durable timeline', asyn
 
 test('no durable replay batch is read once the session is gone', async () => {
   for (const verifySession of [
-    async () => false,
-    async (): Promise<boolean> => {
-      throw new Error('identity unavailable');
+     () => Promise.resolve(false),
+     (): Promise<boolean> => {
+      return Promise.reject(new Error('identity unavailable'))
     },
   ]) {
     const h = harness();

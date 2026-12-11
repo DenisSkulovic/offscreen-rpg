@@ -32,6 +32,8 @@ import {
 } from '../../src/workspace/file-errors.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
+  queryOne,
+  queryRows,
   seedStory,
   openWorking,
   sha256,
@@ -48,12 +50,29 @@ before(async () => {
   await admin.connect();
 });
 after(async () => {
-  await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  await admin.end().catch(() => undefined);
+  await fx.cleanup();
 });
 
-const rows = async (text: string, params: unknown[] = []) =>
-  (await admin.query(text, params)).rows;
+interface ContentStateRow {
+  encoding: string;
+  base_digest: string | null;
+  depth: number;
+  chain_bytes: number;
+  class: string;
+  erased: boolean;
+  plen: number | null;
+  payload: Buffer | null;
+}
+
+interface CountRow {
+  n: number;
+}
+
+const rows = <T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+) => queryRows<T>(admin, text, params);
 
 type Class = 'authoritative' | 'optional';
 
@@ -89,15 +108,14 @@ const read = (storyId: string, digest: string) =>
     (await readContentTexts(tx, storyId, [digest])).get(digest),
   );
 
-const row = async (storyId: string, digest: string) =>
-  (
-    await rows(
-      `select encoding, base_digest, depth::int as depth, chain_bytes::int as chain_bytes, class,
-              erased_at is not null as erased, octet_length(payload)::int as plen, payload
-       from story_play_content where story_id = $1 and digest = $2`,
-      [storyId, digest],
-    )
-  )[0];
+const row = (storyId: string, digest: string) =>
+  queryOne<ContentStateRow>(
+    admin,
+    `select encoding, base_digest, depth::int as depth, chain_bytes::int as chain_bytes, class,
+            erased_at is not null as erased, octet_length(payload)::int as plen, payload
+     from story_play_content where story_id = $1 and digest = $2`,
+    [storyId, digest],
+  );
 
 test('a parentless capture is one full frame; replaying a write is idempotent', async () => {
   const { storyId } = await seedStory(fx);
@@ -128,11 +146,12 @@ test('a parentless capture is one full frame; replaying a write is idempotent', 
   assert.deepEqual(after, before);
   assert.equal(
     (
-      await rows(
+      await queryOne<CountRow>(
+        admin,
         'select count(*)::int as n from story_play_content where story_id = $1 and digest = $2',
         [storyId, digest],
       )
-    )[0].n,
+    ).n,
     1,
   );
 });

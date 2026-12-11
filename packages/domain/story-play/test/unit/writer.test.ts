@@ -60,13 +60,17 @@ function memoryArea(
     provider: 'memory',
     status: 'ready',
     readOnly: false,
-    async init() {},
-    async destroy() {},
-    async isReady() {
-      return true;
+    init() {
+      return Promise.resolve();
     },
-    async getInfo() {
-      return { id: 'mem', name: 'mem', provider: 'memory', status: 'ready' };
+    destroy() {
+      return Promise.resolve();
+    },
+     isReady() {
+      return Promise.resolve(true)
+    },
+     getInfo() {
+      return Promise.resolve({ id: 'mem', name: 'mem', provider: 'memory', status: 'ready' })
     },
     async readFile(path: string) {
       const text = store.get(key(path));
@@ -85,31 +89,32 @@ function memoryArea(
       await world.afterRead?.();
       return world.text ?? text;
     },
-    async writeFile(path: string, content: string) {
+     writeFile(path: string, content: string) {
       world.onWrite?.(invocation.observe);
       world.revision += 1;
       store.set(key(path), String(content));
       invocation.observe({ kind: 'known-applied' });
+      return Promise.resolve();
     },
-    async stat(path: string) {
+     stat(path: string) {
       const text = store.get(key(path));
       if (text === undefined) {
         throw new FileNotFoundError(path);
       }
-      return {
+      return Promise.resolve({
         name: key(path),
         path,
         type: 'file',
         size: text.length,
         createdAt: new Date(world.revision),
         modifiedAt: new Date(world.revision),
-      };
+      })
     },
-    async exists(path: string) {
-      return store.has(key(path));
+     exists(path: string) {
+      return Promise.resolve(store.has(key(path)))
     },
-    async readdir() {
-      return [];
+     readdir() {
+      return Promise.resolve([])
     },
   };
   return fs as unknown as WorkspaceFilesystem;
@@ -148,28 +153,28 @@ function parts(
         disclose,
       ),
     readOnlyMounts: () => ({}),
-    grep: async () => ({
+    grep:  () => Promise.resolve(({
       matches: [
         { path: '/story/a.md', line: 1, column: 7, text: 'alpha beta' },
       ],
       incomplete: null,
-    }),
+    })),
     research: {
-      search: async () => ({ items: [] }),
-      history: async () => ({ versions: [] }),
+      search:  () => Promise.resolve(({ items: [] })),
+      history:  () => Promise.resolve(({ versions: [] })),
     },
-    seal: async (_proposal, _signal, observe, effectKey) => {
+    seal:  (_proposal, _signal, observe, effectKey) => {
       observe({ kind: 'known-applied', receiptRef: effectKey });
-      return { sealed: 'sealed-ref' };
+      return Promise.resolve({ sealed: 'sealed-ref' })
     },
-    resolveDocument: async (path) =>
-      path === '/story/a.md'
+    resolveDocument:  (path) =>
+      Promise.resolve(path === '/story/a.md'
         ? {
             scope: 'working:candidate',
             documentId: world.documentId,
             revision: world.revision,
           }
-        : undefined,
+        : undefined),
   };
 }
 
@@ -206,12 +211,12 @@ function scripted(
   const log: { name: string; kind: string }[] = [];
   let step = 0;
   const ports: TurnPorts = {
-    async generateStep() {
+     generateStep() {
       const entry = generate[step++];
       if (entry === undefined) {
         throw new Error('unscripted generateStep');
       }
-      return entry as never;
+      return Promise.resolve(entry as never)
     },
     async invokeTool(invocation) {
       const result = await mission.bindings.invoke(
@@ -461,7 +466,7 @@ test('an oversized read result is refused and records nothing', async () => {
   const double = settlementDouble();
   const buffers = new Map<string, Disclosure[]>();
   const recorded: unknown[] = [];
-  const inner = async (_input: unknown, context: { effectKey: string }) => {
+  const inner =  (_input: unknown, context: { effectKey: string }) => {
     buffers.get(context.effectKey)!.push({
       observation: {
         scope: 'working:candidate',
@@ -469,7 +474,7 @@ test('an oversized read result is refused and records nothing', async () => {
         revision: 1,
       },
     });
-    return {
+    return Promise.resolve({
       outcome: { kind: 'ok' as const, output: 'a result over the bound' },
       disposition: { kind: 'known-no-effect' as const },
       custody: {
@@ -478,7 +483,7 @@ test('an oversized read result is refused and records nothing', async () => {
         toolVersion: 'v',
         intentSha256: 'i',
       },
-    };
+    })
   };
   const read = settledFileRead(
     { name: 'read_file', invoke: inner } as unknown as LocalToolBinding,
@@ -536,8 +541,8 @@ test('a denial a listing swallows is denied, from the real authority error', asy
   const double = settlementDouble();
   const denied: WriterParts['readOnlyMounts'] = () => ({
     '/drafts': draftsFilesystem({
-      load: async () => {
-        throw new AuthorityDenied();
+      load:  () => {
+        return Promise.reject(new AuthorityDenied())
       },
     }),
   });
@@ -552,7 +557,7 @@ test('a denial a listing swallows is denied, from the real authority error', asy
 
 const draftMounts: WriterParts['readOnlyMounts'] = (disclose) => ({
   '/drafts': draftsFilesystem({
-    load: async () => [
+    load:  () => Promise.resolve([
       {
         id: 'draft-1',
         digest: 'a'.repeat(64),
@@ -561,7 +566,7 @@ const draftMounts: WriterParts['readOnlyMounts'] = (disclose) => ({
         text: 'a draft',
         createdAt: new Date(0),
       },
-    ],
+    ]),
     ...(disclose && {
       onRead: (draft) => {
         disclose({
@@ -700,25 +705,25 @@ test('saturated reads, listing and ranked search are recoverable busy, never an 
     provider: 'memory',
     status: 'ready',
     readOnly: true,
-    readFile: async () => guard('kept draft'),
-    readdir: async () => guard([{ name: 'd.md', type: 'file' }]),
-    stat: async () =>
-      guard({
+    readFile:  () => Promise.resolve(guard('kept draft')),
+    readdir:  () => Promise.resolve(guard([{ name: 'd.md', type: 'file' }])),
+    stat:  () =>
+      Promise.resolve(guard({
         name: 'd.md',
         path: '/d.md',
         type: 'file',
         size: 10,
         createdAt: new Date(0),
         modifiedAt: new Date(0),
-      }),
-    exists: async () => true,
+      })),
+    exists:  () => Promise.resolve(true),
   } as unknown as WorkspaceFilesystem;
   const mission = await composeWriter({
     ...base,
     readOnlyMounts: () => ({ '/drafts': drafts }),
     research: {
       ...base.research,
-      search: async () => guard({ items: [] }),
+      search:  () => Promise.resolve(guard({ items: [] })),
     },
   });
   const calls = [

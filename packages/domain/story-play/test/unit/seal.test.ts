@@ -194,7 +194,7 @@ test('an earlier passage is refused at seal', () => {
 
 test('an earlier passage is refused at the provider guard, and a non-passage is not', async () => {
   const txFor = (rows: { document_id: string }[]) =>
-    ({ execute: async () => ({ rows }) }) as unknown as Tx;
+    ({ execute: () => Promise.resolve({ rows }) }) as unknown as Tx;
   await assert.rejects(
     refuseIfPublishedPassage(
       txFor([{ document_id: 'd1' }]),
@@ -221,7 +221,7 @@ test('draft lists and capacity', () => {
     'duplicate-release',
   );
   const active = Array.from({ length: 32 }, (_, i) => ({
-    id: `d${i}`,
+    id: `d${String(i)}`,
     byteLength: 10,
   }));
   assert.equal(
@@ -367,28 +367,30 @@ function sealDb(
   const statements: string[] = [];
   const opened: string[] = [];
   const tx = {
-    execute: async (query: unknown) => {
+    execute: (query: unknown) => {
       const text = JSON.stringify(query);
       statements.push(text);
       if (options.failOn && text.includes(options.failOn.statement)) {
-        throw options.failOn.error;
+        return Promise.reject(options.failOn.error);
       }
       if (text.includes('for update of ws')) {
-        return {
+        return Promise.resolve({
           rows: [{ attempt_id: 'a', status: 'open', purpose: 'opening' }],
-        };
+        });
       }
       if (text.includes('from working_receipt')) {
-        return { rows: options.receipt ? [options.receipt] : [] };
+        return Promise.resolve({
+          rows: options.receipt ? [options.receipt] : [],
+        });
       }
       if (text.includes('clock_timestamp')) {
-        return { rows: [{ late: options.late ?? false }] };
+        return Promise.resolve({ rows: [{ late: options.late ?? false }] });
       }
-      return { rows: [] };
+      return Promise.resolve({ rows: [] });
     },
   };
   const db = {
-    transaction: async (
+    transaction:  (
       run: (t: unknown) => Promise<unknown>,
       config?: { accessMode?: string },
     ) => {
@@ -397,7 +399,7 @@ function sealDb(
         return { kind: 'not-needed' };
       }
       opened.push('write');
-      return run(tx);
+      return Promise.resolve(run(tx))
     },
   } as unknown as Db;
   const effectInserts = () =>
@@ -574,18 +576,19 @@ test('the selection fingerprint changes with any captured revision or pinned bas
     [change({ documentId: 'd1' })],
     [{ path: 'a.md' }],
   );
+  assert.ok(captured);
   const selection = {
     collectionId: 'c',
     baseEdition: 1,
     publicationSequence: 2,
-    captured: [captured!],
+    captured: [captured],
   };
   const fingerprint = selectionFingerprint(selection);
   assert.equal(selectionFingerprint({ ...selection }), fingerprint);
   for (const other of [
     { ...selection, baseEdition: 2 },
     { ...selection, publicationSequence: 3 },
-    { ...selection, captured: [{ ...captured!, revision: 2 }] },
+    { ...selection, captured: [{ ...captured, revision: 2 }] },
     { ...selection, captured: [] },
   ]) {
     assert.notEqual(selectionFingerprint(other), fingerprint);

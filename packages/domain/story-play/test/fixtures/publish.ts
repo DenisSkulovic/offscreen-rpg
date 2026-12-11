@@ -71,25 +71,33 @@ export async function openManaged(
   assert.ok(attemptId, 'an attempt is required');
   const facts = await withMigrator(fx, async (c) => {
     const root = (
-      await c.query(
+      await c.query<{ id: string }>(
         'select managed_collection_id as id from story where id = $1',
         [story.storyId],
       )
-    ).rows[0].id as string;
-    const edition = (
-      await c.query(
+    ).rows[0];
+    assert.ok(root);
+    const editionRow = (
+      await c.query<{ e: number | null }>(
         'select max(edition)::int as e from collection_edition where collection_id = $1',
-        [root],
+        [root.id],
       )
-    ).rows[0].e as number;
+    ).rows[0];
+    assert.ok(editionRow);
+    assert.ok(editionRow.e !== null);
+    const edition = editionRow.e;
     const docs = (
-      await c.query(
+      await c.query<{
+        document_id: string;
+        path: string;
+        body_sha256: string;
+      }>(
         `select document_id, path, body_sha256 from collection_document_version
          where collection_id = $1 and from_edition <= $2 and (to_edition is null or to_edition > $2)`,
-        [root, edition],
+        [root.id, edition],
       )
-    ).rows as { document_id: string; path: string; body_sha256: string }[];
-    return { collectionId: root, edition, docs };
+    ).rows;
+    return { collectionId: root.id, edition, docs };
   });
   const documents = new Map<
     string,
@@ -100,12 +108,9 @@ export async function openManaged(
       const r = await readDocumentAt(tx, {
         ref: { collectionId: facts.collectionId, edition: facts.edition },
         documentId: d.document_id,
-        authorize: async () => undefined,
+        authorize: () => Promise.resolve(undefined),
       });
       assert.equal(r.kind, 'ok');
-      if (r.kind !== 'ok') {
-        throw new Error('unreachable');
-      }
       documents.set(d.path, {
         documentId: d.document_id,
         digest: d.body_sha256,
@@ -138,11 +143,9 @@ export async function openManaged(
     const r = await readDocumentAt(tx, {
       ref: { collectionId: base.collectionId, edition: base.edition },
       documentId,
-      authorize: async () => undefined,
+      authorize: () => Promise.resolve(undefined),
     });
-    if (r.kind !== 'ok') {
-      throw new Error(`base read: ${r.kind}`);
-    }
+    assert.equal(r.kind, 'ok');
     return r.text;
   };
   const identity: FenceIdentity = {
@@ -158,7 +161,7 @@ export async function openManaged(
   ): Mount => {
     const id = { ...identity, ...override };
     effects += 1;
-    const effectKey = o.effectKey ?? `pub-effect-${effects}`;
+    const effectKey = o.effectKey ?? `pub-effect-${String(effects)}`;
     const observed: Observation[] = [];
     const invocation: Invocation = {
       effectKey,
@@ -401,16 +404,16 @@ export async function competingEdition(
   storyId: string,
   baseEdition: number,
 ): Promise<void> {
-  const collectionId = await withMigrator(
-    fx,
-    async (c) =>
-      (
-        await c.query(
-          'select managed_collection_id as id from story where id = $1',
-          [storyId],
-        )
-      ).rows[0].id as string,
-  );
+  const collectionId = await withMigrator(fx, async (c) => {
+    const row = (
+      await c.query<{ id: string }>(
+        'select managed_collection_id as id from story where id = $1',
+        [storyId],
+      )
+    ).rows[0];
+    assert.ok(row);
+    return row.id;
+  });
   const scope = { scopeId: `story:${storyId}`, actorId: alice.userId };
   const result = prepareManagedEdition(scope, {
     collectionId,
@@ -427,9 +430,6 @@ export async function competingEdition(
     ],
   });
   assert.equal(result.kind, 'ok');
-  if (result.kind !== 'ok') {
-    throw new Error('unreachable');
-  }
   await fx.runtime.transaction(async (tx) => {
     const r = await commitManagedEdition(tx, scope, result.prepared);
     assert.equal(r.kind, 'committed');
@@ -442,8 +442,13 @@ export async function writeCounts(
   storyId: string,
 ): Promise<Record<string, number>> {
   return withMigrator(fx, async (c) => {
-    const one = async (text: string) =>
-      (await c.query(text, [storyId])).rows[0].n as number;
+    const one = async (text: string): Promise<number> => {
+      const row = (
+        await c.query<{ n: number }>(text, [storyId])
+      ).rows[0];
+      assert.ok(row);
+      return row.n;
+    };
     return {
       publications: await one(
         'select count(*)::int as n from story_publication where story_id = $1',
@@ -481,19 +486,17 @@ export async function workingDocumentId(
   area: WorkingArea,
   path: string,
 ): Promise<string> {
-  const rows = await withMigrator(
-    fx,
-    async (c) =>
-      (
-        await c.query(
-          `select document_id from working_file
-           where working_set_id = $1 and area = $2 and path = $3 and state = 'live'`,
-          [h.setId, area, path],
-        )
-      ).rows,
+  const rows = await withMigrator(fx, async (c) =>
+    c.query<{ document_id: string }>(
+      `select document_id from working_file
+       where working_set_id = $1 and area = $2 and path = $3 and state = 'live'`,
+      [h.setId, area, path],
+    ).then((r) => r.rows),
   );
   assert.equal(rows.length, 1, `no live working file ${area}:${path}`);
-  return rows[0].document_id as string;
+  const row = rows[0];
+  assert.ok(row);
+  return row.document_id;
 }
 
 /**
@@ -508,7 +511,7 @@ export async function recordServed(
   toolName = 'read_file',
 ): Promise<void> {
   effects += 1;
-  const effectKey = `served-${effects}-${randomUUID().slice(0, 6)}`;
+  const effectKey = `served-${String(effects)}-${randomUUID().slice(0, 6)}`;
   await fx.runtime.transaction((tx) =>
     recordEffect(tx, {
       attemptId: h.attemptId,

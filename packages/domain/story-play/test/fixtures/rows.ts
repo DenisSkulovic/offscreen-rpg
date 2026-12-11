@@ -38,10 +38,43 @@ import type { Selection } from '../../src/workspace/capture.js';
 import { discardChange } from '../../src/workspace/discard.js';
 import { workingFilesystem } from '../../src/workspace/filesystem.js';
 import type { WorkingArea } from '../../src/workspace/views.js';
+import type { Database, Db, Tx } from '@offscreen/db';
+import {
+  grepSnapshot,
+  workingGrepMount,
+  type GrepHost,
+  type GrepOutput,
+} from '../../src/writing/retrieval/grep.js';
 import type { StoryPlayFixture } from './postgres.js';
 
 let n = 0;
-export const key = () => `key-${++n}-${Math.random().toString(16).slice(2, 8)}`;
+export const key = () =>
+  `key-${String(++n)}-${Math.random().toString(16).slice(2, 8)}`;
+
+/** Disposable-cluster admin URL; throws if missing. */
+export function testAdminUrl(): URL {
+  const raw = process.env.DB_TEST_ADMIN_URL;
+  assert.ok(raw, 'DB_TEST_ADMIN_URL is required (disposable instance only)');
+  return new URL(raw);
+}
+
+export async function queryRows<T extends Record<string, unknown>>(
+  client: Client,
+  text: string,
+  params: unknown[] = [],
+): Promise<T[]> {
+  return (await client.query<T>(text, params)).rows;
+}
+
+export async function queryOne<T extends Record<string, unknown>>(
+  client: Client,
+  text: string,
+  params: unknown[] = [],
+): Promise<T> {
+  const row = (await queryRows<T>(client, text, params))[0];
+  assert.ok(row, `expected one row: ${text}`);
+  return row;
+}
 
 export const alice = { userId: 'alice' };
 export const bob = { userId: 'bob' };
@@ -65,9 +98,7 @@ export async function newProfile(db: Db, owner: string): Promise<Pin> {
     },
   });
   assert.equal(r.status, 'applied', JSON.stringify(r));
-  if (r.status !== 'applied' || !r.revisionId) {
-    throw new Error('unreachable');
-  }
+  assert.ok(r.revisionId);
   return { profileId: r.profileId, revisionId: r.revisionId };
 }
 
@@ -82,9 +113,6 @@ export async function newSource(
     { operationId: randomUUID(), title: 'Lore' },
   );
   assert.equal(r.kind, 'created');
-  if (r.kind !== 'created') {
-    throw new Error('unreachable');
-  }
   return { collectionId: r.collectionId, edition: 0 };
 }
 
@@ -167,9 +195,6 @@ export async function seedStory(
       operationId: key(),
     });
     assert.equal(created.kind, 'created', JSON.stringify(created));
-    if (created.kind !== 'created') {
-      throw new Error('unreachable');
-    }
     const { storyId } = created;
     const { memberId } = await requireCurrentParticipant(tx, {
       storyId,
@@ -366,9 +391,6 @@ export async function newBaseCollection(
     { operationId: randomUUID(), title: 'Base' },
   );
   assert.equal(created.kind, 'created');
-  if (created.kind !== 'created') {
-    throw new Error('unreachable');
-  }
   const paths = Object.keys(bodies);
   if (paths.length === 0) {
     return {
@@ -384,28 +406,31 @@ export async function newBaseCollection(
       collectionId: created.collectionId,
       operationId: randomUUID(),
       baseEdition: 0,
-      changes: paths.map((path) => ({
-        kind: 'create',
-        path,
-        title: path,
-        mediaType: 'text/markdown',
-        body: bodies[path]!,
-      })),
+      changes: paths.map((path) => {
+        const body = bodies[path];
+        assert.ok(body !== undefined, `missing body for ${path}`);
+        return {
+          kind: 'create' as const,
+          path,
+          title: path,
+          mediaType: 'text/markdown',
+          body,
+        };
+      }),
     },
   );
   assert.equal(result.kind, 'committed', JSON.stringify(result));
-  if (result.kind !== 'committed') {
-    throw new Error('unreachable');
-  }
   const documents = new Map<
     string,
     { documentId: string; digest: string; body: string }
   >();
   for (const c of result.changed) {
+    const body = bodies[c.path];
+    assert.ok(body !== undefined, `missing body for ${c.path}`);
     documents.set(c.path, {
       documentId: c.documentId,
-      digest: sha256(bodies[c.path]!),
-      body: bodies[c.path]!,
+      digest: sha256(body),
+      body,
     });
   }
   return {
@@ -459,7 +484,8 @@ export async function openWorking(
       owner,
       ...(options.participant && { participant: options.participant }),
     }));
-  const attemptId = options.attemptId ?? story.attemptId!;
+  const attemptId = options.attemptId ?? story.attemptId;
+  assert.ok(attemptId, 'attempt required');
   const base = await newBaseCollection(
     fx.runtime,
     owner.userId,
@@ -486,9 +512,7 @@ export async function openWorking(
       ref: { collectionId: base.collectionId, edition: base.edition },
       documentId,
     });
-    if (r.kind !== 'ok') {
-      throw new Error(`base read: ${r.kind}`);
-    }
+    assert.equal(r.kind, 'ok');
     return r.text;
   };
   const identity: FenceIdentity = {
@@ -504,7 +528,7 @@ export async function openWorking(
   ): Mount => {
     const id = { ...identity, ...override };
     effects += 1;
-    const effectKey = o.effectKey ?? `effect-${effects}`;
+    const effectKey = o.effectKey ?? `effect-${String(effects)}`;
     const observed: Observation[] = [];
     const invocation: Invocation = {
       effectKey,
@@ -560,7 +584,7 @@ export async function withSuperuser<T>(
   fx: StoryPlayFixture,
   fn: (client: Client) => Promise<T>,
 ): Promise<T> {
-  const admin = new URL(process.env.DB_TEST_ADMIN_URL!);
+  const admin = testAdminUrl();
   const url = new URL(fx.migratorUrl);
   admin.pathname = url.pathname;
   const client = new Client({ connectionString: admin.toString() });
@@ -591,15 +615,16 @@ async function pollBlocked(
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    const { rows } = await observer.query(
+    const row = await queryOne<{ n: number }>(
+      observer,
       `select count(*)::int as n from pg_stat_activity
        where datname = current_database() and wait_event_type = 'Lock'`,
     );
-    if (rows[0].n >= count) {
+    if (row.n >= count) {
       return;
     }
     if (Date.now() > deadline) {
-      throw new Error(`timed out waiting for ${count} blocked backends`);
+      throw new Error(`timed out waiting for ${String(count)} blocked backends`);
     }
     await new Promise((r) => setTimeout(r, 15));
   }
@@ -613,7 +638,7 @@ export async function bounded<T>(p: Promise<T>, ms = 30000): Promise<T> {
       p,
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
-          reject(new Error(`timed out after ${ms} ms (deadlock?)`));
+          reject(new Error(`timed out after ${String(ms)} ms (deadlock?)`));
         }, ms);
       }),
     ]);
@@ -638,7 +663,13 @@ export async function scopeLockState(
   observer: Client,
   storyId: string,
 ): Promise<ScopeLockState> {
-  const { rows } = await observer.query(
+  type ScopeLockRow = {
+    shared_granted: number;
+    exclusive_granted: number;
+    waiting: number;
+  };
+  const row = await queryOne<ScopeLockRow>(
+    observer,
     `select count(*) filter (where granted and mode = 'ShareLock')::int as shared_granted,
             count(*) filter (where granted and mode = 'ExclusiveLock')::int as exclusive_granted,
             count(*) filter (where not granted)::int as waiting
@@ -649,9 +680,9 @@ export async function scopeLockState(
     [0x53504332, storyId],
   );
   return {
-    sharedGranted: rows[0].shared_granted,
-    exclusiveGranted: rows[0].exclusive_granted,
-    waiting: rows[0].waiting,
+    sharedGranted: row.shared_granted,
+    exclusiveGranted: row.exclusive_granted,
+    waiting: row.waiting,
   };
 }
 
@@ -669,7 +700,9 @@ export async function waitForScopeWaiters(
       return state;
     }
     if (Date.now() > deadline) {
-      throw new Error(`timed out waiting for ${count} scope-lock waiters`);
+      throw new Error(
+        `timed out waiting for ${String(count)} scope-lock waiters`,
+      );
     }
     await new Promise((r) => setTimeout(r, 10));
   }
@@ -686,7 +719,8 @@ export async function i1Violations(
   client: Client,
   storyId: string,
 ): Promise<string[]> {
-  const { rows } = await client.query(
+  const rows = await queryRows<{ v: string }>(
+    client,
     `with recursive c(target, base, plen, lvl, bytes) as (
        select digest, base_digest, octet_length(payload)::bigint, 0, 0::bigint
        from story_play_content where story_id = $1 and erased_at is null
@@ -727,19 +761,12 @@ export async function i1Violations(
        group by base_digest having count(*) > 16`,
     [storyId],
   );
-  return rows.map((r) => r.v as string);
+  return rows.map((r) => r.v);
 }
 
 // ---------------------------------------------------------------------------------------
 // WVW-07 group-acceptance helpers (grep bounds, read/lock concurrency, effect records).
 // ---------------------------------------------------------------------------------------
-import {
-  grepSnapshot,
-  workingGrepMount,
-  type GrepHost,
-  type GrepOutput,
-} from '../../src/writing/retrieval/grep.js';
-import type { Database, Db, Tx } from '@offscreen/db';
 
 export function identityOf(h: WorkingHarness): FenceIdentity {
   return {
@@ -824,7 +851,8 @@ export function directMount(
 ): Mount {
   const id = { ...identityOf(h), ...o.identity };
   effects += 1;
-  const effectKey = o.effectKey ?? `direct-${effects}-${Math.random()}`;
+  const effectKey =
+    o.effectKey ?? `direct-${String(effects)}-${Math.random()}`;
   const observed: Observation[] = [];
   const invocation: Invocation = {
     effectKey,
@@ -864,7 +892,7 @@ export async function holdTableLock(
   table: string,
   mode = 'ACCESS EXCLUSIVE',
 ): Promise<{ release(): Promise<void> }> {
-  const admin = new URL(process.env.DB_TEST_ADMIN_URL!);
+  const admin = testAdminUrl();
   admin.pathname = new URL(fx.migratorUrl).pathname;
   const client = new Client({ connectionString: admin.toString() });
   await client.connect();
@@ -900,17 +928,22 @@ export async function runtimeBackends(
     query: string;
   }[]
 > {
-  return withSuperuser(
-    fx,
-    async (c) =>
-      (
-        await c.query(
-          `select pid, state, wait_event_type, backend_xmin is not null as has_xmin, query,
-                (extract(epoch from (clock_timestamp() - state_change)) * 1000)::int as idle_ms
-         from pg_stat_activity
-         where datname = current_database() and usename = 'game_runtime' and pid <> pg_backend_pid() and ${where}`,
-        )
-      ).rows,
+  type BackendRow = {
+    pid: number;
+    state: string;
+    wait_event_type: string | null;
+    idle_ms: number;
+    has_xmin: boolean;
+    query: string;
+  };
+  return withSuperuser(fx, (c) =>
+    queryRows<BackendRow>(
+      c,
+      `select pid, state, wait_event_type, backend_xmin is not null as has_xmin, query,
+              (extract(epoch from (clock_timestamp() - state_change)) * 1000)::int as idle_ms
+       from pg_stat_activity
+       where datname = current_database() and usename = 'game_runtime' and pid <> pg_backend_pid() and ${where}`,
+    ),
   );
 }
 
@@ -939,16 +972,13 @@ export async function effectRows(
   fx: StoryPlayFixture,
   attemptId: string,
 ): Promise<{ effect_key: string; ordinal: number; status: string }[]> {
-  return withMigrator(
-    fx,
-    async (c) =>
-      (
-        await c.query(
-          `select effect_key, ordinal::int as ordinal, status from story_play_tool_effect
-           where attempt_id = $1 order by ordinal`,
-          [attemptId],
-        )
-      ).rows,
+  return withMigrator(fx, (c) =>
+    queryRows<{ effect_key: string; ordinal: number; status: string }>(
+      c,
+      `select effect_key, ordinal::int as ordinal, status from story_play_tool_effect
+       where attempt_id = $1 order by ordinal`,
+      [attemptId],
+    ),
   );
 }
 
@@ -986,16 +1016,20 @@ export async function effectsFor(
     result_digest: string | null;
   }[]
 > {
-  return withMigrator(
-    fx,
-    async (c) =>
-      (
-        await c.query(
-          `select status, served_observations, result_digest from story_play_tool_effect
-           where attempt_id = $1 and effect_key = $2`,
-          [attemptId, effectKey],
-        )
-      ).rows,
+  type EffectRow = {
+    status: string;
+    served_observations:
+      | { scope: string; document_id: string; revision: number }[]
+      | null;
+    result_digest: string | null;
+  };
+  return withMigrator(fx, (c) =>
+    queryRows<EffectRow>(
+      c,
+      `select status, served_observations, result_digest from story_play_tool_effect
+       where attempt_id = $1 and effect_key = $2`,
+      [attemptId, effectKey],
+    ),
   );
 }
 

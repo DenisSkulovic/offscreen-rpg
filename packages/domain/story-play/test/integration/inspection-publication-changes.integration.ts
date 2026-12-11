@@ -27,6 +27,8 @@ import {
 } from '../fixtures/publish.js';
 import {
   alice,
+  queryOne,
+  queryRows,
   seedStory,
   setAttemptStatus,
   insertAttempt,
@@ -52,17 +54,24 @@ before(async () => {
   ({ release, pin } = await bell());
 });
 after(async () => {
-  await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  await admin.end().catch(() => undefined);
+  await fx.cleanup();
 });
 
-const rows = async (text: string, params: unknown[] = []) =>
-  (await admin.query(text, params)).rows;
+interface IdRow {
+  id: string;
+}
+
+const rows = <T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+) => queryRows<T>(admin, text, params);
 
 /** A story with its authored opening published; returns the ids. */
 async function published(designated = true) {
   const seeded = await seedStory(fx, { purpose: 'prepared-opening' });
-  const [root] = await rows(
+  const root = await queryOne<IdRow>(
+    admin,
     'select managed_collection_id as id from story where id = $1',
     [seeded.storyId],
   );
@@ -71,7 +80,7 @@ async function published(designated = true) {
       storyId: seeded.storyId,
       userId: alice.userId,
       admissionId: seeded.admissionId,
-      collectionId: root.id as string,
+      collectionId: root.id,
       pin,
       release,
     }),

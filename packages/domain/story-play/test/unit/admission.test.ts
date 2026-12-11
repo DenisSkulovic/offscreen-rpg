@@ -25,8 +25,9 @@ async function inserted(admission: NewAdmission) {
   let values: Record<string, unknown> = {};
   const tx = {
     insert: () => ({
-      values: async (row: Record<string, unknown>) => {
+      values: (row: Record<string, unknown>) => {
         values = row;
+        return Promise.resolve();
       },
     }),
   } as unknown as Tx;

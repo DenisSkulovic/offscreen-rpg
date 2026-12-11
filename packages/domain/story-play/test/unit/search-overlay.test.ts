@@ -29,7 +29,9 @@ const rank = (
   incomplete,
 });
 const paths = (r: SearchResult): string[] =>
-  r.kind === 'ok' ? r.items.map((i) => i.path) : [];
+  r.kind === 'ok'
+    ? r.items.map((i: { path: string }) => i.path)
+    : [];
 
 test('merge orders by score then path before the limit and strips scores', () => {
   const r = mergeOverlaySearch(
@@ -38,7 +40,10 @@ test('merge orders by score then path before the limit and strips scores', () =>
     3,
   );
   assert.deepEqual(paths(r), ['c.md', 'a.md', 'b.md']);
-  assert.ok(r.kind === 'ok' && r.items.every((i) => !('score' in i)));
+  assert.ok(
+    r.kind === 'ok' &&
+      r.items.every((i: { path: string }) => !('score' in i)),
+  );
   assert.equal(
     r.kind === 'ok' && r.incomplete,
     true,
@@ -72,19 +77,10 @@ test('merge is complete when nothing is cut', () => {
 });
 
 test('working incompleteness and base incompleteness both surface', () => {
-  assert.equal(
-    (mergeOverlaySearch(ok([]), rank([], true), 5) as { incomplete?: true })
-      .incomplete,
-    true,
-  );
-  assert.equal(
-    (
-      mergeOverlaySearch(ok([], { incomplete: true }), rank([]), 5) as {
-        incomplete?: true;
-      }
-    ).incomplete,
-    true,
-  );
+  const workingCut = mergeOverlaySearch(ok([]), rank([], true), 5);
+  assert.equal(workingCut.kind === 'ok' && workingCut.incomplete, true);
+  const baseCut = mergeOverlaySearch(ok([], { incomplete: true }), rank([]), 5);
+  assert.equal(baseCut.kind === 'ok' && baseCut.incomplete, true);
 });
 
 const query = { query: 'x', mode: 'content' as const, limit: 5 };
@@ -94,10 +90,10 @@ test('overlaySearch merges on the first page of either mode only', async () => {
   const parts = (q: Parameters<typeof overlaySearch>[0]['query']) => ({
     query: q,
     signal: new AbortController().signal,
-    base: async () => ok([item('b.md', 0.2)]),
-    working: async () => {
+    base:  () => Promise.resolve(ok([item('b.md', 0.2)])),
+    working:  () => {
       calls.push('working');
-      return rank([item('w.md', 0.8)]);
+      return Promise.resolve(rank([item('w.md', 0.8)]));
     },
   });
   assert.deepEqual(paths(await overlaySearch(parts(query))), ['w.md', 'b.md']);
@@ -118,8 +114,8 @@ test('overlaySearch passes a refusal through and reports an aborted call as inco
     await overlaySearch({
       query,
       signal: new AbortController().signal,
-      base: async () => refusal,
-      working: async () => rank([]),
+      base:  () => Promise.resolve(refusal),
+      working:  () => Promise.resolve(rank([])),
     }),
     refusal,
   );
@@ -128,8 +124,8 @@ test('overlaySearch passes a refusal through and reports an aborted call as inco
   const r = await overlaySearch({
     query,
     signal: controller.signal,
-    base: async () => ok([item('b.md', 1)]),
-    working: async () => rank([]),
+    base:  () => Promise.resolve(ok([item('b.md', 1)])),
+    working:  () => Promise.resolve(rank([])),
   });
   assert.deepEqual(r, { kind: 'ok', items: [], incomplete: true });
 });
@@ -143,7 +139,7 @@ test('working metadata matches path, pinned title and labels literally, with the
     base,
   ];
   const selects: { sql: string; params: unknown[] }[] = [];
-  const sp = drizzle(async (text, params) => {
+  const sp = drizzle( (text, params) => {
     let rows: unknown[] = [];
     if (text.includes('"working_set"')) {
       rows = [['c', 3]];
@@ -163,7 +159,7 @@ test('working metadata matches path, pinned title and labels literally, with the
       ];
     }
     selects.push({ sql: text, params });
-    return { rows };
+    return Promise.resolve({ rows });
   });
   const tx = { transaction: (run: (t: unknown) => unknown) => run(sp) };
   const match = async (text: string) =>
@@ -188,14 +184,16 @@ test('working metadata matches path, pinned title and labels literally, with the
     ['5'],
   );
   const [found] = await match('aX100Y');
+  assert.ok(found);
   assert.deepEqual(
-    [found!.versionId, found!.line, found!.source],
+    [found.versionId, found.line, found.source],
     ['working:7', null, { revision: 7 }],
   );
   // The pinned lookup is bound to the set's own collection and base edition.
   const pinned = selects.find((x) =>
     x.sql.includes('"collection_document_version"'),
-  )!;
+  );
+  assert.ok(pinned);
   assert.match(pinned.sql, /collection_document_version/);
   assert.ok(pinned.params.includes('c') && pinned.params.includes('v2'));
 });
@@ -217,7 +215,7 @@ test("working metadata refuses a recorded base that is not the document's own pi
     },
   ];
   for (const { files, pinned } of cases) {
-    const sp = drizzle(async (text) => {
+    const sp = drizzle( (text) => {
       let rows: unknown[] = [];
       if (text.includes('"working_set"')) {
         rows = [['c', 3]];
@@ -226,7 +224,7 @@ test("working metadata refuses a recorded base that is not the document's own pi
       } else if (text.includes('"collection_document_version"')) {
         rows = pinned;
       }
-      return { rows };
+      return Promise.resolve({ rows })
     });
     await assert.rejects(
       matchLiveMetadata({

@@ -152,22 +152,27 @@ function fake(world: World = {}) {
     }),
     update: () => ({
       set: (values: unknown) => ({
-        where: async () => void updates.push(values),
+        where: () => {
+          updates.push(values);
+          return Promise.resolve();
+        },
       }),
     }),
-    execute: async (statement: SQL) => {
+    execute: (statement: SQL) => {
       const { sql } = new PgDialect().sqlToQuery(statement);
       if (sql.includes('current_setting')) {
-        return { rows: [{ level: 'read committed', previous: '0' }] };
+        return Promise.resolve({
+          rows: [{ level: 'read committed', previous: '0' }],
+        });
       }
       if (sql.includes('clock_timestamp')) {
-        return { rows: [{ live: world.live ?? true }] };
+        return Promise.resolve({ rows: [{ live: world.live ?? true }] });
       }
-      return { rows: [] };
+      return Promise.resolve({ rows: [] });
     },
   };
   const db = {
-    transaction: async (run: (handle: unknown) => Promise<unknown>) => run(tx),
+    transaction:  (run: (handle: unknown) => Promise<unknown>) => Promise.resolve(run(tx)),
   } as unknown as Parameters<typeof admitDecision>[0];
   return { db, log, updates };
 }

@@ -28,6 +28,8 @@ import {
   addMember,
   alice,
   bob,
+  queryOne,
+  queryRows,
   seedStory,
   setAttemptStatus,
   sha256,
@@ -60,19 +62,27 @@ before(async () => {
 });
 
 after(async () => {
-  await c?.end().catch(() => undefined);
-  await fx?.cleanup();
+  await c.end().catch(() => undefined);
+  await fx.cleanup();
 });
 
-const rows = async (text: string, params: unknown[] = []) =>
-  (await c.query(text, params)).rows;
+interface IdRow {
+  id: string;
+}
+
+const rows = <T extends Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+) => queryRows<T>(c, text, params);
 
 const managedCollectionId = async (storyId: string): Promise<string> =>
   (
-    await rows('select managed_collection_id as id from story where id = $1', [
-      storyId,
-    ])
-  )[0]!.id as string;
+    await queryOne<IdRow>(
+      c,
+      'select managed_collection_id as id from story where id = $1',
+      [storyId],
+    )
+  ).id;
 
 const refusePublication = (run: () => Promise<unknown>, code: string) =>
   assert.rejects(run, (error: unknown) => {

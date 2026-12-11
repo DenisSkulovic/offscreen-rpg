@@ -41,19 +41,20 @@ function fakeDb(answer: (text: string, params: unknown[]) => Rows) {
   const statements: string[] = [];
   const inserted: { digest: string; class: string }[] = [];
   const tx = {
-    execute: async (query: SQL) => {
+    execute:  (query: SQL) => {
       const built = new PgDialect().sqlToQuery(query);
       statements.push(built.sql);
       // The finance transaction restores the lock timeout it read.
       if (built.sql.includes("current_setting('lock_timeout')")) {
-        return { rows: [{ previous: '0' }] };
+        return Promise.resolve({ rows: [{ previous: '0' }] });
       }
-      return { rows: answer(built.sql, built.params) };
+      return Promise.resolve({ rows: answer(built.sql, built.params) });
     },
     insert: () => ({
       values: (row: { digest: string; class: string }) => ({
-        onConflictDoUpdate: async () => {
+        onConflictDoUpdate:  () => {
           inserted.push(row);
+          return Promise.resolve();
         },
       }),
     }),
@@ -484,7 +485,7 @@ const wireStep = {
 };
 const request = {} as Parameters<typeof prepareStableWire>[2];
 const invoker = (...texts: string[]) => ({
-  prepareWire: async () => wire(texts.shift()!),
+  prepareWire:  () => Promise.resolve(wire(texts.shift()!)),
 });
 
 test('identical wire bytes pass without touching the database', async () => {
@@ -632,10 +633,10 @@ function moneyFake(world: Money = {}) {
   const calls: unknown[] = [];
   const call =
     <T>(name: string, result: T) =>
-    async (_tx: unknown, _fin: unknown, input: unknown) => {
+     (_tx: unknown, _fin: unknown, input: unknown) => {
       log.push(name);
       calls.push(input);
-      return result;
+      return Promise.resolve(result)
     };
   const find = (pattern: RegExp) =>
     fake.statements.filter((s) => pattern.test(s));

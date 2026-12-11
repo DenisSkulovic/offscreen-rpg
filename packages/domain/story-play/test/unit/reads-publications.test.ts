@@ -65,14 +65,18 @@ test('the foundation is never listed or served: both reads select passages only'
     await listPublications(listed.db, actor, { storyId: id(1) }),
     { kind: 'ok', publications: [] },
   );
-  assert.deepEqual(params(listed.wheres[2]!), [id(1), 'passage']);
+  const listedWhere = listed.wheres[2];
+  assert.ok(listedWhere);
+  assert.deepEqual(params(listedWhere), [id(1), 'passage']);
 
   const one = fakeDb([[member], [root], []]);
   assert.deepEqual(
     await readPublication(one.db, actor, { storyId: id(1), sequence: 1 }),
     { kind: 'not-available' },
   );
-  assert.deepEqual(params(one.wheres[2]!), [id(1), 'passage', 1]);
+  const oneWhere = one.wheres[2];
+  assert.ok(oneWhere);
+  assert.deepEqual(params(oneWhere), [id(1), 'passage', 1]);
 });
 
 test('the cursor pages older sequences of its own story only', async () => {
@@ -81,7 +85,9 @@ test('the cursor pages older sequences of its own story only', async () => {
     storyId: id(1),
     cursor: encodePublicationCursor(id(1), 7),
   });
-  assert.deepEqual(params(older.wheres[2]!), [id(1), 'passage', 7]);
+  const olderWhere = older.wheres[2];
+  assert.ok(olderWhere);
+  assert.deepEqual(params(olderWhere), [id(1), 'passage', 7]);
   for (const cursor of [encodePublicationCursor(id(2), 7), 'junk']) {
     assert.deepEqual(
       await listPublications(fakeDb([[member], [root]]).db, actor, {
@@ -95,19 +101,19 @@ test('the cursor pages older sequences of its own story only', async () => {
 
 test('an erased or corrupt body is content_unavailable and a busy codec content_busy', async () => {
   await assert.rejects(
-    passageText(async () => ({ kind: 'not-available' })),
+    passageText(() => Promise.resolve({ kind: 'not-available' })),
     { code: 'content_unavailable' },
   );
   await assert.rejects(
-    passageText(async () => {
-      throw new CorruptContentError('chain does not end in a full frame');
-    }),
+    passageText(() =>
+      Promise.reject(
+        new CorruptContentError('chain does not end in a full frame'),
+      ),
+    ),
     { code: 'content_unavailable' },
   );
   await assert.rejects(
-    passageText(async () => {
-      throw new CodecBusyError();
-    }),
+    passageText(() => Promise.reject(new CodecBusyError())),
     (error) =>
       error instanceof StoryReadRefusal && error.code === 'content_busy',
   );

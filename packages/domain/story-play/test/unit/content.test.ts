@@ -37,7 +37,8 @@ test('prepareContent digests the exact text and verifies by decoding', async () 
   assert.equal(p.digest, digestOf(text));
   assert.equal(p.byteLength, Buffer.byteLength(text));
   assert.equal(p.base, undefined);
-  assert.equal(await decodeChain([p.full!], p.digest), text);
+  assert.ok(p.full);
+  assert.equal(await decodeChain([p.full], p.digest), text);
 });
 
 test('prepareContent prepares a delta against the captured base that decodes to the digest', async () => {
@@ -47,8 +48,9 @@ test('prepareContent prepares a delta against the captured base that decodes to 
     text: after,
     base: { digest: digestOf(before), text: before },
   });
-  assert.equal(p.base?.digest, digestOf(before));
-  assert.equal(p.base?.delta.encoding, 'zstd-delta');
+  assert.ok(p.base);
+  assert.equal(p.base.digest, digestOf(before));
+  assert.equal(p.base.delta.encoding, 'zstd-delta');
   assert.ok(p.base.delta.payload.length < p.byteLength);
 });
 

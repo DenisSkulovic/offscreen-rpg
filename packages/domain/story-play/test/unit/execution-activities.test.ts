@@ -87,7 +87,7 @@ const usageReads = (actorId: string) =>
   usageSelects({ usage_operation: [operationRow({ actorId })] });
 
 /** Custody fakes that record their order; the Models lane between them is real. */
-async function runStep(
+function runStep(
   custody: Partial<Record<keyof StepCustody, unknown>> = {},
   cost: object = KNOWN,
   tokens?: object,
@@ -101,44 +101,52 @@ async function runStep(
   const settled: Record<string, unknown>[] = [];
   const committed = (value: unknown) => ({ status: 'committed', value });
   const fakes: Record<string, unknown> = {
-    purposePolicyForStep: async () => ({
-      maxOutputTokensPerStep: 65536,
-      modelId: 'test/model',
-      transport: 'scripted',
-    }),
-    captureBodies: async (
+    purposePolicyForStep: () =>
+      Promise.resolve({
+        maxOutputTokensPerStep: 65536,
+        modelId: 'test/model',
+        transport: 'scripted',
+      }),
+    captureBodies: (
       _db: unknown,
       _identity: unknown,
       bodies: unknown[],
-    ) => bodies.map((_, i) => ({ digest: `d${i}`, erased: false })),
-    prepareStableWire: async (
+    ) =>
+      Promise.resolve(
+        bodies.map((_, i) => ({ digest: `d${String(i)}`, erased: false })),
+      ),
+    prepareStableWire: (
       _db: unknown,
       _invoker: unknown,
       request: unknown,
     ) => {
       sent.push(request);
-      return {
+      return Promise.resolve({
         kind: 'stable',
         wire: { sha256: 'w', size: 1, bytes: new Uint8Array(1) },
-      };
-    },
-    reserveStep: async (_db: unknown, _deps: unknown, input: unknown) => {
-      sent.push(input);
-      return committed({ kind: 'reserved', binding: {}, usageAttemptId: 'u' });
-    },
-    authorizeStep: async () => ({ kind: 'authorized', permit: {} }),
-    releaseUnsentStep: async () => committed({ kind: 'released' }),
-    storeResult: async () => ({ digest: 'r', erased: false }),
-    settleStep: async (_db: unknown, input: Record<string, unknown>) => {
-      settled.push(input);
-      return committed({
-        kind: 'settled',
-        financialDisposition: 'compatible',
-        status: 'proposals',
-        reason: null,
       });
     },
-    recordEffectId: async () => committed({}),
+    reserveStep: (_db: unknown, _deps: unknown, input: unknown) => {
+      sent.push(input);
+      return Promise.resolve(
+        committed({ kind: 'reserved', binding: {}, usageAttemptId: 'u' }),
+      );
+    },
+    authorizeStep: () => Promise.resolve({ kind: 'authorized', permit: {} }),
+    releaseUnsentStep: () => Promise.resolve(committed({ kind: 'released' })),
+    storeResult: () => Promise.resolve({ digest: 'r', erased: false }),
+    settleStep: (_db: unknown, input: Record<string, unknown>) => {
+      settled.push(input);
+      return Promise.resolve(
+        committed({
+          kind: 'settled',
+          financialDisposition: 'compatible',
+          status: 'proposals',
+          reason: null,
+        }),
+      );
+    },
+    recordEffectId: () => Promise.resolve(committed({})),
     consumePermit: () => ({ status: 'consumed' }),
     ...custody,
   };
@@ -158,12 +166,9 @@ async function runStep(
       custody: traced,
       preview,
       invoker: {
-        prepareWire: async () => {
-          throw new Error('faked by custody');
-        },
-        invoke: async () => {
-          throw new Error('Story Play does not call invoke yet');
-        },
+        prepareWire: () => Promise.reject(new Error('faked by custody')),
+        invoke: () =>
+          Promise.reject(new Error('Story Play does not call invoke yet')),
         invokeNative: async (request, ctx) => {
           sent.push(request);
           order.push('send');
@@ -209,7 +214,7 @@ async function runStep(
 }
 
 test('a step captures, reserves, authorizes, sends once and settles in order', async () => {
-  const { outcome, order, settled } = await runStep();
+  const { outcome, order, settled } = runStep();
   assert.equal((await outcome).kind, 'proposals');
   assert.deepEqual(
     order.filter((name) => name !== 'consumePermit'),
@@ -259,7 +264,7 @@ test('live writer policy carries the native input ceiling used when reserving a 
 test('only a development deployment with a preview transport publishes anything', async () => {
   const published: string[] = [];
   const redis = {
-    publish: async (channel: string) => void published.push(channel),
+    publish:  (channel: string) => Promise.resolve(void published.push(channel)),
   };
   const db = {} as Db;
   for (const deploymentLabel of ['production', 'staging', undefined]) {
@@ -270,7 +275,7 @@ test('only a development deployment with a preview transport publishes anything'
     );
     assert.equal(preview, undefined);
     await (
-      await runStep({}, KNOWN, undefined, preview)
+      runStep({}, KNOWN, undefined, preview)
     ).outcome;
   }
   const development = {
@@ -280,7 +285,7 @@ test('only a development deployment with a preview transport publishes anything'
   assert.equal(installPreviewPublisher(db, development, undefined), undefined);
   // No designated inspector: installed, and still silent.
   await (
-    await runStep(
+    runStep(
       {},
       KNOWN,
       undefined,
@@ -293,10 +298,10 @@ test('only a development deployment with a preview transport publishes anything'
 
 test('a step offers its deltas to the installed preview under its own identity', async () => {
   const seen: unknown[] = [];
-  const { outcome } = await runStep({}, KNOWN, undefined, {
-    forStep: (target) => async (text) => {
+  const { outcome } = runStep({}, KNOWN, undefined, {
+    forStep: (target) => (text) => {
       seen.push({ ...target, text });
-      return true;
+      return Promise.resolve(true);
     },
   });
   assert.equal((await outcome).kind, 'proposals');
@@ -316,13 +321,13 @@ test(
     });
     let publisherInvoked = false;
     const preview: PreviewPublisher = {
-      forStep: () => async () => {
+      forStep: () => () => {
         publisherInvoked = true;
         return publishGate;
       },
     };
     try {
-      const { outcome, settled } = await runStep({}, KNOWN, undefined, preview);
+      const { outcome, settled } = runStep({}, KNOWN, undefined, preview);
       assert.equal((await outcome).kind, 'proposals');
       assert.equal(publisherInvoked, true);
       assert.deepEqual(settled[0]!.evidence, {
@@ -340,12 +345,12 @@ test(
 test('a rejecting preview publisher does not change generation or settlement', async () => {
   let publisherInvoked = false;
   const preview: PreviewPublisher = {
-    forStep: () => async () => {
+    forStep: () => () => {
       publisherInvoked = true;
-      throw new Error('preview broker failed');
+      return Promise.reject(new Error('preview broker failed'));
     },
   };
-  const { outcome, settled } = await runStep({}, KNOWN, undefined, preview);
+  const { outcome, settled } = runStep({}, KNOWN, undefined, preview);
   assert.equal((await outcome).kind, 'proposals');
   assert.equal(publisherInvoked, true);
   assert.deepEqual(settled[0]!.evidence, {
@@ -356,7 +361,7 @@ test('a rejecting preview publisher does not change generation or settlement', a
 });
 
 test('the quoted output cap is on the checked wire and on the send', async () => {
-  const { outcome, sent } = await runStep();
+  const { outcome, sent } = runStep();
   await outcome;
   assert.deepEqual(
     sent.map((s) => (s as { maxOutputTokens: number }).maxOutputTokens),
@@ -365,12 +370,12 @@ test('the quoted output cap is on the checked wire and on the send', async () =>
 });
 
 test('a lower route output ceiling applies on the wire, quote and send', async () => {
-  const { outcome, sent } = await runStep({
-    purposePolicyForStep: async () => ({
+  const { outcome, sent } = runStep({
+    purposePolicyForStep:  () => Promise.resolve(({
       maxOutputTokensPerStep: 3,
       modelId: 'test/model',
       transport: 'scripted',
-    }),
+    })),
   });
   await outcome;
   assert.deepEqual(
@@ -380,12 +385,12 @@ test('a lower route output ceiling applies on the wire, quote and send', async (
 });
 
 test('the remaining turn output budget still wins when it is lower', async () => {
-  const { outcome, sent } = await runStep({
-    purposePolicyForStep: async () => ({
+  const { outcome, sent } = runStep({
+    purposePolicyForStep:  () => Promise.resolve(({
       maxOutputTokensPerStep: 100,
       modelId: 'test/model',
       transport: 'scripted',
-    }),
+    })),
   });
   await outcome;
   assert.deepEqual(
@@ -396,7 +401,7 @@ test('the remaining turn output budget still wins when it is lower', async () =>
 
 test('reported token counts reach settlement; an unreported one stays absent', async () => {
   const measurements = async (tokens: object) => {
-    const { outcome, settled } = await runStep({}, KNOWN, tokens);
+    const { outcome, settled } = runStep({}, KNOWN, tokens);
     await outcome;
     return (settled[0]!.evidence as { measurements: unknown }).measurements;
   };
@@ -409,7 +414,7 @@ test('reported token counts reach settlement; an unreported one stays absent', a
 });
 
 test('an unknown cost is settled as unknown and ends the turn', async () => {
-  const { outcome, settled } = await runStep({}, { state: 'absent' });
+  const { outcome, settled } = runStep({}, { state: 'absent' });
   assert.equal((await outcome).kind, 'unknown');
   assert.equal(
     (settled[0]!.evidence as { amountLexeme: unknown }).amountLexeme,
@@ -418,7 +423,7 @@ test('an unknown cost is settled as unknown and ends the turn', async () => {
 });
 
 test('different provider generation ids fail the step and retain unresolved custody', async () => {
-  const { outcome, settled } = await runStep({}, KNOWN, undefined, undefined, {
+  const { outcome, settled } = runStep({}, KNOWN, undefined, undefined, {
     invokeNative: async (request, ctx) => {
       await ctx.onEffectId('gen-a');
       await ctx.onEffectId('gen-b');
@@ -436,11 +441,11 @@ test('different provider generation ids fail the step and retain unresolved cust
 });
 
 test('a lane refusal at T1 sends nothing and keeps the Usage reason', async () => {
-  const { outcome, order } = await runStep({
-    reserveStep: async () => ({
+  const { outcome, order } = runStep({
+    reserveStep:  () => Promise.resolve(({
       status: 'committed',
       value: { kind: 'refused', reason: 'unresolved_effect' },
-    }),
+    })),
   });
   assert.deepEqual(await outcome, {
     kind: 'refused',
@@ -450,20 +455,20 @@ test('a lane refusal at T1 sends nothing and keeps the Usage reason', async () =
 });
 
 test('an unacknowledged T2 or settlement is thrown to recovery', async () => {
-  const t2 = await runStep({
-    authorizeStep: async () => ({ kind: 'commit_unknown' }),
+  const t2 = runStep({
+    authorizeStep:  () => Promise.resolve(({ kind: 'commit_unknown' })),
   });
   await assert.rejects(t2.outcome, StepUnacknowledged);
   assert.ok(!t2.order.includes('send'));
-  const b = await runStep({
-    settleStep: async () => ({ status: 'commitUnknown' }),
+  const b = runStep({
+    settleStep:  () => Promise.resolve(({ status: 'commitUnknown' })),
   });
   await assert.rejects(b.outcome, StepUnacknowledged);
 });
 
 test('an erased result is settled and never returned', async () => {
-  const { outcome } = await runStep({
-    settleStep: async () => ({
+  const { outcome } = runStep({
+    settleStep:  () => Promise.resolve(({
       status: 'committed',
       value: {
         kind: 'settled',
@@ -471,14 +476,14 @@ test('an erased result is settled and never returned', async () => {
         status: 'failed',
         reason: 'content-erased',
       },
-    }),
+    })),
   });
   assert.deepEqual(await outcome, { kind: 'failed', code: 'content-erased' });
 });
 
 test('a held financial disposition ends the turn without returning the answer', async () => {
-  const { outcome } = await runStep({
-    settleStep: async () => ({
+  const { outcome } = runStep({
+    settleStep:  () => Promise.resolve(({
       status: 'committed',
       value: {
         kind: 'settled',
@@ -486,14 +491,14 @@ test('a held financial disposition ends the turn without returning the answer', 
         status: 'failed',
         reason: 'settled-held',
       },
-    }),
+    })),
   });
   assert.deepEqual(await outcome, { kind: 'failed', code: 'settled-held' });
 });
 
 test('an unresolved financial disposition ends the turn even when cost and effect id are known', async () => {
-  const { outcome } = await runStep({
-    settleStep: async () => ({
+  const { outcome } = runStep({
+    settleStep:  () => Promise.resolve(({
       status: 'committed',
       value: {
         kind: 'settled',
@@ -501,7 +506,7 @@ test('an unresolved financial disposition ends the turn even when cost and effec
         status: 'unknown',
         reason: 'financial-settlement-unresolved',
       },
-    }),
+    })),
   });
   assert.deepEqual(await outcome, { kind: 'unknown', code: 'pending' });
 });
@@ -515,7 +520,7 @@ for (const [name, patch, stop] of [
   ],
 ] as const) {
   test(`${name}: the native result is charged but never stored or returned as an answer`, async () => {
-    const { outcome, order, settled } = await runStep(
+    const { outcome, order, settled } = runStep(
       {},
       KNOWN,
       undefined,
@@ -541,14 +546,14 @@ for (const [name, patch, stop] of [
 
 test('capture and storage are asked under the attempt identity', async () => {
   const identities: unknown[] = [];
-  const { outcome } = await runStep({
-    captureBodies: async (_: unknown, identity: unknown, bodies: unknown[]) => {
+  const { outcome } = runStep({
+    captureBodies:  (_: unknown, identity: unknown, bodies: unknown[]) => {
       identities.push(identity);
-      return bodies.map((_, i) => ({ digest: `d${i}`, erased: false }));
+      return Promise.resolve(bodies.map((_, i) => ({ digest: `d${i}`, erased: false })))
     },
-    storeResult: async (_: unknown, identity: unknown) => {
+    storeResult:  (_: unknown, identity: unknown) => {
       identities.push(identity);
-      return { digest: 'r', erased: false };
+      return Promise.resolve({ digest: 'r', erased: false })
     },
   });
   await outcome;
@@ -562,9 +567,9 @@ test('capture and storage are asked under the attempt identity', async () => {
 });
 
 test('a denied input capture reserves and sends nothing', async () => {
-  const { outcome, order } = await runStep({
-    captureBodies: async () => {
-      throw new AuthorityDenied();
+  const { outcome, order } = runStep({
+    captureBodies:  () => {
+      return Promise.reject(new AuthorityDenied())
     },
   });
   await assert.rejects(outcome, AuthorityDenied);
@@ -573,7 +578,7 @@ test('a denied input capture reserves and sends nothing', async () => {
 
 test('an answer that may not be stored is charged and never returned', async () => {
   // Settlement still answers `proposals` here: the step drops the answer by itself.
-  const { outcome, settled } = await runStep({ storeResult: async () => null });
+  const { outcome, settled } = runStep({ storeResult:  () => Promise.resolve(null) });
   assert.deepEqual(await outcome, { kind: 'failed', code: 'content-erased' });
   assert.deepEqual(settled[0]!.outcome, {
     status: 'failed',
@@ -615,7 +620,7 @@ interface World {
 
 const CAPTURE = {
   profile: { revisionId: 'profile-1', skillVersionIds: [] },
-} as unknown as Parameters<typeof admissionCompositionDigest>[2];
+};
 
 /** The Activities over one stored attempt and a composed writer with a real tracker. */
 function writerRig(world: World = {}) {
@@ -628,7 +633,7 @@ function writerRig(world: World = {}) {
   const dispatched: unknown[] = [];
   const closes: unknown[] = [];
   const tracker = new ReadObservationTracker({
-    resolve: async () => undefined,
+    resolve:  () => Promise.resolve(undefined),
   });
   const row = {
     story_id: 's',
@@ -660,9 +665,9 @@ function writerRig(world: World = {}) {
     authority: { scripted: ACTIVITY_POLICY },
     invokers: {
       scripted: {
-        invokeNative: async (request: unknown) => {
+        invokeNative:  (request: unknown) => {
           dispatched.push(request);
-          return { kind: 'ok' };
+          return Promise.resolve({ kind: 'ok' })
         },
       } as never,
     },
@@ -676,15 +681,15 @@ function writerRig(world: World = {}) {
       ...world.runtime,
     }),
     operations: {
-      bindAttempt: async () => ({
+      bindAttempt:  () => Promise.resolve(({
         status: 'committed',
         value: { kind: 'bound', storyId: 's' },
-      }),
-      closeAttempt: async (_: unknown, input: unknown) => {
+      })),
+      closeAttempt:  (_: unknown, input: unknown) => {
         closes.push(input);
-        return { status: 'committed', value: { kind: 'sealed' } };
+        return Promise.resolve({ status: 'committed', value: { kind: 'sealed' } })
       },
-      readCapture: async () => CAPTURE,
+      readCapture:  () => Promise.resolve(CAPTURE),
       composeWriterMission: async () => {
         composed.push(1);
         const actual = await writerToolDefinition('initialization', false);
@@ -838,9 +843,9 @@ test('not-invoked rows need the same executor on a live attempt', async () => {
   const run = async (status: string, executor: string) => {
     const statements: string[] = [];
     const tx = {
-      execute: async (query: SQL) => {
+      execute:  (query: SQL) => {
         statements.push(new PgDialect().sqlToQuery(query).sql);
-        return { rows: [{ status, executor_ref: 'e' }] };
+        return Promise.resolve({ rows: [{ status, executor_ref: 'e' }] })
       },
     } as unknown as Tx;
     const db = {
@@ -873,9 +878,9 @@ test('abandon closes only this Run or an unbound attempt, and failures are sanit
   const abandon = async (bound: string | null) => {
     const activities = createActivities({
       db: {
-        execute: async () => ({
+        execute:  () => Promise.resolve(({
           rows: [{ story_id: 's', executor_ref: bound }],
-        }),
+        })),
       },
       runtime: () => ({
         run: { namespace: 'n', workflowId: 'w', runId: 'r' },
@@ -883,13 +888,13 @@ test('abandon closes only this Run or an unbound attempt, and failures are sanit
         heartbeat: () => undefined,
       }),
       operations: {
-        closeAttempt: async () => {
+        closeAttempt:  () => {
           closes.push('bound');
-          return { status: 'committed', value: { kind: 'sealed' } };
+          return Promise.resolve({ status: 'committed', value: { kind: 'sealed' } })
         },
-        closeUnboundAttempt: async () => {
+        closeUnboundAttempt:  () => {
           closes.push('unbound');
-          return { status: 'commitUnknown' };
+          return Promise.resolve({ status: 'commitUnknown' })
         },
       },
     } as unknown as StoryPlayActivityDeps);
@@ -951,7 +956,7 @@ test('a returned result is unchanged and reported as completed, refusal or not',
   const result = { kind: 'refused', reason: 'secret-result' };
   assert.equal(
     await recovering(
-      async () => result,
+       () => Promise.resolve(result),
       (report) => reports.push(report),
     ),
     result,
@@ -971,8 +976,8 @@ test('a thrown failure is reported by its fixed code and thrown as without repor
     [cancelled, 'cancelled', undefined],
   ] as const;
   for (const [error, event, failureCode] of cases) {
-    const fail = async () => {
-      throw error;
+    const fail =  () => {
+      return Promise.reject(error)
     };
     const reports: ActivityReport[] = [];
     const thrownBy = (run: Promise<unknown>) =>
@@ -1007,10 +1012,10 @@ test('a reporting callback that throws changes neither result nor failure', asyn
     calls += 1;
     throw new Error('reporter');
   };
-  assert.equal(await recovering(async () => 'done', broken), 'done');
+  assert.equal(await recovering( () => Promise.resolve('done'), broken), 'done');
   await assert.rejects(
-    recovering(async () => {
-      throw new AuthorityDenied();
+    recovering( () => {
+      return Promise.reject(new AuthorityDenied())
     }, broken),
     { type: 'story_play_authority_denied' },
   );
@@ -1019,8 +1024,8 @@ test('a reporting callback that throws changes neither result nor failure', asyn
 
 test('every Activity reports under its own name', async () => {
   const reports: ActivityReport[] = [];
-  const fail = async () => {
-    throw new Error('secret-error');
+  const fail =  () => {
+    return Promise.reject(new Error('secret-error'))
   };
   const activities = createActivities({
     db: {},
@@ -1081,7 +1086,7 @@ async function completing(
   reportActivity?: StoryPlayActivityDeps['reportActivity'],
 ) {
   const reports: ActivityReport[] = [];
-  const committed = async () => ({ status: 'committed', value: result });
+  const committed =  () => Promise.resolve(({ status: 'committed', value: result }));
   const activities = createActivities({
     // No working set ends `bind` before it composes a writer.
     db: ownedDb({ set_id: null }),
@@ -1092,7 +1097,7 @@ async function completing(
       },
     },
     invokers: {
-      scripted: { invokeNative: async () => ({ kind: 'ok' }) } as never,
+      scripted: { invokeNative:  () => Promise.resolve(({ kind: 'ok' })) } as never,
     },
     log: () => assert.fail('nothing to log'),
     runtime: () => ({ run: RUN }),
@@ -1101,10 +1106,10 @@ async function completing(
     operations: {
       bindAttempt: committed,
       closeAttempt: committed,
-      publishAttempt: async () => result,
+      publishAttempt:  () => Promise.resolve(result),
       financeTransaction: committed,
-      startAttempt: async () => 'started',
-      reconcile: async () => result,
+      startAttempt:  () => Promise.resolve('started'),
+      reconcile:  () => Promise.resolve(result),
     },
   } as unknown as StoryPlayActivityDeps);
   const returned = await (
@@ -1175,16 +1180,16 @@ test('a bound mission reports only that it was bound', async () => {
     db: ownedDb({ set_id: 'set', base_edition: 1, collection_id: 'c' }),
     authority: { scripted: ACTIVITY_POLICY },
     invokers: {
-      scripted: { invokeNative: async () => ({ kind: 'ok' }) } as never,
+      scripted: { invokeNative:  () => Promise.resolve(({ kind: 'ok' })) } as never,
     },
     runtime: () => ({ run: RUN }),
     reportActivity: (report: ActivityReport) => reports.push(report),
     operations: {
-      readCapture: async () => CAPTURE,
-      bindAttempt: async () => ({
+      readCapture:  () => Promise.resolve(CAPTURE),
+      bindAttempt:  () => Promise.resolve(({
         status: 'committed',
         value: { kind: 'bound', deadline: '2030-01-01T00:00:00Z' },
-      }),
+      })),
       composeWriterMission: async () => ({
         mission: 'secret-prompt',
         definition: await writerToolDefinition('initialization', false),
@@ -1425,7 +1430,7 @@ async function tracedStep(
   cost: object = KNOWN,
   invoker?: Partial<GenerateStepContext['invoker']>,
 ) {
-  const { outcome, facts } = await runStep(
+  const { outcome, facts } = runStep(
     custody,
     cost,
     undefined,
@@ -1439,16 +1444,16 @@ async function tracedStep(
 test('step facts follow custody branches', async () => {
   assert.deepEqual(
     await tracedStep({
-      reserveStep: async () => ({
+      reserveStep:  () => Promise.resolve(({
         status: 'committed',
         value: { kind: 'refused', reason: 'x' },
-      }),
+      })),
     }),
     { dispatch: 'unknown', modelName: 'test/model', transport: 'scripted' },
   );
   {
-    const { outcome, facts } = await runStep({
-      reserveStep: async () => ({ status: 'commitUnknown' }),
+    const { outcome, facts } = runStep({
+      reserveStep:  () => Promise.resolve(({ status: 'commitUnknown' })),
     });
     await assert.rejects(outcome, StepUnacknowledged);
     assert.deepEqual(present(facts), {
@@ -1460,7 +1465,7 @@ test('step facts follow custody branches', async () => {
   }
   assert.deepEqual(
     await tracedStep({
-      authorizeStep: async () => ({ kind: 'refused', reason: 'x' }),
+      authorizeStep:  () => Promise.resolve(({ kind: 'refused', reason: 'x' })),
     }),
     {
       dispatch: 'not_sent',
@@ -1469,8 +1474,8 @@ test('step facts follow custody branches', async () => {
     },
   );
   {
-    const { outcome, facts } = await runStep({
-      authorizeStep: async () => ({ kind: 'no_permit', reason: 'x' }),
+    const { outcome, facts } = runStep({
+      authorizeStep:  () => Promise.resolve(({ kind: 'no_permit', reason: 'x' })),
     });
     await assert.rejects(outcome, StepUnacknowledged);
     assert.deepEqual(present(facts), {
@@ -1481,8 +1486,8 @@ test('step facts follow custody branches', async () => {
     });
   }
   {
-    const { outcome, facts } = await runStep({
-      authorizeStep: async () => ({ kind: 'commit_unknown' }),
+    const { outcome, facts } = runStep({
+      authorizeStep:  () => Promise.resolve(({ kind: 'commit_unknown' })),
     });
     await assert.rejects(outcome, StepUnacknowledged);
     assert.deepEqual(present(facts), {
@@ -1493,8 +1498,8 @@ test('step facts follow custody branches', async () => {
     });
   }
   {
-    const { outcome, facts } = await runStep({
-      settleStep: async () => ({ status: 'commitUnknown' }),
+    const { outcome, facts } = runStep({
+      settleStep:  () => Promise.resolve(({ status: 'commitUnknown' })),
     });
     await assert.rejects(outcome, StepUnacknowledged);
     assert.deepEqual(present(facts), {
@@ -1506,7 +1511,7 @@ test('step facts follow custody branches', async () => {
   }
   assert.deepEqual(
     await tracedStep({
-      settleStep: async () => ({
+      settleStep:  () => Promise.resolve(({
         status: 'committed',
         value: {
           kind: 'settled',
@@ -1514,7 +1519,7 @@ test('step facts follow custody branches', async () => {
           status: 'failed',
           reason: 'settled-held',
         },
-      }),
+      })),
     }),
     {
       dispatch: 'sent',
@@ -1524,7 +1529,7 @@ test('step facts follow custody branches', async () => {
     },
   );
   {
-    const { outcome, facts } = await runStep({}, KNOWN, undefined, undefined, {
+    const { outcome, facts } = runStep({}, KNOWN, undefined, undefined, {
       invokeNative: async (_request, ctx) => {
         await ctx.onEffectId('a');
         await ctx.onEffectId('b');
@@ -1546,12 +1551,12 @@ test('step facts follow custody branches', async () => {
   }
   {
     // The lane still asks to release a try that authorization already released.
-    const { outcome, facts } = await runStep({
-      authorizeStep: async () => ({ kind: 'refused', reason: 'x' }),
-      releaseUnsentStep: async () => ({
+    const { outcome, facts } = runStep({
+      authorizeStep:  () => Promise.resolve(({ kind: 'refused', reason: 'x' })),
+      releaseUnsentStep:  () => Promise.resolve(({
         status: 'committed',
         value: { kind: 'dispatched' },
-      }),
+      })),
     });
     await assert.rejects(outcome, StepUnacknowledged);
     assert.deepEqual(present(facts), {
@@ -1562,7 +1567,7 @@ test('step facts follow custody branches', async () => {
   }
 });
 
-const unresolvedSettlement = async () => ({
+const unresolvedSettlement =  () => Promise.resolve(({
   status: 'committed',
   value: {
     kind: 'settled',
@@ -1570,10 +1575,10 @@ const unresolvedSettlement = async () => ({
     status: 'failed',
     reason: 'pending',
   },
-});
+}));
 
 test('step facts for a scripted send carry the exact cost and known tokens', async () => {
-  const { outcome, facts, settled } = await runStep(
+  const { outcome, facts, settled } = runStep(
     {},
     { state: 'known', value: '0.012345' },
     { input: 11, output: 7 },
@@ -1592,7 +1597,7 @@ test('step facts for a scripted send carry the exact cost and known tokens', asy
 });
 
 test('step facts for a scripted send omit tokens that were not reported', async () => {
-  const { outcome, facts } = await runStep();
+  const { outcome, facts } = runStep();
   await outcome;
   const seen = present(facts) as StepFacts;
   assert.equal(seen.costUsd, '0.01');
@@ -1601,8 +1606,8 @@ test('step facts for a scripted send omit tokens that were not reported', async 
 });
 
 test('step facts for an acknowledged unsent release have no charge or settlement', async () => {
-  const { outcome, facts, order, settled } = await runStep({
-    authorizeStep: async () => ({ kind: 'denied', reason: 'x' }),
+  const { outcome, facts, order, settled } = runStep({
+    authorizeStep:  () => Promise.resolve(({ kind: 'denied', reason: 'x' })),
   });
   assert.deepEqual(await outcome, { kind: 'refused', code: 'x' });
   assert.ok(order.includes('releaseUnsentStep'));
@@ -1615,11 +1620,11 @@ test('step facts for an acknowledged unsent release have no charge or settlement
 });
 
 test('step facts for a committed settlement refusal have no cost', async () => {
-  const { outcome, facts } = await runStep({
-    settleStep: async () => ({
+  const { outcome, facts } = runStep({
+    settleStep:  () => Promise.resolve(({
       status: 'committed',
       value: { kind: 'refused', reason: 'x' },
-    }),
+    })),
   });
   await outcome;
   assert.deepEqual(present(facts), {
@@ -1631,7 +1636,7 @@ test('step facts for a committed settlement refusal have no cost', async () => {
 });
 
 test('step facts for an unresolved settlement have no cost', async () => {
-  const { outcome, facts } = await runStep({
+  const { outcome, facts } = runStep({
     settleStep: unresolvedSettlement,
   });
   await outcome;
@@ -1641,8 +1646,8 @@ test('step facts for an unresolved settlement have no cost', async () => {
 });
 
 test('step facts for an unknown settlement commit have no cost', async () => {
-  const { outcome, facts } = await runStep({
-    settleStep: async () => ({ status: 'commitUnknown' }),
+  const { outcome, facts } = runStep({
+    settleStep:  () => Promise.resolve(({ status: 'commitUnknown' })),
   });
   await assert.rejects(outcome, StepUnacknowledged);
   const seen = present(facts) as StepFacts;
@@ -1651,14 +1656,14 @@ test('step facts for an unknown settlement commit have no cost', async () => {
 });
 
 test('step facts for a native throw without an effect identity say dispatch unknown and no cost', async () => {
-  const { outcome, facts } = await runStep(
+  const { outcome, facts } = runStep(
     { settleStep: unresolvedSettlement },
     KNOWN,
     undefined,
     undefined,
     {
-      invokeNative: async () => {
-        throw new Error('native exploded');
+      invokeNative:  () => {
+        return Promise.reject(new Error('native exploded'))
       },
     },
   );
@@ -1672,15 +1677,15 @@ test('step facts for a never-settling native call without an effect identity say
   const caller = new AbortController();
   let entered!: () => void;
   const inside = new Promise<void>((resolve) => (entered = resolve));
-  const { outcome, facts } = await runStep(
+  const { outcome, facts } = runStep(
     { settleStep: unresolvedSettlement },
     KNOWN,
     undefined,
     undefined,
     {
-      invokeNative: async () => {
+      invokeNative:  () => {
         entered();
-        return new Promise<never>(() => undefined);
+        return Promise.resolve(new Promise<never>(() => undefined))
       },
     },
     createStepFacts(),
@@ -1716,7 +1721,7 @@ test('a throwing trace callback does not change Activity results or reports', as
     db: ownedDb({ set_id: 'set', base_edition: 1, collection_id: 'c' }),
     authority: { scripted: ACTIVITY_POLICY },
     invokers: {
-      scripted: { invokeNative: async () => ({ kind: 'ok' }) } as never,
+      scripted: { invokeNative:  () => Promise.resolve(({ kind: 'ok' })) } as never,
     },
     runtime: () => ({ run: RUN }),
     reportActivity: (report: ActivityReport) => reports.push(report),
@@ -1724,23 +1729,23 @@ test('a throwing trace callback does not change Activity results or reports', as
       throw new Error('trace exploded');
     },
     operations: {
-      readCapture: async () => CAPTURE,
-      bindAttempt: async () => ({
+      readCapture:  () => Promise.resolve(CAPTURE),
+      bindAttempt:  () => Promise.resolve(({
         status: 'committed',
         value: {
           kind: 'bound',
           storyId: 's',
           deadline: '2030-01-01T00:00:00Z',
         },
-      }),
+      })),
       composeWriterMission: async () => ({
         mission: 'secret mission',
         definition: await writerToolDefinition('initialization', false),
         direction: '',
-        tracker: new ReadObservationTracker({ resolve: async () => undefined }),
+        tracker: new ReadObservationTracker({ resolve:  () => Promise.resolve(undefined) }),
         bindings: {
           toolsFor: () => ({}),
-          invoke: async () => ({ outcome: { kind: 'ok', output: null } }),
+          invoke:  () => Promise.resolve(({ outcome: { kind: 'ok', output: null } })),
         },
       }),
     },
@@ -1762,15 +1767,15 @@ test('wrapped Activities emit traces without input, result or error text', async
       },
     },
     invokers: {
-      scripted: { invokeNative: async () => ({ kind: 'ok' }) } as never,
+      scripted: { invokeNative:  () => Promise.resolve(({ kind: 'ok' })) } as never,
     },
     runtime: () => ({ run: RUN }),
     traceActivity: (trace: TraceRecord) => traces.push(trace),
     operations: {
-      bindAttempt: async () => ({
+      bindAttempt:  () => Promise.resolve(({
         status: 'committed',
         value: { kind: 'refused', reason: 'secret-refusal-reason' },
-      }),
+      })),
     },
   } as unknown as StoryPlayActivityDeps);
   await activities.bind({ attemptId: 'a1' });
@@ -1833,7 +1838,7 @@ test('a writer runs only the tools its admission was granted, cached or rebuilt'
     'initialization',
     CAPTURE,
   );
-  const cached = writerRig({ digest: async () => stored });
+  const cached = writerRig({ digest:  () => Promise.resolve(stored) });
   await cached.activities.invokeTool(toolInput());
   stored = '0'.repeat(64);
   const refusedCall = await cached.activities.invokeTool(toolInput());

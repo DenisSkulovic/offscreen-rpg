@@ -50,16 +50,16 @@ function fakeDb(results: unknown[][][], auditDown = false) {
   const queue = [...results];
   const selects: Statement[] = [];
   const audits: unknown[][] = [];
-  const tx = drizzle(async (sql, params) => {
+  const tx = drizzle( (sql, params) => {
     if (sql.startsWith('insert into "story_diagnostic_access"')) {
       if (auditDown) {
         throw new Error('down');
       }
       audits.push(params);
-      return { rows: [] };
+      return Promise.resolve({ rows: [] });
     }
     selects.push({ sql, params });
-    return { rows: queue.shift() ?? [] };
+    return Promise.resolve({ rows: queue.shift() ?? [] });
   });
   const db = {
     transaction: (run: (t: unknown) => unknown) => run(tx),
