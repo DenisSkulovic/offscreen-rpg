@@ -137,7 +137,7 @@ describe('Story composition contracts', () => {
   const Fields = composeStories(fieldStories);
   const Selects = composeStories(selectStories);
 
-  it('opens the dropdown with its label naming the group', async () => {
+  it('DS-20 opens the dropdown with its label naming the group', async () => {
     const user = userEvent.setup();
     render(<Dropdowns.Actions />);
     await user.click(screen.getByRole('button', { name: 'Travel ledger' }));
@@ -146,7 +146,7 @@ describe('Story composition contracts', () => {
     ).toBeInTheDocument();
   });
 
-  it('discards only on the explicit confirm', async () => {
+  it('DS-32 discards only on the explicit confirm', async () => {
     const user = userEvent.setup();
     render(<AlertDialogs.DiscardDraft />);
     const count = screen.getByTestId('discard-count');
@@ -170,7 +170,7 @@ describe('Story composition contracts', () => {
     expect(count).toHaveTextContent('Discarded 1');
   });
 
-  it('links field help and error text to their inputs', () => {
+  it('DS-33 links field help and error text through aria-describedby', () => {
     render(
       <>
         <Fields.Default />
@@ -185,7 +185,7 @@ describe('Story composition contracts', () => {
     expect(code).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('shows the select label while keeping the value as the ID', async () => {
+  it('DS-31 shows the select label while keeping the value as the ID', async () => {
     const user = userEvent.setup();
     render(<Selects.Default />);
     const trigger = screen.getByRole('combobox', { name: 'Option' });
@@ -197,7 +197,7 @@ describe('Story composition contracts', () => {
     expect(screen.getByTestId('select-selected-id')).toHaveTextContent('two');
   });
 
-  it('displays Blue while the selected identity stays blue, then clears', async () => {
+  it('DS-31 shows the combobox label while the value stays the ID, then clears', async () => {
     const user = userEvent.setup();
     render(<Comboboxes.Default />);
     const input = screen.getByRole('combobox', { name: 'Color' });
@@ -214,7 +214,7 @@ describe('Story composition contracts', () => {
 });
 
 describe('Shared fixture select identity', () => {
-  it('shows the neutral choice label and reports its ID', async () => {
+  it('DS-31 shows the neutral choice label and reports its ID', async () => {
     const user = userEvent.setup();
     render(<NeutralComposition />);
     const trigger = screen.getByRole('combobox', { name: 'Choice' });
@@ -226,7 +226,7 @@ describe('Shared fixture select identity', () => {
     );
   });
 
-  it('shows the expression choice label, keeps its ID and the disabled option', async () => {
+  it('DS-31 DS-25 shows the expression choice label, keeps its ID and the disabled option', async () => {
     const user = userEvent.setup();
     render(<ExpressionIsolationFixture />);
     const trigger = screen.getByRole('combobox', { name: 'Choice' });

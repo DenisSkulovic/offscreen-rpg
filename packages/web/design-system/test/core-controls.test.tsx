@@ -2,7 +2,6 @@ import { createRef } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { Button } from '../src/components/button';
 import {
   Combobox,
   ComboboxChips,
@@ -33,7 +32,7 @@ import {
 } from '../src/components/table';
 
 describe('Labelled input', () => {
-  it('associates Label htmlFor with Input id for getByLabelText', () => {
+  it('DS-33 associates Label with Input through htmlFor', () => {
     render(
       <>
         <Label htmlFor="core-name">Name</Label>
@@ -46,7 +45,7 @@ describe('Labelled input', () => {
 });
 
 describe('Field error', () => {
-  it('shows FieldError text and respects caller-set aria-invalid on the control', () => {
+  it('DS-33 shows FieldError text and keeps the caller-set aria-invalid', () => {
     render(
       <Field data-invalid="true">
         <FieldLabel htmlFor="core-code">Code</FieldLabel>
@@ -76,7 +75,7 @@ describe('Field error', () => {
 });
 
 describe('Input', () => {
-  it('forwards ref to the native input and calls onChange when typing', async () => {
+  it('DS-34 forwards ref to the native input and calls onChange when typing', async () => {
     const ref = createRef<HTMLInputElement>();
     const onChange = vi.fn();
     render(<Input ref={ref} onChange={onChange} aria-label="Ref target" />);
@@ -91,24 +90,8 @@ describe('Input', () => {
   });
 });
 
-describe('Button', () => {
-  it('ignores clicks while disabled, including pending represented as disabled', async () => {
-    const onClick = vi.fn();
-    render(
-      <Button disabled onClick={onClick}>
-        Pending
-      </Button>,
-    );
-    const button = screen.getByRole('button', { name: 'Pending' });
-    expect(button).toBeDisabled();
-    await userEvent.click(button);
-    await userEvent.click(button);
-    expect(onClick).not.toHaveBeenCalled();
-  });
-});
-
 describe('Table', () => {
-  it('renders static table markup with header and body text', () => {
+  it('DS-20 renders native table markup with header and body cells', () => {
     render(
       <Table>
         <TableHeader>
@@ -130,23 +113,6 @@ describe('Table', () => {
     expect(table.querySelector('thead')).toBeTruthy();
     expect(table.querySelector('tbody')).toBeTruthy();
     expect(table.querySelector('tr')).toBeTruthy();
-  });
-});
-
-describe('core control exports', () => {
-  it('exposes named components as functions', () => {
-    expect(typeof Button).toBe('function');
-    expect(typeof Input).toBe('function');
-    expect(typeof Label).toBe('function');
-    expect(typeof Field).toBe('function');
-    expect(typeof FieldLabel).toBe('function');
-    expect(typeof FieldError).toBe('function');
-    expect(typeof Table).toBe('function');
-    expect(typeof TableHeader).toBe('function');
-    expect(typeof TableBody).toBe('function');
-    expect(typeof TableRow).toBe('function');
-    expect(typeof TableHead).toBe('function');
-    expect(typeof TableCell).toBe('function');
   });
 });
 
@@ -174,7 +140,7 @@ describe('ComboboxInput native props', () => {
     );
   }
 
-  it('applies className to the input and groupClassName to the group', () => {
+  it('DS-34 applies className to the input and groupClassName to the group', () => {
     renderInput({ id: 'ref', className: 'input-mark', groupClassName: 'w-56' });
     const input = screen.getByRole('combobox');
     expect(input).toHaveClass('input-mark');
@@ -185,12 +151,12 @@ describe('ComboboxInput native props', () => {
     );
   });
 
-  it('keeps the state callback className on the input', () => {
+  it('DS-34 keeps the state callback className on the input', () => {
     renderInput({ className: () => 'from-callback' });
     expect(screen.getByRole('combobox')).toHaveClass('from-callback');
   });
 
-  it('forwards ref and disabled to the native input and trigger', () => {
+  it('DS-34 DS-25 forwards ref and disabled to the native input and trigger', () => {
     const ref = createRef<HTMLInputElement>();
     renderInput({ ref, disabled: true });
     expect(ref.current).toBe(screen.getByRole('combobox'));
@@ -198,7 +164,7 @@ describe('ComboboxInput native props', () => {
     expect(screen.getByRole('button', { name: 'Open list' })).toBeDisabled();
   });
 
-  it('refuses a missing or blank rendered control label', () => {
+  it('DS-27 refuses a missing or blank rendered control label', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => renderInput({ triggerLabel: '  ' })).toThrow(/triggerLabel/);
     expect(() => renderInput({ showClear: true, clearLabel: '' })).toThrow(
@@ -209,7 +175,7 @@ describe('ComboboxInput native props', () => {
 });
 
 describe('InputGroupButton className', () => {
-  it('applies string and state-callback classes and forwards ref and events', async () => {
+  it('DS-34 DS-25 applies string and state-callback classes and forwards ref and events', async () => {
     const onClick = vi.fn();
     const ref = createRef<HTMLButtonElement>();
     render(
@@ -246,7 +212,7 @@ const focusOutline = [
 ];
 
 describe('Standalone keyboard focus outline', () => {
-  it('survives ordinary and state-callback className on the focus target', () => {
+  it('DS-22 keeps the focus outline under ordinary and state-callback className', () => {
     render(
       <>
         <Input aria-label="Plain" className="string-mark" />
@@ -286,7 +252,7 @@ describe('Composite keyboard focus ownership', () => {
       (utility) => `has-[[data-slot=${slot}]:focus-visible]:${utility}`,
     );
 
-  it('draws the outline on InputGroup and not on its inner control', () => {
+  it('DS-22 draws the outline on InputGroup and not on its inner control', () => {
     render(
       <InputGroup>
         <InputGroupInput aria-label="Grouped" />
@@ -308,7 +274,7 @@ describe('Composite keyboard focus ownership', () => {
     );
   });
 
-  it('keeps ComboboxInput composed through the group control', () => {
+  it('DS-22 keeps ComboboxInput composed through the group control', () => {
     render(
       <Combobox items={['a']}>
         <ComboboxInput aria-label="Grouped combo" showTrigger={false} />
@@ -320,7 +286,7 @@ describe('Composite keyboard focus ownership', () => {
     expect(input).not.toHaveClass('focus-visible:outline-solid');
   });
 
-  it('draws the chips outline on the wrapper for its chip input', () => {
+  it('DS-22 draws the chips outline on the wrapper for its chip input', () => {
     render(
       <Combobox items={['a']} multiple>
         <ComboboxChips>

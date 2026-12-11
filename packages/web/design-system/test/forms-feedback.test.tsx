@@ -17,7 +17,7 @@ import { Skeleton } from '../src/components/skeleton';
 import { Spinner } from '../src/components/spinner';
 
 describe('Checkbox', () => {
-  it('associates a label and reflects checked and unchecked states', async () => {
+  it('DS-20 associates a label and reflects checked and unchecked states', async () => {
     const onCheckedChange = vi.fn();
     render(
       <>
@@ -37,7 +37,7 @@ describe('Checkbox', () => {
     expect(control).not.toBeChecked();
   });
 
-  it('does not toggle when disabled', async () => {
+  it('DS-25 does not toggle when disabled and exposes aria-disabled', async () => {
     const onCheckedChange = vi.fn();
     render(
       <>
@@ -55,7 +55,7 @@ describe('Checkbox', () => {
 });
 
 describe('RadioGroup', () => {
-  it('selects exactly one option by value', async () => {
+  it('DS-20 selects exactly one option by value', async () => {
     const onValueChange = vi.fn();
     render(
       <RadioGroup onValueChange={onValueChange}>
@@ -86,7 +86,7 @@ describe('RadioGroup', () => {
 });
 
 describe('Switch', () => {
-  it('forwards ref and ignores interaction when disabled', async () => {
+  it('DS-34 DS-25 forwards ref and ignores interaction when disabled', async () => {
     const ref = createRef<HTMLButtonElement>();
     const onCheckedChange = vi.fn();
     render(
@@ -105,7 +105,7 @@ describe('Switch', () => {
 });
 
 describe('Progress', () => {
-  it('names determinate progress with label and value parts', () => {
+  it('DS-28 names determinate progress with label and value parts', () => {
     render(
       <Progress value={60}>
         <ProgressLabel>Export</ProgressLabel>
@@ -124,7 +124,7 @@ describe('Progress', () => {
     );
   });
 
-  it('exposes indeterminate progress without a fake percentage', () => {
+  it('DS-28 exposes indeterminate progress without a percentage', () => {
     render(
       <Progress value={null} aria-label="Busy">
         <ProgressLabel>Busy</ProgressLabel>
@@ -137,7 +137,7 @@ describe('Progress', () => {
 });
 
 describe('Alert', () => {
-  it('uses caller-provided role and live region text', () => {
+  it('DS-26 uses the caller-provided live role', () => {
     render(
       <Alert role="status" aria-live="polite">
         <AlertTitle>Saved</AlertTitle>
@@ -153,7 +153,7 @@ describe('Alert', () => {
 });
 
 describe('Badge', () => {
-  it('carries status text beyond color alone', () => {
+  it('DS-26 carries status in text', () => {
     render(<Badge variant="destructive">Validation failed</Badge>);
     expect(screen.getByText('Validation failed')).toBeVisible();
     expect(screen.getByText('Validation failed')).toHaveAttribute(
@@ -163,20 +163,8 @@ describe('Badge', () => {
   });
 });
 
-describe('forms feedback exports', () => {
-  it('exposes named components as functions', () => {
-    expect(typeof Checkbox).toBe('function');
-    expect(typeof RadioGroup).toBe('function');
-    expect(typeof RadioGroupItem).toBe('function');
-    expect(typeof Switch).toBe('function');
-    expect(typeof Badge).toBe('function');
-    expect(typeof Alert).toBe('function');
-    expect(typeof Progress).toBe('function');
-  });
-});
-
 describe('Spinner and Skeleton semantics', () => {
-  it('is decorative by default with no unsolicited status or name', () => {
+  it('DS-28 hides an unnamed spinner from assistive technology', () => {
     const { container } = render(<Spinner />);
     const svg = container.querySelector('[data-slot="spinner"]');
     expect(svg).toHaveAttribute('aria-hidden', 'true');
@@ -185,12 +173,12 @@ describe('Spinner and Skeleton semantics', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('exposes a caller-named spinner as an accessible status', () => {
+  it('DS-28 exposes a caller-named spinner as a status', () => {
     render(<Spinner aria-label="Loading ledger" />);
     expect(screen.getByRole('status', { name: 'Loading ledger' })).toBeTruthy();
   });
 
-  it('keeps Skeleton inert', () => {
+  it('DS-28 keeps Skeleton inert', () => {
     const { container } = render(<Skeleton className="h-4 w-24" />);
     const node = container.querySelector('[data-slot="skeleton"]');
     expect(node).not.toHaveAttribute('role');
@@ -200,7 +188,7 @@ describe('Spinner and Skeleton semantics', () => {
 });
 
 describe('Toggle control className', () => {
-  it('applies string and state-callback classes beside the focus outline', () => {
+  it('DS-34 DS-22 applies string and state-callback classes beside the focus outline', () => {
     render(
       <>
         <Checkbox

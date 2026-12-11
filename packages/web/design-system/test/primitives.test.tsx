@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Button, Card, CardContent, CardHeader } from '../src';
 
 describe('Button', () => {
-  it('renders a native button with forwarded type, ref and slot', () => {
+  it('DS-34 renders a native button with forwarded type and ref', () => {
     const ref = createRef<HTMLButtonElement>();
     render(
       <Button ref={ref} type="submit">
@@ -19,7 +19,7 @@ describe('Button', () => {
     expect(ref.current).toBe(button);
   });
 
-  it('defaults to type=button', () => {
+  it('DS-34 defaults to type=button', () => {
     render(<Button>Plain</Button>);
     expect(screen.getByRole('button', { name: 'Plain' })).toHaveAttribute(
       'type',
@@ -27,7 +27,7 @@ describe('Button', () => {
     );
   });
 
-  it('refuses clicks while disabled', async () => {
+  it('DS-25 refuses clicks while disabled', async () => {
     const onClick = vi.fn();
     render(
       <Button disabled onClick={onClick}>
@@ -38,14 +38,14 @@ describe('Button', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it('calls onClick when enabled', async () => {
+  it('DS-34 calls onClick when enabled', async () => {
     const onClick = vi.fn();
     render(<Button onClick={onClick}>On</Button>);
     await userEvent.click(screen.getByRole('button', { name: 'On' }));
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('merges a string className and removes conflicting dimension classes', () => {
+  it('DS-34 lets a string className override conflicting dimension classes', () => {
     render(
       <Button className="h-auto min-h-11 w-full whitespace-normal border-input py-2">
         Wide
@@ -68,7 +68,7 @@ describe('Button', () => {
     }
   });
 
-  it('merges a state callback className including the disabled state', () => {
+  it('DS-34 passes the component state to a function className', () => {
     const className = vi.fn((state: { disabled: boolean }) =>
       state.disabled ? 'state-disabled' : 'state-enabled',
     );

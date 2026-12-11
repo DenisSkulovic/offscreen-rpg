@@ -40,7 +40,7 @@ function SidePanelAndStory() {
 }
 
 describe('Resizable panels', () => {
-  it('resizes and collapses from the focused separator with the keyboard', async () => {
+  it('DS-20 resizes and collapses from the focused separator with the keyboard', async () => {
     const user = userEvent.setup();
     render(<SidePanelAndStory />);
     const separator = screen.getByRole('separator', {

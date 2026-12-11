@@ -41,33 +41,33 @@ import {
 import { Button } from '../src/components/button';
 
 describe('Breadcrumb navigation', () => {
-  it('renders trail hrefs and marks the current page without a link', () => {
+  it('DS-30 renders trail links and marks the current page without a link', () => {
     render(
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
-            <BreadcrumbLink href="/vvardenfell">Vvardenfell</BreadcrumbLink>
+            <BreadcrumbLink href="/harbor">Harbor</BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
-            <BreadcrumbPage>Balmora</BreadcrumbPage>
+            <BreadcrumbPage>Lighthouse</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>,
     );
 
-    expect(screen.getByRole('link', { name: 'Vvardenfell' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Harbor' })).toHaveAttribute(
       'href',
-      '/vvardenfell',
+      '/harbor',
     );
-    const current = screen.getByText('Balmora');
+    const current = screen.getByText('Lighthouse');
     expect(current).toHaveAttribute('aria-current', 'page');
     expect(current.tagName).toBe('SPAN');
   });
 });
 
 describe('Pagination', () => {
-  it('uses anchor links with aria-current on the active page', () => {
+  it('DS-30 uses anchor links with aria-current on the active page', () => {
     render(
       <Pagination>
         <PaginationContent>
@@ -95,7 +95,7 @@ describe('Pagination', () => {
 });
 
 describe('Alert dialog cancel', () => {
-  it('does not run the confirm command when cancel is chosen', async () => {
+  it('DS-32 does not run the command when cancel is chosen', async () => {
     const onConfirm = vi.fn();
     render(
       <AlertDialog defaultOpen>
@@ -122,7 +122,7 @@ describe('Alert dialog cancel', () => {
 });
 
 describe('Sheet trigger and close', () => {
-  it('opens from the trigger and dismisses via the named close control', async () => {
+  it('DS-20 opens a sheet from its trigger and closes it with the named close control', async () => {
     render(
       <Sheet>
         <SheetTrigger render={<Button variant="outline" />}>
@@ -131,7 +131,7 @@ describe('Sheet trigger and close', () => {
         <SheetContent>
           <SheetHeader>
             <SheetTitle>Route chart</SheetTitle>
-            <SheetDescription>Silt strider stops marked.</SheetDescription>
+            <SheetDescription>Ferry stops marked.</SheetDescription>
           </SheetHeader>
         </SheetContent>
       </Sheet>,
@@ -147,7 +147,7 @@ describe('Sheet trigger and close', () => {
 });
 
 describe('Collapsible disclosure', () => {
-  it('hides panel content when closed and shows it after the trigger is pressed', async () => {
+  it('DS-20 discloses collapsible content and reflects aria-expanded', async () => {
     render(
       <Collapsible defaultOpen={false}>
         <CollapsibleTrigger render={<Button variant="outline" />}>
@@ -166,7 +166,7 @@ describe('Collapsible disclosure', () => {
 });
 
 describe('Alert dialog action className', () => {
-  it('applies a state callback and leaves closure to the caller', async () => {
+  it('DS-32 DS-34 leaves closing to the caller and applies a state className', async () => {
     const onConfirm = vi.fn();
     render(
       <AlertDialog defaultOpen>

@@ -14,34 +14,72 @@ The captured hashes of the third set are Breadcrumb `5e7a33d921824d659494dc90411
 
 ## Public contract
 
-- `@offscreen/design-system` exports `Button`, `Card`, `CardHeader`, `CardContent`, and the named parts of Separator, Input, Textarea, Label, Field, Select, Combobox, Input Group, Tabs, Dialog, Table, Checkbox, Radio Group, Switch, Badge, Alert, Progress, Spinner, Skeleton, Empty, Breadcrumb, Dropdown Menu, Collapsible, Pagination, Alert Dialog, Popover, Sheet, Tooltip, and Scroll Area.
-- Native contracts: `className` always reaches the native element (`ComboboxInput` styles its group through `groupClassName`), and state-callback `className` is preserved. `PaginationLink` is a real `<a>` link, not a button. `Spinner` is decorative (`aria-hidden`) unless the caller names it with `aria-label`/`aria-labelledby`, which exposes `role="status"`. Component-owned animations and transitions are gated with `motion-safe:`. Keyboard focus is a solid 2px `ring`-colored outline on the focus target (Input, Textarea, SelectTrigger, Checkbox, RadioGroupItem, Switch). `InputGroup` and `ComboboxChips` draw that outline on the wrapper for their composite input, which carries none of its own; addon and chip-remove buttons keep their own focus indication.
-- Consumer contracts: pass `Select` its `items` (value-to-label) so `SelectValue` shows the label, and `Combobox` `items` with `itemToStringLabel`; the selected value stays the ID. `DropdownMenuLabel` goes inside `DropdownMenuGroup`. `Field` infers no IDs: the caller sets `aria-describedby` to its description or error. `AlertDialogAction` is an ordinary button; the caller runs the command and closes the dialog.
-- `@offscreen/design-system/theme.css` is imported by the host Tailwind entry. Light tokens are the base palette, with paired popover, destructive, success, warning, and info roles. Dark follows `prefers-color-scheme`.
-- JIT workspace package: no build step; consumers transpile it.
-- No Next, data access or product logic.
+The requirements of every family are in [REQUIREMENTS.md](REQUIREMENTS.md#primitives). This table names each exported family and the [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/) pattern it implements (DS-20); a family without a pattern renders native semantic HTML.
+
+| Family | Pattern or native element | Rendering |
+| --- | --- | --- |
+| Button | [Button](https://www.w3.org/WAI/ARIA/apg/patterns/button/) (native `button`) | client |
+| Card, Separator, Label, Badge, Skeleton, Empty | native HTML | server |
+| Table | native `table` | server |
+| Alert | native HTML; caller sets the live role | server |
+| Breadcrumb | [Breadcrumb](https://www.w3.org/WAI/ARIA/apg/patterns/breadcrumb/) | server |
+| Pagination | native `nav` with links | server |
+| Input, Textarea, Input Group, Field | native form controls | client |
+| Checkbox | [Checkbox](https://www.w3.org/WAI/ARIA/apg/patterns/checkbox/) | client |
+| Radio Group | [Radio Group](https://www.w3.org/WAI/ARIA/apg/patterns/radio/) | client |
+| Switch | [Switch](https://www.w3.org/WAI/ARIA/apg/patterns/switch/) | client |
+| Select | [Listbox](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/) (select-only combobox) | client |
+| Combobox | [Combobox](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/) | client |
+| Tabs | [Tabs](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/) | client |
+| Dialog, Sheet | [Dialog (modal)](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) | client |
+| Alert Dialog | [Alert Dialog](https://www.w3.org/WAI/ARIA/apg/patterns/alertdialog/) | client |
+| Dropdown Menu | [Menu Button](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/) | client |
+| Popover | [Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) with a non-modal dialog | client |
+| Collapsible | [Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) | client |
+| Tooltip | [Tooltip](https://www.w3.org/WAI/ARIA/apg/patterns/tooltip/) | client |
+| Progress, Spinner | native `progressbar` and `status` roles | client |
+| Scroll Area | native scroll container | client |
+| Resizable | [Window Splitter](https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/) | client |
+
+Usage notes: pass `Select` its `items` (value to label) so `SelectValue` shows the label, and `Combobox` its `items` with `itemToStringLabel`. `DropdownMenuLabel` goes inside `DropdownMenuGroup`. `ComboboxInput` styles its group through `groupClassName`.
+
+`@offscreen/design-system/theme.css` is imported once by the host Tailwind entry (`apps/web/app/globals.css`).
 
 ```sh
 pnpm --filter @offscreen/design-system typecheck
 pnpm --filter @offscreen/design-system test
 ```
 
+## Display settings interface
+
+The host renders the participant's settings onto `<html>` in the server response (DS-8). Not built yet.
+
+| Setting | Root attribute | Values | Absent |
+| --- | --- | --- | --- |
+| Color scheme | `data-theme` | `light`, `dark` | follow `prefers-color-scheme` |
+| Contrast | `data-contrast` | `more` | follow `prefers-contrast` |
+| Motion | `data-motion` | `reduce` | follow `prefers-reduced-motion` |
+| Art | `data-art` | `off` | art shown |
+| Text size | inline `font-size` on `<html>` | a percentage, `100%` by default | `100%` |
+
+Decorative scenery that `data-art="off"` removes carries `data-scenery`.
+
 ## Visual language
 
 Storyhand is one stable reading and choosing surface whose atmosphere may change with the story. Whatever the world (a harbor, a cave, a ship, a galaxy), a participant recognizes the same reading roles, controls, statuses and navigation. What the product must do for readers is in the [reading and choosing experience](../../../docs/product/experience/reading-and-choosing.md) and the [accessibility policy](../../../docs/product/policies/accessibility.md); this section is how the interface looks while doing it. The final art direction is not selected.
 
 - **One foundation.** Typography, spacing, focus, disabled and pending controls, panels, menus, notifications and motion share one deliberate identity across every surface. A one-off that contradicts the rest is a design failure.
-- **Layers, from most to least authority:**
-  1. The participant's own display and accessibility preferences (enlarged text, contrast, reduced motion, no art, keyboard, screen reader). They override everything below.
-  2. The platform: reading roles, controls, navigation and system status. They never take a story's colors.
-  3. The story's identity: an optional, persistent look tied to one story, which does not drift from passage to passage.
-  4. The scene: optional light, background, image or motion tied to the exact passage. A quiet scene may carry none.
-  5. Passage and option accents: optional, sparse emphasis, only once a supported format exists.
-- **Atmosphere stays subordinate.** A story's suggested look may tint ambience, backdrop and illustration. It never changes what a control means, the order or availability of options, system status, focus, permissions or the published text. A missing, stale or invalid suggestion falls back to the neutral platform look; a failed image never blocks reading or leaves an empty frame.
+- **Layers.** The participant's preferences outrank the platform, which outranks a story's identity, which outranks a scene's appearance, which outranks passage accents ([DS-40](REQUIREMENTS.md#invariants)). A story's identity is persistent and does not drift between passages; a scene's appearance is tied to its passage, and a quiet scene may carry none. What an appearance may change is bounded by [DS-15 and DS-16](REQUIREMENTS.md#required-behavior).
 - **No generated layout.** The Storyteller never authors HTML, layout or commands. A dramatic scene does not bring huge headers, glowing borders or a HUD; a few intentional details beat everything competing for attention.
 - **Components serve jobs.** A component is built when a surface needs it: the reading surface, the passage text, the option group, navigation between the current passage, the journal and stories, the read-only past passage, system feedback (waiting, accepted, blocked, uncertain, failed, recovered: never by color or animation alone), scene media, and ordinary forms.
-- **Quality bar.** Each component documents its usage, its states (idle, hover, focus, selected, disabled, pending, error), spacing and type, reduced-motion and forced-colors fallbacks, narrow-width and zoom behavior, and a Storybook specimen. The same passage and options are shown across contrasting atmospheres (an ordinary life, a dark cave, a spacecraft, an abstract nonhuman story, no art) and must keep the same roles, options and behavior in each.
+- **Specimens across atmospheres.** Beyond the per-family stories ([DS-36](REQUIREMENTS.md#required-behavior)), the same passage and options are shown across contrasting atmospheres (an ordinary life, a dark cave, a spacecraft, an abstract nonhuman story, no art) to judge that roles, options and behavior stay the same in each.
 
 ## Import boundary enforcement
 
 `pnpm lint:web` applies a strict `no-restricted-imports` block to `src/**`: no `@offscreen/*`, `@/`, `next`, `better-auth`, server-only or Node built-in specifiers. Known limitation: a direct relative import that escapes the package, such as `../../authn/src/sign-in-screen`, is not matched by that block, and static lint does not cover dynamic or transitive imports. Explicit package dependencies and public exports remain the boundary; a focused relative-import check is not built.
+
+## Known gaps
+
+- Browser-only statements (DS-8, DS-9, DS-16, DS-17, DS-20, DS-22 to DS-24, DS-29, DS-35 to DS-37, DS-40) are `it.todo` in `test/browser-pending.test.ts` until stories run as browser tests in CI. Until then `test/browser/qualify.mjs` is the manual check; the story suite replaces it.
+- The neutral-composition and expression-isolation fixture tests in `test/fixtures.test.tsx` prove no statement; they serve `qualify.mjs` and go with it. The Resizable native-ref test goes with `usePanelRef` (DS-18).
+- Several stories, and `qualify.mjs`, use place names from an existing game as sample data; replace them with neutral sample data when the stories are reworked.

@@ -10,7 +10,8 @@ Some preferences belong to the person, not to any story: how text looks, motion,
 
 ### Personal settings
 
-- A participant can set, for themselves: text size, contrast, reduced motion, sound, and a no-art mode that shows stories without images or decorative scenery.
+- A participant can set, for themselves: color scheme (system, light or dark; system by default, following their device), text size, contrast, reduced motion, sound, and a no-art mode that shows stories without images or decorative scenery.
+- A setting takes effect from the first paint of every page; a page never shows the wrong scheme or size first and then corrects itself.
 - Personal settings follow the participant's account, not a story. No story or prepared experience can lock, override or hide them.
 - Before a change takes effect, the participant can see what it changes.
 
