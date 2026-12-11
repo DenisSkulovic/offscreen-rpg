@@ -1,9 +1,9 @@
 /**
- * Physical object bytes only. Callers own canonical content, identity, hashing,
- * equality, and domain publication. This layer stores opaque keys and raw bytes.
+ * Opaque, immutable byte objects under caller-chosen keys. Callers own what the bytes mean, how
+ * keys are named and how long objects live. The input rules below are shared by every storage.
  */
 
-/** Hard ceiling for a single put or for one bounded get (32 MiB). */
+/** Hard ceiling for one object, on write and on read (32 MiB). */
 export const maximumObjectBytes = 32 * 1024 * 1024;
 
 export type ObjectStorageErrorCode =
@@ -19,7 +19,7 @@ export class ObjectStorageError extends Error {
   }
 }
 
-/** `written` means this call created the object; `already-exists` means a final object was already present (not proof of matching bytes). */
+/** `written` means this call created the object; `already-exists` says neither who wrote it nor whether its bytes match. */
 export type PutIfAbsentResult = 'written' | 'already-exists';
 
 export interface ObjectStorage {
@@ -30,44 +30,55 @@ export interface ObjectStorage {
     contentType: string,
     signal?: AbortSignal,
   ): Promise<PutIfAbsentResult>;
-  /** Caller supplies a read ceiling at or below {@link maximumObjectBytes}. */
+  /** Reads the whole object; `maxBytes` is at most {@link maximumObjectBytes}. */
   get(key: string, maxBytes: number, signal?: AbortSignal): Promise<Uint8Array>;
 }
 
-const segment = /^[\x21-\x7E]+$/;
+/** Amazon S3's safe characters for object key names. */
+const segment = /^[A-Za-z0-9!_.*'()-]+$/;
 
-/**
- * Reject empty, absolute, traversal, or non-ASCII path segments before any disk or network key is used.
- * Lexical validation does not confine filesystem symlinks under parent directories.
- */
+export function isObjectKey(key: string) {
+  return (
+    key.length > 0 &&
+    key.length <= 1024 &&
+    key
+      .split('/')
+      .every((part) => part !== '.' && part !== '..' && segment.test(part))
+  );
+}
+
 export function assertObjectKey(key: string) {
-  if (
-    key.length === 0 ||
-    key.length > 1024 ||
-    key.includes('\\') ||
-    key.startsWith('/')
-  ) {
+  if (!isObjectKey(key)) {
     throw new ObjectStorageError('invalid-key');
-  }
-  const parts = key.split('/');
-  for (const part of parts) {
-    if (
-      part.length === 0 ||
-      part === '.' ||
-      part === '..' ||
-      !segment.test(part)
-    ) {
-      throw new ObjectStorageError('invalid-key');
-    }
   }
 }
 
-export function assertByteCeiling(maxBytes: number) {
+export function assertObject(bytes: Uint8Array, contentType: string) {
+  if (!(bytes instanceof Uint8Array)) {
+    throw new TypeError('Object bytes must be a Uint8Array');
+  }
+  if (typeof contentType !== 'string' || !contentType.trim()) {
+    throw new TypeError('Object content type is required');
+  }
+  if (bytes.byteLength > maximumObjectBytes) {
+    throw new ObjectStorageError('too-large');
+  }
+}
+
+export function assertReadLimit(maxBytes: number) {
   if (
     !Number.isInteger(maxBytes) ||
     maxBytes < 1 ||
     maxBytes > maximumObjectBytes
   ) {
-    throw new ObjectStorageError('too-large');
+    throw new RangeError(
+      `Read limit must be an integer from 1 to ${String(maximumObjectBytes)}`,
+    );
+  }
+}
+
+export function assertNotAborted(signal: AbortSignal | undefined) {
+  if (signal?.aborted) {
+    throw new ObjectStorageError('unavailable', { cause: signal.reason });
   }
 }

@@ -1,7 +1,6 @@
-import { S3Client } from '@aws-sdk/client-s3';
 import { createRedisClient, createSubscriber } from '@offscreen/cache';
 import { readStarterRelease } from '@offscreen/content-packages';
-import { S3ObjectStorage } from '@offscreen/object-storage';
+import { createObjectStorage } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
 import {
   composeStoryPlayAuthorities,
@@ -54,21 +53,11 @@ export async function createStoryRuntime(
     scriptedRuntimeConfigured: authority.scripted !== undefined,
   });
   // The Worker's converter: it must be able to read what this Client starts.
-  const { bucket, region, endpoint, prefix, forcePathStyle } =
-    config.objectStorage;
-  const s3 = new S3Client({
-    region,
-    forcePathStyle,
-    ...(endpoint !== undefined && { endpoint }),
-  });
+  const objects = createObjectStorage(config.objectStorage);
   const dataConverter = createDataConverter({
     keyRing: payloadKeys,
     claimCheck: {
-      storage: new S3ObjectStorage({
-        client: s3,
-        bucket,
-        ...(prefix !== undefined && { prefix }),
-      }),
+      storage: objects,
       namespace,
     },
   });
@@ -112,7 +101,7 @@ export async function createStoryRuntime(
         subscriber.close();
         previewSubscriber?.close();
         redis.destroy();
-        s3.destroy();
+        objects.destroy();
         await connection.close();
       })()),
   };

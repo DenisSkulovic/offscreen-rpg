@@ -17,7 +17,8 @@
     "build": "tsc --incremental --tsBuildInfoFile dist/.tsbuildinfo",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/unit/*.test.mjs",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "test:integration": "node --test test/integration/*.test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.922.0"

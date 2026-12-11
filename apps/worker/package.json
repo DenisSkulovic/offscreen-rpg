@@ -21,7 +21,6 @@
     "typescript": "catalog:"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.922.0",
     "@offscreen/cache": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/models": "workspace:*",

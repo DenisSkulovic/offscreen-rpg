@@ -1,4 +1,5 @@
 import { readRedisConfig } from '@offscreen/cache';
+import { readObjectStorageConfig } from '@offscreen/object-storage';
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
 import { writerRoutesConfigurationSchema } from '@offscreen/story-play/execution';
 import { inspectionConfigSchema } from '@offscreen/story-play/inspection';
@@ -67,8 +68,8 @@ const json = z.string().transform((text, context): unknown => {
   }
 });
 
-// WRITER_ROUTES and OBJECT_STORAGE_* are parsed exactly as the Worker host parses them, and
-// PAYLOAD_CODEC_KEYS by its owner: both processes must agree on the payload converter and the routes.
+// WRITER_ROUTES is parsed exactly as the Worker host parses it, and PAYLOAD_CODEC_KEYS and
+// OBJECT_STORAGE_* by their owners: both processes must agree on the payload converter and the routes.
 const payloadKeyRing = z.string().transform((value, context) => {
   try {
     return readKeyRing({ PAYLOAD_CODEC_KEYS: value });
@@ -102,11 +103,12 @@ const storySchema = z
         }
       }),
     ),
-    OBJECT_STORAGE_BUCKET: z.string().min(1),
-    OBJECT_STORAGE_REGION: z.string().min(1),
-    OBJECT_STORAGE_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
-    OBJECT_STORAGE_PREFIX: z.string().min(1).optional(),
-    OBJECT_STORAGE_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
+    // Listed so that they count towards a partial set; readObjectStorageConfig parses them.
+    OBJECT_STORAGE_BUCKET: z.string().optional(),
+    OBJECT_STORAGE_REGION: z.string().optional(),
+    OBJECT_STORAGE_ENDPOINT: z.string().optional(),
+    OBJECT_STORAGE_PREFIX: z.string().optional(),
+    OBJECT_STORAGE_FORCE_PATH_STYLE: z.string().optional(),
     OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema.optional(),
   })
   .superRefine((env, context) => {
@@ -158,6 +160,14 @@ export function readStoryConfig(env: Record<string, string | undefined>) {
     return undefined;
   }
   const data = parseEnv(storySchema, env);
+  let objectStorage;
+  try {
+    objectStorage = readObjectStorageConfig(env);
+  } catch (error) {
+    throw new Error(`Invalid API configuration: ${(error as Error).message}`, {
+      cause: error,
+    });
+  }
   return {
     quoteTtlSeconds: data.STORY_QUOTE_TTL,
     quoteKeys: data.STORY_QUOTE_KEYS,
@@ -170,13 +180,7 @@ export function readStoryConfig(env: Record<string, string | undefined>) {
       payloadKeys: data.PAYLOAD_CODEC_KEYS,
     },
     writerRoutes: data.WRITER_ROUTES,
-    objectStorage: {
-      bucket: data.OBJECT_STORAGE_BUCKET,
-      region: data.OBJECT_STORAGE_REGION,
-      endpoint: data.OBJECT_STORAGE_ENDPOINT,
-      prefix: data.OBJECT_STORAGE_PREFIX,
-      forcePathStyle: data.OBJECT_STORAGE_FORCE_PATH_STYLE === 'true',
-    },
+    objectStorage,
   };
 }
 

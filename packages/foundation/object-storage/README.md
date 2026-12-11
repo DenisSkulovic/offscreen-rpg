@@ -1,95 +1,49 @@
-# @offscreen/object-storage
+# `@offscreen/object-storage` — write-once byte objects in an S3-compatible bucket
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-Foundation workspace for **physical byte transport** only: opaque relative object keys, bounded reads, and write-once puts against a private S3-compatible bucket through a caller-owned AWS SDK client. A trusted-directory filesystem adapter exists for tests only.
+A thin layer over the AWS SDK's S3 client for every process that stores large immutable bytes: the `OBJECT_STORAGE_*` setting, a storage that creates an object only when its key is free and reads it back within a caller-chosen size, and an in-memory test double. Today its one capability is [Temporal Payloads](../temporal-payloads/README.md), which moves payloads too large for workflow history into the bucket; the API and Worker build the storage for it.
 
-## Ownership and non-responsibilities
+## Source map
 
-- Owns storing and retrieving raw bytes under caller-chosen keys.
-- Does **not** parse documents, assign content hashes, compare canonical equality, enforce tenancy IAM, create buckets, or publish domain stories.
-- `putIfAbsent` never intentionally replaces an existing final object; `already-exists` is not proof of byte equality or writer attribution.
-- Lexical key validation rejects traversal and obvious bad paths; it does **not** establish confinement against parent-directory symlink races on local disk.
+| Path                             | Holds                                                                                                         |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `src/object-storage.ts`          | The `ObjectStorage` port, `ObjectStorageError`, `maximumObjectBytes` and the input rules both storages share  |
+| `src/config.ts`                  | `readObjectStorageConfig` and `createObjectStorage`, which builds the SDK client with one attempt per call     |
+| `src/s3-object-storage.ts`       | The internal S3 adapter: conditional `PutObject`, bounded `GetObject`, the call deadline (`requestDeadlineMs`) |
+| `src/memory-object-storage.ts`   | `MemoryObjectStorage`, the test double exported from `./testing`                                              |
+| `test/unit/`                     | Specification tests; the S3 adapter is driven with real SDK commands and its client replaced at `send`        |
+| `test/integration/s3.test.mjs`   | The write-once and bounded-read statements against a real S3-compatible server                                |
 
-Hard ceiling: **32 MiB** per put and per maximum `get` budget. Callers choose a smaller read ceiling on each `get`.
+## Using it
 
-Infrastructure binding, native qualification, and deployment are owned separately: [Object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md).
+A host reads the setting once at startup and builds one storage for the process; it calls `destroy()` after it has stopped admitting work:
 
-## Public surface
-
-Root export `"."` (`dist/index.js`) is exactly:
-
-| Symbol | Role |
-| --- | --- |
-| `ObjectStorage` (type) | Port: `putIfAbsent(key, bytes, contentType, signal?)`, `get(key, maxBytes, signal?)` |
-| `S3ObjectStorage` / `S3ObjectStorageConfig` | S3-compatible adapter; config is `{ client: S3Client, bucket, prefix? }` |
-| `ObjectStorageError` / `ObjectStorageErrorCode` | Typed failures: `missing`, `unavailable`, `too-large`, `invalid-key` |
-| `PutIfAbsentResult` | `'written' \| 'already-exists'` |
-| `maximumObjectBytes` | 32 MiB constant |
-
-Subpath `"./testing"` (`dist/testing.js`) exports `LocalObjectStorage` only: a trusted temporary-root fixture for tests. It keeps its own `exists` helper, which is not part of the port. It does not model S3 metadata, IAM, crash durability or cancellation of an already-dispatched filesystem operation. No helper functions or SDK aliases are exported.
-
-## Composition
-
-The caller builds the `S3Client` (credentials, endpoint, TLS, region) and owns its lifetime; the adapter never creates, configures or destroys it and reads no ambient environment. Recommended composition is the SDK standard retry mode with `maxAttempts` 3; this is the composer's setting, not forced on a borrowed client. Native handler timeouts and settlement are not established ([known gaps](#known-gaps)). The optional `prefix` is trimmed and stripped of trailing slashes once; the complete stored key must be at most 1024 UTF-8 bytes.
-
-## Source layout
-
-```
-src/
-  index.ts                 Public re-exports
-  object-storage.ts        Port, errors, key and ceiling validation
-  s3-object-storage.ts     Conditional PutObject, bounded GetObject
-  local-object-storage.ts  Testing fixture: exclusive staged write + bounded file read
-  testing.ts               ./testing entry
-test/unit/
-  bounded-body.test.mjs        Bounded GET assembly and cancellation
-  s3-object-storage.test.mjs   Dispatch, keys, outcomes
-  proof-matrix.test.mjs        Offline scoped access and concurrent create
-  local-object-storage.test.mjs
+```ts
+const objects = createObjectStorage(readObjectStorageConfig(process.env));
+// … hand `objects` to the capability that stores bytes …
+objects.destroy();
 ```
 
-## Write-once and read semantics
+Credentials come from the SDK's default provider chain (`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in development). A calling capability chooses keys of the form `<capability>/<…>`, opaque and free of private data, and acts on the result:
 
-| Operation | Mechanism and outcome |
-| --- | --- |
-| S3 put | Only `PutObject` with `IfNoneMatch: '*'`. Success is `written`; HTTP 412 is `already-exists`; 409, denial, abort, timeout or any other failure is `unavailable`. A lost acknowledgement is not proof the object was not committed: the caller reads the stable key to reconcile. |
-| S3 get | Only `GetObject`. An explicit `NoSuchKey` with HTTP 404 is `missing`; a missing bucket, generic 404, denial, body failure or anything ambiguous is `unavailable`. |
-| Local put | `O_EXCL` staged file, fsync, hard link to the final name, unlink the stage; `EEXIST` is `already-exists`. |
+- `written` or `already-exists`: the key now holds an object. `already-exists` is not proof that the stored bytes are yours; a content-addressed key, as Temporal Payloads uses, makes that question moot.
+- `unavailable` from a write: the outcome is unknown. Retry under the same key or read the key; never assume either outcome.
+- `missing` from a read: the store answered that the key is absent. Every other read failure is `unavailable` and may pass.
 
-Reads allocate one zero-initialized destination (the declared `ContentLength`, or the caller cap when absent), copy each chunk of a native Node `Readable` immediately, and return exact-size bytes. No chunk list is retained and the SDK whole-body helpers are not used. A valid length above the cap fails before the body is read; overflow, short bodies, invalid lengths and body errors fail with the body destroyed and settled. Each call has a 30 second abort deadline combined with the caller signal; it is an abort, not a wall-clock completion promise.
+Tests use `new MemoryObjectStorage()` from `@offscreen/object-storage/testing`; its `delete(key)` stands in for an expiry rule.
 
-## Error codes
-
-| Code | Typical meaning |
-| --- | --- |
-| `missing` | Object confirmed absent |
-| `invalid-key` | Rejected before I/O |
-| `too-large` | Put or read exceeds ceiling |
-| `unavailable` | I/O, permission, abort, ambiguous or provider errors |
-
-Malformed programmer input (non-byte body, empty content type, invalid constructor arguments) throws `TypeError`.
-
-## Consumers
-
-- **Text Versioning** — `storage/origin.ts` binds private `ObjectStorage` implementations; the offline portability suite copies known physical keys into fresh `LocalObjectStorage` roots (`packages/foundation/text-versioning/test/integration/portability.test.mjs`).
-
-## Tests
-
-Provider-free `test/unit/*.test.mjs` files against compiled `dist/` with actual SDK command objects, an injected `send`, native Node `Readable` bodies and disposable `mkdtemp` directories.
+## Development
 
 ```bash
 pnpm --filter @offscreen/object-storage typecheck
-pnpm exec turbo run test --filter=@offscreen/object-storage
+pnpm exec turbo run test --filter=@offscreen/object-storage   # unit; no server needed
+OBJECT_STORAGE_TEST_ENDPOINT=http://127.0.0.1:<port> pnpm --filter @offscreen/object-storage test:integration
 ```
 
-(`test` runs `tsc` then `node --test test/unit/*.test.mjs`.)
-
-## Trust boundary (testing fixture)
-
-The configured `root` directory is trusted: operators must not point production roots at attacker-writable trees. Parent-directory symlinks are outside lexical key validation scope.
+`test:integration` needs the S3 endpoint of a disposable loopback server that accepts the credentials in the environment, for example a throwaway container of the development image (the digest in [`compose.objects.yaml`](../../../compose.objects.yaml)) run as `server -dir=/data -s3` with its S3 port published on `127.0.0.1` only. Without an identity file SeaweedFS accepts any credentials. The suite refuses any host other than loopback, creates its own bucket and deletes it afterwards.
 
 ## Known gaps
 
-- Tests are provider-free. Behavior against a real S3-compatible service is not established: conditional races and the acknowledged winner, missing versus denied versus unavailable, unknown-write reconciliation, abort and settlement, checksum interoperability, IAM and credential boundaries, and retry and backoff settlement.
-- Infrastructure binding (explicit bucket bootstrap with auto-create disabled, internal endpoint isolation) is owned by the [object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md).
+- The integration suite is run by hand and only against SeaweedFS; neither CI nor any test runs the storage against Amazon S3 or another provider.
+- The platform's binding (OS-4) delivers the credential as the `accessKeyId` and `secretAccessKey` keys of a Secret, while the hosts take credentials from the SDK's default provider chain. No release yet runs the Worker or the API's story routes, and no host deployment maps those keys onto the chain's variables. Owner: the [object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior) and the host deployments.

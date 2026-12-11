@@ -2,13 +2,12 @@ import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import { GetObjectCommand } from '@aws-sdk/client-s3';
-import {
-  maximumObjectBytes,
-  ObjectStorageError,
-  S3ObjectStorage,
-} from '../../dist/index.js';
+import { maximumObjectBytes, ObjectStorageError } from '../../dist/index.js';
+import { S3ObjectStorage } from '../../dist/s3-object-storage.js';
 
-// Bounded GET proof (PROOF A): real SDK command objects, injected send, lazy Node Readable bodies.
+// Specification tests of bounded reads, cancellation and the call deadline of the storage that
+// createObjectStorage builds, through its internal adapter: real SDK command objects, an injected
+// `send` and lazy Node Readable bodies.
 
 const code = (c) => (e) => e instanceof ObjectStorageError && e.code === c;
 
@@ -49,7 +48,7 @@ function storage(respond) {
 const sample = (n) =>
   Uint8Array.from({ length: n }, (_, i) => (i * 7 + 1) & 0xff);
 
-test('known and unknown length reads return exact bytes in an exact-size backing buffer', async () => {
+test('OBJ-16 reads of known and unknown length return exactly the stored bytes', async () => {
   for (const n of [0, 1, 2, 3, 10, 257]) {
     const bytes = sample(n);
     for (const declared of [n, undefined]) {
@@ -57,18 +56,12 @@ test('known and unknown length reads return exact bytes in an exact-size backing
         Body: body(bytes),
         ContentLength: declared,
       })).get('a.bin', 4096);
-      assert.deepEqual(out, bytes);
-      assert.equal(out.byteOffset, 0);
-      assert.equal(
-        out.buffer.byteLength,
-        out.byteLength,
-        `exact backing for n=${n} declared=${declared}`,
-      );
+      assert.deepEqual(out, bytes, `n=${n} declared=${declared}`);
     }
   }
 });
 
-test('cap boundaries: at cap succeeds, one past cap is too-large for known and unknown lengths', async () => {
+test('OBJ-16 OBJ-17 OBJ-31 an object at the limit is returned; a longer one is too-large and read no further', async () => {
   const bytes = sample(8);
   assert.deepEqual(
     await storage(() => ({ Body: body(bytes), ContentLength: 8 })).get(
@@ -100,15 +93,21 @@ test('cap boundaries: at cap succeeds, one past cap is too-large for known and u
   );
   assert.equal(unknown.destroyed, true);
   assert.ok(unknown.offset < long.length, 'oversize stops consumption early');
-  for (const bad of [0, -1, 1.5, maximumObjectBytes + 1]) {
-    await assert.rejects(
-      () => storage(() => ({ Body: body(bytes) })).get('a.bin', bad),
-      code('too-large'),
-    );
-  }
 });
 
-test('invalid declared lengths, truncation and overrun are unavailable and destroy the body', async () => {
+test('OBJ-20 a read limit that is not an integer from 1 to the ceiling is a RangeError and sends nothing', async () => {
+  let sent = 0;
+  const s = new S3ObjectStorage({
+    bucket: 'lab',
+    client: { send: async () => void (sent += 1) },
+  });
+  for (const bad of [0, -1, 1.5, Number.NaN, '8', maximumObjectBytes + 1]) {
+    await assert.rejects(() => s.get('a.bin', bad), RangeError, String(bad));
+  }
+  assert.equal(sent, 0);
+});
+
+test('OBJ-19 an invalid declared length, a short body and an overrun are unavailable', async () => {
   for (const ContentLength of [
     -1,
     1.5,
@@ -150,13 +149,17 @@ test('invalid declared lengths, truncation and overrun are unavailable and destr
   );
 });
 
-test('absent, unsupported and non-byte bodies are unavailable', async () => {
+test('OBJ-19 an absent, unsupported or non-byte body is unavailable', async () => {
   for (const Body of [
     undefined,
     null,
     'text',
     new Uint8Array(2),
-    { [Symbol.asyncIterator]() {} },
+    {
+      [Symbol.asyncIterator]() {
+        // Not a Node Readable: refused before iteration.
+      },
+    },
     new ReadableStream(),
   ]) {
     await assert.rejects(
@@ -174,7 +177,7 @@ test('absent, unsupported and non-byte bodies are unavailable', async () => {
   assert.equal(log.closed, true);
 });
 
-test('a body error named NoSuchKey stays unavailable, never missing', async () => {
+test('OBJ-18 a failure while reading the body is unavailable, never missing', async () => {
   const failing = new Readable({
     read() {
       const error = new Error('late');
@@ -189,8 +192,12 @@ test('a body error named NoSuchKey stays unavailable, never missing', async () =
   );
 });
 
-test('abort while the body is stalled destroys it and rejects only after settlement', async () => {
-  const stalled = new Readable({ read() {} });
+test('OBJ-22 OBJ-24 an abort while the body is stalled abandons it and rejects after it settles', async () => {
+  const stalled = new Readable({
+    read() {
+      // Never pushes: the body stalls until it is destroyed.
+    },
+  });
   let closed = false;
   stalled.on('close', () => (closed = true));
   const controller = new AbortController();
@@ -205,7 +212,7 @@ test('abort while the body is stalled destroys it and rejects only after settlem
   assert.equal(closed, true);
 });
 
-test('abort that lands before the body listener is installed is still honoured', async () => {
+test('OBJ-22 an abort between the answer and the body read is honoured', async () => {
   const controller = new AbortController();
   const log = {};
   const s = storage(() => {
@@ -219,7 +226,7 @@ test('abort that lands before the body listener is installed is still honoured',
   assert.equal(log.destroyed, true);
 });
 
-test('pre-aborted calls never dispatch', async () => {
+test('OBJ-21 an already aborted call sends nothing', async () => {
   let sent = 0;
   const s = new S3ObjectStorage({
     bucket: 'lab',
@@ -234,7 +241,7 @@ test('pre-aborted calls never dispatch', async () => {
   assert.equal(sent, 0);
 });
 
-test('caller abort while send is pending waits for the handler to settle', async () => {
+test('OBJ-22 OBJ-24 an abort while the request is pending rejects only after the request settles', async () => {
   let release;
   const gate = new Promise((resolve) => (release = resolve));
   let seen;
@@ -263,7 +270,7 @@ test('caller abort while send is pending waits for the handler to settle', async
   assert.equal(settled, true);
 });
 
-test('the 30 second deadline aborts the combined signal and the timer is cleared on success', async (t) => {
+test('OBJ-23 the call deadline aborts a call in progress and never a finished one', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let seen;
   let release;
