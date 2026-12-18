@@ -21,7 +21,10 @@ function dbWith(fault?: Fault) {
       fault !== undefined &&
       (fault.on === 'commit' ? text === 'commit' : text.includes(fault.on))
     ) {
-      return Object.assign(new Error('database fault'), { code: fault.code });
+      return Object.assign(new Error('database fault'), {
+        code: fault.code,
+        severity: 'ERROR',
+      });
     }
     return text.includes('current_setting') ? [{ previous: '0' }] : [];
   }).db;

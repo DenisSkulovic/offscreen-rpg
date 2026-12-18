@@ -168,15 +168,25 @@ export async function publishStep(
     throw error;
   }
   const value = progress.value ?? { state: 'refused' as const };
-  if (
-    (value.state === 'published' || value.state === 'fenced') &&
-    progress.storyId !== undefined
-  ) {
-    try {
-      await config.notify(progress.storyId);
-    } catch {
-      // A lost notice is only a refresh hint.
-    }
-  }
+  await announce(config, value, progress.storyId);
   return value;
+}
+
+/** SP-180: a published or fenced step changes the story view, so its readers are told. */
+async function announce(
+  config: StoryPlayConfig,
+  value: PublishOutcome,
+  storyId: string | undefined,
+): Promise<void> {
+  if (
+    storyId === undefined ||
+    (value.state !== 'published' && value.state !== 'fenced')
+  ) {
+    return;
+  }
+  try {
+    await config.notify(storyId);
+  } catch {
+    // A lost notice is only a refresh hint.
+  }
 }
