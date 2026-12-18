@@ -51,5 +51,6 @@ test('OBS-35 a fetch is a client span under the active span, and the request car
   assert.match(sent, /parent-span/);
   // The client span is named by its method alone (protobuf field 5, length 3).
   assert.ok(sent.includes('*\u0003GET'));
-  assert.match(sent, new RegExp(Buffer.from(spanId, 'hex').toString('latin1')));
+  // The span id is raw bytes: search for them as text, never as a pattern.
+  assert.ok(sent.includes(Buffer.from(spanId, 'hex').toString('latin1')));
 });

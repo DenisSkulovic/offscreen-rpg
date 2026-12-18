@@ -133,3 +133,23 @@ test('OBS-21 with telemetry off, a telemetry fault or an unreadable pool, the da
   assert.deepEqual((await collect()).points, {});
   await unreadable.close();
 });
+
+test('OBS-21 a fault while stopping the pool metrics does not stop the pool from closing', async () => {
+  const instrument = { name: 'instrument' };
+  const meter = {
+    createObservableUpDownCounter: () => instrument,
+    addBatchObservableCallback: () => void 0,
+    removeBatchObservableCallback: () => {
+      throw new Error('telemetry fault');
+    },
+  };
+  metrics.disable();
+  metrics.setGlobalMeterProvider({ getMeter: () => meter });
+  let closed = 0;
+  const observed = withPoolMetrics(
+    { ...database({ max: 5 }), close: async () => void (closed += 1) },
+    'runtime',
+  );
+  await observed.close();
+  assert.equal(closed, 1);
+});

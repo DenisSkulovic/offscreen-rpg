@@ -254,3 +254,20 @@ test(
     assert.ok(sent < 1000, 'every record was queued');
   },
 );
+
+test('OBS-27 record never throws when the span cannot be recorded, and a throwing diagnostic callback changes nothing', async () => {
+  const { tracing } = start('http://127.0.0.1:9/v1/traces', {
+    onDiagnostic: () => {
+      throw new Error('callback fault');
+    },
+  });
+  const unrecordable = step();
+  Object.defineProperty(unrecordable, 'failed', {
+    get: () => {
+      throw new Error('unreadable record');
+    },
+  });
+  assert.doesNotThrow(() => tracing.record(unrecordable));
+  assert.doesNotThrow(() => tracing.record(step({ 'free.text': 'marker' })));
+  await assert.doesNotReject(tracing.shutdown());
+});

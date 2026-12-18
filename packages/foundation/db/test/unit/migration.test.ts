@@ -12,6 +12,10 @@ import {
   MigrationRefusedError,
 } from '../../src/migrations/migrate';
 import { assertLedgerPrefix } from '../../src/migrations/history';
+import {
+  describeMigrationFailure,
+  MigrationUnconfirmedError,
+} from '../../src/migrations/errors';
 
 // Port 1 refuses connections at once: a run that tried to connect would fail with a
 // connection error, not a refusal.
@@ -185,4 +189,23 @@ test('DB-31 DB-32 a failed command exits 1 with one line that carries no URL, cr
       /supersecret|127\.0\.0\.1|game_migrate|ECONNREFUSED/,
     );
   }
+});
+
+test('DB-30 DB-32 an unconfirmed run keeps its cause and is described without it', () => {
+  const cause = new Error('connection to postgresql://u:secret@host/db lost');
+  const error = new MigrationUnconfirmedError(cause);
+  assert.equal(error.name, 'MigrationUnconfirmedError');
+  assert.equal(error.cause, cause);
+  const line = describeMigrationFailure(error);
+  assert.match(line, /read the migration ledger before running again/);
+  assert.doesNotMatch(line, /secret|postgresql|host/);
+});
+
+test('DB-32 a refusal is described by its reason and a driver failure by a fixed line', () => {
+  assert.equal(
+    describeMigrationFailure(new MigrationRefusedError('lock-busy')),
+    'Migration refused: lock-busy. Nothing was changed.',
+  );
+  const line = describeMigrationFailure(new Error('password for user x'));
+  assert.doesNotMatch(line, /password|user x/);
 });

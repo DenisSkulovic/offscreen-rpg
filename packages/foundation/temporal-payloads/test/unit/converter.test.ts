@@ -400,3 +400,32 @@ test('TP-19 objects are stored under temporal/<namespace>/<sha256 of the stored 
     assert.equal(key, `temporal/ns/${sha256(bytes)}`);
   }
 });
+
+test('TP-11 a reference that is not an object, or has no data, fails with PayloadDecodeError', async () => {
+  const { decode } = setup();
+  const label = { encoding: Buffer.from('offscreen/claim-v1') };
+  for (const data of ['5', 'null', '"text"']) {
+    await assert.rejects(
+      decode([{ metadata: label, data: Buffer.from(data) }]),
+      decodeError,
+    );
+  }
+  await assert.rejects(decode([{ metadata: label }]), decodeError);
+});
+
+test('TP-6 TP-7 an encrypted payload without a key id fails; a payload without metadata passes unchanged', async () => {
+  const { decode } = setup();
+  const sealed = sealByHand(small(), keyA);
+  await assert.rejects(
+    decode([
+      {
+        metadata: { encoding: sealed.metadata.encoding },
+        data: sealed.data,
+      },
+    ]),
+    decodeError,
+  );
+  const bare = { data: Buffer.from('plain') };
+  const [out] = await decode([bare]);
+  assert.deepEqual(serialize(must(out)), serialize(bare));
+});

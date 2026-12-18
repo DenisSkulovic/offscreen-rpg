@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { boundedShutdown } from '../../dist/shutdown.js';
 import { startTelemetry } from '../../dist/startup.js';
 import { createLogger } from '../../dist/index.js';
 import { grpcReceiver, sleep } from '../otlp-receivers.mjs';
@@ -117,5 +118,45 @@ test(
       );
     }
     await silent.close();
+  },
+);
+
+test('OBS-13 telemetry that cannot start returns with export off, one fixed stderr line and no throw', () => {
+  const written = [];
+  const write = process.stderr.write;
+  process.stderr.write = (chunk) => {
+    written.push(String(chunk));
+    return true;
+  };
+  let telemetry;
+  try {
+    telemetry = startTelemetry({
+      serviceName: 's',
+      enabled: true,
+      endpoint: 'http://127.0.0.1:4317',
+      traces: true,
+      spanAttributes: 42,
+    });
+  } finally {
+    process.stderr.write = write;
+  }
+  assert.deepEqual(written, ['telemetry failed to start; export is off\n']);
+  return telemetry.shutdown();
+});
+
+test(
+  'OBS-14 a stop that never finishes resolves false within the bound; one that fails resolves false; one that finishes resolves true',
+  { timeout: 10_000 },
+  async () => {
+    assert.equal(await boundedShutdown(async () => void 0), true);
+    assert.equal(
+      await boundedShutdown(async () => {
+        throw new Error('stop failed');
+      }),
+      false,
+    );
+    const started = performance.now();
+    assert.equal(await boundedShutdown(() => new Promise(() => void 0)), false);
+    assert.ok(performance.now() - started < 5_500);
   },
 );

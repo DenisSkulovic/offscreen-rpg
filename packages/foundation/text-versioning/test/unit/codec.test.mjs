@@ -236,6 +236,21 @@ test('TV-5 TV-10 TV-17 TV-20 negatives: flipped byte, wrong digest, delta-first,
   assert.throws(() => digestOf('x'.repeat(MAX_TEXT_BYTES + 1)), RangeError);
 });
 
+test('TV-10 a payload that is not a Buffer, or a result over the text limit, fails as corrupt', async () => {
+  const digest = digestOf('x');
+  await assert.rejects(
+    decodeChain([{ encoding: 'raw', payload: 'x' }], digest),
+    corrupt,
+  );
+  await assert.rejects(
+    decodeChain(
+      [{ encoding: 'raw', payload: Buffer.alloc(MAX_TEXT_BYTES + 1, 0x61) }],
+      digest,
+    ),
+    corrupt,
+  );
+});
+
 // Implementation test of the limiter itself; the module-level statements are proven below.
 test('admission: the 65th waiter gets CodecBusyError and permits recycle', async () => {
   const gate = Admission;

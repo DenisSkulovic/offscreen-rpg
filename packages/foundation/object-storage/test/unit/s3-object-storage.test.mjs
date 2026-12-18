@@ -349,3 +349,21 @@ test('OBJ-28 only object creation and object read requests are sent', async () =
     ],
   );
 });
+
+test('OBJ-13 a put aborted after its request was sent is unavailable even when the store acknowledges it', async () => {
+  const controller = new AbortController();
+  const s = new S3ObjectStorage({
+    bucket: 'bucket',
+    client: {
+      send: async () => {
+        controller.abort();
+        return {};
+      },
+    },
+  });
+  await assert.rejects(
+    () =>
+      s.putIfAbsent('a', new Uint8Array(1), 'text/plain', controller.signal),
+    code('unavailable'),
+  );
+});
