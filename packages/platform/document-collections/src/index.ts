@@ -22,6 +22,7 @@ export { MAX_BATCH_BYTES, MAX_BATCH_CHANGES } from './documents/changes.js';
 export { pathSetCollision } from './documents/path.js';
 export {
   getCurrentEdition,
+  getManagedEdition,
   listDocumentHistory,
   listDocuments,
   readDocument,

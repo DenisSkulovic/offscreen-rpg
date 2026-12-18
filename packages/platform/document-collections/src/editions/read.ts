@@ -9,7 +9,13 @@ import {
 import { NOT_AVAILABLE, type Actor, type NotAvailable } from '../operations.js';
 import type { Db, Tx } from '@offscreen/db';
 import { readTexts } from '../content/content.js';
+import type { ManagerContext } from '../managed/managed.js';
 import { sliceUtf16 } from './range.js';
+import {
+  maskedOut,
+  normalizeMaskedIds,
+  type MaskRefusal,
+} from '../search/mask.js';
 
 /** The exact immutable pair every ordinary read selects. */
 export interface EditionRef {
@@ -71,7 +77,7 @@ async function authorizeRead(
  * One ordinary read = one read-committed transaction whose first act is the shared
  * member-row lock. A caller already holding a transaction may pass it.
  */
-function readTransaction<T>(
+export function readTransaction<T>(
   executor: Db | Tx,
   read: (tx: Tx) => Promise<T>,
 ): Promise<T> {
@@ -138,6 +144,47 @@ export function getCurrentEdition(
   });
 }
 
+/**
+ * A trusted consumer's read of a managed collection's current edition, in its own
+ * transaction (DC-98). Only the holder of the collection's manager scope is answered; an
+ * ordinary, missing or foreign-scope collection is `not-available`.
+ */
+export async function getManagedEdition(
+  tx: Tx,
+  manager: ManagerContext,
+  collectionId: string,
+): Promise<
+  | {
+      readonly kind: 'ok';
+      readonly edition: number;
+      readonly title: string;
+      readonly createdAt: string;
+    }
+  | NotAvailable
+> {
+  const [root] = await tx
+    .select({
+      mode: documentCollection.mode,
+      managerScopeId: documentCollection.managerScopeId,
+    })
+    .from(documentCollection)
+    .where(eq(documentCollection.id, collectionId));
+  if (root?.mode !== 'managed' || root.managerScopeId !== manager.scopeId) {
+    return NOT_AVAILABLE;
+  }
+  const [row] = await tx
+    .select({
+      edition: collectionEdition.edition,
+      title: collectionEdition.title,
+      createdAt: collectionEdition.createdAt,
+    })
+    .from(collectionEdition)
+    .where(eq(collectionEdition.collectionId, collectionId))
+    .orderBy(desc(collectionEdition.edition))
+    .limit(1);
+  return row === undefined ? NOT_AVAILABLE : { kind: 'ok', ...row };
+}
+
 interface DocumentPage {
   readonly kind: 'ok';
   readonly documents: readonly DocumentSummary[];
@@ -150,6 +197,7 @@ async function pageDocuments(
   ref: EditionRef,
   afterPath: string | undefined,
   requested: number | undefined,
+  excluded: ReadonlySet<string>,
 ): Promise<DocumentPage> {
   const limit = Math.min(Math.max(requested ?? MAX_PAGE, 1), MAX_PAGE);
   const rows = await tx
@@ -176,6 +224,7 @@ async function pageDocuments(
     .where(
       and(
         liveAt(ref),
+        maskedOut(collectionDocumentVersion.documentId, excluded),
         afterPath === undefined
           ? undefined
           : gt(collectionDocumentVersion.path, afterPath),
@@ -286,7 +335,7 @@ export function listDocuments(
     if (!(await editionExists(tx, ref))) {
       return NOT_AVAILABLE;
     }
-    return pageDocuments(tx, ref, input.afterPath, input.limit);
+    return pageDocuments(tx, ref, input.afterPath, input.limit, new Set());
   });
 }
 
@@ -349,14 +398,24 @@ export async function listDocumentsAt(
     ref: EditionRef;
     afterPath?: string;
     limit?: number;
+    /** Documents to leave out before paging (DC-100); at most MAX_MASKED_DOCUMENTS. */
+    maskedDocumentIds?: ReadonlySet<string>;
     authorize: ExactAuthorize;
   },
-): Promise<DocumentPage | NotAvailable> {
+): Promise<
+  | DocumentPage
+  | NotAvailable
+  | { readonly kind: 'invalid-query'; readonly reason: MaskRefusal }
+> {
+  const masked = normalizeMaskedIds(input.maskedDocumentIds);
+  if (!masked.ok) {
+    return { kind: 'invalid-query', reason: masked.reason };
+  }
   await input.authorize(tx);
   if (!(await editionExists(tx, input.ref))) {
     return NOT_AVAILABLE;
   }
-  return pageDocuments(tx, input.ref, input.afterPath, input.limit);
+  return pageDocuments(tx, input.ref, input.afterPath, input.limit, masked.ids);
 }
 
 /** A document's retained versions, newest first, keyset on `from_edition`. */
