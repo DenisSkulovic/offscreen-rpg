@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Db } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { financeTransaction } from '../../src/transaction.js';
+import { assertActive, financeTransaction } from '../../src/transaction.js';
 
 /** A real database over a scripted driver whose transaction runs the body, then ends as `finish` says. */
-function fakeDb(finish: 'commit' | 'lost' | 'lock-timeout'): Db {
+function fakeDb(
+  finish: 'commit' | 'lost' | 'lock-timeout' | 'serialization' | 'no-setting',
+): Db {
   return scriptedDatabase(({ text }) => {
     if (/^commit$/i.test(text) && finish === 'lost') {
       return new Error('Connection terminated unexpectedly');
@@ -17,7 +19,12 @@ function fakeDb(finish: 'commit' | 'lost' | 'lock-timeout'): Db {
           { code: '55P03' },
         );
       }
-      return [{ previous: '0' }];
+      if (finish === 'serialization') {
+        return Object.assign(new Error('driver wrapper'), {
+          cause: { code: '40001' },
+        });
+      }
+      return finish === 'no-setting' ? [] : [{ previous: '0' }];
     }
     return [];
   }).db;
@@ -55,4 +62,35 @@ test('USG-44 a lock timeout is busy, and an error thrown by the caller rolls bac
     ),
     TypeError,
   );
+});
+
+test('USG-44 another database error before the body finished is transaction_failed, also when its code is on the cause', async () => {
+  assert.deepEqual(
+    await financeTransaction(fakeDb('serialization'), () =>
+      Promise.resolve('never'),
+    ),
+    { status: 'denied', reason: 'transaction_failed' },
+  );
+});
+
+test('USG-44 a transaction that cannot read its lock setting is a defect, not a refusal', async () => {
+  await assert.rejects(
+    financeTransaction(fakeDb('no-setting'), () => Promise.resolve('never')),
+    /lock timeout setting was not read/,
+  );
+});
+
+test('USG-44 a Usage call holds the lock only inside its own financeTransaction body', async () => {
+  const check = await financeTransaction(fakeDb('commit'), (tx, fin) => {
+    assert.doesNotThrow(() => {
+      assertActive(fin, tx);
+    });
+    return Promise.resolve({
+      afterwards: () => {
+        assertActive(fin, tx);
+      },
+    });
+  });
+  assert.equal(check.status, 'committed');
+  assert.throws(check.value.afterwards, /outside its financeTransaction/);
 });

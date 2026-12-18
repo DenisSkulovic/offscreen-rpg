@@ -126,3 +126,132 @@ test('uncertain registration cannot authenticate a fabricated final-charge diges
     false,
   );
 });
+
+const finalDigest = (correlation = CORRELATION) =>
+  runtimeEvidenceDigest({
+    version: 1,
+    correlation,
+    providerEffectId: 'gen-qualified',
+    amountLexeme: '0.00046365',
+    final: true,
+    measurements: MATCHING_MEASUREMENTS,
+  });
+
+function committedFinalReceipt() {
+  const builder = createLiveExchangeReceipt(BINDING)
+    .withIdentity('gen-qualified')
+    .withMetadata(QUALIFIED);
+  builder.commitRuntimeObservation({
+    kind: 'final_charge',
+    correlation: CORRELATION,
+    providerEffectId: 'gen-qualified',
+    amountLexeme: '0.00046365',
+    measurements: MATCHING_MEASUREMENTS,
+  });
+  return builder;
+}
+
+test('runtime authentication accepts the committed final charge and a committed uncertain observation, and nothing else', () => {
+  const receipt = committedFinalReceipt().build();
+  assert.equal(
+    runtimeObservationAuthentic(receipt, CORRELATION, finalDigest()),
+    true,
+  );
+  assert.equal(
+    runtimeObservationAuthentic(receipt, CORRELATION, 'f'.repeat(64)),
+    false,
+  );
+  const otherCorrelation = { ...CORRELATION, routeId: 'other' };
+  assert.equal(
+    runtimeObservationAuthentic(
+      receipt,
+      otherCorrelation,
+      finalDigest(otherCorrelation),
+    ),
+    false,
+  );
+  const uncertain = createLiveExchangeReceipt(BINDING).withIdentity('gen-x');
+  uncertain.commitRuntimeObservation({
+    kind: 'uncertain',
+    correlation: CORRELATION,
+    providerEffectId: null,
+    amountLexeme: null,
+    measurements: [],
+  });
+  const uncertainDigest = runtimeEvidenceDigest({
+    version: 1,
+    correlation: CORRELATION,
+    providerEffectId: null,
+    amountLexeme: null,
+    final: false,
+    measurements: [],
+  });
+  assert.equal(
+    runtimeObservationAuthentic(
+      uncertain.build(),
+      CORRELATION,
+      uncertainDigest,
+    ),
+    true,
+  );
+});
+
+test('a final charge cannot be committed without qualified metadata, for another correlation, or with other measurements', () => {
+  const commit = (
+    builder: ReturnType<typeof createLiveExchangeReceipt>,
+    measurements = MATCHING_MEASUREMENTS,
+    correlation = CORRELATION,
+  ) => {
+    builder.commitRuntimeObservation({
+      kind: 'final_charge',
+      correlation,
+      providerEffectId: 'gen-qualified',
+      amountLexeme: '0.00046365',
+      measurements,
+    });
+  };
+  assert.throws(() => {
+    commit(createLiveExchangeReceipt(BINDING));
+  }, /requires qualified supplier metadata/);
+  const qualified = () =>
+    createLiveExchangeReceipt(BINDING)
+      .withIdentity('gen-qualified')
+      .withMetadata(QUALIFIED);
+  assert.throws(() => {
+    commit(qualified(), [], CORRELATION);
+  }, /must match qualified supplier receipt/);
+  assert.throws(() => {
+    commit(qualified(), MATCHING_MEASUREMENTS, {
+      ...CORRELATION,
+      routeId: 'other',
+    });
+  }, /correlation must match exchange binding/);
+});
+
+test('a committed final charge no longer authenticates once the receipt is not the qualified charge it committed', () => {
+  const changes = [
+    (b: ReturnType<typeof createLiveExchangeReceipt>) =>
+      b.withUnresolved({
+        stage: 'unresolved',
+        providerEffectId: null,
+        reason: 'lookup_failed',
+      }),
+    (b: ReturnType<typeof createLiveExchangeReceipt>) =>
+      b.withIdentity('gen-other').withMetadata({
+        ...QUALIFIED,
+        generationId: 'gen-other',
+      }),
+    (b: ReturnType<typeof createLiveExchangeReceipt>) =>
+      b.withMetadata({ ...QUALIFIED, totalCostLexeme: '0.5' }),
+    (b: ReturnType<typeof createLiveExchangeReceipt>) =>
+      b.withMetadata({ ...QUALIFIED, tokens: { prompt: 1, completion: 1 } }),
+  ];
+  for (const change of changes) {
+    const builder = committedFinalReceipt();
+    change(builder);
+    assert.equal(
+      runtimeObservationAuthentic(builder.build(), CORRELATION, finalDigest()),
+      false,
+    );
+  }
+});

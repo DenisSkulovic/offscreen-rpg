@@ -92,7 +92,42 @@ test('DC-48 a continuation is bound to the actor, scope and filter', async () =>
 });
 
 test('DC-48 a malformed continuation is invalid-cursor before any database access', async () => {
-  for (const cursor of ['not-valid!!!', '', 'e30']) {
+  const encode = (value: unknown) =>
+    Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
+  const first = await listCollections(listFakeDb(rows).db, alice, {
+    scope: 'mine',
+    q: 'a',
+    limit: 1,
+  });
+  assert.ok(first.kind === 'ok' && first.nextCursor !== undefined);
+  const bound: unknown = JSON.parse(
+    Buffer.from(first.nextCursor, 'base64url').toString('utf8'),
+  );
+  for (const cursor of [
+    encode({ ...Object(bound), t: '' }),
+    encode({ ...Object(bound), t: 'a'.repeat(201) }),
+    encode({ ...Object(bound), c: 'not-a-uuid' }),
+  ]) {
+    assert.deepEqual(
+      await listCollections(listFakeDb(rows).db, alice, {
+        scope: 'mine',
+        q: 'a',
+        cursor,
+      }),
+      { kind: 'invalid-cursor' },
+    );
+  }
+  for (const cursor of [
+    'not-valid!!!',
+    '',
+    'e30',
+    Buffer.from('{', 'utf8').toString('base64url'),
+    encode(null),
+    encode([]),
+    encode({ h: 'x', t: 'a', c: 'a', extra: 1 }),
+    encode({ h: 'x', t: 'a', c: 'a' }),
+    'a'.repeat(5000),
+  ]) {
     const fake = listFakeDb([]);
     assert.deepEqual(
       await listCollections(fake.db, alice, { scope: 'mine', cursor }),
