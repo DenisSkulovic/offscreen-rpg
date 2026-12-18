@@ -756,11 +756,6 @@
       "count": 1
     }
   },
-  "packages/platform/document-collections/src/search/history.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/platform/document-collections/src/search/search.ts": {
     "complexity": {
       "count": 4

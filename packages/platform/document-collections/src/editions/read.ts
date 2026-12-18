@@ -9,7 +9,6 @@ import {
 import { NOT_AVAILABLE, type Actor, type NotAvailable } from '../operations.js';
 import type { Db, Tx } from '@offscreen/db';
 import { readTexts } from '../content/content.js';
-import type { ManagerContext } from '../managed/managed.js';
 import { sliceUtf16 } from './range.js';
 import {
   maskedOut,
@@ -144,47 +143,6 @@ export function getCurrentEdition(
   });
 }
 
-/**
- * A trusted consumer's read of a managed collection's current edition, in its own
- * transaction (DC-98). Only the holder of the collection's manager scope is answered; an
- * ordinary, missing or foreign-scope collection is `not-available`.
- */
-export async function getManagedEdition(
-  tx: Tx,
-  manager: ManagerContext,
-  collectionId: string,
-): Promise<
-  | {
-      readonly kind: 'ok';
-      readonly edition: number;
-      readonly title: string;
-      readonly createdAt: string;
-    }
-  | NotAvailable
-> {
-  const [root] = await tx
-    .select({
-      mode: documentCollection.mode,
-      managerScopeId: documentCollection.managerScopeId,
-    })
-    .from(documentCollection)
-    .where(eq(documentCollection.id, collectionId));
-  if (root?.mode !== 'managed' || root.managerScopeId !== manager.scopeId) {
-    return NOT_AVAILABLE;
-  }
-  const [row] = await tx
-    .select({
-      edition: collectionEdition.edition,
-      title: collectionEdition.title,
-      createdAt: collectionEdition.createdAt,
-    })
-    .from(collectionEdition)
-    .where(eq(collectionEdition.collectionId, collectionId))
-    .orderBy(desc(collectionEdition.edition))
-    .limit(1);
-  return row === undefined ? NOT_AVAILABLE : { kind: 'ok', ...row };
-}
-
 interface DocumentPage {
   readonly kind: 'ok';
   readonly documents: readonly DocumentSummary[];
@@ -195,10 +153,14 @@ interface DocumentPage {
 async function pageDocuments(
   tx: Tx,
   ref: EditionRef,
-  afterPath: string | undefined,
-  requested: number | undefined,
-  excluded: ReadonlySet<string>,
+  page: {
+    afterPath: string | undefined;
+    limit: number | undefined;
+    excluded: ReadonlySet<string>;
+  },
 ): Promise<DocumentPage> {
+  const { afterPath, excluded } = page;
+  const requested = page.limit;
   const limit = Math.min(Math.max(requested ?? MAX_PAGE, 1), MAX_PAGE);
   const rows = await tx
     .select({
@@ -335,7 +297,11 @@ export function listDocuments(
     if (!(await editionExists(tx, ref))) {
       return NOT_AVAILABLE;
     }
-    return pageDocuments(tx, ref, input.afterPath, input.limit, new Set());
+    return pageDocuments(tx, ref, {
+      afterPath: input.afterPath,
+      limit: input.limit,
+      excluded: new Set(),
+    });
   });
 }
 
@@ -415,7 +381,11 @@ export async function listDocumentsAt(
   if (!(await editionExists(tx, input.ref))) {
     return NOT_AVAILABLE;
   }
-  return pageDocuments(tx, input.ref, input.afterPath, input.limit, masked.ids);
+  return pageDocuments(tx, input.ref, {
+    afterPath: input.afterPath,
+    limit: input.limit,
+    excluded: masked.ids,
+  });
 }
 
 /** A document's retained versions, newest first, keyset on `from_edition`. */

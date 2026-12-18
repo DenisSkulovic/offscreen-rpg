@@ -32,6 +32,38 @@ export type DocumentHistoryResult =
   | { readonly kind: 'invalid-cursor' }
   | { readonly kind: 'invalid-query'; readonly reason: MaskRefusal };
 
+/** At most `limit + 1` versions up to the scope edition, newest first, before the cursor. */
+function versionRows(
+  tx: Tx,
+  scope: EditionRef,
+  documentId: string,
+  page: { beforeEdition: number | undefined; limit: number },
+) {
+  const { beforeEdition, limit } = page;
+  return tx
+    .select({
+      documentId: collectionDocumentVersion.documentId,
+      versionId: collectionDocumentVersion.versionId,
+      fromEdition: collectionDocumentVersion.fromEdition,
+      toEdition: collectionDocumentVersion.toEdition,
+      path: collectionDocumentVersion.path,
+      title: collectionDocumentVersion.title,
+    })
+    .from(collectionDocumentVersion)
+    .where(
+      and(
+        eq(collectionDocumentVersion.collectionId, scope.collectionId),
+        eq(collectionDocumentVersion.documentId, documentId),
+        lt(collectionDocumentVersion.fromEdition, scope.edition + 1),
+        beforeEdition === undefined
+          ? undefined
+          : lt(collectionDocumentVersion.fromEdition, beforeEdition),
+      ),
+    )
+    .orderBy(desc(collectionDocumentVersion.fromEdition))
+    .limit(limit + 1);
+}
+
 /**
  * Versions of one document that began at or before `scope.edition`, newest first, keyset
  * on `from_edition`. Authorize first, then the exact edition must exist; a later edition
@@ -74,28 +106,10 @@ export async function documentHistory(
       if (!UUID.test(documentId) || masked.ids.has(documentId.toLowerCase())) {
         return NOT_AVAILABLE;
       }
-      const rows = await tx
-        .select({
-          documentId: collectionDocumentVersion.documentId,
-          versionId: collectionDocumentVersion.versionId,
-          fromEdition: collectionDocumentVersion.fromEdition,
-          toEdition: collectionDocumentVersion.toEdition,
-          path: collectionDocumentVersion.path,
-          title: collectionDocumentVersion.title,
-        })
-        .from(collectionDocumentVersion)
-        .where(
-          and(
-            eq(collectionDocumentVersion.collectionId, scope.collectionId),
-            eq(collectionDocumentVersion.documentId, documentId),
-            lt(collectionDocumentVersion.fromEdition, scope.edition + 1),
-            beforeEdition === undefined
-              ? undefined
-              : lt(collectionDocumentVersion.fromEdition, beforeEdition),
-          ),
-        )
-        .orderBy(desc(collectionDocumentVersion.fromEdition))
-        .limit(limit + 1);
+      const rows = await versionRows(tx, scope, documentId, {
+        beforeEdition,
+        limit,
+      });
       // A first page with no version: the document is not in this collection at `scope` (DC-42).
       if (rows.length === 0 && beforeEdition === undefined) {
         return NOT_AVAILABLE;
