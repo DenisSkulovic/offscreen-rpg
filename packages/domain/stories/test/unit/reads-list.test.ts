@@ -5,6 +5,7 @@ import { must } from '../fixtures/must.js';
 import {
   listMemberStories,
   readCreation,
+  readStoryLibraryId,
   readStoryTitle,
 } from '../../src/index.js';
 import { memberStorySchema } from '../../src/schemas.js';
@@ -216,4 +217,11 @@ test('STY-6 the title of a story, the fallback for a blank one, and nothing for 
   assert.equal(await title([{ title: 'A lighthouse' }]), 'A lighthouse');
   assert.equal(await title([{ title: '   ' }]), 'Untitled story');
   assert.equal(await title([]), undefined);
+});
+
+test('STY-7 the Library id of a story, and nothing for a missing story', async () => {
+  const libraryId = async (rows: Record<string, unknown>[]) =>
+    readStoryLibraryId(fakeDb(rows).db, id(1));
+  assert.equal(await libraryId([{ libraryId: id(2) }]), id(2));
+  assert.equal(await libraryId([]), undefined);
 });

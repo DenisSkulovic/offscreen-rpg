@@ -37,3 +37,4 @@ export type {
 export { listMemberStories } from './stories/list.js';
 export type { ListMemberStoriesResult } from './stories/list.js';
 export { readStoryTitle } from './stories/read-title.js';
+export { readStoryLibraryId } from './stories/read-library-id.js';
