@@ -18,6 +18,7 @@ import {
   type Tx,
 } from '@offscreen/db';
 import { applyBatch, createCollection } from '@offscreen/document-collections';
+import { setFeature } from '@offscreen/entitlements';
 import { removeMember, saveConfiguration } from '@offscreen/stories';
 import {
   builtinManifestSchema,
@@ -370,7 +371,7 @@ async function setUsageLimit(
   }
 }
 
-/** Sets one Entitlements feature state of a user directly (the harness's operator). */
+/** Sets one Entitlements feature state of a user through Entitlements' operator change. */
 async function setFeatureState(
   money: Money,
   userId: string,
@@ -378,19 +379,43 @@ async function setFeatureState(
   held: boolean,
   limit: number | null,
 ): Promise<void> {
-  await money.sql(
-    `with f as (
-       insert into entitlement_feature (user_id, feature, held, daily_limit, version)
-       values ($1, $2, $3, $4, 1)
-       on conflict (user_id, feature) do update
-         set held = excluded.held, daily_limit = excluded.daily_limit,
-             version = entitlement_feature.version + 1, updated_at = now()
-       returning version)
-     insert into entitlement_change
-       (id, user_id, feature, version, previous_held, previous_limit, held, daily_limit, operator_id, reason)
-     select $5, $1, $2, version, null, null, $3, $4, 'harness', 'harness' from f`,
-    [userId, feature, held, limit, randomUUID()],
+  const [current] = await money.sql<{ version: number }>(
+    'select version from entitlement_feature where user_id = $1 and feature = $2',
+    [userId, feature],
   );
+  const result = await money.owner.transaction((tx) =>
+    setFeature(tx, {
+      changeId: randomUUID(),
+      userId,
+      feature,
+      held,
+      limit,
+      expectedVersion: current?.version ?? null,
+      operator: 'harness',
+      reason: 'harness',
+    }),
+  );
+  if (result.status !== 'updated') {
+    throw new Error(`harness feature: ${JSON.stringify(result)}`);
+  }
+}
+
+/** Closes every open live operation as failed, through Usage's `closeOperation` (USG-33, USG-50). */
+async function endOpenLiveOperations(money: Money): Promise<void> {
+  const open = await money.sql<{ id: string; execution: string | null }>(
+    `select id, execution from usage_operation where mode = 'live' and closed_at is null`,
+  );
+  for (const { id: operationId, execution: bound } of open) {
+    const execution = bound ?? operationId;
+    await run(money.runtime, async (tx, fin) => {
+      await bindExecution(tx, fin, { operationId, execution });
+      return closeOperation(tx, fin, {
+        operationId,
+        execution,
+        outcome: 'failed',
+      });
+    });
+  }
 }
 
 async function newParticipant(
@@ -449,22 +474,49 @@ async function newParticipant(
       if (state === undefined || state.daily_limit === null) {
         await setFeatureState(money, userId, 'daily_steps', true, limit);
       }
+      // A step opens only when no live operation is open (USG-50) and the allowance has room.
+      await endOpenLiveOperations(money);
+      // Opening a step needs room under the account's allowance; give it room, then restore.
+      const [allowance] = await money.sql<{ amount_microusd: string }>(
+        `select amount_microusd from usage_limit where mode = 'live' and account_id = $1 and "window" = 'lifetime'`,
+        [accountId],
+      );
+      const before = BigInt(allowance?.amount_microusd ?? '0');
+      await setUsageLimit(money, 'live', 'lifetime', accountId, PLATFORM_LIMIT);
       for (let i = 0; i < limit; i += 1) {
-        await money.sql(
-          `insert into usage_operation (id, task_key, mode, account_id, cap_microusd, max_attempts,
-             deadline, actor_id, purpose, opened_day, closed_at, outcome, settled_microusd,
-             reserved_microusd, attempt_count)
-           values ($1, $2, 'live', $3, 1000, 1, now() + interval '1 day', 'harness', 'step',
-             (now() at time zone 'Europe/Vilnius')::date, now(), 'delivered', 0, 0, 0)`,
-          [randomUUID(), `task/${randomUUID()}`, accountId],
+        const opened = await run(money.runtime, (tx, fin) =>
+          openOperation(tx, fin, {
+            taskKey: `task/${randomUUID()}`,
+            mode: 'live',
+            accountId,
+            capMicrousd: 1000n,
+            maxAttempts: 1,
+            deadline: new Date(Date.now() + 86_400_000).toISOString(),
+            actorId: 'harness',
+            purpose: 'step',
+            storyId: null,
+          }),
         );
+        if (opened.status !== 'opened') {
+          throw new Error(`harness daily step: ${JSON.stringify(opened)}`);
+        }
+        const { operationId } = opened;
+        await run(money.runtime, async (tx, fin) => {
+          await bindExecution(tx, fin, { operationId, execution: 'harness' });
+          return closeOperation(tx, fin, {
+            operationId,
+            execution: 'harness',
+            outcome: 'delivered',
+          });
+        });
       }
+      await setUsageLimit(money, 'live', 'lifetime', accountId, before);
     },
   };
 }
 
 /** A starter release whose experience can be revised and whose locks are set by `preparedPin`. */
-function harnessRelease(base: StarterRelease, novelistDigest: string) {
+function harnessRelease(base: StarterRelease, unpublishedNovelist: boolean) {
   const state = { revision: 0, locks: [] as readonly string[] };
   const [summary] = base.listExperiences();
   if (summary === undefined) {
@@ -512,11 +564,10 @@ function harnessRelease(base: StarterRelease, novelistDigest: string) {
                 passage: `${held.opening.passage} (revised ${String(state.revision)})`,
               },
         locks: state.locks,
-        // The release names the novelist as published in this database.
-        recommendedProfile: {
-          ...held.recommendedProfile,
-          digest: novelistDigest,
-        },
+        // `withoutNovelist` names a digest nothing published.
+        recommendedProfile: unpublishedNovelist
+          ? { ...held.recommendedProfile, digest: '0'.repeat(64) }
+          : held.recommendedProfile,
       };
       return { status: 'ok', value };
     },
@@ -524,7 +575,7 @@ function harnessRelease(base: StarterRelease, novelistDigest: string) {
   return { release, state, current };
 }
 
-async function publishNovelist(db: Db, revised = false): Promise<string> {
+async function publishNovelist(db: Db, revised = false): Promise<void> {
   const content = join(REPO_ROOT, 'content/storyteller');
   const dir = join(content, 'profiles/novelist');
   const { readFile } = await import('node:fs/promises');
@@ -543,22 +594,14 @@ async function publishNovelist(db: Db, revised = false): Promise<string> {
     }
     skills.push(prepared.skill);
   }
-  // The checked-in manifest's skill digests no longer match the formatted skill files on main;
-  // the harness publishes the novelist with the digests of the files it reads.
-  const manifest = {
-    ...declared,
-    ...(revised
-      ? {
-          sourceSequence: declared.sourceSequence + 1,
-          profileByteLength: Buffer.byteLength(body, 'utf8'),
-          profileBodySha256: createHash('sha256').update(body).digest('hex'),
-        }
-      : {}),
-    skills: declared.skills.map((entry, index) => ({
-      ...entry,
-      treeDigest: skills[index]?.digest ?? entry.treeDigest,
-    })),
-  };
+  const manifest = revised
+    ? {
+        ...declared,
+        sourceSequence: declared.sourceSequence + 1,
+        profileByteLength: Buffer.byteLength(body, 'utf8'),
+        profileBodySha256: createHash('sha256').update(body).digest('hex'),
+      }
+    : declared;
   const result = await publishBuiltinProfile(
     db,
     { operator: 'harness', sourceRef: null },
@@ -567,7 +610,6 @@ async function publishNovelist(db: Db, revised = false): Promise<string> {
   if (result.status !== 'published') {
     throw new Error(`novelist: ${JSON.stringify(result)}`);
   }
-  return result.manifestDigest;
 }
 
 const GUIDANCE = 'Harness narrative-initiative guidance.';
@@ -640,13 +682,12 @@ export async function provision(
         await setUsageLimit(money, mode, window, null, PLATFORM_LIMIT);
       }
     }
-    const novelistDigest =
-      options.withoutNovelist === true
-        ? '0'.repeat(64)
-        : await publishNovelist(fixture.runtime);
+    if (options.withoutNovelist !== true) {
+      await publishNovelist(fixture.runtime);
+    }
     const starter = harnessRelease(
       await readStarterRelease(join(REPO_ROOT, 'content/starter')),
-      novelistDigest,
+      options.withoutNovelist === true,
     );
 
     // Faults are injected in the disposable database.
@@ -955,22 +996,7 @@ export async function provision(
           await setUsageLimit(money, mode, window, null, amount);
         }
       },
-      async endOpenLiveOperations() {
-        const open = await sql<{ id: string; execution: string | null }>(
-          `select id, execution from usage_operation where mode = 'live' and closed_at is null`,
-        );
-        for (const { id: operationId, execution: bound } of open) {
-          const execution = bound ?? operationId;
-          await run(money.runtime, async (tx, fin) => {
-            await bindExecution(tx, fin, { operationId, execution });
-            return closeOperation(tx, fin, {
-              operationId,
-              execution,
-              outcome: 'failed',
-            });
-          });
-        }
-      },
+      endOpenLiveOperations: () => endOpenLiveOperations(money),
       async holdLiveWriter() {
         const holder = await newParticipant(money);
         const [account] = await sql<{ id: string }>(
