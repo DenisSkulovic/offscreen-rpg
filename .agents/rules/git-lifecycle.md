@@ -10,7 +10,7 @@ The model is trunk-based development with short-lived branches.
 - **Epic branches.** Selecting an epic authorizes creating its integration branch from the verified `main` revision that holds the approved design and plan. Existing epic branches are named `implementation/<slug>`; do not rename or recreate an existing one. Record the branch, base revision, scope and dependency schedule in the epic plan. An epic's issues merge only into its epic branch.
 - **Issue branches** are named `change/<id>-<slug>`, one per issue, never one per subtask. `infra/monitoring/operation-event.mjs` reads the issue ID from that prefix.
 - An initiative is not a branch.
-- Preserve in-flight work. Do not force-push or delete an old branch before a verified migration.
+- Preserve in-flight work. Do not force-push or delete a branch with unmerged or unpushed work before a verified migration. A merged, abandoned or superseded issue's branch is deleted at once ([lifetime](#worktree-and-branch-lifetime)).
 
 ## Issue branch procedure
 
@@ -27,7 +27,19 @@ The model is trunk-based development with short-lived branches.
    4. A material semantic conflict, an ownership contradiction, a refused structure gate, a failed indispensable check, or requirements drift stops the merge. Requirements drift here means requirements for the issue that are missing, contradictory or materially stale, including changed behavior never baselined in its specifications.
    5. Update a shared epic plan or catalog from the target checkout under the lock, never from a stale branch copy. A conflict in that shared file aborts the merge; do not resolve it by hand from an old schedule.
    6. Never force-reset, force-push, overwrite another agent's work, switch the primary checkout, or remove a dirty or unmerged worktree.
-5. **Retire the worktree.** After a successful merge, verify the target SHA, confirm the archived issue record is on the target and the open one is not, and stop only resources you own. Confirm the target contains the issue (`git merge-base --is-ancestor <issue-branch> <target>`, or for a squash that the landed tree matches), then run `git worktree remove <path>`, which refuses a dirty tree. Epic-level acceptance that the epic allows to remain pending does not keep the worktree; indispensable issue-level acceptance does. Do not build cleanup automation that guesses ownership.
+5. **Retire the worktree and delete the branch, in the same step as the merge.** A merged issue leaves no worktree and no local branch behind. After a successful merge, verify the target SHA, confirm the archived issue record is on the target and the open one is not, and stop only resources you own. Confirm the target contains the issue (`git merge-base --is-ancestor <issue-branch> <target>`, or for a squash that the landed tree matches), then run `git worktree remove <path>`, which refuses a dirty tree, and `git branch -D <issue-branch>` (a squash merge leaves the branch unmerged by Git's test; the landed-tree check above is the proof). Delete the pushed remote branch too unless the owner asked to keep it. Epic-level acceptance that the epic allows to remain pending does not keep the worktree; indispensable issue-level acceptance does. Do not build cleanup automation that guesses ownership.
+
+## Worktree and branch lifetime
+
+A worktree and its branch exist for one issue and end with it. Accumulated worktrees hide live work, hold stale dirty files and cost disk and attention.
+
+- **The close is not complete until both are gone.** Report the removed worktree path and deleted branch in the closure record. A coordinator that closes an issue and leaves either has not closed it.
+- **The only reasons to keep one** are indispensable acceptance still pending (**In verification**), an epic branch with open issues, and uncommitted work the owner has not yet disposed of. Each kept worktree is named with its reason and owner in the issue or epic record. "Might need it later" is not a reason: Git history and the pushed branch keep the work.
+- **Abandoned, superseded or cancelled work is retired the same way.** Record the last SHA in the issue record or the closure ledger, then remove the worktree and branch. Do not park work in a worktree.
+- **No new worktree while an earlier one for the same issue is unretired.** Reuse the assigned one or retire it first.
+- **Check at every start and every handoff.** `git worktree list` shows only the primary checkout, the worktrees of selected issues in progress, and any named exceptions. Anything else is reported to the owner at that moment, not left for a later sweep.
+- **Dirty and unpushed work is never deleted silently.** An agent does not remove a dirty or unpushed worktree on its own (rule 4.6); it reports the path, the SHA and the contents to the owner, who decides. The owner may order a bulk deletion by age.
+- **Do not merge rule commits into old worktrees** (see rule migrations); retire them instead.
 
 For an issue inside an initiative, the integrator reconciles the accepted verification record, STATUS and the technical specification with the initiative brief at the same merge when the merge materially changes the big picture. Re-estimate progress only when milestones, risk or priorities actually changed.
 
@@ -60,7 +72,7 @@ Existing compatible assignments keep their approved contracts. Revalidate affect
 
 ## Closing an issue
 
-**On the issue branch,** complete the required reconciliation and archive the issue record before merging; reconcile references, catalogs and transferred epic obligations. Honor any explicitly requested pre-merge review. After the merge, verify archive-present and open-absent at the target, stop only resources you own, retire only a clean merged worktree and return a factual verification record.
+**On the issue branch,** complete the required reconciliation and archive the issue record before merging; reconcile references, catalogs and transferred epic obligations. Honor any explicitly requested pre-merge review. After the merge, verify archive-present and open-absent at the target, stop only resources you own, retire the clean merged worktree, delete its branch ([lifetime](#worktree-and-branch-lifetime)) and return a factual verification record.
 
 **Source completion.** The coordinator commits and reports the exact SHA, paths, tests, known failures, remaining acceptance and resource state.
 

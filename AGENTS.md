@@ -97,7 +97,7 @@ The reviewer reads the **resulting** mechanism, not only the diff and not the au
 - **Git:**
   - Never force-push or switch the primary checkout.
   - Never overwrite, stash away or discard work you did not create.
-  - Each issue gets its own linked worktree.
+  - Each issue gets its own linked worktree, and closing the issue removes that worktree and deletes its branch ([lifetime](.agents/rules/git-lifecycle.md#worktree-and-branch-lifetime)). Keeping one needs a named, exceptional reason.
   - Merges follow the [Git lifecycle](.agents/rules/git-lifecycle.md), including its merge lock.
   - Read the [commit policy](.agents/rules/git-commits.md) before committing.
 - **Verify the exact target before changing anything.** Safe, bounded, provider-free local experiments are already allowed ([resource authority](.agents/rules/decision-rights.md#resource-authority-and-live-operations)).
