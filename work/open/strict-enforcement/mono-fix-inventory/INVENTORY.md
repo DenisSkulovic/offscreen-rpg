@@ -45,7 +45,7 @@ Each deletion needs its requirement owner to say the capability is not intended.
 
 ## Prettier | 4 files | evidence/prettier-unformatted.txt
 
-Status: open. **Model: split.** `create-activities.ts`, `stream.ts`, `generate-step.ts` and `recover.ts` each hold one function of 66 to 509 lines that the structure gate already tolerates. Prettier wraps a few lines in each, and the gate refuses growth. Formatting them needs those functions decomposed, which is a requirements-driven refactor of the generation step, not a formatting task. Files that Prettier breaks (hand-parsed data, pinned digests, Helm templates) are listed in `.prettierignore` with the reason.
+Status: open. **Model: split.** `create-activities.ts`, `stream.ts`, `generate-step.ts` and `recover.ts` each hold one function of 66 to 509 lines that the structure gate already tolerates. Prettier wraps a few lines in each, and the gate refuses growth. Formatting them needs those functions decomposed, which is a requirements-driven refactor of the generation step, not a formatting task. `.prettierignore` holds two exceptions only, both necessary: vendored third-party manifests pinned by sha256 (`infra/platform/**/vendor/**`) and Helm chart templates, which are Go templates, not YAML.
 
 ## Pre-existing test failures found on the way
 
