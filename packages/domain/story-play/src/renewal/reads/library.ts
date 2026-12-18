@@ -1,4 +1,4 @@
-import { and, asc, eq, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   documentHistory,
   listDocumentsAt,
@@ -33,6 +33,7 @@ export interface LibraryDocument {
 }
 
 const LIBRARY_PAGE = 50;
+const SOURCE_PAGE = 100;
 const allow = (): Promise<void> => Promise.resolve();
 
 interface Scope {
@@ -61,37 +62,29 @@ async function scopeOf(
   };
 }
 
-/** The ids of the story's spoiler-sensitive documents, which Document Collections leaves out (SP-63, SP-96). */
-async function withheldIds(tx: Tx, libraryId: string): Promise<Set<string>> {
+/**
+ * The one rule for what a participant may read: a document classed ordinary. A spoiler-sensitive
+ * document, and one with no class, is withheld from the listing and from a read by id (SP-96).
+ */
+async function ordinaryAmong(
+  tx: Tx,
+  libraryId: string,
+  documentIds: readonly string[],
+): Promise<Set<string>> {
+  if (documentIds.length === 0) {
+    return new Set();
+  }
   const rows = await tx
     .select({ id: storyDocumentClass.documentId })
     .from(storyDocumentClass)
     .where(
       and(
         eq(storyDocumentClass.libraryId, libraryId),
-        ne(storyDocumentClass.class, 'ordinary'),
+        eq(storyDocumentClass.class, 'ordinary'),
+        inArray(storyDocumentClass.documentId, [...documentIds]),
       ),
     );
   return new Set(rows.map((r) => r.id));
-}
-
-/** A document with no class is withheld too: only a document classed ordinary is read by id (SP-96). */
-async function isOrdinary(
-  tx: Tx,
-  libraryId: string,
-  documentId: string,
-): Promise<boolean> {
-  const [row] = await tx
-    .select({ id: storyDocumentClass.documentId })
-    .from(storyDocumentClass)
-    .where(
-      and(
-        eq(storyDocumentClass.libraryId, libraryId),
-        eq(storyDocumentClass.class, 'ordinary'),
-        eq(storyDocumentClass.documentId, documentId),
-      ),
-    );
-  return row !== undefined;
 }
 
 /** The versions of a document at or before the edition, oldest first: one history query per page. */
@@ -127,31 +120,47 @@ export async function readLibrary(
   if (scope === undefined) {
     return notFound();
   }
-  const page = await listDocumentsAt(tx, {
-    ref: { collectionId: scope.libraryId, edition: scope.edition },
-    ...(cursor === undefined ? {} : { afterPath: cursor }),
-    limit: LIBRARY_PAGE,
-    maskedDocumentIds: await withheldIds(tx, scope.libraryId),
-    authorize: allow,
-  });
-  if (page.kind === 'invalid-query') {
-    // Over Document Collections' limit: a defect, never a truncated mask that would show a withheld document.
-    throw new Error(
-      `the Library's withheld documents were refused: ${page.reason}`,
+  // Page through the edition's documents and keep the ordinary ones, so a withheld document
+  // is never returned, counted or made the cursor, and no set of withheld ids is ever built.
+  const ref = { collectionId: scope.libraryId, edition: scope.edition };
+  const items: LibraryEntry[] = [];
+  let afterPath = cursor;
+  while (items.length < LIBRARY_PAGE) {
+    const page = await listDocumentsAt(tx, {
+      ref,
+      ...(afterPath === undefined ? {} : { afterPath }),
+      limit: SOURCE_PAGE,
+      authorize: allow,
+    });
+    if (page.kind !== 'ok') {
+      return notFound();
+    }
+    const ordinary = await ordinaryAmong(
+      tx,
+      scope.libraryId,
+      page.documents.map((d) => d.documentId),
     );
+    const shown = page.documents
+      .filter((d) => ordinary.has(d.documentId))
+      .map((d) => ({
+        documentId: d.documentId,
+        path: d.path,
+        versionId: d.versionId,
+        atHand: scope.atHand.includes(d.path),
+      }));
+    const room = LIBRARY_PAGE - items.length;
+    items.push(...shown.slice(0, room));
+    const last = items[items.length - 1];
+    const more = shown.length > room || page.nextAfterPath !== undefined;
+    if (items.length === LIBRARY_PAGE && last !== undefined && more) {
+      return { items, next: last.path };
+    }
+    if (page.nextAfterPath === undefined) {
+      return { items };
+    }
+    afterPath = page.nextAfterPath;
   }
-  if (page.kind !== 'ok') {
-    return notFound();
-  }
-  const items = page.documents.map((d) => ({
-    documentId: d.documentId,
-    path: d.path,
-    versionId: d.versionId,
-    atHand: scope.atHand.includes(d.path),
-  }));
-  return page.nextAfterPath === undefined
-    ? { items }
-    : { items, next: page.nextAfterPath };
+  return { items };
 }
 
 export async function readLibraryDocument(
@@ -168,7 +177,7 @@ export async function readLibraryDocument(
   const scope = await scopeOf(tx, actor, at.storyId, at.passage);
   if (
     scope === undefined ||
-    !(await isOrdinary(tx, scope.libraryId, documentId))
+    !(await ordinaryAmong(tx, scope.libraryId, [documentId])).has(documentId)
   ) {
     return notFound();
   }
@@ -207,7 +216,7 @@ export async function readLibraryHistory(
   const scope = await scopeOf(tx, actor, storyId, at.passage);
   if (
     scope === undefined ||
-    !(await isOrdinary(tx, scope.libraryId, documentId))
+    !(await ordinaryAmong(tx, scope.libraryId, [documentId])).has(documentId)
   ) {
     return notFound();
   }
