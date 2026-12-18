@@ -138,7 +138,13 @@ function isExactSession(value) {
  * @param {string} cookie
  */
 function isSafeCookie(cookie) {
-  return cookie.length > 0 && !/[\u0000-\u001F\u007F]/.test(cookie);
+  return (
+    cookie.length > 0 &&
+    ![...cookie].some((character) => {
+      const code = character.codePointAt(0) ?? 0;
+      return code <= 0x1f || code === 0x7f;
+    })
+  );
 }
 
 /**

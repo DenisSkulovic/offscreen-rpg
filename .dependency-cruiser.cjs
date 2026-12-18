@@ -19,7 +19,6 @@
 // Shared path fragments, defined once.
 const PKG = '(apps|tools)/[^/]+|packages/[^/]+/[^/]+';
 const TEST_FILES = '(^|/)tests?/|\\.(test|spec|stories)\\.[cm]?[jt]sx?$';
-const PRODUCTION_SOURCE = `^(${PKG})/(src|app)/`;
 
 // Browser roots: web-family package source, excluding server-only folders and tests.
 // `'use client'` files under apps/web are NOT graph roots: dependency-cruiser cannot read

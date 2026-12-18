@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestApplicationOptions } from '@nestjs/common';
 import {
   ExpressAdapter,
   type NestExpressApplication,
@@ -50,6 +51,21 @@ export type CreateAppOptions = Readonly<{
   redis?: BuildAppModuleInput['redis'];
 }>;
 
+/** Nest's application options. Typed as a Pick because Nest's own option type is a class, which an object literal cannot be assigned to. */
+function nestOptions(
+  options: CreateAppOptions,
+): Pick<
+  NestApplicationOptions,
+  'logger' | 'bodyParser' | 'abortOnError' | 'httpsOptions'
+> {
+  return {
+    logger: options.logger ? new NestLogger(options.logger) : ['error', 'warn'],
+    bodyParser: false,
+    abortOnError: false,
+    ...(options.httpsOptions && { httpsOptions: options.httpsOptions }),
+  };
+}
+
 export async function createApp(
   database: Database,
   auth: Auth,
@@ -83,14 +99,7 @@ export async function createApp(
         redis: options.redis,
       }),
       new ExpressAdapter(server),
-      {
-        logger: options.logger
-          ? new NestLogger(options.logger)
-          : ['error', 'warn'],
-        bodyParser: false,
-        abortOnError: false,
-        ...(options.httpsOptions && { httpsOptions: options.httpsOptions }),
-      },
+      nestOptions(options),
     );
     Object.assign(app.getHttpServer(), SERVER_TIMEOUTS);
     configureHttp(app, {

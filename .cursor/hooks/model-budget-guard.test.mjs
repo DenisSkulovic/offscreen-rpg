@@ -1,7 +1,8 @@
-'use strict';
-const assert = require('node:assert/strict');
-const test = require('node:test');
-const { evaluate, verdictForModel } = require('./model-budget-guard.cjs');
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import guard from './model-budget-guard.cjs';
+
+const { evaluate, verdictForModel } = guard;
 
 const auto = 'auto';
 const composer = 'composer-2.5[fast=false]';

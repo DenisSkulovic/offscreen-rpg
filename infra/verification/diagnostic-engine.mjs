@@ -1,15 +1,24 @@
 import { spawn } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 import process from 'node:process';
+import { stripVTControlCharacters } from 'node:util';
 
 const MAX_CAPTURE = 2 * 1024 * 1024;
 const MAX_DETAIL = 12000;
 
+/** Everything but tab and newline below U+0020, and DEL. */
+function withoutControlCharacters(text) {
+  return [...text]
+    .filter((character) => {
+      const code = character.codePointAt(0) ?? 0;
+      return code === 0x09 || code === 0x0a || (code > 0x1f && code !== 0x7f);
+    })
+    .join('');
+}
+
 /** Private local diagnostic text, not a guarantee that arbitrary secrets are absent. */
 export function diagnosticExcerpt(value) {
-  return String(value ?? '')
-    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
-    .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '')
+  return withoutControlCharacters(stripVTControlCharacters(String(value ?? '')))
     .split('\n')
     .filter(
       (line) =>

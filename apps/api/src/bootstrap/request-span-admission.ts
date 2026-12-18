@@ -13,6 +13,15 @@ import type { ReadableSpan } from '@offscreen/observability/startup';
 import { OPERATION_NAMES, OPERATION_SCOPE } from './operation-tracing.js';
 import { isListedRoute, requestSpanName } from './request-outcome.js';
 
+// One runtime enum, two declarations: ReadableSpan is typed against the CommonJS typings of
+// @opentelemetry/api, this module imports the ES-module ones. The numeric values are the same.
+const sameValue = (actual: number, expected: number): boolean =>
+  actual === expected;
+const isKind = (span: ReadableSpan, kind: number): boolean =>
+  sameValue(span.kind, kind);
+const hasStatus = (span: ReadableSpan, code: number): boolean =>
+  sameValue(span.status.code, code);
+
 const ATTRIBUTES = new Set([
   'http.request.method',
   'http.route',
@@ -31,7 +40,7 @@ function isBare(span: ReadableSpan, scope: string, failed: boolean): boolean {
     span.events.length === 0 &&
     span.links.length === 0 &&
     span.status.message === undefined &&
-    span.status.code === (failed ? SpanStatusCode.ERROR : SpanStatusCode.UNSET)
+    hasStatus(span, failed ? SpanStatusCode.ERROR : SpanStatusCode.UNSET)
   );
 }
 
@@ -80,7 +89,7 @@ export function isRequestSpan(span: ReadableSpan): boolean {
     outcome === 'completed' && status !== undefined && status >= 500;
   return (
     isBare(span, 'offscreen.http', failed) &&
-    span.kind === SpanKind.SERVER &&
+    isKind(span, SpanKind.SERVER) &&
     span.name === requestSpanName(method, route) &&
     isRootOrJoined(span) &&
     Object.keys(span.attributes).every((key) => ATTRIBUTES.has(key))
@@ -93,7 +102,7 @@ export function isOperationSpan(span: ReadableSpan): boolean {
   return (
     (outcome === 'returned' || outcome === 'threw') &&
     isBare(span, OPERATION_SCOPE, outcome === 'threw') &&
-    span.kind === SpanKind.INTERNAL &&
+    isKind(span, SpanKind.INTERNAL) &&
     (OPERATION_NAMES as readonly string[]).includes(span.name) &&
     parent !== undefined &&
     isSpanContextValid(parent) &&

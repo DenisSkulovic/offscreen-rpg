@@ -20,10 +20,11 @@ const telemetry = startTelemetry({
   traces: true,
 });
 const { createLogger } = await import(`${PACKAGE}dist/index.js`);
-const require = createRequire(
+// Resolved from the SDK's own dependency tree, so the API and log modules are the instances the SDK registered.
+const fromSdk = createRequire(
   createRequire(`${PACKAGE}package.json`).resolve('@opentelemetry/sdk-node'),
 );
-const api = require('@opentelemetry/api');
+const api = fromSdk('@opentelemetry/api');
 const log = createLogger({ serviceName: options.service, level: 'info' });
 
 const declared = {
@@ -155,10 +156,9 @@ await telemetry.shutdown();
 // A record whose resource carries a detected attribute, which the group removes (OBG-6). Built
 // with the SDK directly: the package never sends one.
 if (markers.resource) {
-  const {
-    LoggerProvider,
-    BatchLogRecordProcessor,
-  } = require('@opentelemetry/sdk-logs');
+  const { LoggerProvider, BatchLogRecordProcessor } = fromSdk(
+    '@opentelemetry/sdk-logs',
+  );
   const { OTLPLogExporter } = createRequire(`${PACKAGE}package.json`)(
     '@opentelemetry/exporter-logs-otlp-grpc',
   );

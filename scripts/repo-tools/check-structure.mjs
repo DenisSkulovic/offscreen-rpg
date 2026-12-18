@@ -426,7 +426,9 @@ const analysis = spawnSync(
 let report;
 try {
   report = analysis.status === 0 ? JSON.parse(analysis.stdout) : undefined;
-} catch {}
+} catch {
+  report = undefined;
+}
 const owner = (file) =>
   inherited.find((workspace) => file.startsWith(`${workspace}/`));
 if (!(Array.isArray(report?.issues) && report.issues.every(validRow))) {

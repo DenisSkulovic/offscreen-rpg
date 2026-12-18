@@ -91,10 +91,10 @@ export function parseKindTopology(text, profileId) {
       }
       bump(networkingCounts, key);
       if (key === 'apiServerAddress') {
-        const quoted = value.match(/^"([^"]*)"$/);
+        const quoted = value.match(/^(["'])([^"']*)\1$/);
         if (!quoted)
           throw new Error('apiServerAddress must be a quoted string');
-        apiServerAddress = quoted[1];
+        apiServerAddress = quoted[2];
       }
       if (key === 'apiServerPort') {
         const port = Number.parseInt(value, 10);

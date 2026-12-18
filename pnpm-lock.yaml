@@ -424,7 +424,11 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
-  infra/development: {}
+  infra/development:
+    devDependencies:
+      yaml:
+        specifier: 2.8.2
+        version: 2.8.2
 
   infra/verification: {}
 

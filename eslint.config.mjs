@@ -161,6 +161,7 @@ const DEVELOPMENT_CODE = [
     'infra/**',
     'work/**',
     '.cursor/**',
+    '.agents/**',
     '.dependency-cruiser.cjs',
   ].map((pattern) => path.join(import.meta.dirname, pattern)),
 ];
@@ -424,6 +425,11 @@ export default ts.config(
     rules: {
       'n/no-missing-import': 'off',
       'n/no-deprecated-api': 'off',
+      // NestJS modules are decorated classes (static register() included); the decorator is the framework contract.
+      '@typescript-eslint/no-extraneous-class': [
+        'error',
+        { allowWithDecorator: true },
+      ],
       // module.register loads a hook module by specifier. registerHooks only
       // accepts in-process sync hooks, so it cannot replace this for OTel's ESM hook.
       '@typescript-eslint/no-deprecated': [

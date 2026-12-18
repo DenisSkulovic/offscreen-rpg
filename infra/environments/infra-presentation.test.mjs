@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { stripVTControlCharacters } from 'node:util';
 import { formatInfraResult } from './infra-presentation.mjs';
 
 const MALICIOUS = 'SECRET_ECHO_INJECTED_DO_NOT_PRINT';
@@ -8,7 +9,7 @@ const ANSI = '\x1b[31m';
 function assertNoLeak(text) {
   assert.equal(text.includes(MALICIOUS), false);
   assert.equal(text.includes(ANSI), false);
-  assert.equal(/\x1b\[[0-9;]*m/.test(text), false);
+  assert.equal(stripVTControlCharacters(text), text);
   assert.equal(text.includes('argv'), false);
   assert.match(text, /^OFFSCREEN\nPLATFORM/m);
 }

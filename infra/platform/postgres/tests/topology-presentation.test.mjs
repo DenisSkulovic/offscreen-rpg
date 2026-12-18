@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { stripVTControlCharacters } from 'node:util';
 import { runTopologyCliArgv } from '../topology-cli.mjs';
 import {
   buildTopologyCliHelp,
@@ -10,7 +11,7 @@ const MALICIOUS = 'SECRET_ECHO_INJECTED_DO_NOT_PRINT';
 
 function assertNoLeak(text) {
   assert.equal(text.includes(MALICIOUS), false);
-  assert.equal(/\x1b\[[0-9;]*m/.test(text), false);
+  assert.equal(stripVTControlCharacters(text), text);
   assert.match(text, /^OFFSCREEN\nPOSTGRES TOPOLOGY/m);
 }
 
