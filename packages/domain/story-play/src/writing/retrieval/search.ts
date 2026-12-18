@@ -473,7 +473,7 @@ export function createOverlaySearch(
   return async (query, signal) => {
     const deadlineAt = performance.now() + (o.deadlineMs ?? GREP_DEADLINE_MS);
     for (let attempt = 0; ; attempt += 1) {
-      let opened = false;
+      let opened = false as boolean; // set in the callback, unseen by narrowing
       try {
         return await o.db.transaction(
           async (tx) => {
@@ -521,7 +521,7 @@ export function createOverlaySearch(
           { isolationLevel: 'repeatable read', accessMode: 'read only' },
         );
       } catch (error) {
-        if (!(((): boolean => opened)()) && attempt === 0 && hasCode(error, SERIALIZATION_FAILURE)) {
+        if (!opened && attempt === 0 && hasCode(error, SERIALIZATION_FAILURE)) {
           continue;
         }
         // A statement outside the savepoints met the deadline: bounded, never a silent miss.

@@ -1,6 +1,6 @@
 // Public root: read-only views and the shared types. Changes to money go through
 // `@offscreen/usage/composition` (Story Play) and `@offscreen/usage/administration` (Admin).
-export { clearance, type ClearanceBlock } from './operations.js';
+export { clearance, type ClearanceBlock } from './clearance.js';
 export {
   countOperations,
   readOperation,

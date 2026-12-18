@@ -6,30 +6,20 @@ Columns of `evidence/lint.tsv`: `workspace`, `file`, `line`, `column`, `rule`, `
 
 ## Position
 
-| Command                | Result on `main`                                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------------------------- |
-| `pnpm typecheck`       | PASS, 54 of 54 tasks                                                                                    |
-| `pnpm lint:deps`       | PASS, no violations                                                                                     |
-| `pnpm lint`            | FAIL, 30 rows in two places: `apps/api` 15 and `root` 15 ([Lint](#lint--30-rows--evidencelinttsv))      |
-| `pnpm knip`            | FAIL, about 350 findings ([Knip](#knip--evidenceknip-txt))                                              |
-| `pnpm format:check`    | FAIL, 12 files and one Helm template ([Prettier](#prettier--13-paths--evidenceprettier-unformattedtxt)) |
-| `pnpm check:structure` | PASS                                                                                                    |
+| Command                | Result on `main`                                                                              |
+| ---------------------- | --------------------------------------------------------------------------------------------- |
+| `pnpm typecheck`       | PASS, 54 of 54 tasks                                                                          |
+| `pnpm lint:deps`       | PASS, no violations                                                                           |
+| `pnpm lint`            | One row: `infra/environments/release/web-e1-artifact-qualification.test.mjs:630`              |
+| `pnpm knip`            | FAIL, about 330 findings ([Knip](#knip--evidenceknip-txt))                                    |
+| `pnpm format:check`    | FAIL, four story-play files ([Prettier](#prettier--4-files--evidenceprettier-unformattedtxt)) |
+| `pnpm check:structure` | PASS                                                                                          |
 
-Every other workspace is clear of strict lint: the document-collections, apps/web, stories, usage, storyteller, temporal-payloads, models, design-system, db, cache, entitlements, authn and story-play packages, and the three tools. Integration, durable, end-to-end and cluster tests were not run for any of them; they were checked by typecheck and by reading.
+Every workspace is clear of strict lint. Integration, durable, end-to-end and cluster tests were not run for any of the fixed workspaces; they were checked by typecheck, unit tests and reading.
 
-## Lint | 30 rows | evidence/lint.tsv
+## Lint | 1 row | evidence/lint.tsv
 
-These rows need a decision or a change outside the slice; none is a code-effort problem.
-
-| Where      | Rows | Rule and cause                                                                                                                                                                                                                            | What it needs                                                                                               |
-| ---------- | ---: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `apps/api` |   10 | `no-extraneous-class`: Nest `@Module` classes with a static `register()`. The framework requires the decorated class.                                                                                                                     | Owner decision: typescript-eslint's `allowWithDecorator` is the documented option for decorator frameworks. |
-| `apps/api` |    2 | `no-unsafe-class-instance-assignment`: the options literal passed to `NestFactory.create`, whose parameter type is a class.                                                                                                               | Owner decision, or a Nest-typed options helper.                                                             |
-| `apps/api` |    3 | `no-unsafe-enum-comparison` in `request-span-admission.ts`: OpenTelemetry's `SpanKind` and `SpanStatusCode` are typed twice (CJS typings through `ReadableSpan`, ESM typings for the imports).                                            | Align the observability package's exported types or the resolution mode.                                    |
-| `root`     |    5 | `no-control-regex`: terminal-escape patterns in `infra-presentation.test.mjs`, `topology-presentation.test.mjs`, `diagnostic-engine.mjs` (2), `live-http.mjs`.                                                                            | Each needs a judgment: the control characters are the point of the pattern.                                 |
-| `root`     |    4 | `import-x/no-extraneous-dependencies`: `yaml` twice, `@opentelemetry/api`, `@opentelemetry/sdk-logs`, imported from root test files and not declared at the root.                                                                         | A `package.json` change and lockfile update.                                                                |
-| `root`     |    3 | `no-require-imports` in `.cursor/hooks/model-budget-guard.test.cjs`, a CommonJS hook file.                                                                                                                                                | Convert the hook to ESM or decide the CommonJS file stays.                                                  |
-| `root`     |    3 | `.dependency-cruiser.cjs` (unused constant) and `scripts/repo-tools/check-structure.mjs` (empty block): protected quality controls. `infra/environments/release/web-e1-artifact-qualification.test.mjs` (dynamic delete): a blocked path. | A tooling issue authorized to edit the controls; the release path needs its own authorization.              |
+`infra/environments/release/web-e1-artifact-qualification.test.mjs:630` deletes a computed property key (`no-dynamic-delete`). It sits under `infra/environments/release/`, a path agents do not write without the owner asking for that edit. The fix is the same as in the other infra tests: build a new object without the key.
 
 ## Dependency rules | clear
 
@@ -41,25 +31,22 @@ All 54 tasks pass. The recorded `exactOptionalPropertyTypes` error is gone, and 
 
 ## Knip | evidence/knip.txt
 
-Status: open. **Model: careful.** Thirty workspaces are on `knip-inherited.json`, so the structure gate does not treat their existing findings as a new violation. `pnpm knip` still fails. Deleting an export or a file needs a consumer check, because many are used by tests only and Knip's production mode ignores tests.
+Status: open. **Model: careful.** A Knip finding is a lead, not permission to delete, and most of these are capabilities or entry points that nothing wires yet. `work/**` is ignored; the system binaries `script` and `helmfile` are declared; unused entry patterns are gone.
 
-| Kind                   | Count |
-| ---------------------- | ----: |
-| Unused exports         |   262 |
-| Unused files           |    43 |
-| Unused exported types  |    36 |
-| Unlisted dependencies  |     8 |
-| Unused dependencies    |     4 |
-| Unused devDependencies |     1 |
-| Unlisted binaries      |     2 |
-| Unresolved imports     |     2 |
-| Duplicate exports      |     2 |
-| Configuration hints    |     5 |
+| Kind                  | Count | What it is                                                                                                                                                                                                                                                                        |
+| --------------------- | ----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unused files          |    26 | `packages/ai/models/src/execution/` (14, the invoke path that Story Play has not adopted), dev-only pages and e2e fixtures in `apps/web`, `apps/api/src/dev-main.ts`, and scripts that shell scripts or runbooks call (`release-process-env-shim.mjs`, `headlamp-kubeconfig.mjs`) |
+| Unused exports        |   263 | concentrated in `infra/platform` and `infra/verification` (exported helpers nothing imports) and `packages/domain/story-play`                                                                                                                                                     |
+| Unused exported types |    36 | `packages/domain/story-play` and `packages/platform/document-collections`                                                                                                                                                                                                         |
+| Unused dependencies   |     3 | `@ai-sdk/provider`, `@openrouter/ai-sdk-provider`, `@opentelemetry/core` in `packages/ai/models`, tied to the unwired execution path                                                                                                                                              |
+| Duplicate exports     |     2 | `infra/platform/observability/identity.mjs`, `packages/domain/story-play/src/schemas/selection.ts`                                                                                                                                                                                |
 
-## Prettier | 13 paths | evidence/prettier-unformatted.txt
+Each deletion needs its requirement owner to say the capability is not intended. The models execution files and their three dependencies go or stay together.
 
-Status: open (residual). The listed `story-play`, `usage` and archive sources are on purpose unformatted: Prettier wraps their long lines, which lengthens functions the structure gate already tolerates (`generateStep` 509 to 513 lines), and the gate refuses growth. Formatting them needs those functions split, or an owner decision on the structure baseline. `infra/platform/object-storage/providers/seaweedfs/chart/templates/pvc.yaml` is a Helm template Prettier cannot parse; it belongs in `.prettierignore` beside the other chart templates.
+## Prettier | 4 files | evidence/prettier-unformatted.txt
+
+Status: open. **Model: split.** `create-activities.ts`, `stream.ts`, `generate-step.ts` and `recover.ts` each hold one function of 66 to 509 lines that the structure gate already tolerates. Prettier wraps a few lines in each, and the gate refuses growth. Formatting them needs those functions decomposed, which is a requirements-driven refactor of the generation step, not a formatting task. Files that Prettier breaks (hand-parsed data, pinned digests, Helm templates) are listed in `.prettierignore` with the reason.
 
 ## Pre-existing test failures found on the way
 
-Run on clean `main`, not caused by lint edits: `tools/api-integration` 1 failing unit test (invalid-port configuration); `tools/db-migrations` 2 (journal digest, frozen baseline digest); `tools/storyteller-publish` 15 (`validateReleaseTree` reports a skill `treeDigest` that does not match its prepared digest); six platform install tests under `infra/platform` fail at load with `apiServerAddress must be a quoted string`.
+Run on clean `main`, not caused by lint edits: `tools/api-integration` 1 failing unit test (invalid-port configuration); `tools/db-migrations` 2 (journal digest, frozen baseline digest); `tools/storyteller-publish` 15 (`validateReleaseTree` reports a skill `treeDigest` that does not match its prepared digest). In the infra node suite 10 tests fail for reasons unrelated to formatting: the compose tests need the `docker` binary, the `infra/kubernetes/platform/*` suites and the workspace-closure tests have drifted.

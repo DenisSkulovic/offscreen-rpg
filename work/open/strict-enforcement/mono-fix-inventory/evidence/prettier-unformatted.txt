@@ -1,13 +1,4 @@
-infra/platform/object-storage/providers/seaweedfs/chart/templates/pvc.yaml
-packages/commerce/usage/src/operations.ts
-packages/commerce/usage/src/settlement.ts
 packages/domain/story-play/src/activities/create-activities.ts
-packages/domain/story-play/src/inspection/attempt-expense.ts
 packages/domain/story-play/src/inspection/live/stream.ts
-packages/domain/story-play/src/reads/archive.ts
-packages/domain/story-play/src/reads/story-view.ts
-packages/domain/story-play/src/schemas/inspection.ts
-packages/domain/story-play/src/writing/retrieval/search.ts
-packages/domain/story-play/src/writing/steps/binding.ts
 packages/domain/story-play/src/writing/steps/generate-step.ts
 packages/domain/story-play/src/writing/steps/recover.ts

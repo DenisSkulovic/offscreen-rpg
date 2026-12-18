@@ -1,13 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
-import type { Executor, Tx } from '@offscreen/db';
+import { and, eq, getTableColumns, sql } from 'drizzle-orm';
+import type { Tx } from '@offscreen/db';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
-import {
-  usageAccount,
-  usageAttempt,
-  usageFlag,
-  usageOperation,
-} from './db/tables.js';
+import { usageAccount, usageAttempt, usageOperation } from './db/tables.js';
 import {
   bindInput,
   closeInput,
@@ -41,7 +36,9 @@ export type OperationRow = typeof usageOperation.$inferSelect & {
   readonly expired: boolean;
 };
 
-export const moneyOf = (op: typeof usageOperation.$inferSelect): OperationMoney => ({
+export const moneyOf = (
+  op: typeof usageOperation.$inferSelect,
+): OperationMoney => ({
   mode: op.mode as Mode,
   accountId: op.accountId,
   openedDay: op.openedDay,
@@ -69,7 +66,10 @@ export async function lockOperation(
 }
 
 /** Why the account cannot spend, or undefined when it can. */
-export async function payerRefusal(tx: Tx, accountId: string): Promise<DenyReason | undefined> {
+export async function payerRefusal(
+  tx: Tx,
+  accountId: string,
+): Promise<DenyReason | undefined> {
   const [account] = await tx
     .select({ enabled: usageAccount.enabled })
     .from(usageAccount)
@@ -139,7 +139,9 @@ type OpenFields = ReturnType<typeof openInput.parse>;
 
 /** USG-11: whether a stored opening is the same request. */
 const sameOpening = (
-  existing: typeof usageOperation.$inferSelect & { readonly sameDeadline: boolean },
+  existing: typeof usageOperation.$inferSelect & {
+    readonly sameDeadline: boolean;
+  },
   open: OpenFields,
 ): boolean =>
   existing.mode === open.mode &&
@@ -275,7 +277,10 @@ export async function closeOperation(
     .update(usageAttempt)
     .set({ state: 'released', endedAt: sql`now()` })
     .where(
-      and(eq(usageAttempt.operationId, operationId), eq(usageAttempt.state, 'reserved')),
+      and(
+        eq(usageAttempt.operationId, operationId),
+        eq(usageAttempt.state, 'reserved'),
+      ),
     )
     .returning({ amount: usageAttempt.amountMicrousd });
   const releasedMicrousd = released.reduce((sum, row) => sum + row.amount, 0n);
@@ -285,52 +290,4 @@ export async function closeOperation(
     reservedMicrousd: op.reservedMicrousd - releasedMicrousd,
   });
   return { status: 'closed' };
-}
-
-export type ClearanceBlock =
-  | 'operation_missing'
-  | 'operation_open'
-  | 'attempt_reserved'
-  | 'attempt_authorized'
-  | 'flag_unresolved';
-
-/** USG-34: whether the operation's result may be delivered. */
-export async function clearance(
-  db: Executor,
-  operationId: string,
-): Promise<
-  | { readonly status: 'clear' }
-  | { readonly status: 'blocked'; readonly reasons: readonly ClearanceBlock[] }
-> {
-  const [op] = await db
-    .select({ closedAt: usageOperation.closedAt })
-    .from(usageOperation)
-    .where(eq(usageOperation.id, operationId));
-  if (op === undefined) {
-    return { status: 'blocked', reasons: ['operation_missing'] };
-  }
-  const states = await db
-    .selectDistinct({ state: usageAttempt.state })
-    .from(usageAttempt)
-    .where(eq(usageAttempt.operationId, operationId));
-  const [flag] = await db
-    .select({ kind: usageFlag.kind })
-    .from(usageFlag)
-    .innerJoin(usageAttempt, eq(usageAttempt.id, usageFlag.attemptId))
-    .where(and(eq(usageAttempt.operationId, operationId), isNull(usageFlag.resolvedAt)))
-    .limit(1);
-  const reasons: ClearanceBlock[] = [];
-  if (op.closedAt === null) {
-    reasons.push('operation_open');
-  }
-  if (states.some(({ state }) => state === 'reserved')) {
-    reasons.push('attempt_reserved');
-  }
-  if (states.some(({ state }) => state === 'authorized')) {
-    reasons.push('attempt_authorized');
-  }
-  if (flag !== undefined) {
-    reasons.push('flag_unresolved');
-  }
-  return reasons.length === 0 ? { status: 'clear' } : { status: 'blocked', reasons };
 }

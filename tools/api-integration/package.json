@@ -15,8 +15,7 @@
     "@offscreen/db": "workspace:*",
     "@offscreen/authn": "workspace:*",
     "better-auth": "catalog:",
-    "drizzle-orm": "catalog:",
-    "zod": "4.6.5"
+    "drizzle-orm": "catalog:"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",

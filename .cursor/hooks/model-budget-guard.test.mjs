@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import guard from './model-budget-guard.cjs';
-
-const { evaluate, verdictForModel } = guard;
+import { evaluate, verdictForModel } from './model-budget-guard.cjs';
 
 const auto = 'auto';
 const composer = 'composer-2.5[fast=false]';

@@ -1,8 +1,16 @@
-import { randomUUID } from 'node:crypto';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { lockAttempt, type AttemptRow } from './attempts.js';
-import { usageAttempt, usageFlag, usageSettlement } from './db/tables.js';
+import { usageAttempt, usageFlag } from './db/tables.js';
+import {
+  costOf,
+  openFlags,
+  raiseFlag,
+  recordReport,
+  type Flag,
+  type KnownOutcome,
+  type Report,
+} from './settlement-record.js';
 import {
   acknowledgeInput,
   resolveInput,
@@ -12,7 +20,12 @@ import {
   type ResolveInput,
   type SettleInput,
 } from './inputs.js';
-import { canonicalDecimal, MAX_BIGINT, microusdCeil, parseDecimal } from './money.js';
+import {
+  canonicalDecimal,
+  MAX_BIGINT,
+  microusdCeil,
+  parseDecimal,
+} from './money.js';
 import { lockOperation, updateOperationMoney } from './operations.js';
 import {
   assertActive,
@@ -26,69 +39,27 @@ import {
  * flag until it is known (USG-22 to USG-32).
  */
 
-type Flag = (typeof usageFlag.$inferSelect)['kind'];
-
-async function raiseFlag(tx: Tx, attemptId: string, kind: Flag): Promise<void> {
-  await tx
-    .insert(usageFlag)
-    .values({ attemptId, kind })
-    .onConflictDoUpdate({
-      target: [usageFlag.attemptId, usageFlag.kind],
-      set: { raisedAt: sql`now()`, resolvedAt: null, resolvedBy: null, reason: null },
-    });
-}
-
-async function openFlags(tx: Tx, attemptId: string): Promise<Flag[]> {
-  const rows = await tx
-    .select({ kind: usageFlag.kind })
-    .from(usageFlag)
-    .where(and(eq(usageFlag.attemptId, attemptId), sql`${usageFlag.resolvedAt} is null`));
-  return rows.map((row) => row.kind);
-}
-
 export interface Settled {
   readonly status: 'settled' | 'held';
   /** The attempt's flags that are still open after this call. */
   readonly flags: readonly Flag[];
 }
 
-type KnownOutcome = Exclude<Outcome, { kind: 'unknown' }>;
-
-/** Who reports an outcome, and why when it is an operator. */
-interface Report {
-  readonly outcome: Outcome;
-  readonly reporter: string;
-  readonly reason: string | null;
-}
-
-const costOf = (outcome: KnownOutcome): string =>
-  outcome.kind === 'charged' ? canonicalDecimal(parseDecimal(outcome.costUsd)) : '0';
-
-/** Appends the report to the attempt's settlement record (USG-39, USG-40). */
-async function recordReport(tx: Tx, attemptId: string, { outcome, reporter, reason }: Report) {
-  await tx.insert(usageSettlement).values({
-    id: randomUUID(),
-    attemptId,
-    kind: outcome.kind,
-    reporter,
-    reason,
-    ...(outcome.kind === 'unknown'
-      ? { effectId: outcome.effectId ?? null }
-      : {
-          effectId: outcome.effectId,
-          costUsd: costOf(outcome),
-          measurements: outcome.measurements ?? null,
-        }),
-  });
-}
-
-const answer = async (tx: Tx, attemptId: string, status: Settled['status']): Promise<Settled> => ({
+const answer = async (
+  tx: Tx,
+  attemptId: string,
+  status: Settled['status'],
+): Promise<Settled> => ({
   status,
   flags: await openFlags(tx, attemptId),
 });
 
 /** USG-27: a report about an attempt that is already settled changes no cost. */
-async function reportOnSettled(tx: Tx, attempt: AttemptRow, report: Report): Promise<Settled> {
+async function reportOnSettled(
+  tx: Tx,
+  attempt: AttemptRow,
+  report: Report,
+): Promise<Settled> {
   const { outcome } = report;
   if (outcome.kind !== 'unknown') {
     const same =
@@ -104,7 +75,11 @@ async function reportOnSettled(tx: Tx, attempt: AttemptRow, report: Report): Pro
 }
 
 /** USG-26: whether another attempt of the same provider already holds this effect identity. */
-async function effectClaimed(tx: Tx, attempt: AttemptRow, effectId: string): Promise<boolean> {
+async function effectClaimed(
+  tx: Tx,
+  attempt: AttemptRow,
+  effectId: string,
+): Promise<boolean> {
   const [claimed] = await tx
     .select({ id: usageAttempt.id })
     .from(usageAttempt)
@@ -119,11 +94,18 @@ async function effectClaimed(tx: Tx, attempt: AttemptRow, effectId: string): Pro
 }
 
 /** USG-24: an unknown outcome keeps the whole reservation held and flags it. */
-async function holdUnknown(tx: Tx, attempt: AttemptRow, report: Report): Promise<Settled> {
+async function holdUnknown(
+  tx: Tx,
+  attempt: AttemptRow,
+  report: Report,
+): Promise<Settled> {
   const effectId = report.outcome.effectId ?? null;
   // A held attempt keeps the identity it last reported, so its charge can be found.
   if (effectId !== null) {
-    await tx.update(usageAttempt).set({ effectId }).where(eq(usageAttempt.id, attempt.id));
+    await tx
+      .update(usageAttempt)
+      .set({ effectId })
+      .where(eq(usageAttempt.id, attempt.id));
   }
   await recordReport(tx, attempt.id, report);
   await raiseFlag(tx, attempt.id, 'unknown_outcome');
@@ -164,7 +146,11 @@ async function book(
   await recordReport(tx, attempt.id, report);
   await tx
     .update(usageFlag)
-    .set({ resolvedAt: sql`now()`, resolvedBy: report.reporter, reason: report.reason })
+    .set({
+      resolvedAt: sql`now()`,
+      resolvedBy: report.reporter,
+      reason: report.reason,
+    })
     .where(
       and(
         eq(usageFlag.attemptId, attempt.id),
@@ -192,7 +178,11 @@ function settleRefusal(
 }
 
 /** One report about an attempt's outcome, by the runtime or an operator. */
-async function settle(tx: Tx, attemptId: string, report: Report): Promise<Settled | Refusal> {
+async function settle(
+  tx: Tx,
+  attemptId: string,
+  report: Report,
+): Promise<Settled | Refusal> {
   const { outcome } = report;
   const attempt = await lockAttempt(tx, attemptId);
   if (attempt === undefined) {
@@ -279,5 +269,7 @@ export async function acknowledgeFlag(
     .select({ kind: usageFlag.kind })
     .from(usageFlag)
     .where(and(eq(usageFlag.attemptId, attemptId), eq(usageFlag.kind, flag)));
-  return known === undefined ? denied('flag_missing') : { status: 'acknowledged' };
+  return known === undefined
+    ? denied('flag_missing')
+    : { status: 'acknowledged' };
 }

@@ -1,71 +1,36 @@
 $ knip
-Unused files (43)
-apps/api/src/dev-main.ts                                                                                                
-apps/web/app/(authenticated)/dev/stories/[storyId]/loading.dev.tsx                                                      
-apps/web/app/(authenticated)/dev/stories/[storyId]/page.dev.tsx                                                         
-apps/web/e2e/fixtures/seed.ts                                                                                           
-apps/web/e2e/measure/gates.measure.ts                                                                                   
-apps/web/e2e/measure/playwright.config.ts                                                                               
-eslint.quality.config.mjs                                                                                               
-infra/images/release/release-process-env-shim.mjs                                                                       
-infra/platform/common/release-baseline.mjs                                                                              
-packages/ai/models/src/execution/classify.ts                                                                            
-packages/ai/models/src/execution/execute-generation.ts                                                                  
-packages/ai/models/src/execution/index.ts                                                                               
-packages/ai/models/src/execution/invoke.ts                                                                              
-packages/ai/models/src/execution/live-receipt.ts                                                                        
-packages/ai/models/src/execution/native-mapping.ts                                                                      
-packages/ai/models/src/execution/openrouter-generation.ts                                                               
-packages/ai/models/src/execution/preview-handoff.ts                                                                     
-packages/ai/models/src/execution/result.ts                                                                              
-packages/ai/models/src/execution/step-invoker.ts                                                                        
-packages/ai/models/src/execution/stream-guard.ts                                                                        
-packages/ai/models/src/execution/supplier-charge.ts                                                                     
-packages/ai/models/src/execution/transport.ts                                                                           
-packages/ai/models/src/execution/usd-decimal.ts                                                                         
-packages/platform/authn/scripts/auth.generate.ts                                                                        
-packages/web/stories/src/components/quote-panel.tsx                                                                     
-scripts/repo-tools/headlamp-kubeconfig.mjs                                                                              
-work/archive/2026-12/other/2026-12-09--dev-07e-01-native-type-aware-eslint/eslint.qualify-presets.config.mjs            
-work/archive/2026-12/other/2026-12-09--dev-07e-01-native-type-aware-eslint/eslint.qualify-selected.config.mjs           
-work/archive/2026-12/other/2026-12-09--dev-07e-01-native-type-aware-eslint/run-qualification.mjs                        
-…/archive/2026-12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/evidence/recover-baseline-evidence.mjs
-…-12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/evidence/witness-sources/neg-01-floating-promise.ts
-…2026-12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/evidence/witness-sources/neg-02-void-promise.ts
-…12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/evidence/witness-sources/neg-03-floating-thenable.ts
-…her/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/evidence/witness-sources/neg-04-misused-async-callback.ts
-…2/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/evidence/witness-sources/neg-05-await-non-thenable.ts
-…026-12-09--dev-07e-03-permanent-native-type-aware-eslint/evidence/witness-sources/neg-06-switch-default-missing-case.ts
-…2026-12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/evidence/witness-sources/neg-07-throw-string.ts
-…6-12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/evidence/witness-sources/pos-01-awaited-promise.ts
-…ther/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/evidence/witness-sources/pos-02-sync-callback-handled.ts
-…ther/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/evidence/witness-sources/pos-03-await-genuine-promise.ts
-…12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/evidence/witness-sources/pos-04-exhaustive-switch.ts
-…/2026-12/other/2026-12-09--dev-07e-03-permanent-native-type-aware-eslint/evidence/witness-sources/pos-05-throw-error.ts
-work/archive/2026-12/other/2026-12-09--dev-07e-05-ci-typed-lint/validate-code-yml.mjs                                   
-Unused dependencies (4)
-@ai-sdk/provider             packages/ai/models/package.json:20:6   
-@openrouter/ai-sdk-provider  packages/ai/models/package.json:21:6   
-@opentelemetry/core          packages/ai/models/package.json:23:6   
-zod                          tools/api-integration/package.json:19:6
-Unused devDependencies (1)
-@testing-library/user-event  packages/web/document-viewer/package.json:29:6
-Unlisted dependencies (8)
-@opentelemetry/api       infra/platform/observability/tests/dev-group-producer.mjs:26:21                                
-@opentelemetry/sdk-logs  infra/platform/observability/tests/dev-group-producer.mjs:159:5                                
-@temporalio/testing      …s/walkthroughs/prototypes/mastra-reuse/integrated/recovery-discriminators/stale.test.mjs:13:41
-@temporalio/worker       …s/walkthroughs/prototypes/mastra-reuse/integrated/recovery-discriminators/stale.test.mjs:14:36
-@temporalio/testing      …10--domain-capabilities/walkthroughs/prototypes/mastra-reuse/integrated/test/d1.test.mjs:13:41
-@temporalio/worker       …10--domain-capabilities/walkthroughs/prototypes/mastra-reuse/integrated/test/d1.test.mjs:14:36
-ai                       …apabilities/walkthroughs/prototypes/mastra-reuse/workspace-reuse/e1-mastra-tools.test.mjs:7:43
-ai                       …pabilities/walkthroughs/prototypes/mastra-reuse/workspace-reuse/e2-e3-files-git.test.mjs:15:43
-Unlisted binaries (2)
-script    infra/development/local-admin.e2e.mjs
-helmfile  infra/kubernetes/tests/render.mjs    
-Unresolved imports (2)
-../../../../../packages/ai/agents/dist/turn/run-turn.js      …klog/agent-delegation/prototypes/nested-turn.test.mjs:5:25
-../../../../../packages/ai/agents/test/fixtures/scripted-p…  …klog/agent-delegation/prototypes/nested-turn.test.mjs:15:8
-Unused exports (262)
+Unused files (26)
+apps/api/src/dev-main.ts                                          
+apps/web/app/(authenticated)/dev/stories/[storyId]/loading.dev.tsx
+apps/web/app/(authenticated)/dev/stories/[storyId]/page.dev.tsx   
+apps/web/e2e/fixtures/seed.ts                                     
+apps/web/e2e/measure/gates.measure.ts                             
+apps/web/e2e/measure/playwright.config.ts                         
+eslint.quality.config.mjs                                         
+infra/images/release/release-process-env-shim.mjs                 
+infra/platform/common/release-baseline.mjs                        
+packages/ai/models/src/execution/classify.ts                      
+packages/ai/models/src/execution/execute-generation.ts            
+packages/ai/models/src/execution/index.ts                         
+packages/ai/models/src/execution/invoke.ts                        
+packages/ai/models/src/execution/live-receipt.ts                  
+packages/ai/models/src/execution/native-mapping.ts                
+packages/ai/models/src/execution/openrouter-generation.ts         
+packages/ai/models/src/execution/preview-handoff.ts               
+packages/ai/models/src/execution/result.ts                        
+packages/ai/models/src/execution/step-invoker.ts                  
+packages/ai/models/src/execution/stream-guard.ts                  
+packages/ai/models/src/execution/supplier-charge.ts               
+packages/ai/models/src/execution/transport.ts                     
+packages/ai/models/src/execution/usd-decimal.ts                   
+packages/platform/authn/scripts/auth.generate.ts                  
+packages/web/stories/src/components/quote-panel.tsx               
+scripts/repo-tools/headlamp-kubeconfig.mjs                        
+Unused dependencies (3)
+@ai-sdk/provider             packages/ai/models/package.json:20:6
+@openrouter/ai-sdk-provider  packages/ai/models/package.json:21:6
+@opentelemetry/core          packages/ai/models/package.json:23:6
+Unused exports (263)
 AppModule                            class     apps/api/src/app.module.ts:29:14                                         
 DRAIN_DEADLINE_MS                              apps/api/src/bootstrap/process-lifecycle.ts:9:14                         
 exitAfterOutput                      function  apps/api/src/bootstrap/process-lifecycle.ts:57:17                        
@@ -80,6 +45,7 @@ WRITER_ROUTES                                  apps/web/e2e/support/producer-env
 buildWorkspace                       function  apps/web/e2e/support/stack.ts:80:23                                      
 script                               function  apps/web/e2e/support/workbench-scripted-model.mjs:49:17                  
 SERVICE_API_ORIGIN                             apps/web/src/config/api-internal-url.ts:6:14                             
+hostWorker                           function  apps/worker/src/host.ts:43:23                                            
 readInjectedReleaseClusterProbe      function  infra/clusters/kind/manager/cli.mjs:48:17                                
 HOST_PROBE_TIMEOUT_MS                          infra/clusters/kind/manager/host-probe.mjs:3:14                          
 REPO_ROOT                                      infra/environments/platform-plan.mjs:5:14                                
@@ -265,8 +231,8 @@ MAX_ACTIVE_DRAFT_BYTES                         packages/domain/story-play/src/wo
 MOUNT_AREAS                                    packages/domain/story-play/src/workspace/move.ts:10:14                   
 READ_DEADLINE_MS                               packages/domain/story-play/src/workspace/read-files.ts:28:14             
 rankLiveWorking                      function  packages/domain/story-play/src/writing/retrieval/search.ts:261:23        
-inputUnits                                     packages/domain/story-play/src/writing/steps/binding.ts:102:14           
-correlationOf                                  packages/domain/story-play/src/writing/steps/binding.ts:199:14           
+inputUnits                                     packages/domain/story-play/src/writing/steps/binding.ts:97:14            
+correlationOf                                  packages/domain/story-play/src/writing/steps/binding.ts:194:14           
 grepInputSchema                                packages/domain/story-play/src/writing/tools/workspace.ts:53:14          
 CLAIM_THRESHOLD_BYTES                          packages/foundation/temporal-payloads/src/claim-check.ts:21:14           
 PayloadTooLargeError                 class     packages/foundation/temporal-payloads/src/claim-check.ts:29:14           
@@ -368,10 +334,4 @@ DocumentViewerRange          interface  packages/web/document-viewer/src/documen
 Duplicate exports (2)
 OBSERVABILITY_OBSERVATION_WORKER_MS|OBSERVATION_BUDGET_MS  infra/platform/observability/identity.mjs          
 launchSelectionSchema|launchQuoteRequestSchema             packages/domain/story-play/src/schemas/selection.ts
-Configuration hints (5)
-{index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}  Refine knip.json → (root) → entry pattern (no matches)                
-…index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}  Refine knip.json → (root) → entry pattern (no matches)                
-infra/development/activate-live-lane.mjs          Refine knip.json → (root) → entry pattern (no matches)                
-{index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}  Refine knip.json → apps/api → entry pattern (no matches)              
-{index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}  Refine knip.json → packages/foundation/db → entry pattern (no matches)
 [ELIFECYCLE] Command failed with exit code 1.

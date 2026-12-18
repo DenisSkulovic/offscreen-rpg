@@ -59,11 +59,11 @@ The inventory marks each slice `cheap`, `careful`, or `split`. Cheap slices are 
 
 ## Progress
 
-The 2026-12-18 rounds cleared strict lint in every workspace except two: `apps/api` and the repository root keep 30 rows between them, each needing an owner decision or a change outside this issue ([inventory](INVENTORY.md#lint--30-rows--evidencelinttsv)). `pnpm typecheck` and `pnpm lint:deps` pass. `pnpm knip` and `pnpm format:check` still fail ([Knip](INVENTORY.md#knip--evidenceknip-txt), [Prettier](INVENTORY.md#prettier--13-paths--evidenceprettier-unformattedtxt)). Experimental Node 24 builtins are allowed on the Node plugin configs (`allowExperimental: true`); `module.register` stays because `registerHooks` cannot load OTel's ESM hook specifier.
+Strict lint is clear in every workspace except one row under `infra/environments/release/` that needs the owner's go-ahead for that path. `pnpm typecheck` and `pnpm lint:deps` pass. `pnpm knip` ([findings](INVENTORY.md#knip--evidenceknip-txt)) and `pnpm format:check` (four story-play files, [why](INVENTORY.md#prettier--4-files--evidenceprettier-unformattedtxt)) still fail. Experimental Node 24 builtins are allowed on the Node plugin configs (`allowExperimental: true`); `module.register` stays because `registerHooks` cannot load OTel's ESM hook specifier. Nest `@Module` classes pass `no-extraneous-class` through `allowWithDecorator`.
 
-Two regressions from the earlier mechanical passes were repaired: `@offscreen/story-play` had stopped compiling (256 type errors) and a `document-collections` test used a mangled variable name. The lesson for the next slices: run the workspace typecheck and its unit tests, not only eslint.
+Three regressions from the earlier mechanical passes were repaired: `@offscreen/story-play` had stopped compiling (256 type errors), a `document-collections` test used a mangled variable name, and the Prettier pass had rewritten data that tooling reads byte for byte (the kind profile, Helm templates, pinned manifests, `pins.yaml`). The lesson for the next slices: run the workspace typecheck and its unit tests, not only eslint, and never run Prettier on a directory.
 
-Next: the owner decisions in the inventory's lint table, then Knip (with consumer checks), then the Prettier residue.
+Next: the release-path row when the owner asks for it, the Knip leads with their requirement owners, and the four giant functions.
 
 ## Verification record
 

@@ -49,4 +49,4 @@ Each tooling issue changes quality controls, so its join needs `--allow-control-
 
 ## Next
 
-The working list is [MONO-FIX-INV](mono-fix-inventory/ISSUE.md); its [inventory](mono-fix-inventory/INVENTORY.md) records the position on 2026-12-18: typecheck and dependency rules pass, strict lint is clear except 30 rows in `apps/api` and the root that need decisions, and Knip and the format check remain. MONO-06 remains the next remaining tooling issue: draft the `@offscreen/config` requirement set, then the manifest linter.
+The working list is [MONO-FIX-INV](mono-fix-inventory/ISSUE.md); its [inventory](mono-fix-inventory/INVENTORY.md) records the position on 2026-12-18: typecheck, dependency rules and strict lint pass apart from one row in a protected path; Knip leads and four unformatted story-play files remain. MONO-06 remains the next remaining tooling issue: draft the `@offscreen/config` requirement set, then the manifest linter.

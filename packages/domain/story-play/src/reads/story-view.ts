@@ -113,6 +113,20 @@ async function headActions(
   return refusal ? {} : { choose: { expectedPublicationId: head.id } };
 }
 
+/** The retry offer of the latest unpublished attempt, if there is one. */
+const retryOffer = (state: StoryState | undefined, canPlay: boolean) =>
+  state?.attemptId && state.publicationId === null && state.status !== null
+    ? retryCandidate(
+        { id: state.admissionId, purpose: state.purpose },
+        {
+          id: state.attemptId,
+          status: state.status,
+          usageOperationId: state.usageOperationId,
+        },
+        canPlay,
+      )
+    : undefined;
+
 const versionOf = (view: Omit<StoryView, 'version'>): string =>
   createHash('sha256').update(JSON.stringify(view)).digest('hex');
 
@@ -167,18 +181,7 @@ export async function readStoryView(
           activeOperation: await activeOperation(tx, userId, state, head),
           actions: await headActions(tx, storyId, participant, head),
         },
-        retry:
-          state?.attemptId && state.publicationId === null && state.status !== null
-            ? retryCandidate(
-                { id: state.admissionId, purpose: state.purpose },
-                {
-                  id: state.attemptId,
-                  status: state.status,
-                  usageOperationId: state.usageOperationId,
-                },
-                participant.canPlay,
-              )
-            : undefined,
+        retry: retryOffer(state, participant.canPlay),
       };
     },
     { isolationLevel: 'repeatable read' },

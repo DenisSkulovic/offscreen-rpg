@@ -1,32 +1,27 @@
 {
   "$schema": "https://unpkg.com/knip@6.53.0/schema.json",
-  "ignoreBinaries": ["openssl", "kind", "flock", "helm", "kubectl"],
+  "ignoreBinaries": [
+    "openssl",
+    "kind",
+    "flock",
+    "helm",
+    "kubectl",
+    "script",
+    "helmfile"
+  ],
   "workspaces": {
     ".": {
-      "entry": [
-        "{index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
-        "src/{index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
-        "infra/development/activate-live-lane.mjs",
-        "!work/**/prototypes/**"
-      ],
+      "entry": ["!work/**/prototypes/**"],
       "project": [
         "**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
         "!work/**/prototypes/**"
       ]
     },
     "apps/api": {
-      "entry": [
-        "{index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
-        "src/{index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
-        "src/admin-dev-main.ts"
-      ]
+      "entry": ["src/admin-dev-main.ts"]
     },
     "packages/foundation/db": {
-      "entry": [
-        "{index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
-        "src/{index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
-        "src/migrations/cli.ts"
-      ]
+      "entry": ["src/migrations/cli.ts"]
     },
     "infra/development": {
       "entry": ["*.{mjs,mts}", "**/*.{mjs,mts}"],
@@ -36,5 +31,6 @@
       "entry": ["*.{mjs,mts}", "**/*.{mjs,mts}"],
       "includeEntryExports": false
     }
-  }
+  },
+  "ignore": ["work/**"]
 }

@@ -13,11 +13,10 @@ export { lockPayer } from '../accounts.js';
 export {
   bindExecution,
   checkHeadroom,
-  clearance,
   closeOperation,
   openOperation,
-  type ClearanceBlock,
 } from '../operations.js';
+export { clearance, type ClearanceBlock } from '../clearance.js';
 export {
   authorizeAttempt,
   releaseAttempt,

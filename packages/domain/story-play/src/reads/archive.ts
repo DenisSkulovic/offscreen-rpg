@@ -29,8 +29,8 @@ import { storyPublication } from '../db/tables/index.js';
 
 export const ARCHIVE_PAGE = 20;
 
-export interface NotAvailable { readonly kind: 'not-available' }
-const NOT_AVAILABLE: NotAvailable = { kind: 'not-available' };
+const NOT_AVAILABLE = { kind: 'not-available' } as const;
+export type NotAvailable = typeof NOT_AVAILABLE;
 
 type ArchiveDocumentRead =
   | NotAvailable

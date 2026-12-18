@@ -36,7 +36,8 @@ export type ReadAttemptExpenseResult =
  * The recorded expense of one attempt's own Usage operation: money and measured tokens
  * from Usage, with each dispatch matched to this attempt's steps. The operation is found
  * only through this story's attempt and this inspector's own admission; anything else
- * answers not found. One audit row per request.
+ * answers not found. A step of another attempt or story under this operation's Usage
+ * attempt is a broken association and makes the page corrupt. One audit row per request.
  */
 export async function readAttemptExpense(
   db: Db,
@@ -85,34 +86,35 @@ export async function readAttemptExpense(
       if (target === undefined) {
         return NOT_FOUND;
       }
-      let afterOrdinal: number | undefined;
-      if (after !== undefined) {
-        afterOrdinal = decodeExpenseCursor(storyId, attemptId, after);
-        if (afterOrdinal === undefined) {
-          return { kind: 'invalid-cursor' };
-        }
+      const skip =
+        after === undefined
+          ? 0
+          : decodeExpenseCursor(storyId, attemptId, after);
+      if (skip === undefined) {
+        return { kind: 'invalid-cursor' };
       }
       if (target.usageOperationId === null) {
-        return {
-          kind: 'ok',
-          page: unavailable(attemptId, 'not-recorded'),
-        };
+        return { kind: 'ok', page: unavailable(attemptId, 'not-recorded') };
       }
       const operation = await readOperation(tx, {
         operationId: target.usageOperationId,
       });
-      // Only this story's attempt, admitted by this inspector, is found.
       if (
-        !isExpectedOperation(operation, { taskKey: taskKeyOf(attemptId), storyId, purpose: target.purpose, actorId: actor.userId })
+        !isExpectedOperation(operation, {
+          taskKey: taskKeyOf(attemptId),
+          storyId,
+          purpose: target.purpose,
+          actorId: actor.userId,
+        })
       ) {
         return NOT_FOUND;
       }
-      const skip = afterOrdinal ?? 0;
       if (skip > operation.attempts.length) {
         return { kind: 'invalid-cursor' };
       }
       const steps = new Map<string, StepRef>();
       if (operation.attempts.length > 0) {
+        const usageAttemptIds = operation.attempts.map((a) => a.attemptId);
         const found = await tx
           .select({
             usageAttemptId: storyPlayStep.usageAttemptId,
@@ -124,14 +126,8 @@ export async function readAttemptExpense(
             storyId: storyPlayStep.storyId,
           })
           .from(storyPlayStep)
-          .where(
-            inArray(
-              storyPlayStep.usageAttemptId,
-              operation.attempts.map((attempt) => attempt.attemptId),
-            ),
-          );
+          .where(inArray(storyPlayStep.usageAttemptId, usageAttemptIds));
         for (const step of found) {
-          // A step of another attempt or story under this operation's Usage attempt is a broken association.
           if (
             step.usageAttemptId === null ||
             step.attemptId !== attemptId ||

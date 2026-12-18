@@ -82,12 +82,7 @@ export type EvidenceMeasurement =
 const sortKeys = (_key: string, value: unknown): unknown =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
     ? Object.fromEntries(
-        Object.entries(value).sort(([a], [b]) => {
-          if (a === b) {
-            return 0;
-          }
-          return a < b ? -1 : 1;
-        }),
+        Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)),
       )
     : value;
 
@@ -238,7 +233,11 @@ export function outcomeOf(
   evidence: StepEvidence,
 ): Outcome {
   const { providerEffectId, amountLexeme } = evidence;
-  if (kind !== 'final_charge' || providerEffectId === null || amountLexeme === null) {
+  if (
+    kind !== 'final_charge' ||
+    providerEffectId === null ||
+    amountLexeme === null
+  ) {
     return { kind: 'unknown', effectId: providerEffectId };
   }
   return {
