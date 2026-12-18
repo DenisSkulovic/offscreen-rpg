@@ -16,7 +16,12 @@ export type {
   StepRequest,
   StepTimeout,
 } from './step-invoker.js';
-export type { InvokeContext, StepOutcome, StepTokens } from './invoke.js';
+export type {
+  InvokeContext,
+  StepEvidence,
+  StepOutcome,
+  StepTokens,
+} from './invoke.js';
 export type { SupplierCharge } from './supplier-charge.js';
 
 // Legacy, for Story Play's own step lane until it calls `invoke` (README, known gaps). Not part of the contract.

@@ -24,8 +24,7 @@ import type {
   OutputInterface,
   ToolSet,
 } from 'ai';
-import type { LaneNativeResult } from './result.js';
-import type { LaneNativeRequest } from './execute-generation.js';
+import type { LaneNativeRequest, LaneNativeResult } from './result.js';
 import { invokeStep, type InvokeContext, type StepOutcome } from './invoke.js';
 import {
   costFromMetadata,

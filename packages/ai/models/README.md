@@ -12,7 +12,7 @@ packages/ai/models/
     index.ts                  # the one public entry, @offscreen/models/execution
     transport.ts              # createTransport: live or scripted; permit-first send, bounds, effect id, generation read
     step-invoker.ts           # createStepInvoker: prepareWire, invoke; the AI SDK stream over the pinned adapter
-    invoke.ts                 # invoke: one send, stop and cleanup bounds, proven-unsent, outcome
+    invoke.ts                 # invoke: one send, stop and cleanup bounds, proven-unsent, outcome with evidence
     classify.ts               # validation of a native result: answer, proposals, or why not
     result.ts                 # result types and the precedence that makes an uncertain exposure unknown
     supplier-charge.ts        # the charge from the supplier's record, checked against the stream
@@ -31,7 +31,7 @@ packages/ai/models/
 
 ## How it works
 
-`createStepInvoker` checks the routing is strict (MOD-9) and pins the model, the routing and `usage.include`. `prepareWire` runs the adapter against a capturing transport to get the exact request bytes, with no permit and no span. `invoke` runs the same request over the real transport. The transport gives the exact bytes to the caller's synchronous permit port before any I/O. It reports the effect id from the response header, or else from the first stream id, and caps the response. The stream guard enforces the stream caps and cancels the source once. A deadline timer, the caller's abort and a cleanup bound stop the step. The native result is validated in `classify.ts`. Any uncertainty after a send (usage missing, cleanup unconfirmed, the call threw or hung) makes it `unknown` (`result.ts`, MOD-18). After a possibly sent step with an effect id, `supplier-charge.ts` reads the generation record through the transport and compares it with the stream's counts and cost.
+`createStepInvoker` checks the routing is strict (MOD-9) and pins the model, the routing and `usage.include`. `prepareWire` runs the adapter against a capturing transport to get the exact request bytes, with no permit and no span. `invoke` runs the same request over the real transport. The transport gives the exact bytes to the caller's synchronous permit port before any I/O. It reports the effect id from the response header, or else from the first stream id, and caps the response. The stream guard enforces the stream caps and cancels the source once. A deadline timer, the caller's abort and a cleanup bound stop the step. The native result is validated in `classify.ts`. Any uncertainty after a send (usage missing, cleanup unconfirmed, the call threw or hung) makes it `unknown` (`result.ts`, MOD-18). After a possibly sent step with an effect id, `supplier-charge.ts` reads the generation record through the transport and compares it with the stream's counts and cost. The outcome's `evidence` holds that qualification, the effect ids seen and the stream's token counts, whatever the output's validity; the step module graph holds no reserve, authorize or settle port (MOD-35, MOD-36).
 
 The AI SDK itself throws when a step that offered no tools gets a tool call, so the stream's usage is lost and the outcome is `unknown`, not a refusal (MOD-13 with MOD-18).
 
@@ -43,7 +43,7 @@ pnpm --filter @offscreen/models typecheck   # source, then the tests (tsconfig.t
 pnpm --filter @offscreen/models test        # build, then node --test over test/unit (about 3 s)
 ```
 
-Every test is offline. `test/fixtures/provider.ts` replaces `globalThis.fetch` with a router: `POST /chat/completions` answers from the test's handler, `GET /generation` answers from its record handler, and any other request throws. The tests use a dummy key and the base URL `https://openrouter.invalid/api/v1`. Specification tests are titled with the MOD IDs they prove (`transport.test.mjs`, `wire.test.ts`, `invoke.test.ts`). `stream-guard`, `preview-handoff`, `proposal-lane` and `live-receipt` are implementation tests. The last two test legacy code and go with it.
+Every test is offline. `test/fixtures/provider.ts` replaces `globalThis.fetch` with a router: `POST /chat/completions` answers from the test's handler, `GET /generation` answers from its record handler, and any other request throws. The tests use a dummy key and the base URL `https://openrouter.invalid/api/v1`. Specification tests are titled with the MOD IDs they prove (`transport.test.mjs`, `wire.test.ts`, `invoke.test.ts`, `prepared-step.test.ts`). `stream-guard`, `preview-handoff`, `proposal-lane` and `live-receipt` are implementation tests. The last two test legacy code and go with it.
 
 ## Known gaps
 

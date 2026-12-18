@@ -6,12 +6,12 @@ import { usdDecimalLexemesEqual } from './usd-decimal.js';
 
 export type SupplierCharge =
   | {
-      readonly state: 'known';
+      readonly qualified: true;
       /** The supplier's own decimal text, unchanged. */
       readonly amount: string;
       readonly tokens: { readonly input: number; readonly output: number };
     }
-  | { readonly state: 'unresolved'; readonly reason: string };
+  | { readonly qualified: false; readonly reason: string };
 
 export interface ChargeDependencies {
   readonly transport: Transport;
@@ -29,22 +29,19 @@ interface StreamTokens {
 export async function supplierCharge(
   deps: ChargeDependencies,
   step: {
-    readonly exchange: {
-      readonly effectId?: string;
-      readonly conflict: boolean;
-    };
+    readonly effectIds: readonly string[];
     readonly tokens: StreamTokens;
     readonly streamCost: string | undefined;
     readonly deadlineAt: number;
     readonly signal: AbortSignal;
   },
 ): Promise<SupplierCharge> {
-  const { effectId, conflict } = step.exchange;
-  if (conflict) {
-    return { state: 'unresolved', reason: 'identity-conflict' };
+  const [effectId, conflicting] = step.effectIds;
+  if (conflicting !== undefined) {
+    return { qualified: false, reason: 'identity-conflict' };
   }
   if (effectId === undefined) {
-    return { state: 'unresolved', reason: 'missing-effect-id' };
+    return { qualified: false, reason: 'missing-effect-id' };
   }
   const record = await readGenerationRecord(
     (id, signal) => deps.transport.readGeneration(id, signal),
@@ -57,7 +54,7 @@ export async function supplierCharge(
     },
   );
   if (record.kind !== 'ok') {
-    return { state: 'unresolved', reason: record.reason };
+    return { qualified: false, reason: record.reason };
   }
   const { prompt, completion } = record.tokens;
   if (
@@ -66,10 +63,10 @@ export async function supplierCharge(
     (step.streamCost !== undefined &&
       !usdDecimalLexemesEqual(step.streamCost, record.totalCostLexeme))
   ) {
-    return { state: 'unresolved', reason: 'contradictory' };
+    return { qualified: false, reason: 'contradictory' };
   }
   return {
-    state: 'known',
+    qualified: true,
     amount: record.totalCostLexeme,
     tokens: { input: prompt, output: completion },
   };
