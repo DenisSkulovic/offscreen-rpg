@@ -81,8 +81,11 @@ export const requestSpanName = (method: string, route?: string) => {
  * from the URL. A match does not mean the controller ran.
  */
 export function knownRoute(req: IncomingMessage): string | undefined {
-  const { route } = req as { route?: { path?: unknown } };
-  const path = route?.path;
+  const route: unknown = Reflect.get(req, 'route');
+  const path: unknown =
+    typeof route === 'object' && route !== null
+      ? Reflect.get(route, 'path')
+      : undefined;
   return typeof path === 'string' && isListedRoute(req.method ?? '', path)
     ? path
     : undefined;

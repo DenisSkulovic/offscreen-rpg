@@ -21,7 +21,7 @@ import {
 const isObject = (value: unknown): value is object =>
   typeof value === 'object' && value !== null;
 const field = (o: object, key: string): unknown =>
-  key in o ? (o as Record<string, unknown>)[key] : undefined;
+  key in o ? Reflect.get(o, key) : undefined;
 
 /**
  * The only provider continuation state qualified (MOD-15). It is replayed as JSON, so it must be plain data:
@@ -203,7 +203,7 @@ function callProblem(
   if (typeof call.toolName !== 'string' || !exposed.has(call.toolName)) {
     return 'unknown-tool';
   }
-  return isLaneJson(call.input) ? undefined : 'invalid-input';
+  return undefined;
 }
 
 function proposalsOf<Msg, Obj>(
@@ -219,17 +219,21 @@ function proposalsOf<Msg, Obj>(
   }
   const exposed = new Set(request.exposure);
   const seen = new Set<string>();
+  const calls: { toolCallId: string; toolName: string; input: LaneJson }[] = [];
   for (const call of native.toolCalls) {
     const problem = callProblem(call, exposed, seen);
     if (problem !== undefined) {
       return reject(problem);
     }
+    if (!isLaneJson(call.input)) {
+      return reject('invalid-input');
+    }
+    calls.push({
+      toolCallId: call.toolCallId,
+      toolName: call.toolName,
+      input: call.input,
+    });
   }
-  const calls = native.toolCalls.map(({ toolCallId, toolName, input }) => ({
-    toolCallId,
-    toolName,
-    input: input as LaneJson,
-  }));
   const contentCalls = native.content.filter((p) => p.type === 'tool-call');
   const matches =
     replies.length === calls.length &&

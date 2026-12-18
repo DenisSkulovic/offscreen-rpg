@@ -75,7 +75,10 @@ const MASTRA_REFUSALS: Readonly<Record<string, string>> = {
  * A host error that only inherits Mastra's `FilesystemError` (and its name) is not Mastra's own.
  */
 function mastraRefusal(error: unknown): LocalToolRefusal | undefined {
-  const name = (error as { name?: unknown } | null)?.name;
+  const name: unknown =
+    typeof error === 'object' && error !== null
+      ? Reflect.get(error, 'name')
+      : undefined;
   if (name === 'PermissionError') {
     return new LocalToolRefusal('failed', 'permission-error');
   }

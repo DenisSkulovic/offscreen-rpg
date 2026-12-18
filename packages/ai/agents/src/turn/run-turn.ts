@@ -1,6 +1,6 @@
 // The agent turn (AGT-5 to AGT-38, AGT-67, AGT-68): deterministic async code over injected ports,
 // safe to run as Workflow code. It never retries and never calls a provider.
-import type { JSONValue, ModelMessage } from 'ai';
+import type { ModelMessage } from 'ai';
 import { serializedBytes } from '../context/model-context.js';
 import {
   acceptResponse,
@@ -165,8 +165,8 @@ class Turn {
     if (meaning === 'text' && typeof observed.text === 'string') {
       return this.finish('ok', { answer: observed.text });
     }
-    return meaning === 'object'
-      ? this.finish('ok', { object: observed.object as JSONValue })
+    return meaning === 'object' && observed.object !== undefined
+      ? this.finish('ok', { object: observed.object })
       : this.finish('invalid-answer');
   }
 
@@ -241,22 +241,23 @@ class Turn {
   ): Promise<Continuing[] | TurnOutcome> {
     const results: Continuing[] = [];
     for (const [i, call] of calls.entries()) {
-      const ordinal = first + i;
-      const outcome = this.halted() ?? (await this.invoke(call, ordinal));
-      const stop =
-        typeof outcome === 'string'
-          ? outcome
-          : this.effects.settle(outcome, call.toolName, ordinal);
+      const outcome = this.halted() ?? (await this.invoke(call, first + i));
+      if (typeof outcome === 'string') {
+        this.effects.skip(first + i, calls.length - i);
+        return this.finish(outcome);
+      }
+      const stop = this.effects.settle(outcome, call.toolName, first + i);
       if (stop !== undefined) {
-        const from = typeof outcome === 'string' ? i : i + 1;
-        this.effects.skip(first + from, calls.length - from);
+        this.effects.skip(first + i + 1, calls.length - i - 1);
         return this.finish(stop);
       }
-      const continuing = outcome as Continuing;
-      if (continuing.kind === 'ok' && call.toolName === this.submission) {
-        return this.finish('ok', { submitted: continuing.output });
+      if (outcome.kind !== 'ok' && outcome.kind !== 'recoverable') {
+        return this.finish('effect-failed');
       }
-      results.push(continuing);
+      if (outcome.kind === 'ok' && call.toolName === this.submission) {
+        return this.finish('ok', { submitted: outcome.output });
+      }
+      results.push(outcome);
     }
     return results;
   }

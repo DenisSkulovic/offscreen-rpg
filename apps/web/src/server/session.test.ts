@@ -22,7 +22,9 @@ const fetchDouble = () =>
   );
 function firstCall(double: ReturnType<typeof fetchDouble>): FetchCall {
   const call = double.mock.calls[0];
-  if (!call) throw new Error('fetch was not called');
+  if (!call) {
+    throw new Error('fetch was not called');
+  }
   return call;
 }
 
@@ -138,9 +140,9 @@ describe('fetchSessionUser', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((_url: string, init: RequestInit) => {
-        const id = String(
-          (init.headers as Record<string, string>).cookie,
-        ).includes('first')
+        const id = (new Headers(init.headers).get('cookie') ?? '').includes(
+          'first',
+        )
           ? 'first'
           : 'second';
         return Promise.resolve(

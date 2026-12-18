@@ -11,7 +11,6 @@ import {
   type BindInput,
   type CloseInput,
   type HeadroomInput,
-  type Mode,
   type OpenInput,
 } from './inputs.js';
 import {
@@ -39,14 +38,14 @@ export type OperationRow = typeof usageOperation.$inferSelect & {
 export const moneyOf = (
   op: typeof usageOperation.$inferSelect,
 ): OperationMoney => ({
-  mode: op.mode as Mode,
+  mode: op.mode,
   accountId: op.accountId,
   openedDay: op.openedDay,
   capMicrousd: op.capMicrousd,
   settledMicrousd: op.settledMicrousd,
   reservedMicrousd: op.reservedMicrousd,
   closed: op.closedAt !== null,
-  outcome: op.outcome as OperationMoney['outcome'],
+  outcome: op.outcome,
 });
 
 /** The operation, locked, with whether its deadline has passed. */

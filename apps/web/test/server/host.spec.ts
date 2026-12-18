@@ -118,9 +118,13 @@ test.describe('a running server', () => {
     });
     await page.addInitScript(() => {
       document.addEventListener('securitypolicyviolation', (event) => {
-        void (
-          window as Window & { reportViolation?: (report: string) => void }
-        ).reportViolation?.(`${event.violatedDirective} ${event.blockedURI}`);
+        // `exposeFunction` puts `reportViolation` on the page's window.
+        const report: unknown = Reflect.get(window, 'reportViolation');
+        if (typeof report === 'function') {
+          Reflect.apply(report, window, [
+            `${event.violatedDirective} ${event.blockedURI}`,
+          ]);
+        }
       });
     });
     await page.goto(`${web.origin}/sign-in`);

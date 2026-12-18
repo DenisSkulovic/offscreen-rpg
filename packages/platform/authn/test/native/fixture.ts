@@ -9,6 +9,8 @@ import { randomBytes } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before } from 'node:test';
+import type { Server } from 'node:http';
+import { z } from 'zod';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { applyMigrations } from '@offscreen/db/migrate';
 import { createAuth, type AuthConfig } from '../../src/index.js';
@@ -202,7 +204,7 @@ export function client(
     identities.set(code, identity);
     const start = await startSignIn(jar);
     assert.equal(start.status, 200);
-    const { url } = (await start.json()) as { url: string };
+    const url = await urlOf(start);
     const state = new URL(url).searchParams.get('state') ?? '';
     return {
       code,
@@ -232,12 +234,33 @@ let inspect: Store | undefined; // superuser on the test database
 const opened: Store[] = [];
 let runtimeUrl = '';
 
-export async function sql<T = Record<string, unknown>>(query: string) {
+export async function sql(query: string) {
   assert.ok(inspect, 'the fixture is not provisioned');
-  return (await inspect.db.execute(query)).rows as T[];
+  return (await inspect.db.execute(query)).rows;
 }
+/** Runs `query` and parses every row with `row`, so a column of the wrong shape fails here. */
+export async function rowsOf<S extends z.ZodType>(query: string, row: S) {
+  return (await sql(query)).map((value) => row.parse(value));
+}
+const countRow = z.object({ n: z.coerce.number() });
 export const count = async (query: string) =>
-  Number((await sql<{ n: number }>(query))[0]?.n);
+  Number((await rowsOf(query, countRow))[0]?.n);
+const urlBody = z.object({ url: z.string() });
+const codeBody = z.object({ code: z.string() });
+/** The `url` of a sign-in start response. */
+export async function urlOf(response: Response) {
+  return urlBody.parse(await response.json()).url;
+}
+/** The port a listening server was given. */
+export function portOf(server: Server) {
+  const address = server.address();
+  assert.ok(address !== null && typeof address === 'object', 'not listening');
+  return address.port;
+}
+/** The refusal `code` of a response body. */
+export async function codeOf(response: Response) {
+  return codeBody.parse(await response.json()).code;
+}
 export const users = (email: string) =>
   count(`SELECT count(*)::int n FROM "user" WHERE email = '${email}'`);
 export const sessions = (token: string) =>
@@ -271,9 +294,9 @@ export async function captureOutput<T>(run: () => Promise<T>) {
     write: stream.write.bind(stream),
   }));
   originals.forEach(({ stream, write }) => {
-    stream.write = (chunk: unknown, ...rest: never[]) => {
+    stream.write = (chunk: string | Uint8Array, ...rest: never[]) => {
       written.push(String(chunk));
-      return write(chunk as string, ...rest);
+      return write(chunk, ...rest);
     };
   });
   try {

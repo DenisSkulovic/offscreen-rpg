@@ -80,7 +80,8 @@ interface Write {
 let usageReads: number;
 let writes: Write[];
 /** What each usage read answers; by default the scripted account limit's version grows with each read. */
-let nextUsage: () => unknown;
+let nextUsage: () =>
+  ReturnType<typeof usage> | ReturnType<typeof missingAccount>;
 
 beforeEach(() => {
   usageReads = 0;
@@ -97,7 +98,7 @@ beforeEach(() => {
     ),
     http.get('*/api/admin/accounts/:userId/usage', () => {
       usageReads += 1;
-      return HttpResponse.json(nextUsage() as object);
+      return HttpResponse.json(nextUsage());
     }),
   );
 });

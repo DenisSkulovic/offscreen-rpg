@@ -1,5 +1,6 @@
 // Stored revision content: conversion to `ProfileContent`, equality with the
 // head, and the mountable skill-set rule.
+import { z } from 'zod';
 import { inArray } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { canonicalJson } from '../canonical.js';
@@ -25,6 +26,13 @@ export function creativeDefaultsOf(
   return canonicalCreativeDefaults(parsed.data);
 }
 
+const presentationSchema = z.record(z.string(), z.string());
+
+/** The stored presentation map; it was validated when written. */
+export function presentationOf(stored: unknown): Record<string, string> {
+  return presentationSchema.parse(stored);
+}
+
 export function contentOf(
   row: RevisionRow,
   skillVersionIds: string[],
@@ -33,7 +41,7 @@ export function contentOf(
     name: row.name,
     description: row.description,
     body: row.body,
-    presentation: row.presentation as Record<string, string>,
+    presentation: presentationOf(row.presentation),
     skillVersionIds,
     creativeDefaults: creativeDefaultsOf(row.creativeDefaults),
   };

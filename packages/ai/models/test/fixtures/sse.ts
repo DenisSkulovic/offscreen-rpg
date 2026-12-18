@@ -1,24 +1,30 @@
 // Test-only: re-frames a synthetic OpenRouter `chat.completion` JSON response as the SSE chunk stream the production
 // step path (streaming) requests. Error and non-JSON responses pass through unchanged. Erasable TypeScript only.
+import { z } from 'zod';
 export type Json = Record<string, unknown>;
-interface Message {
-  readonly reasoning_details?: unknown;
-  readonly content?: unknown;
-  readonly tool_calls?: readonly Json[];
-}
-interface Choice {
-  readonly message?: Message;
-  readonly finish_reason?: string | null;
-}
-interface Completion {
-  readonly object?: unknown;
-  readonly id?: unknown;
-  readonly created?: unknown;
-  readonly model?: unknown;
-  readonly provider?: unknown;
-  readonly choices: readonly Choice[];
-  readonly usage?: unknown;
-}
+const completionSchema = z.looseObject({
+  object: z.unknown().optional(),
+  id: z.unknown().optional(),
+  created: z.unknown().optional(),
+  model: z.unknown().optional(),
+  provider: z.unknown().optional(),
+  choices: z
+    .array(
+      z.looseObject({
+        message: z
+          .looseObject({
+            reasoning_details: z.unknown().optional(),
+            content: z.unknown().optional(),
+            tool_calls: z.array(z.record(z.string(), z.unknown())).optional(),
+          })
+          .optional(),
+        finish_reason: z.string().nullish(),
+      }),
+    )
+    .optional(),
+  usage: z.unknown().optional(),
+});
+type Completion = z.infer<typeof completionSchema>;
 const encoder = new TextEncoder();
 
 const frame = (
@@ -42,27 +48,25 @@ export async function streamedCompletion(
   if (!response.ok || !type.includes('application/json')) {
     return response;
   }
-  const completion = (await response.json()) as Completion;
+  const raw: unknown = await response.json();
+  const completion = completionSchema.parse(raw);
   if (completion.object !== 'chat.completion') {
-    return new Response(JSON.stringify(completion), response);
+    return new Response(JSON.stringify(raw), response);
   }
-  const choice = completion.choices[0] ?? {};
-  const message = choice.message ?? {};
+  const choice = completion.choices?.[0];
+  const message = choice?.message;
   const frames: string[] = [
     frame(completion, { role: 'assistant', content: '' }, null),
   ];
-  if (
-    Array.isArray(message.reasoning_details) &&
-    message.reasoning_details.length > 0
-  ) {
-    frames.push(
-      frame(completion, { reasoning_details: message.reasoning_details }, null),
-    );
+  const reasoning = message?.reasoning_details;
+  if (Array.isArray(reasoning) && reasoning.length > 0) {
+    frames.push(frame(completion, { reasoning_details: reasoning }, null));
   }
-  if (typeof message.content === 'string' && message.content !== '') {
-    frames.push(frame(completion, { content: message.content }, null));
+  const content = message?.content;
+  if (typeof content === 'string' && content !== '') {
+    frames.push(frame(completion, { content }, null));
   }
-  const calls = message.tool_calls ?? [];
+  const calls = message?.tool_calls ?? [];
   calls.forEach((call, index) =>
     frames.push(
       frame(
@@ -81,7 +85,7 @@ export async function streamedCompletion(
       ),
     ),
   );
-  frames.push(frame(completion, {}, choice.finish_reason ?? 'stop'));
+  frames.push(frame(completion, {}, choice?.finish_reason ?? 'stop'));
   if (completion.usage !== undefined) {
     frames.push(
       `data: ${JSON.stringify({

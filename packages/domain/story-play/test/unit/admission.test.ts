@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { headRow } from '../fixtures/rows.js';
 import { insertedRow } from '../fixtures/scripted-world.js';
+import { bell } from '../fixtures/starter.js';
 import {
   continuationAfter,
   openingAfter,
@@ -135,10 +136,14 @@ test('an opening or continuation needs a published head of the matching kind and
 const noDb = scriptedDatabase(() => []).db;
 const actor = { userId: 'u1' };
 const STORY = '00000000-0000-4000-8000-000000000001';
+const KEYS = {
+  current: { kid: 'k1', key: Buffer.alloc(32, 7) },
+  previous: [],
+};
 const OTHER = '00000000-0000-4000-8000-000000000002';
 
 test('a malformed opening-start, decision or retry is refused before any statement', async () => {
-  const deps = {} as CommandDeps;
+  const deps: CommandDeps = { authority: {}, keys: KEYS };
   const invalid = { status: 'refused', code: 'invalid_input' };
   const command = { storyId: STORY, operationId: 'k', quoteToken: 't' };
   for (const [admit, request] of [
@@ -283,8 +288,16 @@ test('a malformed launch is refused before any statement', async () => {
     inspect: false,
   };
   const base = { launchId: STORY, selection, quoteToken: 't' };
-  const launch = (request: unknown) =>
-    launchStory(noDb, {} as LaunchDeps, actor, request);
+  const deps: LaunchDeps = {
+    authority: {},
+    storyRuntime: {
+      deployment: 'development-poc',
+      scriptedRuntimeConfigured: true,
+    },
+    keys: KEYS,
+    release: (await bell()).release,
+  };
+  const launch = (request: unknown) => launchStory(noDb, deps, actor, request);
   // Control: both selections are well formed, so only the token is refused.
   for (const request of [base, { ...base, selection: prepared }]) {
     assert.deepEqual(await launch(request), {

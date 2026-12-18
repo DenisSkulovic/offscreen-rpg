@@ -22,7 +22,11 @@ import {
   editionFilesystem,
   type SearchItem,
 } from '../../src/index.js';
-import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
+import {
+  provision,
+  sqlErrorCode,
+  type CollectionsFixture,
+} from '../fixtures/postgres.js';
 import {
   alice,
   commit,
@@ -692,10 +696,7 @@ test('DC-74 a grant revoked between the snapshot and the grant FOR SHARE fails 4
         throw new Refused('not available');
       }
     } catch (error) {
-      attempts[attempt] = (
-        (error as { cause?: { code?: string } }).cause ??
-        (error as { code?: string })
-      ).code;
+      attempts[attempt] = sqlErrorCode(error);
       throw error;
     }
   };

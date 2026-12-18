@@ -32,20 +32,22 @@ export function createSessions(
   state: Pick<StackState, 'origin' | 'authSecret' | 'fixtureDatabaseUrl'>,
 ): Sessions {
   const authn = 'packages/platform/authn';
-  const { authOptions } = loadFrom(authn, './dist/src/index.js') as {
+  const { authOptions } = loadFrom<{
     authOptions: (
       db: unknown,
       config: Record<string, string>,
     ) => Record<string, unknown>;
-  };
-  const { betterAuth } = loadFrom(authn, 'better-auth') as {
+  }>(authn, './dist/src/index.js', ['authOptions']);
+  const { betterAuth } = loadFrom<{
     betterAuth: (options: Record<string, unknown>) => {
       $context: Promise<{ test: TestHelpers }>;
     };
-  };
-  const { testUtils } = loadFrom(authn, 'better-auth/plugins') as {
-    testUtils: () => unknown;
-  };
+  }>(authn, 'better-auth', ['betterAuth']);
+  const { testUtils } = loadFrom<{ testUtils: () => unknown }>(
+    authn,
+    'better-auth/plugins',
+    ['testUtils'],
+  );
 
   const database = openDatabase(state.fixtureDatabaseUrl);
   const auth = betterAuth({

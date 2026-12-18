@@ -52,6 +52,18 @@ function thrownRefusal(error: unknown): Refused {
   throw error;
 }
 
+/** Best effort, after a committed admission only: a lost hint must not change its result. */
+export async function hintStoryChanged(
+  hints: { storyChanged(storyId: string): void | Promise<void> } | undefined,
+  storyId: string,
+): Promise<void> {
+  try {
+    await hints?.storyChanged(storyId);
+  } catch {
+    // The admission is committed; the hint is only a refresh signal.
+  }
+}
+
 /** One finance transaction with the composers' result mapping. */
 export async function runFundedAdmission<T>(
   db: Db,

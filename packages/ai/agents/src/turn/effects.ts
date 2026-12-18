@@ -7,11 +7,11 @@ import type { TurnCode, TurnOutcome } from './outcome.js';
 import type { ToolOutcome } from './ports.js';
 import { jsonBytes } from './step-rules.js';
 
-const STOPPING: Readonly<Record<string, TurnCode>> = {
+const STOPPING = {
   denied: 'effect-denied',
   failed: 'effect-failed',
   cancelled: 'cancelled',
-};
+} as const satisfies Record<'denied' | 'failed' | 'cancelled', TurnCode>;
 
 export class Effects {
   private readonly applied: string[] = [];
@@ -42,26 +42,20 @@ export class Effects {
     toolName: string,
     ordinal: number,
   ): TurnCode | undefined {
-    const { kind } = outcome;
-    if (kind === 'ok') {
+    if (outcome.kind === 'ok') {
       return this.settleOk(outcome.output, toolName, this.key(ordinal));
     }
-    if (kind === 'recoverable') {
+    if (outcome.kind === 'recoverable') {
       return undefined;
     }
-    const code = kind === 'unknown' ? undefined : STOPPING[kind];
-    if (code === undefined) {
-      this.unresolved.push(
-        kind === 'unknown'
-          ? outcome.recoveryRef
-          : `recover:${this.key(ordinal)}`,
-      );
+    if (outcome.kind === 'unknown') {
+      this.unresolved.push(outcome.recoveryRef);
       return 'unknown-effect';
     }
-    if ((outcome as { effect?: string }).effect === 'applied') {
+    if (outcome.effect === 'applied') {
       this.applied.push(this.key(ordinal));
     }
-    return code;
+    return STOPPING[outcome.kind];
   }
 
   private settleOk(

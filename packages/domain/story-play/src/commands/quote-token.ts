@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { COMMAND_KINDS } from '../db/tables/index.js';
 import { canonicalIntentJson } from './intent.js';
 import { phaseCapsSchema } from '../schemas/commands.js';
+import { quoteTokenParts } from './quote-token-parts.js';
 
 /*
  * The signed command quote (shared contracts section 2.3):
@@ -131,11 +132,11 @@ export function verifyQuote(
   if (token.length > MAX_TOKEN_CHARS) {
     return REFUSED;
   }
-  const parts = token.split('.');
-  if (parts.length !== 3) {
+  const parts = quoteTokenParts(token);
+  if (!parts) {
     return REFUSED;
   }
-  const [body, keyId, mac] = parts as [string, string, string];
+  const [body, keyId, mac] = parts;
   const entry = keys.find((k) => k.kid === keyId);
   const given = decodeBase64url(mac);
   const bytes = decodeBase64url(body);

@@ -37,8 +37,22 @@ const isStoryWork = (context: ExecutionContext) =>
 
 type TrackedRequest = Request & { user?: { id: string } };
 
+/** The signed-in account the global AuthGuard set on the request, if any. */
+const userIdOf = (request: unknown): string | undefined => {
+  const user: unknown =
+    typeof request === 'object' && request !== null
+      ? Reflect.get(request, 'user')
+      : undefined;
+  const id: unknown =
+    typeof user === 'object' && user !== null
+      ? Reflect.get(user, 'id')
+      : undefined;
+  return typeof id === 'string' ? id : undefined;
+};
+
 /** Express leaves `ip` unset only once the socket is gone; such a request shares one count. */
-const addressOf = (request: Request) => `address:${request.ip ?? 'gone'}`;
+const addressOf = (request: { ip?: string | undefined }) =>
+  `address:${request.ip ?? 'gone'}`;
 
 /** One key per throttler and tracker, so the story-work limits span all their routes. */
 const acrossRoutes = (
@@ -54,8 +68,8 @@ export const rateLimitModule = (redis: RedisClient | undefined) =>
     // `Retry-After` is set once, by the guard below; no per-throttler header variants.
     setHeaders: false,
     getTracker: (request) => {
-      const { user } = request as TrackedRequest;
-      return user ? `account:${user.id}` : addressOf(request as Request);
+      const id = userIdOf(request);
+      return id !== undefined ? `account:${id}` : addressOf(request);
     },
     throttlers: [
       { name: 'route', ttl: RATE_LIMITS.windowMs, limit: RATE_LIMITS.perRoute },
@@ -67,8 +81,7 @@ export const rateLimitModule = (redis: RedisClient | undefined) =>
         skipIf: (context) =>
           !isStoryWork(context) ||
           !context.switchToHttp().getRequest<TrackedRequest>().user,
-        getTracker: (request) =>
-          `account:${(request as TrackedRequest).user?.id ?? ''}`,
+        getTracker: (request) => `account:${userIdOf(request) ?? ''}`,
         generateKey: acrossRoutes,
       },
       {
@@ -76,7 +89,7 @@ export const rateLimitModule = (redis: RedisClient | undefined) =>
         ttl: RATE_LIMITS.windowMs,
         limit: RATE_LIMITS.storyWorkPerAddress,
         skipIf: (context) => !isStoryWork(context),
-        getTracker: (request) => addressOf(request as Request),
+        getTracker: (request) => addressOf(request),
         generateKey: acrossRoutes,
       },
     ],

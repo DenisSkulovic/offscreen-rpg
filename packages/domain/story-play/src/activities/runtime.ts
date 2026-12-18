@@ -58,10 +58,9 @@ export function sanitized(
     error instanceof AuthorityDenied
       ? 'story_play_authority_denied'
       : 'story_play_activity_failed';
-  return ApplicationFailure.create({
+  return Object.assign(ApplicationFailure.create({ type, message: type }), {
     type,
-    message: type,
-  }) as ApplicationFailure & { type: ActivityFailureCode };
+  });
 }
 
 /** The epoch time at which a seal that started at `startedAt` must stop. */

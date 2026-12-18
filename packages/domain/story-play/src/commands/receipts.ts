@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { storyPlayCommand } from '../db/tables/index.js';
+import { storyPlayCommand, type COMMAND_KINDS } from '../db/tables/index.js';
 import { lockStoryAndCheckReadAccess } from './eligibility.js';
 import { readUnverifiedQuoteTerms } from './consent.js';
 import { prepareIntent, type PreparedIntent } from './intent.js';
@@ -46,7 +46,7 @@ export async function commandIntent(
 }
 
 export interface CommandReceipt {
-  readonly kind: string;
+  readonly kind: (typeof COMMAND_KINDS)[number];
   readonly intent: string;
   readonly intentDigest: string;
   readonly storyId: string;

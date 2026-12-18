@@ -4,7 +4,6 @@ import { z } from 'zod';
 import type { StarterRelease } from '@offscreen/content-packages';
 import type { Actor } from '@offscreen/document-collections';
 import { AuthorityDenied, requireCurrentParticipant } from '@offscreen/stories';
-import { INVENTION_DOMAINS } from '@offscreen/stories/schemas';
 import {
   defaultProfile,
   requireSelectableProfileInTransaction,
@@ -24,7 +23,6 @@ import {
   type CommandQuoteRequest,
 } from '../schemas/commands.js';
 import {
-  type customSettings,
   effectiveSelectionSchema,
   launchSelectionSchema,
   preparedSettings,
@@ -41,6 +39,7 @@ import { readStoryExecutionMode } from './story-execution-mode.js';
 import type { WriterPurpose } from '../writing/policy.js';
 import { currentTerms, FREE_LAUNCH_TERMS } from './consent.js';
 import { canonicalIntentJson, sha256Hex, type JsonValue } from './intent.js';
+import { openWorld } from './open-world.js';
 import { readRetryTarget, type RetryTarget } from './retry.js';
 
 /*
@@ -68,7 +67,7 @@ export const quoteTtlSecondsSchema = z
  * writer-facing overrides as one canonical JSON body. `prepareIntent` takes this shape.
  */
 export function selectionContent(selection: EffectiveSelection): {
-  readonly envelope: Readonly<Record<string, JsonValue>>;
+  readonly envelope: Readonly<Record<string, JsonValue | undefined>>;
   readonly texts: Readonly<Record<string, string>>;
 } {
   if (selection.kind === 'custom') {
@@ -84,7 +83,7 @@ export function selectionContent(selection: EffectiveSelection): {
         ...rest,
         ...(executionMode === undefined ? {} : { executionMode }),
         creativeSettings: choices,
-      } as Record<string, JsonValue>,
+      },
       texts: {
         premise: text,
         overrides: canonicalIntentJson(overrides),
@@ -177,20 +176,6 @@ async function selectable(
     requireSelectableProfileInTransaction(tx, actor.userId, pin),
   );
   return result.status === 'selectable';
-}
-
-/** The open-world default of an original custom world (OD-W6-8a). */
-function openWorld(): z.infer<typeof customSettings> {
-  const broad = () =>
-    Object.fromEntries(
-      INVENTION_DOMAINS.map((domain) => [domain, 'broad']),
-    ) as z.infer<typeof customSettings>['invention'];
-  return {
-    overrides: {},
-    invention: broad(),
-    inventionPreset: 'open-world',
-    inventionCeiling: broad(),
-  };
 }
 
 function resolveExecutionMode(

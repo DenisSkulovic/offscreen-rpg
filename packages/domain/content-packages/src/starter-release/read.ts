@@ -92,7 +92,7 @@ function deepFreeze<T>(value: T): T {
 async function experienceDirectories(root: string): Promise<string[]> {
   const path = resolve(root, 'experiences');
   const metadata = await lstat(path).catch((error: unknown) => {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
       throw new Error('Starter release has no experiences directory');
     }
     throw error;

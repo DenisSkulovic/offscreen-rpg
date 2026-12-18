@@ -1,6 +1,7 @@
 // W6-11 T02 case 3. NOT RUN. The social sign-in request is fulfilled in the browser; GitHub is never
 // contacted.
 import type { Page } from '@playwright/test';
+import { z } from 'zod';
 import { expect, test } from '../fixtures/test';
 
 async function requestedCallback(page: Page, query: string): Promise<string> {
@@ -10,7 +11,9 @@ async function requestedCallback(page: Page, query: string): Promise<string> {
   await page.goto(`/sign-in${query}`);
   const sent = page.waitForRequest('**/api/auth/sign-in/social');
   await page.getByRole('button').click();
-  return ((await sent).postDataJSON() as { callbackURL: string }).callbackURL;
+  return z
+    .object({ callbackURL: z.string() })
+    .parse((await sent).postDataJSON()).callbackURL;
 }
 
 for (const [returnTo, expected] of [

@@ -1,9 +1,9 @@
 import { eq, sql, TransactionRollbackError } from 'drizzle-orm';
 import type { SkillSource } from '@mastra/core/workspace';
-import type { SkillVersionTree } from '@mastra/core/storage';
 import type { Db, Tx } from '@offscreen/db';
 import { skillVersion } from '../db/tables/index.js';
 import { PostgresBlobStore, verifySkillTreeBlobs } from './blob-store.js';
+import { parseSkillTree } from './skill-source.js';
 import {
   prepareSkill,
   type PreparedSkill,
@@ -94,7 +94,7 @@ async function persistInTransaction(
     await blobStore.putMany(skill.blobs);
   }
   // Inserting keeps any stored copy of a hash, so the stored bytes are what is checked.
-  const tree = (existing?.tree ?? skill.tree) as SkillVersionTree;
+  const tree = existing ? parseSkillTree(existing.tree) : skill.tree;
   if (!(await verifySkillTreeBlobs(blobStore, tree, skill.digest))) {
     return { status: 'refused', code: 'integrity-mismatch' };
   }

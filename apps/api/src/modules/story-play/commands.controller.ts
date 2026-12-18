@@ -37,6 +37,11 @@ import {
   type StoryOperations,
 } from './story-play.providers.js';
 
+const isAcknowledged = <T extends { status: string }>(
+  result: T,
+): result is Extract<T, { status: 'admitted' | 'replayed' }> =>
+  result.status === 'admitted' || result.status === 'replayed';
+
 /** The acknowledged result, or the refusal the filter renders. */
 function acknowledged<T extends { status: string; code?: string }>(
   result: T,
@@ -47,7 +52,10 @@ function acknowledged<T extends { status: string; code?: string }>(
   if (result.status === 'refused') {
     throw composerRefusal(result.code ?? '');
   }
-  return result as Extract<T, { status: 'admitted' | 'replayed' }>;
+  if (isAcknowledged(result)) {
+    return result;
+  }
+  throw new RefusalError('outcome_unknown');
 }
 
 /** Paid commands: one composer call, then at most one start of the admitted attempt. */

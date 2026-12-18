@@ -214,18 +214,12 @@ export async function mastraGrepTool(
 ): Promise<GrepToolRunner> {
   const tools = await createWorkspaceTools(workspace);
   const tool: unknown = tools[WORKSPACE_TOOLS.FILESYSTEM.GREP];
-  assert(
-    typeof tool === 'object' &&
-      tool !== null &&
-      'execute' in tool &&
-      typeof tool.execute === 'function',
-  );
-  const execute = tool.execute.bind(tool) as (
-    input: unknown,
-    context: unknown,
-  ) => Promise<unknown>;
+  assert(typeof tool === 'object' && tool !== null);
+  const execute: unknown = Reflect.get(tool, 'execute');
+  assert(typeof execute === 'function');
   return async (input, context) => {
-    const out = await execute(input, context);
+    // The Mastra tool contract is execute(input, context) => result; the registry does not type it.
+    const out: unknown = await Reflect.apply(execute, tool, [input, context]);
     assert.ok(typeof out === 'string');
     return out;
   };

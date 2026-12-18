@@ -19,6 +19,7 @@ import type { Logger } from '@offscreen/observability';
 import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
 import { readConfig } from '../config/env.schema.js';
 import type { LocalAdmin } from '../modules/admin/admin.module.js';
+import { errorMessage } from './error-message.js';
 
 /** What the ordinary startup already has. */
 export type AdminHost = Readonly<{
@@ -84,7 +85,7 @@ export async function openLocalAdmin(
     });
   } catch (error) {
     // The profile reader's messages never contain file values.
-    logger.error((error as Error).message);
+    logger.error(errorMessage(error));
     throw error;
   }
   if (env.ADMIN_DATABASE_URL !== profile.databaseUrl) {

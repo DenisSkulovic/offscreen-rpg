@@ -215,14 +215,14 @@ async function sentOutcome(
 }
 
 /** Waits for the call; once the step is told to stop, at most `cleanupMs` more, after which the call is hung. */
-async function bounded<R>(
-  work: Promise<R>,
+async function bounded<Msg, Obj>(
+  work: Promise<LaneNativeResult<Msg, Obj>>,
   stop: AbortSignal,
   cleanupMs: number,
-): Promise<Sent<ModelMessage, unknown> | 'hung'> {
+): Promise<Sent<Msg, Obj> | 'hung'> {
   const call = work.then(
-    (native) => ({ threw: false, native }) as Sent<ModelMessage, unknown>,
-    () => ({ threw: true }) as const,
+    (native): Sent<Msg, Obj> => ({ threw: false, native }),
+    (): Sent<Msg, Obj> => ({ threw: true }),
   );
   let onStop = (): void => undefined;
   const stopped = new Promise<'stopped'>((resolve) => {

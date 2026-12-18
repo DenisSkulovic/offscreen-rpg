@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { portOf } from './ports';
 
 export const OWNER_TAG = `v1.player.${'a'.repeat(64)}`;
 export const USER = {
@@ -25,7 +25,11 @@ export async function startStubApi(): Promise<StubApi> {
   const state = { meDelayMs: 0, meStatus: 200 };
   const traceparents: (string | undefined)[] = [];
   const server: Server = createServer((request, response) => {
-    traceparents.push(request.headers.traceparent as string | undefined);
+    // Node keeps only the first of a repeated `traceparent`, so it is never an array.
+    const { traceparent } = request.headers;
+    traceparents.push(
+      Array.isArray(traceparent) ? traceparent[0] : traceparent,
+    );
     if (request.url !== '/api/me') {
       response.writeHead(404).end();
       return;
@@ -42,7 +46,7 @@ export async function startStubApi(): Promise<StubApi> {
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return {
-    port: (server.address() as AddressInfo).port,
+    port: portOf(server),
     get meDelayMs() {
       return state.meDelayMs;
     },

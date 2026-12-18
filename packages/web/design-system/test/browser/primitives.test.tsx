@@ -409,18 +409,15 @@ describe('DS-29 tooltip', () => {
   });
 });
 
+const OVERLAY_VARS: React.CSSProperties & Record<`--${string}`, string> = {
+  '--popover': '#ff00ff',
+  '--ring': '#00ff00',
+  '--ambience-backdrop': '#003366',
+};
+
 function Overlays({ children }: { children?: ReactNode }) {
   return (
-    <div
-      data-testid="story-area"
-      style={
-        {
-          '--popover': '#ff00ff',
-          '--ring': '#00ff00',
-          '--ambience-backdrop': '#003366',
-        } as React.CSSProperties
-      }
-    >
+    <div data-testid="story-area" style={OVERLAY_VARS}>
       <Popover>
         <PopoverTrigger render={<Button />}>Open popover</PopoverTrigger>
         <PopoverContent>Popover body</PopoverContent>

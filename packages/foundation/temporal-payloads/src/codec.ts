@@ -24,7 +24,7 @@ export class PayloadDecodeError extends ApplicationFailure {
       'PayloadDecodeError',
       true,
       [],
-      cause as Error | undefined,
+      cause instanceof Error ? cause : undefined,
     );
   }
 }

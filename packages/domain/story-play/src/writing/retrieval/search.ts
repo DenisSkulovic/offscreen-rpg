@@ -1,5 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { causeCodes } from '../../workspace/receipts.js';
 import { LocalToolRefusal } from '@offscreen/agents/composition';
 import { CorruptContentError } from '@offscreen/text-versioning';
 import {
@@ -145,17 +146,7 @@ export async function overlaySearch(
 }
 
 const hasCode = (error: unknown, code: string): boolean => {
-  for (
-    let e = error as { code?: unknown; cause?: unknown } | undefined, d = 0;
-    e && d < 5;
-    d++
-  ) {
-    if (e.code === code) {
-      return true;
-    }
-    e = e.cause as typeof e;
-  }
-  return false;
+  return causeCodes(error).includes(code);
 };
 const isCanceled = (error: unknown): boolean => hasCode(error, QUERY_CANCELED);
 

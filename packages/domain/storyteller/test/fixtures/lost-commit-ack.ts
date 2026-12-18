@@ -12,27 +12,73 @@ type Wired = PoolClient & {
   connection: { stream: { destroy(): void } };
 };
 
-type Query = (...args: unknown[]) => Promise<unknown>;
+type Query = (...args: unknown[]) => unknown;
+
+const isWired = (client: PoolClient): client is Wired => {
+  const connection: unknown = Reflect.get(client, 'connection');
+  const stream: unknown =
+    typeof connection === 'object' && connection !== null
+      ? Reflect.get(connection, 'stream')
+      : undefined;
+  return (
+    typeof Reflect.get(client, 'processID') === 'number' &&
+    typeof stream === 'object' &&
+    stream !== null &&
+    typeof Reflect.get(stream, 'destroy') === 'function'
+  );
+};
+
+/** The statement text of a `query` call's first argument: a string or `{ text }`. */
+function statementText(first: unknown): string {
+  if (typeof first === 'string') {
+    return first;
+  }
+  const text: unknown =
+    typeof first === 'object' && first !== null
+      ? Reflect.get(first, 'text')
+      : undefined;
+  return typeof text === 'string' ? text : '';
+}
+
+/** `client.query` bound to its client, callable with any arguments pg accepts. */
+const queryOf = (client: PoolClient): Query => {
+  const original: unknown = Reflect.get(client, 'query');
+  if (typeof original !== 'function') {
+    throw new TypeError('a pg client always has a query method');
+  }
+  return (...args) => {
+    const result: unknown = Reflect.apply(original, client, args);
+    return result;
+  };
+};
+
+/** Replaces `client.query`; pg's overloaded signature has no function literal that satisfies it. */
+const hookQuery = (client: PoolClient, replacement: Query): void => {
+  Object.defineProperty(client, 'query', {
+    value: replacement,
+    configurable: true,
+    writable: true,
+  });
+};
 
 function onCommit(
   db: Database['db'],
   marker: string,
-  atCommit: (client: Wired, query: Query, args: unknown[]) => Promise<unknown>,
+  atCommit: (client: Wired, query: Query, args: unknown[]) => unknown,
 ) {
   const pool = db.$client;
   const hooked = new WeakSet<PoolClient>();
   let fired = false;
   pool.on('acquire', (acquired) => {
-    const client = acquired as Wired;
-    if (hooked.has(client)) {
+    if (hooked.has(acquired) || !isWired(acquired)) {
       return;
     }
+    const client = acquired;
     hooked.add(client);
-    const query = client.query.bind(client) as Query;
+    const query = queryOf(client);
     let armed = false;
-    client.query = ((...args: unknown[]) => {
-      const first = args[0] as string | { text: string };
-      const text = typeof first === 'string' ? first : first.text;
+    hookQuery(client, (...args) => {
+      const text = statementText(args[0]);
       if (text.includes(marker)) {
         armed = true;
       }
@@ -41,7 +87,7 @@ function onCommit(
         return atCommit(client, query, args);
       }
       return query(...args);
-    }) as PoolClient['query'];
+    });
   });
 }
 
@@ -62,7 +108,11 @@ export function loseCommitAcknowledgement(
 
 export function rollBackAtCommit(db: Database['db'], marker: string): void {
   onCommit(db, marker, async (_client, query, args) => {
-    await query('select 1 / 0').catch(() => undefined);
+    try {
+      await query('select 1 / 0');
+    } catch {
+      // the failed statement is the point: it aborts the transaction
+    }
     return query(...args);
   });
 }
@@ -84,15 +134,14 @@ export function recordStatements(db: Database['db']): {
       return;
     }
     hooked.add(acquired);
-    const query = acquired.query.bind(acquired) as Query;
-    acquired.query = ((...args: unknown[]) => {
-      const first = args[0] as string | { text: string };
-      const text = typeof first === 'string' ? first : first.text;
+    const query = queryOf(acquired);
+    hookQuery(acquired, (...args) => {
+      const text = statementText(args[0]);
       if (recording && !/^(begin|commit|rollback)\b/i.test(text.trim())) {
         statements.push(text);
       }
       return query(...args);
-    }) as PoolClient['query'];
+    });
   };
   pool.on('acquire', listener);
   return {

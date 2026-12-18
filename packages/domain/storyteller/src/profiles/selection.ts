@@ -2,7 +2,7 @@ import type { Executor, Tx } from '@offscreen/db';
 import { exactRevision, lockRoot, roleOf, skillIdsOf } from '../db/queries.js';
 import { accessOf, decideSelection } from './sharing.js';
 import type { WriterFacingSettingsV1 } from '../settings/writer-facing.js';
-import { creativeDefaultsOf } from './content.js';
+import { creativeDefaultsOf, presentationOf } from './content.js';
 import { bodySha256 } from './schemas.js';
 import { profilePinSchema, type ProfilePin } from '../schemas.js';
 
@@ -84,7 +84,7 @@ export async function readProfileRevision(
     description: row.description,
     body: row.body,
     bodySha256: row.bodySha256,
-    presentation: row.presentation as Record<string, string>,
+    presentation: presentationOf(row.presentation),
     skillVersionIds: await skillIdsOf(db, row.id),
     creativeDefaults: creativeDefaultsOf(row.creativeDefaults),
   };

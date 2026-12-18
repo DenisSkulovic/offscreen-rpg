@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { z } from 'zod';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import {
   convertAtHand,
@@ -19,7 +20,6 @@ import {
   prepareAuthored,
   PublicationRefusal,
   titleOf,
-  type PreparedPublication,
   type PreparedRelease,
 } from '../../src/publication/prepare.js';
 import { publishGenerated } from '../../src/publication/publish-attempt.js';
@@ -35,7 +35,7 @@ const code = (run: () => unknown) => {
   try {
     run();
   } catch (error) {
-    return (error as { code?: string }).code;
+    return error instanceof Error && 'code' in error ? error.code : undefined;
   }
   return undefined;
 };
@@ -212,9 +212,9 @@ test('authored release: 1..4 intentions, otherwise refused before anything is wr
 });
 
 test('no export path and no clearance input', () => {
-  const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
-    exports: Record<string, unknown>;
-  };
+  const pkg = z
+    .object({ exports: z.record(z.string(), z.unknown()) })
+    .parse(JSON.parse(readFileSync('package.json', 'utf8')));
   assert.deepEqual(Object.keys(pkg.exports), [
     '.',
     './commands',
@@ -265,13 +265,15 @@ test('a prepared publication of another attempt is refused before any statement'
       : new Error('a statement was sent'),
   );
   await assert.rejects(
-    db.transaction((tx) =>
-      publishGenerated(tx, {
-        attemptId: id(1),
-        executorRef: 'e',
-        prepared: { attemptId: id(2) } as PreparedPublication,
-      }),
-    ),
+    db.transaction(async (tx) => {
+      // Contract: a prepared publication of another attempt is refused. The bare
+      // `{ attemptId }` is deliberately incomplete, so the call goes around the typed signature.
+      const args: unknown[] = [
+        tx,
+        { attemptId: id(1), executorRef: 'e', prepared: { attemptId: id(2) } },
+      ];
+      await Reflect.apply(publishGenerated, undefined, args);
+    }),
     (error) =>
       error instanceof PublicationRefusal && error.code === 'foreign-admission',
   );

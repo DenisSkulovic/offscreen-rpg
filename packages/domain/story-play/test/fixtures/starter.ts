@@ -14,6 +14,7 @@ import {
   type StarterPin,
   type StarterRelease,
 } from '@offscreen/content-packages';
+import { z } from 'zod';
 
 // build/test/fixtures -> test -> build -> story-play -> domain -> packages -> repository root.
 export const REPO_ROOT = resolve(__dirname, '../../../../../..');
@@ -36,15 +37,19 @@ export async function bell(): Promise<{
   return { release, pin: { key, version, digest } };
 }
 
+const inventorySchema = z.looseObject({
+  entries: z.array(z.looseObject({ kind: z.string(), listed: z.boolean() })),
+});
+
 /** The reviewed tree with its experience delisted in the inventory. */
 export async function delistedRelease(): Promise<StarterRelease> {
   const dir = mkdtempSync(join(tmpdir(), 'starter-'));
   try {
     cpSync(STARTER_DIR, dir, { recursive: true });
     const file = join(dir, 'releases.json');
-    const inventory = JSON.parse(readFileSync(file, 'utf8')) as {
-      entries: { kind: string; listed: boolean }[];
-    };
+    const inventory = inventorySchema.parse(
+      JSON.parse(readFileSync(file, 'utf8')),
+    );
     for (const entry of inventory.entries) {
       if (entry.kind === 'experience') {
         entry.listed = false;
@@ -76,8 +81,22 @@ export function altered(
   if (found.status !== 'ok') {
     throw new Error('stale pin');
   }
-  // structuredClone returns an unfrozen copy; only its declared type is readonly.
-  const value = structuredClone(found.value) as HeldCopy;
+  const held = found.value;
+  const value: HeldCopy = {
+    ...held,
+    start: { ...held.start },
+    documents: held.documents.map((document) => ({ ...document })),
+    opening: {
+      ...held.opening,
+      offeredIntentions: held.opening.offeredIntentions.map((intention) => ({
+        ...intention,
+      })),
+    },
+    inventionMaximum: { ...held.inventionMaximum },
+    recommendedInvention: { ...held.recommendedInvention },
+    locks: [...held.locks],
+    recommendedProfile: { ...held.recommendedProfile },
+  };
   alter(value);
   return {
     ...release,

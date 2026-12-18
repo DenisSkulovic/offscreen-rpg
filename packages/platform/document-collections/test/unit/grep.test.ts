@@ -7,6 +7,7 @@ import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { queriesOf } from '../fixtures/queued-database.js';
 import { must } from '../fixtures/must.js';
+import { normalizedMaskedIds } from '../fixtures/masked.js';
 import { GrepMaskError, grepEdition } from '../../src/search/grep.js';
 import {
   scanPages,
@@ -23,7 +24,6 @@ import {
 import { decodeBatches } from '../../src/search/grep-fetch.js';
 import { isPgNarrowable } from '../../src/search/dialect.js';
 import { extractLines } from '../../src/search/lines.js';
-import { normalizeMaskedIds } from '../../src/search/mask.js';
 
 const MID = 'aaaaaaaa-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const ref = {
@@ -292,11 +292,7 @@ test('candidate where: regex predicate only when narrowing, masking and scope bo
     buildCandidateWhere(
       ref,
       'dir',
-      (
-        normalizeMaskedIds(new Set([MID.toUpperCase()])) as {
-          ids: ReadonlySet<string>;
-        }
-      ).ids,
+      normalizedMaskedIds(new Set([MID.toUpperCase()])),
       { source: '(?n)foo', operator: '~*' },
     ),
   );

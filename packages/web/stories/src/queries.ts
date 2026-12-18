@@ -51,12 +51,20 @@ function call<T>(
   });
 }
 
+function flagOf(value: unknown, key: string): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    Reflect.get(value, key) === true
+  );
+}
+
 const devCapabilitiesSchema = {
   safeParse: (value: unknown) => ({
     success: true as const,
     data: {
-      inspect: (value as { inspect?: unknown } | null)?.inspect === true,
-      hold: (value as { hold?: unknown } | null)?.hold === true,
+      inspect: flagOf(value, 'inspect'),
+      hold: flagOf(value, 'hold'),
     },
   }),
 };

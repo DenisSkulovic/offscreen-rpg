@@ -18,6 +18,7 @@ import { addMember, headRow } from '../fixtures/rows.js';
 import {
   closeAttemptOperation,
   createHarness,
+  commandDeps,
   dispatched,
   KEYS,
   launchedRef,
@@ -144,7 +145,7 @@ test('a live story admits its launch, opening advance and continuation as live o
     },
   );
   assert.ok('quoteToken' in quoted, JSON.stringify(quoted));
-  const decision = await admitDecision(h.db, deps, who.actor, {
+  const decision = await admitDecision(h.db, commandDeps(h), who.actor, {
     storyId: ref.storyId,
     operationId: decisionOperationId,
     quoteToken: quoted.quoteToken,

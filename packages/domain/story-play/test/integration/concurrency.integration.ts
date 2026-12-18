@@ -559,14 +559,11 @@ test('an 8 MiB working body is searched and ranked within the 5 s deadline', asy
     String(out.incomplete),
   );
   const stored = await h.mount().fs.readFile('big.md');
+  assert.ok(typeof stored === 'string');
   const rankStart = performance.now();
   const ranked = await fx.runtime.transaction(async (tx) => {
     await tx.execute(sql`select set_config('statement_timeout', '5000', true)`);
-    return rankWorkingBodies(
-      tx,
-      [{ id: 'b', text: stored as string }],
-      'dragon harbors',
-    );
+    return rankWorkingBodies(tx, [{ id: 'b', text: stored }], 'dragon harbors');
   });
   assert.ok(performance.now() - rankStart < 5000);
   if (ranked.kind !== 'ok') {

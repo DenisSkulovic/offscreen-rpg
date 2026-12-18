@@ -97,7 +97,7 @@ export class AuthGuard implements CanActivate {
     if (resolution.status !== 'authenticated') {
       throw new UnauthorizedException();
     }
-    (request as AuthenticatedRequest).user = resolution.user;
+    Object.assign(request, { user: resolution.user });
     return true;
   }
 }

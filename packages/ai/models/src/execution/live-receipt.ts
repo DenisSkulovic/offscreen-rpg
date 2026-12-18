@@ -39,7 +39,7 @@ function canonicalJson(value: unknown): string {
     typeof value === 'object' &&
     Object.getPrototypeOf(value) === Object.prototype
   ) {
-    const members = Object.entries(value as Record<string, unknown>)
+    const members = Object.entries(value)
       .sort(([a], [b]) => {
         if (a === b) {
           return 0;

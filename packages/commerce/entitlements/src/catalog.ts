@@ -3,6 +3,9 @@
 /** Policy: the default `daily_steps` limit, provisional until measured against real sessions. */
 export const DEFAULT_DAILY_STEPS = 200;
 
+export const FEATURE_NAMES = ['live_writing', 'daily_steps'] as const;
+export type Feature = (typeof FEATURE_NAMES)[number];
+
 export const FEATURES = {
   /** Writing with real models; granted by an operator. */
   live_writing: { kind: 'boolean', heldByDefault: false, defaultLimit: null },
@@ -12,9 +15,6 @@ export const FEATURES = {
     heldByDefault: true,
     defaultLimit: DEFAULT_DAILY_STEPS,
   },
-} as const;
+} as const satisfies Record<Feature, unknown>;
 
-export type Feature = keyof typeof FEATURES;
 export type FeatureKind = (typeof FEATURES)[Feature]['kind'];
-
-export const FEATURE_NAMES = Object.keys(FEATURES) as Feature[];

@@ -3,7 +3,7 @@
 // DB_TEST_ADMIN_URL (disposable PostgreSQL only); serial.
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { Client } from 'pg';
+import { Client, type QueryResultRow } from 'pg';
 import type { StarterPin, StarterRelease } from '@offscreen/content-packages';
 import {
   createDatabase,
@@ -270,13 +270,15 @@ export interface Harness {
   readonly experiencePin: StarterPin;
   /** Errors thrown inside finance bodies, which Usage reports only as a refusal. */
   readonly errors: string[];
-  rows<T = Record<string, unknown>>(
+  rows<T extends QueryResultRow = Record<string, unknown>>(
     text: string,
     params?: unknown[],
   ): Promise<T[]>;
   /** Row counts of every table a launch may write. */
   counts(): Promise<Record<string, number>>;
   deps(over?: Partial<LaunchDeps>): LaunchDeps;
+  /** The finance transaction with failure diagnostics; fits launch and command deps. */
+  readonly financeTransaction: typeof financeTransaction;
   /** An enabled payer with a lifetime limit in the harness's mode, and an own profile. */
   player(allowanceMicrousd?: string): Promise<Player>;
   quote(
@@ -398,8 +400,13 @@ export async function createHarness(
         try {
           return await body(tx, fin);
         } catch (error) {
-          const cause = (error as Error).cause as Error | undefined;
-          errors.push(`${(error as Error).message} ${cause?.message ?? ''}`);
+          const message =
+            error instanceof Error ? error.message : String(error);
+          const cause =
+            error instanceof Error && error.cause instanceof Error
+              ? error.cause.message
+              : '';
+          errors.push(`${message} ${cause}`);
           throw error;
         }
       });
@@ -439,10 +446,10 @@ export async function createHarness(
       };
     };
 
-    const rows: Harness['rows'] = async <T>(
+    const rows: Harness['rows'] = async <T extends QueryResultRow>(
       text: string,
       params: unknown[] = [],
-    ) => (await reader.query(text, params)).rows as T[];
+    ) => (await reader.query<T>(text, params)).rows;
 
     return {
       fx,
@@ -476,6 +483,7 @@ export async function createHarness(
         );
       },
       deps,
+      financeTransaction: diagnosed,
       player,
       async allowance(who, limitMicrousd) {
         await reader.query(
@@ -597,7 +605,16 @@ const ADMIT = {
 export const commandDeps = (
   h: Harness,
   over: Partial<CommandDeps> = {},
-): CommandDeps => ({ ...h.deps(), keys: KEYS, ...over });
+): CommandDeps => {
+  const { authority, hints } = h.deps();
+  return {
+    authority,
+    keys: KEYS,
+    hints,
+    financeTransaction: h.financeTransaction,
+    ...over,
+  };
+};
 
 /** Quotes now; the returned `send` sends the command. */
 export async function quotedCommand(

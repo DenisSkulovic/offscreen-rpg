@@ -154,16 +154,16 @@ async function loadObservations(
     if (!Array.isArray(r.served_observations)) {
       continue;
     }
-    for (const o of r.served_observations as {
-      scope?: unknown;
-      document_id?: unknown;
-    }[]) {
-      if (typeof o.scope === 'string' && typeof o.document_id === 'string') {
-        out.push({
-          scope: o.scope,
-          documentId: o.document_id,
-          ordinal: r.ordinal,
-        });
+    const served: unknown[] = r.served_observations;
+    for (const o of served) {
+      const scope: unknown =
+        typeof o === 'object' && o !== null ? Reflect.get(o, 'scope') : null;
+      const documentId: unknown =
+        typeof o === 'object' && o !== null
+          ? Reflect.get(o, 'document_id')
+          : null;
+      if (typeof scope === 'string' && typeof documentId === 'string') {
+        out.push({ scope, documentId, ordinal: r.ordinal });
       }
     }
   }

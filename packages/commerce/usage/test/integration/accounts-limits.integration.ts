@@ -52,8 +52,8 @@ const open = (
     }),
   );
 
-const accountLimit = async (accountId: string, mode: 'scripted' | 'live') =>
-  (await readAccountUsage(t.db, {
+const accountLimit = async (accountId: string, mode: 'scripted' | 'live') => {
+  const usage = await readAccountUsage(t.db, {
     userId: must(
       (
         await t.admin.query<{ user_id: string }>(
@@ -63,10 +63,10 @@ const accountLimit = async (accountId: string, mode: 'scripted' | 'live') =>
       ).rows[0],
     ).user_id,
     mode,
-  })) as Extract<
-    Awaited<ReturnType<typeof readAccountUsage>>,
-    { status: 'account' }
-  >;
+  });
+  assert.ok(usage.status === 'account');
+  return usage;
+};
 
 test('USG-1 lockPayer returns the enabled account and refuses a missing or disabled one', async () => {
   const { userId, accountId } = await fundedAccount(t);
@@ -360,7 +360,8 @@ test('USG-8 lowering a limit refuses new operations but not the work of an open 
 test('USG-10 opening refuses a missing required limit and a cap that does not fit, writing nothing', async () => {
   const userId = `user-${randomUUID()}`;
   const created = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
-  const { accountId } = created as { accountId: string };
+  assert.ok(created.status === 'account');
+  const { accountId } = created;
   await run(t.db, (tx, fin) =>
     setAccountEnabled(tx, fin, { accountId, enabled: true }),
   );

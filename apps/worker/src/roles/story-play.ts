@@ -19,7 +19,6 @@ import { createObjectStorage } from '@offscreen/object-storage';
 import {
   ensureReconcileSchedule,
   openRouterProviderRouting,
-  type LiveWriterRouteConfiguration,
 } from '@offscreen/story-play/execution';
 import type { ExecutionMode } from '@offscreen/story-play/schemas';
 import {
@@ -122,21 +121,26 @@ function invokerFor(
   transport: Awaited<ReturnType<typeof createTransport>>,
   config: WorkerConfig,
 ) {
-  const route = required(config.writerRoutes[transportMode], 'WRITER_ROUTES');
-  const routing =
-    transportMode === 'live'
-      ? openRouterProviderRouting(route as LiveWriterRouteConfiguration)
-      : {
-          only: [route.providerId],
-          allow_fallbacks: false,
-          require_parameters: true,
-          data_collection: 'deny',
-          zdr: true,
-        };
+  if (transportMode === 'live') {
+    const live = required(config.writerRoutes.live, 'WRITER_ROUTES');
+    return createStepInvoker({
+      transport,
+      model: live.modelId,
+      routing: openRouterProviderRouting(live),
+      caps: STREAM_CAPS,
+    });
+  }
+  const route = required(config.writerRoutes.scripted, 'WRITER_ROUTES');
   return createStepInvoker({
     transport,
     model: route.modelId,
-    routing,
+    routing: {
+      only: [route.providerId],
+      allow_fallbacks: false,
+      require_parameters: true,
+      data_collection: 'deny',
+      zdr: true,
+    },
     caps: STREAM_CAPS,
   });
 }
@@ -146,7 +150,9 @@ function databaseSettings() {
   try {
     return readDatabaseConfig(process.env, 'worker-story-play');
   } catch (error) {
-    throw new ConfigurationError((error as Error).message);
+    throw new ConfigurationError(
+      error instanceof Error ? error.message : String(error),
+    );
   }
 }
 

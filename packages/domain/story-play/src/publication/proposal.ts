@@ -16,21 +16,25 @@ const intention = z.strictObject({
 });
 export const offeredIntentionsSchema = z.array(intention).min(1).max(4);
 
+const initializationProposalSchema = z.strictObject(common);
+const passageProposalSchema = z.strictObject({
+  passage: z.union([
+    z.strictObject({ kind: z.literal('direct'), text: z.string().min(1) }),
+    z.strictObject({
+      kind: z.literal('selected-file'),
+      path: z.string().max(1100),
+    }),
+  ]),
+  ...common,
+  offeredIntentions: offeredIntentionsSchema,
+});
+
 /** The strict `submit_proposal` input of each purpose (CHANGE item 1). */
 export function proposalSchemaFor(purpose: WriterPurpose) {
-  if (purpose === 'initialization') {
-    return z.strictObject(common);
-  }
-  return z.strictObject({
-    passage: z.union([
-      z.strictObject({ kind: z.literal('direct'), text: z.string().min(1) }),
-      z.strictObject({
-        kind: z.literal('selected-file'),
-        path: z.string().max(1100),
-      }),
-    ]),
-    ...common,
-    offeredIntentions: offeredIntentionsSchema,
-  });
+  return purpose === 'initialization'
+    ? initializationProposalSchema
+    : passageProposalSchema;
 }
-export type Proposal = z.infer<ReturnType<typeof proposalSchemaFor>>;
+export type Proposal =
+  | z.infer<typeof initializationProposalSchema>
+  | z.infer<typeof passageProposalSchema>;

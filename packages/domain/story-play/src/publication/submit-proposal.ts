@@ -35,6 +35,7 @@ import {
 } from '../workspace/capture.js';
 import { publishedPassageIds, splitMountPath } from '../workspace/move.js';
 import {
+  causeCodes,
   EffectHeldError,
   insertReceipt,
   isRolledBackConflict,
@@ -82,10 +83,6 @@ export class SealRefusal extends Error {
     this.name = 'SealRefusal';
   }
 }
-
-type Passage =
-  | { readonly kind: 'direct'; readonly text: string }
-  | { readonly kind: 'selected-file'; readonly path: string };
 
 /** Purpose validation of the proposal shape (the strict schema already enforces it at the tool). */
 export function validateShape(
@@ -153,7 +150,7 @@ export function proposalSelections(proposal: Proposal): {
       ? { removed: logical }
       : { path: `/story/${logical}` };
   });
-  const passage = (proposal as { passage?: Passage }).passage;
+  const passage = 'passage' in proposal ? proposal.passage : undefined;
   if (passage?.kind !== 'selected-file') {
     return { selections, passageSelected: false };
   }
@@ -319,7 +316,7 @@ export async function sealProposal(
   try {
     validateShape(ctx.purpose, proposal);
     const { selections, passageSelected } = proposalSelections(proposal);
-    const passageIn = (proposal as { passage?: Passage }).passage;
+    const passageIn = 'passage' in proposal ? proposal.passage : undefined;
     const preflight = await preflightSelection({
       db: ctx.db,
       storyId: ctx.storyId,
@@ -429,8 +426,7 @@ export async function sealProposal(
         changes,
         passage: sealedPassageOf(direct, passageChange),
         offeredIntentions:
-          (proposal as { offeredIntentions?: JsonValue }).offeredIntentions ??
-          null,
+          'offeredIntentions' in proposal ? proposal.offeredIntentions : null,
         privateRetain: retained,
         releaseDrafts: proposal.releaseDrafts,
       };
@@ -513,16 +509,7 @@ async function stopIfOutOfTime(
 
 /** `statement_timeout` (57014) or `lock_timeout` (55P03), at any cause depth. */
 function isSqlTimeout(error: unknown): boolean {
-  for (
-    let e = error as { code?: unknown; cause?: unknown } | undefined;
-    e;
-    e = e.cause as typeof e
-  ) {
-    if (e.code === '57014' || e.code === '55P03') {
-      return true;
-    }
-  }
-  return false;
+  return causeCodes(error).some((code) => code === '57014' || code === '55P03');
 }
 
 /**

@@ -78,7 +78,7 @@ export function useStoryEvents({
       readAgain(client, ownerTag, storyId);
     };
     const receive = (message: Event) => {
-      const event = parseEvent((message as MessageEvent).data);
+      const event = parseEvent(Reflect.get(message, 'data'));
       const ours =
         event?.type === 'ready' &&
         event.owner === ownerTag &&

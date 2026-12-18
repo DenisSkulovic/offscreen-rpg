@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
+import { z } from 'zod';
 import { createCollection } from '@offscreen/document-collections';
 import { createProfile } from '@offscreen/storyteller';
 import type { Db } from '@offscreen/db';
@@ -61,12 +62,13 @@ const MATRIX: Record<string, Record<Priv, boolean>> = {
 };
 const PRIVS: Priv[] = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
 
+const errorCode = z.object({ code: z.string().optional() });
 async function attempt(text: string, params: unknown[] = []) {
   try {
     const r = await rt.query(text, params);
     return { ok: true as const, rowCount: r.rowCount };
   } catch (e) {
-    return { ok: false as const, code: (e as { code?: string }).code };
+    return { ok: false as const, code: errorCode.safeParse(e).data?.code };
   }
 }
 
@@ -172,15 +174,13 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
   );
   assert.equal(s.kind, 'created', JSON.stringify(s));
   const storyId = s.storyId;
-  const observed: Record<string, Record<Priv, string>> = {};
+  const observed: Record<string, Partial<Record<Priv, string>>> = {};
   const note = (
     t: string,
     p: Priv,
     r: { ok: boolean; code?: string | undefined },
   ) => {
-    (observed[t] ??= {} as Record<Priv, string>)[p] = r.ok
-      ? 'allowed'
-      : `denied ${String(r.code)}`;
+    (observed[t] ??= {})[p] = r.ok ? 'allowed' : `denied ${String(r.code)}`;
     const expectOk = must(MATRIX[t])[p];
     assert.equal(r.ok, expectOk, `${t} ${p}: ${JSON.stringify(r)}`);
     if (!expectOk) {

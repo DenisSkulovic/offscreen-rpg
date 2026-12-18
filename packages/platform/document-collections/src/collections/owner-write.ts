@@ -56,8 +56,8 @@ export async function runOwnerWrite<
   }
   const receipt = await findReceipt(tx, collectionId, operationId);
   if (receipt !== undefined) {
-    const kind = receipt.resultKind as K;
-    return receipt.digest === digest && kinds.includes(kind)
+    const kind = kinds.find((k) => k === receipt.resultKind);
+    return receipt.digest === digest && kind !== undefined
       ? { kind, replayed: true }
       : OPERATION_CONFLICT;
   }

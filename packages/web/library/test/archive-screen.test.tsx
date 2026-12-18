@@ -88,7 +88,10 @@ beforeEach(() => {
     }),
     http.get('*/archive/:publication/documents/:document', ({ params }) =>
       HttpResponse.json(
-        text(params.document as string, `body of ${params.document as string}`),
+        text(
+          documentParam(params.document),
+          `body of ${documentParam(params.document)}`,
+        ),
       ),
     ),
     http.get('*/archive/:publication/documents/:document/history', () =>
@@ -118,6 +121,13 @@ function show(initial?: DehydratedState) {
 }
 const open = (name: string) => screen.findByRole('link', { name });
 const query = () => new URL(window.location.href).searchParams;
+
+function documentParam(param: string | readonly string[] | undefined): string {
+  if (typeof param !== 'string') {
+    throw new Error('expected one document path parameter');
+  }
+  return param;
+}
 
 describe('archive screen', () => {
   it('LW-3 LW-7 keeps a historical selection although a newer head exists', async () => {
@@ -320,7 +330,7 @@ describe('archive screen', () => {
         }),
       ),
       http.get('*/archive/:publication/documents/:document', ({ params }) =>
-        HttpResponse.json(text(params.document as string, '# Heading')),
+        HttpResponse.json(text(documentParam(params.document), '# Heading')),
       ),
     );
     visit(`?publication=${OLD}`);

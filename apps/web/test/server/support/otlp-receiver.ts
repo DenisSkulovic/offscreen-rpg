@@ -1,5 +1,5 @@
 import { createServer, type ServerHttp2Stream } from 'node:http2';
-import type { AddressInfo } from 'node:net';
+import { portOf } from './ports';
 
 export type Signal = 'logs' | 'metrics' | 'traces';
 
@@ -206,7 +206,7 @@ export async function startOtlpReceiver(): Promise<OtlpReceiver> {
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return {
-    endpoint: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`,
+    endpoint: `http://127.0.0.1:${String(portOf(server))}`,
     bodies: (signal) =>
       received[signal].map((body) => body.toString('latin1')).join('\n'),
     spans: () => received.traces.flatMap(decodeSpans),

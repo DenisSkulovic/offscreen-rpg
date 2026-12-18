@@ -45,7 +45,8 @@ function within<T>(promise: Promise<T>, ms: number): Promise<T> {
   ]);
 }
 
-const notStalled = (error: unknown) => (error as Error).message !== 'stalled';
+const notStalled = (error: unknown) =>
+  !(error instanceof Error) || error.message !== 'stalled';
 
 const sent = (key: string) =>
   stub.commands.filter((c) => c.args[0] === 'GET' && c.args[1] === key).length;

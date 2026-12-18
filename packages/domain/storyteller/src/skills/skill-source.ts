@@ -6,14 +6,18 @@ import type { Executor } from '@offscreen/db';
 import { skillVersion } from '../db/tables/index.js';
 import { PostgresBlobStore } from './blob-store.js';
 
+/** The stored tree of a skill version, checked as it is read. */
+export const parseSkillTree = (stored: unknown): SkillVersionTree =>
+  treeSchema.parse(stored);
+
 const treeSchema = z.object({
   entries: z.record(
     z.string(),
     z.object({
       blobHash: z.string(),
       size: z.number(),
-      mimeType: z.string().optional(),
-      encoding: z.enum(['utf-8', 'base64']).optional(),
+      mimeType: z.string().exactOptional(),
+      encoding: z.enum(['utf-8', 'base64']).exactOptional(),
     }),
   ),
 });
@@ -48,7 +52,7 @@ export async function skillSourceFor(
     .sort((a, b) => (a.name < b.name ? -1 : 1))
     .map((row) => ({
       dirName: row.name,
-      tree: treeSchema.parse(row.tree) as SkillVersionTree,
+      tree: parseSkillTree(row.tree),
       versionCreatedAt: new Date(row.createdAt),
     }));
   return new CompositeVersionedSkillSource(entries, new PostgresBlobStore(db));

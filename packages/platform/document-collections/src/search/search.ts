@@ -1,3 +1,4 @@
+import { errorField } from './error-field.js';
 import { createHash } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
@@ -257,7 +258,7 @@ export function decodeCursor(
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return undefined;
   }
-  const { h, p, d, s, ...rest } = value as Record<string, unknown>;
+  const { h, p, d, s, ...rest } = Object.fromEntries(Object.entries(value));
   if (Object.keys(rest).length > 0) {
     return undefined;
   }
@@ -435,15 +436,11 @@ interface MetadataRow extends Record<string, unknown> {
 }
 
 const isStatementTimeout = (error: unknown): boolean => {
-  for (
-    let e = error as { code?: unknown; cause?: unknown } | undefined, depth = 0;
-    e && depth < 5;
-    depth++
-  ) {
-    if (e.code === QUERY_CANCELED) {
+  for (let e = error, depth = 0; e && depth < 5; depth++) {
+    if (errorField(e, 'code') === QUERY_CANCELED) {
       return true;
     }
-    e = e.cause as typeof e;
+    e = errorField(e, 'cause');
   }
   return false;
 };

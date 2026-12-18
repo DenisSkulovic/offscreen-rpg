@@ -55,7 +55,7 @@ function InputGroupAddon({
       data-align={align}
       className={cn(inputGroupAddonVariants({ align }), className)}
       onPointerUp={(e) => {
-        if ((e.target as HTMLElement).closest('button')) {
+        if (e.target instanceof Element && e.target.closest('button')) {
           return;
         }
         e.currentTarget.parentElement?.querySelector('input')?.focus();

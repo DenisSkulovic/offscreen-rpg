@@ -22,7 +22,6 @@ import { settlementDouble } from '../fixtures/settlement.js';
 import { headRow } from '../fixtures/rows.js';
 import { AuthorityDenied } from '@offscreen/stories';
 import { settledFileRead } from '../../src/writing/tools/file-reads.js';
-import { tool } from 'ai';
 import { z } from 'zod';
 import {
   composeWriter,
@@ -512,7 +511,7 @@ test('an oversized read result is refused and records nothing', async () => {
     {
       name: 'read_file',
       kind: 'read',
-      definition: tool({ inputSchema: z.object({}) }),
+      definition: { inputSchema: z.object({}) },
       invoke: inner,
     },
     {

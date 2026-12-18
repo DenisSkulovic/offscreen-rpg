@@ -306,7 +306,7 @@ test('writeContents writes a delta against a stored base and a full frame withou
   assert.equal(delta.encoding, 'zstd-delta');
   assert.equal(delta.baseDigest, digestOf(base));
   assert.equal(delta.depth, 1);
-  assert.ok((delta.chainBytes as number) > 0);
+  assert.ok(typeof delta.chainBytes === 'number' && delta.chainBytes > 0);
   assert.equal(delta.byteLength, Buffer.byteLength(next));
   const full = must(byDigest.get(digestOf(fresh)));
   assert.equal(full.baseDigest, null);
@@ -314,7 +314,7 @@ test('writeContents writes a delta against a stored base and a full frame withou
   assert.equal(full.chainBytes, 0);
   assert.deepEqual(
     fake.inserted.map((r) => r.digest),
-    [...fake.inserted.map((r) => r.digest as string)].sort(),
+    [...fake.inserted.map((r) => String(r.digest))].sort(),
   );
   // game_runtime has no UPDATE on collection_content, which any row lock requires.
   assert.equal(

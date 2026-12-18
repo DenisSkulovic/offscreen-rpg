@@ -19,7 +19,7 @@ export type PoolName = 'runtime' | 'admin';
 
 /** A count that is not a whole number of zero or more is left out, not reported as zero. */
 const isCount = (value: unknown): value is number =>
-  Number.isSafeInteger(value) && (value as number) >= 0;
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
 /** Starts reading the pool at every metric export. Returns the function that stops it. */
 function reportPool(pool: PoolCounts, poolName: PoolName): () => void {

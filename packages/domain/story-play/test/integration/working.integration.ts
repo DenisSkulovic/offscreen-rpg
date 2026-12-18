@@ -522,11 +522,11 @@ test('path reuse after discard gives a fresh id and a token that was never issue
   const ids: string[] = [];
   const idAt = async () =>
     (
-      await one(
+      await one<{ document_id: string }>(
         `select document_id from working_file where working_set_id = $1 and path = 'n.md' and state = 'live'`,
         [h.setId],
       )
-    ).document_id as string;
+    ).document_id;
   await h.mount().fs.writeFile('n.md', 'first');
   tokens.push(await mtime(h, 'n.md'));
   ids.push(await idAt());

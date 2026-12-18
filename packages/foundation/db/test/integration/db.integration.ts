@@ -2,7 +2,7 @@
 // only uniquely named databases and roles of its own; never point at a real instance.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { createServer, connect, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -13,6 +13,7 @@ import { Client } from 'pg';
 import { createDatabase, type Db } from '../../src/database';
 import { readDatabaseConfig } from '../../src/config';
 import { must } from '../fixtures/must';
+import { readJournal } from '../fixtures/journal';
 import {
   applyMigrations,
   MigrationRefusedError,
@@ -127,9 +128,7 @@ function historyPlus(statements: string): string {
   cpSync(FIXTURE, dir, { recursive: true });
   writeFileSync(join(dir, '0001_append.sql'), statements);
   const journalPath = join(dir, 'meta/_journal.json');
-  const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as {
-    entries: unknown[];
-  };
+  const journal = readJournal(journalPath);
   journal.entries.push({
     idx: 1,
     version: '7',
@@ -179,7 +178,11 @@ async function stallableProxy(upstreamUrl: string) {
   await new Promise<void>((r) => proxy.listen(0, '127.0.0.1', r));
   const url = new URL(upstreamUrl);
   url.hostname = '127.0.0.1';
-  url.port = String((proxy.address() as { port: number }).port);
+  const address = proxy.address();
+  if (address === null || typeof address === 'string') {
+    throw new Error('the proxy is not listening on a TCP port');
+  }
+  url.port = String(address.port);
   return {
     url: url.toString(),
     state,
@@ -374,13 +377,8 @@ test("DB-31 the migrate command applies this package's history, exits 0, and exi
     DB_MIGRATE_EXPECTED_DATABASE: f.target.expectedDatabase,
     DB_MIGRATE_EXPECTED_ROLE: f.target.expectedRole,
   };
-  const history = (
-    JSON.parse(
-      readFileSync(
-        resolve(__dirname, '../../../migrations/meta/_journal.json'),
-        'utf8',
-      ),
-    ) as { entries: unknown[] }
+  const history = readJournal(
+    resolve(__dirname, '../../../migrations/meta/_journal.json'),
   ).entries.length;
   for (let run = 0; run < 2; run += 1) {
     const result = spawnSync(process.execPath, [CLI], {

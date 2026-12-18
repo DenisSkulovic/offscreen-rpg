@@ -6,6 +6,7 @@ import {
   randomBytes,
 } from 'node:crypto';
 import test from 'node:test';
+import { z } from 'zod';
 import {
   ApplicationFailure,
   defaultPayloadConverter,
@@ -39,9 +40,16 @@ const PayloadMessage = proto.temporal.api.common.v1.Payload;
 const serialize = (payload: Payload) => PayloadMessage.encode(payload).finish();
 const text = (bytes: Uint8Array | null | undefined) =>
   Buffer.from(bytes ?? []).toString('utf8');
+const isFailureConverter = (value: unknown): value is FailureConverter =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof Reflect.get(value, 'errorToFailure') === 'function' &&
+  typeof Reflect.get(value, 'failureToError') === 'function';
 /** The claim-check reference stored in a payload's data. */
 const parseClaim = (bytes: Uint8Array | null | undefined) =>
-  JSON.parse(text(bytes)) as { sha256: string; size: number };
+  z
+    .object({ sha256: z.string(), size: z.number() })
+    .parse(JSON.parse(text(bytes)));
 const sha256 = (bytes: Uint8Array) =>
   createHash('sha256').update(bytes).digest('hex');
 
@@ -214,11 +222,12 @@ test('TP-7 a payload not labelled as encrypted passes decoding unchanged', async
 test('TP-8 failure messages and stack traces are encrypted and decode back exactly', async () => {
   const { converter } = setup();
   const codecs = converter.payloadCodecs ?? [];
-  const { failureConverter } = (await import(
+  const loaded: unknown = await import(
     must(converter.failureConverterPath, 'failure converter path')
-  )) as {
-    failureConverter: FailureConverter;
-  };
+  );
+  assert.ok(typeof loaded === 'object' && loaded !== null);
+  const failureConverter: unknown = Reflect.get(loaded, 'failureConverter');
+  assert.ok(isFailureConverter(failureConverter));
   const error = new Error(`failed on ${canary}`);
   const failure = failureConverter.errorToFailure(
     error,

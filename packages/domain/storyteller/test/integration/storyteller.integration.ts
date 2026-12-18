@@ -28,6 +28,7 @@ import {
   setProfileVisibility,
   setProfileMember,
   skillSourceFor,
+  sqlstateOf,
   type MutationResult,
   type PreparedBuiltinProfile,
   type ProfileContent,
@@ -320,10 +321,10 @@ test('last owner: a sole owner cannot demote or leave; a concurrent mutual remov
     }),
   ]);
   assert.deepEqual([a.status, b.status].sort(), ['applied', 'not-available']);
-  const owners = await db.execute(
+  const owners = await db.execute<{ n: number }>(
     sql`select count(*)::int as n from storyteller_profile_member where profile_id = ${p.profileId} and role = 'OWNER'`,
   );
-  assert.equal((owners.rows[0] as { n: number }).n, 1);
+  assert.equal(owners.rows[0]?.n, 1);
 });
 
 test('clone: independent private copy; replay survives unshare, revocation of the copier and archive of the source', async () => {
@@ -373,14 +374,10 @@ test('clone: independent private copy; replay survives unshare, revocation of th
   });
   assert.equal(conflict.status, 'operation-conflict');
   // The copy is independent: editing the source never reaches it, and it has no source link column.
-  const cols = await db.execute(
+  const cols = await db.execute<{ column_name: string }>(
     sql`select column_name from information_schema.columns where table_name = 'storyteller_profile'`,
   );
-  assert.ok(
-    !(cols.rows as { column_name: string }[]).some((c) =>
-      /source|origin/.test(c.column_name),
-    ),
-  );
+  assert.ok(!cols.rows.some((c) => /source|origin/.test(c.column_name)));
 });
 
 test('concurrent clone with one key creates exactly one copy', async () => {
@@ -397,10 +394,10 @@ test('concurrent clone with one key creates exactly one copy', async () => {
     cloneProfile(db, input),
   ]);
   assert.equal(applied(a).profileId, applied(b).profileId);
-  const owned = await db.execute(
+  const owned = await db.execute<{ n: number }>(
     sql`select count(*)::int as n from storyteller_profile_member where user_id = 'u-cc' and role = 'OWNER'`,
   );
-  assert.equal((owned.rows[0] as { n: number }).n, 1);
+  assert.equal(owned.rows[0]?.n, 1);
 });
 
 test('selection: owner selects; editor, reader and public reader copy first; foreign and archived are not-available', async () => {
@@ -606,8 +603,7 @@ test('revision-skill rows and revisions are immutable to the runtime role; skill
 
   const denied = async (statement: ReturnType<typeof sql>) => {
     await assert.rejects(db.execute(statement), (error: unknown) => {
-      const cause = (error as { cause?: { code?: string } }).cause;
-      return cause?.code === '42501';
+      return sqlstateOf(error) === '42501';
     });
   };
   await denied(sql`delete from storyteller_profile_revision_skill`);
@@ -691,10 +687,10 @@ test('STO-Q1: same digest gives the same tree and bytes through PostgresBlobStor
     republished.status === 'published' &&
       republished.skillVersionId === published.skillVersionId,
   );
-  const blobs = await db.execute(
+  const blobs = await db.execute<{ n: number }>(
     sql`select count(*)::int as n from skill_blob where hash = ${must(Object.values(prepared.skill.tree.entries)[0]).blobHash}`,
   );
-  assert.equal((blobs.rows[0] as { n: number }).n, 1);
+  assert.equal(blobs.rows[0]?.n, 1);
   // Revision skill rows use only versions that exist.
   const links = await db.select().from(storytellerProfileRevisionSkill);
   assert.ok(Array.isArray(links));
@@ -2173,8 +2169,7 @@ test('G02 privileges: the runtime role cannot update or delete a built-in releas
   ]) {
     await assert.rejects(
       db.execute(statement),
-      (error: unknown) =>
-        (error as { cause?: { code?: string } }).cause?.code === '42501',
+      (error: unknown) => sqlstateOf(error) === '42501',
     );
   }
   assert.equal((await rowCounts()).releases, 1);

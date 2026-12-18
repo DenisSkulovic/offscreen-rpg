@@ -16,7 +16,7 @@ export interface TransactionFailure {
 export function sqlstateOf(error: unknown): string | undefined {
   let current = error;
   for (let depth = 0; depth < 3 && current instanceof Error; depth += 1) {
-    const code = (current as { code?: unknown }).code;
+    const code: unknown = Reflect.get(current, 'code');
     if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) {
       return code;
     }

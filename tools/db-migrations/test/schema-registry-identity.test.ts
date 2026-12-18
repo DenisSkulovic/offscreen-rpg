@@ -186,32 +186,59 @@ const MIGRATION_JOURNAL_DIGEST =
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
-function loadBaseline(): Record<string, unknown> {
-  return JSON.parse(readFileSync(fixturePath, 'utf8')) as Record<
-    string,
-    unknown
-  >;
+function loadBaseline(): TerminalSnapshot {
+  return parseSnapshot(readFileSync(fixturePath, 'utf8'));
 }
 
 interface TerminalSnapshot extends Record<string, unknown> {
   tables: Record<string, unknown>;
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function parseSnapshot(text: string): TerminalSnapshot {
+  const parsed: unknown = JSON.parse(text);
+  if (!isRecord(parsed) || !isRecord(parsed.tables)) {
+    throw new Error('snapshot has no tables');
+  }
+  return { ...parsed, tables: parsed.tables };
+}
+
+/** The `idx` and `tag` of every journal entry. */
+function parseJournal(text: string): { idx: number; tag: string }[] {
+  const parsed: unknown = JSON.parse(text);
+  const entries = isRecord(parsed) ? parsed.entries : undefined;
+  if (!Array.isArray(entries)) {
+    throw new Error('migration journal has no entries list');
+  }
+  return entries.map((entry: unknown) => {
+    if (
+      !isRecord(entry) ||
+      typeof entry.idx !== 'number' ||
+      typeof entry.tag !== 'string'
+    ) {
+      throw new Error('migration journal entry is malformed');
+    }
+    return { idx: entry.idx, tag: entry.tag };
+  });
+}
+
 function loadTerminalSnapshot(): TerminalSnapshot {
   const meta = path.resolve('../../packages/foundation/db/migrations/meta');
-  const journal = JSON.parse(
+  const journal = parseJournal(
     readFileSync(path.join(meta, '_journal.json'), 'utf8'),
-  ) as { entries: { idx: number }[] };
-  const last = journal.entries.at(-1);
+  );
+  const last = journal.at(-1);
   if (!last) {
     throw new Error('migration journal has no entries');
   }
-  return JSON.parse(
+  return parseSnapshot(
     readFileSync(
       path.join(meta, `${String(last.idx).padStart(4, '0')}_snapshot.json`),
       'utf8',
     ),
-  ) as TerminalSnapshot;
+  );
 }
 
 function terminalNames(): string[] {
@@ -540,9 +567,9 @@ test('migration journal on this branch is unchanged', () => {
   const journalText = readFileSync(journalPath, 'utf8');
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
-  const journal = JSON.parse(journalText) as { entries: { tag: string }[] };
-  assert.equal(journal.entries.length, 17);
-  assert.equal(journal.entries.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
+  const journal = parseJournal(journalText);
+  assert.equal(journal.length, 17);
+  assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 
 test('frozen synthetic baseline digest matches terminal snapshot', () => {
@@ -568,11 +595,11 @@ test('auth relation exports are identical to @offscreen/authn/db', () => {
 });
 
 test('mutating a copied snapshot table name breaks the baseline digest', () => {
-  const copy = structuredClone(loadBaseline()) as {
-    tables: Record<string, Record<string, unknown>>;
-  };
+  const copy = structuredClone(loadBaseline());
   const firstKey = must(Object.keys(copy.tables).sort()[0], 'a table');
-  must(copy.tables[firstKey], firstKey).name = 'mutated_table_name';
+  const table = must(copy.tables[firstKey], firstKey);
+  assert.ok(isRecord(table));
+  table.name = 'mutated_table_name';
   const terminal = loadTerminalSnapshot();
   assert.notEqual(
     canonicalSnapshotDigest(copy),

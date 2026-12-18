@@ -153,7 +153,8 @@ describe('OwnerScope', () => {
       const mutation = useMutation({
         mutationFn: async (_input: unknown, { meta }) => {
           await new Promise<void>((resolve) => (finish = resolve));
-          after((meta?.scope as AbortSignal).aborted);
+          const scope = meta?.scope;
+          after(scope instanceof AbortSignal && scope.aborted);
         },
       });
       return (

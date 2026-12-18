@@ -19,7 +19,7 @@ import {
 } from '../../src/publication/prepare.js';
 import { publishGenerated } from '../../src/publication/publish-attempt.js';
 import { commitPreparedOpening } from '../../src/publication/prepared-opening.js';
-import { attemptRow } from '../fixtures/seal.js';
+import { attemptRow, storedProposal } from '../fixtures/seal.js';
 import { codecBusyAt } from '../fixtures/codec.js';
 import { storyPublicationDocument } from '../../src/db/tables/index.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
@@ -250,9 +250,7 @@ test('a first publication with a prepared edition whose base was superseded refu
   const h = await openManaged(fx, story);
   await sealFoundation(h, { 'lore/a.md': 'Alpha lore' });
   const prepared = await prepareOf(fx, h);
-  const baseEdition = (
-    (await attemptRow(h)).sealed_proposal as { baseEdition: number }
-  ).baseEdition;
+  const baseEdition = storedProposal(await attemptRow(h)).baseEdition;
   await competingEdition(fx, story.storyId, baseEdition);
   const before = await writeCounts(fx, story.storyId);
   await refusePublication(() => publish(fx, h, { prepared }), 'stale-base');
@@ -592,7 +590,7 @@ test('a generated publication stores collection bodies, search text, and authori
   ).n;
   assert.ok(contentCount > 0);
   const loreBody = 'Alpha lore for search.';
-  const searchHit = await rows(
+  const searchHit = await rows<{ digest: string }>(
     `select t.digest from collection_search_text t
      join collection_content cc
        on cc.collection_id = t.collection_id and cc.digest = t.digest
@@ -600,7 +598,7 @@ test('a generated publication stores collection bodies, search text, and authori
     [collectionId],
   );
   assert.equal(searchHit.length, 1);
-  const [searchRow] = searchHit as { digest: string }[];
+  const [searchRow] = searchHit;
   assert.ok(searchRow);
   assert.equal(searchRow.digest, sha256(loreBody));
   const draft = await one<RetainedDraftRow>(
@@ -675,9 +673,7 @@ test('at-hand rows keep managed candidates after recordServed, omit scratch, and
   const staleH = await openManaged(fx, stale);
   await sealFoundation(staleH, { 'lore/a.md': 'Stale' });
   const stalePrepared = await prepareOf(fx, staleH);
-  const staleBase = (
-    (await attemptRow(staleH)).sealed_proposal as { baseEdition: number }
-  ).baseEdition;
+  const staleBase = storedProposal(await attemptRow(staleH)).baseEdition;
   await competingEdition(fx, stale.storyId, staleBase);
   await refusePublication(
     () => publish(fx, staleH, { prepared: stalePrepared }),

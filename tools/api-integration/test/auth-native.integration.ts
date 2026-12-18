@@ -36,8 +36,8 @@ const connect = (url: string) =>
   createDatabase(readDatabaseConfig({ DATABASE_URL: url }), () => {
     void 0;
   });
-const rows = async <T>(db: Sql, query: string): Promise<T[]> =>
-  (await db.db.execute(query)).rows as T[];
+const rows = async (db: Sql, query: string) =>
+  (await db.db.execute(query)).rows;
 
 const dbName = `authn_${randomBytes(4).toString('hex')}`;
 const password = randomBytes(12).toString('hex');
@@ -183,7 +183,10 @@ async function authorize(identity: Identity, jar: Jar, url = base) {
   identities.set(code, identity);
   const start = await startSignIn(jar);
   assert.equal(start.status, 200);
-  const { url: authorization } = (await start.json()) as { url: string };
+  const started: unknown = await start.json();
+  assert.ok(typeof started === 'object' && started !== null);
+  const authorization: unknown = Reflect.get(started, 'url');
+  assert.ok(typeof authorization === 'string');
   const state = new URL(authorization).searchParams.get('state') ?? '';
   return {
     code,
@@ -210,7 +213,7 @@ const me = (jar: Jar) =>
 const signOut = (jar: Jar, headers: Record<string, string> = {}) =>
   post('/api/auth/sign-out', {}, { cookie: jar.header(), ...headers });
 const count = async (query: string) =>
-  Number((await rows<{ n: number }>(inspect, query))[0]?.n);
+  Number((await rows(inspect, query))[0]?.n);
 const users = (email: string) =>
   count(`SELECT count(*)::int n FROM "user" WHERE email = '${email}'`);
 const sessionCookieSet = (response: Response) =>
@@ -233,9 +236,9 @@ async function captureOutput<T>(run: () => Promise<T>) {
     original: stream.write.bind(stream),
   }));
   streams.forEach(({ stream, original }) => {
-    stream.write = (chunk: unknown, ...rest: never[]) => {
+    stream.write = (chunk: string | Uint8Array, ...rest: never[]) => {
       written.push(String(chunk));
-      return original(chunk as string, ...rest);
+      return original(chunk, ...rest);
     };
   });
   try {
@@ -269,7 +272,7 @@ async function replica() {
 
 before(async () => {
   admin = connect(ADMIN_URL);
-  const taken = await rows<{ rolname: string }>(
+  const taken = await rows(
     admin,
     `SELECT rolname FROM pg_roles WHERE rolname IN ('game_migrate','game_runtime')`,
   );
@@ -383,7 +386,9 @@ test('through the API mount, sign-in gives /api/me the session user, and sign-ou
   assert.equal(response.headers.get('location'), '/library');
   const signedIn = await me(jar);
   assert.equal(signedIn.status, 200);
-  assert.deepEqual(Object.keys((await signedIn.json()) as object).sort(), [
+  const profile: unknown = await signedIn.json();
+  assert.ok(typeof profile === 'object' && profile !== null);
+  assert.deepEqual(Object.keys(profile).sort(), [
     'email',
     'id',
     'name',

@@ -105,7 +105,7 @@ function buildTransport(config: TransportConfig): Transport {
   );
 
   let send: (
-    wire: Uint8Array,
+    wire: Uint8Array<ArrayBuffer>,
     request: Request,
     signal: AbortSignal,
   ) => Promise<Response>;
@@ -132,7 +132,7 @@ function buildTransport(config: TransportConfig): Transport {
       fetch(expectedUrl, {
         method: 'POST',
         headers: request.headers,
-        body: wire as Uint8Array<ArrayBuffer>,
+        body: wire,
         redirect: 'error',
         signal,
       });

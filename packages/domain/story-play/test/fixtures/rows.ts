@@ -1042,7 +1042,11 @@ export async function effectsFor(
 }
 
 /** Replaces the attempt's executor on another connection; a held row lock fails it here. */
-export async function replaceExecutor(h: WorkingHarness): Promise<void> {
+export async function replaceExecutor(
+  h: Pick<WorkingHarness, 'fx' | 'storyId' | 'attemptId'> & {
+    owner: Pick<WorkingHarness['owner'], 'userId'>;
+  },
+): Promise<void> {
   await withMigrator(h.fx, async (c) => {
     await c.query(`set lock_timeout = '1000ms'`);
     await c.query(

@@ -44,9 +44,9 @@ const inList = (column: string, values: readonly string[]) =>
 
 /** One origin pin (template or prepared release): all three columns or none, each well formed. */
 const originChecks = (origin: 'template' | 'prepared') => {
-  const [key, version, digest] = ['key', 'version', 'digest'].map(
-    (part) => `${origin}_${part}`,
-  ) as [string, string, string];
+  const key = `${origin}_key`;
+  const version = `${origin}_version`;
+  const digest = `${origin}_digest`;
   return [
     check(
       `story_configuration_${origin}_trio_check`,

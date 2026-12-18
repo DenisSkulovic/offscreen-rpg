@@ -1,7 +1,7 @@
 // Child processes of the stack: own process group, explicit environment, output to a log file.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { closeSync, openSync } from 'node:fs';
-import { createServer, type AddressInfo } from 'node:net';
+import { createServer } from 'node:net';
 import { join } from 'node:path';
 
 export interface ProcessSpec {
@@ -17,6 +17,25 @@ export interface ProcessSpec {
 const READY_TIMEOUT_MS = 90_000;
 const POLL_MS = 200;
 
+/**
+ * A child's environment. Next types `NODE_ENV` as always present in a process environment; a child's
+ * is exactly its spec's, so this starts from the typed one, empties it and fills in the spec's keys.
+ */
+export function processEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): NodeJS.ProcessEnv {
+  const copy = { ...process.env };
+  for (const name of Object.keys(copy)) {
+    Reflect.deleteProperty(copy, name);
+  }
+  for (const [name, value] of Object.entries(env)) {
+    if (value !== undefined) {
+      copy[name] = value;
+    }
+  }
+  return copy;
+}
+
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 export function freePort(): Promise<number> {
@@ -24,9 +43,13 @@ export function freePort(): Promise<number> {
     const server = createServer();
     server.on('error', fail);
     server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address() as AddressInfo;
+      const address = server.address();
+      if (address === null || typeof address === 'string') {
+        fail(new Error('E2E harness: the probe server has no TCP address'));
+        return;
+      }
       server.close(() => {
-        done(port);
+        done(address.port);
       });
     });
   });
@@ -47,7 +70,7 @@ export function run(
   return new Promise((done, fail) => {
     const child = spawn(spec.command, [...spec.args], {
       cwd: spec.cwd,
-      env: spec.env as NodeJS.ProcessEnv,
+      env: processEnv(spec.env),
       stdio: output,
     });
     child.on('error', fail);
@@ -82,7 +105,7 @@ export class ManagedProcess {
     const log = openSync(logPath, 'a', 0o600);
     this.child = spawn(this.spec.command, [...this.spec.args], {
       cwd: this.spec.cwd,
-      env: this.spec.env as NodeJS.ProcessEnv,
+      env: processEnv(this.spec.env),
       detached: true,
       stdio: ['ignore', log, log],
     });

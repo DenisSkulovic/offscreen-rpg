@@ -315,8 +315,11 @@ test('the route configuration is strict and has no default', () => {
     'capMicrousd',
     'maxOutputTokensPerStep',
   ] as const) {
+    // Contract: a route missing a required field is refused (strict, no default). The
+    // incomplete route is deliberately invalid, so the call goes around the typed signature.
+    const incomplete: unknown[] = [routeWithout(missing)];
     assert.throws(() =>
-      writerAdmissionPolicy(routeWithout(missing) as WriterRouteConfiguration),
+      Reflect.apply(writerAdmissionPolicy, undefined, incomplete),
     );
   }
   assert.throws(() =>

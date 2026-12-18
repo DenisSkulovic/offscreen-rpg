@@ -13,8 +13,8 @@ export type Step = Readonly<{
 }>;
 
 const tokenCount = (value: unknown): number | undefined =>
-  Number.isSafeInteger(value) && (value as number) >= 0
-    ? (value as number)
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+    ? value
     : undefined;
 
 export class Budget {

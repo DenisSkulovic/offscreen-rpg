@@ -6,9 +6,15 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { beginButton, quotePrepared } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
-import { freePort, httpOk, ManagedProcess } from '../support/processes';
+import {
+  freePort,
+  httpOk,
+  ManagedProcess,
+  processEnv,
+} from '../support/processes';
 import { serviceEnvs } from '../support/producer-env';
 import type { StackState } from '../support/state';
+import { readMe } from '../support/api';
 import { must, REPO_ROOT } from '../support/workspace';
 
 // The API cases change only the gate under test in the running API's own environment, because the API
@@ -53,9 +59,13 @@ async function environment(
           authSecret: 'x'.repeat(64),
           overrides: changes,
         }).worker;
-  return Object.fromEntries(
-    Object.entries(env).filter(([, value]) => value !== undefined),
-  ) as Record<string, string>;
+  const defined: Record<string, string> = {};
+  for (const [name, value] of Object.entries(env)) {
+    if (value !== undefined) {
+      defined[name] = value;
+    }
+  }
+  return defined;
 }
 
 async function boot(
@@ -67,12 +77,7 @@ async function boot(
   const { app, file } = ENTRIES[entry];
   const result = spawnSync(process.execPath, [file], {
     cwd: join(REPO_ROOT, 'apps', app),
-    env: (await environment(
-      entry,
-      workDir,
-      stack,
-      overrides,
-    )) as NodeJS.ProcessEnv,
+    env: processEnv(await environment(entry, workDir, stack, overrides)),
     encoding: 'utf8',
     timeout: 30_000,
   });
@@ -199,9 +204,7 @@ test('the release stack has no inspection routes or panels, and the story still 
     new URL(page.url()).pathname.split('/').at(-1),
     'story id in the URL',
   );
-  const { ownerTag } = (await (await page.request.get('/api/me')).json()) as {
-    ownerTag: string;
-  };
+  const { ownerTag } = await readMe(page.request);
   for (const path of ['capabilities', `stories/${storyId}/workbench`]) {
     const response = await page.request.get(`/api/dev/${path}`, {
       headers: { 'x-offscreen-owner': ownerTag },

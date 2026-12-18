@@ -56,10 +56,7 @@ const encoder = new TextEncoder();
 
 /** The descriptor of one tool: what the model can see, its contract version and kind. */
 function describeTool({ binding, version }: VersionedTool): ToolDescriptor {
-  const { description, inputSchema } = binding.definition as {
-    description?: string;
-    inputSchema: z.ZodType;
-  };
+  const { description, inputSchema } = binding.definition;
   const descriptor = JSON.stringify({
     name: binding.name,
     description: description ?? '',

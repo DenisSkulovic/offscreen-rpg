@@ -1,6 +1,7 @@
 // Sign-in through the instance's own handler, over real PostgreSQL and a GitHub stand-in.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { z } from 'zod';
 import { resolveSession } from '../../src/index.js';
 import {
   Jar,
@@ -13,8 +14,11 @@ import {
   providerCalls,
   sessionCookieSet,
   sessions,
+  codeOf,
+  rowsOf,
   sql,
   tokenOf,
+  urlOf,
   useNativeStore,
   users,
   type Client,
@@ -78,7 +82,7 @@ test('AN-6 email, password, another provider and anonymous sign-in create no ses
 test('AN-7 the start answers the GitHub authorization URL with state, PKCE and exactly the read scopes', async () => {
   const response = await github.startSignIn(new Jar());
   assert.equal(response.status, 200);
-  const { url } = (await response.json()) as { url: string };
+  const url = await urlOf(response);
   const authorization = new URL(url);
   assert.equal(authorization.origin, 'https://github.com');
   assert.ok(authorization.searchParams.get('state'));
@@ -102,10 +106,7 @@ test('AN-8 caller OAuth parameters are refused with a typed 400 before any state
   ]) {
     const response = await github.startSignIn(new Jar(), extra);
     assert.equal(response.status, 400, JSON.stringify(extra));
-    assert.equal(
-      ((await response.json()) as { code: string }).code,
-      'SIGN_IN_PARAMETER_REFUSED',
-    );
+    assert.equal(await codeOf(response), 'SIGN_IN_PARAMETER_REFUSED');
   }
   assert.equal(await verificationRows(), before);
   assert.equal(providerCalls.length, calls);
@@ -126,10 +127,7 @@ test('AN-9 a redirect URL outside the trusted origin is 403, one unfit for a Loc
       [field]: '/library x',
     });
     assert.equal(unsafe.status, 400, field);
-    assert.equal(
-      ((await unsafe.json()) as { code: string }).code,
-      'INVALID_REDIRECT_URL',
-    );
+    assert.equal(await codeOf(unsafe), 'INVALID_REDIRECT_URL');
   }
   assert.equal(await verificationRows(), before);
 });
@@ -308,8 +306,9 @@ test('AN-15 AN-16 AN-44 a session failure after provisioning rejects without a s
   assert.equal(await accounts(110), 1, 'the provisioned identity remains');
   const later = await github.signIn({ id: 110, email: 'a110@example.test' });
   assert.equal(later.response.status, 302);
-  const [{ id } = { id: '' }] = await sql<{ id: string }>(
+  const [{ id } = { id: '' }] = await rowsOf(
     `SELECT user_id id FROM account WHERE account_id = '110'`,
+    z.object({ id: z.string() }),
   );
   assert.equal(await userIdOf(later.jar), id);
   assert.equal(await users('a110@example.test'), 1);

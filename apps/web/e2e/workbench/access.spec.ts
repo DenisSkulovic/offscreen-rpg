@@ -2,6 +2,7 @@
 // Run: OFFSCREEN_E2E_PROFILE=workbench pnpm test:e2e workbench/access.spec.ts --workers=1
 // Native designation revocation is W6-10 G02; the route faults below only show the page clearing itself.
 import type { Page } from '@playwright/test';
+import { z } from 'zod';
 import type { TestUser } from '../fixtures/auth';
 import {
   beginButton,
@@ -13,6 +14,7 @@ import {
 } from '../fixtures/first-story';
 import { expect, guardContext, test } from '../fixtures/test';
 import type { StackState } from '../support/state';
+import { readMe } from '../support/api';
 import { must } from '../support/workspace';
 import {
   FAILING_PREMISE,
@@ -26,14 +28,16 @@ test.skip(
 
 type PanelName = 'Documents' | 'Agent execution';
 
-interface Manifest {
-  selected: { attemptId: string; status: string } | null;
-  attempts: { attemptId: string; purpose: string }[];
-  sections: Record<
-    'steps' | 'effects',
-    { state: 'available'; count: number } | { state: 'unavailable' }
-  >;
-}
+const section = z.union([
+  z.object({ state: z.literal('available'), count: z.number() }),
+  z.object({ state: z.literal('unavailable') }),
+]);
+const manifest = z.object({
+  selected: z.object({ attemptId: z.string(), status: z.string() }).nullable(),
+  attempts: z.array(z.object({ attemptId: z.string(), purpose: z.string() })),
+  sections: z.object({ steps: section, effects: section }),
+});
+type Manifest = z.infer<typeof manifest>;
 
 const panelGroup = (page: Page) =>
   page.getByRole('group', { name: 'Developer panels' });
@@ -65,12 +69,7 @@ async function expectNoInspection(page: Page): Promise<void> {
   await expect(stepsRegion(page)).toHaveCount(0);
 }
 
-async function me(page: Page): Promise<{ id: string; ownerTag: string }> {
-  return (await (await page.request.get('/api/me')).json()) as {
-    id: string;
-    ownerTag: string;
-  };
-}
+const me = (page: Page) => readMe(page.request);
 
 async function devGet(page: Page, path: string) {
   const { ownerTag } = await me(page);
@@ -82,7 +81,7 @@ async function devGet(page: Page, path: string) {
 async function readManifest(page: Page, storyId: string): Promise<Manifest> {
   const response = await devGet(page, `stories/${storyId}/workbench`);
   expect(response.status()).toBe(200);
-  return (await response.json()) as Manifest;
+  return manifest.parse(await response.json());
 }
 
 async function signInInspector(
@@ -122,7 +121,7 @@ async function startInspected(
   const launch = await page.request.get(`/api/stories/launches/${launchId}`, {
     headers: { 'x-offscreen-owner': ownerTag },
   });
-  return ((await launch.json()) as { storyId: string }).storyId;
+  return z.object({ storyId: z.string() }).parse(await launch.json()).storyId;
 }
 
 /** The same launch, waiting until it has stopped where a working writer stops. */
@@ -228,7 +227,9 @@ test('the stream sends typed heartbeats that keep the panel live', async ({
           );
         }, 45_000);
         source.addEventListener('heartbeat', (event) => {
-          received.push((event as MessageEvent<string>).data);
+          if (event instanceof MessageEvent && typeof event.data === 'string') {
+            received.push(event.data);
+          }
           if (received.length < 2) {
             return;
           }
@@ -296,7 +297,7 @@ test('an older attempt stays selected, and the panels never remount the player s
   await expect(panel(page, 'Documents')).toHaveCount(0);
 
   // Too narrow for columns: opening one panel closes the other.
-  const wide = page.viewportSize() as { width: number; height: number };
+  const wide = must(page.viewportSize(), 'viewport size');
   await page.setViewportSize({ width: 800, height: wide.height });
   // The narrow layout has no separators. A press before it applies would open both.
   await expect(page.getByRole('separator')).toHaveCount(0);
@@ -534,7 +535,9 @@ test('a launch that asks for inspection without permission creates no story', as
   await page.route('**/api/stories/launch-quotes', (route) =>
     route.fallback({
       postData: JSON.stringify({
-        ...(route.request().postDataJSON() as object),
+        ...z
+          .record(z.string(), z.unknown())
+          .parse(route.request().postDataJSON()),
         inspect: true,
       }),
     }),

@@ -45,9 +45,10 @@ const integer = (
   min: number,
   max = Number.MAX_SAFE_INTEGER,
 ): value is number =>
+  typeof value === 'number' &&
   Number.isSafeInteger(value) &&
-  (value as number) >= min &&
-  (value as number) <= max;
+  value >= min &&
+  value <= max;
 
 /** Whether `value` holds exactly the expected keys, each in range. */
 function wellFormed(
@@ -57,17 +58,17 @@ function wellFormed(
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     return false;
   }
-  const raw = value as Record<string, unknown>;
+  const raw = (key: string): unknown => Reflect.get(value, key);
   const keys: readonly string[] = [
     ...NON_NEGATIVE,
     ...POSITIVE,
     ...(toolTerminal ? ['submissionAttempts'] : []),
   ];
   return (
-    Object.keys(raw).every((key) => keys.includes(key)) &&
-    NON_NEGATIVE.every((key) => integer(raw[key], 0)) &&
-    POSITIVE.every((key) => integer(raw[key], 1)) &&
-    (!toolTerminal || integer(raw.submissionAttempts, 1, 3))
+    Object.keys(value).every((key) => keys.includes(key)) &&
+    NON_NEGATIVE.every((key) => integer(raw(key), 0)) &&
+    POSITIVE.every((key) => integer(raw(key), 1)) &&
+    (!toolTerminal || integer(raw('submissionAttempts'), 1, 3))
   );
 }
 

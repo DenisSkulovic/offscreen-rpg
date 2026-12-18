@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import type { WorkspaceFilesystem } from '@mastra/core/workspace';
 import { Client } from 'pg';
+import { z } from 'zod';
 import { createFence } from '../../src/writing/attempts/fence.js';
 import { createReadFence } from '../../src/writing/attempts/read-fence.js';
 import { workingFilesystem } from '../../src/workspace/filesystem.js';
@@ -16,13 +17,7 @@ import { splitMountPath } from '../../src/workspace/move.js';
 import { composeWriter } from '../../src/writing/compose.js';
 import { withTransaction } from '../fixtures/db-override.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
-import {
-  alice,
-  key,
-  seedStory,
-  replaceExecutor,
-  type WorkingHarness,
-} from '../fixtures/rows.js';
+import { alice, key, seedStory, replaceExecutor } from '../fixtures/rows.js';
 import {
   injectWrite,
   profileWithSkills,
@@ -170,22 +165,22 @@ async function writer() {
   return { started, faults, run };
 }
 
-const rowOf = async (started: StartedAttempt, effectKey: string) =>
-  (
-    await admin.query(
-      `select tool_name, status, receipt_ref, result_digest, served_observations
+const effectRowSchema = z.object({
+  tool_name: z.string(),
+  status: z.string(),
+  receipt_ref: z.string().nullable(),
+  result_digest: z.string().nullable(),
+  served_observations: z.unknown(),
+});
+
+const rowOf = async (started: StartedAttempt, effectKey: string) => {
+  const { rows } = await admin.query(
+    `select tool_name, status, receipt_ref, result_digest, served_observations
        from story_play_tool_effect where attempt_id = $1 and effect_key = $2`,
-      [started.attemptId, effectKey],
-    )
-  ).rows[0] as
-    | {
-        tool_name: string;
-        status: string;
-        receipt_ref: string | null;
-        result_digest: string | null;
-        served_observations: unknown;
-      }
-    | undefined;
+    [started.attemptId, effectKey],
+  );
+  return rows[0] === undefined ? undefined : effectRowSchema.parse(rows[0]);
+};
 
 const storyFile = { path: '/story/a.md' };
 const edit = (oldString: string, newString: string) => ({
@@ -232,7 +227,8 @@ test('a recoverably refused read settles on a retry with the same identity', asy
   const row = await rowOf(w.started, first.effectKey);
   assert.ok(row, 'effect row');
   assert.equal(row.status, 'ok');
-  assert.equal((row.served_observations as unknown[]).length, 1);
+  assert.ok(Array.isArray(row.served_observations));
+  assert.equal(row.served_observations.length, 1);
 });
 
 test('an edit records a receipt only when applied; its preparation reads record no success', async () => {
@@ -309,7 +305,7 @@ test('an executor replaced before the refusal is recorded gets a denial and no r
       storyId: w.started.storyId,
       attemptId: w.started.attemptId,
       owner: { userId: w.started.userId },
-    } as WorkingHarness);
+    });
   const refused = await w.run('edit_file', edit('absent', 'x'));
   assert.equal(w.faults.afterRead, undefined, 'the preparation read ran');
   assert.deepEqual(refused.outcome, {

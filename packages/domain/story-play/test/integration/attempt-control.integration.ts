@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { financeTransaction } from '@offscreen/usage/composition';
+import { z } from 'zod';
 import { AuthorityDenied } from '@offscreen/stories';
 import { admitOpeningInTransaction } from '../../src/commands/continue-opening.js';
 import { bindAttempt, type RunRef } from '../../src/writing/attempts/bind.js';
@@ -111,7 +112,9 @@ const sets = (attemptId: string) =>
   );
 
 const selected = async (query: ReturnType<typeof pendingStartsQuery>) =>
-  (await h.db.execute(query)).rows.map((r) => (r as { id: string }).id);
+  (await h.db.execute(query)).rows.map(
+    (r) => z.object({ id: z.string() }).parse(r).id,
+  );
 
 async function identity(
   attemptId: string,

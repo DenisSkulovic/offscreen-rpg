@@ -32,7 +32,18 @@ const expected = {
   purpose: payload.purpose,
 };
 
-const parts = (token: string) => token.split('.') as [string, string, string];
+const parts = (token: string): [string, string, string] => {
+  const [body, kid, mac, ...rest] = token.split('.');
+  if (
+    body === undefined ||
+    kid === undefined ||
+    mac === undefined ||
+    rest.length > 0
+  ) {
+    throw new Error('not a three-part token');
+  }
+  return [body, kid, mac];
+};
 const flipFirst = (text: string) =>
   `${text.startsWith('A') ? 'B' : 'A'}${text.slice(1)}`;
 /** A correctly signed token over arbitrary payload bytes. */

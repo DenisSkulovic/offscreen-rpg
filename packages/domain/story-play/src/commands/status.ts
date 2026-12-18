@@ -16,6 +16,7 @@ import {
   isRetryablePredecessor,
   openingStartEligibility,
 } from './eligibility.js';
+import { causeCodes } from '../workspace/receipts.js';
 import { findCommand, findCommandStory, lockCommandKey } from './receipts.js';
 import { retryCleared } from './retry.js';
 
@@ -360,12 +361,7 @@ async function isPast(db: Db | Tx, expiresAt: string): Promise<boolean> {
 
 /** PostgreSQL `lock_not_available`, possibly wrapped by the driver layer. */
 function isLockTimeout(error: unknown): boolean {
-  for (let at = error; at instanceof Error; at = at.cause) {
-    if ((at as { code?: unknown }).code === '55P03') {
-      return true;
-    }
-  }
-  return false;
+  return causeCodes(error).includes('55P03');
 }
 
 /**
@@ -481,7 +477,7 @@ async function operationSnapshot(
     return undefined;
   }
   const { admissionId, attemptId } = receipt;
-  const kind = receipt.kind as OperationView['kind'];
+  const kind = receipt.kind;
   // Only a prepared launch has no attempt.
   if (attemptId === null) {
     throw new Error('a command receipt without attempt');

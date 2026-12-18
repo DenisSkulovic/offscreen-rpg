@@ -8,6 +8,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import type { StarterRelease } from '@offscreen/content-packages';
 import { decodeChain, digestOf, type Frame } from '@offscreen/text-versioning';
 import { financeTransaction } from '@offscreen/usage/composition';
+import { z } from 'zod';
 import type { Db, Tx } from '@offscreen/db';
 import { STORY_COMMAND_LOCK_CLASS } from '../../src/commands/receipts.js';
 import { launchStory, type LaunchDeps } from '../../src/commands/launch.js';
@@ -15,6 +16,7 @@ import { quoteLaunch } from '../../src/commands/quotes.js';
 import { readLaunchStatus } from '../../src/commands/status.js';
 import { eraseContent } from '../../src/content/erase.js';
 import {
+  quotePayloadSchema,
   signQuote,
   type QuotePayload,
 } from '../../src/commands/quote-token.js';
@@ -79,9 +81,9 @@ async function added<T>(
 const payloadOf = (token: string): QuotePayload => {
   const encoded = token.split('.')[0];
   assert.ok(encoded);
-  return JSON.parse(
-    Buffer.from(encoded, 'base64url').toString('latin1'),
-  ) as QuotePayload;
+  return quotePayloadSchema.parse(
+    JSON.parse(Buffer.from(encoded, 'base64url').toString('latin1')),
+  );
 };
 
 const status = (who: Player, q: Quoted, token?: string, over = {}) =>
@@ -120,7 +122,10 @@ function intercepted(options: {
         }
         const value: unknown = Reflect.get(target, property, target);
         if (typeof value === 'function') {
-          return (value as (...args: unknown[]) => unknown).bind(target);
+          return (...args: unknown[]) => {
+            const result: unknown = Reflect.apply(value, target, args);
+            return result;
+          };
         }
         return value;
       },
@@ -149,15 +154,10 @@ test('two identical concurrent launches create one of everything and agree', asy
       ['admitted', 'replayed'],
       JSON.stringify([result, h.errors]),
     );
-    interface LaunchOutcome {
-      launchId: string;
-      storyId: string;
-      attemptId: string;
-    }
-    const outcomes = result as LaunchOutcome[];
-    assert.equal(outcomes.length, 2);
-    const first = headRow(outcomes.slice(0, 1), 'first launch outcome');
-    const second = headRow(outcomes.slice(1, 2), 'second launch outcome');
+    assert.equal(result.length, 2);
+    const [first, second] = result;
+    assert.ok('launchId' in first && 'launchId' in second);
+    assert.ok(first.attemptId);
     assert.deepEqual(
       [first.launchId, first.storyId, first.attemptId],
       [second.launchId, second.storyId, second.attemptId],
@@ -309,7 +309,9 @@ test('a premise with NUL and a non-BMP character round-trips through content', a
     'configuration and intent',
   );
   assert.equal(JSON.parse(row.direction), premise);
-  const intent = JSON.parse(row.intent) as { texts: Record<string, string> };
+  const intent = z
+    .object({ texts: z.record(z.string(), z.string()) })
+    .parse(JSON.parse(row.intent));
   assert.equal(intent.texts.premise, digestOf(premise));
   assert.ok(!row.intent.includes('Under'));
   const content = headRow(
@@ -479,7 +481,9 @@ async function commandLocks(): Promise<{ granted: number; waiting: number }> {
           and database = (select oid from pg_database where datname = current_database())`,
       [STORY_COMMAND_LOCK_CLASS],
     );
-    return rows[0] as { granted: number; waiting: number };
+    return z
+      .object({ granted: z.number(), waiting: z.number() })
+      .parse(rows[0]);
   } finally {
     await su.end();
   }

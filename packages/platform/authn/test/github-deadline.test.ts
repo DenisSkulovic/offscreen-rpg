@@ -3,7 +3,6 @@
 // stand-in; real undici reads the headers and bodies. No request leaves the machine.
 import assert from 'node:assert/strict';
 import { createServer, type ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { github } from 'better-auth/social-providers';
 
@@ -74,7 +73,9 @@ const realFetch = globalThis.fetch;
 
 before(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  base = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
+  const address = server.address();
+  assert.ok(address !== null && typeof address === 'object', 'not listening');
+  base = `http://127.0.0.1:${String(address.port)}`;
   globalThis.fetch = (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const headers = new Headers(init?.headers);

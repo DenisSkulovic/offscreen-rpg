@@ -68,13 +68,20 @@ function catalogue(defaultPin: typeof pin | null = pin) {
     ),
     http.get('*/api/starter/*', () => HttpResponse.json({ items: [] })),
     http.post('*/api/stories/launch-quotes', async ({ request }) =>
-      HttpResponse.json(quoteFor((await request.json()) as Asked)),
+      HttpResponse.json(quoteFor(askedFrom(await request.json()))),
     ),
   );
 }
 
 interface Asked {
   premise?: string;
+}
+function askedFrom(body: unknown): Asked {
+  if (typeof body !== 'object' || body === null) {
+    throw new Error('expected a launch-quote request object');
+  }
+  const premise: unknown = Reflect.get(body, 'premise');
+  return { ...body, ...(typeof premise === 'string' ? { premise } : {}) };
 }
 /** Fresh for this long beyond the client's margin before expiry. */
 let freshMs = 10 * 60_000;
@@ -179,8 +186,12 @@ describe('new story', () => {
         HttpResponse.json({ inspect: false, hold: true }),
       ),
       http.put('*/api/stories/launches/:launchId', async ({ request }) => {
-        const body = (await request.json()) as { openingPolicy: string };
-        policies.push(body.openingPolicy);
+        const body: unknown = await request.json();
+        policies.push(
+          typeof body === 'object' && body !== null
+            ? Reflect.get(body, 'openingPolicy')
+            : undefined,
+        );
         return problem('hold_not_permitted', {}, 403);
       }),
     );

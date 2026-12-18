@@ -15,6 +15,7 @@ import type { Fence, FenceIdentity } from '../attempts/fence.js';
 import { readUnerasedTexts } from '../../content/read.js';
 import type { Invocation, ServedObservation } from '../tool-effects/records.js';
 import { refuseRead, settleRead } from '../tool-effects/settle-read.js';
+import { causeCodes } from '../../workspace/receipts.js';
 import { storyPlayAdmission, storyPlayAttempt } from '../../db/tables/index.js';
 import { GrepRefusal } from '../tools/refusals.js';
 import {
@@ -124,23 +125,22 @@ export interface GrepHost extends FenceIdentity {
   readonly deadlineMs?: number;
 }
 
-const stopOf = (error: unknown): BoundedMatchStop | undefined =>
-  (error as { name?: unknown } | null)?.name === 'BoundedMatchStopped'
-    ? (error as { reason: BoundedMatchStop }).reason
-    : undefined;
+const MATCH_STOPS: readonly BoundedMatchStop[] = [
+  'deadline',
+  'aborted',
+  'resource',
+];
+
+const stopOf = (error: unknown): BoundedMatchStop | undefined => {
+  if (!(error instanceof Error) || error.name !== 'BoundedMatchStopped') {
+    return undefined;
+  }
+  const reason: unknown = Reflect.get(error, 'reason');
+  return MATCH_STOPS.find((stop) => stop === reason);
+};
 
 const errorCode = (error: unknown): unknown => {
-  for (
-    let e = error as { code?: unknown; cause?: unknown } | undefined, d = 0;
-    e && d < 5;
-    d++
-  ) {
-    if (e.code !== undefined) {
-      return e.code;
-    }
-    e = e.cause as typeof e;
-  }
-  return undefined;
+  return causeCodes(error).find((code) => code !== undefined);
 };
 
 const compareC = (a: string, b: string): number =>

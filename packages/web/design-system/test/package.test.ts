@@ -12,7 +12,31 @@ interface Manifest {
   dependencies: Record<string, string>;
   peerDependencies: Record<string, string>;
 }
-const manifest = JSON.parse(read('package.json')) as Manifest;
+function stringRecord(value: unknown): Record<string, string> {
+  if (typeof value !== 'object' || value === null) {
+    throw new Error('package.json: expected an object of strings');
+  }
+  const record: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry !== 'string') {
+      throw new Error(`package.json: ${key} is not a string`);
+    }
+    record[key] = entry;
+  }
+  return record;
+}
+const parsedManifest: unknown = JSON.parse(read('package.json'));
+if (typeof parsedManifest !== 'object' || parsedManifest === null) {
+  throw new Error('package.json: expected an object');
+}
+const manifest: Manifest = {
+  exports: stringRecord(Reflect.get(parsedManifest, 'exports')),
+  scripts: stringRecord(Reflect.get(parsedManifest, 'scripts')),
+  dependencies: stringRecord(Reflect.get(parsedManifest, 'dependencies')),
+  peerDependencies: stringRecord(
+    Reflect.get(parsedManifest, 'peerDependencies'),
+  ),
+};
 const components = readdirSync(new URL('src/components/', packageRoot)).map(
   (f) => f.replace(/\.tsx$/, ''),
 );

@@ -16,6 +16,7 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import {
+  builtinManifestSchema,
   builtinReleaseDigest,
   PROFILE_LIMITS,
   type BuiltinManifest,
@@ -40,6 +41,11 @@ const repoRoot = join(packageRoot, '..', '..');
 const contentRoot = join(repoRoot, 'content/storyteller');
 const cliPath = join(packageRoot, 'dist/src/cli.js');
 
+/** A committed manifest, checked against the Storyteller package's own schema. */
+function readManifest(path: string): BuiltinManifest {
+  return builtinManifestSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
+}
+
 function runCli(args: string[], env?: NodeJS.ProcessEnv) {
   return execFileSync(process.execPath, [cliPath, ...args], {
     cwd: packageRoot,
@@ -58,14 +64,21 @@ function runCliFails(args: string[], env?: NodeJS.ProcessEnv) {
     });
     throw new Error('expected failure');
   } catch (error) {
-    const err = error as { status?: number; stderr?: Buffer; stdout?: Buffer };
-    if (err.status === undefined) {
+    if (!(error instanceof Error)) {
       throw error;
     }
+    const status: unknown = Reflect.get(error, 'status');
+    if (typeof status !== 'number') {
+      throw error;
+    }
+    const text = (stream: unknown) =>
+      typeof stream === 'string' || Buffer.isBuffer(stream)
+        ? stream.toString('utf8')
+        : '';
     return {
-      status: err.status,
-      stderr: err.stderr?.toString('utf8') ?? '',
-      stdout: err.stdout?.toString('utf8') ?? '',
+      status,
+      stderr: text(Reflect.get(error, 'stderr')),
+      stdout: text(Reflect.get(error, 'stdout')),
     };
   }
 }
@@ -102,13 +115,12 @@ test('check over committed content/storyteller succeeds without a database', asy
   const lines = output.trim().split('\n');
   assert.equal(lines.length, 4);
   for (const line of lines) {
-    const item = JSON.parse(line) as {
-      key: string;
-      sourceSequence: number;
-      manifestDigest: string;
-    };
-    assert.equal(item.sourceSequence, 1);
-    assert.match(item.manifestDigest, /^[0-9a-f]{64}$/);
+    const item: unknown = JSON.parse(line);
+    assert.ok(typeof item === 'object' && item !== null);
+    assert.equal(Reflect.get(item, 'sourceSequence'), 1);
+    const digest: unknown = Reflect.get(item, 'manifestDigest');
+    assert.ok(typeof digest === 'string');
+    assert.match(digest, /^[0-9a-f]{64}$/);
   }
 });
 
@@ -158,9 +170,7 @@ test('negative fixtures are refused during validation without connecting', async
   const digestBase = freshFixture();
   try {
     const manifestPath = join(digestBase, 'profiles/novelist/profile.json');
-    const manifest = JSON.parse(
-      readFileSync(manifestPath, 'utf8'),
-    ) as BuiltinManifest;
+    const manifest = readManifest(manifestPath);
     manifest.skills = manifest.skills.map((skill) =>
       skill.name === 'compose-passage'
         ? {
@@ -189,9 +199,7 @@ function fixtureWithNovelistBody(bytes: Buffer): string {
   const dir = join(base, 'profiles/novelist');
   writeFileSync(join(dir, 'PROFILE.md'), bytes);
   const manifestPath = join(dir, 'profile.json');
-  const manifest = JSON.parse(
-    readFileSync(manifestPath, 'utf8'),
-  ) as BuiltinManifest;
+  const manifest = readManifest(manifestPath);
   manifest.profileByteLength = bytes.length;
   manifest.profileBodySha256 = createHash('sha256').update(bytes).digest('hex');
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
@@ -232,10 +240,8 @@ test('a blank profile body is refused before any database connection', async () 
     try {
       const validated = await validateReleaseTree(base);
       assert.equal(validated.ok, false);
-      assert.equal(
-        (validated.error as ReleaseValidationError).code,
-        'invalid-profile-body',
-      );
+      assert.ok(validated.error instanceof ReleaseValidationError);
+      assert.equal(validated.error.code, 'invalid-profile-body');
       const failed = runCliFails(
         ['publish', base, '--operator', 'test-operator'],
         {
@@ -270,9 +276,7 @@ test('profile source reads are confined to the profile tree', async (t) => {
         cpSync(contentRoot, root, { recursive: true });
         const profileDir = join(root, 'profiles/novelist');
         const manifestPath = join(profileDir, 'profile.json');
-        const manifest = JSON.parse(
-          readFileSync(manifestPath, 'utf8'),
-        ) as BuiltinManifest;
+        const manifest = readManifest(manifestPath);
         const original = join(profileDir, manifest.profileFile);
         const outside = join(base, 'PROFILE.md');
         cpSync(original, outside);
@@ -377,9 +381,7 @@ test('publish fails fast on invalid content before database env is required', ()
   try {
     cpSync(contentRoot, base, { recursive: true });
     const manifestPath = join(base, 'profiles/novelist/profile.json');
-    const manifest = JSON.parse(
-      readFileSync(manifestPath, 'utf8'),
-    ) as BuiltinManifest;
+    const manifest = readManifest(manifestPath);
     manifest.profileBodySha256 = '0'.repeat(64);
     writeFileSync(
       manifestPath,

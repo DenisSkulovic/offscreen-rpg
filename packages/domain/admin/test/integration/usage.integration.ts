@@ -91,10 +91,9 @@ before(async () => {
   const opened = await financeTransaction(testDb.db, (tx, fin) =>
     createAccount(tx, fin, 'player'),
   );
-  assert.equal(opened.status, 'committed');
-  const value = (opened as { value: { status: string; accountId: string } })
-    .value;
-  assert.equal(value.status, 'account');
+  assert.ok(opened.status === 'committed');
+  const value = opened.value;
+  assert.ok(value.status === 'account');
   accountId = value.accountId;
   // A platform limit in live mode only, set by the provisioning login.
   const platform = await financeTransaction(testDb.owner, (tx, fin) =>

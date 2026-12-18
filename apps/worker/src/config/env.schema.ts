@@ -166,7 +166,7 @@ export function readWorkerConfig(
     objectStorage = readObjectStorageConfig(env);
   } catch (error) {
     throw new ConfigurationError(
-      `Invalid Worker configuration: ${(error as Error).message}`,
+      `Invalid Worker configuration: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
   const policies: Partial<
@@ -183,7 +183,7 @@ export function readWorkerConfig(
     authority = composeStoryPlayAuthorities(policies);
   } catch (error) {
     throw new ConfigurationError(
-      `Invalid Worker configuration: ${(error as Error).message}`,
+      `Invalid Worker configuration: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
   const providerBaseUrl = data.WRITER_ROUTES.live

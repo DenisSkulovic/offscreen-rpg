@@ -34,10 +34,21 @@ export type AdmissionRefusalCode =
   | 'inspection_not_permitted'
   | 'copy_first';
 
+const ELIGIBILITY_REFUSAL_CODES: Record<
+  PlayRefusalReason,
+  Underscored<PlayRefusalReason>
+> = {
+  'stale-head': 'stale_head',
+  'wrong-head': 'wrong_head',
+  'opening-not-held': 'opening_not_held',
+  'slot-taken': 'slot_taken',
+  'option-not-offered': 'option_not_offered',
+};
+
 export function eligibilityRefusalCode(
   reason: PlayRefusalReason,
 ): Underscored<PlayRefusalReason> {
-  return reason.replaceAll('-', '_') as Underscored<PlayRefusalReason>;
+  return ELIGIBILITY_REFUSAL_CODES[reason];
 }
 
 /** A spending limit without room is the participant's `insufficient_allowance`. */

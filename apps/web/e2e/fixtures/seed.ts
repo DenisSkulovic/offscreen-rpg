@@ -26,10 +26,11 @@ interface Collections {
 }
 
 const collections = () =>
-  loadFrom(
+  loadFrom<Collections>(
     'packages/platform/document-collections',
     './dist/src/index.js',
-  ) as Collections;
+    ['createCollection', 'applyBatch', 'setGrantRole', 'revokeGrant'],
+  );
 
 function expectKind<T extends Result>(result: T, ...kinds: string[]): T {
   if (!kinds.includes(result.kind)) {

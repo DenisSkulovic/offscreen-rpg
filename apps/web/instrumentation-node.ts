@@ -44,7 +44,8 @@ export async function registerNodeServer() {
     telemetry = readTelemetryConfig(process.env);
   } catch (error) {
     // The message lists the invalid setting names after a colon, never their values.
-    const names = (error as Error).message.split(': ')[1];
+    const names =
+      error instanceof Error ? error.message.split(': ')[1] : undefined;
     invalid.push(...(names ? names.split(', ') : ['telemetry settings']));
   }
   if (!telemetry || invalid.length > 0) {

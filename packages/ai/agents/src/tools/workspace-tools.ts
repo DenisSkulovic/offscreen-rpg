@@ -3,8 +3,7 @@
 // inputs are kept as custody, and the shared settlement in invocation.ts owns cancellation, the
 // effect-fact sink and classification.
 import { createHash } from 'node:crypto';
-import type { AnyWorkspace, Workspace } from '@mastra/core/workspace';
-import type { JSONValue, Tool } from 'ai';
+import type { AnyWorkspace } from '@mastra/core/workspace';
 import type { z } from 'zod';
 import { createSkillTools, createWorkspaceTools } from '@mastra/core/workspace';
 import {
@@ -20,7 +19,7 @@ import {
   type LocalToolBinding,
   type ObserveEffect,
 } from './invocation.js';
-import { canonicalJson } from '../canonical-json.js';
+import { canonicalJson, jsonCopyOf } from '../canonical-json.js';
 import {
   FILE_TOOLS,
   isPinnedWorkspace,
@@ -78,6 +77,9 @@ function isMastraTool(value: unknown): value is MastraTool {
     typeof Reflect.get(value, 'execute') === 'function'
   );
 }
+
+const isFileToolName = (name: string): name is WorkspaceFileToolName =>
+  Object.hasOwn(FILE_TOOLS, name);
 
 const sha256 = (text: string): string =>
   createHash('sha256').update(text, 'utf8').digest('hex');
@@ -174,14 +176,15 @@ async function runMastra(
 }
 
 function bindMastraTool(spec: BindingSpec): LocalToolBinding {
-  const definition: Tool = Object.freeze({
+  const definition: LocalToolBinding['definition'] = Object.freeze({
     description: spec.tool.description ?? '',
     inputSchema: spec.tool.inputSchema,
   });
   const project = (value: unknown) => {
     try {
-      return byteLength(value) <= spec.maxOutputBytes
-        ? { ok: true as const, output: value as JSONValue }
+      const output = jsonCopyOf(value);
+      return output !== undefined && byteLength(value) <= spec.maxOutputBytes
+        ? { ok: true as const, output }
         : { ok: false as const };
     } catch {
       return { ok: false as const };
@@ -229,38 +232,44 @@ export async function workspaceToolBindings(
       'workspace tools configuration must be WORKSPACE_TOOLS_CONFIG',
     );
   }
-  // Mastra declares createWorkspaceTools for a Workspace without mounts (its `AnyWorkspace`
-  // exists because that is too narrow); a mounted workspace is the supported runtime case.
-  const mastraWorkspace = baseWorkspace as Workspace;
-  const created = (await createWorkspaceTools(mastraWorkspace, {
-    workspace: mastraWorkspace,
+  // Mastra types createWorkspaceTools for a workspace without mounts, though its own
+  // `AnyWorkspace` names every workspace; the function accepts all of them at run time.
+  const createTools: (
+    workspace: AnyWorkspace,
+    configContext: Parameters<typeof createWorkspaceTools>[1],
+  ) => Promise<Record<string, unknown>> = createWorkspaceTools;
+  // Mastra types the created tools as `any`; each is checked before it is bound.
+  const created = await createTools(baseWorkspace, {
+    workspace: baseWorkspace,
     readTracker: options.readTracker,
-  })) as Record<string, MastraTool>;
-  return (Object.keys(FILE_TOOLS) as WorkspaceFileToolName[]).map((name) => {
-    const mastra = created[name];
-    if (mastra === undefined) {
-      throw new Error(`Mastra workspace tool unavailable: ${name}`);
-    }
-    const policy = options.tools?.[name];
-    return bindMastraTool({
-      name,
-      kind: FILE_TOOLS[name].kind,
-      tool: mastra,
-      maxInputBytes: policy?.maxInputBytes ?? DEFAULT_MAX_INPUT_BYTES,
-      maxOutputBytes: policy?.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES,
-      refusalOf: options.refusalOf,
-      workspaceFor: async (call, calls) => {
-        const workspace = await options.resolveWorkspace({
-          ...call,
-          toolName: name,
-        });
-        if (!isPinnedWorkspace(workspace)) {
-          throw new LocalToolRefusal('failed', 'workspace-config-mismatch');
-        }
-        return calls.track(workspace);
-      },
-    });
   });
+  return Object.keys(FILE_TOOLS)
+    .filter(isFileToolName)
+    .map((name) => {
+      const mastra = created[name];
+      if (!isMastraTool(mastra)) {
+        throw new Error(`Mastra workspace tool unavailable: ${name}`);
+      }
+      const policy = options.tools?.[name];
+      return bindMastraTool({
+        name,
+        kind: FILE_TOOLS[name].kind,
+        tool: mastra,
+        maxInputBytes: policy?.maxInputBytes ?? DEFAULT_MAX_INPUT_BYTES,
+        maxOutputBytes: policy?.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES,
+        refusalOf: options.refusalOf,
+        workspaceFor: async (call, calls) => {
+          const workspace = await options.resolveWorkspace({
+            ...call,
+            toolName: name,
+          });
+          if (!isPinnedWorkspace(workspace)) {
+            throw new LocalToolRefusal('failed', 'workspace-config-mismatch');
+          }
+          return calls.track(workspace);
+        },
+      });
+    });
 }
 
 /** `skill` and `skill_read` over the workspace's pinned skills; `skill_search` is not offered. */

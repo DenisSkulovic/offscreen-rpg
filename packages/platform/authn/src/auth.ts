@@ -102,7 +102,7 @@ function refuseSignInInput(body: unknown): void {
     });
   }
   for (const field of REDIRECT_FIELDS) {
-    const value: unknown = (body as Record<string, unknown>)[field];
+    const value: unknown = Reflect.get(body, field);
     if (typeof value !== 'string') {
       continue;
     }

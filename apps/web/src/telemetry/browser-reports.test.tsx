@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react';
+import { z } from 'zod';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Reports from './browser-reports';
 
@@ -26,7 +27,9 @@ async function sent() {
     sendBeacon.mock.calls.map(async ([url, body]) => {
       expect(url).toBe('/browser-reports');
       expect(body.type).toBe('application/json');
-      return JSON.parse(await body.text()) as Record<string, unknown>;
+      return z
+        .record(z.string(), z.unknown())
+        .parse(JSON.parse(await body.text()));
     }),
   );
 }
@@ -82,10 +85,9 @@ describe('WEB-51 each page reports its Core Web Vitals and unhandled errors', ()
         message: 'cannot read story 4d0c3f5e of undefined',
       }),
     );
-    const rejection = new Event('unhandledrejection') as Event & {
-      reason: unknown;
-    };
-    rejection.reason = new RangeError('secret');
+    const rejection = Object.assign(new Event('unhandledrejection'), {
+      reason: new RangeError('secret'),
+    });
     window.dispatchEvent(rejection);
     const reports = await sent();
     expect(reports.map((report) => ({ ...report, reference: 'any' }))).toEqual([

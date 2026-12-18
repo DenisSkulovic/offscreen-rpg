@@ -35,6 +35,18 @@ describe('SignInButton', () => {
     });
   });
 
+  function firstCallString(field: string): string {
+    const arg: unknown = social.mock.calls[0]?.[0];
+    const value: unknown =
+      typeof arg === 'object' && arg !== null
+        ? Reflect.get(arg, field)
+        : undefined;
+    if (typeof value !== 'string') {
+      throw new Error(`social sign-in was not called with a string ${field}`);
+    }
+    return value;
+  }
+
   const id = '0b9f3c1e-5a2d-4e7b-9c10-2f6a8d4b7e31';
 
   async function callbackFor(returnTo: string) {
@@ -49,7 +61,7 @@ describe('SignInButton', () => {
     render(<SignInButton />);
     await userEvent.setup().click(screen.getByRole('button'));
     window.history.replaceState(null, '', '/sign-in');
-    return (social.mock.calls[0]?.[0] as { callbackURL: string }).callbackURL;
+    return firstCallString('callbackURL');
   }
 
   it.each([
@@ -110,10 +122,8 @@ describe('SignInButton', () => {
     render(<SignInButton />);
     await userEvent.setup().click(screen.getByRole('button'));
     window.history.replaceState(null, '', '/sign-in');
-    const { errorCallbackURL } = social.mock.calls[0]?.[0] as {
-      errorCallbackURL: string;
-    };
-    const url = new URL(errorCallbackURL, 'https://web.test');
+    const errorCallbackUrl = firstCallString('errorCallbackURL');
+    const url = new URL(errorCallbackUrl, 'https://web.test');
     expect(url.pathname).toBe('/sign-in');
     expect(url.searchParams.get('error')).toBe('signin');
     expect(url.searchParams.get('returnTo')).toBe(`/stories/${id}`);

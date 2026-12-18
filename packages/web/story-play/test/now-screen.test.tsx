@@ -117,6 +117,18 @@ const operation = () =>
     actions: { checkStatus: true },
   });
 
+async function commandKeyOf(request: Request): Promise<string> {
+  const body: unknown = await request.json();
+  const commandKey: unknown =
+    typeof body === 'object' && body !== null
+      ? Reflect.get(body, 'commandKey')
+      : undefined;
+  if (typeof commandKey !== 'string') {
+    throw new Error('expected a quote request with a commandKey');
+  }
+  return commandKey;
+}
+
 describe('Now', () => {
   beforeEach(() => {
     FakeEventSource.opened = [];
@@ -565,7 +577,7 @@ describe('Now', () => {
     await screen.findAllByText(/US\$0\.012 /);
     server.use(
       http.post(`${API}/quotes`, async ({ request }) => {
-        const { commandKey } = (await request.json()) as { commandKey: string };
+        const commandKey = await commandKeyOf(request);
         await delay(40);
         return HttpResponse.json({
           commandKey,
@@ -602,7 +614,7 @@ describe('Now', () => {
     let answered = false;
     server.use(
       http.post(`${API}/quotes`, async ({ request }) => {
-        const { commandKey } = (await request.json()) as { commandKey: string };
+        const commandKey = await commandKeyOf(request);
         scope.abort();
         answered = true;
         return HttpResponse.json({

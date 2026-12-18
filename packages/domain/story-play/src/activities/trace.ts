@@ -1,23 +1,19 @@
 // What one Activity execution says about itself, for optional tracing: fixed words, ids this
 // system created and counts. Never input, result, error text or a free reason.
 import { CancelledFailure } from '@temporalio/common';
-import type { StepObservation } from '@offscreen/agents/turn';
-import type { OpeningAdvanceResult } from '../commands/continue-opening.js';
-import type { ReconcileReport } from '../execution/recovery/reconcile.js';
-import type { ClosedAttempt } from '../writing/attempts/close.js';
-import type { PublishedAttempt } from '../publication/publish-attempt.js';
-import type { RecoveredStep } from '../writing/steps/recover.js';
-import type { ReleasedStep } from '../writing/steps/release.js';
 import type { StepFacts } from '../writing/steps/step-facts.js';
-import type {
-  ActivitySpanName,
-  ActivityTrace,
-  BoundMission,
-  StoryPlayActivities,
-  ToolActivityResult,
-} from './types.js';
-
-type ActivityName = keyof StoryPlayActivities;
+import {
+  fieldOf,
+  kindOf,
+  numberOf,
+  openingSaid,
+  reconcileSaid,
+  recoveredSaid,
+  textOf,
+  type ActivityName,
+  type Said,
+} from './trace-result.js';
+import type { ActivitySpanName, ActivityTrace } from './types.js';
 
 const SPAN_BY_ACTIVITY: Record<ActivityName, ActivitySpanName | undefined> = {
   bind: 'story.bind',
@@ -41,87 +37,53 @@ export function stepNumberFromId(stepId: string): number | undefined {
 }
 
 /** The fields of an Activity input that name the attempt, step, try and tool. */
-interface NamedInput {
-  readonly attemptId?: string;
-  readonly stepId?: string;
-  readonly request?: { readonly stepId: string };
-  readonly try?: number;
-  readonly call?: { readonly toolName: string };
-}
-
-function namedBy(input: NamedInput | undefined) {
-  const stepId = input?.request?.stepId ?? input?.stepId;
+function namedBy(input: unknown) {
+  const stepId =
+    textOf(fieldOf(fieldOf(input, 'request'), 'stepId')) ??
+    textOf(fieldOf(input, 'stepId'));
   return {
-    attemptId: input?.attemptId,
+    attemptId: textOf(fieldOf(input, 'attemptId')),
     step: stepId === undefined ? undefined : stepNumberFromId(stepId),
-    try: input?.try,
-    toolName: input?.call?.toolName,
+    try: numberOf(fieldOf(input, 'try')),
+    toolName: textOf(fieldOf(fieldOf(input, 'call'), 'toolName')),
   };
 }
-
-type Said = Pick<ActivityTrace, 'outcome'> &
-  Partial<Pick<ActivityTrace, 'failed' | 'attemptId' | 'try' | 'holdReason'>>;
 
 /** What a returned result says; `undefined` means no span. */
 function saidBy(activity: ActivityName, result: unknown): Said | undefined {
   switch (activity) {
     case 'bind':
-      return { outcome: (result as BoundMission).kind };
     case 'generateStep':
-      return { outcome: (result as StepObservation).kind };
+      return { outcome: kindOf(result) };
     case 'invokeTool':
     case 'seal':
-      return { outcome: (result as ToolActivityResult).outcome.kind };
-    case 'recoverStep': {
-      const step = result as RecoveredStep;
-      if (step.kind === 'absent') {
-        return { outcome: 'completed' };
-      }
-      const outcome = {
-        unsent: 'completed',
-        unknown: 'unknown',
-        'content-erased': 'failed',
-        terminal: step.kind === 'terminal' ? step.status : 'unknown',
-      }[step.kind];
-      return { outcome, try: step.try };
-    }
+      return { outcome: kindOf(fieldOf(result, 'outcome')) };
+    case 'recoverStep':
+      return recoveredSaid(result);
     case 'releaseStep':
       return {
-        outcome:
-          (result as ReleasedStep).kind === 'released' ? 'ok' : 'unknown',
+        outcome: kindOf(result) === 'released' ? 'ok' : 'unknown',
       };
     case 'closeFinance': {
-      const closed = result as ClosedAttempt;
-      return closed.kind === 'held'
-        ? { outcome: 'held', holdReason: closed.reason }
-        : { outcome: closed.kind };
+      const kind = kindOf(result);
+      return kind === 'held'
+        ? {
+            outcome: 'held',
+            holdReason: textOf(fieldOf(result, 'reason')),
+          }
+        : { outcome: kind };
     }
     case 'publish': {
-      const { kind } = result as PublishedAttempt;
+      const kind = kindOf(result);
       return { outcome: kind === 'blocked' ? 'held' : kind };
     }
     // Returns nothing, also when it did nothing: this says only that it returned.
     case 'abandon':
       return { outcome: 'completed' };
-    case 'admitOpening': {
-      const opening = result as OpeningAdvanceResult;
-      if (opening.status === 'admitted' || opening.status === 'exists') {
-        return { outcome: 'completed', attemptId: opening.attemptId };
-      }
-      if (opening.status === 'blocked') {
-        return { outcome: 'held' };
-      }
-      return {
-        outcome: opening.status === 'refused' ? 'refused' : 'completed',
-      };
-    }
-    case 'reconcile': {
-      const { failed, ...changes } = result as ReconcileReport;
-      if (Object.values(changes).some((count) => count > 0)) {
-        return { outcome: 'completed' };
-      }
-      return failed > 0 ? { outcome: 'failed', failed: true } : undefined;
-    }
+    case 'admitOpening':
+      return openingSaid(result);
+    case 'reconcile':
+      return reconcileSaid(result);
     case 'recordNotInvoked':
       return undefined;
   }
@@ -159,7 +121,7 @@ export function activityTraceFrom(
     span,
     ...times,
     failed: false,
-    ...namedBy(input as NamedInput | undefined),
+    ...namedBy(input),
     ...said,
     // Copied field by field: a late provider callback changes nothing already emitted.
     modelName: stepFacts?.modelName,

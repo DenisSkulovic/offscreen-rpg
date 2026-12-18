@@ -405,7 +405,7 @@ test('admission composition digest and attempt start columns', () => {
   );
   assert.ok(pending);
   assert.deepEqual(
-    pending.config.columns.map((c) => (c as { name: string }).name),
+    pending.config.columns.map((c) => ('name' in c ? c.name : undefined)),
     ['start_state', 'start_requested_at'],
   );
   assert.ok(pending.config.where);

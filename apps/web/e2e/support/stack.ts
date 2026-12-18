@@ -146,10 +146,11 @@ interface HostIdentity {
 
 /** A throwaway loopback certificate inside the run's own directory, as host development makes one. */
 function createApiCertificate(workDir: string, namespace: string) {
-  const identity = loadFrom(
+  const identity = loadFrom<HostIdentity>(
     '.',
     './infra/development/host-identity.mjs',
-  ) as HostIdentity;
+    ['setupIdentity', 'validateIdentity', 'derivedEnv', 'waitForApi'],
+  );
   identity.setupIdentity(workDir, namespace);
   const { certPem } = identity.validateIdentity(workDir, namespace, {
     key: true,

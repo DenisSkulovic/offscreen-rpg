@@ -3,6 +3,8 @@ import { mkdtempSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { processEnv } from '../../../e2e/support/processes';
+import { portOf } from './ports';
 
 export const WEB = path.resolve(__dirname, '../../..');
 export const STANDALONE = path.join(WEB, '.next/standalone/apps/web');
@@ -22,7 +24,7 @@ export interface WebServer {
 export async function freePort(): Promise<number> {
   const server = createServer();
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address() as { port: number };
+  const port = portOf(server);
   await new Promise((resolve) => server.close(resolve));
   return port;
 }
@@ -55,9 +57,7 @@ export async function startWebServer(
     ['--import', EGRESS_GUARD, '--import', CRASH_PRELOAD, 'server.js'],
     {
       cwd: STANDALONE,
-      env: Object.fromEntries(
-        Object.entries(base).filter((entry) => entry[1] !== undefined),
-      ) as NodeJS.ProcessEnv,
+      env: processEnv(base),
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );

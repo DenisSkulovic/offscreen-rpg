@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { z } from 'zod';
 
 const SPECIFIER =
   /\b(?:import|export)\s+(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]|\b(?:import|require)\s*\(\s*['"]([^'"]+)['"]/g;
@@ -15,9 +16,11 @@ const SHARED = new Map(
 );
 
 test('the built ./schemas closure reaches zod and its own pure modules only', () => {
-  const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
-    exports: Record<string, { default: string }>;
-  };
+  const pkg = z
+    .object({
+      exports: z.record(z.string(), z.object({ default: z.string() })),
+    })
+    .parse(JSON.parse(readFileSync('package.json', 'utf8')));
   const schemasExport = pkg.exports['./schemas'];
   assert.ok(schemasExport);
   const entry = path.resolve(schemasExport.default);

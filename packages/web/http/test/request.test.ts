@@ -13,9 +13,11 @@ const schema = {
     if (
       value !== null &&
       typeof value === 'object' &&
-      (value as { ok?: unknown }).ok === true
+      'ok' in value &&
+      value.ok === true
     ) {
-      return { success: true as const, data: value as Row };
+      const data: Row = { ok: value.ok };
+      return { success: true as const, data };
     }
     return { success: false as const };
   },
@@ -96,10 +98,20 @@ function broken(status: number): Response {
 }
 
 /** A fetch that never answers and rejects with its signal's reason, as Fetch does on abort. */
+function firstCall(mock: {
+  mock: { calls: [string, RequestInit][] };
+}): [string, RequestInit] {
+  const call = mock.mock.calls[0];
+  if (!call) {
+    throw new Error('fetch was not called');
+  }
+  return call;
+}
+
 function untilAborted(init: RequestInit): Promise<Response> {
   const { promise, reject } = Promise.withResolvers<Response>();
   init.signal?.addEventListener('abort', () => {
-    reject(init.signal?.reason as Error);
+    reject(init.signal?.reason);
   });
   return promise;
 }
@@ -112,7 +124,7 @@ afterEach(() => {
 describe('requestJson', () => {
   it('WH-10 resolves to the parsed body for the expected status: a 200 GET and a 202 PUT', async () => {
     const fetchMock = vi
-      .fn()
+      .fn<(url: string, init: RequestInit) => Promise<Response>>()
       .mockResolvedValueOnce(json(200, { ok: true }))
       .mockResolvedValueOnce(json(202, { ok: true }));
     vi.stubGlobal('fetch', fetchMock);
@@ -130,7 +142,9 @@ describe('requestJson', () => {
   });
 
   it('WH-2 WH-3 WH-8 WH-19 sends the owner, JSON and quote headers, no cookie and no-store, on a same-origin path', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(json(200, { ok: true }));
+    const fetchMock = vi
+      .fn<(url: string, init: RequestInit) => Promise<Response>>()
+      .mockResolvedValue(json(200, { ok: true }));
     vi.stubGlobal('fetch', fetchMock);
     await requestJson({
       ...base,
@@ -138,7 +152,7 @@ describe('requestJson', () => {
       body: { n: 1 },
       quoteToken: 'quote-1',
     });
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [url, init] = firstCall(fetchMock);
     expect(url).toBe('/api/stories/home');
     expect(init.cache).toBe('no-store');
     expect(init.redirect).toBe('error');
@@ -373,7 +387,9 @@ describe('requestJson', () => {
   });
 
   it('WH-18 sends one request when a command acknowledgement fails', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(json(200, { ok: true }));
+    const fetchMock = vi
+      .fn<(url: string, init: RequestInit) => Promise<Response>>()
+      .mockResolvedValue(json(200, { ok: true }));
     vi.stubGlobal('fetch', fetchMock);
     await expect(
       requestJson({
@@ -389,7 +405,9 @@ describe('requestJson', () => {
 
 describe('server request', () => {
   it('WH-6 WH-7 forwards only the supplied cookie to the supplied origin', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(json(200, { ok: true }));
+    const fetchMock = vi
+      .fn<(url: string, init: RequestInit) => Promise<Response>>()
+      .mockResolvedValue(json(200, { ok: true }));
     vi.stubGlobal('fetch', fetchMock);
     const { requestJson: serverRequest } = await import('../src/server/index');
     await expect(
@@ -399,7 +417,7 @@ describe('server request', () => {
         cookie: 'session=1',
       }),
     ).resolves.toEqual({ ok: true });
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [url, init] = firstCall(fetchMock);
     expect(url).toBe('http://api.test/api/stories/home');
     expect(init.credentials).toBe('omit');
     expect(new Headers(init.headers).get('cookie')).toBe('session=1');
@@ -416,10 +434,12 @@ describe('server request', () => {
 
 describe('request contract', () => {
   it('WH-4 sends Accept: application/json', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(json(200, { ok: true }));
+    const fetchMock = vi
+      .fn<(url: string, init: RequestInit) => Promise<Response>>()
+      .mockResolvedValue(json(200, { ok: true }));
     vi.stubGlobal('fetch', fetchMock);
     await requestJson(base);
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [, init] = firstCall(fetchMock);
     expect(new Headers(init.headers).get('Accept')).toBe('application/json');
   });
 
@@ -453,10 +473,26 @@ describe('request contract', () => {
   it('WH-13 passes other validated problem fields through without interpreting codes', async () => {
     const wide = {
       safeParse(value: unknown) {
-        return {
-          success: true as const,
-          data: value as { status: number; code: string; retryAt: string },
-        };
+        if (
+          value !== null &&
+          typeof value === 'object' &&
+          'status' in value &&
+          typeof value.status === 'number' &&
+          'code' in value &&
+          typeof value.code === 'string' &&
+          'retryAt' in value &&
+          typeof value.retryAt === 'string'
+        ) {
+          return {
+            success: true as const,
+            data: {
+              status: value.status,
+              code: value.code,
+              retryAt: value.retryAt,
+            },
+          };
+        }
+        return { success: false as const };
       },
     };
     vi.stubGlobal(
@@ -492,9 +528,12 @@ describe('request contract', () => {
       'fetch',
       vi.fn().mockResolvedValue(new Response('secret-body', { status: 500 })),
     );
-    const error = (await requestJson({ ...base, quoteToken: 'tok-9' }).catch(
+    const error = await requestJson({ ...base, quoteToken: 'tok-9' }).catch(
       (e: unknown) => e,
-    )) as Error;
+    );
+    if (!(error instanceof Error)) {
+      throw new Error('expected an Error');
+    }
     for (const leaked of [
       'secret-body',
       '/api/stories/home',

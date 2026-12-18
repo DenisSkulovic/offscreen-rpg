@@ -1,5 +1,6 @@
 // The bounded page loop of grep: pages in a fixed order, each body matched by the operation's
 // worker matcher, stopped by the caller's caps or a scan bound (reported, never hidden).
+import { errorField } from './error-field.js';
 import { BoundedMatchStopped, type BoundedMatcher } from './bounded-match.js';
 import {
   QUERY_CANCELED,
@@ -37,15 +38,11 @@ const isAborted = (signal: AbortSignal | undefined): boolean =>
   signal?.aborted === true;
 
 const isStatementTimeout = (error: unknown): boolean => {
-  for (
-    let e = error as { code?: unknown; cause?: unknown } | undefined, d = 0;
-    e && d < 5;
-    d++
-  ) {
-    if (e.code === QUERY_CANCELED) {
+  for (let e = error, d = 0; e && d < 5; d++) {
+    if (errorField(e, 'code') === QUERY_CANCELED) {
       return true;
     }
-    e = e.cause as typeof e;
+    e = errorField(e, 'cause');
   }
   return false;
 };

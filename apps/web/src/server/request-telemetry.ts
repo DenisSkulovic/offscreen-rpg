@@ -1,5 +1,6 @@
 import { subscribe } from 'node:diagnostics_channel';
-import type { IncomingMessage, Server, ServerResponse } from 'node:http';
+import { EventEmitter } from 'node:events';
+import { IncomingMessage, ServerResponse } from 'node:http';
 import {
   context,
   createContextKey,
@@ -31,7 +32,7 @@ const METHODS = new Set([
 ]);
 
 /** What `onRequestError` learns about a request while it is served. */
-interface Failure {
+class Failure {
   errorClass?: string;
   reference?: string;
 }
@@ -85,7 +86,7 @@ function startRequest(
     },
     ROOT_CONTEXT,
   );
-  const failure: Failure = {};
+  const failure = new Failure();
   return {
     started: performance.now(),
     method,
@@ -124,7 +125,12 @@ function endRequest(
           method,
           ...(route !== undefined && { route }),
           ...(status !== undefined && { status }),
-          ...failure,
+          ...(failure.errorClass !== undefined && {
+            errorClass: failure.errorClass,
+          }),
+          ...(failure.reference !== undefined && {
+            reference: failure.reference,
+          }),
         },
         aborted ? 'request aborted' : 'request failed',
       );
@@ -134,30 +140,45 @@ function endRequest(
 }
 
 const contexts = new WeakMap<IncomingMessage, Context>();
-const wrapped = new WeakSet<Server>();
+const wrapped = new WeakSet<EventEmitter>();
 
 /**
  * Runs the server's `request` listeners, and so all of Next's work for a request, inside that
  * request's context. Node publishes `http.server.request.start` just before it emits `request`.
  */
-function runRequestsInContext(server: Server): void {
+function runRequestsInContext(server: EventEmitter): void {
   if (wrapped.has(server)) {
     return;
   }
   wrapped.add(server);
-  const emit = server.emit.bind(server) as (
-    event: string | symbol,
-    ...args: unknown[]
-  ) => boolean;
-  server.emit = ((event: string | symbol, ...args: unknown[]) => {
+  const emit = server.emit.bind(server);
+  server.emit = (event: string | symbol, ...args: unknown[]) => {
+    const request = args[0];
     const requestContext =
-      event === 'request'
-        ? contexts.get(args[0] as IncomingMessage)
+      event === 'request' && request instanceof IncomingMessage
+        ? contexts.get(request)
         : undefined;
     return requestContext
       ? context.with(requestContext, () => emit(event, ...args))
       : emit(event, ...args);
-  }) as Server['emit'];
+  };
+}
+
+function isRequestStart(published: unknown): published is {
+  request: IncomingMessage;
+  response: ServerResponse;
+  server: EventEmitter;
+} {
+  return (
+    typeof published === 'object' &&
+    published !== null &&
+    'request' in published &&
+    published.request instanceof IncomingMessage &&
+    'response' in published &&
+    published.response instanceof ServerResponse &&
+    'server' in published &&
+    published.server instanceof EventEmitter
+  );
 }
 
 /**
@@ -179,11 +200,10 @@ export function observeRequests(logger: Logger): void {
     logger,
   };
   subscribe('http.server.request.start', (published) => {
-    const { request, response, server } = published as {
-      request: IncomingMessage;
-      response: ServerResponse;
-      server: Server;
-    };
+    if (!isRequestStart(published)) {
+      return;
+    }
+    const { request, response, server } = published;
     try {
       const observed = startRequest(instruments.tracer, request);
       if (!observed) {
@@ -216,13 +236,17 @@ export function observeRequests(logger: Logger): void {
  * error's message or stack.
  */
 export function recordRequestError(error: unknown): void {
-  const failure = context.active().getValue(FAILURE) as Failure | undefined;
-  if (!failure) {
+  const failure = context.active().getValue(FAILURE);
+  if (!(failure instanceof Failure)) {
     return;
   }
   failure.errorClass = error instanceof Error ? error.name : typeof error;
-  const digest = (error as { digest?: unknown } | null)?.digest;
-  if (typeof digest === 'string') {
-    failure.reference = digest;
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'digest' in error &&
+    typeof error.digest === 'string'
+  ) {
+    failure.reference = error.digest;
   }
 }

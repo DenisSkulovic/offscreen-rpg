@@ -23,6 +23,17 @@ export const show = (value: unknown): string =>
     typeof v === 'bigint' ? `${String(v)}n` : v,
   );
 
+/** The id of an opened (or already open) operation; fails the test for any refusal. */
+export function operationIdOf(
+  result: Awaited<ReturnType<typeof openOperation>>,
+): string {
+  assert.ok(
+    result.status === 'opened' || result.status === 'existing',
+    show(result),
+  );
+  return result.operationId;
+}
+
 /** The body's value; fails the test unless the transaction committed. */
 export async function run<T>(
   db: Db,

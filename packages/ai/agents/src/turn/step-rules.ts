@@ -97,11 +97,11 @@ export function answerMeaning(
 }
 
 /** The turn code of an unsuccessful step (AGT-6, AGT-7) or of rejected messages (AGT-22, AGT-24). */
-const LIMIT_REFUSALS: ReadonlySet<string> = new Set([
+const LIMIT_REFUSALS = [
   'generation-limit',
   'capacity-limit',
   'context-limit',
-]);
+] as const satisfies readonly TurnCode[];
 export const rejected = (reason: Rejection): TurnCode =>
   reason === 'limit' ? 'context-limit' : 'context-incompatible';
 
@@ -114,9 +114,10 @@ export function unsuccessful(
     case 'unknown':
       return 'generation-unresolved';
     case 'refused':
-      return LIMIT_REFUSALS.has(observed.code)
-        ? (observed.code as TurnCode)
-        : 'generation-failed';
+      return (
+        LIMIT_REFUSALS.find((code) => code === observed.code) ??
+        'generation-failed'
+      );
     case 'failed':
       return 'generation-failed';
   }

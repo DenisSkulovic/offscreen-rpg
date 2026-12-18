@@ -164,7 +164,8 @@ export async function settleRead<Output>(
         served: read.served,
       });
     });
-    return parsed.data as Output;
+    // The projection only checks the output; the tool's own value is what it returns.
+    return read.output;
   } catch (error) {
     if (error === ABORTED) {
       await recordUnserved(effect, 'recoverable');

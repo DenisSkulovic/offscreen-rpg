@@ -436,7 +436,7 @@ test('releaseUnsentStep releases in lock order and fails the try', async () => {
     order,
     [...order].sort((a, b) => a - b),
   );
-  assert.equal((fake.moves[0] as { state: string }).state, 'released');
+  assert.equal(fake.moves[0]?.state, 'released');
   assert.deepEqual(fake.moves[1], { reservedMicrousd: 0n });
 });
 
@@ -482,7 +482,13 @@ const wireStep = {
   userId: '00000000-0000-4000-8000-000000000005',
   executorRef: 'run-1',
 };
-const request = {} as Parameters<typeof prepareStableWire>[2];
+const request: Parameters<typeof prepareStableWire>[2] = {
+  instructions: 'write',
+  messages: [{ role: 'user', content: 'go' }],
+  toolChoice: 'auto',
+  abortSignal: new AbortController().signal,
+  maxOutputTokens: 10,
+};
 const invoker = (...texts: string[]) => ({
   prepareWire: () =>
     Promise.resolve(wire(takeRow(texts, 'expected wire text'))),

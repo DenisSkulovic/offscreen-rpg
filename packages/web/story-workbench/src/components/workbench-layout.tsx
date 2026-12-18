@@ -11,6 +11,7 @@ import {
 export type PanelName = 'documents' | 'agent';
 export type OpenPanels = Record<PanelName, boolean>;
 
+const PANEL_NAMES: readonly PanelName[] = ['documents', 'agent'];
 const LABELS: Record<PanelName, string> = {
   documents: 'Documents',
   agent: 'Agent execution',
@@ -65,7 +66,7 @@ function PanelToggles({
     <div role="group" aria-label="Developer panels" className="flex gap-2 p-2">
       {/* Here before any read starts, so screen readers announce its changes. */}
       <p role="status" ref={statusRef} className="sr-only" />
-      {(Object.keys(LABELS) as PanelName[]).map((name) => (
+      {PANEL_NAMES.map((name) => (
         <Button
           key={name}
           type="button"

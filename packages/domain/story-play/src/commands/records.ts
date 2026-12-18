@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Tx } from '@offscreen/db';
-import {
-  storyPlayAdmission,
-  storyPlayAttempt,
-  type OPENING_POLICIES,
-} from '../db/tables/index.js';
+import { storyPlayAdmission, storyPlayAttempt } from '../db/tables/index.js';
+import type { OPENING_POLICIES } from '../schemas/commands.js';
 import type { ExecutionMode } from '../schemas/selection.js';
 import type { Head } from './eligibility.js';
 

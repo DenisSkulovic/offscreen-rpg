@@ -147,7 +147,8 @@ interface Start {
 }
 
 function scopeOf(meta: Record<string, unknown> | undefined) {
-  return meta?.scope as AbortSignal | undefined;
+  const scope = meta?.scope;
+  return scope instanceof AbortSignal ? scope : undefined;
 }
 
 /** Written before the request; `false` when the tab cannot keep it. */

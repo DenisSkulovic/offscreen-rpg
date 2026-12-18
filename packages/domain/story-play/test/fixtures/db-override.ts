@@ -6,5 +6,10 @@ import type { Db } from '@offscreen/db';
  * fail a transaction of the code under test.
  */
 export function withTransaction(base: Db, transaction: Db['transaction']): Db {
-  return Object.create(base, { transaction: { value: transaction } }) as Db;
+  return new Proxy(base, {
+    get(target, property): unknown {
+      const member: unknown = Reflect.get(target, property);
+      return property === 'transaction' ? transaction : member;
+    },
+  });
 }

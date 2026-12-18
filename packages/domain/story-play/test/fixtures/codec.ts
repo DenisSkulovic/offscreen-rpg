@@ -21,7 +21,8 @@ export function codecBusyAt(
             raised += 1;
             throw new CodecBusyError();
           }
-          return (member as (...a: unknown[]) => unknown).apply(target, args);
+          const result: unknown = Reflect.apply(member, target, args);
+          return result;
         };
       },
     });

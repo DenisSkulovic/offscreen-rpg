@@ -3,6 +3,7 @@ import path from 'node:path';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import GlobalError from '../../app/global-error';
 import RootError from '../../app/error';
 import NotFound from '../../app/not-found';
 import HomePage from '../../app/page';
@@ -70,11 +71,6 @@ describe('public pages', () => {
   it('WEB-29 a failing root layout still gets an error page with retry', async () => {
     const file = path.resolve(__dirname, '../../app/global-error.tsx');
     expect(existsSync(file)).toBe(true);
-    const { default: GlobalError } = (await import(
-      /* @vite-ignore */ file
-    )) as {
-      default: (props: { error: Error; reset: () => void }) => React.ReactNode;
-    };
     const reset = vi.fn();
     render(<GlobalError error={new Error('x')} reset={reset} />);
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));

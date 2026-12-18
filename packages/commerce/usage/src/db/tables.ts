@@ -65,9 +65,9 @@ export const usageLimit = pgTable(
   'usage_limit',
   {
     id: uuid('id').primaryKey(),
-    mode: text('mode').notNull(),
+    mode: text('mode', { enum: MODES }).notNull(),
     accountId: uuid('account_id').references(() => usageAccount.id),
-    window: text('window').notNull(),
+    window: text('window', { enum: WINDOWS }).notNull(),
     amountMicrousd: micro('amount_microusd').notNull(),
     version: integer('version').notNull(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
@@ -114,7 +114,7 @@ export const usageLimitChange = pgTable(
 export const usageTotal = pgTable(
   'usage_total',
   {
-    mode: text('mode').notNull(),
+    mode: text('mode', { enum: MODES }).notNull(),
     accountId: uuid('account_id').references(() => usageAccount.id),
     day: date('day', { mode: 'string' }),
     settledMicrousd: micro('settled_microusd').notNull(),
@@ -138,7 +138,7 @@ export const usageOperation = pgTable(
   {
     id: uuid('id').primaryKey(),
     taskKey: text('task_key').notNull().unique('usage_operation_task_unique'),
-    mode: text('mode').notNull(),
+    mode: text('mode', { enum: MODES }).notNull(),
     accountId: uuid('account_id')
       .notNull()
       .references(() => usageAccount.id),
@@ -152,7 +152,7 @@ export const usageOperation = pgTable(
     openedAt: ts('opened_at').notNull().defaultNow(),
     openedDay: date('opened_day', { mode: 'string' }).notNull(),
     closedAt: ts('closed_at'),
-    outcome: text('outcome'),
+    outcome: text('outcome', { enum: ['delivered', 'failed'] }),
     settledMicrousd: micro('settled_microusd').notNull(),
     reservedMicrousd: micro('reserved_microusd').notNull(),
     attemptCount: integer('attempt_count').notNull(),
@@ -203,7 +203,7 @@ export const usageAttempt = pgTable(
     provider: text('provider').notNull(),
     item: text('item').notNull(),
     amountMicrousd: micro('amount_microusd').notNull(),
-    state: text('state').notNull(),
+    state: text('state', { enum: ATTEMPT_STATES }).notNull(),
     effectId: text('effect_id'),
     costUsd: numeric('cost_usd'),
     costMicrousd: micro('cost_microusd'),

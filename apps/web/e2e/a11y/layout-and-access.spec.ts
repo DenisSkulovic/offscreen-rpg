@@ -40,7 +40,9 @@ async function expectNoSidewaysScroll(page: Page, state: string) {
 /** Every enabled control is reached by Tab exactly once; a radio group is one stop. */
 async function expectKeyboardOnce(page: Page, state: string) {
   await page.evaluate(() => {
-    (document.activeElement as HTMLElement | null)?.blur();
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
   });
   const expected = await page.evaluate(() => {
     const groups = new Set<string>();
@@ -82,8 +84,9 @@ async function expectKeyboardOnce(page: Page, state: string) {
     await page.keyboard.press('Tab');
     const stop = await page.evaluate(
       () =>
-        (document.activeElement as HTMLElement | null)?.dataset.e2eTab ??
-        'none',
+        (document.activeElement instanceof HTMLElement
+          ? document.activeElement.dataset.e2eTab
+          : undefined) ?? 'none',
     );
     if (stop !== 'none') {
       reached.push(stop);

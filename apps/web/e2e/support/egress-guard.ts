@@ -40,11 +40,11 @@ interface ConnectOptions {
 
 /** Mutates `net.Socket.prototype.connect`, which `net`, `tls`, `fetch`, `pg` and Redis clients all reach. */
 export function installEgressGuard(logPath: string, alias?: HostAlias): void {
-  const original = Reflect.get(net.Socket.prototype, 'connect') as (
-    this: net.Socket,
-    ...args: unknown[]
-  ) => net.Socket;
-  function guarded(this: net.Socket, ...args: unknown[]): net.Socket {
+  const original: unknown = Reflect.get(net.Socket.prototype, 'connect');
+  if (typeof original !== 'function') {
+    throw new Error('E2E egress guard: net.Socket has no connect');
+  }
+  const guarded = function (this: net.Socket, ...args: unknown[]): net.Socket {
     // `net.connect` passes one pre-normalized `[options, callback]` array.
     const first = Array.isArray(args[0]) ? (args[0] as unknown[])[0] : args[0];
     let options: ConnectOptions;
@@ -54,7 +54,9 @@ export function installEgressGuard(logPath: string, alias?: HostAlias): void {
       options = { path: first };
     } else {
       options = {
-        port: first as number,
+        ...(typeof first === 'number' || typeof first === 'string'
+          ? { port: first }
+          : {}),
         ...(typeof args[1] === 'string' ? { host: args[1] } : {}),
       };
     }
@@ -70,8 +72,9 @@ export function installEgressGuard(logPath: string, alias?: HostAlias): void {
         throw new Error(`E2E egress refused: ${target}`);
       }
     }
-    return original.apply(this, args);
-  }
+    Reflect.apply(original, this, args);
+    return this;
+  };
   net.Socket.prototype.connect = guarded;
 }
 
@@ -104,8 +107,14 @@ if (log) {
 }
 // Set only for the `next dev` Web process of the workbench profile.
 if (process.env.OFFSCREEN_E2E_ANSWER_NEXT_VERSION_CHECK === '1') {
-  const next = createRequire(import.meta.url)('next/package.json') as {
-    version: string;
-  };
+  const next: unknown = createRequire(import.meta.url)('next/package.json');
+  if (
+    typeof next !== 'object' ||
+    next === null ||
+    !('version' in next) ||
+    typeof next.version !== 'string'
+  ) {
+    throw new Error('E2E egress guard: next/package.json has no version');
+  }
   answerNextVersionCheck(next.version);
 }

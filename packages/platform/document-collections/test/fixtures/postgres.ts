@@ -16,6 +16,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from 'pg';
+import { z } from 'zod';
 import {
   createDatabase,
   readDatabaseConfig,
@@ -49,13 +50,16 @@ export interface ProvisionOptions {
   readonly stopAfter?: string;
 }
 
+/** The migration journal; other fields are kept as they are when the copy is written. */
+const JOURNAL = z.looseObject({
+  entries: z.array(z.looseObject({ idx: z.number(), tag: z.string() })),
+});
+
 /** A copy of the real history ending at `tag`, for a migration-in-the-middle test. */
 function truncatedHistory(tag: string): { folder: string; remove(): void } {
   const root = mkdtempSync(join(tmpdir(), 'wvw10-history-'));
   const journalPath = join(REAL_HISTORY, 'meta/_journal.json');
-  const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as {
-    entries: { idx: number; tag: string }[];
-  };
+  const journal = JOURNAL.parse(JSON.parse(readFileSync(journalPath, 'utf8')));
   const last = journal.entries.findIndex((entry) => entry.tag === tag);
   assert.ok(last >= 0, `unknown migration tag ${tag}`);
   const kept = journal.entries.slice(0, last + 1);
@@ -231,4 +235,15 @@ export async function provision(
     await cleanup();
     throw error;
   }
+}
+
+/** The SQLSTATE of a failed statement: on the error, or on the driver error it wraps. */
+export function sqlErrorCode(error: unknown): string | undefined {
+  for (const candidate of [Reflect.get(Object(error), 'cause'), error]) {
+    const code: unknown = Reflect.get(Object(candidate), 'code');
+    if (typeof code === 'string') {
+      return code;
+    }
+  }
+  return undefined;
 }

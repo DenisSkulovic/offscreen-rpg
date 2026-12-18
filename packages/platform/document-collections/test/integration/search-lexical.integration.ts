@@ -657,8 +657,8 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
     const filler = words.join(' ');
     const bounds = cut(filler);
     assert.ok(bounds.length > 1500, `${String(bounds.length)} chunks`);
-    const startWord = (k: number) =>
-      (bounds[k] as { startCp: number }).startCp / (wordChunkSize + 1);
+    const boundAt = (k: number) => must(bounds[k], `chunk ${String(k)}`);
+    const startWord = (k: number) => boundAt(k).startCp / (wordChunkSize + 1);
     const put = (index: number, probe: string) => {
       words[index] = probe.padEnd(wordChunkSize, ' ');
     };
@@ -668,8 +668,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
     put(startWord(1000) + 25, 'lantern');
     put(startWord(1500) + 7, 'ancient');
     put(startWord(1500) + 8, 'citadel');
-    const boundary =
-      (bounds[2000] as { endCp: number }).endCp / (wordChunkSize + 1);
+    const boundary = boundAt(2000).endCp / (wordChunkSize + 1);
     put(boundary - 1, 'frosted');
     put(boundary, 'harbors');
     const text = words.join(' ');

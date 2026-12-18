@@ -14,10 +14,7 @@ import {
 import { settlementDouble } from '../fixtures/settlement.js';
 import { bindResearchTools } from '../../src/writing/tools/research.js';
 import { createSettledSearch } from '../../src/writing/retrieval/search.js';
-import {
-  selectChanges,
-  type CaptureRefusal,
-} from '../../src/workspace/capture.js';
+import { selectChanges } from '../../src/workspace/capture.js';
 import { classifyChange, type Change } from '../../src/workspace/changes.js';
 import { occupiesBasePath } from '../../src/workspace/discard.js';
 import {
@@ -210,7 +207,7 @@ test('captureSelected refusals: no change, scratch, duplicate, not removed', () 
     try {
       selectChanges(changes, sel);
     } catch (e) {
-      return (e as CaptureRefusal).code;
+      return e instanceof Error && 'code' in e ? e.code : undefined;
     }
     return 'none';
   };
@@ -340,7 +337,7 @@ test('statementCanceller cancels only a statement in flight, and settle awaits t
 
 const projection = { schema: z.object({ text: z.string() }), maxBytes: 64 };
 const readOf = (output: unknown) => ({
-  output: output as { text: string },
+  output,
   served: [{ scope: 'working:candidate', document_id: 'doc-1', revision: 3 }],
   sources: [],
 });

@@ -22,7 +22,14 @@ const dev = `story:${story}:dev`;
 const suffix = randomBytes(4).toString('hex');
 
 // Channel and command rules per user; `ping` is the clients' own health check.
-const RULES = {
+const USERS = [
+  'previewPublisher',
+  'previewSubscriber',
+  'hintPublisher',
+  'cache',
+] as const;
+type User = (typeof USERS)[number];
+const RULES: Record<User, readonly string[]> = {
   previewPublisher: ['&story:*:dev', '+publish', '+ping'],
   previewSubscriber: [
     '&story:*:hint',
@@ -33,10 +40,9 @@ const RULES = {
   ],
   hintPublisher: ['&story:*:hint', '+publish', '+ping'],
   cache: ['~cache:*', '+get', '+set', '+del', '+ping'],
-} as const;
-type User = keyof typeof RULES;
+};
 
-const urls = {} as Record<User, string>;
+const urls: Partial<Record<User, string>> = {};
 const opened: { destroy?: () => void; close?: () => void }[] = [];
 let admin: RedisClient;
 
@@ -49,7 +55,7 @@ const until = async (done: () => boolean): Promise<void> => {
 };
 
 async function client(user: User): Promise<RedisClient> {
-  const redis = createRedisClient(urls[user], () => undefined);
+  const redis = createRedisClient(must(urls[user]), () => undefined);
   opened.push(redis);
   await redis.connect();
   return redis;
@@ -57,15 +63,15 @@ async function client(user: User): Promise<RedisClient> {
 
 async function subscriber(user: User) {
   let ready = false;
-  const redis = createRedisClient(urls[user], () => undefined);
+  const redis = createRedisClient(must(urls[user]), () => undefined);
   const duplicate = redis.duplicate.bind(redis);
-  redis.duplicate = ((options: Parameters<typeof duplicate>[0]) => {
+  redis.duplicate = (options) => {
     const connection = duplicate(options);
     connection.on('ready', () => {
       ready = true;
     });
     return connection;
-  }) as typeof redis.duplicate;
+  };
   const created = createSubscriber(redis, () => undefined);
   opened.push(created);
   await created.connect();
@@ -84,7 +90,7 @@ before(async () => {
   assert.equal(target.hostname, '127.0.0.1', 'loopback only');
   admin = createRedisClient(adminUrl, () => undefined);
   await admin.connect();
-  for (const [user, rules] of Object.entries(RULES)) {
+  for (const user of USERS) {
     const name = `${user}-${suffix}`;
     const password = randomBytes(24).toString('hex');
     await admin.sendCommand([
@@ -94,10 +100,10 @@ before(async () => {
       'reset',
       'on',
       `>${password}`,
-      ...rules,
+      ...RULES[user],
     ]);
     const url = `redis://${name}:${password}@${target.host}`;
-    urls[user as User] = must(readRedisConfig({ REDIS_URL: url })).url;
+    urls[user] = must(readRedisConfig({ REDIS_URL: url })).url;
   }
 });
 

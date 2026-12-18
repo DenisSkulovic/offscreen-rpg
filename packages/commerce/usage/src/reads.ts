@@ -110,7 +110,7 @@ async function attemptsOf(
     source: a.source,
     provider: a.provider,
     item: a.item,
-    state: a.state as AttemptView['state'],
+    state: a.state,
     amountMicrousd: a.amountMicrousd,
     effectId: a.effectId,
     costUsd: a.costUsd,

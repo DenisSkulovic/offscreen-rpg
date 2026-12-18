@@ -539,6 +539,9 @@ export default ts.config(
     rules: {
       '@typescript-eslint/naming-convention': ['error', ...NAMING],
       'no-restricted-syntax': ['error', NO_ENUM, NO_DOUBLE_ASSERTION],
+      // An assertion may widen (`as Base`) or follow a check TypeScript can see; it may not claim
+      // a narrower type than the value has. Validate, narrow with a guard, or fix the type.
+      '@typescript-eslint/no-unsafe-type-assertion': 'error',
     },
   },
   {

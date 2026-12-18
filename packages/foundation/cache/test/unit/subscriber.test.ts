@@ -97,7 +97,7 @@ test('CA-12 subscribe while not connected rejects at once and registers nothing'
       created.subscribe('ca12-early', (message) => seen.push(message)),
       200,
     ),
-    (error) => (error as Error).message !== 'stalled',
+    (error) => !(error instanceof Error) || error.message !== 'stalled',
   );
   await created.connect();
   await sleep(50);

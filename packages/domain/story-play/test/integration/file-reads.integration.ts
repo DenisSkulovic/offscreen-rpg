@@ -12,7 +12,6 @@ import {
   seedStory,
   newBaseCollection,
   replaceExecutor,
-  type WorkingHarness,
 } from '../fixtures/rows.js';
 import {
   composeFor,
@@ -127,7 +126,7 @@ test('a root listing under a replaced executor is denied', async () => {
     storyId: w.started.storyId,
     attemptId: w.started.attemptId,
     owner: { userId: w.started.userId },
-  } as WorkingHarness);
+  });
   const listing = await w.run('list_files', { path: '/' });
   assert.deepEqual(listing.outcome, {
     kind: 'denied',

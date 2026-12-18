@@ -6,7 +6,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { queriesOf, searchDatabase } from '../fixtures/queued-database.js';
 import { must } from '../fixtures/must.js';
-import { normalizeMaskedIds } from '../../src/search/mask.js';
+import { normalizedMaskedIds } from '../fixtures/masked.js';
 import { documentHistory } from '../../src/search/history.js';
 import {
   MAX_MASKED_DOCUMENTS,
@@ -119,11 +119,9 @@ test('cursors round-trip and every malformed form is rejected', () => {
 });
 
 test('content statement is scoped, masked before ranking, per chunk and keyset ordered', () => {
-  const masked = (
-    normalizeMaskedIds(new Set([M1.toUpperCase(), M2.toUpperCase()])) as {
-      ids: ReadonlySet<string>;
-    }
-  ).ids;
+  const masked = normalizedMaskedIds(
+    new Set([M1.toUpperCase(), M2.toUpperCase()]),
+  );
   const { sql: text, params } = render(
     buildContentStatement(
       ref,

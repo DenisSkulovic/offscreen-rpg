@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { must } from '../fixtures/must';
+import { readJournal } from '../fixtures/journal';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import {
   applyMigrations,
@@ -37,9 +38,7 @@ function historyWithSecondEntry(when: number): string {
   cpSync(FIXTURE, dir, { recursive: true });
   writeFileSync(join(dir, '0001_second.sql'), 'SELECT 1;\n');
   const journalPath = join(dir, 'meta/_journal.json');
-  const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as {
-    entries: unknown[];
-  };
+  const journal = readJournal(journalPath);
   journal.entries.push({
     idx: 1,
     version: '7',

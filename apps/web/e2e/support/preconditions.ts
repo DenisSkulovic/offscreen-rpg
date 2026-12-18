@@ -71,16 +71,14 @@ export function checkPreconditions(
     throw new NotRunError(`provider credentials present: ${keys.join(', ')}`);
   }
 
-  const [adminUrl, redisUrl, temporalCli, endpoint, bucket, id, secret] =
-    REQUIRED_ENV.map((name) => env[name] ?? '') as [
-      string,
-      string,
-      string,
-      string,
-      string,
-      string,
-      string,
-    ];
+  const required = (name: (typeof REQUIRED_ENV)[number]) => env[name] ?? '';
+  const adminUrl = required('DB_TEST_ADMIN_URL');
+  const redisUrl = required('CACHE_TEST_REDIS_URL');
+  const temporalCli = required('TEMPORAL_CLI');
+  const endpoint = required('E2E_S3_ENDPOINT');
+  const bucket = required('E2E_S3_BUCKET');
+  const id = required('E2E_S3_ACCESS_KEY_ID');
+  const secret = required('E2E_S3_SECRET_ACCESS_KEY');
   for (const [name, value] of [
     ['DB_TEST_ADMIN_URL', adminUrl],
     ['CACHE_TEST_REDIS_URL', redisUrl],

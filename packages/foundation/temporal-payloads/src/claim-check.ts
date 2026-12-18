@@ -16,6 +16,7 @@ import {
   metadataString,
   PayloadDecodeError,
 } from './codec.js';
+import { fieldOf } from './field.js';
 
 /** Encrypted payloads larger than this are stored in object storage. */
 export const CLAIM_THRESHOLD_BYTES = 131_072;
@@ -127,10 +128,9 @@ function parseClaim(data: Uint8Array | null | undefined): {
   size: number;
 } {
   try {
-    const claim = JSON.parse(
-      Buffer.from(data ?? []).toString('utf8'),
-    ) as Record<string, unknown>;
-    const { sha256, size } = claim;
+    const claim: unknown = JSON.parse(Buffer.from(data ?? []).toString('utf8'));
+    const sha256 = fieldOf(claim, 'sha256');
+    const size = fieldOf(claim, 'size');
     if (
       typeof sha256 === 'string' &&
       sha256Pattern.test(sha256) &&

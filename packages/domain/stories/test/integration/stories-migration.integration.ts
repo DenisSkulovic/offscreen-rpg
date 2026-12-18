@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { Client } from 'pg';
+import { z } from 'zod';
 import { createCollection } from '@offscreen/document-collections';
 import { applyMigrations } from '@offscreen/db/migrate';
 import { createProfile } from '@offscreen/storyteller';
@@ -38,13 +39,15 @@ let fx: StoriesFixture;
 let admin: Client;
 let history: string;
 
+const journalSchema = z.looseObject({
+  entries: z.array(z.looseObject({ idx: z.number() })),
+});
+
 before(async () => {
   history = mkdtempSync(join(tmpdir(), 'sty-history-'));
   cpSync(REAL_HISTORY, history, { recursive: true });
   const file = join(history, 'meta/_journal.json');
-  const journal = JSON.parse(readFileSync(file, 'utf8')) as {
-    entries: { idx: number }[];
-  };
+  const journal = journalSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
   journal.entries = journal.entries.filter((e) => e.idx <= PREVIOUS_HEAD);
   writeFileSync(file, JSON.stringify(journal));
   fx = await provision(history);

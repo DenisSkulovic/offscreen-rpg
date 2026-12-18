@@ -71,11 +71,12 @@ function readSavedPanels(): string | null {
 
 function parsePanels(saved: string | null): OpenPanels {
   try {
-    const parsed = JSON.parse(saved ?? 'null') as Partial<OpenPanels> | null;
-    return {
-      documents: parsed?.documents === true,
-      agent: parsed?.agent === true,
-    };
+    const parsed: unknown = JSON.parse(saved ?? 'null');
+    const isOpen = (name: keyof OpenPanels) =>
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      Reflect.get(parsed, name) === true;
+    return { documents: isOpen('documents'), agent: isOpen('agent') };
   } catch {
     return ALL_CLOSED;
   }

@@ -116,7 +116,7 @@ export const collectionOperation = pgTable(
     action: text('action').notNull(),
     digest: text('digest').notNull(),
     // Minimal typed immutable result; never a raw body.
-    resultKind: text('result_kind').notNull(),
+    resultKind: text('result_kind', { enum: OPERATION_RESULT_KINDS }).notNull(),
     resultEdition: integer('result_edition'),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
@@ -463,7 +463,7 @@ export const collectionGrant = pgTable(
   {
     collectionId: uuid('collection_id').notNull(),
     userId: text('user_id').notNull(),
-    role: text('role').notNull(),
+    role: text('role', { enum: GRANT_ROLES }).notNull(),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [

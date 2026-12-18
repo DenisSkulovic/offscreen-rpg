@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getTableConfig } from 'drizzle-orm/pg-core';
+import { is } from 'drizzle-orm';
+import { PgTable, getTableConfig } from 'drizzle-orm/pg-core';
 import * as tables from '../../src/db/tables.js';
 
 const shape = Object.fromEntries(
   Object.values(tables)
-    .filter((value) => typeof value === 'object' && !Array.isArray(value))
+    .filter((value) => is(value, PgTable))
     .map((table) => {
-      const config = getTableConfig(
-        table as Parameters<typeof getTableConfig>[0],
-      );
+      const config = getTableConfig(table);
       return [config.name, config.columns.map((column) => column.name)];
     }),
 );
@@ -81,9 +80,8 @@ test('the ten tables and their columns match the literal list', () => {
   });
 });
 
-const configOf = (table: unknown) =>
-  getTableConfig(table as Parameters<typeof getTableConfig>[0]);
-const constraintNames = (table: unknown) => {
+const configOf = getTableConfig;
+const constraintNames = (table: PgTable) => {
   const config = configOf(table);
   return {
     checks: config.checks.map((c) => c.name),
@@ -99,7 +97,7 @@ test('every foreign key is RESTRICT, except the base (NO ACTION) and the chunk c
     collection_search_chunk_text_fkey: 'cascade',
   };
   for (const table of Object.values(tables)) {
-    if (typeof table !== 'object' || Array.isArray(table)) {
+    if (!is(table, PgTable)) {
       continue;
     }
     const config = configOf(table);

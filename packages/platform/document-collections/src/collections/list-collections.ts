@@ -119,7 +119,7 @@ function decodeListCursor(
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return undefined;
   }
-  const { h, t, c, ...rest } = value as Record<string, unknown>;
+  const { h, t, c, ...rest } = Object.fromEntries(Object.entries(value));
   if (Object.keys(rest).length > 0) {
     return undefined;
   }

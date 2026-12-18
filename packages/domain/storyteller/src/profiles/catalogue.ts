@@ -10,7 +10,7 @@ import {
 import { builtinRootId } from '../builtins/digest.js';
 import type { ProfilePin } from './selection.js';
 import type { WriterFacingSettingsV1 } from '../settings/writer-facing.js';
-import { creativeDefaultsOf } from './content.js';
+import { creativeDefaultsOf, presentationOf } from './content.js';
 import {
   cataloguePage,
   decodeCatalogueCursor,
@@ -220,7 +220,7 @@ export async function listSelectableProfiles(
       builtinKey: row.builtinKey,
       name: row.name,
       description: row.description,
-      presentation: row.presentation as Record<string, string>,
+      presentation: presentationOf(row.presentation),
       creativeDefaults: creativeDefaultsOf(row.creativeDefaults),
     })),
     ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }),
@@ -287,7 +287,7 @@ export async function defaultProfile(db: Db): Promise<DefaultProfileResult> {
     builtinKey: row.builtinKey,
     name: row.name,
     description: row.description,
-    presentation: row.presentation as Record<string, string>,
+    presentation: presentationOf(row.presentation),
     creativeDefaults,
   };
 }

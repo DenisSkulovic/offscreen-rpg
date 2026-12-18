@@ -20,6 +20,7 @@ import {
   type StorySnapshot,
   storyViewOptions,
 } from './queries';
+import { abortSignalOf } from './abort-signal-of';
 import { pointerKey } from './command-record-key';
 
 /**
@@ -215,9 +216,7 @@ export function useCommand({ storyId, ownerTag }: UseCommandOptions) {
   const inFlightRef = useRef(false);
 
   const refresh = () =>
-    client.invalidateQueries({
-      queryKey: storyKeys.story(ownerTag, storyId),
-    });
+    client.invalidateQueries({ queryKey: storyKeys.story(ownerTag, storyId) });
 
   // Each refresh is awaited, so the controls stay disabled until the story is read again.
   const submit = useMutation({
@@ -229,7 +228,7 @@ export function useCommand({ storyId, ownerTag }: UseCommandOptions) {
       { meta },
     ): Promise<CommandNotice | null> => {
       // Aborted once the session scope is known to be over.
-      const scope = meta?.scope as AbortSignal | undefined;
+      const scope = abortSignalOf(meta?.scope);
       let quote: CommandQuoteResponse;
       try {
         quote = await requestQuote(ownerTag, storyId, request);

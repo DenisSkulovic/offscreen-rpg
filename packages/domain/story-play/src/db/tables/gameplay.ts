@@ -14,6 +14,7 @@ import {
   type PgTableExtraConfigValue,
 } from 'drizzle-orm/pg-core';
 import { story, storyConfiguration } from '@offscreen/stories/db';
+import { OPENING_POLICIES } from '../../schemas/commands.js';
 import { hex64, inList, ts } from './columns.js';
 
 export const ADMISSION_PURPOSES = [
@@ -27,7 +28,6 @@ export const PUBLICATION_PROVENANCES = ['generated', 'authored'] as const;
 export const PUBLICATION_DOCUMENT_ROLES = ['passage', 'supporting'] as const;
 /** At most this many immutable at-hand rows per publication (CHANGE Relations). */
 export const MAX_AT_HAND = 20;
-export { OPENING_POLICIES } from '../../schemas/commands.js';
 export const OPENING_BLOCKS = [
   'funding_unavailable',
   'consent_expired',
@@ -75,8 +75,8 @@ export const storyPlayAdmission = pgTable(
       ),
     // NULL exactly at base 0; the composite base FK to story_publication is below (MATCH SIMPLE).
     baseKind: text('base_kind'),
-    openingPolicy: text('opening_policy'),
-    openingBlock: text('opening_block'),
+    openingPolicy: text('opening_policy', { enum: OPENING_POLICIES }),
+    openingBlock: text('opening_block', { enum: OPENING_BLOCKS }),
     chosenOptionOrdinal: integer('chosen_option_ordinal'),
     // Historical identifier, deliberately without an FK: admissions outlive member removal.
     memberId: uuid('member_id').notNull(),
@@ -249,7 +249,7 @@ export const storyPlayCommand = pgTable(
   {
     actorUserId: text('actor_user_id').notNull(),
     commandKey: text('command_key').notNull(),
-    kind: text('kind').notNull(),
+    kind: text('kind', { enum: COMMAND_KINDS }).notNull(),
     // Complete escaped canonical JSON; exact equality is authoritative.
     intent: text('intent').notNull(),
     intentDigest: text('intent_digest').notNull(),
@@ -408,7 +408,7 @@ export const storyPublicationDocument = pgTable(
     publicationId: uuid('publication_id').notNull(),
     documentId: uuid('document_id').notNull(),
     versionId: uuid('version_id').notNull(),
-    role: text('role').notNull(),
+    role: text('role', { enum: PUBLICATION_DOCUMENT_ROLES }).notNull(),
   },
   (t) => [
     primaryKey({

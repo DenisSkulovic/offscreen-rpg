@@ -4,6 +4,7 @@
 // `runWriterTurn` and the real bindings; admissions are seeded (the funded commands have their own
 // suites) and publications go through the internal bodies by relative import (PD-2). Nothing is activated.
 // Tests share the Scenario A story and run in file order.
+import { z } from 'zod';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -302,7 +303,7 @@ const scopeOf = (path: string): string => {
   if (path.startsWith('/drafts/')) {
     return 'draft';
   }
-  return `adoption:${A.lore.collectionId}@${String(A.lore.edition)}`;
+  return `adoption:${loreOf().collectionId}@${String(loreOf().edition)}`;
 };
 
 /**
@@ -342,13 +343,13 @@ async function census(
       } else if (name === 'write_file') {
         assert.equal(
           row.result_digest,
-          sha256((input as { content: string }).content),
+          sha256(z.object({ content: z.string() }).parse(input).content),
           what,
         );
       } else if (name === 'submit_proposal') {
         assert.equal(
           row.result_digest,
-          (outcome.output as { sealed: string }).sealed,
+          z.object({ sealed: z.string() }).parse(outcome.output).sealed,
           what,
         );
       }
@@ -363,7 +364,7 @@ async function census(
     if (name === 'read_file') {
       assert.deepEqual(
         served.map((o) => o.scope),
-        [scopeOf((input as { path: string }).path)],
+        [scopeOf(z.object({ path: z.string() }).parse(input).path)],
         what,
       );
     } else if (BODYLESS.has(name)) {
@@ -386,9 +387,20 @@ interface ScenarioA {
   passageIds: string[];
   draftId: string;
   attempts: StartedAttempt[];
-  lore: Awaited<ReturnType<typeof newBaseCollection>>;
+  lore?: Awaited<ReturnType<typeof newBaseCollection>>;
 }
-const A = {} as ScenarioA;
+const A: ScenarioA = {
+  storyId: '',
+  admissionId: '',
+  foundationId: '',
+  passageIds: [],
+  draftId: '',
+  attempts: [],
+};
+const loreOf = () => {
+  assert.ok(A.lore);
+  return A.lore;
+};
 
 test('Scenario A / initialization: scripted model researches, writes, seals; the foundation publishes at sequence 1', async () => {
   const lore = await newBaseCollection(fx.runtime, alice.userId, {
@@ -586,7 +598,8 @@ test('Scenario A / opening: passage ordinal 1 publishes at sequence 2', async ()
     [2, 'passage', 1, 'generated'],
   );
   assert.equal(p.prior_publication_id, A.foundationId);
-  assert.equal((p.offered_intentions as unknown[]).length, 3);
+  assert.ok(Array.isArray(p.offered_intentions));
+  assert.equal(p.offered_intentions.length, 3);
   A.passageIds = [p.id];
 });
 
@@ -693,7 +706,8 @@ test('Scenario A / continuation 1: stale-read protection after a concurrent writ
   const reread = run.results.filter(
     (r) =>
       r.name === 'read_file' &&
-      (r.input as { path?: string }).path === '/story/characters/a.md',
+      z.object({ path: z.string().optional() }).safeParse(r.input).data
+        ?.path === '/story/characters/a.md',
   );
   assert.equal(
     reread[1]?.outcome.kind,
@@ -807,7 +821,7 @@ test('Scenario A / continuation 2: draft read, published-passage refusal, recove
   assert.ok(editFile);
   const edit = editFile.outcome;
   assert.deepEqual(
-    [edit.kind, (edit as { code?: string }).code],
+    [edit.kind, 'code' in edit ? edit.code : undefined],
     ['recoverable', 'published-passage'],
   );
   const subs = run.results.filter((r) => r.name === 'submit_proposal');
@@ -974,7 +988,8 @@ test('Scenario B: authored prepared opening publishes ordinal 1 at sequence 1, t
     [p.sequence, p.kind, p.provenance, p.passage_ordinal, p.attempt_id],
     [1, 'passage', 'authored', 1, null],
   );
-  assert.equal((p.offered_intentions as unknown[]).length, 3);
+  assert.ok(Array.isArray(p.offered_intentions));
+  assert.equal(p.offered_intentions.length, 3);
   assert.equal(
     (
       await queryOne<CountRow>(
@@ -1170,9 +1185,9 @@ test('CAM-Q5: at-hand rows per publication drop scratch and unselected files and
     [
       [
         1,
-        `adoption:${A.lore.collectionId}@${String(A.lore.edition)}`,
+        `adoption:${loreOf().collectionId}@${String(loreOf().edition)}`,
         (() => {
-          const doc = A.lore.documents.get('lore/rivers.md');
+          const doc = loreOf().documents.get('lore/rivers.md');
           assert.ok(doc);
           return doc.documentId;
         })(),
@@ -1375,9 +1390,13 @@ test('Grep safety: a polynomial pattern over /story returns incomplete deadline 
 });
 
 test('Export safety: exports cannot reach the publication or admission bodies; no non-test importer; commitManagedEdition stays in publication/', async () => {
-  const pkg = JSON.parse(
-    readFileSync(resolve(__dirname, '../../../package.json'), 'utf8'),
-  ) as { exports: Record<string, unknown> };
+  const pkg = z
+    .object({ exports: z.record(z.string(), z.unknown()) })
+    .parse(
+      JSON.parse(
+        readFileSync(resolve(__dirname, '../../../package.json'), 'utf8'),
+      ),
+    );
   assert.deepEqual(Object.keys(pkg.exports).sort(), [
     '.',
     './activities',

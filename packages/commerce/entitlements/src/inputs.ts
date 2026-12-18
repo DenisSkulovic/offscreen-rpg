@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FEATURE_NAMES, type Feature } from './catalog.js';
+import { FEATURE_NAMES } from './catalog.js';
 
 /* Input bounds (ENT-17) and the refusal shape shared by every call. */
 
@@ -9,7 +9,7 @@ export const bytes = (max: number) =>
     return length >= 1 && length <= max;
   });
 export const userId = bytes(256);
-export const feature = z.enum(FEATURE_NAMES as [Feature, ...Feature[]]);
+export const feature = z.enum(FEATURE_NAMES);
 export const lookup = z.strictObject({ userId, feature });
 
 export interface Denied<R extends string> {

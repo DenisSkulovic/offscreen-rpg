@@ -1,8 +1,8 @@
 // The identity store's integrity, the administration reads, rate limits and outbound traffic.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
+import { z } from 'zod';
 import {
   createAuth,
   findLocalAdminUserIdByEmail,
@@ -16,6 +16,8 @@ import {
   instance,
   must,
   runtimeStore,
+  portOf,
+  rowsOf,
   sql,
   unreachableStore,
   useNativeStore,
@@ -32,16 +34,28 @@ useNativeStore(() => {
 
 const userIdFor = async (githubId: number) =>
   (
-    await sql<{ id: string }>(
+    await rowsOf(
       `SELECT user_id id FROM account WHERE account_id = '${String(githubId)}'`,
+      z.object({ id: z.string() }),
     )
   )[0]?.id ?? '';
 
+const countRow = z.object({ n: z.coerce.number() });
+const errorCode = z.object({
+  code: z.string().optional(),
+  cause: z.object({ code: z.string().optional() }).optional(),
+});
+/** The SQLSTATE of a refused statement, on the error or on its cause. */
+const pgCode = (error: unknown) => {
+  const parsed = errorCode.safeParse(error);
+  return parsed.success
+    ? (parsed.data.cause?.code ?? parsed.data.code)
+    : undefined;
+};
+
 const refused = (query: string) =>
   assert.rejects(sql(query), (error: unknown) => {
-    const code =
-      (error as { cause?: { code?: string }; code?: string }).cause?.code ??
-      (error as { code?: string }).code;
+    const code = pgCode(error);
     // unique_violation, foreign_key_violation
     assert.ok(['23505', '23503'].includes(code ?? ''), String(code));
     return true;
@@ -71,9 +85,10 @@ test('AN-39 an association or session needs an existing user, and removing the u
   await github.signIn({ id: 403, email: 'a403@example.test' });
   const id = await userIdFor(403);
   await sql(`DELETE FROM "user" WHERE id = '${id}'`);
-  const left = await sql<{ n: number }>(
+  const left = await rowsOf(
     `SELECT (SELECT count(*) FROM account WHERE user_id = '${id}')
           + (SELECT count(*) FROM session WHERE user_id = '${id}') AS n`,
+    countRow,
   );
   assert.equal(Number(left[0]?.n), 0);
 });
@@ -149,8 +164,9 @@ test('AN-48 limits are counted per address and path in the store, across instanc
     }
     return counts;
   };
-  const before = await sql<{ n: number }>(
+  const before = await rowsOf(
     'SELECT count(*)::int n FROM verification',
+    countRow,
   );
   assert.deepEqual(
     await burst(replicas, '/sign-in/social', 8, {
@@ -159,8 +175,9 @@ test('AN-48 limits are counted per address and path in the store, across instanc
     }),
     { 200: 3, 429: 5 },
   );
-  const after = await sql<{ n: number }>(
+  const after = await rowsOf(
     'SELECT count(*)::int n FROM verification',
+    countRow,
   );
   assert.equal(
     Number(after[0]?.n) - Number(before[0]?.n),
@@ -190,7 +207,7 @@ test('AN-45 the instance sends no telemetry, though the SDK would if it were on'
   });
   await new Promise<void>((done) => sink.listen(0, '127.0.0.1', done));
   const previous = process.env.BETTER_AUTH_TELEMETRY_ENDPOINT;
-  process.env.BETTER_AUTH_TELEMETRY_ENDPOINT = `http://127.0.0.1:${String((sink.address() as AddressInfo).port)}/t`;
+  process.env.BETTER_AUTH_TELEMETRY_ENDPOINT = `http://127.0.0.1:${String(portOf(sink))}/t`;
   const settle = () => new Promise((done) => setTimeout(done, 500));
   try {
     const product = createAuth(runtimeStore().db, CONFIG);
@@ -223,8 +240,9 @@ test('AN-45 the instance sends no telemetry, though the SDK would if it were on'
 const rowsWhere = async (table: string, where: string) =>
   Number(
     (
-      await sql<{ n: number }>(
+      await rowsOf(
         `SELECT count(*)::int n FROM ${table} WHERE ${where}`,
+        countRow,
       )
     )[0]?.n,
   );

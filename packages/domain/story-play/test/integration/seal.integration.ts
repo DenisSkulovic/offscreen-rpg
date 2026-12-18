@@ -1,6 +1,7 @@
 // WVW-08 T06b part 2 native suite: the seal (`sealProposal`) and the writer composition over the
 // real database. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only); serial. No model, no network:
 // the model is a scripted `generateStep` port.
+import { z } from 'zod';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
@@ -71,6 +72,10 @@ after(async () => {
 });
 
 /** A signal that is never aborted. */
+const grepOutcome = z.object({
+  output: z.object({ matches: z.array(z.object({ path: z.string() })) }),
+});
+
 const live = new AbortController().signal;
 
 interface CountRow extends Record<string, unknown> {
@@ -362,7 +367,7 @@ test('a failure after the passage content is written leaves no content, receipt,
         live,
       ),
       (e) =>
-        String((e as { cause?: unknown }).cause ?? e).includes(
+        String(e instanceof Error ? (e.cause ?? e) : e).includes(
           'injected seal fault',
         ),
     );
@@ -1001,9 +1006,9 @@ test('composeWriterMission over the real database: read a base document, grep th
   // The grep covered the working candidate.
   const grepLog = log[1];
   assert.ok(grepLog);
-  const grepPaths = (
-    grepLog.outcome as { output: { matches: { path: string }[] } }
-  ).output.matches.map((m) => m.path);
+  const grepPaths = grepOutcome
+    .parse(grepLog.outcome)
+    .output.matches.map((m) => m.path);
   assert.ok(
     grepPaths.some((p) => p.startsWith('/story/')),
     JSON.stringify(grepPaths),
@@ -1099,9 +1104,9 @@ test('grep across mounts includes a /reference edition mount (SOURCE DEFECT if f
   assert.equal(outcome.code, 'ok', JSON.stringify([outcome, log]));
   const grepLog = log[1];
   assert.ok(grepLog);
-  const paths = (
-    grepLog.outcome as { output: { matches: { path: string }[] } }
-  ).output.matches.map((m) => m.path);
+  const paths = grepOutcome
+    .parse(grepLog.outcome)
+    .output.matches.map((m) => m.path);
   assert.ok(
     paths.some((p) => p.startsWith('/story/')),
     JSON.stringify(paths),
@@ -1327,10 +1332,10 @@ test('abort during a lock wait or after the sealing write, or a passed deadline,
   const db = aroundSealTransaction(ctx.db, {
     start: (tx) => {
       const update = tx.update.bind(tx);
-      tx.update = ((table: Parameters<typeof update>[0]) => {
+      tx.update = (table) => {
         late.abort();
         return update(table);
-      }) as typeof tx.update;
+      };
     },
   });
   await assertStoppedWithoutEffect(

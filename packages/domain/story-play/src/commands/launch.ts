@@ -62,6 +62,7 @@ import { insertFundedAttempt, persistAdmission } from './records.js';
 import { refuse, refused, type Refused, type Unknown } from './refusals.js';
 import {
   requireReadCommitted,
+  hintStoryChanged,
   runFundedAdmission,
   runPreparedLaunchTransaction,
 } from './transaction.js';
@@ -552,11 +553,7 @@ export async function launchStory(
     );
   }
   if (result.status === 'admitted') {
-    try {
-      await deps.hints?.storyChanged(result.storyId);
-    } catch {
-      // The admission is committed; a lost hint must not change its result.
-    }
+    await hintStoryChanged(deps.hints, result.storyId);
   }
   return result;
 }

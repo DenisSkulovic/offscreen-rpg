@@ -167,9 +167,12 @@ export function readStoryConfig(env: Record<string, string | undefined>) {
   try {
     objectStorage = readObjectStorageConfig(env);
   } catch (error) {
-    throw new Error(`Invalid API configuration: ${(error as Error).message}`, {
-      cause: error,
-    });
+    throw new Error(
+      `Invalid API configuration: ${error instanceof Error ? error.message : String(error)}`,
+      {
+        cause: error,
+      },
+    );
   }
   return {
     quoteTtlSeconds: data.STORY_QUOTE_TTL,

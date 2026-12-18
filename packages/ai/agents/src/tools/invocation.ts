@@ -2,6 +2,7 @@
 // the operation, a private per-call effect sink filled before any projection, and the classification
 // of what happened into one ToolOutcome. A refusal is trusted only when the effect is known to be none.
 import type { JSONValue, Tool } from 'ai';
+import type { z } from 'zod';
 import { jsonText } from '../canonical-json.js';
 import type { ToolOutcome } from '../turn/ports.js';
 
@@ -49,7 +50,7 @@ export interface LocalToolBinding {
   readonly name: string;
   readonly kind: 'read' | 'write';
   /** Native schema-only definition (no `execute`); the only part that may reach the model. */
-  readonly definition: Tool;
+  readonly definition: Tool & { inputSchema: z.ZodType };
   invoke(input: unknown, context: InvocationContext): Promise<InvocationResult>;
 }
 
@@ -76,7 +77,7 @@ function hasUnsafeKey(value: unknown, depth = 0): boolean {
       (key) =>
         typeof key === 'symbol' ||
         UNSAFE_KEYS.has(key) ||
-        hasUnsafeKey((value as Record<string, unknown>)[key], depth + 1),
+        hasUnsafeKey(Reflect.get(value, key), depth + 1),
     );
   }
   return false;

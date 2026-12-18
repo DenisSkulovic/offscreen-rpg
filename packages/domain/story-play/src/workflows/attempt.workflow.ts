@@ -11,6 +11,7 @@ import type { StepObservation, TurnPorts } from '@offscreen/agents/turn';
 import type { SkippedCall, StoryPlayActivities } from '../activities/types.js';
 import type { ReadObservation } from '../writing/tools/read-observations.js';
 import { runWriterTurn, WRITER_EXECUTION } from '../writing/run.js';
+import { parseStoredObservation } from './stored-observation.js';
 
 const control = proxyActivities<StoryPlayActivities>({
   startToCloseTimeout: '5 minutes',
@@ -104,7 +105,7 @@ export async function attemptWorkflow({
         }
         if (found.kind === 'terminal') {
           if (found.result !== undefined) {
-            return JSON.parse(found.result) as StepObservation;
+            return parseStoredObservation(found.result);
           }
           const kind =
             found.status === 'refused' || found.status === 'cancelled'

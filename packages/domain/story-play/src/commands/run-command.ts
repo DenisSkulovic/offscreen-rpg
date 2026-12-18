@@ -43,7 +43,11 @@ import {
   type Unknown,
 } from './refusals.js';
 import { admitRetryAttempt, type RetryTarget } from './retry.js';
-import { requireReadCommitted, runFundedAdmission } from './transaction.js';
+import {
+  hintStoryChanged,
+  requireReadCommitted,
+  runFundedAdmission,
+} from './transaction.js';
 
 /*
  * The finance-first commands on an existing story (shared contracts section 2.3). Lock order: finance lock, actor and payer, command key, story root, shared
@@ -194,11 +198,7 @@ async function acceptStoryCommand(
     },
   );
   if (result.status === 'admitted') {
-    try {
-      await deps.hints?.storyChanged(storyId);
-    } catch {
-      // The admission is committed; a lost hint must not change its result.
-    }
+    await hintStoryChanged(deps.hints, storyId);
   }
   return result;
 }

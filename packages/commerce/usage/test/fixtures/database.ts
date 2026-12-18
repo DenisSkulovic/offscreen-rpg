@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from 'pg';
+import { z } from 'zod';
 import { createDatabase, readDatabaseConfig, type Db } from '@offscreen/db';
 import { applyMigrations } from '@offscreen/db/migrate';
 import { must } from './must.js';
@@ -37,9 +38,9 @@ function historyUpTo(lastTag: string): string {
   const dir = mkdtempSync(join(tmpdir(), 'usage-history-'));
   cpSync(HISTORY, dir, { recursive: true });
   const journalPath = join(dir, 'meta/_journal.json');
-  const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as {
-    entries: { tag: string }[];
-  };
+  const journal = z
+    .looseObject({ entries: z.array(z.looseObject({ tag: z.string() })) })
+    .parse(JSON.parse(readFileSync(journalPath, 'utf8')));
   const last = journal.entries.findIndex((e) => e.tag === lastTag);
   assert.ok(last >= 0, `no migration ${lastTag}`);
   for (const entry of journal.entries.slice(last + 1)) {

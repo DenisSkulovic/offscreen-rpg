@@ -1,6 +1,7 @@
 // Session reads and sign-out through the instance, over real PostgreSQL.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { z } from 'zod';
 import { createAuth, resolveSession } from '../../src/index.js';
 import {
   Jar,
@@ -10,6 +11,8 @@ import {
   instance,
   sessionCookieSet,
   sessions,
+  codeOf,
+  rowsOf,
   sql,
   tokenOf,
   unreachableStore,
@@ -33,8 +36,9 @@ const read = (
 ) => resolveSession(on, new Headers({ cookie: jar.header(), ...extra }));
 const expiry = async (token: string) =>
   (
-    await sql<{ e: string }>(
+    await rowsOf(
       `SELECT expires_at::text e FROM session WHERE token = '${token}'`,
+      z.object({ e: z.string() }),
     )
   )[0]?.e;
 
@@ -43,8 +47,9 @@ const expiry = async (token: string) =>
 test('AN-17 AN-41 a stored session authenticates its own user, whatever else the caller sends', async () => {
   const { jar } = await github.signIn({ id: 301, email: 'a301@example.test' });
   const other = await github.signIn({ id: 302, email: 'a302@example.test' });
-  const [{ id } = { id: '' }] = await sql<{ id: string }>(
+  const [{ id } = { id: '' }] = await rowsOf(
     `SELECT user_id id FROM account WHERE account_id = '301'`,
+    z.object({ id: z.string() }),
   );
   const otherRead = await read(other.jar);
   assert.ok(otherRead.status === 'authenticated');
@@ -87,11 +92,9 @@ test('AN-19 an unreachable store is unavailable', async () => {
 test('AN-21 AN-47 reads verify the store on every instance and never extend the session', async () => {
   const { jar } = await github.signIn({ id: 305, email: 'a305@example.test' });
   const token = tokenOf(jar);
-  const [{ created, expires } = { created: 0, expires: 0 }] = await sql<{
-    created: number;
-    expires: number;
-  }>(
+  const [{ created, expires } = { created: 0, expires: 0 }] = await rowsOf(
     `SELECT extract(epoch FROM created_at)::float8 created, extract(epoch FROM expires_at)::float8 expires FROM session WHERE token = '${token}'`,
+    z.object({ created: z.number(), expires: z.number() }),
   );
   assert.ok(expires - created <= 7 * 24 * 3600 + 1, 'lifetime');
   // Inside the SDK's renewal window: a renewing read would move the expiry.
@@ -189,10 +192,7 @@ test('AN-28 AN-44 an unconfirmed deletion answers 503 and keeps the cookie and t
           github.signOut(jar),
         );
         assert.equal(failed.status, 503, fault.name);
-        assert.equal(
-          ((await failed.json()) as { code: string }).code,
-          'SIGN_OUT_UNAVAILABLE',
-        );
+        assert.equal(await codeOf(failed), 'SIGN_OUT_UNAVAILABLE');
         assert.deepEqual(failed.headers.getSetCookie(), [], fault.name);
         assert.ok(!output.includes('injected-revocation-failure'));
       } finally {

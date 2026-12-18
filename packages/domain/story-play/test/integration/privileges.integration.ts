@@ -25,7 +25,8 @@ after(async () => {
   await fx.cleanup();
 });
 
-const denied = (e: unknown) => (e as { code?: string }).code === '42501';
+const denied = (e: unknown) =>
+  e instanceof Error && 'code' in e && e.code === '42501';
 const digest = (s: string) => createHash('sha256').update(s).digest('hex');
 
 async function contentRow(): Promise<{ storyId: string; digest: string }> {

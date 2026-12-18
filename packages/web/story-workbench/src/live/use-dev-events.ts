@@ -153,7 +153,7 @@ export function useDevEvents({
     };
 
     const receive = (message: Event) => {
-      const event = parseEvent((message as MessageEvent).data);
+      const event = parseEvent(Reflect.get(message, 'data'));
       if (
         event?.type === 'ready' &&
         event.owner === ownerTag &&

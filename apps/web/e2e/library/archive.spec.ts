@@ -1,5 +1,6 @@
 // W6-11 T04 cases 3 to 5. NOT RUN.
 import type { Page } from '@playwright/test';
+import { z } from 'zod';
 import { beginButton, FUNDING, quotePrepared } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
 
@@ -37,7 +38,7 @@ test('a delayed body of an earlier selection is never shown', async ({
     }
     first = false;
     const response = await route.fetch();
-    const body = (await response.json()) as object;
+    const body = z.record(z.string(), z.unknown()).parse(await response.json());
     await held;
     // The page may already have cancelled the request.
     await route
@@ -114,7 +115,7 @@ test('hostile Markdown renders as safe text without a network request', async ({
       return route.fallback();
     }
     const response = await route.fetch();
-    const body = (await response.json()) as object;
+    const body = z.record(z.string(), z.unknown()).parse(await response.json());
     await route.fulfill({
       response,
       json: { ...body, path: 'probe.md', text: hostile },

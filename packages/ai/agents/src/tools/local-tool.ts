@@ -1,6 +1,6 @@
 // A host-owned tool bound as a schema-only native definition plus a separate trusted invoke function
 // (AGT-47 to AGT-57): exact input validation, then the owner's operation under the shared settlement.
-import type { JSONValue, Tool } from 'ai';
+import type { JSONValue } from 'ai';
 import type { z } from 'zod';
 import {
   byteLength,
@@ -64,7 +64,7 @@ export function bindLocalTool<Input, Output extends JSONValue>(
   }
   const maxInputBytes = descriptor.maxInputBytes ?? DEFAULT_MAX_INPUT_BYTES;
   const maxOutputBytes = descriptor.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
-  const definition: Tool = Object.freeze({
+  const definition: LocalToolBinding['definition'] = Object.freeze({
     description: descriptor.description,
     inputSchema,
     outputSchema,

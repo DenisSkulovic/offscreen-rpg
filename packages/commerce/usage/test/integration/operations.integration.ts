@@ -26,6 +26,7 @@ import {
   run,
   show,
   tomorrow,
+  operationIdOf,
 } from '../fixtures/usage.js';
 
 let t: TestDatabase;
@@ -121,7 +122,7 @@ test('USG-14 an operation binds to one execution, once', async () => {
   const opened = await run(t.db, (tx, fin) =>
     openOperation(tx, fin, opening(accountId)),
   );
-  const { operationId } = opened as { operationId: string };
+  const operationId = operationIdOf(opened);
   const bind = (execution: string) =>
     run(t.db, (tx, fin) => bindExecution(tx, fin, { operationId, execution }));
   assert.deepEqual(await bind('exec-1'), { status: 'bound' });
@@ -138,7 +139,7 @@ test('USG-15 calls naming another execution, or coming before any binding, are r
   const opened = await run(t.db, (tx, fin) =>
     openOperation(tx, fin, opening(accountId)),
   );
-  const { operationId } = opened as { operationId: string };
+  const operationId = operationIdOf(opened);
   const reserve = (execution: string) =>
     run(t.db, (tx, fin) =>
       reserveAttempt(tx, fin, {
@@ -194,7 +195,7 @@ test('USG-15 an operation that was never bound closes without an execution', asy
   const opened = await run(t.db, (tx, fin) =>
     openOperation(tx, fin, opening(accountId)),
   );
-  const { operationId } = opened as { operationId: string };
+  const operationId = operationIdOf(opened);
   assert.deepEqual(
     await run(t.db, (tx, fin) =>
       closeOperation(tx, fin, {
@@ -415,7 +416,7 @@ test("USG-51 countOperations counts the account's operations of the mode opened 
     const opened = await run(t.db, (tx, fin) =>
       openOperation(tx, fin, opening(accountId)),
     );
-    return (opened as { operationId: string }).operationId;
+    return operationIdOf(opened);
   };
   const close = (operationId: string, outcome: 'delivered' | 'failed') =>
     run(t.db, (tx, fin) =>

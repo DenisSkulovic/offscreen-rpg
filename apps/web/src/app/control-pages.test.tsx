@@ -75,7 +75,10 @@ describe.each(routes)('Control %s', (_name, render) => {
   it('WEB-18 shows only the unavailable state when admission cannot be checked', async () => {
     refused(503, 'unavailable');
     const element = await render();
-    expect((element.type as { name: string }).name).toBe('ControlUnavailable');
+    const type: unknown = element.type;
+    expect(typeof type === 'function' ? type.name : undefined).toBe(
+      'ControlUnavailable',
+    );
     expect(element.props).toEqual({});
   });
 

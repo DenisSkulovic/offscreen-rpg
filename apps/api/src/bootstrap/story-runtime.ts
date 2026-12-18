@@ -13,6 +13,7 @@ import {
   writerAdmissionPolicy,
 } from '@offscreen/story-play/execution';
 import type { ExecutionMode } from '@offscreen/story-play/schemas';
+import { offscreenDeploymentSchema } from '@offscreen/story-play';
 import { createHintPublisher } from '@offscreen/story-play/progress';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
@@ -58,8 +59,9 @@ export async function createStoryRuntime(
   }
   const authority = composeStoryPlayAuthorities(policies);
   const storyRuntime = storyPlayRuntime({
-    deployment: env.OFFSCREEN_DEPLOYMENT as
-      'development-poc' | 'staging' | 'production' | undefined,
+    deployment: offscreenDeploymentSchema
+      .optional()
+      .parse(env.OFFSCREEN_DEPLOYMENT),
     scriptedRuntimeConfigured: authority.scripted !== undefined,
   });
   // The Worker's converter: it must be able to read what this Client starts.
@@ -93,10 +95,7 @@ export async function createStoryRuntime(
     subscriber,
     previewSubscriber,
     hints: { storyChanged: (storyId) => publisher.publish(storyId) },
-    writer: {
-      authority,
-      storyRuntime,
-    },
+    writer: { authority, storyRuntime },
     inspection,
     execution: { client, taskQueue },
     close: () =>

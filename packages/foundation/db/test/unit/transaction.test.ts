@@ -29,32 +29,32 @@ async function transact(script: Script = {}) {
   /** One entry per release: true when the connection was destroyed. */
   const releases: boolean[] = [];
   let callbackRuns = 0;
-  const connection = new EventEmitter() as EventEmitter &
-    Record<string, unknown>;
-  connection.query = (query: string | { text: string }) => {
-    const text = (typeof query === 'string' ? query : query.text).trim();
-    statements.push(text);
-    const command = must(text.split(/\s+/)[0]).toUpperCase();
-    if (
-      (command === 'BEGIN' && script.failBegin) ||
-      (command === 'ROLLBACK' && script.failRollback) ||
-      (command === 'COMMIT' && script.failCommit)
-    ) {
-      return Promise.reject(new Error(`${command} failed`));
-    }
-    const answer =
-      command === 'COMMIT' && script.commitAnswer
-        ? script.commitAnswer
-        : command;
-    return Promise.resolve({
-      command: answer,
-      rows: [],
-      rowCount: 0,
-      fields: [],
-      oid: 0,
-    });
-  };
-  connection.release = (destroy?: unknown) => releases.push(Boolean(destroy));
+  const connection = Object.assign(new EventEmitter(), {
+    query: (query: string | { text: string }) => {
+      const text = (typeof query === 'string' ? query : query.text).trim();
+      statements.push(text);
+      const command = must(text.split(/\s+/)[0]).toUpperCase();
+      if (
+        (command === 'BEGIN' && script.failBegin) ||
+        (command === 'ROLLBACK' && script.failRollback) ||
+        (command === 'COMMIT' && script.failCommit)
+      ) {
+        return Promise.reject(new Error(`${command} failed`));
+      }
+      const answer =
+        command === 'COMMIT' && script.commitAnswer
+          ? script.commitAnswer
+          : command;
+      return Promise.resolve({
+        command: answer,
+        rows: [],
+        rowCount: 0,
+        fields: [],
+        oid: 0,
+      });
+    },
+    release: (destroy?: unknown) => releases.push(Boolean(destroy)),
+  });
 
   const database = createDatabase(
     readDatabaseConfig({ DATABASE_URL: 'postgresql://u:p@127.0.0.1:1/x' }),
@@ -137,7 +137,8 @@ test('DB-12 DB-15 a failed rollback keeps the callback error and destroys the co
 test('DB-13 DB-15 DB-37 a failed commit is not followed by a rollback or a retry and destroys the connection', async () => {
   const r = await transact({ failCommit: true });
   assert.deepEqual(r.commands, ['BEGIN', 'SELECT', 'COMMIT']);
-  assert.match(String((r.outcome.error as Error).cause), /COMMIT failed/);
+  assert.ok(r.outcome.error instanceof Error);
+  assert.match(String(r.outcome.error.cause), /COMMIT failed/);
   assert.deepEqual(r.releases, [true]);
 });
 
@@ -157,6 +158,7 @@ test('DB-13 DB-15 any other answer to the commit is not success and destroys the
 test('DB-15 DB-16 a connection error during the callback prevents the commit and reuse', async () => {
   const r = await transact({ connectionErrorDuringCallback: true });
   assert.deepEqual(r.commands, ['BEGIN', 'SELECT']);
-  assert.match((r.outcome.error as Error).message, /socket closed/);
+  assert.ok(r.outcome.error instanceof Error);
+  assert.match(r.outcome.error.message, /socket closed/);
   assert.deepEqual(r.releases, [true]);
 });

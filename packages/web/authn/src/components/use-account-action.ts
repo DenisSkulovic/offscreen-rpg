@@ -60,7 +60,10 @@ function useFocusReturn(
       }
     };
     const onPointerDown = (event: PointerEvent) => {
-      if (!buttonRef.current?.contains(event.target as Node | null)) {
+      if (!(
+        event.target instanceof Node &&
+        buttonRef.current?.contains(event.target)
+      )) {
         release();
       }
     };

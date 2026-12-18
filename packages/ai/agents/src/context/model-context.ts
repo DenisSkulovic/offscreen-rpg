@@ -61,23 +61,26 @@ export function resolveCaps(overrides: unknown): ContextCaps | undefined {
   if (overrides === null || typeof overrides !== 'object') {
     return undefined;
   }
-  const caps: Record<string, number> = { ...CONTEXT_CAPS };
+  const caps: { -readonly [K in keyof ContextCaps]: number } = {
+    ...CONTEXT_CAPS,
+  };
   for (const [key, raw] of Object.entries(overrides)) {
     const value: unknown = raw;
-    const current = caps[key];
     if (
-      !Object.hasOwn(CONTEXT_CAPS, key) ||
+      !isCapName(key) ||
       typeof value !== 'number' ||
       !Number.isSafeInteger(value) ||
-      value < 0 ||
-      current === undefined
+      value < 0
     ) {
       return undefined;
     }
-    caps[key] = Math.min(current, value);
+    caps[key] = Math.min(caps[key], value);
   }
-  return Object.freeze(caps) as ContextCaps;
+  return Object.freeze(caps);
 }
+
+const isCapName = (key: string): key is keyof ContextCaps =>
+  Object.hasOwn(CONTEXT_CAPS, key);
 
 const nonEmpty = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0;

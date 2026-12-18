@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { z } from 'zod';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as rootLayout from '../../app/layout';
 import nextConfig from '../../next.config';
@@ -69,12 +70,17 @@ describe('host surface', () => {
   it('WEB-31 the root document is in English', () => {
     const html = rootLayout.default({ children: null });
     expect(html.type).toBe('html');
-    expect((html.props as { lang?: string }).lang).toBe('en');
+    expect(
+      z.object({ lang: z.string().optional() }).parse(html.props).lang,
+    ).toBe('en');
   });
 
   it('WEB-33 the viewport does not restrict zooming', () => {
-    const viewport = (rootLayout as { viewport?: Record<string, unknown> })
-      .viewport;
+    // The layout declares no viewport export; if one appears it must be an object.
+    const viewport = z
+      .record(z.string(), z.unknown())
+      .optional()
+      .parse('viewport' in rootLayout ? rootLayout.viewport : undefined);
     expect(viewport?.maximumScale).toBeUndefined();
     expect(viewport?.userScalable).not.toBe(false);
   });

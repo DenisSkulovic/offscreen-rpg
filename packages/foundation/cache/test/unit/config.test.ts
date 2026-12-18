@@ -8,10 +8,8 @@ const read = (redisUrl?: string) =>
 test('CA-1 an unset REDIS_URL means no Redis; other variables are ignored', () => {
   assert.equal(readRedisConfig({}), undefined);
   assert.equal(read(undefined), undefined);
-  assert.equal(
-    readRedisConfig({ OTHER: 'x' } as { REDIS_URL?: string }),
-    undefined,
-  );
+  const other: Record<string, string | undefined> = { OTHER: 'x' };
+  assert.equal(readRedisConfig(other), undefined);
 });
 
 test('CA-2 a valid URL is returned unchanged', () => {

@@ -179,7 +179,7 @@ export async function admitOpeningInTransaction(
   const { policy: holdPolicy, block } = await readOpeningHold(tx, storyId);
   // Only the explicit opening-start command admits a blocked or held foundation.
   if (block !== null) {
-    return { status: 'blocked', storyId, block: block as OpeningBlock };
+    return { status: 'blocked', storyId, block };
   }
   if (holdPolicy === 'hold') {
     return { status: 'not_due', reason: 'held' };

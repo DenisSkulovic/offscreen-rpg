@@ -140,13 +140,14 @@ test('funded launch runs to a published opening on Temporal', async () => {
   };
   const activities = createActivities(deps);
   const traced = Object.fromEntries(
-    Object.entries(activities).map(([name, run]) => [
+    Object.entries(activities).map(([name, run]: [string, unknown]) => [
       name,
       async (input: unknown) => {
         try {
-          const value = await (run as (value: unknown) => Promise<unknown>)(
-            input,
-          );
+          if (typeof run !== 'function') {
+            throw new Error(`${name} is not an activity function`);
+          }
+          const value: unknown = await Reflect.apply(run, undefined, [input]);
           logged.push(`${name} -> ${JSON.stringify(value).slice(0, 300)}`);
           return value;
         } catch (error) {

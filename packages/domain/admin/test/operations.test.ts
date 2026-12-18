@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { z } from 'zod';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { AdminCaller, SessionCheck } from '../src/authorization.js';
 import { errorCode } from '../src/failures.js';
@@ -340,8 +341,15 @@ test('an invalid change is refused before anything is audited', async () => {
     { ...command, reason: '  ' },
     { ...command, commandId: COMMAND_ID.toUpperCase() },
   ]) {
+    // The command arrives from outside the type system; `mode: 'both'` is outside its type, so
+    // the call goes through Reflect.apply to exercise the operation's own input validation.
+    const answer: unknown = await Reflect.apply(
+      operations.setAllowance,
+      undefined,
+      [caller, bad],
+    );
     assert.equal(
-      code(await operations.setAllowance(caller, bad as typeof command)),
+      z.object({ code: z.string() }).parse(answer).code,
       'invalid_request',
     );
   }

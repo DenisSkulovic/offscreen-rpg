@@ -677,8 +677,15 @@ const LITERALS = [
 ];
 
 function generatePattern(random: () => number, depth = 0): string {
-  const pick = <T>(items: readonly T[]) =>
-    items[Math.floor(random() * items.length)] as T;
+  const pick = <T>(items: readonly T[]): T => {
+    const index = Math.floor(random() * items.length);
+    for (const [i, item] of items.entries()) {
+      if (i === index) {
+        return item;
+      }
+    }
+    throw new Error('pick from an empty list');
+  };
   const atom = (): string => {
     const r = random();
     if (r < 0.45) {

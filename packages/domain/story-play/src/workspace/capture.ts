@@ -77,9 +77,12 @@ export function selectChanges(
       throw new CaptureRefusal('duplicate-document', entry);
     }
     taken.add(found.documentId);
+    if (found.kind === 'scratch') {
+      throw new CaptureRefusal('scratch-path', entry);
+    }
     return {
       documentId: found.documentId,
-      kind: found.kind as CapturedChange['kind'],
+      kind: found.kind,
       baseVersionId: found.baseVersionId,
       path: found.path,
       bodySha256: found.bodySha256,

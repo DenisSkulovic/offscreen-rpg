@@ -136,7 +136,7 @@ export async function limitUsage(
       (row) => row.account_id === scopeId && (row.day === null) === lifetime,
     );
   return limits.map((limit) => {
-    const window = limit.window as LimitUsage['window'];
+    const window = limit.window;
     const lifetime = total(limit.accountId, true);
     const settled = BigInt(
       total(limit.accountId, window === 'lifetime')?.settled ?? '0',

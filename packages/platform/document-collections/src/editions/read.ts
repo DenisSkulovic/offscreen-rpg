@@ -6,12 +6,7 @@ import {
   collectionContent,
   documentCollection,
 } from '../db/tables.js';
-import {
-  NOT_AVAILABLE,
-  type Actor,
-  type GrantRole,
-  type NotAvailable,
-} from '../operations.js';
+import { NOT_AVAILABLE, type Actor, type NotAvailable } from '../operations.js';
 import type { Db, Tx } from '@offscreen/db';
 import { readTexts } from '../content/content.js';
 import { sliceUtf16 } from './range.js';
@@ -69,7 +64,7 @@ async function authorizeRead(
   if (grant === undefined) {
     return false;
   }
-  return root.retiredAt === null || (grant.role as GrantRole) === 'owner';
+  return root.retiredAt === null || grant.role === 'owner';
 }
 
 /**

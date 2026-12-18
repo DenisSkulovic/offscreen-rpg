@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { z } from 'zod';
 import {
   authorizeAttempt,
   bindExecution,
@@ -21,9 +22,13 @@ import {
 } from './launch-admission.harness.js';
 
 const REPO_ROOT = join(__dirname, '../../../../../..');
-const { REFUSAL_STATUS } = createRequire(__filename)(
-  join(REPO_ROOT, 'apps/api/dist/src/http/refusal-codes.js'),
-) as { REFUSAL_STATUS: Record<string, number> };
+const { REFUSAL_STATUS } = z
+  .object({ REFUSAL_STATUS: z.record(z.string(), z.number()) })
+  .parse(
+    createRequire(__filename)(
+      join(REPO_ROOT, 'apps/api/dist/src/http/refusal-codes.js'),
+    ),
+  );
 
 let h: Harness;
 

@@ -25,6 +25,7 @@ const TABS = {
   preview: 'Live preview',
 } as const;
 export type AgentTab = keyof typeof TABS;
+const TAB_NAMES: readonly AgentTab[] = ['execution', 'usage', 'preview'];
 
 const isAgentTab = (value: unknown): value is AgentTab =>
   typeof value === 'string' && Object.hasOwn(TABS, value);
@@ -130,7 +131,7 @@ export function AgentPanel({
             }}
           >
             <TabsList aria-label="Workbench views">
-              {(Object.keys(TABS) as AgentTab[]).map((name) => (
+              {TAB_NAMES.map((name) => (
                 <TabsTrigger key={name} value={name}>
                   {TABS[name]}
                 </TabsTrigger>

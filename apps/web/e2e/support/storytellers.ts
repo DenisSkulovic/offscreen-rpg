@@ -1,14 +1,13 @@
 // Publishes the checked-in built-in storytellers (`content/storyteller`), as
 // `storyteller/test/fixtures/builtin-content.ts` loads them. No deployment step publishes them yet.
 import { readdir, readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { loadFrom, openDatabase, REPO_ROOT } from './workspace';
 
 const OWNER = 'packages/domain/storyteller';
 
 export async function publishBuiltinStorytellers(url: string): Promise<void> {
-  const api = loadFrom(OWNER, './dist/src/index.js') as {
+  const api = loadFrom<{
     builtinManifestSchema: {
       parse(value: unknown): {
         profileFile: string;
@@ -24,13 +23,15 @@ export async function publishBuiltinStorytellers(url: string): Promise<void> {
       context: { operator: string; sourceRef: string | null },
       prepared: unknown,
     ): Promise<{ status: string }>;
-  };
+  }>(OWNER, './dist/src/index.js', [
+    'builtinManifestSchema',
+    'prepareSkill',
+    'publishBuiltinProfile',
+  ]);
   // The skill source is resolved from the owning package's installed tree.
-  const { LocalSkillSource } = createRequire(
-    join(REPO_ROOT, OWNER, 'package.json'),
-  )('@mastra/core/workspace') as {
+  const { LocalSkillSource } = loadFrom<{
     LocalSkillSource: new (options: { basePath: string }) => unknown;
-  };
+  }>(OWNER, '@mastra/core/workspace', ['LocalSkillSource']);
 
   const content = join(REPO_ROOT, 'content/storyteller');
   const source = new LocalSkillSource({ basePath: join(content, 'skills') });

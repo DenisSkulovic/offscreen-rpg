@@ -15,8 +15,8 @@ import {
 import { STORY_COMMAND_LOCK_CLASS } from '../../src/commands/receipts.js';
 import { launchStory } from '../../src/commands/launch.js';
 import {
+  quotePayloadSchema,
   signQuote,
-  type QuotePayload,
 } from '../../src/commands/quote-token.js';
 import { quoteCommand, selectionDigest } from '../../src/commands/quotes.js';
 import { admitRetry } from '../../src/commands/run-command.js';
@@ -380,9 +380,9 @@ test('a launch with settings above the ceiling is refused and writes nothing', a
   };
   const encoded = q.quoteToken.split('.')[0];
   assert.ok(encoded);
-  const payload = JSON.parse(
-    Buffer.from(encoded, 'base64url').toString('latin1'),
-  ) as QuotePayload;
+  const payload = quotePayloadSchema.parse(
+    JSON.parse(Buffer.from(encoded, 'base64url').toString('latin1')),
+  );
   const quoteToken = signQuote(KEYS, {
     ...payload,
     selectionDigest: selectionDigest(selection),
@@ -524,11 +524,13 @@ test('retry concurrent with Stories removeMember or setCapabilities completes or
     for (const r of results) {
       if (r.status === 'rejected') {
         assert.fail(
-          `unexpected rejection (code ${String((r.reason as { code?: string }).code)}): ${String(r.reason)}`,
+          `unexpected rejection (code ${String(r.reason instanceof Error && 'code' in r.reason ? r.reason.code : undefined)}): ${String(r.reason)}`,
         );
       }
     }
-    const ra = (results[0] as PromiseFulfilledResult<{ status: string }>).value;
+    const first = results[0];
+    assert.ok(first.status === 'fulfilled');
+    const ra = first.value;
     if (ra.status !== 'admitted') {
       assert.deepEqual(ra, refused('not_available'), h.errors.join());
     }

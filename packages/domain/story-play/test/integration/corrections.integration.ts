@@ -188,7 +188,12 @@ test('every invoked operation records exactly one effect row', async () => {
         contextLines: 0,
         maxResults: 10,
       },
-    ).catch((error: unknown) => error);
+    ).catch((error: unknown) => {
+      if (error instanceof Error) {
+        return error;
+      }
+      throw error;
+    });
     const rowsAfter = await effectsOf(h.attemptId);
     assert.equal(rowsAfter.length, before + 1, 'one grep effect row');
     const row = rowsAfter.at(-1);
@@ -198,7 +203,7 @@ test('every invoked operation records exactly one effect row', async () => {
       incomplete:
         outcome instanceof Error
           ? outcome.constructor.name
-          : (outcome as { incomplete: unknown }).incomplete,
+          : outcome.incomplete,
       status: row.status,
     };
   };

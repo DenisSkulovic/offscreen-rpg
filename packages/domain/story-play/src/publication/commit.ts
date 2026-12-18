@@ -218,8 +218,8 @@ export async function commitPublication(
         versionId: c.versionId,
         role:
           c.documentId === passageVersion?.documentId
-            ? 'passage'
-            : 'supporting',
+            ? ('passage' as const)
+            : ('supporting' as const),
       })),
     );
   }

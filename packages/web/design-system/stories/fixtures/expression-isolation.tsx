@@ -69,12 +69,12 @@ const APPEARANCES: readonly { id: Appearance; label: string }[] = [
 
 const COUNTERS = ['commands', 'mutations', 'charges', 'false-waits', 'plot'];
 
-const CONFLICT_VARS = {
+const CONFLICT_VARS: React.CSSProperties & Record<`--${string}`, string> = {
   '--primary': 'rgb(220, 20, 60)',
   '--ring': 'rgb(255, 140, 0)',
   '--popover': 'rgb(255, 255, 0)',
   '--destructive': 'rgb(0, 128, 0)',
-} as React.CSSProperties;
+};
 
 const ART_STYLES: Record<Appearance, React.CSSProperties> = {
   warm: { backgroundColor: '#b45309' },
@@ -172,7 +172,10 @@ export function ExpressionIsolationFixture({
           aria-label="Appearance"
           value={appearance}
           onValueChange={(value) => {
-            setAppearance(value as Appearance);
+            const next = APPEARANCES.find((a) => a.id === value);
+            if (next) {
+              setAppearance(next.id);
+            }
           }}
           className="flex flex-wrap gap-x-4 gap-y-2"
         >

@@ -15,14 +15,13 @@ function canonicalize(value: unknown, isRoot: boolean): unknown {
   if (Array.isArray(value)) {
     return value.map((entry) => canonicalize(entry, false));
   }
-  const record = value as Record<string, unknown>;
-  const keys = Object.keys(record).sort();
+  const keys = Object.keys(value).sort();
   const out: Record<string, unknown> = {};
   for (const key of keys) {
     if (isRoot && (key === 'id' || key === 'prevId')) {
       continue;
     }
-    out[key] = canonicalize(record[key], false);
+    out[key] = canonicalize(Reflect.get(value, key), false);
   }
   return out;
 }

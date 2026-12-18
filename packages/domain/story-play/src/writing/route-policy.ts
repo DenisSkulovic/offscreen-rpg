@@ -1,10 +1,6 @@
 import { z } from 'zod';
 import { canonicalIntentJson, sha256Hex } from '../commands/intent.js';
-import {
-  WRITER_POLICY,
-  WRITER_PURPOSES,
-  type WriterPurpose,
-} from './policy.js';
+import { WRITER_POLICY, type WriterPurpose } from "./policy.js";
 
 /*
  * The money and provider side of the writer admission (the turn limits are
@@ -273,19 +269,18 @@ export function writerAdmissionPolicy(
   }
   const priceDigest = priceDigestOf(parsed);
   Object.freeze(selected.unitPrices);
-  return Object.freeze(
-    Object.fromEntries(
-      WRITER_PURPOSES.map((purpose) => [
-        purpose,
-        Object.freeze({
-          ...selected,
-          writerPolicyVersion: WRITER_POLICY_VERSION,
-          toolBindingVersion: TOOL_BINDING_VERSION,
-          maxSteps: WRITER_POLICY.limits.maxSteps,
-          capMicrousd: capMicrousd[purpose],
-          priceDigest,
-        }),
-      ]),
-    ) as WriterAdmissionPolicy,
-  );
+  const policyFor = (purpose: WriterPurpose): WriterPurposePolicy =>
+    Object.freeze({
+      ...selected,
+      writerPolicyVersion: WRITER_POLICY_VERSION,
+      toolBindingVersion: TOOL_BINDING_VERSION,
+      maxSteps: WRITER_POLICY.limits.maxSteps,
+      capMicrousd: capMicrousd[purpose],
+      priceDigest,
+    });
+  return Object.freeze({
+    initialization: policyFor('initialization'),
+    opening: policyFor('opening'),
+    continuation: policyFor('continuation'),
+  });
 }

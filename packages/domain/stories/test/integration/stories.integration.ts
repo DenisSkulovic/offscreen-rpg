@@ -61,23 +61,25 @@ after(async () => {
   await made.fx?.cleanup();
 });
 
-const TABLES = [
-  'document_collection',
-  'story',
-  'story_member',
-  'story_configuration',
-  'story_configuration_reference',
-  'story_receipt',
-] as const;
-async function counts(): Promise<Record<(typeof TABLES)[number], number>> {
-  const out = {} as Record<(typeof TABLES)[number], number>;
-  for (const t of TABLES) {
-    const r = await admin.query<{ c: number }>(
-      `select count(*)::int as c from ${t}`,
-    );
-    out[t] = must(r.rows[0]).c;
-  }
-  return out;
+const countOf = async (table: string) =>
+  must(
+    (
+      await admin.query<{ c: number }>(
+        `select count(*)::int as c from ${table}`,
+      )
+    ).rows[0],
+  ).c;
+async function counts() {
+  return {
+    document_collection: await countOf('document_collection'),
+    story: await countOf('story'),
+    story_member: await countOf('story_member'),
+    story_configuration: await countOf('story_configuration'),
+    story_configuration_reference: await countOf(
+      'story_configuration_reference',
+    ),
+    story_receipt: await countOf('story_receipt'),
+  };
 }
 const rows = async <
   R extends Record<string, unknown> = Record<string, unknown>,
@@ -893,7 +895,8 @@ test('c a late refusal throws and a caller that swallows it still commits nothin
       thrown = e;
     }
   });
-  assert.deepEqual((thrown as StoryCreationRefused).outcome, {
+  assert.ok(thrown instanceof StoryCreationRefused);
+  assert.deepEqual(thrown.outcome, {
     kind: 'copy-first',
   });
   assert.deepEqual(await counts(), before);

@@ -45,6 +45,7 @@ import {
   type SettleStepInput,
 } from './settle.js';
 import { WRITER_EXECUTION } from '../run.js';
+import { asStepObservation, storedOutcome, zodJsonSchema } from './observation.js';
 import {
   createStepFacts,
   markDispatchConflict,
@@ -277,8 +278,8 @@ export async function generateStep(
       text: JSON.stringify(
         Object.entries(tools ?? {}).map(([name, tool]) => ({
           name,
-          description: (tool as { description?: string }).description ?? '',
-          inputSchema: z.toJSONSchema(tool.inputSchema as z.ZodType),
+          description: tool.description ?? '',
+          inputSchema: zodJsonSchema(tool.inputSchema),
         })),
       ),
       mediaType: 'application/json',
@@ -700,14 +701,12 @@ export async function generateStep(
             evidence,
           });
         }
+        const answered = storedOutcome(result, stored);
         let outcome: SettleStepInput['outcome'];
         if (erased) {
           outcome = { status: 'failed', reason: 'content-erased' };
-        } else if (result && stored) {
-          outcome = {
-            status: result.kind as 'answer' | 'proposals',
-            resultDigest: stored.digest,
-          };
+        } else if (answered) {
+          outcome = answered;
         } else {
           outcome = {
             status: seen.code === 'caller-abort' ? 'cancelled' : 'failed',
@@ -782,5 +781,5 @@ export async function generateStep(
   if (custodyUnacknowledged()) {
     throw new StepUnacknowledged();
   }
-  return override ?? (result as StepObservation);
+  return override ?? asStepObservation(result);
 }

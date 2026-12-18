@@ -113,17 +113,18 @@ type CallPart = Readonly<{
 
 function callPart(part: Plain, caps: ContextCaps): CallPart {
   const p = record(part, CALL_KEYS);
-  const shaped =
-    typeof p.toolCallId === 'string' &&
-    typeof p.toolName === 'string' &&
-    (p.providerExecuted === undefined || p.providerExecuted === false);
-  if (!shaped) {
+  const { toolCallId, toolName } = p;
+  if (
+    typeof toolCallId !== 'string' ||
+    typeof toolName !== 'string' ||
+    !(p.providerExecuted === undefined || p.providerExecuted === false)
+  ) {
     return reject('incompatible');
   }
   return {
     type: 'tool-call',
-    toolCallId: p.toolCallId as string,
-    toolName: p.toolName as string,
+    toolCallId,
+    toolName,
     input: jsonCopy(p.input, caps),
     ...(p.providerOptions === undefined
       ? {}

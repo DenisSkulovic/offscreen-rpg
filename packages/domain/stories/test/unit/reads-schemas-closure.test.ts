@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { z } from 'zod';
 import { must } from '../fixtures/must.js';
+
+const pkgSchema = z.object({
+  exports: z.record(z.string(), z.object({ default: z.string() })),
+});
 
 const SPECIFIER =
   /\b(?:import|export)\s+(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]|\b(?:import|require)\s*\(\s*['"]([^'"]+)['"]/g;
@@ -12,9 +17,7 @@ const STORYTELLER = '@offscreen/storyteller/schemas';
 const STORYTELLER_ENTRY = path.resolve('../storyteller/dist/src/schemas.js');
 
 test('the built ./schemas closure reaches zod and its own pure modules only', () => {
-  const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
-    exports: Record<string, { default: string }>;
-  };
+  const pkg = pkgSchema.parse(JSON.parse(readFileSync('package.json', 'utf8')));
   const entry = path.resolve(must(pkg.exports['./schemas']).default);
   assert.ok(existsSync(entry), 'build the package first');
   const seen = new Set<string>();

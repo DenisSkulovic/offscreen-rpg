@@ -50,6 +50,11 @@ interface Result {
   readonly kind: string;
   readonly [key: string]: unknown;
 }
+function collectionIdOf(result: Result): string {
+  const { collectionId } = result;
+  assert.ok(typeof collectionId === 'string', JSON.stringify(result));
+  return collectionId;
+}
 type Operation = (...args: unknown[]) => Promise<Result>;
 
 /** Looks an operation up by name, so this file compiles before the operation exists. */
@@ -266,7 +271,7 @@ test(
     );
     assert.deepEqual(await copy(stranger, id, 1), NOT_AVAILABLE);
     // The committed copy and the adopted edition are unchanged.
-    const copyId = copied.collectionId as string;
+    const copyId = collectionIdOf(copied);
     assert.deepEqual(
       await readAs(stranger, copyId, await headOf(stranger, copyId)),
       ['a.md'],
@@ -335,7 +340,7 @@ test(
 
     const copied = await copy(reader, id, source.edition);
     assert.equal(copied.kind, 'copied', JSON.stringify(copied));
-    const copyId = copied.collectionId as string;
+    const copyId = collectionIdOf(copied);
     assert.notEqual(copyId, id);
     assert.deepEqual(await members(copyId), [[reader.userId, 'owner']]);
     const head = await headOf(reader, copyId);
@@ -384,7 +389,7 @@ test(
       }),
     );
     const copied = await copy(reader, id, second.edition);
-    const copyId = copied.collectionId as string;
+    const copyId = collectionIdOf(copied);
     const head = await headOf(reader, copyId);
     const listed = await listDocuments(db, reader, {
       ref: { collectionId: copyId, edition: head },
@@ -537,7 +542,7 @@ test(
       }),
     );
     assert.equal(forked.kind, 'created', JSON.stringify(forked));
-    const forkId = forked.collectionId as string;
+    const forkId = collectionIdOf(forked);
     for (const edition of [0, 1, 2]) {
       assert.deepEqual(
         await exactList(forkId, edition),
@@ -562,7 +567,7 @@ test(
         edition: 1,
       }),
     );
-    const forkId = forked.collectionId as string;
+    const forkId = collectionIdOf(forked);
     await source.publish(1, [create('source-only.md', 's')]);
     const prepared = prepareManagedEdition(forkScope, {
       collectionId: forkId,

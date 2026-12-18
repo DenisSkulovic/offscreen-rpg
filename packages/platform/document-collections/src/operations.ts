@@ -150,7 +150,7 @@ export async function readGrantRole(
         eq(collectionGrant.userId, userId),
       ),
     );
-  return grant === undefined ? undefined : (grant.role as GrantRole);
+  return grant === undefined ? undefined : grant.role;
 }
 
 export interface Receipt {
@@ -181,7 +181,7 @@ export async function findReceipt(
     ? undefined
     : {
         digest: row.digest,
-        resultKind: row.resultKind as OperationResultKind,
+        resultKind: row.resultKind,
         resultEdition: row.resultEdition,
       };
 }

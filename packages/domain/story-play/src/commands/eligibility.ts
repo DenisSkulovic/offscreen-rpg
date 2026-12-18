@@ -6,13 +6,21 @@ import {
   type CurrentParticipant,
 } from '@offscreen/stories';
 import type { Tx } from '@offscreen/db';
-import { storyPlayAdmission, storyPublication } from '../db/tables/index.js';
+import {
+  storyPlayAdmission,
+  storyPublication,
+  type OPENING_BLOCKS,
+} from '../db/tables/index.js';
+import type { OPENING_POLICIES } from '../schemas/commands.js';
 import type { CommandTuple } from './quotes.js';
 import {
   continuationAfter,
   openingAfter,
   type GeneratedAdmission,
 } from './records.js';
+
+type OpeningBlock = (typeof OPENING_BLOCKS)[number];
+type OpeningPolicy = (typeof OPENING_POLICIES)[number];
 
 /*
  * The current head, hold, slot and participant checks that the command composers and the
@@ -90,7 +98,10 @@ export async function slotTaken(
 export async function readOpeningHold(
   tx: Tx,
   storyId: string,
-): Promise<{ policy: string | null; block: string | null }> {
+): Promise<{
+  policy: OpeningPolicy | null;
+  block: OpeningBlock | null;
+}> {
   const [row] = await tx
     .select({
       policy: storyPlayAdmission.openingPolicy,

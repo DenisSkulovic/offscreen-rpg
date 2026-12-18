@@ -22,6 +22,7 @@ import {
   type Selection,
 } from '../workspace/capture.js';
 import { statementCanceller } from '../writing/retrieval/grep.js';
+import { causeCodes } from '../workspace/receipts.js';
 import type { SealedPassage } from './submit-proposal.js';
 import {
   editionChanges,
@@ -335,14 +336,5 @@ async function basePaths(
 }
 
 function isQueryCanceled(error: unknown): boolean {
-  for (
-    let e = error as { code?: unknown; cause?: unknown } | undefined;
-    e;
-    e = e.cause as typeof e
-  ) {
-    if (e.code === QUERY_CANCELED) {
-      return true;
-    }
-  }
-  return false;
+  return causeCodes(error).includes(QUERY_CANCELED);
 }

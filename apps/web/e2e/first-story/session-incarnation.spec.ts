@@ -7,12 +7,12 @@ import {
   quoteCustom,
 } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
+import { readMe } from '../support/api';
 
 const HOME = '/api/stories/home';
 
 const ownerTag = async (request: APIRequestContext): Promise<string> =>
-  ((await (await request.get('/api/me')).json()) as { ownerTag: string })
-    .ownerTag;
+  (await readMe(request)).ownerTag;
 
 test('the API refuses a missing, malformed, duplicated or stale owner tag', async ({
   page,

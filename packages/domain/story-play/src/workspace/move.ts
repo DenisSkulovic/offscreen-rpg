@@ -25,7 +25,7 @@ export function splitMountPath(path: string): MountPath | undefined {
     return undefined;
   }
   return {
-    area: MOUNT_AREAS[match[1] as keyof typeof MOUNT_AREAS],
+    area: match[1] === 'story' ? MOUNT_AREAS.story : MOUNT_AREAS.scratch,
     rest: match[2] ?? '',
   };
 }

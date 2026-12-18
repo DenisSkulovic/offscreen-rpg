@@ -15,6 +15,7 @@ import {
   type ObjectStorage,
   type PutIfAbsentResult,
 } from './object-storage.js';
+import { declaredLength } from './declared-length.js';
 
 /** The SDK client belongs to the caller, which configures it and destroys it. */
 type S3ObjectStorageConfig = Readonly<{
@@ -170,19 +171,7 @@ async function readBody(
     onAbort();
   }
   try {
-    const declared = response.ContentLength;
-    if (
-      declared !== undefined &&
-      !(Number.isSafeInteger(declared) && (declared as number) >= 0)
-    ) {
-      throw new ObjectStorageError('unavailable', {
-        cause: new Error('invalid-content-length'),
-      });
-    }
-    if (declared !== undefined && (declared as number) > maxBytes) {
-      throw new ObjectStorageError('too-large');
-    }
-    const known = declared as number | undefined;
+    const known = declaredLength(response.ContentLength, maxBytes);
     const destination = new Uint8Array(known ?? maxBytes);
     let offset = 0;
     for await (const chunk of body as AsyncIterable<unknown>) {
@@ -230,7 +219,7 @@ async function readBody(
 function readField(value: unknown, name: string): unknown {
   try {
     return typeof value === 'object' && value !== null
-      ? (value as Record<string, unknown>)[name]
+      ? Reflect.get(value, name)
       : undefined;
   } catch {
     return undefined;

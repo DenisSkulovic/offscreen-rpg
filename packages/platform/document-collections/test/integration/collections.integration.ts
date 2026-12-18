@@ -31,7 +31,11 @@ import { chunkBounds } from '../../src/bodies.js';
 import { canonicalDigest } from '../../src/operations.js';
 import { prepareBatch } from '../../src/documents/changes.js';
 import { must } from '../fixtures/must.js';
-import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
+import {
+  provision,
+  sqlErrorCode,
+  type CollectionsFixture,
+} from '../fixtures/postgres.js';
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -106,8 +110,7 @@ async function sqlCode(
   try {
     await statement();
   } catch (error) {
-    const cause = (error as { cause?: { code?: string } }).cause;
-    return cause?.code ?? (error as { code?: string }).code;
+    return sqlErrorCode(error);
   }
   return undefined;
 }
@@ -452,11 +455,8 @@ test('DC-18 DC-20 DC-25 DC-26 DC-69 swaps, path conflicts, remove and restore ke
   assert.equal(clash.kind, 'path-conflict');
   const dup = await batch(id, [create('a.md', 'y')], { baseEdition: 2 });
   assert.equal(dup.kind, 'path-conflict');
-  assert.equal(
-    (await getCurrentEdition(db, alice, id)).kind === 'ok' &&
-      ((await getCurrentEdition(db, alice, id)) as { edition: number }).edition,
-    2,
-  );
+  const current = await getCurrentEdition(db, alice, id);
+  assert.equal(current.kind === 'ok' && current.edition, 2);
 
   // Remove then restore keeps the identity under a fresh version.
   const history = await listDocumentHistory(db, alice, {

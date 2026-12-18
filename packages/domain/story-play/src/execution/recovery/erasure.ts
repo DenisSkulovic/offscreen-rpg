@@ -1,6 +1,7 @@
 import { isGrpcServiceError } from '@temporalio/client';
 import { WorkflowNotFoundError } from '@temporalio/common';
 import { sql } from 'drizzle-orm';
+import { z } from 'zod';
 import type { Db } from '@offscreen/db';
 import { CONTENT_SCOPE_LOCK_CLASS } from '../../content/locks.js';
 import { closeUnboundAttempt } from '../../writing/attempts/close.js';
@@ -41,7 +42,10 @@ export async function recordedExecutionState(
   client: TemporalClient,
   executorRef: string,
 ): Promise<'open' | 'closed' | 'absent'> {
-  const [namespace, workflowId, runId] = JSON.parse(executorRef) as string[];
+  const [namespace, workflowId, runId] = z
+    .array(z.string())
+    .catch([])
+    .parse(JSON.parse(executorRef));
   if (namespace !== client.options.namespace || !workflowId || !runId) {
     throw new Error('story play executor is not of this namespace');
   }

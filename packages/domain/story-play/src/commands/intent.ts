@@ -38,6 +38,9 @@ export function canonicalIntentJson(value: JsonValue): string {
   return asciiEscape(canonical(value));
 }
 
+const isJsonArray = (value: JsonValue): value is readonly JsonValue[] =>
+  Array.isArray(value);
+
 function canonical(value: JsonValue | undefined): string {
   if (value === null || value === undefined) {
     return 'null';
@@ -51,10 +54,10 @@ function canonical(value: JsonValue | undefined): string {
     }
     return JSON.stringify(value);
   }
-  if (Array.isArray(value)) {
-    return `[${(value as readonly JsonValue[]).map(canonical).join(',')}]`;
+  if (isJsonArray(value)) {
+    return `[${value.map(canonical).join(',')}]`;
   }
-  const entries = Object.entries(value as Record<string, JsonValue | undefined>)
+  const entries = Object.entries(value)
     .filter(([, member]) => member !== undefined)
     .sort(([a], [b]) => {
       if (a === b) {

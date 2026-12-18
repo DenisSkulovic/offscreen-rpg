@@ -28,7 +28,7 @@ beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(''));
   if (typeof globalThis.Image !== 'undefined') {
     vi.spyOn(globalThis, 'Image').mockImplementation(function MockImage() {
-      return {} as HTMLImageElement;
+      return document.createElement('img');
     });
   }
 });

@@ -139,6 +139,14 @@ const ACTIVITY_POLICY = writerAdmissionPolicy({
   capMicrousd: { initialization: '10', opening: '20', continuation: '30' },
 });
 
+/** The output cap on a recorded wire request or reservation input. */
+const maxOutputTokensOf = (sentValue: unknown): unknown =>
+  typeof sentValue === 'object' &&
+  sentValue !== null &&
+  'maxOutputTokens' in sentValue
+    ? sentValue.maxOutputTokens
+    : undefined;
+
 /** Custody fakes that record their order; the Models lane between them is real. */
 function runStep(
   custody: Partial<StepCustody> = {},
@@ -438,10 +446,7 @@ test('a rejecting preview publisher does not change generation or settlement', a
 test('the quoted output cap is on the checked wire and on the send', async () => {
   const { outcome, sent } = runStep();
   await outcome;
-  assert.deepEqual(
-    sent.map((s) => (s as { maxOutputTokens: number }).maxOutputTokens),
-    [10, 10, 10],
-  );
+  assert.deepEqual(sent.map(maxOutputTokensOf), [10, 10, 10]);
 });
 
 test('a lower route output ceiling applies on the wire, quote and send', async () => {
@@ -453,10 +458,7 @@ test('a lower route output ceiling applies on the wire, quote and send', async (
       }),
   });
   await outcome;
-  assert.deepEqual(
-    sent.map((s) => (s as { maxOutputTokens: number }).maxOutputTokens),
-    [3, 3, 3],
-  );
+  assert.deepEqual(sent.map(maxOutputTokensOf), [3, 3, 3]);
 });
 
 test('the remaining turn output budget still wins when it is lower', async () => {
@@ -468,10 +470,7 @@ test('the remaining turn output budget still wins when it is lower', async () =>
       }),
   });
   await outcome;
-  assert.deepEqual(
-    sent.map((s) => (s as { maxOutputTokens: number }).maxOutputTokens),
-    [10, 10, 10],
-  );
+  assert.deepEqual(sent.map(maxOutputTokensOf), [10, 10, 10]);
 });
 
 test('reported token counts reach settlement; an unreported one stays absent', async () => {
@@ -1052,7 +1051,7 @@ test('abandon closes only this Run or an unbound attempt, and failures are sanit
   assert.deepEqual(closes, ['bound', 'unbound']);
 });
 
-const ACTIVITY_NAMES = [
+const ACTIVITY_NAMES: (keyof StoryPlayActivities)[] = [
   'bind',
   'abandon',
   'generateStep',
@@ -1185,12 +1184,16 @@ test('every Activity reports under its own name', async () => {
     }),
   );
   assert.deepEqual(Object.keys(activities), ACTIVITY_NAMES);
-  for (const run of Object.values(activities)) {
-    await assert.rejects(
-      (run as (input: object) => Promise<unknown>)({
-        attemptId: 'secret-attempt',
-      }),
-    );
+  for (const name of ACTIVITY_NAMES) {
+    // Every Activity takes its own input type; this one is deliberately incomplete, so the
+    // call goes around the typed signature to exercise the failure reporting contract.
+    const run: unknown = Reflect.get(activities, name);
+    if (typeof run !== 'function') {
+      throw new Error(`${name} is not an Activity`);
+    }
+    await assert.rejects(async () => {
+      await Reflect.apply(run, undefined, [{ attemptId: 'secret-attempt' }]);
+    });
   }
   assert.deepEqual(
     withoutDurations(reports),
@@ -1593,7 +1596,7 @@ test('each Activity maps to the metadata span contract', () => {
       input: {
         storyId: 's',
         attemptId: 'a',
-        request: { stepId: 'a:s2' } as GenerateStepActivityInput['request'],
+        request: { ...stepActivityInput().request, stepId: 'a:s2' },
         try: 1,
       },
       result: { kind: 'answer', text: 'secret', responseMessages: [] },
@@ -1671,7 +1674,7 @@ test('step facts ride on generateStep traces', () => {
     {
       storyId: 's',
       attemptId: 'a',
-      request: { stepId: 'a:s1' } as GenerateStepActivityInput['request'],
+      request: { ...stepActivityInput().request, stepId: 'a:s1' },
       try: 1,
     },
     {
@@ -1874,10 +1877,9 @@ test('step facts for a scripted send carry the exact cost and known tokens', asy
 test('step facts for a scripted send omit tokens that were not reported', async () => {
   const { outcome, facts } = runStep();
   await outcome;
-  const seen = present(facts) as StepFacts;
-  assert.equal(seen.costUsd, '0.01');
-  assert.equal(seen.inputTokens, undefined);
-  assert.equal(seen.outputTokens, undefined);
+  assert.equal(facts.costUsd, '0.01');
+  assert.equal(facts.inputTokens, undefined);
+  assert.equal(facts.outputTokens, undefined);
 });
 
 test('step facts for an acknowledged unsent release have no charge or settlement', async () => {
@@ -1916,9 +1918,8 @@ test('step facts for an unresolved settlement have no cost', async () => {
     settleStep: unresolvedSettlement,
   });
   await outcome;
-  const seen = present(facts) as StepFacts;
-  assert.equal(seen.settlement, 'unresolved');
-  assert.equal(seen.costUsd, undefined);
+  assert.equal(facts.settlement, 'unresolved');
+  assert.equal(facts.costUsd, undefined);
 });
 
 test('step facts for an unknown settlement commit have no cost', async () => {
@@ -1926,9 +1927,8 @@ test('step facts for an unknown settlement commit have no cost', async () => {
     settleStep: () => Promise.resolve({ status: 'commitUnknown' }),
   });
   await assert.rejects(outcome, StepUnacknowledged);
-  const seen = present(facts) as StepFacts;
-  assert.equal(seen.settlement, 'unacknowledged');
-  assert.equal(seen.costUsd, undefined);
+  assert.equal(facts.settlement, 'unacknowledged');
+  assert.equal(facts.costUsd, undefined);
 });
 
 test('step facts for a native throw without an effect identity say dispatch unknown and no cost', async () => {
@@ -1944,9 +1944,8 @@ test('step facts for a native throw without an effect identity say dispatch unkn
     },
   );
   await outcome.catch(() => undefined);
-  const seen = present(facts) as StepFacts;
-  assert.equal(seen.dispatch, 'unknown');
-  assert.equal(seen.costUsd, undefined);
+  assert.equal(facts.dispatch, 'unknown');
+  assert.equal(facts.costUsd, undefined);
 });
 
 test('step facts for a never-settling native call without an effect identity say dispatch unknown and no cost', async () => {
@@ -1974,9 +1973,8 @@ test('step facts for a never-settling native call without an effect identity say
   caller.abort();
   // The real hang ends at the Models lane's own bounded cleanup deadline.
   await outcome.catch(() => undefined);
-  const seen = present(facts) as StepFacts;
-  assert.equal(seen.dispatch, 'unknown');
-  assert.equal(seen.costUsd, undefined);
+  assert.equal(facts.dispatch, 'unknown');
+  assert.equal(facts.costUsd, undefined);
 });
 
 test('a token count is kept only when reported once, canonical and bounded', () => {

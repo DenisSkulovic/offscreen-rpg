@@ -31,13 +31,13 @@ async function grantRuntime(
   adminUrl: string,
   roleUrl: string,
 ): Promise<void> {
-  const { Client } = loadFrom(USAGE, 'pg') as {
+  const { Client } = loadFrom<{
     Client: new (config: { connectionString: string }) => {
       connect(): Promise<void>;
       query(text: string): Promise<unknown>;
       end(): Promise<void>;
     };
-  };
+  }>(USAGE, 'pg', ['Client']);
   const url = new URL(adminUrl);
   url.pathname = new URL(migratorUrl).pathname;
   const client = new Client({ connectionString: url.toString() });
@@ -66,21 +66,23 @@ export async function createStackDatabase(
   delete process.env.DATABASE_URL;
 
   try {
-    const postgres = loadFrom(USAGE, './build/test/fixtures/postgres.js') as {
+    const postgres = loadFrom<{
       connectAdmin(): Promise<Admin>;
       provision(admin: Admin, kind: 'dev'): Promise<Profile>;
-    };
-    const authority = loadFrom(USAGE, './build/test/fixtures/authority.js') as {
+    }>(USAGE, './build/test/fixtures/postgres.js', [
+      'connectAdmin',
+      'provision',
+    ]);
+    const authority = loadFrom<{
       createAuthoritySchema(profile: Profile): Promise<void>;
-    };
-    const composition = loadFrom(
-      USAGE,
-      './build/test/fixtures/composition-role.js',
-    ) as {
+    }>(USAGE, './build/test/fixtures/authority.js', ['createAuthoritySchema']);
+    const composition = loadFrom<{
       createCompositionRole(
         profile: Profile,
       ): Promise<{ url: string; drop(client: unknown): Promise<void> }>;
-    };
+    }>(USAGE, './build/test/fixtures/composition-role.js', [
+      'createCompositionRole',
+    ]);
 
     const admin = await postgres.connectAdmin();
     let profile: Profile | undefined;

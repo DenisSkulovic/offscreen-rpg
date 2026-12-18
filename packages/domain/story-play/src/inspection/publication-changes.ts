@@ -8,6 +8,7 @@ import { story } from '@offscreen/stories/db';
 import { z } from 'zod';
 import type { Db, Tx } from '@offscreen/db';
 import {
+  PUBLICATION_DOCUMENT_ROLES,
   storyPublication,
   storyPublicationDocument,
 } from '../db/tables/index.js';
@@ -83,12 +84,14 @@ function changeOf(row: DeltaRow): PublicationChange | undefined {
     row.afterVersionId !== null && row.afterPath !== null
       ? { versionId: row.afterVersionId, path: row.afterPath }
       : null;
+  const role =
+    PUBLICATION_DOCUMENT_ROLES.find((known) => known === row.role) ?? null;
   if (
+    (role === null) !== (row.role === null) ||
     (before === null) !== (row.beforeVersionId === null) ||
     (after === null) !== (row.afterVersionId === null) ||
     (before === null && after === null) ||
-    (after !== null && row.role === null) ||
-    (after === null && row.role !== null) ||
+    (after === null) !== (row.role === null) ||
     (before !== null && after !== null && before.versionId === after.versionId)
   ) {
     return undefined;
@@ -103,13 +106,7 @@ function changeOf(row: DeltaRow): PublicationChange | undefined {
   } else {
     kind = 'moved';
   }
-  return {
-    documentId: row.documentId,
-    kind,
-    before,
-    after,
-    role: row.role as PublicationChange['role'],
-  };
+  return { documentId: row.documentId, kind, before, after, role };
 }
 
 /** The publication role of each added or replaced version, read in one statement. */

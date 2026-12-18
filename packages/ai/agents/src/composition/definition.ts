@@ -73,7 +73,7 @@ function record(
   ) {
     return fail('malformed', where);
   }
-  return value as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(value));
 }
 
 function toolName(value: unknown, where: string): string {

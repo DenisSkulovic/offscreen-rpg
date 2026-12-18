@@ -1,13 +1,7 @@
 // W6-11 T05. A spec-owned stack with a loopback proxy in front of Redis, so Redis can be stopped and
 // started for this stack alone. One stack per PostgreSQL instance, so a second disposable instance is
 // named by E2E_FAULT_DB_ADMIN_URL. Process faults only; no production hook. NOT RUN at authorship.
-import {
-  connect,
-  createServer,
-  type AddressInfo,
-  type Server,
-  type Socket,
-} from 'node:net';
+import { connect, createServer, type Server, type Socket } from 'node:net';
 import { checkPreconditions } from './preconditions';
 import { startStack, type Stack } from './stack';
 import { REPO_ROOT } from './workspace';
@@ -53,7 +47,11 @@ export async function startFaultStack(): Promise<FaultStack> {
       client.pipe(target).pipe(client);
     });
     await new Promise<void>((done) => server?.listen(port, '127.0.0.1', done));
-    port = (server.address() as AddressInfo).port;
+    const address = server.address();
+    if (address === null || typeof address === 'string') {
+      throw new Error('E2E harness: the Redis proxy has no TCP address');
+    }
+    port = address.port;
   };
   const stopRedis = async () => {
     const closing = server;

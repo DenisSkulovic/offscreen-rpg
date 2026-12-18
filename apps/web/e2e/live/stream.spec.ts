@@ -8,6 +8,7 @@ import {
   quotePrepared,
 } from '../fixtures/first-story';
 import { expect, guardContext, test } from '../fixtures/test';
+import { readMe } from '../support/api';
 import { must } from '../support/workspace';
 
 const LOST = 'Live updates are unavailable. Progress may be out of date.';
@@ -63,9 +64,7 @@ test('another user gets neither the story nor its stream', async ({
   await guardContext(context, egress);
   const other = await context.newPage();
   await sessions.signIn(other, { name: 'Other' });
-  const { ownerTag } = (await (await other.request.get('/api/me')).json()) as {
-    ownerTag: string;
-  };
+  const { ownerTag } = await readMe(other.request);
   const stream = await other.request.get(
     `/api/stories/${storyId}/events?owner=${encodeURIComponent(ownerTag)}`,
     { timeout: 10_000 },

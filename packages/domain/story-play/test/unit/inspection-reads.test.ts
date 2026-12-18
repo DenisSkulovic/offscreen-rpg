@@ -528,7 +528,14 @@ const delta = (
   before: [string, string] | null,
   after: [string, string] | null,
   role: string | null,
-) => [
+): [
+  string,
+  string | null,
+  string | null,
+  string | null,
+  string | null,
+  string | null,
+] => [
   docId(n),
   before?.[0] ?? null,
   before?.[1] ?? null,
@@ -562,11 +569,11 @@ test('a delta labels added, removed, moved and changed from the interval ends', 
       assert.ok(documentId);
       return {
         documentId,
-        beforeVersionId: bv as string | null,
-        beforePath: bp as string | null,
-        afterVersionId: av as string | null,
-        afterPath: ap as string | null,
-        role: role as string | null,
+        beforeVersionId: bv,
+        beforePath: bp,
+        afterVersionId: av,
+        afterPath: ap,
+        role: role,
       };
     }),
   );
@@ -889,9 +896,10 @@ test('expense page pages by Usage ordinal and is corrupt for a mismatched step o
   );
   assert.equal(second.nextCursor, null);
 
-  const corrupt = (page: { state: string; coverage?: string }) => {
-    assert.equal(page.state, 'unavailable');
-    assert.equal(page.coverage, 'corrupt');
+  const corrupt = (page: unknown) => {
+    assert.ok(typeof page === 'object' && page !== null);
+    assert.equal('state' in page ? page.state : undefined, 'unavailable');
+    assert.equal('coverage' in page ? page.coverage : undefined, 'corrupt');
   };
   corrupt(
     expensePageOf(
@@ -901,16 +909,18 @@ test('expense page pages by Usage ordinal and is corrupt for a mismatched step o
       new Map([[id(101), stepFor(1, 'other')]]),
     ),
   );
-  corrupt(
-    expensePageOf(
-      expenseScope,
-      usageOperation([
-        { ...usageAttempt(1), state: 'odd' as AttemptView['state'] },
-      ]),
-      0,
-      new Map(),
-    ),
-  );
+  // An attempt state outside Usage's `AttemptView` union is deliberately invalid input to the
+  // typed read, so it goes around the signature: the page contract is `unavailable`/`corrupt`.
+  const oddArguments: unknown[] = [
+    expenseScope,
+    {
+      ...usageOperation([]),
+      attempts: [{ ...usageAttempt(1), state: 'odd' }],
+    },
+    0,
+    new Map(),
+  ];
+  corrupt(Reflect.apply(expensePageOf, undefined, oddArguments));
 });
 
 test('expense page keeps a wide exact decimal and refuses invalid decimal syntax or bounds', () => {

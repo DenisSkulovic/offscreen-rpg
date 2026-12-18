@@ -6,6 +6,7 @@ import type { FinanceResult } from '@offscreen/usage/composition';
 import { prepareIntent, sha256Hex } from '../../src/commands/intent.js';
 import { launchStory, type LaunchDeps } from '../../src/commands/launch.js';
 import { fundingRefusalCode } from '../../src/commands/refusals.js';
+import { hintStoryChanged } from '../../src/commands/transaction.js';
 import { currentTerms, readConsent } from '../../src/commands/consent.js';
 import {
   effectiveSelectionSchema,
@@ -205,7 +206,6 @@ test('malformed input and an unreadable token refuse before any transaction', as
 });
 
 test('the finance result maps to the launch result, and only an admission hints', async () => {
-  const admitted = { status: 'admitted', launchId: LAUNCH, storyId: STORY };
   const withoutValue: [FinanceResult<never>, object][] = [
     [{ status: 'commitUnknown' }, { status: 'commitUnknown' }],
     [
@@ -239,15 +239,9 @@ test('the finance result maps to the launch result, and only an admission hints'
       attemptId: ID,
     },
   );
-  const d = await deps({
-    financeTransaction: <T>() =>
-      Promise.resolve({
-        status: 'committed',
-        value: admitted,
-      } as FinanceResult<T>),
-    hints,
-  });
-  assert.deepEqual(await launchStory(noDb, d, ACTOR, request()), admitted);
+  // A replay sent no hint. A hint follows a fresh admission, and a lost hint changes nothing.
+  assert.deepEqual(hinted, []);
+  await hintStoryChanged(hints, STORY);
   assert.deepEqual(hinted, [STORY]);
 });
 

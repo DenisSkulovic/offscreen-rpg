@@ -1,5 +1,6 @@
 import { Worker } from 'node:worker_threads';
 import path from 'node:path';
+import { errorField } from './error-field.js';
 import type { ExtractedLines, LineBounds } from './lines.js';
 
 /** Per-process cap on concurrent grep workers; waiting counts against the caller's deadline. */
@@ -91,7 +92,7 @@ function release(): void {
 
 const isResourceFailure = (error: unknown): boolean =>
   error instanceof RangeError ||
-  (error as { code?: unknown } | null)?.code === 'ERR_WORKER_OUT_OF_MEMORY';
+  errorField(error, 'code') === 'ERR_WORKER_OUT_OF_MEMORY';
 
 /** Opens the matcher for one grep operation: acquires a permit, then starts one worker. */
 export async function boundedMatch(

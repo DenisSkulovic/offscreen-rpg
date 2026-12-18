@@ -47,7 +47,7 @@ const code = (run: () => unknown) => {
   try {
     run();
   } catch (error) {
-    return (error as { code?: string }).code;
+    return error instanceof Error && 'code' in error ? error.code : undefined;
   }
   return undefined;
 };
@@ -508,7 +508,9 @@ test('a receipt of another intent is never returned as this seal', async () => {
     (error) => error instanceof LocalToolRefusal,
   );
   assert.deepEqual(
-    observed.map((o) => (o as { kind: string }).kind),
+    observed.map((o) =>
+      typeof o === 'object' && o !== null && 'kind' in o ? o.kind : undefined,
+    ),
     ['known-no-effect'],
   );
   assert.equal(fake.effectInserts(), 0);

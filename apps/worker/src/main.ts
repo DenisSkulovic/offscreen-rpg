@@ -11,7 +11,7 @@ function startup() {
     config = readTelemetryConfig(process.env);
   } catch (error) {
     // The reader names variables only.
-    console.error((error as Error).message);
+    console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
   }
   try {

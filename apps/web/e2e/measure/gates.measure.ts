@@ -2,8 +2,10 @@
 // summary of gate 1 are written; its launch is a custom launch and cannot be admitted without funding.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { z } from 'zod';
 import { FUNDING } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
+import { readMe } from '../support/api';
 import { loadFrom, must, openDatabase, REPO_ROOT } from '../support/workspace';
 
 const OUTPUT = join(REPO_ROOT, 'apps/web/test-results/measure');
@@ -13,17 +15,34 @@ const SAMPLE_MS = 5;
 const percentile = (sorted: number[], p: number) =>
   sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)] ?? null;
 
+const launchQuote = z.object({
+  launchId: z.string(),
+  quoteToken: z.string(),
+  effectiveSelection: z.unknown(),
+});
+
+function canExecute(db: unknown): db is {
+  execute(query: unknown): Promise<{ rows: { hold: string }[] }>;
+} {
+  return (
+    typeof db === 'object' &&
+    db !== null &&
+    typeof Reflect.get(db, 'execute') === 'function'
+  );
+}
+
 /** Hold time from the first sample of a granted advisory lock to the last sample of its transaction. */
 async function sampleAdvisoryHolds(until: () => boolean): Promise<number[]> {
-  const { sql } = loadFrom('packages/foundation/db', 'drizzle-orm') as {
+  const { sql } = loadFrom<{
     sql: (strings: TemplateStringsArray) => unknown;
-  };
+  }>('packages/foundation/db', 'drizzle-orm', ['sql']);
   const database = openDatabase(
     must(process.env.DB_TEST_ADMIN_URL, 'DB_TEST_ADMIN_URL'),
   );
-  const db = database.db as {
-    execute(query: unknown): Promise<{ rows: { hold: string }[] }>;
-  };
+  const db = database.db;
+  if (!canExecute(db)) {
+    throw new Error('E2E harness: the database handle has no execute');
+  }
   const seen = new Map<string, { from: number; to: number }>();
   while (!until()) {
     const { rows } = await db.execute(sql`
@@ -60,9 +79,7 @@ test.fixme(`${FUNDING} T0 launch lock-hold at concurrency 1, 8 and 32`, async ({
         const context = await browser.newContext({ baseURL: stack.origin });
         const page = await context.newPage();
         await sessions.signIn(page);
-        const me = (await (await context.request.get('/api/me')).json()) as {
-          ownerTag: string;
-        };
+        const me = await readMe(context.request);
         const headers = {
           origin: stack.origin,
           'x-offscreen-owner': me.ownerTag,
@@ -78,16 +95,14 @@ test.fixme(`${FUNDING} T0 launch lock-hold at concurrency 1, 8 and 32`, async ({
     await Promise.all(
       players.map(async ({ context, headers }) => {
         while (Date.now() < deadline) {
-          const quote = (await (
-            await context.request.post('/api/stories/launch-quotes', {
-              headers,
-              data: { kind: 'custom', premise: 'A measured lighthouse.' },
-            })
-          ).json()) as {
-            launchId: string;
-            quoteToken: string;
-            effectiveSelection: unknown;
-          };
+          const quote = launchQuote.parse(
+            await (
+              await context.request.post('/api/stories/launch-quotes', {
+                headers,
+                data: { kind: 'custom', premise: 'A measured lighthouse.' },
+              })
+            ).json(),
+          );
           const response = await context.request.put(
             `/api/stories/launches/${quote.launchId}`,
             {

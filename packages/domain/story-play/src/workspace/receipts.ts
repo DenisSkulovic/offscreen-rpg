@@ -14,17 +14,18 @@ export interface WorkingResult {
  * the server has rolled the transaction back, so the write is known-no-effect and retryable.
  */
 export function isRolledBackConflict(error: unknown): boolean {
-  for (
-    let e = error as { code?: unknown; cause?: unknown } | undefined, d = 0;
-    e && d < 5;
-    d++
-  ) {
-    if (e.code === '40P01' || e.code === '40001') {
-      return true;
-    }
-    e = e.cause as typeof e;
+  return causeCodes(error).some((code) => code === '40P01' || code === '40001');
+}
+
+/** The `code` of an error and of each `cause` below it, to five levels deep. */
+export function causeCodes(error: unknown): unknown[] {
+  const codes: unknown[] = [];
+  let at = error;
+  for (let depth = 0; typeof at === 'object' && at !== null && depth < 5; depth++) {
+    codes.push(Reflect.get(at, 'code'));
+    at = Reflect.get(at, 'cause');
   }
-  return false;
+  return codes;
 }
 
 /** The same effect key with a different intent: held, never re-applied. */

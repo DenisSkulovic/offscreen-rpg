@@ -135,11 +135,12 @@ const COMPOSER_REFUSALS = {
   flag_missing: 'forbidden',
 } as const satisfies Record<AdmissionRefusalCode, RefusalCode>;
 
+const isAdmissionRefusalCode = (code: string): code is AdmissionRefusalCode =>
+  Object.hasOwn(COMPOSER_REFUSALS, code);
+
 /** A composer code this table does not know proves nothing about admission. */
 export function composerRefusal(code: string): RefusalError {
   return new RefusalError(
-    Object.hasOwn(COMPOSER_REFUSALS, code)
-      ? COMPOSER_REFUSALS[code as AdmissionRefusalCode]
-      : 'outcome_unknown',
+    isAdmissionRefusalCode(code) ? COMPOSER_REFUSALS[code] : 'outcome_unknown',
   );
 }
