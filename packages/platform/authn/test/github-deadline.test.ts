@@ -74,12 +74,16 @@ const realFetch = globalThis.fetch;
 
 before(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  base = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
   globalThis.fetch = (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const headers = new Headers(init?.headers);
     // The token exchange carries no bearer; its scenario rides in the code.
-    const code = new URLSearchParams(String(init?.body ?? '')).get('code');
+    const code = new URLSearchParams(
+      init?.body instanceof URLSearchParams || typeof init?.body === 'string'
+        ? init.body
+        : '',
+    ).get('code');
     if (code) {
       headers.set('x-scenario', code);
     }
@@ -155,7 +159,10 @@ test('AN-49 each GitHub call settles at its deadline, once, with no result', asy
   for (const { scenario, result, elapsed } of runs) {
     const label = `${scenario.call} stalled at ${scenario.stall}`;
     assert.notEqual(result, 'hung', `${label}: never settled`);
-    assert.ok(elapsed >= 4_900 && elapsed < 7_500, `${label}: ${elapsed} ms`);
+    assert.ok(
+      elapsed >= 4_900 && elapsed < 7_500,
+      `${label}: ${String(elapsed)} ms`,
+    );
     // No token set and no profile: the callback can never reach authenticated success.
     if (typeof result === 'object' && 'value' in result) {
       assert.equal(result.value, null, label);

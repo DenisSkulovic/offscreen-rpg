@@ -19,6 +19,14 @@ export interface TestDatabase {
   close(): Promise<void>;
 }
 
+/** The value, or a descriptive failure when a test premise does not hold. */
+export function must<T>(value: T | null | undefined, what = 'value'): T {
+  if (value === null || value === undefined) {
+    throw new Error(`expected ${what} to be present`);
+  }
+  return value;
+}
+
 const adminUrl = (
   database: string,
   user?: string,
@@ -33,7 +41,7 @@ const adminUrl = (
   url.pathname = `/${database}`;
   if (user !== undefined) {
     url.username = user;
-    url.password = password!;
+    url.password = must(password, 'a password for the named role');
   }
   return url.toString();
 };

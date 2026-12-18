@@ -40,10 +40,12 @@ export function authOptions(db: AuthDatabase, config: AuthConfig) {
     databaseHooks: {
       account: {
         create: {
-          before: async (account) => ({ data: { ...account, ...NO_TOKENS } }),
+          before: (account) =>
+            Promise.resolve({ data: { ...account, ...NO_TOKENS } }),
         },
         update: {
-          before: async (account) => ({ data: { ...account, ...NO_TOKENS } }),
+          before: (account) =>
+            Promise.resolve({ data: { ...account, ...NO_TOKENS } }),
         },
       },
       session: {

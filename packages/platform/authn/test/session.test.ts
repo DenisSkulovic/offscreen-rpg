@@ -29,10 +29,12 @@ test('AN-20 an unexpected failure or a user that does not fit the projection rej
   );
   await assert.rejects(
     resolveSession(
-      authReturning(async () => ({
-        user: { id: '', name: 'n', email: 'e' },
-        session: { id: 's' },
-      })),
+      authReturning(() =>
+        Promise.resolve({
+          user: { id: '', name: 'n', email: 'e' },
+          session: { id: 's' },
+        }),
+      ),
       headers,
     ),
   );
@@ -40,10 +42,12 @@ test('AN-20 an unexpected failure or a user that does not fit the projection rej
 
 test('AN-22 the projection is exactly id, name, email and tag', async () => {
   const result = await resolveSession(
-    authReturning(async () => ({
-      user: { id: 'u1', name: 'Ada', email: 'ada@example.com', image: 'x' },
-      session: { id: 's1', token: 'secret-token' },
-    })),
+    authReturning(() =>
+      Promise.resolve({
+        user: { id: 'u1', name: 'Ada', email: 'ada@example.com', image: 'x' },
+        session: { id: 's1', token: 'secret-token' },
+      }),
+    ),
     headers,
   );
   assert.ok(result.status === 'authenticated');
@@ -63,9 +67,7 @@ test('AN-22 the projection is exactly id, name, email and tag', async () => {
 });
 
 test('AN-31 an empty id list returns nothing without reading the store', async () => {
-  const store = drizzle(async () => {
-    throw new Error('the store was read');
-  });
+  const store = drizzle(() => Promise.reject(new Error('the store was read')));
   assert.deepEqual(await readAdminAccounts(store, []), []);
 });
 
@@ -75,10 +77,12 @@ test(
   { todo: 'AN-54 is not built' },
   async () => {
     const result = await resolveSession(
-      authReturning(async () => ({
-        user: { id: 'u1', name: 'Ada', email: 'ada@example.com' },
-        session: { id: 's1', token: 'secret-token' },
-      })),
+      authReturning(() =>
+        Promise.resolve({
+          user: { id: 'u1', name: 'Ada', email: 'ada@example.com' },
+          session: { id: 's1', token: 'secret-token' },
+        }),
+      ),
       headers,
     );
     assert.ok(result.status === 'authenticated');

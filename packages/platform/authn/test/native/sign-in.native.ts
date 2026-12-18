@@ -30,7 +30,7 @@ useNativeStore(() => {
 
 const accounts = (githubId: number) =>
   count(
-    `SELECT count(*)::int n FROM account WHERE provider_id = 'github' AND account_id = '${githubId}'`,
+    `SELECT count(*)::int n FROM account WHERE provider_id = 'github' AND account_id = '${String(githubId)}'`,
   );
 const userIdOf = async (jar: Jar) => {
   const read = await resolveSession(
@@ -242,12 +242,12 @@ test('AN-13 AN-44 a GitHub refusal or failure, or a missing, unknown or used sta
   );
   const code = new URL(callbackPath, 'http://x').searchParams.get('code');
   assertErrorRedirect(
-    await github.callback(jar, `/callback/github?code=${code}`),
+    await github.callback(jar, `/callback/github?code=${String(code)}`),
   );
   assertErrorRedirect(
     await github.callback(
       jar,
-      `/callback/github?code=${code}&state=unknown-state`,
+      `/callback/github?code=${String(code)}&state=unknown-state`,
     ),
   );
   assert.equal(await users('a115@example.test'), 0);
@@ -386,7 +386,7 @@ test('AN-49 a GitHub call that stalls settles at its deadline with an error redi
   const started = performance.now();
   const response = await github.callback(jar, callbackPath);
   const elapsed = performance.now() - started;
-  assert.ok(elapsed >= 4_900 && elapsed < 7_500, `${elapsed} ms`);
+  assert.ok(elapsed >= 4_900 && elapsed < 7_500, `${String(elapsed)} ms`);
   assertErrorRedirect(response);
   assert.equal(await users('a109@example.test'), 0);
 });

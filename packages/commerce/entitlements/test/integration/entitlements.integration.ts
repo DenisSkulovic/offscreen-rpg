@@ -9,7 +9,11 @@ import {
   setFeature,
   type SetFeatureInput,
 } from '../../src/index.js';
-import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import {
+  createTestDatabase,
+  must,
+  type TestDatabase,
+} from '../fixtures/database.js';
 
 let t: TestDatabase;
 before(async () => {
@@ -43,9 +47,28 @@ const quota = (userId: string, feature = 'daily_steps') =>
 const read = (userId: string) =>
   t.db.transaction((tx) => readFeatures(tx, { userId }));
 
+interface ChangeRow {
+  id: string;
+  feature: string;
+  version: number;
+  previous_held: boolean | null;
+  previous_limit: number | null;
+  held: boolean;
+  daily_limit: number | null;
+  operator_id: string;
+  reason: string;
+  changed_at: unknown;
+}
+
+/** The features of a read that must have succeeded. */
+function featuresOf(result: Awaited<ReturnType<typeof read>>) {
+  assert.equal(result.status, 'features');
+  return result.features;
+}
+
 const changeRows = async (userId: string) =>
   (
-    await t.admin.query(
+    await t.admin.query<ChangeRow>(
       'select * from entitlement_change where user_id = $1 order by version',
       [userId],
     )
@@ -93,12 +116,9 @@ async function operation(
 
 test('ENT-1 the catalog holds live_writing and daily_steps, and any other name is invalid_input', async () => {
   const userId = user();
-  const result = await read(userId);
-  assert.equal(result.status, 'features');
+  const features = featuresOf(await read(userId));
   assert.deepEqual(
-    result.status === 'features'
-      ? result.features.map((f) => [f.feature, f.kind, f.held, f.limit])
-      : [],
+    features.map((f) => [f.feature, f.kind, f.held, f.limit]),
     [
       ['live_writing', 'boolean', false, null],
       ['daily_steps', 'daily', true, DEFAULT_DAILY_STEPS],
@@ -163,7 +183,7 @@ test('ENT-3 checkQuota answers within, quota_exhausted with the end of the day, 
     reason: 'quota_exhausted',
     limit: 2,
     count: 2,
-    dayEndsAt: rows[0]!.ends.toISOString(),
+    dayEndsAt: must(rows[0]).ends.toISOString(),
   });
 
   await set(
@@ -284,7 +304,7 @@ test('ENT-6 ENT-12 setFeature versions each change and records it; a stale versi
         'closed access',
       ],
       [
-        rows[1]!.id,
+        must(rows[1]).id,
         'daily_steps',
         2,
         true,
@@ -340,10 +360,14 @@ test('ENT-7 a repeat arriving while the first call is in progress answers existi
     [shared],
   );
   assert.equal(rows.length, 1);
-  const { rows: states } = await t.admin.query(
+  const { rows: states } = await t.admin.query<{ n: number }>(
     'select count(*)::int as n from entitlement_feature f where not exists (select 1 from entitlement_change c where c.user_id = f.user_id and c.feature = f.feature and c.version = f.version)',
   );
-  assert.equal(states[0].n, 0, 'every feature state has its change record');
+  assert.equal(
+    must(states[0]).n,
+    0,
+    'every feature state has its change record',
+  );
 });
 
 test('ENT-8 a limit on a boolean feature is invalid_input', async () => {
@@ -371,9 +395,7 @@ test('ENT-10 readFeatures shows each feature with its source, limit, version and
   await set(
     change({ userId, feature: 'daily_steps', limit: 7, reason: 'heavy use' }),
   );
-  const result = await read(userId);
-  assert.equal(result.status, 'features');
-  const [live, steps] = result.status === 'features' ? result.features : [];
+  const [live, stepsView] = featuresOf(await read(userId));
   assert.deepEqual(live, {
     feature: 'live_writing',
     kind: 'boolean',
@@ -383,13 +405,14 @@ test('ENT-10 readFeatures shows each feature with its source, limit, version and
     version: null,
     lastChange: null,
   });
-  assert.equal(steps?.source, 'operator');
-  assert.equal(steps?.held, true);
-  assert.equal(steps?.limit, 7);
-  assert.equal(steps?.version, 1);
-  assert.equal(steps?.lastChange?.operator, 'operator-1');
-  assert.equal(steps?.lastChange?.reason, 'heavy use');
-  assert.match(steps?.lastChange?.at ?? '', /^\d{4}-\d\d-\d\dT.*Z$/);
+  const steps = must(stepsView, 'the daily_steps view');
+  assert.equal(steps.source, 'operator');
+  assert.equal(steps.held, true);
+  assert.equal(steps.limit, 7);
+  assert.equal(steps.version, 1);
+  assert.equal(steps.lastChange?.operator, 'operator-1');
+  assert.equal(steps.lastChange.reason, 'heavy use');
+  assert.match(steps.lastChange.at, /^\d{4}-\d\d-\d\dT.*Z$/);
 });
 
 test('ENT-16 of concurrent changes naming the same version exactly one is recorded', async () => {

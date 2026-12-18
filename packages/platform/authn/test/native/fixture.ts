@@ -18,6 +18,14 @@ const MIGRATIONS = resolve(
   dirname(fileURLToPath(import.meta.url)),
   '../../../../../../packages/foundation/db/migrations',
 );
+/** The value, or a descriptive failure when a test premise does not hold. */
+export function must<T>(value: T | null | undefined, what = 'value'): T {
+  if (value === null || value === undefined) {
+    throw new Error(`expected ${what} to be present`);
+  }
+  return value;
+}
+
 export const ORIGIN = 'http://localhost:3000';
 export const SECRET = 'native-auth-placeholder-secret-1234567890';
 export const SESSION_COOKIE = 'better-auth.session_token';
@@ -62,7 +70,11 @@ const json = (value: unknown, status = 200) =>
 function github(url: URL, init: RequestInit | undefined): Promise<Response> {
   const tokenCall = url.pathname === '/login/oauth/access_token';
   const code = tokenCall
-    ? (new URLSearchParams(String(init?.body ?? '')).get('code') ?? '')
+    ? (new URLSearchParams(
+        init?.body instanceof URLSearchParams || typeof init?.body === 'string'
+          ? init.body
+          : '',
+      ).get('code') ?? '')
     : String(new Headers(init?.headers).get('authorization')).replace(
         /^Bearer token-/,
         '',
@@ -77,7 +89,8 @@ function github(url: URL, init: RequestInit | undefined): Promise<Response> {
       // Never answers; only the provider's own deadline can settle it.
       return new Promise((_, reject) => {
         init?.signal?.addEventListener('abort', () => {
-          reject(init.signal?.reason);
+          const reason: unknown = init.signal?.reason;
+          reject(reason instanceof Error ? reason : new Error(String(reason)));
         });
       });
     }
@@ -101,8 +114,8 @@ function github(url: URL, init: RequestInit | undefined): Promise<Response> {
     url.pathname === '/user'
       ? json({
           id: identity.id,
-          login: `u${identity.id}`,
-          name: `User ${identity.id}`,
+          login: `u${String(identity.id)}`,
+          name: `User ${String(identity.id)}`,
           email: identity.email,
           avatar_url: null,
         })
@@ -253,17 +266,20 @@ export function instance(config: Partial<AuthConfig> = {}): Instance {
 export async function captureOutput<T>(run: () => Promise<T>) {
   const written: string[] = [];
   const streams = [process.stdout, process.stderr];
-  const originals = streams.map((stream) => stream.write.bind(stream));
-  streams.forEach((stream, i) => {
+  const originals = streams.map((stream) => ({
+    stream,
+    write: stream.write.bind(stream),
+  }));
+  originals.forEach(({ stream, write }) => {
     stream.write = (chunk: unknown, ...rest: never[]) => {
       written.push(String(chunk));
-      return originals[i]!(chunk as string, ...rest);
+      return write(chunk as string, ...rest);
     };
   });
   try {
     return { result: await run(), output: written.join('') };
   } finally {
-    streams.forEach((stream, i) => (stream.write = originals[i]!));
+    originals.forEach(({ stream, write }) => (stream.write = write));
   }
 }
 

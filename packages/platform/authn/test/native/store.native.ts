@@ -14,6 +14,7 @@ import {
   Jar,
   client,
   instance,
+  must,
   runtimeStore,
   sql,
   unreachableStore,
@@ -32,7 +33,7 @@ useNativeStore(() => {
 const userIdFor = async (githubId: number) =>
   (
     await sql<{ id: string }>(
-      `SELECT user_id id FROM account WHERE account_id = '${githubId}'`,
+      `SELECT user_id id FROM account WHERE account_id = '${String(githubId)}'`,
     )
   )[0]?.id ?? '';
 
@@ -93,8 +94,8 @@ test('AN-31 AN-32 AN-33 the administration reads return exactly the requested, e
     'userId',
   ]);
   assert.equal(record?.userId, a);
-  assert.equal(record?.name, 'User 404');
-  assert.ok(!Number.isNaN(Date.parse(record?.createdAt ?? '')));
+  assert.equal(record.name, 'User 404');
+  assert.ok(!Number.isNaN(Date.parse(record.createdAt)));
   assert.deepEqual(
     (await readAdminAccounts(store, [a, b])).map((row) => row.userId).sort(),
     [a, b].sort(),
@@ -139,7 +140,7 @@ test('AN-48 limits are counted per address and path in the store, across instanc
   ) => {
     const statuses = await Promise.all(
       Array.from({ length: n }, (_, i) =>
-        from[i % from.length]!.post(path, body),
+        must(from[i % from.length]).post(path, body),
       ),
     );
     const counts: Record<number, number> = {};
@@ -189,7 +190,7 @@ test('AN-45 the instance sends no telemetry, though the SDK would if it were on'
   });
   await new Promise<void>((done) => sink.listen(0, '127.0.0.1', done));
   const previous = process.env.BETTER_AUTH_TELEMETRY_ENDPOINT;
-  process.env.BETTER_AUTH_TELEMETRY_ENDPOINT = `http://127.0.0.1:${(sink.address() as AddressInfo).port}/t`;
+  process.env.BETTER_AUTH_TELEMETRY_ENDPOINT = `http://127.0.0.1:${String((sink.address() as AddressInfo).port)}/t`;
   const settle = () => new Promise((done) => setTimeout(done, 500));
   try {
     const product = createAuth(runtimeStore().db, CONFIG);
@@ -284,8 +285,8 @@ test('AN-53 a restarted rate-limit window deletes counters idle past the longest
   const hourAgo = Date.now() - 3_600_000;
   await sql(
     `INSERT INTO rate_limit (id, key, count, last_request) VALUES
-       ('idle', '127.0.0.8|/sign-out', 1, ${hourAgo}),
-       ('restart', '127.0.0.9|/sign-out', 1, ${hourAgo})`,
+       ('idle', '127.0.0.8|/sign-out', 1, ${String(hourAgo)}),
+       ('restart', '127.0.0.9|/sign-out', 1, ${String(hourAgo)})`,
   );
   const restarted = client(auth, { address: '127.0.0.9' });
   assert.equal((await restarted.signOut(new Jar())).status, 200);
