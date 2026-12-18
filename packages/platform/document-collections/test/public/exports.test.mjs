@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { test } from 'node:test';
+
+// Post-build check of the public surface through the package's own export map.
+// The package is CommonJS, so it is read with require to see only its own names.
+const require = createRequire(import.meta.url);
+
+test('DC-95 the root exposes exactly the declared runtime names', () => {
+  const api = require('@offscreen/document-collections');
+  assert.deepEqual(Object.keys(api).sort(), [
+    'MAX_BATCH_BYTES',
+    'MAX_BATCH_CHANGES',
+    'MAX_WORKING_BODIES',
+    'applyBatch',
+    'boundedMatch',
+    'commitManagedEdition',
+    'createCollection',
+    'createManagedCollection',
+    'decodePathCursor',
+    'documentHistory',
+    'editDocument',
+    'editionFilesystem',
+    'encodePathCursor',
+    'getCurrentEdition',
+    'grepEdition',
+    'listCollections',
+    'listDocumentHistory',
+    'listDocuments',
+    'listDocumentsAt',
+    'pathSetCollision',
+    'prepareManagedEdition',
+    'previewDocument',
+    'previewDocuments',
+    'rankWorkingBodies',
+    'rankingPrefix',
+    'readDocument',
+    'readDocumentAt',
+    'readEditionChanges',
+    'readVersionMetadata',
+    'requireAdoptableEdition',
+    'restoreCollection',
+    'retireCollection',
+    'revokeGrant',
+    'searchDocuments',
+    'searchDocumentsAt',
+    'setGrantRole',
+    'windowUtf16',
+  ]);
+});
+
+test('DC-96 ./schemas exposes exactly the declared runtime names', () => {
+  const api = require('@offscreen/document-collections/schemas');
+  assert.deepEqual(Object.keys(api).sort(), [
+    'collectionDocumentPageSchema',
+    'collectionDocumentSchema',
+    'collectionPageSchema',
+    'collectionsQuerySchema',
+    'documentRangeQuerySchema',
+    'documentSummarySchema',
+    'documentsQuerySchema',
+    'editionParamSchema',
+  ]);
+});
+
+test('DC-97 ./db exposes exactly the declared tables and constants', () => {
+  const api = require('@offscreen/document-collections/db');
+  assert.deepEqual(Object.keys(api).sort(), [
+    'COLLECTION_MODES',
+    'CONTENT_ENCODINGS',
+    'GRANT_ROLES',
+    'INDEXED_EDITION_MODES',
+    'MAX_BODY_BYTES',
+    'OPERATION_ACTIONS',
+    'OPERATION_RESULT_KINDS',
+    'collectionContent',
+    'collectionDocument',
+    'collectionDocumentVersion',
+    'collectionEdition',
+    'collectionGrant',
+    'collectionIndexedEdition',
+    'collectionOperation',
+    'collectionSearchChunk',
+    'collectionSearchText',
+    'documentCollection',
+  ]);
+});

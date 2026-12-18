@@ -79,6 +79,13 @@ Usage is the one authority over money spent on external providers. It answers "m
 - **USG-36** `readAccountUsage(userId, mode)` returns, as of one moment, the account, each of its limits in that mode with its version and what it counts, settled, held and remaining, the platform's limits in that mode the same way, and the account's settled cost by source. A user without an account gets `account_missing`, never zeros.
 - **USG-51** `countOperations(userId, mode)` returns how many of the user's account's operations in that mode were opened in the current day (USG-5), not counting those closed as failed, and when that day ends. A user without an account has none. It writes nothing. Consumer: [Entitlements](../entitlements/CONTRACT.md) for the daily step limit.
 
+**Public surface.** The entries of the package's export map are the contract consumers import.
+
+- **USG-52** `@offscreen/usage` exports at runtime exactly `clearance`, `countOperations` and `readOperation`. Nothing else is exported.
+- **USG-53** `@offscreen/usage/administration` exports at runtime exactly `acknowledgeFlag`, `createAccount`, `financeTransaction`, `readAccountUsage`, `readOperation`, `resolveAttempt`, `setAccountEnabled` and `setLimit`. Nothing else is exported.
+- **USG-54** `@offscreen/usage/composition` exports at runtime exactly `authorizeAttempt`, `bindExecution`, `checkHeadroom`, `clearance`, `closeOperation`, `financeTransaction`, `lockPayer`, `openOperation`, `readOperation`, `releaseAttempt`, `reserveAttempt` and `settleAttempt`. Nothing else is exported.
+- **USG-55** `@offscreen/usage/db` exports at runtime exactly the constants `ATTEMPT_STATES`, `FLAGS`, `MODES`, `SETTLEMENT_KINDS` and `WINDOWS` and the tables `usageAccount`, `usageAttempt`, `usageFlag`, `usageLimit`, `usageLimitChange`, `usageOperation`, `usageSettlement` and `usageTotal`. Nothing else is exported.
+
 ## Owned data
 
 The interface specification is the schema in [`src/db/tables.ts`](src/db/tables.ts); its migrations are in [`@offscreen/db`](../../foundation/db/README.md).

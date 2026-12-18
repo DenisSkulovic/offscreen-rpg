@@ -70,6 +70,12 @@ Establish who is making a request: a stable local user behind a verified, databa
 - **AN-33** `findLocalAdminUserIdByEmail(db, email)` returns the id of the user whose email is exactly `email`, or `undefined` when none matches.
 - **AN-34** If the store fails, each of these reads rejects with the store's error.
 
+**Public surface.** The declared exports of `package.json`; a runtime name not listed here is not exported.
+
+- **AN-58** `@offscreen/authn` exports at runtime exactly `APIError`, `OWNER_TAG_HEADER`, `authOptions`, `checkOwnerTag`, `createAuth`, `deriveOwnerTag`, `deriveOwnerTagKey`, `findLocalAdminUserIdByEmail`, `parseCookies`, `readAdminAccount`, `readAdminAccounts`, `readAuthConfig`, `resolveSession` and `toNodeHandler`.
+- **AN-59** `@offscreen/authn/schemas` exports at runtime exactly `OWNER_TAG_PATTERN` and `currentUserSchema`.
+- **AN-60** `@offscreen/authn/db` exports at runtime exactly the tables `account`, `rateLimit`, `session`, `user` and `verification` and the relations `accountRelations`, `sessionRelations` and `userRelations`.
+
 ## Owned data
 
 Constrained by the [information view](../../../docs/architecture/information.md) and [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md). The interface specification is [`src/db/tables.ts`](src/db/tables.ts), exported as `@offscreen/authn/db` for [`tools/db-migrations`](../../../tools/db-migrations/README.md), and the migrations generated from it.

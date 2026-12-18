@@ -135,6 +135,12 @@ Every operation returns a business refusal as a typed result (`not-available`, `
 
 > **Needs clarification:** who may invoke erasure and a security or legal withdrawal, and whether a withdrawal reaches committed adoptions, waits on the participant data lifecycle decision ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md)); until then no caller may invoke either.
 
+**Public surface.** The declared exports of `package.json`; a runtime name not listed here is not exported.
+
+- **DC-95** `@offscreen/document-collections` exports at runtime exactly `MAX_BATCH_BYTES`, `MAX_BATCH_CHANGES`, `MAX_WORKING_BODIES`, `applyBatch`, `boundedMatch`, `commitManagedEdition`, `createCollection`, `createManagedCollection`, `decodePathCursor`, `documentHistory`, `editDocument`, `editionFilesystem`, `encodePathCursor`, `getCurrentEdition`, `grepEdition`, `listCollections`, `listDocumentHistory`, `listDocuments`, `listDocumentsAt`, `pathSetCollision`, `prepareManagedEdition`, `previewDocument`, `previewDocuments`, `rankWorkingBodies`, `rankingPrefix`, `readDocument`, `readDocumentAt`, `readEditionChanges`, `readVersionMetadata`, `requireAdoptableEdition`, `restoreCollection`, `retireCollection`, `revokeGrant`, `searchDocuments`, `searchDocumentsAt`, `setGrantRole` and `windowUtf16`.
+- **DC-96** `@offscreen/document-collections/schemas` exports at runtime exactly `collectionDocumentPageSchema`, `collectionDocumentSchema`, `collectionPageSchema`, `collectionsQuerySchema`, `documentRangeQuerySchema`, `documentSummarySchema`, `documentsQuerySchema` and `editionParamSchema`.
+- **DC-97** `@offscreen/document-collections/db` exports at runtime exactly the tables `collectionContent`, `collectionDocument`, `collectionDocumentVersion`, `collectionEdition`, `collectionGrant`, `collectionIndexedEdition`, `collectionOperation`, `collectionSearchChunk`, `collectionSearchText` and `documentCollection`, and the constants `COLLECTION_MODES`, `CONTENT_ENCODINGS`, `GRANT_ROLES`, `INDEXED_EDITION_MODES`, `MAX_BODY_BYTES`, `OPERATION_ACTIONS` and `OPERATION_RESULT_KINDS`.
+
 ## Owned data
 
 The interface specification is the schema module [`src/db/tables.ts`](src/db/tables.ts) and the migrations of [`tools/db-migrations`](../../../tools/db-migrations/README.md).

@@ -117,6 +117,11 @@ Let a domain package give a model a bounded task: alternate model steps with cal
 - **AGT-65** If a read tool returns after its provider rejected a filesystem call with an error that is not one of Mastra's own and that the host's mapping classifies as a refusal, the call returns that refusal, not the partial result Mastra produced. Mastra's own errors that it swallows leave its result standing.
 - **AGT-66** `MASTRA_TOOL_VERSION` equals the installed `@mastra/core` version.
 
+**Public surface.** The entries of the package's export map are the contract consumers import.
+
+- **AGT-77** `@offscreen/agents/turn` exports at runtime exactly `CONTEXT_CAPS`, `assembleModelContext` and `runTurn`. Nothing else is exported.
+- **AGT-78** `@offscreen/agents/composition` exports at runtime exactly `LocalToolRefusal`, `MASTRA_TOOL_VERSION`, `WORKSPACE_TOOLS_CONFIG`, `bindLocalTool`, `composeAgent`, `settleInvocation`, `skillToolBindings` and `workspaceToolBindings`. Nothing else is exported.
+
 ## Invariants
 
 - **AGT-67** No model output, tool result or admitted input adds a tool, widens an allowlist, changes the terminal or raises a limit.

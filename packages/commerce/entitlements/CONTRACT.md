@@ -30,6 +30,11 @@ Entitlements answers "does this account hold this feature now, and is it within 
 
 - **ENT-10** `readFeatures(userId)` returns every feature of the catalog for the account: whether it holds it, whether that comes from the default or an operator's change, its limit for a metered feature, its version (none before a change), and the last change's operator, reason and time. It writes nothing.
 
+**Public surface.** The entries of the package's export map are the contract consumers import.
+
+- **ENT-19** `@offscreen/entitlements` exports at runtime exactly `DEFAULT_DAILY_STEPS`, `FEATURES`, `checkFeature`, `checkQuota`, `readFeatures` and `setFeature`. Nothing else is exported.
+- **ENT-20** `@offscreen/entitlements/db` exports at runtime exactly the tables `entitlementChange` and `entitlementFeature`. Nothing else is exported.
+
 ## Owned data
 
 The interface specification is the schema in [`src/db/tables.ts`](src/db/tables.ts); its migrations are in [`@offscreen/db`](../../foundation/db/README.md).

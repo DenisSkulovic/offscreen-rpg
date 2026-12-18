@@ -45,6 +45,11 @@ Turn one admitted generation step into either a validated result or a truthful a
 - **MOD-24** A transient read failure (network, timeout, HTTP 404, 408, 429 or 5xx, an incomplete record) is read again within the bound. An identity mismatch, a refused credential (401, 403), a malformed record and a caller abort are not.
 - **MOD-25** The charge is read through the step's transport, so a scripted step gets its charge from its script and never from the provider. `(not built)`
 
+**Public surface.** The declared exports of `package.json`; a runtime name not listed here is not exported.
+
+- **MOD-33** `@offscreen/models/execution` exports at runtime exactly `TransportRefused`, `createLiveExchangeReceipt`, `createPreviewHandoff`, `createStepInvoker`, `createTransport`, `lookupOpenRouterGeneration`, `runtimeObservationAuthentic`, `stepOperation` and `usdDecimalLexemesEqual`.
+- **MOD-34** `@offscreen/models/package.json` exposes the package manifest.
+
 ## Invariants
 
 - **MOD-26** No amount is derived from a floating-point number: a known charge is the supplier's own text, and the stream's reported cost is used only to detect a contradiction. `(not built)`
