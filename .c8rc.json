@@ -1,0 +1,6 @@
+{
+  "include": ["src/**"],
+  "all": true,
+  "exclude-after-remap": true,
+  "reporter": ["text"]
+}
