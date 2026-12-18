@@ -383,7 +383,7 @@ function provides<T extends object>(
 
 /** Loads the package's root entry; fails each test that needs it until construction provides it. */
 export async function loadStoryPlay(): Promise<RootEntry> {
-  const entry: object = await import('../../src/index.js');
+  const entry: object = await import('../../src/renewal/index.js');
   if (!provides<RootEntry>(entry, ['createStoryPlay'])) {
     throw new Error(NOT_BUILT);
   }

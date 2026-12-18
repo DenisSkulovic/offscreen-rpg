@@ -9,7 +9,14 @@ import {
   storyPassage,
   storyStep,
 } from '../db/tables/progression.js';
-import { Refused, refuse, type Actor, type Tx } from './shared.js';
+import {
+  Refused,
+  refuse,
+  type Actor,
+  type Mode,
+  type StoryPlayConfig,
+  type Tx,
+} from './shared.js';
 
 /** SP-99: a missing story, a non-member and a member without the capability answer alike. */
 export async function mayPlay(
@@ -75,3 +82,20 @@ export async function latestAttempt(tx: Tx, stepId: string) {
 }
 
 export type StoryAttemptRow = typeof storyAttempt.$inferSelect;
+
+/**
+ * The story's fixed mode (SP-120) is the mode of its first step. A prepared story has no step
+ * and records no mode, so its mode is the deployment's default: a gap held with the owner of
+ * the tables (SP-14 and SP-120 together).
+ */
+export async function storyMode(
+  tx: Tx,
+  config: StoryPlayConfig,
+  storyId: string,
+): Promise<Mode> {
+  const step = await openingStep(tx, storyId);
+  if (step !== undefined) {
+    return step.mode === 'live' ? 'live' : 'scripted';
+  }
+  return config.deployment === 'release' ? 'live' : 'scripted';
+}
