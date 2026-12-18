@@ -11,7 +11,7 @@ import {
 } from './rows.js';
 import type { StoryPlayFixture } from './postgres.js';
 
-export interface PublicationRow {
+export interface PublicationRow extends Record<string, unknown> {
   storyId: string;
   admissionId: string;
   attemptId: string | null;

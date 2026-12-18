@@ -88,13 +88,15 @@ export function openingProposal(
     { kind: 'direct'; text: string } | { kind: 'selected-file'; path: string },
   extra: Extra = {},
 ): Proposal {
-  return {
+  // `Proposal` is the common shape of every purpose; the passage fields are the opening extras.
+  const proposal = {
     passage,
     changes: extra.changes ?? [],
     privateRetain: extra.privateRetain ?? [],
     releaseDrafts: extra.releaseDrafts ?? [],
     offeredIntentions: intentions,
   };
+  return proposal;
 }
 
 /** An initialization proposal (no passage, no intentions). */

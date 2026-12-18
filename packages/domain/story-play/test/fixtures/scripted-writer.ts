@@ -306,8 +306,8 @@ export async function composeFor(
     db,
     { attemptId: started.attemptId, executorRef: started.executorRef },
     {
-      loadContext: (db, identity) =>
-        db.transaction((_tx) => ({
+      loadContext: (_db, identity) =>
+        Promise.resolve({
           userId: started.userId,
           profileBody: 'Narrate plainly.',
           missionContext:
@@ -318,7 +318,7 @@ export async function composeFor(
           ...(options.skillSource === undefined
             ? {}
             : { skillSource: options.skillSource }),
-        })),
+        }),
       readBase: (tx, digest) => readBaseByDigest(tx, started, digest),
       seal: sealFor(db, started, await purposeOf(db, started.attemptId)),
     },
@@ -363,8 +363,7 @@ async function readBaseByDigest(
     ref: { collectionId: started.collectionId, edition: started.baseEdition },
     documentId: row.document_id,
     versionId: row.version_id,
-    authorize: (authTx) =>
-      authTx.execute(sql`select 1`).then(() => undefined),
+    authorize: (authTx) => authTx.execute(sql`select 1`).then(() => undefined),
   });
   if (r.kind !== 'ok') {
     throw new Error(`base read: ${r.kind}`);

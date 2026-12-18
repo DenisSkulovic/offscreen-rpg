@@ -45,7 +45,7 @@ import {
   Worker,
 } from './setup.js';
 
-interface AttemptStateRow {
+interface AttemptStateRow extends Record<string, unknown> {
   readonly status: string;
   readonly held: string | null;
   readonly failure: string | null;
@@ -108,7 +108,6 @@ async function rig(fault: Fault = {}) {
     keyRing: new KeyRing({ current: { id: 'k1', key: randomBytes(32) } }),
     claimCheck: {
       namespace,
-      thresholdBytes: 2_048,
       storage: {
         putIfAbsent(key: string, bytes: Uint8Array, _contentType: string) {
           blobs.set(key, bytes.slice());
@@ -181,7 +180,9 @@ async function rig(fault: Fault = {}) {
     createActivities({
       ...deps,
       ...(fault.custody === undefined ? {} : { custody: fault.custody }),
-      ...(fault.operations === undefined ? {} : { operations: fault.operations }),
+      ...(fault.operations === undefined
+        ? {}
+        : { operations: fault.operations }),
       runtime: () => {
         const context = Context.current();
         const {
@@ -345,9 +346,7 @@ test('11: an unconfirmed cleanup is charged and recovered as failed after a lost
     assert.equal(sent.length, 1, 'no resend');
     assert.deepEqual(found.steps[0], 'failed:cleanup-unconfirmed');
     assert.ok(
-      found.money.some(
-        (m) => m.startsWith('settled:') && m !== 'settled:-',
-      ),
+      found.money.some((m) => m.startsWith('settled:') && m !== 'settled:-'),
       `the charge is settled: ${JSON.stringify(found.money)}`,
     );
     assert.equal(found.published, 0);
@@ -375,10 +374,7 @@ test('2: Worker dies after the reservation, before dispatch', async () => {
     const found = await r.state();
     report('case2', found);
     assert.equal(found.status, 'published');
-    assert.deepEqual(found.money.sort(), [
-      'released:-',
-      'settled:0.000001',
-    ]);
+    assert.deepEqual(found.money.sort(), ['released:-', 'settled:0.000001']);
     assert.deepEqual(found.steps[0], 'failed:released_unsent');
     // The initialization sent once; the opening it admits is its own attempt.
     assert.equal(sent.filter((s) => s === 'initialization').length, 1);

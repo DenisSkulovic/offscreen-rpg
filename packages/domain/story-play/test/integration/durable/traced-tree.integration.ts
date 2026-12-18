@@ -113,10 +113,7 @@ function lineage(
       return line;
     }
     const parent = byId.get(parentId);
-    assert.ok(
-      parent,
-      `${current.name} has a parent that was not recorded`,
-    );
+    assert.ok(parent, `${current.name} has a parent that was not recorded`);
     line.push(parent);
   }
 }
@@ -143,7 +140,6 @@ async function runTracedLaunch() {
       keyRing: new KeyRing({ current: { id: 'k1', key: randomBytes(32) } }),
       claimCheck: {
         namespace,
-        thresholdBytes: 2_048,
         storage: {
           putIfAbsent(key: string, bytes: Uint8Array, _contentType: string) {
             if (blobs.has(key)) {

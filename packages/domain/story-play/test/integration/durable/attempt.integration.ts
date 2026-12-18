@@ -50,9 +50,9 @@ interface FailedTaskMarkers {
 function isFailedHistoryEvent(event: FailedTaskMarkers): boolean {
   return Boolean(
     event.workflowTaskFailedEventAttributes ??
-      event.workflowTaskTimedOutEventAttributes ??
-      event.activityTaskFailedEventAttributes ??
-      event.activityTaskTimedOutEventAttributes,
+    event.workflowTaskTimedOutEventAttributes ??
+    event.activityTaskFailedEventAttributes ??
+    event.activityTaskTimedOutEventAttributes,
   );
 }
 
@@ -80,8 +80,6 @@ test('funded launch runs to a published opening on Temporal', async () => {
     keyRing: new KeyRing({ current: { id: 'k1', key: randomBytes(32) } }),
     claimCheck: {
       namespace,
-      // Low, so step requests really travel through the claim check.
-      thresholdBytes: 2_048,
       storage: {
         putIfAbsent(key: string, bytes: Uint8Array, _contentType: string) {
           if (blobs.has(key)) {
@@ -129,8 +127,7 @@ test('funded launch runs to a published opening on Temporal', async () => {
     },
   });
   const log = (message: string, error?: unknown) => {
-    const detail =
-      error instanceof Error ? (error.stack ?? error.message) : '';
+    const detail = error instanceof Error ? (error.stack ?? error.message) : '';
     logged.push(`${message} ${detail}`);
   };
   const deps = {
@@ -238,9 +235,7 @@ test('funded launch runs to a published opening on Temporal', async () => {
       // The stored, encrypted size, kept as evidence beside the Workflow's own budget.
       const { raw } = await client.workflow.getHandle(workflowId).describe();
       const bytes = Number(raw.workflowExecutionInfo?.historySizeBytes);
-      console.log(
-        `history ${attempt.purpose} bytes=${String(bytes)}`,
-      );
+      console.log(`history ${attempt.purpose} bytes=${String(bytes)}`);
       assert.ok(bytes > 0 && bytes < WRITER_EXECUTION.maxHistoryBytes);
       await Worker.runReplayHistory(
         {

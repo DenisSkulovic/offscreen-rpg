@@ -65,42 +65,42 @@ after(async () => {
   await fx.cleanup();
 });
 
-interface IdRow {
+interface IdRow extends Record<string, unknown> {
   id: string;
 }
 
-interface PublicationEditionRow {
+interface PublicationEditionRow extends Record<string, unknown> {
   id: string;
   collection_edition: number;
 }
 
-interface StoryPublicationRow {
+interface StoryPublicationRow extends Record<string, unknown> {
   id: string;
   sequence: number;
   collection_edition: number;
 }
 
-interface CollectionDocumentRow {
+interface CollectionDocumentRow extends Record<string, unknown> {
   document_id: string;
   version_id: string;
   path: string;
 }
 
-interface PublicationChangesAuditRow {
+interface PublicationChangesAuditRow extends Record<string, unknown> {
   object: string;
   action: string;
   outcome: string;
 }
 
-interface PublicationChangesOutcomeRow {
+interface PublicationChangesOutcomeRow extends Record<string, unknown> {
   outcome: string;
 }
 
-interface CountRow {
+interface CountRow extends Record<string, unknown> {
   n: number;
 }
 
-interface PrivilegeRow {
+interface PrivilegeRow extends Record<string, unknown> {
   privilege_type: string;
 }
 
@@ -121,9 +121,7 @@ function atIndex<T>(items: readonly T[], index: number): T {
   return value;
 }
 
-function isAvailableChanges(
-  result: ReadPublicationChangesResult,
-): result is {
+function isAvailableChanges(result: ReadPublicationChangesResult): result is {
   readonly kind: 'ok';
   readonly page: AvailableChangesPage;
 } {
@@ -220,24 +218,15 @@ test('the authored opening lists exactly the documents its edition added', async
     [one.collectionId],
   );
   assert.deepEqual(
-    page.changes.map((c) => [
-      c.documentId,
-      c.after?.versionId,
-      c.after?.path,
-    ]),
+    page.changes.map((c) => [c.documentId, c.after?.versionId, c.after?.path]),
     truth.map((r) => [r.document_id, r.version_id, r.path]),
   );
-  assert.ok(
-    page.changes.every((c) => c.kind === 'added' && c.before === null),
-  );
+  assert.ok(page.changes.every((c) => c.kind === 'added' && c.before === null));
   assert.ok(page.changes.every((c) => c.role !== null));
   assert.equal(page.nextCursor, null);
 
   // Metadata only: no body, digest or title key anywhere in the response.
-  assert.doesNotMatch(
-    JSON.stringify(page),
-    /sha256|digest|title|body|text/i,
-  );
+  assert.doesNotMatch(JSON.stringify(page), /sha256|digest|title|body|text/i);
 
   const audit = await oneRow<PublicationChangesAuditRow>(
     `select object, action, outcome from story_diagnostic_access
@@ -438,11 +427,7 @@ test('each edition of a generated chain lists exactly its added, changed and rem
   for (const pub of c.pubs) {
     const { changes } = await allChanges(c.storyId, pub.id);
     const truth = await truthAt(c.collectionId, pub.edition);
-    assert.equal(
-      changes.length,
-      truth.size,
-      `edition ${String(pub.edition)}`,
-    );
+    assert.equal(changes.length, truth.size, `edition ${String(pub.edition)}`);
     for (const change of changes) {
       const expected = truth.get(change.documentId);
       assert.ok(expected, change.documentId);
@@ -461,11 +446,13 @@ test('each edition of a generated chain lists exactly its added, changed and rem
   const third = await allChanges(c.storyId, atIndex(c.pubs, 2).id);
   const removed = third.changes.find((x) => x.kind === 'removed');
   assert.ok(removed);
+  assert.ok(removed.before);
   assert.equal(removed.before.path, 'lore/b.md');
   assert.equal(removed.after, null);
   assert.equal(removed.role, null);
   const moved = third.changes.find((x) => x.kind === 'moved');
   assert.ok(moved);
+  assert.ok(moved.before && moved.after);
   assert.equal(moved.before.path, 'lore/c.md');
   assert.equal(moved.after.path, 'lore/c-renamed.md');
   assert.ok(
@@ -477,10 +464,7 @@ test('each edition of a generated chain lists exactly its added, changed and rem
 
 test('a 63-document edition pages 50 then 13 in document id order without duplicates', async () => {
   const c = await chain();
-  const { pages, changes } = await allChanges(
-    c.storyId,
-    atIndex(c.pubs, 0).id,
-  );
+  const { pages, changes } = await allChanges(c.storyId, atIndex(c.pubs, 0).id);
   assert.equal(changes.length, 63);
   assert.equal(pages.length, 2);
   const sizes = pages.map((p) =>

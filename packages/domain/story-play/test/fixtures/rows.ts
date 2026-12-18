@@ -631,7 +631,9 @@ async function pollBlocked(
       return;
     }
     if (Date.now() > deadline) {
-      throw new Error(`timed out waiting for ${String(count)} blocked backends`);
+      throw new Error(
+        `timed out waiting for ${String(count)} blocked backends`,
+      );
     }
     await new Promise((r) => setTimeout(r, 15));
   }
@@ -670,7 +672,7 @@ export async function scopeLockState(
   observer: Client,
   storyId: string,
 ): Promise<ScopeLockState> {
-  interface ScopeLockRow {
+  interface ScopeLockRow extends Record<string, unknown> {
     shared_granted: number;
     exclusive_granted: number;
     waiting: number;
@@ -935,7 +937,7 @@ export async function runtimeBackends(
     query: string;
   }[]
 > {
-  interface BackendRow {
+  interface BackendRow extends Record<string, unknown> {
     pid: number;
     state: string;
     wait_event_type: string | null;
@@ -1023,11 +1025,10 @@ export async function effectsFor(
     result_digest: string | null;
   }[]
 > {
-  interface EffectRow {
+  interface EffectRow extends Record<string, unknown> {
     status: string;
     served_observations:
-      | { scope: string; document_id: string; revision: number }[]
-      | null;
+      { scope: string; document_id: string; revision: number }[] | null;
     result_digest: string | null;
   }
   return withMigrator(fx, (c) =>

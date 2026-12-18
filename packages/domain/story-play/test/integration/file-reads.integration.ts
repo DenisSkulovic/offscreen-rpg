@@ -61,7 +61,7 @@ async function writer() {
   return { started, mission, lore, run };
 }
 
-interface EffectQueryRow {
+interface EffectQueryRow extends Record<string, unknown> {
   tool_name: string;
   status: string;
   served_observations: { scope: string }[] | null;
@@ -89,10 +89,7 @@ test('a reference read settles once with the adopted identity and the returned r
   assert.equal(rows.length, 1);
   const row = headRow(rows, 'effect row');
   assert.equal(row.result_digest, digestOf(outcome.output));
-  const served = headRow(
-    row.served_observations ?? [],
-    'served observations',
-  );
+  const served = headRow(row.served_observations ?? [], 'served observations');
   assert.equal(
     served.scope,
     `adoption:${w.lore.collectionId}@${String(w.lore.edition)}`,

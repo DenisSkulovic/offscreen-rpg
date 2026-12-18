@@ -58,7 +58,7 @@ after(async () => {
   await fx.cleanup();
 });
 
-interface CountRow {
+interface CountRow extends Record<string, unknown> {
   n: number;
 }
 
@@ -172,7 +172,7 @@ test('no row lock is held while the worker matches: a write fence acquires the a
     true,
     'one snapshot is held across statements (REPEATABLE READ)',
   );
-  interface SessionLockRow {
+  interface SessionLockRow extends Record<string, unknown> {
     locktype: string;
     mode: string;
     granted: boolean;
@@ -480,10 +480,7 @@ test('a later mount that denies or is busy discards the earlier mount: nothing s
     await assert.rejects(
       grepSnapshot(
         grepHost(h, invocation),
-        [
-          story(h),
-          reference(h, () => Promise.reject(error)),
-        ],
+        [story(h), reference(h, () => Promise.reject(error))],
         request('needle'),
       ),
       (thrown) => thrown === error,

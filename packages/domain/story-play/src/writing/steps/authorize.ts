@@ -176,10 +176,10 @@ export async function authorizeStep(
       if (step.status !== 'reserved') {
         return { kind: 'not_reserved' };
       }
-      assert.ok(step.usage_attempt_id !== null);
+      const usageAttemptId = step.usage_attempt_id ?? assert.fail('no attempt');
       const release = async (reason: string): Promise<Decided> => {
         const released = await usage.releaseAttempt(tx, fin, {
-          attemptId: step.usage_attempt_id,
+          attemptId: usageAttemptId,
           execution: input.executorRef,
         });
         if (released.status !== 'released') {
@@ -200,7 +200,7 @@ export async function authorizeStep(
         return release(refusal);
       }
       const decision = await usage.authorizeAttempt(tx, fin, {
-        attemptId: step.usage_attempt_id,
+        attemptId: usageAttemptId,
         execution: input.executorRef,
       });
       if (decision.status !== 'authorized') {
@@ -214,7 +214,7 @@ export async function authorizeStep(
       if (moved.rows.length !== 1) {
         throw new StepLeftReserved();
       }
-      return { kind: 'committed', usageAttemptId: step.usage_attempt_id };
+      return { kind: 'committed', usageAttemptId };
     });
   } catch (error) {
     if (error instanceof StepLeftReserved) {

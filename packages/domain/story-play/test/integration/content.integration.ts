@@ -54,7 +54,7 @@ after(async () => {
   await fx.cleanup();
 });
 
-interface ContentStateRow {
+interface ContentStateRow extends Record<string, unknown> {
   encoding: string;
   base_digest: string | null;
   depth: number;
@@ -65,11 +65,11 @@ interface ContentStateRow {
   payload: Buffer | null;
 }
 
-interface CountRow {
+interface CountRow extends Record<string, unknown> {
   n: number;
 }
 
-interface WorkingRevisionDigestRow {
+interface WorkingRevisionDigestRow extends Record<string, unknown> {
   content_digest: string;
 }
 
@@ -126,6 +126,7 @@ test('a parentless capture is one full frame; replaying a write is idempotent', 
   assert.equal(r.encoding, 'zstd');
   assert.equal(r.base_digest, null);
   assert.deepEqual([r.depth, r.chain_bytes], [0, 0]);
+  assert.ok(r.plen !== null);
   assert.ok(r.plen < Buffer.byteLength(text) / 4, 'compressed');
   assert.equal(await read(storyId, digest), text);
   console.log(

@@ -74,7 +74,7 @@ function harness() {
     return builder;
   };
   const insert = () => ({
-    values:  (row: { action: string }) => {
+    values: (row: { action: string }) => {
       if (state.auditDown) {
         throw new Error('audit down');
       }
@@ -83,17 +83,14 @@ function harness() {
     },
   });
   const db = {
-    transaction:  (run: (tx: unknown) => unknown) =>
+    transaction: (run: (tx: unknown) => unknown) =>
       Promise.resolve(run({ select, insert })),
   } as unknown as Db;
   const deps = {
     db,
     inspection: cfg,
     subscriber: {
-       subscribe(
-        channel: string,
-        listener: (message: string | null) => void,
-      ) {
+      subscribe(channel: string, listener: (message: string | null) => void) {
         state.channels.set(channel, listener);
         return Promise.resolve(() => {
           state.channels.delete(channel);
@@ -114,17 +111,14 @@ function harness() {
         steps: rows(state.steps, from?.step ?? 0),
         effects: rows(state.effects, from?.effect ?? 0),
         more: false,
-      })
+      });
     },
     limits: createStreamLimits(),
-    verifySession:  () => Promise.resolve(state.session),
+    verifySession: () => Promise.resolve(state.session),
     previewSubscriber: {
-       subscribe(
-        channel: string,
-        listener: (message: string | null) => void,
-      ) {
+      subscribe(channel: string, listener: (message: string | null) => void) {
         if (state.previewRefused) {
-          throw new Error('NOPERM');
+          return Promise.reject(new Error('NOPERM'));
         }
         state.channels.set(channel, listener);
         return Promise.resolve(() => {
@@ -361,17 +355,17 @@ test('a synchronous unsubscribe exception does not block remaining cleanup', asy
   let hintUnsub = false;
   let previewUnsub = false;
   h.deps.subscriber = {
-     subscribe(channel, listener) {
+    subscribe(channel, listener) {
       h.state.channels.set(channel, listener);
       return Promise.resolve((): Promise<void> => {
         hintUnsub = true;
         h.state.channels.delete(channel);
         throw new Error('hint unsubscribe sync');
-      })
+      });
     },
   };
   h.deps.previewSubscriber = {
-     subscribe(channel, listener) {
+    subscribe(channel, listener) {
       h.state.channels.set(channel, listener);
       return Promise.resolve(() => {
         previewUnsub = true;
@@ -491,7 +485,7 @@ test('a disclosure answer is reused for under 2 s; a slow one publishes nothing'
   const target = { storyId: STORY, attemptId: ATTEMPT, stepId: 's1' };
   let allowed = true;
   let checks = 0;
-  const publish = createPreviewPublisher(redis,  () => {
+  const publish = createPreviewPublisher(redis, () => {
     checks += 1;
     return Promise.resolve(allowed);
   }).forStep(target);
@@ -505,9 +499,9 @@ test('a disclosure answer is reused for under 2 s; a slow one publishes nothing'
   assert.equal(await publish('b'), false);
   assert.equal(sent.length, 3);
 
-  const slow = createPreviewPublisher(redis,  () => {
+  const slow = createPreviewPublisher(redis, () => {
     t.mock.timers.tick(2000);
-    return Promise.resolve(true)
+    return Promise.resolve(true);
   }).forStep(target);
   assert.equal(await slow('c'), false);
   assert.equal(sent.length, 3);
@@ -527,8 +521,8 @@ test('an ended session closes before the next preview batch and on the heartbeat
   const idle = harness();
   const quiet = await open(idle);
   await take(quiet, 5);
-  idle.deps.verifySession =  () => {
-    return Promise.reject(new Error('identity unavailable'))
+  idle.deps.verifySession = () => {
+    return Promise.reject(new Error('identity unavailable'));
   };
   t.mock.timers.tick(15_000);
   assert.equal((await quiet.next()).done, true);
@@ -558,9 +552,9 @@ test('a refused or absent preview subscription keeps the durable timeline', asyn
 
 test('no durable replay batch is read once the session is gone', async () => {
   for (const verifySession of [
-     () => Promise.resolve(false),
-     (): Promise<boolean> => {
-      return Promise.reject(new Error('identity unavailable'))
+    () => Promise.resolve(false),
+    (): Promise<boolean> => {
+      return Promise.reject(new Error('identity unavailable'));
     },
   ]) {
     const h = harness();

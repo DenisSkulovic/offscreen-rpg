@@ -54,24 +54,24 @@ after(async () => {
   await fx.cleanup();
 });
 
-interface WorkingRevisionRow {
+interface WorkingRevisionRow extends Record<string, unknown> {
   document_id: string;
   seq: number;
   state: string;
   content_digest: string;
 }
 
-interface ServedObservationRow {
+interface ServedObservationRow extends Record<string, unknown> {
   scope: string;
   document_id: string;
   revision: number;
 }
 
-interface ToolServedRow {
+interface ToolServedRow extends Record<string, unknown> {
   served_observations: ServedObservationRow[];
 }
 
-interface CountRow {
+interface CountRow extends Record<string, unknown> {
   n: number;
 }
 
@@ -122,7 +122,7 @@ test('read-your-writes through another connection; one revision per mutation, ea
     revs.map((r) => r.seq),
     [1, 2, 3],
   );
-  const [x] = await rows(
+  const x = await one(
     `select count(distinct xmin::text)::int as n from story_play_working_revision where working_set_id = $1`,
     [h.setId],
   );
@@ -131,7 +131,7 @@ test('read-your-writes through another connection; one revision per mutation, ea
     3,
     'each mutation appended its revision in its own transaction',
   );
-  const [set] = await rows(
+  const set = await one(
     'select revision_seq::int as seq from working_set where id = $1',
     [h.setId],
   );
@@ -404,6 +404,7 @@ test('tombstone masking is by identity: removal, path reuse with a fresh id, and
     [['removed', a.documentId, null, 'lore/a.md']],
   );
   const removed = (await revisionsOf(h.setId))[0];
+  assert.ok(removed);
   assert.equal(removed.state, 'removed');
   assert.equal(removed.content_digest, null);
 
@@ -414,7 +415,7 @@ test('tombstone masking is by identity: removal, path reuse with a fresh id, and
     (await h.mount().fs.readdir('lore')).map((e) => e.name),
     ['a.md', 'b.md', 'c.md'],
   );
-  const [fresh] = await rows(
+  const fresh = await one(
     `select document_id from working_file where working_set_id = $1 and state = 'live'`,
     [h.setId],
   );
@@ -456,11 +457,11 @@ test('tombstone masking is by identity: removal, path reuse with a fresh id, and
     'path_occupied changed nothing',
   );
   const newB = (
-    await rows(
+    await one(
       `select document_id from working_file where working_set_id = $1 and path = 'lore/b.md' and state = 'live'`,
       [h.setId],
     )
-  )[0].document_id;
+  ).document_id;
   assert.notEqual(newB, b.documentId);
 
   // Free the path (a new document is discarded); now the move can be discarded and the base shows again.
@@ -492,7 +493,7 @@ test('tombstone masking is by identity: removal, path reuse with a fresh id, and
 test('a moved working document keeps its id and gains one revision', async () => {
   const h = await openWorking(fx);
   await h.mount().fs.writeFile('m/one.md', 'moving body');
-  const [file] = await rows(
+  const file = await one(
     'select document_id from working_file where working_set_id = $1',
     [h.setId],
   );
@@ -521,11 +522,11 @@ test('path reuse after discard gives a fresh id and a token that was never issue
   const ids: string[] = [];
   const idAt = async () =>
     (
-      await rows(
+      await one(
         `select document_id from working_file where working_set_id = $1 and path = 'n.md' and state = 'live'`,
         [h.setId],
       )
-    )[0].document_id as string;
+    ).document_id as string;
   await h.mount().fs.writeFile('n.md', 'first');
   tokens.push(await mtime(h, 'n.md'));
   ids.push(await idAt());
@@ -560,7 +561,7 @@ test('path reuse after discard gives a fresh id and a token that was never issue
     StaleFileError,
   );
   assert.equal(await h.mount().fs.readFile('n.md'), 'third');
-  const [{ n }] = await rows(
+  const { n } = await one(
     `select count(*)::int as n from working_file where working_set_id = $1`,
     [h.setId],
   );
@@ -597,13 +598,13 @@ test('revisions and content survive settlement; a settled or closed set accepts 
     ),
   );
   assert.deepEqual(await revisionsOf(h.setId), before);
-  const content = await rows(
+  const content = await one(
     `select count(*)::int as n from story_play_content c
      join story_play_working_revision r on r.story_id = c.story_id and r.content_digest = c.digest
      where r.working_set_id = $1 and c.payload is not null`,
     [h.setId],
   );
-  assert.equal(content[0].n, 2);
+  assert.equal(content.n, 2);
   await assert.rejects(h.mount().fs.writeFile('t.md', 'late'), AuthorityDenied);
   assert.deepEqual(await revisionsOf(h.setId), before);
 
@@ -625,12 +626,10 @@ test('one body per story digest, class follows the area, and the candidate class
   await h.mount('scratch').fs.writeFile('s/one.md', text);
   const digest = sha256(text);
   const classOf = async () =>
-    (
-      await rows(
-        'select class, count(*) over () as n from story_play_content where story_id = $1 and digest = $2',
-        [h.storyId, digest],
-      )
-    )[0];
+    await one(
+      'select class, count(*) over () as n from story_play_content where story_id = $1 and digest = $2',
+      [h.storyId, digest],
+    );
   assert.equal((await classOf()).class, 'optional');
   await h.mount().fs.writeFile('c/one.md', text);
   assert.equal(
@@ -645,11 +644,11 @@ test('one body per story digest, class follows the area, and the candidate class
   assert.equal(Number(final.n), 1, 'a body is stored once per story digest');
   assert.equal(
     (
-      await rows(
+      await one(
         `select count(*)::int as n from story_play_working_revision where working_set_id = $1 and content_digest = $2`,
         [h.setId, digest],
       )
-    )[0].n,
+    ).n,
     4,
     'every revision refers to the one body',
   );
@@ -658,11 +657,11 @@ test('one body per story digest, class follows the area, and the candidate class
   await other.mount().fs.writeFile('c/one.md', text);
   assert.equal(
     (
-      await rows(
+      await one(
         'select count(*)::int as n from story_play_content where digest = $1',
         [digest],
       )
-    )[0].n,
+    ).n,
     2,
   );
   // The scratch area has no base and never sees the candidate documents.
@@ -679,7 +678,7 @@ test('an edit stores a delta against its captured text, and reads back exactly',
   const edited = `${text}one more line\n`;
   await h.mount().fs.writeFile('d.md', edited);
   assert.equal(await h.mount().fs.readFile('d.md'), edited);
-  const [row] = await rows(
+  const row = await one(
     `select encoding, base_digest, depth, chain_bytes from story_play_content where story_id = $1 and digest = $2`,
     [h.storyId, sha256(edited)],
   );
@@ -691,7 +690,7 @@ test('an edit stores a delta against its captured text, and reads back exactly',
 test('a candidate move of a base document stores its body under the story digest', async () => {
   const h = await openWorking(fx, { base: { 'p/old.md': 'moved base body' } });
   await h.mount().fs.moveFile('p/old.md', 'p/new.md');
-  const [row] = await rows(
+  const row = await one(
     `select class, encoding from story_play_content where story_id = $1 and digest = $2`,
     [h.storyId, sha256('moved base body')],
   );

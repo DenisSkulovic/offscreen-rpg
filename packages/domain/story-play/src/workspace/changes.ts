@@ -18,7 +18,7 @@ export interface Change {
   readonly revision: number;
 }
 
-interface Row {
+interface Row extends Record<string, unknown> {
   document_id: string;
   area: string;
   state: string;

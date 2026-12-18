@@ -38,7 +38,7 @@ after(async () => {
   await fx.cleanup();
 });
 
-interface EffectRow {
+interface EffectRow extends Record<string, unknown> {
   effect_key: string;
   status: string;
   tool_name: string;
@@ -46,7 +46,7 @@ interface EffectRow {
   result_digest: string | null;
 }
 
-interface BaseDigestRow {
+interface BaseDigestRow extends Record<string, unknown> {
   base_digest: string | null;
 }
 

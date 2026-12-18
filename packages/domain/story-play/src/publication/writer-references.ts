@@ -17,7 +17,7 @@ export interface AtHandCandidate {
   readonly recency: number;
 }
 
-export interface AtHandRow {
+export interface AtHandRow extends Record<string, unknown> {
   readonly scope: string;
   readonly documentId: string;
   readonly versionId: string;
@@ -181,9 +181,7 @@ export async function loadAdoptionScopes(
         where story_id = ${storyId} and configuration_revision = ${configurationRevision}`,
   );
   return new Set(
-    rows.map(
-      (r) => `adoption:${r.collection_id}@${String(r.edition)}`,
-    ),
+    rows.map((r) => `adoption:${r.collection_id}@${String(r.edition)}`),
   );
 }
 

@@ -79,7 +79,7 @@ afterEach(() => {
   assert.deepEqual(calls, [], 'a step attempted a provider or network call');
 });
 
-interface PublicationRow {
+interface PublicationRow extends Record<string, unknown> {
   id: string;
   sequence: number;
   kind: string;
@@ -90,93 +90,93 @@ interface PublicationRow {
   prior_publication_id: string | null;
   offered_intentions: unknown;
   collection_edition: number;
-};
+}
 
-interface AdmissionOpeningPolicyRow {
+interface AdmissionOpeningPolicyRow extends Record<string, unknown> {
   purpose: string;
   base_sequence: number;
   base_kind: string | null;
   opening_policy: string | null;
-};
+}
 
-interface AdmissionBaseRow {
+interface AdmissionBaseRow extends Record<string, unknown> {
   purpose: string;
   base_sequence: number;
   base_kind: string | null;
+}
+
+type AdmissionContinuationRow = AdmissionBaseRow & {
+  chosen_option_ordinal: number;
 };
 
-interface AdmissionContinuationRow extends AdmissionBaseRow {
-  chosen_option_ordinal: number;
-}
-
-interface PathRow {
+interface PathRow extends Record<string, unknown> {
   path: string;
 }
-interface DocumentIdRow {
+interface DocumentIdRow extends Record<string, unknown> {
   document_id: string;
 }
-interface DocVersionRow {
+interface DocVersionRow extends Record<string, unknown> {
   document_id: string;
   version_id: string;
 }
 
-interface RetainedDraftRow {
+interface RetainedDraftRow extends Record<string, unknown> {
   id: string;
   path: string;
   created_at_sequence: number;
   released_at_sequence: number | null;
-};
+}
 
-interface ServedObservationRow {
+interface ServedObservationRow extends Record<string, unknown> {
   scope: string;
   document_id: string;
-};
+}
 
-interface ToolEffectCensusRow {
+interface ToolEffectCensusRow extends Record<string, unknown> {
   effect_key: string;
   tool_name: string;
   status: string;
   receipt_ref: string | null;
   result_digest: string | null;
   served_observations: ServedObservationRow[] | null;
-};
+}
 
-interface CountRow {
+interface CountRow extends Record<string, unknown> {
   n: number;
 }
-interface IdRow {
+interface IdRow extends Record<string, unknown> {
   id: string;
 }
-interface ConstraintNameRow {
+interface ConstraintNameRow extends Record<string, unknown> {
   conname: string;
 }
 
-interface PreparedReleaseRelRow {
+interface PreparedReleaseRelRow extends Record<string, unknown> {
   prepared_release_key: string;
   prepared_release_version: string;
   prepared_release_digest: string;
-};
+}
 
-interface AtHandRow {
+interface AtHandRow extends Record<string, unknown> {
   sequence: number;
   ordinal: number;
   scope: string;
   document_id: string;
-};
+}
 
-interface RevisionSeqRow {
+interface RevisionSeqRow extends Record<string, unknown> {
   s: number;
 }
-interface ContentDigestRow {
+interface ContentDigestRow extends Record<string, unknown> {
   content_digest: string;
 }
-interface ErasedAtRow {
+interface ErasedAtRow extends Record<string, unknown> {
   erased_at: Date | null;
 }
-interface ReceiptIntentRow {
+interface ReceiptIntentRow extends Record<string, unknown> {
   intent_sha256: string;
 }
-interface DraftReleasedRow {
+interface DraftReleasedRow extends Record<string, unknown> {
   released_at_sequence: number | null;
 }
 
@@ -236,12 +236,20 @@ function memorySource(files: Record<string, string>) {
         assert.ok(seg !== undefined);
         names.set(seg, rest.includes('/') ? 'directory' : 'file');
       }
-      return Promise.resolve([...names].map(([name, type]) => ({ name, type })));
+      return Promise.resolve(
+        [...names].map(([name, type]) => ({ name, type })),
+      );
     },
     realpath: (p: string) => Promise.resolve(p),
   };
 }
 
+/** The publication at `index`; the test names the position it expects to exist. */
+function pubAt<T>(rows: readonly T[], index: number): T {
+  const row = rows[index];
+  assert.ok(row !== undefined, `publication at index ${String(index)}`);
+  return row;
+}
 const pubs = (storyId: string) =>
   q<PublicationRow>(
     `select id, sequence, kind, provenance, passage_ordinal, attempt_id, admission_id,
@@ -258,9 +266,10 @@ const statusOf = async (attemptId: string) =>
     )
   ).status;
 
-const submit = (id: string, input: Record<string, unknown>) =>
+type ToolInput = Exclude<Parameters<typeof call>[2], undefined>;
+const submit = (id: string, input: ToolInput) =>
   call(id, 'submit_proposal', input);
-const opening = (text: string, extra: Record<string, unknown> = {}) => ({
+const opening = (text: string, extra: Record<string, ToolInput> = {}) => ({
   passage: { kind: 'direct', text },
   changes: [],
   offeredIntentions: THREE_INTENTIONS.map((i) => ({ ...i })),
@@ -485,8 +494,10 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
   await census(started, run.results);
 
   await publishSealed(fx.runtime, started);
-  const [foundation, ...rest] = await pubs(launched.storyId);
+  const [first, ...rest] = await pubs(launched.storyId);
   assert.equal(rest.length, 0);
+  assert.ok(first);
+  const foundation = first;
   assert.deepEqual(
     [
       foundation.sequence,
@@ -569,7 +580,7 @@ test('Scenario A / opening: passage ordinal 1 publishes at sequence 2', async ()
   await publishSealed(fx.runtime, started);
   const all = await pubs(A.storyId);
   assert.equal(all.length, 2);
-  const p = all[1];
+  const p = pubAt(all, 1);
   assert.deepEqual(
     [p.sequence, p.kind, p.passage_ordinal, p.provenance],
     [2, 'passage', 1, 'generated'],
@@ -691,11 +702,15 @@ test('Scenario A / continuation 1: stale-read protection after a concurrent writ
   );
   const edit1 = edits[1];
   assert.ok(edit1);
-  assert.equal(edit1.outcome.kind, 'ok', 'the edit after the reread is applied');
+  assert.equal(
+    edit1.outcome.kind,
+    'ok',
+    'the edit after the reread is applied',
+  );
   await census(started, run.results);
   await publishSealed(fx.runtime, started);
   const all = await pubs(A.storyId);
-  const p = all[2];
+  const p = pubAt(all, 2);
   assert.deepEqual([p.sequence, p.passage_ordinal], [3, 2]);
   A.passageIds.push(p.id);
   const afterRows = await q<DocumentIdRow>(
@@ -829,7 +844,7 @@ test('Scenario A / continuation 2: draft read, published-passage refusal, recove
   );
   assert.notEqual(late.outcome.kind, 'ok', 'a later provider write is fenced');
   await publishSealed(fx.runtime, started);
-  const p = (await pubs(A.storyId))[3];
+  const p = pubAt(await pubs(A.storyId), 3);
   assert.deepEqual([p.sequence, p.passage_ordinal], [4, 3]);
   A.passageIds.push(p.id);
   const draft = await queryOne<DraftReleasedRow>(
@@ -908,15 +923,18 @@ test('Scenario A / continuation 3: remove and recreate a path, discard, lost sea
   assert.equal(replay.replayed, true);
   const all = await pubs(A.storyId);
   assert.equal(all.length, 5);
-  assert.deepEqual([all[4].sequence, all[4].passage_ordinal], [5, 4]);
-  A.passageIds.push(all[4].id);
+  assert.deepEqual(
+    [pubAt(all, 4).sequence, pubAt(all, 4).passage_ordinal],
+    [5, 4],
+  );
+  A.passageIds.push(pubAt(all, 4).id);
   const created = await q<DocumentIdRow>(
     `select d.document_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path = 'plans/c.md'`,
-    [all[4].id],
+    [pubAt(all, 4).id],
   );
   const original = await q<DocumentIdRow>(
     `select d.document_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path = 'plans/c.md'`,
-    [all[0].id],
+    [pubAt(all, 0).id],
   );
   assert.equal(original.length, 1);
   const originalRow = original[0];
@@ -951,7 +969,7 @@ test('Scenario B: authored prepared opening publishes ordinal 1 at sequence 1, t
       release,
     }),
   );
-  const [p] = await pubs(launched.storyId);
+  const p = pubAt(await pubs(launched.storyId), 0);
   assert.deepEqual(
     [p.sequence, p.kind, p.provenance, p.passage_ordinal, p.attempt_id],
     [1, 'passage', 'authored', 1, null],
@@ -1069,31 +1087,31 @@ test('CAM-Q4 / AUTHZ-Q3: archive reads exact versions; can_read without can_play
   );
   const all = await pubs(A.storyId);
   assert.deepEqual(
-    [all[0].kind, all[0].provenance],
+    [pubAt(all, 0).kind, pubAt(all, 0).provenance],
     ['foundation', 'generated'],
   );
   const foundation = await readArchiveDocuments(fx.runtime, bob, {
     storyId: A.storyId,
-    publicationId: all[0].id,
+    publicationId: pubAt(all, 0).id,
   });
   assert.ok(foundation.kind === 'ok');
-  assert.equal(foundation.edition, all[0].collection_edition);
+  assert.equal(foundation.edition, pubAt(all, 0).collection_edition);
   // history keeps each version of the edited document
   const docA = await queryOne<DocVersionRow>(
     admin,
     `select d.document_id, d.version_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path like '%characters/a.md'`,
-    [all[2].id],
+    [pubAt(all, 2).id],
   );
   const exact = await readArchiveDocument(fx.runtime, bob, {
     storyId: A.storyId,
-    publicationId: all[2].id,
+    publicationId: pubAt(all, 2).id,
     documentId: docA.document_id,
     versionId: docA.version_id,
   });
   assert.match(JSON.stringify(exact), /ferry-keeper/);
   const history = await readDocumentHistory(fx.runtime, bob, {
     storyId: A.storyId,
-    publicationId: all[2].id,
+    publicationId: pubAt(all, 2).id,
     documentId: docA.document_id,
   });
   assert.ok(JSON.stringify(history).length > 0);
@@ -1109,7 +1127,7 @@ test('CAM-Q4 / AUTHZ-Q3: archive reads exact versions; can_read without can_play
     await assert.rejects(
       readArchiveDocuments(fx.runtime, actor, {
         storyId: A.storyId,
-        publicationId: all[0].id,
+        publicationId: pubAt(all, 0).id,
       }),
       expectDenied,
     );
@@ -1213,9 +1231,7 @@ test('Concurrency: two concurrent publications of one admission return one publi
       (e: unknown) =>
         e instanceof AuthorityDenied
           ? ('denied' as const)
-          : Promise.reject(
-              e instanceof Error ? e : new Error(String(e)),
-            ),
+          : Promise.reject(e instanceof Error ? e : new Error(String(e))),
     ),
   );
   await withMigrator(fx, (c) =>

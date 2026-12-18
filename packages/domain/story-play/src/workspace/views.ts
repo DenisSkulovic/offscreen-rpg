@@ -59,7 +59,7 @@ export interface ViewFilter {
   readonly documentId?: string;
 }
 
-interface Row {
+interface Row extends Record<string, unknown> {
   document_id: string;
   path: string;
   revision: string | number;

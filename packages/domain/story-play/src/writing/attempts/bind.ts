@@ -6,13 +6,16 @@ import {
   readOperation,
   type FinanceResult,
 } from '@offscreen/usage/composition';
-import type { Db } from '@offscreen/db';
+import type { Db, Tx } from '@offscreen/db';
 import { readStoryExecutionMode } from '../../commands/story-execution-mode.js';
 import {
   requirePolicyForMode,
   type StoryPlayAuthorityByTransport,
 } from '../../execution/story-authority.js';
-import { admittedCompositionHolds } from '../composition-digest.js';
+import {
+  admittedCompositionHolds,
+  type CompositionCapture,
+} from '../composition-digest.js';
 import { WRITER_PURPOSES, type WriterPurpose } from '../policy.js';
 
 /** The Temporal Workflow Run that owns an attempt. */
@@ -29,7 +32,11 @@ export const executorRefOf = (run: RunRef): string =>
 export interface BindAttemptDeps {
   readonly authority: StoryPlayAuthorityByTransport;
   /** Replaced only by unit tests. */
-  readonly readCapture?: typeof readCaptureForAdmission;
+  readonly readCapture?: (
+    tx: Tx,
+    storyId: string,
+    revision: number,
+  ) => Promise<CompositionCapture>;
   readonly bindExecution?: typeof bindExecution;
 }
 
@@ -50,6 +57,11 @@ export type BoundAttempt =
   | { readonly kind: 'refused'; readonly reason: string };
 
 const refused = (reason: string): BoundAttempt => ({ kind: 'refused', reason });
+
+type BoundRun = Awaited<ReturnType<typeof bindExecution>>;
+/** A denied Run says why; any other unbound status means Usage already holds another Run. */
+const refusalOf = (bound: Exclude<BoundRun, { status: 'bound' }>): string =>
+  bound.status === 'denied' ? bound.reason : 'run_conflict';
 
 /**
  * Binds the exact Run (DUR §6) in Usage and in `executor_ref` in one finance transaction,
@@ -143,7 +155,7 @@ export async function bindAttempt(
       });
       // A conflict: Usage already holds another Run for the operation.
       if (bound.status !== 'bound') {
-        return refused(bound.status === 'denied' ? bound.reason : 'run_conflict');
+        return refused(refusalOf(bound));
       }
       const deadline = new Date(operation.deadline).toISOString();
       await tx.execute(sql`

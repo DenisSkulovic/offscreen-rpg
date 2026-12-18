@@ -31,7 +31,7 @@ export interface DiscardOptions {
   readonly invocation: Invocation;
 }
 
-interface FileRow {
+interface FileRow extends Record<string, unknown> {
   document_id: string;
   state: string;
   path: string;
@@ -53,6 +53,17 @@ export function occupiesBasePath(
       basePath.startsWith(`${p}/`) ||
       p.startsWith(`${basePath}/`),
   );
+}
+
+/** The one path a discard names, `path` for a live file or `removed` for a deleted base file; none when it names neither or both. */
+export function chosenPath(input: {
+  readonly path?: string | undefined;
+  readonly removed?: string | undefined;
+}): string | undefined {
+  if (input.path === undefined) {
+    return input.removed;
+  }
+  return input.removed === undefined ? input.path : undefined;
 }
 
 /**

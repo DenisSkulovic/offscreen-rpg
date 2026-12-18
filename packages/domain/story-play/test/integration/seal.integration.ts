@@ -72,20 +72,20 @@ after(async () => {
 /** A signal that is never aborted. */
 const live = new AbortController().signal;
 
-interface CountRow {
+interface CountRow extends Record<string, unknown> {
   n: number;
 }
 
-interface LockTypeCountRow {
+interface LockTypeCountRow extends Record<string, unknown> {
   locktype: string;
   n: number;
 }
 
-interface EffectStatusRow {
+interface EffectStatusRow extends Record<string, unknown> {
   status: string;
 }
 
-interface ContentDigestRow {
+interface ContentDigestRow extends Record<string, unknown> {
   class: string;
   media_type: string;
   n: number;
@@ -594,7 +594,11 @@ test('the provider and the seal both refuse an earlier passage as published-pass
       `select status from story_play_tool_effect where attempt_id = $1 and effect_key = $2`,
       [h.attemptId, mount.invocation.effectKey],
     );
-    assert.equal(headRow(effect, 'tool effect status').status, 'recoverable', what);
+    assert.equal(
+      headRow(effect, 'tool effect status').status,
+      'recoverable',
+      what,
+    );
   };
   const w = h.mount();
   await refused(w.fs.writeFile('old/passage.md', 'tampered'), 'write', w);
@@ -761,7 +765,10 @@ test("draft capacity is checked against the real rows, and another story's draft
     sealContext(full),
     openingProposal(
       { kind: 'direct', text: 'p1' },
-      { privateRetain: ['/scratch/keep.md'], releaseDrafts: [headRow(ids, 'draft id')] },
+      {
+        privateRetain: ['/scratch/keep.md'],
+        releaseDrafts: [headRow(ids, 'draft id')],
+      },
     ),
     sealInvocation().invocation,
     live,
@@ -770,7 +777,7 @@ test("draft capacity is checked against the real rows, and another story's draft
 
   // Bytes: one active draft at the 8 MiB limit leaves no room for one more byte until it is released.
   const heavy = await openOpening(fx, admin);
-  const [big] = await insertActiveDrafts(
+  const bigDrafts = await insertActiveDrafts(
     heavy,
     heavy.storyId,
     1,
@@ -795,7 +802,7 @@ test("draft capacity is checked against the real rows, and another story's draft
       { kind: 'direct', text: 'p2' },
       {
         privateRetain: ['/scratch/keep.md'],
-        releaseDrafts: [headRow([big], 'big draft id')],
+        releaseDrafts: [headRow(bigDrafts, 'big draft id')],
       },
     ),
     sealInvocation().invocation,
@@ -805,13 +812,13 @@ test("draft capacity is checked against the real rows, and another story's draft
   // Another story's draft is not this story's: unknown-draft, nothing sealed.
   const mine = await openOpening(fx, admin);
   const other = await openOpening(fx, admin);
-  const [foreign] = await insertActiveDrafts(other, other.storyId, 1, 10);
+  const foreignDrafts = await insertActiveDrafts(other, other.storyId, 1, 10);
   const unknown = await refusedWith(
     sealProposal(
       sealContext(mine),
       openingProposal(
         { kind: 'direct', text: 'p3' },
-        { releaseDrafts: [headRow([foreign], 'foreign draft id')] },
+        { releaseDrafts: [headRow(foreignDrafts, 'foreign draft id')] },
       ),
       sealInvocation().invocation,
       live,
@@ -845,7 +852,7 @@ test('the seal refuses a context that disagrees with the locked rows, and a reta
   );
   assert.equal(edition.code, 'base-edition-mismatch');
   // A retained path equal to an active draft's path is refused unless that draft is released.
-  const [draft] = await insertActiveDrafts(h, h.storyId, 1, 10, [
+  const activeDrafts = await insertActiveDrafts(h, h.storyId, 1, 10, [
     '/scratch/keep.md',
   ]);
   const held = await refusedWith(
@@ -868,7 +875,7 @@ test('the seal refuses a context that disagrees with the locked rows, and a reta
       { kind: 'direct', text: 'ctx passage' },
       {
         privateRetain: ['/scratch/keep.md'],
-        releaseDrafts: [headRow([draft], 'draft to release')],
+        releaseDrafts: [headRow(activeDrafts, 'draft to release')],
       },
     ),
     sealInvocation().invocation,

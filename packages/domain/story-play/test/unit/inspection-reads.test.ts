@@ -52,7 +52,7 @@ function fakeDb(results: unknown[][][], auditDown = false) {
   const queue = [...results];
   const selects: Statement[] = [];
   const audits: unknown[][] = [];
-  const tx = drizzle( (sql, params) => {
+  const tx = drizzle((sql, params) => {
     if (sql.startsWith('insert into "story_diagnostic_access"')) {
       if (auditDown) {
         throw new Error('down');
@@ -77,10 +77,11 @@ type EventsOk = Extract<
   Awaited<ReturnType<typeof listAttemptEvents>>,
   { kind: 'ok' }
 >;
-interface PublicationChangesOk {
-  kind: 'ok';
-  page: PublicationChangesPage;
-}
+// `kind` is 'ok' | 'corrupt' on the one member that carries a page; the guard below pins 'ok'.
+type PublicationChangesOk = Extract<
+  Awaited<ReturnType<typeof readPublicationChanges>>,
+  { page: unknown }
+>;
 
 function requireWorkbenchOk(
   result: Awaited<ReturnType<typeof readWorkbench>>,

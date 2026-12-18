@@ -18,7 +18,6 @@ import type { StoryPlayAuthorityByTransport } from '../story-authority.js';
 import {
   advanceErasure,
   recordedExecutionState,
-  type ErasurePending,
 } from './erasure.js';
 import {
   dueOpeningsQuery,
@@ -78,12 +77,12 @@ export async function reconcile(deps: ReconcileDeps): Promise<ReconcileReport> {
     executionsDeleted: 0,
     failed: 0,
   };
-  const each = async (
-    query: SQL,
-    act: (row: Record<string, unknown>) => Promise<void>,
+  const each = async <T extends Record<string, unknown>>(
+    query: SQL<T>,
+    act: (row: T) => Promise<void>,
   ): Promise<void> => {
-    const { rows } = await deps.db.execute(query);
-    for (const row of rows) {
+    const { rows } = await deps.db.execute<T>(query);
+    for (const row of rows as T[]) {
       try {
         await act(row);
       } catch (error) {
@@ -105,11 +104,11 @@ export async function reconcile(deps: ReconcileDeps): Promise<ReconcileReport> {
     }
   };
 
-  await each<{ id: string }>(pendingStartsQuery(), async ({ id }) => {
+  await each(pendingStartsQuery(), async ({ id }) => {
     countStart(await startAttempt(deps, id));
   });
 
-  await each<{ id: string }>(dueOpeningsQuery(), async ({ id }) => {
+  await each(dueOpeningsQuery(), async ({ id }) => {
     const result = await (deps.financeTransaction ?? financeTransaction)(
       deps.db,
       (tx, fin): Promise<OpeningAdvanceResult> =>
@@ -133,33 +132,22 @@ export async function reconcile(deps: ReconcileDeps): Promise<ReconcileReport> {
     countStart(await startAttempt(deps, value.attemptId));
   });
 
-  await each<{ id: string; executor_ref: string; story_id: string }>(
-    heldAttemptsQuery(),
-    async (row) => {
-      // The close predicate is the only judge; a hold that stands is written back.
-      const result = await (deps.closeAttempt ?? closeAttempt)(deps.db, {
-        attemptId: row.id,
-        executorRef: row.executor_ref,
-        outcome: { failureCode: HELD_RESOLVED_CODE },
-      });
-      if (
-        result.status !== 'committed' ||
-        result.value.kind !== 'failed_known'
-      ) {
-        return;
-      }
-      report.holdsResolved += 1;
-      await hint(row.story_id);
-    },
-  );
+  await each(heldAttemptsQuery(), async (row) => {
+    // The close predicate is the only judge; a hold that stands is written back.
+    const result = await (deps.closeAttempt ?? closeAttempt)(deps.db, {
+      attemptId: row.id,
+      executorRef: row.executor_ref,
+      outcome: { failureCode: HELD_RESOLVED_CODE },
+    });
+    if (result.status !== 'committed' || result.value.kind !== 'failed_known') {
+      return;
+    }
+    report.holdsResolved += 1;
+    await hint(row.story_id);
+  });
 
   // Before erasure, which deletes the Run this class asks about.
-  await each<{
-    id: string;
-    executor_ref: string;
-    story_id: string;
-    expired: boolean;
-  }>(unclosedAttemptsQuery(), async (row) => {
+  await each(unclosedAttemptsQuery(), async (row) => {
     const state = await recordedExecutionState(deps.client, row.executor_ref);
     if (state === 'open' || (state === 'absent' && !row.expired)) {
       return;
@@ -193,20 +181,17 @@ export async function reconcile(deps: ReconcileDeps): Promise<ReconcileReport> {
     await hint(row.story_id);
   });
 
-  await each<ErasurePending & Record<string, unknown> & { story_id: string }>(
-    erasurePendingQuery(),
-    async (row) => {
-      const step = await advanceErasure(deps.client, deps.db, row, deps);
-      if (step === 'deleted') {
-        report.executionsDeleted += 1;
-      }
-      if (step !== 'attempt_closed') {
-        return;
-      }
-      report.attemptsClosed += 1;
-      await hint(row.story_id);
-    },
-  );
+  await each(erasurePendingQuery(), async (row) => {
+    const step = await advanceErasure(deps.client, deps.db, row, deps);
+    if (step === 'deleted') {
+      report.executionsDeleted += 1;
+    }
+    if (step !== 'attempt_closed') {
+      return;
+    }
+    report.attemptsClosed += 1;
+    await hint(row.story_id);
+  });
 
   return report;
 }

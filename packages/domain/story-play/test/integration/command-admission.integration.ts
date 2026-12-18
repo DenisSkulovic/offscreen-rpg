@@ -248,15 +248,17 @@ test('two concurrent identical decisions admit once and the loser replays', asyn
     h.errors.join(),
   );
   const withIds = result.filter(
-    (r): r is { status: string; admissionId: string; attemptId: string } =>
+    (r): r is Extract<typeof r, { admissionId: string }> =>
       'admissionId' in r &&
       typeof r.admissionId === 'string' &&
       typeof r.attemptId === 'string',
   );
   assert.equal(withIds.length, 2);
+  const [firstId, secondId] = withIds;
+  assert.ok(firstId && secondId);
   assert.deepEqual(
-    [withIds[0].admissionId, withIds[0].attemptId],
-    [withIds[1].admissionId, withIds[1].attemptId],
+    [firstId.admissionId, firstId.attemptId],
+    [secondId.admissionId, secondId.attemptId],
   );
   assert.deepEqual(delta, ONE_ADMISSION);
 });
@@ -690,6 +692,7 @@ test('a cleared predecessor is offered and admitted, for its actor only', async 
   const retry = await retryOf(s.player, s.storyId, s.attemptId);
   const { result, delta } = await added(retry.send);
   assert.ok(result.status === 'admitted', h.errors.join());
+  assert.ok(result.attemptId);
   assert.equal(result.admissionId, s.admissionId);
   assert.deepEqual(delta, {
     story_play_attempt: 1,

@@ -60,7 +60,7 @@ export function decodeChangesCursor(
     : undefined;
 }
 
-interface DeltaRow {
+interface DeltaRow extends Record<string, unknown> {
   readonly documentId: string;
   readonly beforeVersionId: string | null;
   readonly beforePath: string | null;

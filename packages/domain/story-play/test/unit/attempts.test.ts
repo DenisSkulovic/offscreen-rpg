@@ -32,7 +32,7 @@ function fakeDb(
   const statements: string[] = [];
   const params: unknown[][] = [];
   const tx = {
-    execute:  (query: SQL) => {
+    execute: (query: SQL) => {
       const built = new PgDialect().sqlToQuery(query);
       statements.push(built.sql);
       params.push(built.params);
@@ -146,8 +146,8 @@ async function bindWith(
       authority: {
         scripted: policy,
       },
-      readCapture:  () => Promise.resolve(capture),
-      bindExecution:  () => {
+      readCapture: () => Promise.resolve(capture),
+      bindExecution: () => {
         binds += 1;
         return Promise.resolve(bound);
       },
@@ -175,8 +175,10 @@ test('bindAttempt records the exact Run in Usage and executor_ref', async () => 
   assert.equal(binds, 1);
   assert.equal(fake.written().length, 2);
   const writes = fake.written();
-  assert.match(writes[0], /start_state = 'started'/);
-  assert.match(writes[1], /insert into working_set .*on conflict/s);
+  const [started, workingSet] = writes;
+  assert.ok(started !== undefined && workingSet !== undefined);
+  assert.match(started, /start_state = 'started'/);
+  assert.match(workingSet, /insert into working_set .*on conflict/s);
 });
 
 test('bindAttempt refuses when the operation mode disagrees with story execution mode', async () => {
@@ -214,7 +216,7 @@ test('bindAttempt refuses when the operation mode disagrees with story execution
       authority: {
         scripted: policy,
       },
-      readCapture:  () => Promise.resolve(capture),
+      readCapture: () => Promise.resolve(capture),
       bindExecution: () => Promise.resolve({ status: 'bound' }),
     },
     { attemptId: 'a', run },
@@ -327,9 +329,9 @@ async function closeWith(
     fake.db,
     { attemptId: 'a', executorRef, outcome: { failureCode: 'limit' } },
     {
-      closeOperation:  () => {
+      closeOperation: () => {
         closes += 1;
-        return Promise.resolve(closed)
+        return Promise.resolve(closed);
       },
     },
   );
@@ -394,8 +396,9 @@ test('closeAttempt writes nothing on a replay, a refused close or a foreign exec
     value: { kind: 'close_refused', reason: 'conflict' },
   });
   assert.deepEqual(refused.fake.written(), []);
-  await assert.rejects(closeWith('running', [], { status: 'closed' }, 'other'), (error) =>
-    error instanceof AuthorityDenied,
+  await assert.rejects(
+    closeWith('running', [], { status: 'closed' }, 'other'),
+    (error) => error instanceof AuthorityDenied,
   );
 });
 
@@ -462,13 +465,17 @@ async function publishWith(
     db,
     { attemptId: 'a', executorRef: 'exec' },
     {
-      prepare:  () => Promise.resolve(({}) as never),
-      publish:  () => {
+      prepare: () => Promise.resolve({} as never),
+      publish: () => {
         bodies += 1;
         if (facts.refusal) {
           throw new PublicationRefusal(facts.refusal);
         }
-        return Promise.resolve({ publicationId: 'pub', sequence: 2, replayed: false })
+        return Promise.resolve({
+          publicationId: 'pub',
+          sequence: 2,
+          replayed: false,
+        });
       },
     },
   );

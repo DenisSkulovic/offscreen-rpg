@@ -50,11 +50,11 @@ after(async () => {
   await fx.cleanup();
 });
 
-interface IdRow {
+interface IdRow extends Record<string, unknown> {
   id: string;
 }
 
-interface TableCountsRow {
+interface TableCountsRow extends Record<string, unknown> {
   stories: number;
   admissions: number;
   publications: number;
@@ -62,14 +62,14 @@ interface TableCountsRow {
   attempts: number;
 }
 
-interface OpeningPublicationRow {
+interface OpeningPublicationRow extends Record<string, unknown> {
   id: string;
   collection_edition: number;
   passage_document_id: string;
   passage_version_id: string;
 }
 
-interface PreparedOpeningPublicationRow {
+interface PreparedOpeningPublicationRow extends Record<string, unknown> {
   kind: string;
   provenance: string;
   passage_ordinal: number;
@@ -80,7 +80,7 @@ interface PreparedOpeningPublicationRow {
   prepared_release_digest: string;
 }
 
-interface UsageNoneRow {
+interface UsageNoneRow extends Record<string, unknown> {
   attempts: number;
   operations: number;
   dispatches: number;
@@ -88,11 +88,11 @@ interface UsageNoneRow {
   accounts: number;
 }
 
-interface CountRow {
+interface CountRow extends Record<string, unknown> {
   n: number;
 }
 
-interface CorpusVersionRow {
+interface CorpusVersionRow extends Record<string, unknown> {
   document_id: string;
   version_id: string;
   from_edition: number;
@@ -100,7 +100,7 @@ interface CorpusVersionRow {
   path: string;
 }
 
-interface PathRow {
+interface PathRow extends Record<string, unknown> {
   path: string;
 }
 

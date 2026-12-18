@@ -16,7 +16,7 @@ import { refuseRead, settleRead } from '../tool-effects/settle-read.js';
 import type { Fence } from '../attempts/fence.js';
 import type { ReadFence } from '../attempts/read-fence.js';
 import { listChanges, type Change } from '../../workspace/changes.js';
-import { discardChange } from '../../workspace/discard.js';
+import { chosenPath, discardChange } from '../../workspace/discard.js';
 import {
   GREP_TOOL_OUTPUT_BYTES,
   grepOutputSchema,
@@ -242,10 +242,10 @@ export function bindWorkingTools(host: WorkingToolHost): LocalToolBinding[] {
           requireEffectKey(context?.effectKey),
           observe,
         );
-        if ((input.path === undefined) === (input.removed === undefined)) {
+        const shown = chosenPath(input);
+        if (shown === undefined) {
           return refuseUnapplied(invocation, 'invalid-selection');
         }
-        const shown = input.path ?? input.removed;
         const mount = splitMountPath(shown);
         if (mount === undefined) {
           return refuseUnapplied(invocation, 'unknown-mount');

@@ -131,7 +131,7 @@ const revoke = (storyId: string) =>
     ),
   );
 
-interface AuditRow {
+interface AuditRow extends Record<string, unknown> {
   actor: string;
   action: string;
   outcome: string;
@@ -178,6 +178,7 @@ function wiring(over: Partial<DevStreamDeps> = {}) {
       channels.set(channel, listener);
       return Promise.resolve(() => {
         channels.delete(channel);
+        return Promise.resolve();
       });
     },
   };
@@ -214,10 +215,15 @@ async function take(stream: DevStream, count: number): Promise<DevEvent[]> {
   for (let i = 0; i < count; i += 1) {
     const frame = await bounded(stream.next(), 10_000);
     if (frame.done) {
-      assert.fail(`the stream ended after ${String(i)} of ${String(count)} frames`);
+      assert.fail(
+        `the stream ended after ${String(i)} of ${String(count)} frames`,
+      );
     }
     const value = frame.value;
-    assert.ok(value, `the stream ended after ${String(i)} of ${String(count)} frames`);
+    assert.ok(
+      value,
+      `the stream ended after ${String(i)} of ${String(count)} frames`,
+    );
     taken.push(value);
   }
   return taken;
@@ -458,12 +464,12 @@ test('the manifest lists the pinned skills in id order and the pinned reference 
   if (context.state !== 'available') {
     assert.fail('expected available workbench context');
   }
-  interface SkillTruthRow {
+  interface SkillTruthRow extends Record<string, unknown> {
     id: string;
     name: string;
     version: number;
   }
-  interface ReferenceTruthRow {
+  interface ReferenceTruthRow extends Record<string, unknown> {
     alias: string;
     collection_id: string;
     edition: number;

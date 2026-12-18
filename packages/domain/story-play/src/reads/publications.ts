@@ -148,7 +148,8 @@ export async function openStory(
   }
   const { collectionId } = root;
   return async (row: Row): Promise<Publication> => {
-    if (row.passageDocumentId === null || row.passageVersionId === null) {
+    const { passageDocumentId: documentId, passageVersionId: versionId } = row;
+    if (documentId === null || versionId === null) {
       throw new StoryReadRefusal('content_unavailable');
     }
     return publicationOf(
@@ -156,8 +157,8 @@ export async function openStory(
       await passageText(() =>
         readDocumentAt(tx, {
           ref: { collectionId, edition: row.collectionEdition },
-          documentId: row.passageDocumentId,
-          versionId: row.passageVersionId,
+          documentId,
+          versionId,
           authorize,
         }),
       ),

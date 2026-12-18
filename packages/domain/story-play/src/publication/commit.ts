@@ -31,7 +31,7 @@ export interface CommitInput {
   readonly executorRef: string | null;
 }
 
-interface AdmissionRow {
+interface AdmissionRow extends Record<string, unknown> {
   [column: string]: unknown;
   story_id: string;
   purpose: string;

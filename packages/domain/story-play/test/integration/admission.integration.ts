@@ -63,11 +63,11 @@ after(async () => {
   await h.close();
 });
 
-interface CountRow {
+interface CountRow extends Record<string, unknown> {
   c: number;
 }
 
-interface InitializationAdmissionRow {
+interface InitializationAdmissionRow extends Record<string, unknown> {
   purpose: string;
   base_sequence: number;
   publication_sequence: number;
@@ -76,23 +76,23 @@ interface InitializationAdmissionRow {
   opening_policy: string;
 }
 
-interface AttemptRow {
+interface AttemptRow extends Record<string, unknown> {
   ordinal: number;
   status: string;
   executor_ref: string | null;
 }
 
-interface PreparedAdmissionRow {
+interface PreparedAdmissionRow extends Record<string, unknown> {
   id: string;
   publication_provenance: string;
 }
 
-interface RetryAttemptRow {
+interface RetryAttemptRow extends Record<string, unknown> {
   ordinal: number;
   status: string;
 }
 
-interface StoryMemberRow {
+interface StoryMemberRow extends Record<string, unknown> {
   id: string;
 }
 
@@ -228,9 +228,10 @@ test('retry branch: a cleared known failure admits attempt 2; a live, sealed or 
     status: 'replayed',
   });
   // Attempt 2 is live: neither it nor its predecessor can be retried, nor once it is sealed.
-  assert.ok(r.attemptId);
+  const liveAttemptId = r.attemptId;
+  assert.ok(liveAttemptId);
   const refusedRetries = async () => {
-    for (const attemptId of [s.attemptId, r.attemptId]) {
+    for (const attemptId of [s.attemptId, liveAttemptId]) {
       const next = await retryOf(s, attemptId);
       assert.deepEqual(
         await writesNothing(next.send),
@@ -448,7 +449,10 @@ test('a command outside READ COMMITTED is refused and writes nothing', async () 
   });
 
   // Each composer checks first: the finance lock handle is never reached.
-  const inRepeatableRead = ((db: Db, body: (tx: Tx, fin: never) => unknown) =>
+  const inRepeatableRead = ((
+    db: Db,
+    body: (tx: Tx, fin: never) => Promise<unknown>,
+  ) =>
     db.transaction((tx) => body(tx, undefined as never), repeatable)) as never;
   const p = await h.player();
   const q = await h.quote(p);

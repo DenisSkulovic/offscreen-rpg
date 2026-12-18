@@ -53,15 +53,15 @@ after(async () => {
 
 type Class = 'authoritative' | 'optional';
 
-interface CountRow {
+interface CountRow extends Record<string, unknown> {
   n: number;
 }
 
-interface IdRow {
+interface IdRow extends Record<string, unknown> {
   id: string;
 }
 
-interface PidRow {
+interface PidRow extends Record<string, unknown> {
   pid: number;
 }
 
@@ -79,7 +79,7 @@ function leafPair(
   return [atIndex(leafDs, index), atIndex(leafTexts, index)];
 }
 
-interface ContentStateRow {
+interface ContentStateRow extends Record<string, unknown> {
   encoding: string;
   base_digest: string | null;
   depth: number;
@@ -364,9 +364,7 @@ test('a read during an erasure sees the prior text or an honest gap, never a tor
 });
 
 /** The SQLSTATE of a driver error, which drizzle wraps as `cause`. */
-const hasCauseChain = (
-  x: unknown,
-): x is { code?: unknown; cause?: unknown } =>
+const hasCauseChain = (x: unknown): x is { code?: unknown; cause?: unknown } =>
   typeof x === 'object' && x !== null;
 
 const sqlState = (e: unknown): string | undefined => {
@@ -674,10 +672,7 @@ test('the depth cap and the chain_bytes bound force a full frame on re-encode', 
   }
   const tailDigest = atIndex(ds, ds.length - 1);
   const midEraseDigest = atIndex(ds, 10);
-  assert.equal(
-    (await row(storyId, tailDigest)).depth,
-    CHAIN_POLICY.maxDepth,
-  );
+  assert.equal((await row(storyId, tailDigest)).depth, CHAIN_POLICY.maxDepth);
   await assertI1(storyId, 'deep chain setup');
   assert.equal(
     (await eraseContent(fx.runtime, storyId, midEraseDigest)).kind,
@@ -807,12 +802,10 @@ test('two concurrent erasures of a base and its dependent finish without deadloc
           hasCauseChain(r.reason) && typeof r.reason.code === 'string'
             ? r.reason.code
             : 'unknown';
-        assert.fail(
-          `${first}+${second}: code ${code} ${String(r.reason)}`,
-        );
+        assert.fail(`${first}+${second}: code ${code} ${String(r.reason)}`);
       }
     }
-    for (const r of results.slice(0, 2)) {
+    for (const r of [results[0], results[1]]) {
       if (r.status !== 'fulfilled') {
         assert.fail('expected fulfilled erasure');
       }

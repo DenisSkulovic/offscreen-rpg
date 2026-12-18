@@ -43,12 +43,17 @@ function normalized(input: Composition): Composition {
   };
 }
 
-type Capture = Pick<ConfigurationCapture, 'profile'>;
+export interface CompositionCapture {
+  readonly profile: Pick<
+    ConfigurationCapture['profile'],
+    'revisionId' | 'skillVersionIds'
+  >;
+}
 
 function configurationOf(
   policy: WriterAdmissionPolicy,
   purpose: WriterPurpose,
-  capture: Capture,
+  capture: CompositionCapture,
 ): Composition {
   const selected = policy[purpose];
   return {
@@ -117,14 +122,14 @@ function currentDigest(
   );
 }
 
-const withSkills = (capture: Capture): boolean =>
+const withSkills = (capture: CompositionCapture): boolean =>
   capture.profile.skillVersionIds.length > 0;
 
 /** The composition digest of a new admission, over the tools it will run. */
 export async function admissionCompositionDigest(
   policy: WriterAdmissionPolicy,
   purpose: WriterPurpose,
-  capture: Capture,
+  capture: CompositionCapture,
 ): Promise<string> {
   return currentDigest(
     configurationOf(policy, purpose, capture),
@@ -148,7 +153,7 @@ export function compositionMatches({
   readonly stored: string | null;
   readonly policy: WriterAdmissionPolicy;
   readonly purpose: WriterPurpose;
-  readonly capture: Capture;
+  readonly capture: CompositionCapture;
   readonly tools: ExecutionDefinition;
   readonly runtime: WriterRuntime;
 }): boolean {
@@ -164,7 +169,7 @@ export async function admittedCompositionHolds(
   stored: string | null,
   policy: WriterAdmissionPolicy,
   purpose: WriterPurpose,
-  capture: Capture,
+  capture: CompositionCapture,
 ): Promise<boolean> {
   return compositionMatches({
     stored,

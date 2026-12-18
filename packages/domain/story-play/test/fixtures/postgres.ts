@@ -72,7 +72,7 @@ export async function provision(
   };
 
   try {
-    interface AdminProbeRow {
+    interface AdminProbeRow extends Record<string, unknown> {
       recovery: boolean;
       super: boolean;
     }

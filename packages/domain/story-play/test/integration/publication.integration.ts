@@ -66,42 +66,42 @@ after(async () => {
   await fx.cleanup();
 });
 
-interface IdRow {
+interface IdRow extends Record<string, unknown> {
   id: string;
 }
 
-interface CountRow {
+interface CountRow extends Record<string, unknown> {
   n: number;
 }
 
-interface StatusRow {
+interface StatusRow extends Record<string, unknown> {
   status: string;
 }
 
-interface EditionRow {
+interface EditionRow extends Record<string, unknown> {
   edition: number;
 }
 
-interface ContentErasureRow {
+interface ContentErasureRow extends Record<string, unknown> {
   erased: boolean;
   no_payload: boolean;
 }
 
-interface RetainedDraftRow {
+interface RetainedDraftRow extends Record<string, unknown> {
   content_digest: string;
   class: string;
   erased_at: string | null;
 }
 
-interface ReleasedDraftRow {
+interface ReleasedDraftRow extends Record<string, unknown> {
   released_at_sequence: number | null;
 }
 
-interface ErasedAtRow {
+interface ErasedAtRow extends Record<string, unknown> {
   erased_at: string | null;
 }
 
-interface PublicationRow {
+interface PublicationRow extends Record<string, unknown> {
   kind: string;
   provenance: string;
   passage_ordinal: number | null;
@@ -109,7 +109,7 @@ interface PublicationRow {
   offered_intentions: unknown;
 }
 
-interface PassageTextRow {
+interface PassageTextRow extends Record<string, unknown> {
   doc: string;
   ver: string;
   ed: number;
@@ -260,9 +260,10 @@ test('a first publication with a prepared edition whose base was superseded refu
   assert.deepEqual(after, before);
   assert.equal(
     (
-      await one<StatusRow>('select status from story_play_attempt where id = $1', [
-        h.attemptId,
-      ])
+      await one<StatusRow>(
+        'select status from story_play_attempt where id = $1',
+        [h.attemptId],
+      )
     ).status,
     'sealed',
   );
@@ -349,9 +350,10 @@ test('erasing a sealed body before prepare refuses content-erased and leaves cou
   assert.deepEqual(await writeCounts(fx, story.storyId), before);
   assert.equal(
     (
-      await one<StatusRow>('select status from story_play_attempt where id = $1', [
-        h.attemptId,
-      ])
+      await one<StatusRow>(
+        'select status from story_play_attempt where id = $1',
+        [h.attemptId],
+      )
     ).status,
     'sealed',
   );
@@ -652,7 +654,11 @@ test('at-hand rows keep managed candidates after recordServed, omit scratch, and
     files: { 'picked.md': 'A selected candidate file.' },
   });
   const opening = await publish(fx, h);
-  const atHand = await rows(
+  const atHand = await rows<{
+    ordinal: number;
+    scope: string;
+    document_id: string;
+  }>(
     `select ordinal, scope, document_id from story_publication_at_hand
      where publication_id = $1 order by ordinal`,
     [opening.publicationId],
@@ -925,9 +931,10 @@ test('a failed_known attempt never writes story_publication_at_hand rows', async
   );
   assert.equal(
     (
-      await one<StatusRow>('select status from story_play_attempt where id = $1', [
-        h.attemptId,
-      ])
+      await one<StatusRow>(
+        'select status from story_play_attempt where id = $1',
+        [h.attemptId],
+      )
     ).status,
     'failed_known',
   );

@@ -13,7 +13,7 @@ const MAX_CHAIN_ROWS = 33;
 export const textArray = (values: readonly string[]) =>
   sql`${sql.param([...values])}::text[]`;
 
-interface ChainRow {
+interface ChainRow extends Record<string, unknown> {
   readonly digest: string;
   readonly baseDigest: string | null;
   readonly frame: Frame | undefined;

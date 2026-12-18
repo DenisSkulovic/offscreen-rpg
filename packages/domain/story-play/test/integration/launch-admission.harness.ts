@@ -649,7 +649,7 @@ export async function committed<T>(
   return result.value;
 }
 
-export interface OperationRow {
+export interface OperationRow extends Record<string, unknown> {
   id: string;
   task_key: string;
   mode: string;

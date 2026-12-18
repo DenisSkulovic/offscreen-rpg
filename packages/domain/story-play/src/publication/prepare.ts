@@ -228,7 +228,7 @@ export function prepareEdition(input: {
   };
 }
 
-interface AttemptRow {
+interface AttemptRow extends Record<string, unknown> {
   [column: string]: unknown;
   attempt_id: string;
   admission_id: string;

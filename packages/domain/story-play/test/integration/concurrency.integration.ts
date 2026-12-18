@@ -135,7 +135,7 @@ test('a multi-page grep with a concurrent working rename and a Collections remov
   assert.equal(probe.has_xmin, true, 'the read holds one snapshot');
   // Rename the matched working document and close a base version (the Collections prune) mid-grep.
   await h.mount().fs.moveFile('w/a-hit.md', 'w/z-renamed.md');
-  interface VersionIdRow {
+  interface VersionIdRow extends Record<string, unknown> {
     id: string;
   }
   const versionRows = await migrate<VersionIdRow>(
@@ -189,10 +189,7 @@ test('a revocation committed during a grep makes its effect transaction deny: no
   if (outcome.ok) {
     assert.fail('expected denied grep');
   }
-  assert.ok(
-    outcome.error instanceof AuthorityDenied,
-    String(outcome.error),
-  );
+  assert.ok(outcome.error instanceof AuthorityDenied, String(outcome.error));
   assert.equal(rowsAdded, 0);
 });
 
@@ -212,10 +209,7 @@ test('a seal-like attempt-row update proceeds while a grep is matching; the grep
   if (outcome.ok) {
     assert.fail('expected denied grep');
   }
-  assert.ok(
-    outcome.error instanceof AuthorityDenied,
-    String(outcome.error),
-  );
+  assert.ok(outcome.error instanceof AuthorityDenied, String(outcome.error));
   assert.equal(rowsAdded, 0);
 });
 
@@ -230,10 +224,7 @@ test('a fence failure at the effect transaction (foreign executor) returns denie
   if (outcome.ok) {
     assert.fail('expected denied grep');
   }
-  assert.ok(
-    outcome.error instanceof AuthorityDenied,
-    String(outcome.error),
-  );
+  assert.ok(outcome.error instanceof AuthorityDenied, String(outcome.error));
   assert.equal(rowsAdded, 0);
 });
 
@@ -246,7 +237,7 @@ test('concurrent reads do not block each other: two reads wait only on the data 
     const a = settle(h.mount().fs.readFile('a.md'));
     const b = settle(h.mount().fs.readFile('a.md'));
     await waitForBlocked(fx, 2);
-    interface LockWaitRow {
+    interface LockWaitRow extends Record<string, unknown> {
       locktype: string;
       relation: string;
     }
@@ -374,7 +365,7 @@ test('AUTHZ-Q1: every provider operation refuses a non-member, a foreign executo
     ['foreign executor', { executorRef: 'exec-foreign' }],
     ['revoked play', { userId: 'bob' }],
   ];
-  interface CountRow {
+  interface CountRow extends Record<string, unknown> {
     n: number;
   }
   const revisionCount = async () => {
