@@ -390,3 +390,19 @@ test('four requests run at once, and shutdown waits for them', async () => {
   assert.ok((await Promise.all(running)).every((result) => result.ok));
   assert.equal(code(await operations.me(caller)), 'unavailable');
 });
+
+test('Fail closed: a session recheck that throws refuses as unavailable, reports only the step, and releases nothing', async () => {
+  const read = setup({});
+  const throwing: AdminCaller = {
+    actorId: 'staff',
+    recheckSession: () =>
+      Promise.reject(
+        Object.assign(new Error('secret'), { code: 'ECONNREFUSED' }),
+      ),
+  };
+  assert.deepEqual(await read.operations.readAccount(throwing, 'player'), {
+    ok: false,
+    code: 'unavailable',
+  });
+  assert.ok(read.failures.includes('session-check ECONNREFUSED'));
+});

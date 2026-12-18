@@ -187,3 +187,35 @@ test('a missing SKILL.md, a bad name and a binary file are refused', async () =>
   const png = await refusal(bundle({ 'pacing/assets/pic.png': 'x' }));
   assert.ok(['binary-file', 'script-or-unsupported-file'].includes(png.code));
 });
+
+test('Bounds, skill version: paths of at most 256 characters and 4 segments, safe segments only', async () => {
+  const refusedPath = async (path: string) => {
+    const result = await refusal(bundle({ [`pacing/${path}`]: 'x\n' }));
+    assert.equal(result.code, 'invalid-path');
+  };
+  await refusedPath(`references/${'a'.repeat(250)}.md`);
+  await refusedPath('references/a/b/c/d.md');
+  await refusedPath('references/has space.md');
+  await refusedPath('references/Upper.md');
+  await refusedPath('references/con.md');
+  await refusedPath('references/trailing.');
+});
+
+test('Bounds, skill version: SKILL.md of at most 64 KiB, and a nonblank description of at most 1024 characters', async () => {
+  const big = await refusal({
+    'pacing/SKILL.md': skillMd('pacing', 'x'.repeat(SKILL_LIMITS.skillMdBytes)),
+  });
+  assert.equal(big.code, 'file-too-large');
+  for (const description of ['   ', 'd'.repeat(1025)]) {
+    const result = await prepareSkill(
+      memorySource({
+        'pacing/SKILL.md': `---\nname: pacing\ndescription: "${description}"\n---\nBody\n`,
+      }),
+      'pacing',
+    );
+    assert.equal(
+      result.status === 'refused' && result.code,
+      'invalid-description',
+    );
+  }
+});

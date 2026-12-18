@@ -123,3 +123,10 @@ test('only a private regular file is read', () => {
   writeFileSync(path, 'x'.repeat(64 * 1024 + 1));
   assert.throws(() => readLocalAdminProfile(path, expected), /too large/);
 });
+
+test('The private profile is small and exact: a file with extra or missing keys is refused', () => {
+  const path = join(folder, '.env.admin-bad');
+  writeFileSync(path, 'ONLY=one\n', { mode: 0o600 });
+  chmodSync(path, 0o600);
+  assert.throws(() => readLocalAdminProfile(path, expected));
+});
