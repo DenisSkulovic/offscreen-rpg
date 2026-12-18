@@ -4,6 +4,7 @@ import {
 } from '../publication/publish-step.js';
 import { begin } from './begin.js';
 import { failAttempt, holdAttempt } from './close.js';
+import { reportActivity } from './reports.js';
 import type { AttemptDeps } from './deps.js';
 import { runStoryteller } from './turn.js';
 
@@ -85,14 +86,22 @@ export async function runAttempt(
       ? { state: 'failed' }
       : { state: 'left', reason: 'ended elsewhere' };
   }
-  deps.diagnostics?.({ activity: 'publication', phase: 'start', attemptId });
+  await reportActivity(deps, {
+    activity: 'publication',
+    phase: 'start',
+    attemptId,
+  });
   const published = await publishSealed(
     deps,
     attemptId,
     executionRef,
     options.retry,
   );
-  deps.diagnostics?.({ activity: 'publication', phase: 'end', attemptId });
+  await reportActivity(deps, {
+    activity: 'publication',
+    phase: 'end',
+    attemptId,
+  });
   return published.state === 'published'
     ? { state: 'published', passage: published.passage }
     : { state: 'left', reason: `publication ${published.state}` };

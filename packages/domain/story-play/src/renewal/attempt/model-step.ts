@@ -4,6 +4,7 @@ import type {
 } from '@offscreen/agents/turn';
 import { runModelCall, type ModelCallInput } from '../model-call/call.js';
 import type { AttemptContext } from './context.js';
+import { reportActivity, reportPreview } from './reports.js';
 import type { AttemptDeps } from './deps.js';
 import { observationOf } from './step-result.js';
 import type { TurnResult } from './turn-result.js';
@@ -79,10 +80,11 @@ export function stepGenerator(
         activity: 'model_call',
         attemptId: context.attemptId,
       } as const;
-      deps.diagnostics?.({ ...event, phase: 'start' });
+      await reportActivity(deps, { ...event, phase: 'start' });
       const result = await runModelCall(callDeps, input);
-      deps.diagnostics?.({ ...event, phase: 'end' });
+      await reportActivity(deps, { ...event, phase: 'end' });
       if (result.kind === 'accepted') {
+        await reportPreview(deps, context.attemptId, result.resultText);
         return observationOf(result.resultText);
       }
       if (result.kind === 'failed') {

@@ -7,6 +7,7 @@ import { stepToolBindings } from '../workspace/step-tools.js';
 import { createToolRuntime } from '../workspace/tool-runtime.js';
 import { cancelRequested } from './cancellation.js';
 import type { AttemptContext } from './context.js';
+import { reportActivity } from './reports.js';
 import type { AttemptDeps } from './deps.js';
 import { stepGenerator } from './model-step.js';
 import { submitBinding } from './submit.js';
@@ -55,11 +56,11 @@ function toolPort(
   } as const;
   return async (call) => {
     await cancel.refresh();
-    deps.diagnostics?.({ ...event, phase: 'start' });
+    await reportActivity(deps, { ...event, phase: 'start' });
     try {
       return await runtime.invokeTool(call);
     } finally {
-      deps.diagnostics?.({ ...event, phase: 'end' });
+      await reportActivity(deps, { ...event, phase: 'end' });
     }
   };
 }
