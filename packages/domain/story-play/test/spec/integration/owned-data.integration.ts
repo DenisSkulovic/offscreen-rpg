@@ -86,8 +86,8 @@ function publishing(
 ): ScriptedStep[] {
   return [
     tools(
-      call('workspace_write', { path: 'passage.md', text }),
-      call('workspace_write', { path: 'draft.md', text: document }),
+      call('write_file', { path: 'passage.md', content: text }),
+      call('write_file', { path: 'draft.md', content: document }),
     ),
     tools(
       call('submit', {
@@ -247,7 +247,7 @@ describe('the records of a step', () => {
     const note = `note${randomUUID().replaceAll('-', '')}`;
     const { storyId, attemptId } = await beginStory(owner);
     const steps = [
-      tools(call('workspace_write', { path: 'notes/scratch.md', text: note })),
+      tools(call('write_file', { path: 'notes/scratch.md', content: note })),
       ...submitting({ text: 'One.' }),
     ];
     assert.deepEqual(await h.runAttempt(attemptId, h.storyteller(steps)), {

@@ -86,11 +86,11 @@ function proposalSteps(
   passage = 'The lamp gutters.',
 ): ScriptedStep[] {
   const writes = Object.entries(files).map(([path, text]) =>
-    call('workspace_write', { path, text }),
+    call('write_file', { path, content: text }),
   );
   return [
     tools(
-      call('workspace_write', { path: 'passage.md', text: passage }),
+      call('write_file', { path: 'passage.md', content: passage }),
       ...writes,
     ),
     submission(submit),
@@ -171,9 +171,7 @@ describe('publication', () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([
-      tools(
-        call('workspace_write', { path: 'passage.md', text: 'Corrected.' }),
-      ),
+      tools(call('write_file', { path: 'passage.md', content: 'Corrected.' })),
       submission({ title: 'WRONG-ONE', options: [{ label: 'Only' }] }),
       submission({
         title: 'WRONG-TWO',
@@ -203,9 +201,9 @@ describe('publication', () => {
     const refused = submission({ options: [{ label: 'Only' }] });
     const storyteller = h.storyteller([
       tools(
-        call('workspace_write', {
+        call('write_file', {
           path: 'passage.md',
-          text: 'Never published.',
+          content: 'Never published.',
         }),
       ),
       ...Array.from(

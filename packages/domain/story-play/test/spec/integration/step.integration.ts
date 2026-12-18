@@ -1,7 +1,6 @@
 // Specification: the Storyteller's step (SP-50 to SP-60, SP-64).
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
-// The tool inputs used here ({ path }, { query }, {}) are the ones the interface implies;
-// E1-INTERFACE.md fixes only the input of `workspace_write` and `submit`.
+// The workspace tools are Agents' bindings (AGT-58); a file is read before it is overwritten or edited.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
@@ -108,11 +107,11 @@ function proposalSteps(
   passage = 'The lamp gutters.',
 ): ScriptedStep[] {
   const writes = Object.entries(files).map(([path, text]) =>
-    call('workspace_write', { path, text }),
+    call('write_file', { path, content: text }),
   );
   return [
     tools(
-      call('workspace_write', { path: 'passage.md', text: passage }),
+      call('write_file', { path: 'passage.md', content: passage }),
       ...writes,
     ),
     tools(
@@ -320,9 +319,9 @@ describe('the Storyteller step', () => {
     const secondA = await choose(h, ownerA, a.storyId, 1);
     const failing = h.storyteller([
       tools(
-        call('workspace_write', {
+        call('write_file', {
           path: 'draft.md',
-          text: 'A-WORKSPACE-MARKER',
+          content: 'A-WORKSPACE-MARKER',
         }),
       ),
       MODEL_FAILURE,
@@ -334,8 +333,8 @@ describe('the Storyteller step', () => {
       tools(
         call('library_search', { query: 'lantern' }),
         call('library_read', { path: 'world/secret-a.md' }),
-        call('workspace_list', {}),
-        call('workspace_read', { path: 'draft.md' }),
+        call('list_files', {}),
+        call('read_file', { path: 'draft.md' }),
       ),
       ...submitting({}),
     ]);
@@ -526,7 +525,7 @@ describe('the Storyteller step', () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([
-      tools(call('workspace_write', { path: 'passage.md', text: 'Kept.' })),
+      tools(call('write_file', { path: 'passage.md', content: 'Kept.' })),
       tools(call('library_list', {})),
       ...submitting({}),
     ]);

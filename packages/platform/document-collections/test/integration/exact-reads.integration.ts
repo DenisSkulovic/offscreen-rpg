@@ -13,6 +13,7 @@ import {
   getManagedEdition,
   listDocuments,
   listDocumentsAt,
+  listDocumentsByPathAt,
   prepareManagedEdition,
   readDocument,
   readDocumentAt,
@@ -282,4 +283,44 @@ test('DC-100 DC-88 listing excludes a set before paging and refuses an oversize 
     kind: 'invalid-query',
     reason: 'invalid-masked-id',
   });
+});
+
+test('DC-102 listing narrows to a path prefix or one exact path before paging', async () => {
+  await main();
+  const id = await newCollection(db);
+  const done = await commit(
+    db,
+    id,
+    ['world/a.md', 'world/b.md', 'world/c.md', 'plans/p.md'].map((p) =>
+      create(p, p),
+    ),
+  );
+  const ref = refOf(id, done.edition);
+  const list = async (
+    narrow: { path?: string; pathPrefix?: string },
+    limit?: number,
+  ) => {
+    const page = await db.transaction((tx) =>
+      listDocumentsByPathAt(tx, {
+        ref,
+        authorize: allow,
+        ...narrow,
+        ...(limit === undefined ? {} : { limit }),
+      }),
+    );
+    assert.ok(page.kind === 'ok', JSON.stringify(page));
+    return page;
+  };
+  const first = await list({ pathPrefix: 'world/' }, 2);
+  assert.deepEqual(
+    first.documents.map((d) => d.path),
+    ['world/a.md', 'world/b.md'],
+  );
+  assert.equal(first.nextAfterPath, 'world/b.md');
+  assert.deepEqual(
+    (await list({ path: 'plans/p.md' })).documents.map((d) => d.path),
+    ['plans/p.md'],
+  );
+  assert.deepEqual((await list({ path: 'plans/none.md' })).documents, []);
+  assert.deepEqual((await list({ pathPrefix: 'wor%' })).documents, []);
 });

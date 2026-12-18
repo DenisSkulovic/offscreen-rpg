@@ -97,9 +97,9 @@ function publishing(
 ): ScriptedStep[] {
   return [
     tools(
-      call('workspace_write', { path: 'passage.md', text }),
+      call('write_file', { path: 'passage.md', content: text }),
       ...documents.map((d, i) =>
-        call('workspace_write', {
+        call('write_file', {
           path: `draft/${String(i)}.md`,
           text: d.text,
         }),
@@ -214,10 +214,10 @@ describe('the Storyteller activity', () => {
   const research = tools(call('library_search', { query: 'lamp' }));
   const reading = tools(call('passage_read', { number: 1 }));
   const draft = tools(
-    call('workspace_write', { path: 'passage.md', text: 'A first draft.' }),
+    call('write_file', { path: 'passage.md', content: 'A first draft.' }),
   );
   const redraft = tools(
-    call('workspace_write', { path: 'passage.md', text: 'A better draft.' }),
+    call('write_file', { path: 'passage.md', content: 'A better draft.' }),
   );
   const cases: readonly {
     name: string;

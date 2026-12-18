@@ -63,10 +63,10 @@ describe('development inspection', () => {
     const { storyId, attemptId } = await inspectedOpening(h, owner);
     const steps = [
       tools(
-        call('workspace_write', { path: 'passage.md', text: 'First draft.' }),
+        call('write_file', { path: 'passage.md', content: 'First draft.' }),
       ),
       tools(
-        call('workspace_write', { path: 'passage.md', text: 'Second draft.' }),
+        call('write_file', { path: 'passage.md', content: 'Second draft.' }),
       ),
       tools(
         call('submit', {
@@ -109,8 +109,8 @@ describe('development inspection', () => {
     assert.deepEqual(
       attempt.toolCalls.map((t) => [t.name, t.state]),
       [
-        ['workspace_write', 'applied'],
-        ['workspace_write', 'applied'],
+        ['write_file', 'applied'],
+        ['write_file', 'applied'],
         ['submit', 'applied'],
       ],
     );
@@ -127,8 +127,8 @@ describe('development inspection', () => {
     const { storyId, attemptId } = await inspectedOpening(h, owner);
     const steps = [
       tools(
-        call('workspace_write', { path: 'passage.md', text: 'Lamps.' }),
-        call('workspace_write', { path: 'draft.md', text: 'The lamp ledger.' }),
+        call('write_file', { path: 'passage.md', content: 'Lamps.' }),
+        call('write_file', { path: 'draft.md', content: 'The lamp ledger.' }),
       ),
       tools(
         call('submit', {

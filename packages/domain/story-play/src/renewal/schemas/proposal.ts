@@ -75,10 +75,10 @@ export function checkProposal(
 }
 
 const WORKSPACE_CHANGES = new Set([
-  'workspace_write',
-  'workspace_edit',
-  'workspace_move',
-  'workspace_delete',
+  'write_file',
+  'edit_file',
+  'move_file',
+  'delete',
 ]);
 
 /** SP-92: the activity the committed tool calls show; nothing is reported that did not happen. */
