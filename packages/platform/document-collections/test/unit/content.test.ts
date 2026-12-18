@@ -8,9 +8,10 @@ import {
   encodeFull,
   type Frame,
 } from '@offscreen/text-versioning';
-import { PgDialect, type PgInsertValue } from 'drizzle-orm/pg-core';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
+import { must } from '../fixtures/must.js';
 import { readTexts, writeContents } from '../../src/content/content.js';
 
 const COLLECTION = '00000000-0000-4000-8000-000000000001';
@@ -24,17 +25,19 @@ interface Stored {
   chainBytes?: number;
 }
 
-const body = (n: number) => `line ${n}\n`.repeat(400);
+const body = (n: number) => `line ${String(n)}\n`.repeat(400);
 
 /** Builds a root-first chain of stored rows for the given texts. */
 async function storeChain(texts: string[]): Promise<Stored[]> {
   const rows: Stored[] = [];
   for (const [i, text] of texts.entries()) {
     const frame =
-      i === 0 ? await encodeFull(text) : await encodeDelta(text, texts[i - 1]!);
+      i === 0
+        ? await encodeFull(text)
+        : await encodeDelta(text, must(texts[i - 1]));
     rows.push({
       digest: digestOf(text),
-      base: i === 0 ? null : digestOf(texts[i - 1]!),
+      base: i === 0 ? null : digestOf(must(texts[i - 1])),
       frame,
       depth: i,
       chainBytes: 0,
@@ -57,20 +60,20 @@ function fakeTx(
   const inserted: Record<string, unknown>[] = [];
   const byDigest = new Map(stored.map((r) => [r.digest, r]));
   const tx = {
-    execute: async (query: SQL) => {
+    execute: (query: SQL) => {
       const { sql, params } = dialect.sqlToQuery(query);
       statements.push(sql);
       const digests = params.find(Array.isArray) as string[];
       if (sql.includes('from collection_search_text')) {
-        return {
+        return Promise.resolve({
           rows: digests
             .filter((d) => d in searchText)
             .map((d) => ({ digest: d, text: searchText[d] })),
-        };
+        });
       }
       if (sql.includes('with recursive')) {
         // Follows bases as far as the statement's own level bound allows.
-        const maxLevel = params.find((p) => typeof p === 'number')!;
+        const maxLevel = must(params.find((p) => typeof p === 'number'));
         const rows = [];
         for (const target of digests) {
           let lvl = 0;
@@ -100,7 +103,7 @@ function fakeTx(
           }
           return 1;
         });
-        return { rows };
+        return Promise.resolve({ rows });
       }
       if (sql.includes('group by base_digest')) {
         const counts = new Map<string, number>();
@@ -109,15 +112,15 @@ function fakeTx(
             counts.set(r.base, (counts.get(r.base) ?? 0) + 1);
           }
         }
-        return {
+        return Promise.resolve({
           rows: [...counts].map(([baseDigest, n]) => ({
             base_digest: baseDigest,
             n: String(n),
           })),
-        };
+        });
       }
       if (sql.includes('select digest, depth, chain_bytes')) {
-        return {
+        return Promise.resolve({
           rows: digests.flatMap((d) => {
             const r = byDigest.get(d);
             return r
@@ -130,21 +133,21 @@ function fakeTx(
                 ]
               : [];
           }),
-        };
+        });
       }
       if (sql.includes('select digest from collection_content')) {
-        return {
+        return Promise.resolve({
           rows: digests
             .filter((d) => byDigest.has(d))
             .map((digest) => ({ digest })),
-        };
+        });
       }
-      throw new Error(`unexpected statement: ${sql}`);
+      return Promise.reject(new Error(`unexpected statement: ${sql}`));
     },
     insert: () => ({
-      values: (values: PgInsertValue<never>[]) => {
-        inserted.push(...(values as unknown as Record<string, unknown>[]));
-        return { onConflictDoNothing: async () => undefined };
+      values: (values: Record<string, unknown>[]) => {
+        inserted.push(...values);
+        return { onConflictDoNothing: () => Promise.resolve(undefined) };
       },
     }),
   };
@@ -155,8 +158,8 @@ test('readTexts decodes a chain root first and verifies every step', async () =>
   const texts = [body(1), `${body(1)}tail\n`, `${body(1)}tail\nmore\n`];
   const chain = await storeChain(texts);
   const { tx, statements } = fakeTx(chain);
-  const got = await readTexts(tx, COLLECTION, [digestOf(texts[2]!)]);
-  assert.equal(got.get(digestOf(texts[2]!)), texts[2]);
+  const got = await readTexts(tx, COLLECTION, [digestOf(must(texts[2]))]);
+  assert.equal(got.get(digestOf(must(texts[2]))), texts[2]);
   assert.equal(
     statements.filter((s) => s.includes('with recursive')).length,
     1,
@@ -169,7 +172,7 @@ test('DC-94 readTexts follows a chain at the deepest depth the chain policy perm
     (_, i) => `${body(5)}${'edit\n'.repeat(i)}`,
   );
   const { tx } = fakeTx(await storeChain(texts));
-  const deepest = texts[CHAIN_POLICY.maxDepth]!;
+  const deepest = must(texts[CHAIN_POLICY.maxDepth]);
   const got = await readTexts(tx, COLLECTION, [digestOf(deepest)]);
   assert.equal(got.get(digestOf(deepest)), deepest);
 });
@@ -233,7 +236,7 @@ test('readTexts: a missing target and a chain whose deepest row has a base are c
   // Drop the root: the deepest remaining row still names a base.
   const headless = chain.slice(1);
   await assert.rejects(
-    readTexts(fakeTx(headless).tx, COLLECTION, [digestOf(texts[1]!)]),
+    readTexts(fakeTx(headless).tx, COLLECTION, [digestOf(must(texts[1]))]),
     (error: unknown) =>
       error instanceof CorruptContentError &&
       error.message.includes('full frame'),
@@ -255,7 +258,7 @@ test('writeContents writes a delta against a stored base and a full frame withou
   const base = body(6);
   const next = `${base}added\n`;
   const [root] = await storeChain([base]);
-  const { tx, inserted, statements } = fakeTx([root!]);
+  const { tx, inserted, statements } = fakeTx([must(root)]);
   const fresh = body(7);
   await writeContents(tx, COLLECTION, [
     { digest: digestOf(next), text: next, baseDigest: digestOf(base) },
@@ -265,13 +268,13 @@ test('writeContents writes a delta against a stored base and a full frame withou
   ]);
   assert.equal(inserted.length, 2);
   const byDigest = new Map(inserted.map((r) => [r.digest, r]));
-  const delta = byDigest.get(digestOf(next))!;
+  const delta = must(byDigest.get(digestOf(next)));
   assert.equal(delta.encoding, 'zstd-delta');
   assert.equal(delta.baseDigest, digestOf(base));
   assert.equal(delta.depth, 1);
   assert.ok((delta.chainBytes as number) > 0);
   assert.equal(delta.byteLength, Buffer.byteLength(next));
-  const full = byDigest.get(digestOf(fresh))!;
+  const full = must(byDigest.get(digestOf(fresh)));
   assert.equal(full.baseDigest, null);
   assert.equal(full.depth, 0);
   assert.equal(full.chainBytes, 0);
@@ -292,7 +295,7 @@ test('writeContents falls back to a full frame when the policy refuses a delta',
   const base = body(8);
   const next = `${base}added\n`;
   const [root] = await storeChain([base]);
-  const { tx, inserted } = fakeTx([root!]);
+  const { tx, inserted } = fakeTx([must(root)]);
   await writeContents(
     tx,
     COLLECTION,
@@ -300,15 +303,15 @@ test('writeContents falls back to a full frame when the policy refuses a delta',
     { ...CHAIN_POLICY, maxDependents: 0 },
   );
   assert.equal(inserted.length, 1);
-  assert.notEqual(inserted[0]!.encoding, 'zstd-delta');
-  assert.equal(inserted[0]!.baseDigest, null);
-  assert.equal(inserted[0]!.depth, 0);
+  assert.notEqual(must(inserted[0]).encoding, 'zstd-delta');
+  assert.equal(must(inserted[0]).baseDigest, null);
+  assert.equal(must(inserted[0]).depth, 0);
 });
 
 test('writeContents counts dependents created in the same batch', async () => {
   const base = body(9);
   const [root] = await storeChain([base]);
-  const { tx, inserted } = fakeTx([root!]);
+  const { tx, inserted } = fakeTx([must(root)]);
   const items = ['a', 'b', 'c'].map((s) => {
     const text = `${base}${s}\n`;
     return { digest: digestOf(text), text, baseDigest: digestOf(base) };
@@ -325,7 +328,7 @@ test('writeContents counts dependents created in the same batch', async () => {
 test('writeContents inserts nothing when every digest is present', async () => {
   const text = body(10);
   const [root] = await storeChain([text]);
-  const { tx, inserted, statements } = fakeTx([root!]);
+  const { tx, inserted, statements } = fakeTx([must(root)]);
   await writeContents(tx, COLLECTION, [{ digest: digestOf(text), text }]);
   assert.equal(inserted.length, 0);
   assert.equal(

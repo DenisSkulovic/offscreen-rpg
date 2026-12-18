@@ -117,7 +117,7 @@ export async function grepEdition(
   if (options.pattern.length > MAX_GREP_PATTERN_LENGTH) {
     throw new UnsupportedGrepPatternError(
       options.pattern,
-      `pattern longer than ${MAX_GREP_PATTERN_LENGTH} characters`,
+      `pattern longer than ${String(MAX_GREP_PATTERN_LENGTH)} characters`,
     );
   }
   const predicate = toCandidateSql(options.pattern, options.caseSensitive);

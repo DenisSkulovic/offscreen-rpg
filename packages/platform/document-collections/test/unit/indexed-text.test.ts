@@ -10,13 +10,15 @@ const dialect = new PgDialect();
 function fakeTx(presentDigests: string[] = []) {
   const statements: string[] = [];
   const tx = {
-    execute: async (statement: SQL) => {
+    execute: (statement: SQL) => {
       const text = dialect.sqlToQuery(statement).sql;
       statements.push(text);
       if (text.includes('select digest from collection_search_text')) {
-        return { rows: presentDigests.map((digest) => ({ digest })) };
+        return Promise.resolve({
+          rows: presentDigests.map((digest) => ({ digest })),
+        });
       }
-      return { rows: [] };
+      return Promise.resolve({ rows: [] });
     },
   } as unknown as Tx;
   return { tx, statements };

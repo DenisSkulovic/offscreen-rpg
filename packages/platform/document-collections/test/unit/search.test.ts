@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { Db, Tx } from '@offscreen/db';
+import { must } from '../fixtures/must.js';
 import { normalizeMaskedIds } from '../../src/search/mask.js';
 import { documentHistory } from '../../src/search/history.js';
 import {
@@ -180,9 +181,9 @@ test('metadata statement escapes, covers path title and labels, and orders by pa
 test('DC-59 DC-89 rankWorkingBodies refuses ill-formed, duplicate, over 500 or over 64 MiB working texts before SQL', async () => {
   let statements = 0;
   const tx = {
-    execute: async () => {
+    execute: () => {
       statements += 1;
-      return { rows: [] };
+      return Promise.resolve({ rows: [] });
     },
   } as unknown as Tx;
   const refused = async (bodies: { id: string; text: string }[]) =>
@@ -262,9 +263,9 @@ function fakeDb(editionRows: unknown[], executeRows: unknown[][] = []) {
       log.push('select');
       return chain;
     },
-    execute: async () => {
+    execute: () => {
       log.push('execute');
-      return { rows: queue.shift() ?? [] };
+      return Promise.resolve({ rows: queue.shift() ?? [] });
     },
   };
   const db = {
@@ -274,7 +275,7 @@ function fakeDb(editionRows: unknown[], executeRows: unknown[][] = []) {
   return { db, log };
 }
 
-const authorizeOk = async () => undefined;
+const authorizeOk = () => Promise.resolve(undefined);
 
 test('DC-53 DC-88 an empty, too-long, NUL or no-positive-term query and a malformed cursor are refused before any read', async () => {
   const fake = fakeDb([{ edition: 3 }]);
@@ -389,8 +390,8 @@ test('DC-47 DC-39 authorize runs first; a throw reads nothing and reaches the ca
       query: 'x',
       mode: 'content',
       limit: 5,
-      authorize: async () => {
-        throw new Error('denied');
+      authorize: () => {
+        return Promise.reject(new Error('denied'));
       },
     }),
     /denied/,
@@ -418,7 +419,7 @@ test('DC-50 a page gets a next cursor from the limit-th row; a limit over 100 re
   const rows = [1, 2, 3].map((n) => ({
     document_id: ID,
     version_id: ID,
-    path: `p${n}`,
+    path: `p${String(n)}`,
     score: '0.1',
     chunk_text: 'a dragon',
     lines_before: '4',
@@ -456,7 +457,6 @@ test('DC-50 a page gets a next cursor from the limit-th row; a limit over 100 re
 });
 
 test('DC-78 DC-89 a statement timeout is reported as incomplete, not as no matches', async () => {
-  const fake = fakeDb([{ edition: 3 }]);
   const tx = {
     select: () => ({
       then: (r: (v: unknown) => void) => {
@@ -476,18 +476,19 @@ test('DC-78 DC-89 a statement timeout is reported as incomplete, not as no match
       const inner: Record<string, unknown> = {
         ...tx,
         transaction: async (f: (sp: unknown) => Promise<unknown>) => f(inner),
-        execute: async () => {
+        execute: () => {
           calls += 1;
           if (calls === 2) {
-            throw Object.assign(new Error('x'), { cause: { code: '57014' } });
+            return Promise.reject(
+              Object.assign(new Error('x'), { cause: { code: '57014' } }),
+            );
           }
-          return { rows: [] };
+          return Promise.resolve({ rows: [] });
         },
       };
       return fn(inner as unknown as Tx);
     },
   } as unknown as Db;
-  fake;
   assert.deepEqual(
     await searchDocuments(db, ref, {
       query: 'x',
@@ -500,15 +501,15 @@ test('DC-78 DC-89 a statement timeout is reported as incomplete, not as no match
 });
 
 test('DC-59 rankWorkingBodies refuses bad queries and bodies; ranks by score then id', async () => {
-  const fake = fakeDb([]);
   const tx = {
-    execute: async () => ({
-      rows: [
-        { id: 'b', score: '0.2', best_chunk: 1 },
-        { id: 'a', score: '0.2', best_chunk: 0 },
-        { id: 'c', score: '0.9', best_chunk: 2 },
-      ],
-    }),
+    execute: () =>
+      Promise.resolve({
+        rows: [
+          { id: 'b', score: '0.2', best_chunk: 1 },
+          { id: 'a', score: '0.2', best_chunk: 0 },
+          { id: 'c', score: '0.9', best_chunk: 2 },
+        ],
+      }),
   } as unknown as Tx;
   assert.equal((await rankWorkingBodies(tx, [], '-x')).kind, 'invalid-query');
   assert.equal(
@@ -525,15 +526,14 @@ test('DC-59 rankWorkingBodies refuses bad queries and bodies; ranks by score the
     kind: 'ok',
     ranked: [],
   });
-  fake;
 });
 
 test('DC-42 DC-47 documentHistory authorizes first, validates the edition and the cursor', async () => {
   const denied = fakeDb([{ edition: 3 }]);
   await assert.rejects(
     documentHistory(denied.db, ref, ID, {
-      authorize: async () => {
-        throw new Error('denied');
+      authorize: () => {
+        return Promise.reject(new Error('denied'));
       },
     }),
     /denied/,
@@ -579,7 +579,7 @@ test('DC-42 DC-47 documentHistory authorizes first, validates the edition and th
 // On-demand ranked search, snapshot and retry
 // ---------------------------------------------------------------------------
 
-const docId = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+const docId = (n: number) => `00000000-0000-4000-8000-00000000000${String(n)}`;
 
 /** Transaction double for a non-indexed edition; answers each statement by its SQL text. */
 function onDemandDb(opts: {
@@ -591,7 +591,9 @@ function onDemandDb(opts: {
   // The fake serves indexed text, which a read verifies against the body digest (DC-76).
   const texts = new Map(opts.versions.map((v) => [v.id, v.text]));
   const digest = (id: number) =>
-    createHash('sha256').update(texts.get(id)!).digest('hex');
+    createHash('sha256')
+      .update(must(texts.get(id)))
+      .digest('hex');
   const chain: Record<string, unknown> = {
     then: (resolve: (v: unknown) => void) => {
       resolve([{ edition: 3 }]);
@@ -760,38 +762,43 @@ test('a serialization failure (40001, also wrapped as a cause) retries the whole
     Object.assign(new Error('Failed query'), { cause: { code: '40001' } });
   let calls = 0;
   assert.equal(
-    await retryOnSerializationFailure(async () => {
+    await retryOnSerializationFailure(() => {
       if (++calls === 1) {
-        throw wrapped();
+        return Promise.reject(wrapped());
       }
-      return 'ok';
+      return Promise.resolve('ok');
     }),
     'ok',
   );
   assert.equal(calls, 2);
   calls = 0;
   await assert.rejects(
-    retryOnSerializationFailure(async () => {
+    retryOnSerializationFailure(() => {
       calls += 1;
-      throw wrapped();
+      return Promise.reject(wrapped());
     }),
     /Failed query/,
   );
   assert.equal(calls, 2, 'a second failure is thrown');
   calls = 0;
   await assert.rejects(
-    retryOnSerializationFailure(async () => {
+    retryOnSerializationFailure(() => {
       calls += 1;
-      throw Object.assign(new Error('other'), { code: '23505' });
+      return Promise.reject(
+        Object.assign(new Error('other'), { code: '23505' }),
+      );
     }),
     /other/,
   );
   assert.equal(calls, 1, 'other errors are not retried');
   calls = 0;
-  await retryOnSerializationFailure(async () => {
+  await retryOnSerializationFailure(() => {
     if (++calls === 1) {
-      throw Object.assign(new Error('direct'), { code: '40001' });
+      return Promise.reject(
+        Object.assign(new Error('direct'), { code: '40001' }),
+      );
     }
+    return Promise.resolve();
   });
   assert.equal(calls, 2);
 });
@@ -799,11 +806,13 @@ test('a serialization failure (40001, also wrapped as a cause) retries the whole
 test('searchDocuments retries its whole transaction once on a serialization failure, then throws', async () => {
   let transactions = 0;
   const db = {
-    transaction: async () => {
+    transaction: () => {
       transactions += 1;
-      throw Object.assign(new Error('Failed query'), {
-        cause: { code: '40001' },
-      });
+      return Promise.reject(
+        Object.assign(new Error('Failed query'), {
+          cause: { code: '40001' },
+        }),
+      );
     },
   } as unknown as Db;
   await assert.rejects(
@@ -821,7 +830,7 @@ test('searchDocuments retries its whole transaction once on a serialization fail
 test('DC-89 rankingPrefix: path-ordered prefix within 500 bodies and 64 MiB, judged before decoding', () => {
   const MiB = 1024 * 1024;
   const of = (sizes: number[]) =>
-    sizes.map((byteLength, i) => ({ id: `d${i}`, byteLength }));
+    sizes.map((byteLength, i) => ({ id: `d${String(i)}`, byteLength }));
   assert.deepEqual(rankingPrefix([]), { prefix: [], incomplete: false });
   const fits = rankingPrefix(of([32 * MiB, 32 * MiB]));
   assert.equal(fits.prefix.length, 2);
@@ -842,7 +851,9 @@ test('DC-89 rankingPrefix: path-ordered prefix within 500 bodies and 64 MiB, jud
   );
   assert.equal(counted.prefix.length, MAX_WORKING_BODIES);
   assert.equal(counted.incomplete, true);
-  const exact = rankingPrefix(of(Array(MAX_WORKING_BODIES).fill(1)));
+  const exact = rankingPrefix(
+    of(Array.from({ length: MAX_WORKING_BODIES }, () => 1)),
+  );
   assert.equal(exact.incomplete, false);
 });
 
@@ -850,12 +861,15 @@ test('DC-59 rankWorkingBodies localizes the line in a non-first best chunk (CRLF
   const text = `${'🚀 é line\r\n'.repeat(1000)}a dragon here\r\nend`;
   const chunks = workingChunkRows([{ id: 'w', text }]);
   assert.ok('chunks' in chunks);
-  const best = chunks.chunks.get('w')!.findIndex((c) => c.includes('dragon'));
+  const best = must(chunks.chunks.get('w')).findIndex((c) =>
+    c.includes('dragon'),
+  );
   assert.ok(best >= 1, 'the term is past the first chunk');
   const tx = {
-    execute: async () => ({
-      rows: [{ id: 'w', score: '0.5', best_chunk: best }],
-    }),
+    execute: () =>
+      Promise.resolve({
+        rows: [{ id: 'w', score: '0.5', best_chunk: best }],
+      }),
   } as unknown as Tx;
   const ranked = await rankWorkingBodies(tx, [{ id: 'w', text }], 'Dragon');
   assert.ok(ranked.kind === 'ok');

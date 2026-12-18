@@ -64,7 +64,7 @@ export function editionFilesystem(
    * One read = one REPEATABLE READ transaction whose first act is `authorize(tx)` (which
    * may take share row locks, so it cannot be read-only). The read performs no mutation.
    */
-  const inReadTransaction = <T>(read: (tx: Tx) => Promise<T>): Promise<T> =>
+  const inReadTransaction = <T>(read: (tx: Tx) => Promise<T> | T): Promise<T> =>
     retryOnSerializationFailure(() =>
       db.transaction(
         async (tx) => {
@@ -80,9 +80,8 @@ export function editionFilesystem(
 
   const refuse =
     (operation: string) =>
-    async (path?: string): Promise<never> => {
-      throw new PermissionError(path ?? '/', operation);
-    };
+    (path?: string): Promise<never> =>
+      Promise.reject(new PermissionError(path ?? '/', operation));
 
   /** Rows of the edition whose logical path is under `directory` ('' = root). */
   const listUnder = async (tx: Tx, directory: string): Promise<Listed[]> => {
@@ -177,14 +176,14 @@ export function editionFilesystem(
   };
 
   const filesystem: WorkspaceFilesystem = {
-    id: `edition:${ref.collectionId}:${ref.edition}`,
+    id: `edition:${ref.collectionId}:${String(ref.edition)}`,
     name: 'edition',
     provider: 'document-collections',
     status: 'ready',
     readOnly: true,
 
     async getInfo(): Promise<FilesystemInfo> {
-      return inReadTransaction(async () => ({
+      return inReadTransaction(() => ({
         id: filesystem.id,
         name: filesystem.name,
         provider: filesystem.provider,

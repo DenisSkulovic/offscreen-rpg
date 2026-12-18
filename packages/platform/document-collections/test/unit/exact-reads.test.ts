@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Tx } from '@offscreen/db';
+import { fakeTransaction } from '../fixtures/fake-tx.js';
 import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
 import {
   listDocumentsAt,
@@ -12,25 +12,27 @@ import {
 function fakeTx(rows: unknown[] = []) {
   const log: string[] = [];
   const queue = [...rows];
-  const tx = new Proxy(
-    {},
-    {
-      get(_target, method: string) {
-        return () => {
-          log.push(method);
-          const chain: unknown = new Proxy(() => undefined, {
-            get: (_t, key) =>
-              key === 'then'
-                ? (resolve: (value: unknown) => void) => {
-                    resolve(queue.shift() ?? []);
-                  }
-                : () => chain,
-          });
-          return chain;
-        };
+  const tx = fakeTransaction(
+    new Proxy(
+      {},
+      {
+        get(_target, method: string) {
+          return () => {
+            log.push(method);
+            const chain: unknown = new Proxy(() => undefined, {
+              get: (_t, key) =>
+                key === 'then'
+                  ? (resolve: (value: unknown) => void) => {
+                      resolve(queue.shift() ?? []);
+                    }
+                  : () => chain,
+            });
+            return chain;
+          };
+        },
       },
-    },
-  ) as Tx;
+    ),
+  );
   return { tx, log };
 }
 
@@ -38,7 +40,7 @@ const ref = {
   collectionId: '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c',
   edition: 2,
 };
-const allow = async (): Promise<void> => undefined;
+const allow = (): Promise<void> => Promise.resolve(undefined);
 
 /** The version row of one live document whose body digest is `digest`. */
 const versionRow = (digest: string) => ({
@@ -61,8 +63,8 @@ const readOf = (text: string): unknown[] => [
 
 test('DC-47 a throwing authorize refuses both exact reads before any query', async () => {
   const fake = fakeTx();
-  const authorize = async () => {
-    throw new Error('denied');
+  const authorize = () => {
+    return Promise.reject(new Error('denied'));
   };
   await assert.rejects(
     readDocumentAt(fake.tx, { ref, documentId: 'd', authorize }),

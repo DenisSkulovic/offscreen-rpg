@@ -33,9 +33,9 @@ function listFakeDb(rows: unknown[]) {
       log.push('insert');
       return chain;
     },
-    execute: async () => {
+    execute: () => {
       log.push('execute');
-      return { rows: [] };
+      return Promise.resolve({ rows: [] });
     },
   } as unknown as Db;
   return { db, log };

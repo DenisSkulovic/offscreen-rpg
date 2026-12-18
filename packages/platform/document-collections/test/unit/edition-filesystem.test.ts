@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fakeTransaction } from '../fixtures/fake-tx.js';
 import { FileNotFoundError, PermissionError } from '@mastra/core/workspace';
 import type { Db, Tx } from '@offscreen/db';
 import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
@@ -38,7 +39,7 @@ function fakeDb(rows: unknown[] = []) {
       log.push('begin');
       txs.push(tx);
       isolation.push(config?.isolationLevel);
-      return fn(tx as Tx);
+      return fn(fakeTransaction(tx));
     },
   } as unknown as Db;
   return {
@@ -61,8 +62,8 @@ test('DC-47 a throwing authorize refuses every read with no data query', async (
   const fs = editionFilesystem({
     db: fake.db,
     edition: ref,
-    authorize: async () => {
-      throw new Error('denied');
+    authorize: () => {
+      return Promise.reject(new Error('denied'));
     },
   });
   for (const read of [
@@ -101,12 +102,13 @@ test('DC-47 DC-60 DC-77 authorize runs first in the one repeatable-read transact
   const fs = editionFilesystem({
     db: fake.db,
     edition: ref,
-    authorize: async (tx) => {
+    authorize: (tx) => {
       seen.push(tx);
       assert.equal(
         fake.log.some((entry) => entry.startsWith('query:')),
         false,
       );
+      return Promise.resolve();
     },
   });
   assert.equal(await fs.readFile('/a.md'), 'hello');
@@ -121,7 +123,7 @@ test('DC-62 the view reports the document id of the body a read returned', async
   const fs = editionFilesystem({
     db: fake.db,
     edition: ref,
-    authorize: async () => {},
+    authorize: () => Promise.resolve(),
     onRead: (read) => reads.push(read),
   });
   assert.equal(await fs.readFile('/a.md'), 'hello');
@@ -133,7 +135,7 @@ test('DC-67 DC-76 indexed text that does not match its digest is never returned;
     // No committed content row answers the fallback decode.
     db: fakeDb([...fileRead('original', 'tampered'), { rows: [] }]).db,
     edition: ref,
-    authorize: async () => {},
+    authorize: () => Promise.resolve(),
   });
   await assert.rejects(fs.readFile('/a.md'), CorruptContentError);
 });
@@ -143,7 +145,7 @@ test('DC-61 writes refuse with PermissionError and no transaction opens', async 
   const fs = editionFilesystem({
     db: fake.db,
     edition: ref,
-    authorize: async () => {},
+    authorize: () => Promise.resolve(),
   });
   assert.equal(fs.readOnly, true);
   for (const write of [
@@ -165,11 +167,11 @@ test('DC-61 there is no resolveAbsolutePath or host path surface', async () => {
   const fs = editionFilesystem({
     db: fake.db,
     edition: ref,
-    authorize: async () => {},
+    authorize: () => Promise.resolve(),
   });
   assert.equal('resolveAbsolutePath' in fs, false);
   assert.equal(fs.basePath, undefined);
-  assert.equal(fs.realpath, undefined);
+  assert.equal(Reflect.get(fs, 'realpath'), undefined);
   const info = await fs.getInfo?.();
   assert.doesNotMatch(JSON.stringify(info), /\/home|\/tmp|[A-Z]:\\/);
 });
@@ -187,7 +189,7 @@ test('DC-60 readdir derives immediate children and directories from document pat
   const fs = editionFilesystem({
     db: fake.db,
     edition: ref,
-    authorize: async () => {},
+    authorize: () => Promise.resolve(),
   });
   assert.deepEqual(await fs.readdir('/'), [
     { name: 'a.md', type: 'file', size: 1 },
@@ -201,7 +203,7 @@ test('DC-61 a path that is not a valid document path is not found, never resolve
     const fs = editionFilesystem({
       db: fake.db,
       edition: ref,
-      authorize: async () => {},
+      authorize: () => Promise.resolve(),
     });
     await assert.rejects(fs.readFile(bad), FileNotFoundError, bad);
     assert.equal(await fs.exists(bad), false, bad);
@@ -226,7 +228,7 @@ test('DC-60 exists and stat answer for a file and for a directory derived from p
     editionFilesystem({
       db: fakeDb(rows).db,
       edition: ref,
-      authorize: async () => {},
+      authorize: () => Promise.resolve(),
     });
   const stat = await fs([[{ edition: 2 }], [file]]).stat('/notes/a.md');
   assert.equal(stat.type, 'file');

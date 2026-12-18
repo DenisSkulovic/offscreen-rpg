@@ -724,10 +724,10 @@ async function readServerPodReady(runner, target, serverPodName) {
     : [];
   const redisContainer = containers.find((c) => c?.name === REDIS_CONTAINER);
   const containerId = redisContainer?.containerID;
-  if (typeof containerID !== 'string' || containerId.length === 0) {
+  if (typeof containerId !== 'string' || containerId.length === 0) {
     return { ok: false, reason: 'server-container-id' };
   }
-  return { ok: true, uid, podIp, containerID };
+  return { ok: true, uid, podIp, containerID: containerId };
 }
 
 /**
@@ -1908,7 +1908,7 @@ export async function runRedisSmokeProof(target, profileId, deps = {}) {
     };
   }
   if (
-    recovered.server.containerID === preContainerID ||
+    recovered.server.containerID === preContainerId ||
     recovered.server.uid === redisPods.pods[0].uid
   ) {
     return {

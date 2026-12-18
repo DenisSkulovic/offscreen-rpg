@@ -455,7 +455,7 @@ export async function readVersionMetadata(
 ): Promise<Map<string, PinnedMetadata>> {
   if (pairs.length > MAX_METADATA_VERSIONS) {
     throw new RangeError(
-      `readVersionMetadata: more than ${MAX_METADATA_VERSIONS} versions`,
+      `readVersionMetadata: more than ${String(MAX_METADATA_VERSIONS)} versions`,
     );
   }
   if (pairs.length === 0) {

@@ -67,7 +67,7 @@ test('DC-33 DC-17 DC-19 an invalid path, an ill-formed body or an empty manager 
 
 test('DC-85 a managed candidate holds at most 256 changes and 8 MiB of bodies', () => {
   const creates = (n: number) =>
-    Array.from({ length: n }, (_, i) => create(`f${i}`));
+    Array.from({ length: n }, (_, i) => create(`f${String(i)}`));
   assert.equal(MAX_BATCH_CHANGES, 256);
   assert.equal(
     prepareManagedEdition(

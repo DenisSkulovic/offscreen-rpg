@@ -71,7 +71,10 @@ test('DC-56 a catastrophic pattern ends as deadline without blocking the event l
     performance.now() - started < 300 + 100 + 200,
     'ended near the deadline',
   );
-  assert.ok(maxGap < 150, `event loop stayed responsive (gap ${maxGap})`);
+  assert.ok(
+    maxGap < 150,
+    `event loop stayed responsive (gap ${String(maxGap)})`,
+  );
 });
 
 test('abort terminates the worker and later bodies are refused with the same reason', async () => {
@@ -154,7 +157,8 @@ test('scanPages keeps collected matches and reports the incomplete shape: deadli
       utf8Bytes: 50_000,
     },
   ];
-  const fetch = async (after: unknown) => (after === undefined ? rows : []);
+  const fetch = (after: unknown) =>
+    Promise.resolve(after === undefined ? rows : []);
   for (const [stop, expected] of [
     ['deadline', 'statement-timeout'],
     ['aborted', 'aborted'],
@@ -200,9 +204,9 @@ test('an aborted signal stops the page loop before any page', async () => {
   controller.abort();
   let fetched = false;
   const out = await scanPages(
-    async () => {
+    () => {
       fetched = true;
-      return [];
+      return Promise.resolve([]);
     },
     {
       maxScanBytes: 1,

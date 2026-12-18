@@ -5,7 +5,7 @@ import { GRANT_ROLES } from '../db/tables.js';
 export const titleSchema = z
   .string()
   .refine((title) => titleWithinBounds(title) && !title.includes('\0'), {
-    message: 'title must be 1..200 characters without NUL',
+    error: 'title must be 1..200 characters without NUL',
   });
 export const userIdSchema = z.string().min(1).max(256);
 export const grantRoleSchema = z.enum(GRANT_ROLES);
@@ -37,7 +37,7 @@ export type RevokeGrantInput = z.infer<typeof revokeGrantSchema>;
 
 /** Titles are bounded in characters, matching the table CHECK (`char_length`). */
 export function titleWithinBounds(title: string): boolean {
-  const length = [...title].length;
+  const length = Array.from(title).length;
   return length >= 1 && length <= 200;
 }
 

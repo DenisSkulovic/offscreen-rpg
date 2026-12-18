@@ -6,6 +6,8 @@
 // (work/archive/2026-12/other/2026-12-10--domain-capabilities/document-collections/prototypes/storage-lab/gen.mjs): 1,000 revisions growing from
 // 20 KiB, capped near 160 KiB.
 
+import { must } from './must.js';
+
 export const TRACE_SEED = 20261206;
 export const TRACE_REVISIONS = 1000;
 export const TRACE_START_BYTES = 20_000;
@@ -66,8 +68,8 @@ export function* editTrace(
   const pick = <T>(items: readonly T[]): T =>
     items[Math.floor(rnd() * items.length)] as T;
 
-  const syllables = [...CONSONANTS].flatMap((c) =>
-    [...VOWELS].map((v) => c + v),
+  const syllables = Array.from(CONSONANTS).flatMap((c) =>
+    Array.from(VOWELS).map((v) => c + v),
   );
   const vocabulary: string[] = [];
   const seenWords = new Set<string>();
@@ -114,7 +116,7 @@ export function* editTrace(
 
   const small = () => {
     const i = ri(0, paragraphs.length - 1);
-    const p = paragraphs[i]!;
+    const p = must(paragraphs[i], 'paragraph');
     const len = ri(20, Math.min(200, Math.max(20, p.length)));
     const at = ri(0, Math.max(0, p.length - len));
     paragraphs[i] = p.slice(0, at) + freshSpan(ri(10, 220)) + p.slice(at + len);
@@ -174,7 +176,7 @@ export function* editTrace(
         return name;
       }
     }
-    return EDIT_MIX[0]![0];
+    return must(EDIT_MIX[0], 'edit mix')[0];
   };
 
   yield { rev: 0, op: 'initial', text: paragraphs.join('\n\n') };

@@ -138,7 +138,7 @@ export function positiveTerms(query: string): string[] {
   const terms: string[] = [];
   let index = 0;
   while (index < query.length) {
-    if (/\s/u.test(query[index] as string)) {
+    if (/\s/u.test(query.charAt(index))) {
       index += 1;
       continue;
     }
@@ -156,7 +156,7 @@ export function positiveTerms(query: string): string[] {
       continue;
     }
     let end = index;
-    while (end < query.length && !/\s/u.test(query[end] as string)) {
+    while (end < query.length && !/\s/u.test(query.charAt(end))) {
       end += 1;
     }
     const token = query.slice(index, end);
@@ -527,18 +527,17 @@ async function searchOnDemand(
     }
     const digests: string[] = [];
     let bytes = 0;
-    for (
-      ;
-      from < prefix.length && digests.length < DECODE_BATCH_BODIES;
-      from += 1
-    ) {
-      const row = prefix[from]!;
+    for (const row of prefix.slice(from)) {
       const size = row.byteLength;
-      if (digests.length > 0 && bytes + size > DECODE_BATCH_BYTES) {
+      if (
+        digests.length >= DECODE_BATCH_BODIES ||
+        (digests.length > 0 && bytes + size > DECODE_BATCH_BYTES)
+      ) {
         break;
       }
       digests.push(row.digest);
       bytes += size;
+      from += 1;
     }
     for (const [digest, text] of await readTexts(
       tx,
@@ -899,7 +898,7 @@ export async function rankWorkingBodies(
     ranked: rows
       .map((row) => {
         const chunks = prepared.chunks.get(row.id) ?? [];
-        const best = Number(row.best_chunk);
+        const best = row.best_chunk;
         const linesBefore = chunks
           .slice(0, best)
           .reduce((count, chunk) => count + chunk.split('\n').length - 1, 0);

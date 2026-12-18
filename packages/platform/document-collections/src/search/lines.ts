@@ -48,8 +48,7 @@ export function extractLines(
   const total = bounds.maxTotalMatches ?? Infinity;
   const limit = Math.min(perFile, total);
   const matches: GrepLineMatch[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const text = lines[i] as string;
+  for (const [i, text] of lines.entries()) {
     regex.lastIndex = 0;
     const found = regex.exec(text);
     if (!found) {

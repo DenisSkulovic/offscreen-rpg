@@ -385,7 +385,7 @@ test('API-25 the dev stream is given a check of the opening session', async () =
         close() {
           void 0;
         },
-        // eslint-disable-next-line require-yield, @typescript-eslint/no-empty-function -- empty stream; test only verifies session check
+        // eslint-disable-next-line @typescript-eslint/no-empty-function -- empty stream; test only verifies session check
         async *[Symbol.asyncIterator]() {},
       };
     },

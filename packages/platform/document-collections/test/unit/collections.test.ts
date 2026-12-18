@@ -15,9 +15,9 @@ const alice = { userId: 'alice' };
 function fakeDb() {
   const opened: string[] = [];
   const db = {
-    transaction: async () => {
+    transaction: () => {
       opened.push('begin');
-      return { kind: 'reached-transaction' };
+      return Promise.resolve({ kind: 'reached-transaction' });
     },
   } as unknown as Db;
   return { db, opened };

@@ -3,6 +3,7 @@
 // real instance. It creates its own database and the exact `game_migrate` / `game_runtime`
 // roles (migration 0001 asserts those names), refuses to adopt preexisting ones, applies the
 // real migration history, and on cleanup drops only what it created. Serial use only.
+import { must } from './must.js';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import {
@@ -134,12 +135,15 @@ export async function provision(
   };
 
   try {
-    const who = (
-      await admin.query(
-        `SELECT pg_is_in_recovery() AS recovery,
+    const who = must(
+      (
+        await admin.query<{ recovery: boolean; super: boolean }>(
+          `SELECT pg_is_in_recovery() AS recovery,
                 (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) AS super`,
-      )
-    ).rows[0];
+        )
+      ).rows[0],
+      'role probe row',
+    );
     assert.deepEqual([who.recovery, who.super], [false, true]);
     const taken = await admin.query(
       'SELECT rolname FROM pg_roles WHERE rolname = ANY($1)',

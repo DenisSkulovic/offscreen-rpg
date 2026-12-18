@@ -25,6 +25,7 @@ import {
   type GrepEditionResult,
 } from '../../src/index.js';
 import type { LineBounds } from '../../src/search/lines.js';
+import { must } from './must.js';
 
 export const alice = { userId: 'alice' };
 
@@ -34,9 +35,6 @@ export async function newCollection(db: Db, title = 'Story'): Promise<string> {
     title,
   });
   assert.equal(result.kind, 'created');
-  if (result.kind !== 'created') {
-    throw new Error('unreachable');
-  }
   return result.collectionId;
 }
 
@@ -65,9 +63,6 @@ export interface Committed {
 
 export function committed(result: EditResult): Committed {
   assert.equal(result.kind, 'committed', JSON.stringify(result));
-  if (result.kind !== 'committed') {
-    throw new Error('unreachable');
-  }
   return result;
 }
 
@@ -78,7 +73,7 @@ export async function headEdition(
 ): Promise<number> {
   const head = await getCurrentEdition(db, alice, collectionId);
   assert.equal(head.kind, 'ok', JSON.stringify(head));
-  return head.kind === 'ok' ? head.edition : 0;
+  return head.edition;
 }
 
 export async function commit(
@@ -130,16 +125,16 @@ export const byPathC = (a: string, b: string): number =>
 export function authorizeProbe() {
   const probe = {
     calls: 0,
-    authorize: async () => {
+    authorize: () => {
       probe.calls += 1;
+      return Promise.resolve();
     },
   };
   return probe;
 }
 
-export const refusingAuthorize = async (): Promise<void> => {
-  throw new Error('not authorized');
-};
+export const refusingAuthorize = (): Promise<void> =>
+  Promise.reject(new Error('not authorized'));
 
 /** The aggregate grep deadline Story Play applies (README "Bounds"). */
 export const GREP_DEADLINE_MS = 5000;
@@ -172,7 +167,7 @@ export async function grepOutcome(
   db: Db,
   ref: EditionRef,
   options: GrepRunOptions,
-  authorize: (tx: Tx) => Promise<void> = async () => undefined,
+  authorize: (tx: Tx) => Promise<void> = () => Promise.resolve(),
 ): Promise<GrepEditionResult | { readonly kind: 'not-available' }> {
   const deadlineAt = options.deadlineAt ?? performance.now() + GREP_DEADLINE_MS;
   let opened: Promise<BoundedMatcher> | undefined;
@@ -208,6 +203,34 @@ export interface FileView {
 }
 export type GrepView = Map<string, FileView>;
 
+type GrepToolRunner = (
+  input: Record<string, unknown>,
+  context: { workspace: Workspace },
+) => Promise<string>;
+
+/** The real Mastra workspace grep tool as a typed runner (the tool registry is untyped). */
+export async function mastraGrepTool(
+  workspace: Workspace,
+): Promise<GrepToolRunner> {
+  const tools = await createWorkspaceTools(workspace);
+  const tool: unknown = tools[WORKSPACE_TOOLS.FILESYSTEM.GREP];
+  assert(
+    typeof tool === 'object' &&
+      tool !== null &&
+      'execute' in tool &&
+      typeof tool.execute === 'function',
+  );
+  const execute = tool.execute.bind(tool) as (
+    input: unknown,
+    context: unknown,
+  ) => Promise<unknown>;
+  return async (input, context) => {
+    const out = await execute(input, context);
+    assert.ok(typeof out === 'string');
+    return out;
+  };
+}
+
 /** A temp directory of files and the real Mastra workspace grep tool over it. */
 export async function mastraWorkspace(files: ReadonlyMap<string, string>) {
   const dir = await mkdtemp(path.join(tmpdir(), 'wvw02-grep-'));
@@ -222,9 +245,7 @@ export async function mastraWorkspace(files: ReadonlyMap<string, string>) {
       [WORKSPACE_TOOLS.FILESYSTEM.GREP]: { maxOutputTokens: 100_000_000 },
     },
   });
-  const tools = await createWorkspaceTools(workspace);
-  const tool = tools[WORKSPACE_TOOLS.FILESYSTEM.GREP];
-  assert(tool?.execute);
+  const runTool = await mastraGrepTool(workspace);
   return {
     dir,
     async grep(input: {
@@ -234,7 +255,7 @@ export async function mastraWorkspace(files: ReadonlyMap<string, string>) {
       contextLines?: number;
       maxCount?: number | undefined;
     }): Promise<{ summary: string; view: GrepView }> {
-      const out = (await tool.execute!(
+      const out = await runTool(
         {
           pattern: input.pattern,
           caseSensitive: input.caseSensitive,
@@ -243,7 +264,7 @@ export async function mastraWorkspace(files: ReadonlyMap<string, string>) {
           ...(input.maxCount === undefined ? {} : { maxCount: input.maxCount }),
         },
         { workspace },
-      )) as string;
+      );
       const rows = out.split('\n');
       const view: GrepView = new Map();
       const file = (p: string) => {
@@ -258,15 +279,18 @@ export async function mastraWorkspace(files: ReadonlyMap<string, string>) {
         const m = /^\.?\/?([^:\n]+):(\d+):(\d+): (.*)$/s.exec(row);
         const c = /^\.?\/?([^:\n]+):(\d+)- (.*)$/s.exec(row);
         if (m) {
-          file(m[1]!.replace(/^\.\//, '')).matches.set(Number(m[2]), {
+          file(must(m[1]).replace(/^\.\//, '')).matches.set(Number(m[2]), {
             column: Number(m[3]) - 1,
-            text: m[4]!,
+            text: must(m[4]),
           });
         } else if (c) {
-          file(c[1]!.replace(/^\.\//, '')).context.set(Number(c[2]), c[3]!);
+          file(must(c[1]).replace(/^\.\//, '')).context.set(
+            Number(c[2]),
+            must(c[3]),
+          );
         }
       }
-      return { summary: rows[0]!, view };
+      return { summary: must(rows[0]), view };
     },
     cleanup: () => rm(dir, { recursive: true, force: true }),
   };
@@ -315,7 +339,7 @@ export function assertSameView(
     `${label}: files`,
   );
   for (const [file, want] of expected) {
-    const got = actual.get(file)!;
+    const got = must(actual.get(file), file);
     assert.deepEqual(
       [...got.matches].sort((a, b) => a[0] - b[0]),
       [...want.matches].sort((a, b) => a[0] - b[0]),
@@ -348,7 +372,9 @@ export function percentile(samples: readonly number[], p: number): number {
   if (sorted.length === 0) {
     return Number.NaN;
   }
-  return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)]!;
+  return must(
+    sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)],
+  );
 }
 
 export const ms = (n: number) => Math.round(n * 100) / 100;

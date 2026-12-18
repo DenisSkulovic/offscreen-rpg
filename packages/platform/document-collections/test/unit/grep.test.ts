@@ -47,7 +47,7 @@ function stubFetcher(rows: CandidateRow[]) {
     return 1;
   });
   const calls: { after: unknown; size: number }[] = [];
-  const fetch: PageFetcher = async (after, size, maxBytes = Infinity) => {
+  const fetch: PageFetcher = (after, size, maxBytes) => {
     calls.push({ after, size });
     const start =
       after === undefined
@@ -68,16 +68,19 @@ function stubFetcher(rows: CandidateRow[]) {
     }
     const next = window[kept.length];
     const last = kept[kept.length - 1];
-    return next !== undefined && last !== undefined
-      ? [...kept.slice(0, -1), { ...last, byteCut: true }]
-      : kept;
+    return Promise.resolve(
+      next !== undefined && last !== undefined
+        ? [...kept.slice(0, -1), { ...last, byteCut: true }]
+        : kept,
+    );
   };
   return { fetch, calls };
 }
 
 /** A same-thread stand-in for the worker matcher (its semantics are `extractLines`). */
 const matcherOf = (regex: RegExp): BodyMatcher => ({
-  matchBody: async (text, bounds = {}) => extractLines(text, regex, bounds),
+  matchBody: (text, bounds = {}) =>
+    Promise.resolve(extractLines(text, regex, bounds)),
 });
 const later = () => performance.now() + 60_000;
 
@@ -195,7 +198,7 @@ test('the same call yields the same prefix whatever the page size or page byte b
           scan({ pageSize, pageMaxBytes, maxScanBytes: 150 }),
         ),
         reference,
-        `pageSize ${pageSize} budget ${pageMaxBytes}`,
+        `pageSize ${String(pageSize)} budget ${String(pageMaxBytes)}`,
       );
     }
   }
@@ -239,16 +242,16 @@ test('page statement: keyset order, window byte cap, first row always kept', () 
 test('a statement timeout (57014, also wrapped as a cause) is incomplete, keeping earlier results', async () => {
   for (const wrap of [false, true]) {
     let n = 0;
-    const fetch: PageFetcher = async () => {
+    const fetch: PageFetcher = () => {
       if (n++ === 0) {
-        return [row('a', 'foo'), row('b', 'foo')];
+        return Promise.resolve([row('a', 'foo'), row('b', 'foo')]);
       }
       const err = Object.assign(new Error('canceling statement'), {
         code: '57014',
       });
-      throw wrap
-        ? Object.assign(new Error('Failed query'), { cause: err })
-        : err;
+      return Promise.reject(
+        wrap ? Object.assign(new Error('Failed query'), { cause: err }) : err,
+      );
     };
     const out = await scanPages(fetch, scan());
     assert.equal(out.incomplete, 'statement-timeout');
@@ -257,8 +260,8 @@ test('a statement timeout (57014, also wrapped as a cause) is incomplete, keepin
       ['a', 'b'],
     );
   }
-  const boom: PageFetcher = async () => {
-    throw new Error('other');
+  const boom: PageFetcher = () => {
+    return Promise.reject(new Error('other'));
   };
   await assert.rejects(scanPages(boom, scan()), /other/);
 });
@@ -312,17 +315,19 @@ function snapshotTx(
 ): Tx {
   return {
     select: () => ({
-      from: () => ({ where: async () => (exists ? [{ edition: 3 }] : []) }),
+      from: () => ({
+        where: () => Promise.resolve(exists ? [{ edition: 3 }] : []),
+      }),
     }),
-    execute: async (query: Parameters<PgDialect['sqlToQuery']>[0]) => {
+    execute: (query: Parameters<PgDialect['sqlToQuery']>[0]) => {
       const text = new PgDialect().sqlToQuery(query).sql;
       if (text.includes('transaction_isolation')) {
-        return { rows: [{ level }] };
+        return Promise.resolve({ rows: [{ level }] });
       }
       if (text.includes('collection_indexed_edition')) {
-        return { rows: [{ indexed }] };
+        return Promise.resolve({ rows: [{ indexed }] });
       }
-      return { rows: [] };
+      return Promise.resolve({ rows: [] });
     },
   } as unknown as Tx;
 }

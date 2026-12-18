@@ -96,7 +96,7 @@ async function pinEdition(tx: Tx, pin: AdoptableEdition): Promise<void> {
       and not exists (
         select 1 from collection_search_text t
         where t.collection_id = c.collection_id and t.digest = c.digest)`);
-  const bytes = rows.reduce((sum, row) => sum + Number(row.byte_length), 0);
+  const bytes = rows.reduce((sum, row) => sum + row.byte_length, 0);
   const eager =
     bytes <= MAX_WORKING_TOTAL_BYTES && rows.length <= MAX_WORKING_BODIES;
   const inserted = await tx

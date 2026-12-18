@@ -9,10 +9,13 @@ export const MAX_BATCH_CHANGES = 256;
 export const MAX_BATCH_BYTES = MAX_BODY_BYTES;
 
 const text = (max: number) =>
-  z.string().refine((value) => {
-    const length = [...value].length;
-    return length >= 1 && length <= max && !value.includes('\0');
-  }, `1..${max} characters without NUL`);
+  z.string().refine(
+    (value) => {
+      const length = Array.from(value).length;
+      return length >= 1 && length <= max && !value.includes('\0');
+    },
+    `1..${String(max)} characters without NUL`,
+  );
 const title = text(200);
 const mediaType = text(255);
 const labels = z.array(text(64)).max(32);
@@ -143,7 +146,7 @@ export function prepareBatch(
     issues.push('changes: at least one change is required');
   }
   if (data.changes.length > MAX_BATCH_CHANGES) {
-    issues.push(`changes: more than ${MAX_BATCH_CHANGES}`);
+    issues.push(`changes: more than ${String(MAX_BATCH_CHANGES)}`);
   }
 
   const seen = new Set<string>();
@@ -152,7 +155,7 @@ export function prepareBatch(
   const digestChanges: unknown[] = [];
 
   data.changes.forEach((change, index) => {
-    const at = `changes.${index}`;
+    const at = `changes.${String(index)}`;
     if (change.kind !== 'create') {
       if (seen.has(change.documentId)) {
         issues.push(`${at}: second change to one document`);
@@ -211,7 +214,7 @@ export function prepareBatch(
     }
   });
   if (totalBytes > MAX_BATCH_BYTES) {
-    issues.push(`changes: bodies exceed ${MAX_BATCH_BYTES} bytes`);
+    issues.push(`changes: bodies exceed ${String(MAX_BATCH_BYTES)} bytes`);
   }
   if (issues.length > 0) {
     return { kind: 'invalid-input', issues };

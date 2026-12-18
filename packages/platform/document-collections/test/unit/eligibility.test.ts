@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PgDialect } from 'drizzle-orm/pg-core';
+import { must } from '../fixtures/must.js';
 import {
   adoptableRootWhere,
   catalogueScopeGrantWhere,
@@ -11,7 +12,7 @@ import type { LockedRoot } from '../../src/operations.js';
 
 const dialect = new PgDialect();
 const render = (fragment: ReturnType<typeof adoptableRootWhere>) =>
-  dialect.sqlToQuery(fragment).sql;
+  dialect.sqlToQuery(must(fragment, 'SQL fragment')).sql;
 
 const root = (overrides: Partial<LockedRoot> & { id: string }): LockedRoot => ({
   mode: 'ordinary',

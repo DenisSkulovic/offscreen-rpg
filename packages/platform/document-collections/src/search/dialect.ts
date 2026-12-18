@@ -53,7 +53,7 @@ export function toCandidateSql(
   };
   let depth = 0;
   for (let i = 0; i < pattern.length; i++) {
-    const c = pattern[i] as string;
+    const c = pattern.charAt(i);
     if (c === '\\') {
       const next = pattern[i + 1];
       if (next === undefined || !PUNCTUATION.includes(next)) {
@@ -159,7 +159,7 @@ function skipBracket(
     refuse('empty or leading-] bracket expression');
   }
   for (; i < pattern.length; i++) {
-    const c = pattern[i] as string;
+    const c = pattern.charAt(i);
     if (c === ']') {
       return i;
     }
@@ -189,7 +189,7 @@ export function isPgNarrowable(
 ): boolean {
   if (
     !caseSensitive &&
-    [...pattern].some((ch) => (ch.codePointAt(0) ?? 0) > 0x7f)
+    Array.from(pattern).some((ch) => (ch.codePointAt(0) ?? 0) > 0x7f)
   ) {
     return false;
   }

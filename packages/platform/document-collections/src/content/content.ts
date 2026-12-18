@@ -1,3 +1,4 @@
+import { requiredPart } from './required.js';
 import {
   CHAIN_POLICY,
   CorruptContentError,
@@ -120,7 +121,7 @@ async function chainRows(
     digest: row.digest,
     baseDigest: row.base_digest,
     frame: { encoding: row.encoding, payload: row.payload },
-    level: Number(row.lvl),
+    level: row.lvl,
   }));
 }
 
@@ -162,22 +163,22 @@ async function decodeTarget(
   memo: TextMemo,
 ): Promise<string> {
   let from = chain.length - 1;
-  while (from >= 0 && memo.get(chain[from]!.digest) === undefined) {
-    from -= 1;
+  let text: string | undefined;
+  for (; from >= 0; from -= 1) {
+    text = memo.get(requiredPart(chain[from], 'chain row').digest);
+    if (text !== undefined) {
+      break;
+    }
   }
-  let text: string;
-  let next: number;
-  if (from < 0) {
-    const root = chain[0]!;
+  let next = from + 1;
+  if (text === undefined) {
+    const root = requiredPart(chain[0], 'chain root');
     text = await decodeChain([root.frame], root.digest);
     memo.set(root.digest, text);
     next = 1;
-  } else {
-    text = memo.get(chain[from]!.digest)!;
-    next = from + 1;
   }
   for (let i = next; i < chain.length; i += 1) {
-    const row = chain[i]!;
+    const row = requiredPart(chain[i], 'chain row');
     text = await decodeFrom(text, [row.frame], row.digest);
     memo.set(row.digest, text);
   }
@@ -205,12 +206,10 @@ export async function readTexts(
 
   const chains = groupChains(await chainRows(tx, collectionId, misses), misses);
   // Short chains first: a longer chain then finds its ancestors already in the memo.
-  const ordered = misses.toSorted(
-    (a, b) => chains.get(a)!.length - chains.get(b)!.length,
-  );
+  const ordered = [...chains].toSorted(([, a], [, b]) => a.length - b.length);
   const memo = new TextMemo();
-  for (const digest of ordered) {
-    texts.set(digest, await decodeTarget(chains.get(digest)!, memo));
+  for (const [digest, chain] of ordered) {
+    texts.set(digest, await decodeTarget(chain, memo));
   }
   return texts;
 }
@@ -259,8 +258,8 @@ async function readBases(
     rows.map((row) => [
       row.digest,
       {
-        depth: Number(row.depth),
-        chainBytes: Number(row.chain_bytes),
+        depth: row.depth,
+        chainBytes: row.chain_bytes,
         liveDependents: dependents.get(row.digest) ?? 0,
       },
     ]),

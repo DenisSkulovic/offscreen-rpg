@@ -692,11 +692,6 @@
       "count": 1
     }
   },
-  "packages/platform/document-collections/src/adoption/eligibility.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
   "packages/platform/document-collections/src/bodies.ts": {
     "complexity": {
       "count": 2
@@ -711,9 +706,6 @@
     }
   },
   "packages/platform/document-collections/src/content/content.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    },
     "max-lines": {
       "count": 1
     },
@@ -794,9 +786,6 @@
     }
   },
   "packages/platform/document-collections/src/search/search.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "complexity": {
       "count": 4
     },

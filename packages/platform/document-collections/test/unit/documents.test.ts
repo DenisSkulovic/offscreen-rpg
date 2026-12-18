@@ -34,9 +34,9 @@ const batch = (changes: unknown[]) => ({
 async function apply(input: unknown) {
   let opened = false;
   const db = {
-    transaction: async () => {
+    transaction: () => {
       opened = true;
-      return { kind: 'reached-transaction' };
+      return Promise.resolve({ kind: 'reached-transaction' });
     },
   } as unknown as Db;
   const result = await applyBatch(db, alice, input);
@@ -123,7 +123,7 @@ test('DC-19 DC-84 an ill-formed body or one over 8 MiB of UTF-8 is invalid-input
 });
 
 test('TV-20 every body the collection admits is within the codec text limit', () => {
-  assert.ok(MAX_BODY_BYTES <= MAX_TEXT_BYTES);
+  assert.ok(MAX_TEXT_BYTES - MAX_BODY_BYTES >= 0);
 });
 
 test('bodies containing NUL are refused', async () => {
@@ -142,11 +142,11 @@ test('DC-27 DC-85 two changes to one document, an empty batch or more than 256 c
   );
   await refused(batch([]), 'empty');
   await admitted(
-    batch(Array.from({ length: 256 }, (_, i) => create(`f${i}`))),
+    batch(Array.from({ length: 256 }, (_, i) => create(`f${String(i)}`))),
     '256 changes',
   );
   await refused(
-    batch(Array.from({ length: 257 }, (_, i) => create(`f${i}`))),
+    batch(Array.from({ length: 257 }, (_, i) => create(`f${String(i)}`))),
     '257 changes',
   );
   const half = 'a'.repeat(4 * 1024 * 1024);
@@ -197,7 +197,7 @@ test('body hashes are the known SHA-256 of the UTF-8 bytes', () => {
 
 const cover = (text: string) => {
   const bounds = chunkBounds(text);
-  const total = [...text].length;
+  const total = Array.from(text).length;
   let next = 0;
   for (const bound of bounds) {
     assert.equal(bound.startCp, next);
@@ -268,7 +268,7 @@ test('chunkTexts cuts by code points exactly as substr would', () => {
   const bounds = chunkBounds(text);
   const texts = chunkTexts(text, bounds);
   assert.equal(texts.join(''), text);
-  const points = [...text];
+  const points = Array.from(text);
   bounds.forEach((bound, index) => {
     assert.equal(
       texts[index],

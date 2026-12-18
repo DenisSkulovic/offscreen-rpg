@@ -3,12 +3,9 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import {
-  LocalFilesystem,
-  WORKSPACE_TOOLS,
-  Workspace,
-  createWorkspaceTools,
-} from '@mastra/core/workspace';
+import { LocalFilesystem, Workspace } from '@mastra/core/workspace';
+import { must } from '../fixtures/must.js';
+import { mastraGrepTool } from '../fixtures/search.js';
 import { extractLines } from '../../src/search/lines.js';
 
 const CORPUS = [
@@ -37,13 +34,11 @@ async function mastraGrep(
     const workspace = new Workspace({
       filesystem: new LocalFilesystem({ basePath: dir }),
     });
-    const tools = await createWorkspaceTools(workspace);
-    const grep = tools[WORKSPACE_TOOLS.FILESYSTEM.GREP];
-    assert(grep?.execute);
-    const out = (await grep.execute(
+    const grep = await mastraGrepTool(workspace);
+    const out = await grep(
       { pattern, contextLines, caseSensitive },
       { workspace },
-    )) as string;
+    );
     const seen: Seen = { matches: new Map(), context: new Map() };
     for (const row of out.split('\n').slice(2)) {
       const m = /^\.\/a\.txt:(\d+):(\d+): (.*)$/s.exec(row);
@@ -51,10 +46,10 @@ async function mastraGrep(
       if (m) {
         seen.matches.set(Number(m[1]), {
           column: Number(m[2]) - 1,
-          text: m[3]!,
+          text: must(m[3]),
         });
       } else if (c) {
-        seen.context.set(Number(c[1]), c[2]!);
+        seen.context.set(Number(c[1]), must(c[2]));
       }
     }
     return seen;
@@ -69,7 +64,7 @@ for (const [b, body] of CORPUS.entries()) {
       [true, 0],
       [false, 2],
     ] as const) {
-      test(`matches Mastra grep: body ${b}, /${pattern}/, ci=${!caseSensitive}, ctx=${contextLines}`, async () => {
+      test(`matches Mastra grep: body ${String(b)}, /${pattern}/, ci=${String(!caseSensitive)}, ctx=${String(contextLines)}`, async () => {
         const expected = await mastraGrep(
           body,
           pattern,
