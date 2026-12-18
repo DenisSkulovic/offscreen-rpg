@@ -16,7 +16,12 @@ export {
   closeOperation,
   openOperation,
 } from '../operations.js';
-export { clearance, type ClearanceBlock } from '../clearance.js';
+export {
+  attemptClearance,
+  clearance,
+  type AttemptClearance,
+  type ClearanceBlock,
+} from '../clearance.js';
 export {
   authorizeAttempt,
   releaseAttempt,
@@ -29,6 +34,7 @@ export {
   type OperationView,
 } from '../reads.js';
 export type {
+  AttemptClearanceInput,
   CloseInput,
   Mode,
   OpenInput,

@@ -34,6 +34,7 @@ export const DENY_REASONS = [
   'execution_mismatch',
   'envelope_exceeded',
   'attempts_exhausted',
+  'reservation_mismatch',
   'attempt_missing',
   'not_authorized',
   'evidence_required',
