@@ -23,6 +23,8 @@ export type ExecutionDefinition = Readonly<{
   limits: AgentLimits;
 }>;
 
+// The caps a tool definition may carry; the policy statement is in REQUIREMENTS.md. Export it if a
+// consumer, such as a client-side check, must apply the same limits.
 const DEFINITION_CAPS = Object.freeze({
   tools: 128,
   descriptorBytes: 64 * 1024,

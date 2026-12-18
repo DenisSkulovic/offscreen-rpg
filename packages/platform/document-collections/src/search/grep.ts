@@ -20,7 +20,10 @@ import { isIndexedEdition } from './search.js';
 
 /** The longest accepted pattern (the dialect bound). */
 const MAX_GREP_PATTERN_LENGTH = 1000;
-/** UTF-8 bytes of candidate bodies one grep examines (STOR-INV-1 §7.1). */
+/**
+ * UTF-8 bytes of candidate bodies one grep examines (STOR-INV-1 §7.1; DC-90 in REQUIREMENTS.md).
+ * Export it if a caller must size a request against the same limit.
+ */
 const MAX_SCAN_BYTES = 64 * 1024 * 1024;
 /** Large pages in rows (one statement execution per page), bounded in bytes below. */
 const DEFAULT_PAGE_SIZE = 500;

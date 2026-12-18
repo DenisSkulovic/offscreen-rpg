@@ -7,6 +7,7 @@ import { MAX_BIGINT, MoneyFormatError, parseDecimal } from './money.js';
  * with `invalid_input` and writes nothing.
  */
 
+// Policy of USG-47 (REQUIREMENTS.md). Export it if a producer must check the same limit before sending.
 const MAX_MEASUREMENTS = 20;
 
 const text = (maxBytes = 256) =>

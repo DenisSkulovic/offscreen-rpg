@@ -9,7 +9,10 @@ import type { Db, Tx } from '@offscreen/db';
 
 /** Usage's advisory lock key; one lock for all of Usage's changes. */
 const LOCK_KEY = 714092631;
-/** How long to wait for the lock before refusing with `busy`. */
+/**
+ * How long to wait for the lock before refusing with `busy`: the policy of USG-48
+ * (REQUIREMENTS.md). Export it if a consumer must reason about the same wait.
+ */
 const LOCK_WAIT = '1s';
 
 /** Every reason a Usage call refuses with. */

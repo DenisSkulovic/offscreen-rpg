@@ -32,6 +32,7 @@ const QUERY_CANCELED = '57014';
 export const MAX_QUERY_LENGTH = 1000;
 export { MAX_MASKED_DOCUMENTS };
 export const MAX_CURSOR_LENGTH = 4096;
+// Policy of DC-89 (REQUIREMENTS.md). Export it if a caller must size its own deadline against it.
 const DEFAULT_SEARCH_TIMEOUT_MS = 10_000;
 /** Bounds of ranking text outside the index (on demand and working): bodies and UTF-8 bytes. */
 export const MAX_WORKING_BODIES = 500;
