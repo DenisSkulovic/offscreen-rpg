@@ -1,0 +1,184 @@
+import { and, asc, desc, eq, gt, isNull } from 'drizzle-orm';
+import { story, storyMember } from '@offscreen/stories/db';
+import { requireAdmissible } from '../commands/admit.js';
+import { stepStateOf } from '../commands/read-start.js';
+import {
+  Refused,
+  type Actor,
+  type Mode,
+  type Refusal,
+  type StoryPlayConfig,
+  type Tx,
+} from '../commands/shared.js';
+import { latestAttempt, openingStep, storyMode } from '../commands/story.js';
+import { storyPassage, storyStep } from '../db/tables/progression.js';
+import type { StepState } from '../schemas/shapes.js';
+import {
+  notFound,
+  passageOf,
+  readable,
+  type Page,
+  type Passage,
+} from './passages.js';
+
+export interface StoryView {
+  readonly storyId: string;
+  readonly title: string;
+  readonly mode: Mode;
+  readonly passage: Passage | null;
+  readonly continuation: StepState | null;
+  readonly next: {
+    readonly maximum: string;
+    readonly blocked?:
+      | 'live_writing_unavailable'
+      | { readonly code: 'daily_steps_used_up'; readonly until: string };
+  } | null;
+}
+
+/** The reason the next step would be refused now, if any (SP-91). */
+async function blockedReason(
+  tx: Tx,
+  config: StoryPlayConfig,
+  actor: Actor,
+  mode: Mode,
+  maximum: string,
+): Promise<NonNullable<StoryView['next']>['blocked']> {
+  try {
+    await requireAdmissible(tx, config, actor, {
+      kind: 'continuation',
+      mode,
+      maximum,
+    });
+    return undefined;
+  } catch (error) {
+    if (!(error instanceof Refused)) {
+      throw error;
+    }
+    const { refusal } = error;
+    if (refusal.refused === 'live_writing_unavailable') {
+      return 'live_writing_unavailable';
+    }
+    return refusal.refused === 'daily_steps_used_up'
+      ? { code: 'daily_steps_used_up', until: refusal.until }
+      : undefined;
+  }
+}
+
+export async function readStory(
+  tx: Tx,
+  config: StoryPlayConfig,
+  actor: Actor,
+  storyId: string,
+): Promise<StoryView | Refusal> {
+  if (!(await readable(tx, actor, storyId))) {
+    return notFound();
+  }
+  const [root] = await tx
+    .select({ title: story.title })
+    .from(story)
+    .where(eq(story.id, storyId));
+  const mode = await storyMode(tx, storyId);
+  const [latest] = await tx
+    .select()
+    .from(storyPassage)
+    .where(eq(storyPassage.storyId, storyId))
+    .orderBy(desc(storyPassage.number))
+    .limit(1);
+  const [pending] = await tx
+    .select()
+    .from(storyStep)
+    .where(
+      and(eq(storyStep.storyId, storyId), isNull(storyStep.publishedPassage)),
+    )
+    .orderBy(desc(storyStep.base))
+    .limit(1);
+  let continuation: StepState | null = null;
+  if (pending !== undefined) {
+    const attempt = await latestAttempt(tx, pending.id);
+    continuation =
+      (attempt &&
+        stepStateOf(
+          config,
+          {
+            kind: pending.kind === 'opening' ? 'opening' : 'continuation',
+            mode,
+          },
+          attempt,
+        )) ??
+      null;
+  }
+  const maximum = config.policy.continuation[mode].cap;
+  const blocked =
+    latest !== undefined && continuation === null
+      ? await blockedReason(tx, config, actor, mode, maximum)
+      : undefined;
+  return {
+    storyId,
+    title: root?.title ?? '',
+    mode,
+    passage: latest === undefined ? null : await passageOf(tx, latest),
+    continuation,
+    next:
+      latest !== undefined && continuation === null
+        ? { maximum, ...(blocked === undefined ? {} : { blocked }) }
+        : null,
+  };
+}
+
+export interface StorySummary {
+  readonly storyId: string;
+  readonly title: string;
+  readonly state: 'being_started' | 'opening_failed' | 'playable';
+}
+
+const LIST_PAGE = 20;
+
+/** SP-97: the actor's stories, with the opening's state. */
+export async function listStories(
+  tx: Tx,
+  config: StoryPlayConfig,
+  actor: Actor,
+  cursor?: string,
+): Promise<Page<StorySummary>> {
+  const rows = await tx
+    .select({ id: story.id, title: story.title })
+    .from(storyMember)
+    .innerJoin(story, eq(story.id, storyMember.storyId))
+    .where(
+      and(
+        eq(storyMember.userId, actor.userId),
+        eq(storyMember.canRead, true),
+        cursor === undefined ? undefined : gt(story.id, cursor),
+      ),
+    )
+    .orderBy(asc(story.id))
+    .limit(LIST_PAGE + 1);
+  const items: StorySummary[] = [];
+  for (const row of rows.slice(0, LIST_PAGE)) {
+    items.push({
+      storyId: row.id,
+      title: row.title,
+      state: await openingState(tx, config, row.id),
+    });
+  }
+  const last = items.at(-1);
+  return rows.length > LIST_PAGE && last !== undefined
+    ? { items, next: last.storyId }
+    : { items };
+}
+
+async function openingState(
+  tx: Tx,
+  config: StoryPlayConfig,
+  storyId: string,
+): Promise<StorySummary['state']> {
+  const step = await openingStep(tx, storyId);
+  if (step === undefined || step.publishedPassage !== null) {
+    return 'playable';
+  }
+  const attempt = await latestAttempt(tx, step.id);
+  const shown =
+    attempt &&
+    stepStateOf(config, { kind: 'opening', mode: 'scripted' }, attempt);
+  return shown?.state === 'failed' ? 'opening_failed' : 'being_started';
+}

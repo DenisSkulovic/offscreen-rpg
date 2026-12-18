@@ -10,13 +10,7 @@ import {
   storySetting as storySettingTable,
   storyStep,
 } from '../db/tables/progression.js';
-import {
-  Refused,
-  refuse,
-  type Actor,
-  type Mode,
-  type Tx,
-} from './shared.js';
+import { Refused, refuse, type Actor, type Mode, type Tx } from './shared.js';
 
 /** SP-99: a missing story, a non-member and a member without the capability answer alike. */
 export async function mayPlay(
@@ -32,6 +26,27 @@ export async function mayPlay(
         capability,
       });
     }
+    return true;
+  } catch (error) {
+    if (error instanceof AuthorityDenied) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+/** SP-99: read authority alone; a missing story, a non-member and a removed member answer alike. */
+export async function mayRead(
+  tx: Tx,
+  actor: Actor,
+  storyId: string,
+): Promise<boolean> {
+  try {
+    await readCurrentParticipant(tx, {
+      storyId,
+      userId: actor.userId,
+      capability: 'read',
+    });
     return true;
   } catch (error) {
     if (error instanceof AuthorityDenied) {
@@ -89,10 +104,18 @@ export async function storySetting(
   storyId: string,
 ): Promise<{ mode: Mode; inspect: boolean } | undefined> {
   const [row] = await tx
-    .select({ mode: storySettingTable.mode, inspect: storySettingTable.inspect })
+    .select({
+      mode: storySettingTable.mode,
+      inspect: storySettingTable.inspect,
+    })
     .from(storySettingTable)
     .where(eq(storySettingTable.storyId, storyId));
-  return row && { mode: row.mode === 'live' ? 'live' : 'scripted', inspect: row.inspect };
+  return (
+    row && {
+      mode: row.mode === 'live' ? 'live' : 'scripted',
+      inspect: row.inspect,
+    }
+  );
 }
 
 export async function storyMode(tx: Tx, storyId: string): Promise<Mode> {
