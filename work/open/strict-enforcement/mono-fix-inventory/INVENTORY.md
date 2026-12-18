@@ -6,14 +6,14 @@ Columns of `evidence/lint.tsv`: `workspace`, `file`, `line`, `column`, `rule`, `
 
 ## Position
 
-| Command                | Result on `main`                                                                              |
-| ---------------------- | --------------------------------------------------------------------------------------------- |
-| `pnpm typecheck`       | PASS, 54 of 54 tasks                                                                          |
-| `pnpm lint:deps`       | PASS, no violations                                                                           |
-| `pnpm lint`            | One row: `infra/environments/release/web-e1-artifact-qualification.test.mjs:630`              |
-| `pnpm knip`            | FAIL, about 330 findings ([Knip](#knip--evidenceknip-txt))                                    |
-| `pnpm format:check`    | FAIL, four story-play files ([Prettier](#prettier--4-files--evidenceprettier-unformattedtxt)) |
-| `pnpm check:structure` | PASS                                                                                          |
+| Command                | Result on `main`                                                                               |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| `pnpm typecheck`       | PASS, 54 of 54 tasks                                                                           |
+| `pnpm lint:deps`       | PASS, no violations                                                                            |
+| `pnpm lint`            | One row: `infra/environments/release/web-e1-artifact-qualification.test.mjs:630`               |
+| `pnpm knip`            | FAIL, about 330 findings ([Knip](#knip--evidenceknip-txt))                                     |
+| `pnpm format:check`    | FAIL, three story-play files ([Prettier](#prettier--3-files--evidenceprettier-unformattedtxt)) |
+| `pnpm check:structure` | PASS                                                                                           |
 
 Every workspace is clear of strict lint. Integration, durable, end-to-end and cluster tests were not run for any of the fixed workspaces; they were checked by typecheck, unit tests and reading.
 
@@ -43,9 +43,24 @@ Status: open. **Model: careful.** A Knip finding is a lead, not permission to de
 
 Each deletion needs its requirement owner to say the capability is not intended. The models execution files and their three dependencies go or stay together.
 
-## Prettier | 4 files | evidence/prettier-unformatted.txt
+## Prettier | 3 files | evidence/prettier-unformatted.txt
 
-Status: open. **Model: split.** `create-activities.ts`, `stream.ts`, `generate-step.ts` and `recover.ts` each hold one function of 66 to 509 lines that the structure gate already tolerates. Prettier wraps a few lines in each, and the gate refuses growth. Formatting them needs those functions decomposed, which is a requirements-driven refactor of the generation step, not a formatting task. `.prettierignore` holds two exceptions only, both necessary: vendored third-party manifests pinned by sha256 (`infra/platform/**/vendor/**`) and Helm chart templates, which are Go templates, not YAML.
+Status: open, owned by SPG-01. `create-activities.ts`, `generate-step.ts` and `recover.ts` hold one tolerated function each of 66 to 509 lines, and Prettier wraps a few lines in each, which the gate refuses as growth. [SPG-01](../../story-play-generation-step/implementation/spg-01-generation-step-replacement/ISSUE.md) replaces all three, so decomposing them now would be thrown away. SPG-01's closure includes formatting them. `.prettierignore` holds two exceptions only, both necessary: vendored third-party manifests pinned by sha256 (`infra/platform/**/vendor/**`) and Helm chart templates, which are Go templates, not YAML.
+
+## Exceptions in force
+
+Each is an exception to a rule the owner set strictly, so each has a reason and a way out.
+
+| Exception                                             | Count            | Why it exists                                                                                     | Way out                                                                     |
+| ----------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `eslint-suppressions.json` (size and complexity only) | 288 in 121 files | Tolerated structural debt. The gate refuses growth and prunes what is fixed.                      | Decompose the files; the baseline shrinks by itself.                        |
+| `knip-inherited.json`                                 | 30 workspaces    | Findings that predate Knip enforcement.                                                           | Each finding goes to its requirement owner; see Knip.                       |
+| `eslint-disable` comments with a reason               | 16               | Control-character regexes that must match control characters, third-party hook rules, a11y needs. | None needed; the gate refuses restricted rules.                             |
+| `@ts-expect-error`                                    | 3                | Tests that pass deliberately wrong input.                                                         | None needed.                                                                |
+| `as unknown as` in production code                    | about 20         | `JsonValue` coercions at publication boundaries, Mastra tool adapters, drizzle database classes.  | Type the boundaries (a codec for `JsonValue`, typed adapters); not started. |
+| `as unknown as` in tests                              | about 110        | Fakes standing in for drizzle and Redis classes.                                                  | One typed fixture helper per package.                                       |
+| `allowWithDecorator` for `no-extraneous-class`        | 1 rule option    | Nest modules are decorated classes by framework contract.                                         | None needed.                                                                |
+| `.prettierignore`                                     | 2 patterns       | See Prettier.                                                                                     | None needed.                                                                |
 
 ## Pre-existing test failures found on the way
 

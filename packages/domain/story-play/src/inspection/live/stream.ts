@@ -4,7 +4,8 @@ import type { Db, Tx } from '@offscreen/db';
 import { AuditUnavailable, recordAccess } from '../audit.js';
 import type { InspectionConfig } from '../config.js';
 import { requireInspector } from '../designation.js';
-import { devCursorPattern, type DevEvent } from '../../schemas/dev-stream.js';
+import type { DevEvent } from '../../schemas/dev-stream.js';
+import { parseCursor } from './cursor.js';
 import { hintChannel } from '../../progress/hints.js';
 import type { PlayerStreamDeps } from '../../progress/player-stream.js';
 import {
@@ -78,16 +79,11 @@ interface PreparedPage {
   readonly more: boolean;
 }
 
-function parseCursor(value: string | undefined): DevCursor | null {
-  const match = value === undefined ? null : devCursorPattern.exec(value);
-  const attemptId = match?.[1];
-  const step = match?.[2];
-  const effect = match?.[3];
-  if (attemptId === undefined || step === undefined || effect === undefined) {
-    return null;
-  }
-  return { attemptId, step: Number(step), effect: Number(effect) };
-}
+/** What a disclosure row adds to the actor, story, outcome and correlation the stream owns. */
+type DisclosedFields = Omit<
+  Parameters<typeof recordAccess>[1],
+  'actorUserId' | 'storyId' | 'outcome' | 'requestCorrelation'
+>;
 
 /**
  * Subscribe, read an authorized snapshot and replay, then drain what arrived meanwhile. A refusal
@@ -143,8 +139,20 @@ export async function openDevStream(
     wake?.();
   };
 
+  // A function call, so the check after an await is not narrowed by the loop condition.
+  const isClosed = (): boolean => closed;
+
   const authorize = (tx: Tx) =>
     requireInspector(tx, deps.inspection, actor, storyId);
+
+  const disclosed = (tx: Tx, fields: DisclosedFields) =>
+    recordAccess(tx, {
+      actorUserId: actor.userId,
+      storyId,
+      outcome: 'disclosed',
+      requestCorrelation: request.requestCorrelation,
+      ...fields,
+    });
 
   /** Reads the next page and writes its audit row. Changes nothing the consumer can see. */
   const preparePage = async (
@@ -193,15 +201,11 @@ export async function openDevStream(
         add('effect', row);
       }
     }
-    await recordAccess(tx, {
-      actorUserId: actor.userId,
-      storyId,
+    await disclosed(tx, {
       ...(attemptId !== null && { attemptId }),
       object: `${range}-${String(step)}.${String(effect)}`,
       action: 'dev-stream-page',
       purpose,
-      outcome: 'disclosed',
-      requestCorrelation: request.requestCorrelation,
     });
     return { frames, cursor: next, attemptId, more: page.more };
   };
@@ -320,7 +324,9 @@ export async function openDevStream(
   /** Audit commits before disclosure. `undefined` withholds the batch. */
   const disclose = async (): Promise<Preview | undefined> => {
     const batch = previews.shift();
-    if (batch === undefined) {return undefined;}
+    if (batch === undefined) {
+      return undefined;
+    }
     const { event, bytes } = batch;
     previewBytes -= bytes;
     lastPreviewAt = Date.now();
@@ -331,15 +337,11 @@ export async function openDevStream(
       }
       await deps.db.transaction(async (tx) => {
         const { purpose } = await authorize(tx);
-        await recordAccess(tx, {
-          actorUserId: actor.userId,
-          storyId,
+        await disclosed(tx, {
           attemptId: event.attemptId,
           object: `${event.stepId}:${String(event.firstSeq)}-${String(event.lastSeq)}`,
           action: 'preview-batch',
           purpose,
-          outcome: 'disclosed',
-          requestCorrelation: request.requestCorrelation,
         });
       });
       return event;
@@ -416,7 +418,7 @@ export async function openDevStream(
       }
       const event = await disclose();
       // `close` may have run while the audit was being written.
-      if (event !== undefined && !(((): boolean => closed)())) {
+      if (event !== undefined && !isClosed()) {
         return event;
       }
     }
@@ -450,14 +452,7 @@ export async function openDevStream(
     const firstPage = await deps.db.transaction(async (tx) => {
       const { purpose } = await authorize(tx);
       const page = await preparePage(tx, purpose);
-      await recordAccess(tx, {
-        actorUserId: actor.userId,
-        storyId,
-        action: 'dev-stream-open',
-        purpose,
-        outcome: 'disclosed',
-        requestCorrelation: request.requestCorrelation,
-      });
+      await disclosed(tx, { action: 'dev-stream-open', purpose });
       return page;
     });
     queuePage(firstPage);
