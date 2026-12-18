@@ -91,7 +91,8 @@ test('OBS-23 partial, insecure, malformed or ambiently extended configuration is
       assert.equal(tracing, undefined);
       assert.deepEqual(diagnostics, ['agent_tracing_config_invalid']);
     } finally {
-      delete process.env[variable];
+      delete process.env.OTEL_EXPORTER_OTLP_HEADERS;
+      delete process.env.OTEL_EXPORTER_OTLP_TRACES_HEADERS;
     }
   }
 });

@@ -5,7 +5,7 @@ import {
   diagnosticExcerpt,
   executeChecks,
   runCommand,
-} from '../../../infra/verification/diagnostic-engine.mjs';
+} from '@offscreen/infra-verification/diagnostic-engine';
 import { materializeExecutionPlan } from './plan.mjs';
 import {
   appendCleanupEntry,

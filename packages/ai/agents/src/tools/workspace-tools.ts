@@ -265,13 +265,17 @@ export function skillToolBindings(
     string,
     MastraTool
   >;
-  return (['skill', 'skill_read'] as const).map((name) =>
-    bindMastraTool({
+  return (['skill', 'skill_read'] as const).map((name) => {
+    const tool = created[name];
+    if (tool === undefined) {
+      throw new Error(`Mastra skill tool unavailable: ${name}`);
+    }
+    return bindMastraTool({
       name,
       kind: 'read',
-      tool: created[name] as MastraTool,
+      tool,
       maxInputBytes: policy.maxInputBytes ?? DEFAULT_MAX_INPUT_BYTES,
       maxOutputBytes: policy.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES,
-    }),
-  );
+    });
+  });
 }

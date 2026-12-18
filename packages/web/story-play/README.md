@@ -29,6 +29,6 @@ The Now screen has two persistent live regions: a polite `role="status"` for rec
 
 - Not built until the provider has them (see the markers): passage titles (SPW-1), reading on and endings (SPW-3, SPW-41), an uncertain charge (SPW-19), the named refusals of SPW-21, why an opening is blocked (SPW-32) and publication-time presentation (SPW-39). SPW-18 waits for its threshold.
 - Option buttons wrap long labels with local classes because the design system has no wrapping button variant (SPW-38).
-- The owner-refusal rule and the table of pre-admission refusal codes are copied here and in stories-web instead of having one owner (AW-22).
+- The table of pre-admission refusal codes is copied here and in stories-web. Owner refusal is `isOwnerRefusal` from `@offscreen/web-http` (AW-22, WH-23).
 - `use-command.ts` and `queries.ts` each mix several concerns and are over the structure limits.
 - Some tests assert the private storage key and the refusal marker in the cache.

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { diagnosticExcerpt } from '../../../infra/verification/diagnostic-engine.mjs';
+import { diagnosticExcerpt } from '@offscreen/infra-verification/diagnostic-engine';
 
 export const REPORT_SCHEMA_VERSION = 1;
 export const SECRET_SENTINEL =

@@ -19,7 +19,7 @@ const boundedText = (maxBytes: number) =>
   z.string().refine((value) => {
     const length = utf8Length(value);
     return length >= 1 && length <= maxBytes;
-  }, `1..${maxBytes} UTF-8 bytes`);
+  }, `1..${String(maxBytes)} UTF-8 bytes`);
 
 /* ---------- Identifiers ---------- */
 

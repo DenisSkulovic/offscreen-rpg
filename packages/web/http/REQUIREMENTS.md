@@ -4,7 +4,7 @@ Component requirements of `@offscreen/web-http`, ID prefix `WH`. **Owns:** the o
 
 ## Purpose
 
-One small, native Fetch transport, so that no web package writes its own request wrapper ([stack web: state and data](../../../.agents/rules/stack-web.md#state-and-data)). Consumers: admin-web, library-web, stories-web, story-play-web and story-workbench-web, through the browser entry and the server entry.
+One small, native Fetch transport, so that no web package writes its own request wrapper ([stack web: state and data](../../../.agents/rules/stack-web.md#state-and-data)). Consumers: admin-web, library-web, stories-web, story-play-web, story-workbench-web and authn-web, through the browser entry, the server entry, and `isOwnerRefusal`.
 
 ## Required behavior
 
@@ -28,7 +28,8 @@ One small, native Fetch transport, so that no web package writes its own request
 - **WH-10** A call resolves only when the HTTP status equals the caller's expected status (200 unless stated) and the caller's schema accepts the decoded body; it resolves to the schema's output.
 - **WH-11** If the status is the expected one but the body is not JSON or the schema rejects it, the call fails with `malformed_response` and that status.
 - **WH-12** If the status is another `2xx`, the call fails with `unexpected_status` and that status; it is never treated as success.
-- **WH-13** A non-`2xx` response is reported with its status, its problem code and the problem document's other validated fields only when the caller's problem schema accepts the body and the document's `status` equals the HTTP status. Otherwise the call fails with `invalid_problem` and the HTTP status. The transport gives no problem code a meaning of its own.
+- **WH-13** A non-`2xx` response is reported with its status, its problem code and the problem document's other validated fields only when the caller's problem schema accepts the body and the document's `status` equals the HTTP status. Otherwise the call fails with `invalid_problem` and the HTTP status. `requestJson` gives no problem code a meaning of its own.
+- **WH-23** The package exports `isOwnerRefusal`: a failure is an owner refusal when its `status` is `401`, or `409` with `code` `web_owner_changed`. Feature web packages and the owner scope use this export instead of copying the rule ([AW-22](../authn/REQUIREMENTS.md)). `requestJson` still does not interpret codes (WH-13).
 
 **Deadline and cancellation.** Constrained by [WEB-48](../../../apps/web/REQUIREMENTS.md): no API call waits without a deadline.
 

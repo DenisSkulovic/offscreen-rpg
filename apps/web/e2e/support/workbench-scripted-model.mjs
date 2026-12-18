@@ -2,7 +2,7 @@
 // stay running for a while or fail, so the panel can be watched in both states.
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
-import { script as reply } from '../../../../infra/development/scripted-model.mjs';
+import { script as reply } from '@offscreen/infra-development/scripted-model';
 
 export const SLOW_PREMISE = 'The bell answers slowly.';
 export const FAILING_PREMISE = 'The bell never answers.';

@@ -17,7 +17,7 @@ const grantFile = readFileSync(
 
 /** A connection whose catalog query answers with these rows. */
 const answering = (rows: Record<string, unknown>[]) =>
-  ({ execute: async () => ({ rows }) }) as unknown as Db;
+  ({ execute: () => Promise.resolve({ rows }) }) as unknown as Db;
 
 test('the allowance login may set limits and read figures, and change nothing else', () => {
   const expected = expectedAllowanceRights(grantFile);

@@ -30,6 +30,6 @@ Browser screens for a participant's stories: the stories home, the story list, n
 - `src/components/quote-panel.tsx` is empty; its deletion awaits the owner.
 
 - `fetchHome` and `fetchStoryPage` in the server entry have no consumer outside this package's tests.
-- The owner-refusal rule and the table of pre-admission refusal codes are copied from authn-web and story-play-web (AW-22).
+- The table of pre-admission refusal codes is copied from story-play-web. Owner refusal is `isOwnerRefusal` from `@offscreen/web-http` (AW-22, WH-23).
 - Buttons that are links use a local style (`PRIMARY_LINK`): the design system exports no link form of its button (STW-31).
 - The My stories route has no `loading.tsx`: one at `stories/` would also cover the new-story, launch and story routes below it.

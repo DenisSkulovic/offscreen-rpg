@@ -75,23 +75,31 @@ function setup({
   const db = {
     select: reader.select.bind(reader),
     insert: () => ({
-      values: async (rows: AuditRow[]) => {
+      values: (rows: AuditRow[]) => {
         if (auditFails) {
-          throw Object.assign(new Error('secret SQL'), { code: '57014' });
+          return Promise.reject(
+            Object.assign(new Error('secret SQL'), { code: '57014' }),
+          );
         }
         events.push('audit');
         audit.push(rows);
+        return Promise.resolve();
       },
     }),
   } as unknown as Db;
-  const usageDb = new Proxy({} as Db, {
-    get: () => async () => {
-      events.push('usage');
-      throw Object.assign(new Error('Usage is not reachable'), {
-        code: '08006',
-      });
+  const usageDb = new Proxy(
+    {},
+    {
+      get: () => () => {
+        events.push('usage');
+        return Promise.reject(
+          Object.assign(new Error('Usage is not reachable'), {
+            code: '08006',
+          }),
+        );
+      },
     },
-  });
+  ) as unknown as Db;
   const failures: string[] = [];
   const operations = createAdminOperations({
     reportFailure: (step, error) => {
@@ -108,9 +116,9 @@ function setup({
   });
   const caller: AdminCaller = {
     actorId: 'staff',
-    async recheckSession() {
+    recheckSession() {
       events.push('session');
-      return sessions.shift() ?? 'current';
+      return Promise.resolve(sessions.shift() ?? 'current');
     },
   };
   return { operations, caller, events, audit, queried, failures };
@@ -163,8 +171,9 @@ test('a grant on one user or action gives nothing on another', async () => {
   // Only denial rows: no user was looked up and no row names one.
   assert.deepEqual(events, ['audit', 'audit', 'audit']);
   for (const [row] of audit) {
-    assert.equal(row?.outcome, 'denied');
-    assert.equal(row?.subjectUserId, null);
+    assert.ok(row);
+    assert.equal(row.outcome, 'denied');
+    assert.equal(row.subjectUserId, null);
   }
 });
 
@@ -229,8 +238,11 @@ test('an empty list queries nobody and still leaves one audit row', async () => 
   const { operations, caller, queried, audit } = setup({ grants: [enter] });
   assert.ok((await operations.listAccounts(caller)).ok);
   assert.deepEqual(queried, []);
-  assert.equal(audit[0]?.length, 1);
-  assert.equal(audit[0]?.[0]?.coverage, 'empty-list');
+  const empty = audit[0];
+  assert.ok(empty);
+  assert.equal(empty.length, 1);
+  assert.ok(empty[0]);
+  assert.equal(empty[0].coverage, 'empty-list');
 });
 
 test('a failed audit withholds reads and stops a change before Usage', async () => {
@@ -279,9 +291,9 @@ test('a grant expiring during a read withholds the response', async () => {
   const result = await operations.readAccount(
     {
       actorId: 'staff',
-      async recheckSession() {
+      recheckSession() {
         time = new Date(LATER);
-        return 'current';
+        return Promise.resolve('current' as const);
       },
     },
     'player',
@@ -298,8 +310,9 @@ test('a change is audited and rechecked before Usage is reached', async () => {
   });
   assert.deepEqual(events, ['authn', 'audit', 'session', 'usage']);
   const row = audit[0]?.[0];
-  assert.equal(row?.outcome, 'mutation-authorized');
-  assert.equal(row?.correlationId, COMMAND_ID);
+  assert.ok(row);
+  assert.equal(row.outcome, 'mutation-authorized');
+  assert.equal(row.correlationId, COMMAND_ID);
   assert.deepEqual(failures, ['account-lookup 08006']);
 });
 

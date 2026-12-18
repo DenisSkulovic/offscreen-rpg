@@ -105,7 +105,7 @@ async function experienceDirectories(root: string): Promise<string[]> {
     if (entry.isDirectory() || entry.isSymbolicLink()) {
       if (names.length === maximumStarterExperiences) {
         throw new Error(
-          `Starter release has more than ${maximumStarterExperiences} experiences`,
+          `Starter release has more than ${String(maximumStarterExperiences)} experiences`,
         );
       }
       names.push(entry.name);

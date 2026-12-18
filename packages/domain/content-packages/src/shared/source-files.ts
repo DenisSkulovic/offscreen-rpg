@@ -97,7 +97,7 @@ export async function readSourceFile(
   assertRelativeWithinRoot(root, canonical, logicalPath);
 
   if (finalMetadata.size > maximumBytes) {
-    rejectPath(logicalPath, `exceeds byte limit of ${maximumBytes}`);
+    rejectPath(logicalPath, `exceeds byte limit of ${String(maximumBytes)}`);
   }
 
   const handle = await open(candidate, openReadFlags());
@@ -110,7 +110,7 @@ export async function readSourceFile(
       rejectPath(logicalPath, 'file identity changed');
     }
     if (opened.size > maximumBytes) {
-      rejectPath(logicalPath, `exceeds byte limit of ${maximumBytes}`);
+      rejectPath(logicalPath, `exceeds byte limit of ${String(maximumBytes)}`);
     }
 
     // One byte past the opened size detects a file that grew after it was opened.

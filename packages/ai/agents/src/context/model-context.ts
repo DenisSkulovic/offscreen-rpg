@@ -62,15 +62,19 @@ export function resolveCaps(overrides: unknown): ContextCaps | undefined {
     return undefined;
   }
   const caps: Record<string, number> = { ...CONTEXT_CAPS };
-  for (const [key, value] of Object.entries(overrides)) {
+  for (const [key, raw] of Object.entries(overrides)) {
+    const value: unknown = raw;
+    const current = caps[key];
     if (
       !Object.hasOwn(CONTEXT_CAPS, key) ||
+      typeof value !== 'number' ||
       !Number.isSafeInteger(value) ||
-      value < 0
+      value < 0 ||
+      current === undefined
     ) {
       return undefined;
     }
-    caps[key] = Math.min(caps[key] as number, value as number);
+    caps[key] = Math.min(current, value);
   }
   return Object.freeze(caps) as ContextCaps;
 }
@@ -103,7 +107,7 @@ function initialRefusal(
 export function assembleModelContext(
   input: ModelContextInput,
 ): ContextResult<ModelContext> {
-  const caps = resolveCaps(input?.caps);
+  const caps = resolveCaps(input.caps);
   if (caps === undefined) {
     return { ok: false, code: 'caps-invalid' };
   }

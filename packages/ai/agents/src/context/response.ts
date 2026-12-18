@@ -220,11 +220,19 @@ export function toolResultMessage(
 ): ToolModelMessage | Rejection {
   return rejecting(() => ({
     role: 'tool',
-    content: calls.map((call, i): ToolResultPart => ({
-      type: 'tool-result',
-      toolCallId: call.toolCallId,
-      toolName: call.toolName,
-      output: resultOutput(outcomes[i] as Continuing, caps),
-    })),
+    content: calls.map((call, i): ToolResultPart => {
+      const outcome = outcomes[i];
+      if (outcome === undefined) {
+        throw new TypeError(
+          'tool result outcomes must match the proposed calls',
+        );
+      }
+      return {
+        type: 'tool-result',
+        toolCallId: call.toolCallId,
+        toolName: call.toolName,
+        output: resultOutput(outcome, caps),
+      };
+    }),
   }));
 }

@@ -41,7 +41,7 @@ Let a visitor sign in and out honestly, let a participant see their account and 
 - **AW-19** Every command run under the scope receives an abort signal that is aborted when the scope ends.
 - **AW-20** No read and no command under the scope is retried unless the owning feature asks for it.
 - **AW-21** Any other failure is left to the owning feature: it does not end the scope or clear its cache.
-- **AW-22** Feature packages decide whether a failure is an owner refusal through one export of this package, not a copy of the rule.
+- **AW-22** Feature packages decide whether a failure is an owner refusal through `isOwnerRefusal` from `@offscreen/web-http` ([WH-23](../http/REQUIREMENTS.md)), not a copy of the rule. This package uses that same export.
 
 ## Invariants
 

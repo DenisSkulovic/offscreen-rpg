@@ -92,10 +92,8 @@ function checkFields(values: Map<string, string>) {
   }
   // An extra or missing key has no value of its own to blame.
   const key = String(profile.error.issues[0]?.path[0]);
-  return refuse(
-    (values.has(key) && PROBLEMS.get(key)) ||
-      'must contain exactly the expected keys',
-  );
+  const problem = values.has(key) ? PROBLEMS.get(key) : undefined;
+  return refuse(problem ?? 'must contain exactly the expected keys');
 }
 
 /**

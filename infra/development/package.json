@@ -1,0 +1,11 @@
+{
+  "name": "@offscreen/infra-development",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./host-identity": "./host-identity.mjs",
+    "./usage-operator": "./usage-operator.mjs",
+    "./scripted-model": "./scripted-model.mjs"
+  }
+}

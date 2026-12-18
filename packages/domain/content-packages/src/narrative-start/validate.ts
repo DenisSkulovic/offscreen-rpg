@@ -156,7 +156,7 @@ export function validateNarrativeStart(
   const start = readText(files, descriptor.start);
   if (start.text.length > STORY_LIMITS.directionUnits) {
     throw new Error(
-      `START.md exceeds ${STORY_LIMITS.directionUnits} UTF-16 units`,
+      `START.md exceeds ${String(STORY_LIMITS.directionUnits)} UTF-16 units`,
     );
   }
   const documents = descriptor.documents.map((declared) => {

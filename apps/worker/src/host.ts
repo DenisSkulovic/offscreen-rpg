@@ -23,19 +23,17 @@ const ROLE_DIAGNOSTICS: ReadonlySet<string> = new Set([
   'agent_tracing_start_failed',
 ]);
 
+const roles = {
+  'story-play': createStoryPlayRole,
+} as const;
+
 async function runRole(
   log: RoleLog,
   reportActivity: ReportActivity,
 ): Promise<void> {
   const config = readWorkerConfig(process.env);
-
-  switch (config.WORKER_ROLE) {
-    case 'story-play': {
-      const role = await createStoryPlayRole(config, log, reportActivity);
-      await runTemporalWorker(config, role);
-      break;
-    }
-  }
+  const role = await roles[config.WORKER_ROLE](config, log, reportActivity);
+  await runTemporalWorker(config, role);
 }
 
 /**

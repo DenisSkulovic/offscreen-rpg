@@ -13,19 +13,7 @@ import {
   useState,
 } from 'react';
 import { Button } from '@offscreen/design-system';
-
-/**
- * Whether a failure ends the session scope: the session is gone (401) or it is no longer the one
- * the page was rendered for (409 `web_owner_changed`). Matches the `status` and `code` of whatever a
- * capability fetcher throws; feature packages use this rule rather than a copy.
- */
-export function isOwnerRefusal(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) {
-    return false;
-  }
-  const { status, code } = error as { status?: unknown; code?: unknown };
-  return status === 401 || (status === 409 && code === 'web_owner_changed');
-}
+import { isOwnerRefusal } from '@offscreen/web-http';
 
 /** `changed`: a page was rendered for another session. `refused`: the server said no. */
 type Fence = 'changed' | 'refused';

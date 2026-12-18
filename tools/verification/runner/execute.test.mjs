@@ -7,7 +7,7 @@ import test from 'node:test';
 import {
   executeChecks,
   runCommand,
-} from '../../../infra/verification/diagnostic-engine.mjs';
+} from '@offscreen/infra-verification/diagnostic-engine';
 import {
   buildVerificationCatalog,
   buildVerificationPlan,

@@ -13,7 +13,7 @@ import {
   createTransport,
   lookupOpenRouterGeneration,
   type OpenRouterGenerationLookupInput,
-  type ScriptedTransportConfig,
+  type WireScript,
 } from '@offscreen/models/execution';
 import { createObjectStorage } from '@offscreen/object-storage';
 import {
@@ -66,18 +66,43 @@ async function liveTransport(config: WorkerConfig) {
   });
 }
 
+function isCallable(value: unknown): value is (wire: Uint8Array) => unknown {
+  return typeof value === 'function';
+}
+
+/** A configured module is `unknown` until it exports a function that returns a `Response`. */
+function scriptFromModule(value: unknown): WireScript | undefined {
+  if (typeof value !== 'object' || value === null || !('script' in value)) {
+    return undefined;
+  }
+  const { script } = value;
+  if (!isCallable(script)) {
+    return undefined;
+  }
+  return async (wire) => {
+    const result: unknown = await script(wire);
+    if (!(result instanceof Response)) {
+      throw new ConfigurationError(
+        'Invalid Worker configuration: MODELS_SCRIPT_MODULE',
+      );
+    }
+    return result;
+  };
+}
+
 async function scriptedTransport(config: WorkerConfig) {
-  let loaded: { script?: ScriptedTransportConfig['script'] } = {};
+  let script: WireScript | undefined;
   try {
-    loaded = await import(
+    const loaded: unknown = await import(
       pathToFileURL(
         resolve(required(config.MODELS_SCRIPT_MODULE, 'MODELS_SCRIPT_MODULE')),
       ).href
     );
+    script = scriptFromModule(loaded);
   } catch {
     // Refused below.
   }
-  if (typeof loaded.script !== 'function') {
+  if (script === undefined) {
     throw new ConfigurationError(
       'Invalid Worker configuration: MODELS_SCRIPT_MODULE',
     );
@@ -88,7 +113,7 @@ async function scriptedTransport(config: WorkerConfig) {
     kind: 'scripted',
     baseURL: scriptedRoute.endpoint.slice(0, -SEND_PATH.length),
     endpointPath: SEND_PATH,
-    script: loaded.script,
+    script,
   });
 }
 

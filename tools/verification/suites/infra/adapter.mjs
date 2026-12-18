@@ -1,5 +1,5 @@
 import { join, relative } from 'node:path';
-import { runCommand } from '../../../../infra/verification/diagnostic-engine.mjs';
+import { runCommand } from '@offscreen/infra-verification/diagnostic-engine';
 import {
   INFRA_SECTION_BY_ID,
   infraScenarioHasFixtureProof,

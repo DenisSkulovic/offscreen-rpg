@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -19,10 +24,14 @@ const NOTICE = 'Your session needs refreshing. Reload to continue securely.';
 
 const ownerChanged = { status: 409, code: 'web_owner_changed' };
 
+function asError(value: object): Error {
+  return Object.assign(new Error('test failure'), value);
+}
+
 let client!: QueryClient;
 function Probe() {
   // Test helper: capture the scope's QueryClient synchronously on first render.
-  // eslint-disable-next-line react-hooks/immutability, react-hooks/globals -- intentional test capture
+  // eslint-disable-next-line react-hooks/globals -- intentional test capture
   client = useQueryClient();
   return null;
 }
@@ -37,7 +46,7 @@ function scope(tag: string, children: React.ReactNode) {
 }
 
 function Query({ id, run }: { id: string; run: () => Promise<string> }) {
-  const query = useQuery({ queryKey: [id], queryFn: run });
+  const query = useQuery(queryOptions({ queryKey: [id], queryFn: run }));
   return <p>{`${id}:${query.status}`}</p>;
 }
 
@@ -45,6 +54,7 @@ function Mutation({ run }: { run: () => Promise<string> }) {
   const mutation = useMutation({ mutationFn: run });
   return (
     <button
+      type="button"
       onClick={() => {
         mutation.mutate();
       }}
@@ -102,7 +112,7 @@ describe('OwnerScope', () => {
   });
 
   it('AW-17 handles concurrent owner refusals once, without reloading', async () => {
-    const run = vi.fn(() => Promise.reject(ownerChanged));
+    const run = vi.fn(() => Promise.reject(asError(ownerChanged)));
     const view = render(scope('a', null));
     client.setQueryData(['private'], 'secret');
     view.rerender(
@@ -127,7 +137,7 @@ describe('OwnerScope', () => {
   });
 
   it('AW-17 handles an owner refusal from a command and never sends it again', async () => {
-    const run = vi.fn(() => Promise.reject(ownerChanged));
+    const run = vi.fn(() => Promise.reject(asError(ownerChanged)));
     render(scope('a', <Mutation run={run} />));
     client.setQueryData(['private'], 'secret');
     await userEvent.setup().click(screen.getByRole('button'));
@@ -148,6 +158,7 @@ describe('OwnerScope', () => {
       });
       return (
         <button
+          type="button"
           onClick={() => {
             mutation.mutate();
           }}
@@ -161,7 +172,10 @@ describe('OwnerScope', () => {
         'a',
         <>
           <Chain />
-          <Query id="one" run={() => Promise.reject({ status: 401 })} />
+          <Query
+            id="one"
+            run={() => Promise.reject(asError({ status: 401 }))}
+          />
         </>,
       ),
     );
@@ -179,11 +193,13 @@ describe('OwnerScope', () => {
     const reads: { signal: AbortSignal; settle: (value: string) => void }[] =
       [];
     function Slow() {
-      useQuery({
-        queryKey: ['slow'],
-        queryFn: ({ signal }) =>
-          new Promise<string>((settle) => reads.push({ signal, settle })),
-      });
+      useQuery(
+        queryOptions({
+          queryKey: ['slow'],
+          queryFn: ({ signal }) =>
+            new Promise<string>((settle) => reads.push({ signal, settle })),
+        }),
+      );
       return null;
     }
     render(
@@ -191,7 +207,7 @@ describe('OwnerScope', () => {
         'a',
         <>
           <Slow />
-          <Mutation run={() => Promise.reject({ status: 401 })} />
+          <Mutation run={() => Promise.reject(asError({ status: 401 }))} />
         </>,
       ),
     );
@@ -213,7 +229,15 @@ describe('OwnerScope', () => {
     const view = render(scope('a', null));
     client.setQueryData(['private'], 'kept');
     view.rerender(
-      scope('a', <Query id="one" run={() => Promise.reject(error)} />),
+      scope(
+        'a',
+        <Query
+          id="one"
+          run={() =>
+            Promise.reject(error instanceof Error ? error : asError(error))
+          }
+        />,
+      ),
     );
     expect(await screen.findByText('one:error')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -228,20 +252,15 @@ describe('OwnerScope', () => {
   });
 
   it('AW-18 moves focus to the notice', async () => {
-    const run = vi.fn(() => Promise.reject(ownerChanged));
+    const run = vi.fn(() => Promise.reject(asError(ownerChanged)));
     render(scope('a', <Query id="one" run={run} />));
     const notice = await screen.findByRole('alert');
     expect(notice.contains(document.activeElement)).toBe(true);
   });
 
-  it('AW-22 exports the owner-refusal rule for feature packages', async () => {
+  it('AW-22 leaves the owner-refusal rule to web-http and exports no copy', async () => {
     const entry = (await import('../src/index')) as Record<string, unknown>;
-    const isOwnerRefusal = entry.isOwnerRefusal as (e: unknown) => boolean;
-    expect(isOwnerRefusal(ownerChanged)).toBe(true);
-    expect(isOwnerRefusal({ status: 401, code: 'x' })).toBe(true);
-    expect(isOwnerRefusal({ status: 404, code: 'web_owner_changed' })).toBe(
-      false,
-    );
+    expect(entry).not.toHaveProperty('isOwnerRefusal');
   });
 
   it('AW-26 a scope ending during a command says its outcome is unknown', async () => {
@@ -254,7 +273,10 @@ describe('OwnerScope', () => {
     const view = render(scope('a', <Mutation run={run} />));
     await userEvent.setup().click(screen.getByRole('button'));
     view.rerender(
-      scope('a', <Query id="gone" run={() => Promise.reject(ownerChanged)} />),
+      scope(
+        'a',
+        <Query id="gone" run={() => Promise.reject(asError(ownerChanged))} />,
+      ),
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /may or may not have/i,

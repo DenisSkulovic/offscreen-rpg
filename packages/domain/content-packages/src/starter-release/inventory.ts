@@ -16,7 +16,7 @@ export function inventoryIdentity(
   kind: StarterReleaseKind,
   item: { readonly key: string; readonly version: number },
 ): string {
-  return `${kind} ${item.key}@${item.version}`;
+  return `${kind} ${item.key}@${String(item.version)}`;
 }
 
 export const starterReleaseInventorySchema = z
@@ -37,7 +37,7 @@ export const starterReleaseInventorySchema = z
       new Set(
         value.entries.map((entry) => inventoryIdentity(entry.kind, entry)),
       ).size === value.entries.length,
-    { message: 'A (kind, key, version) may appear once in the inventory' },
+    { error: 'A (kind, key, version) may appear once in the inventory' },
   );
 
 export type StarterReleaseInventory = z.infer<

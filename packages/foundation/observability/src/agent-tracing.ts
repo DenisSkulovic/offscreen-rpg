@@ -1,6 +1,6 @@
 // A separate, default-off tracer for metadata spans whose every name, attribute key and string
 // value comes from a vocabulary its caller declares. It never registers globally.
-import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
+import { SpanStatusCode, type Tracer } from '@opentelemetry/api';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import {
@@ -162,14 +162,18 @@ function admittedAttributes(
   return attributes;
 }
 
+/** `ExportResultCode.SUCCESS` is 0; compared as a number so duplicate API enum copies do not clash. */
+function exportFailed(code: number): boolean {
+  return code !== 0;
+}
+
 /** Remembers whether any export failed, so shutdown can report it. */
 function observedExporter(exporter: SpanExporter) {
   let failed = false;
   const observed: SpanExporter = {
     export(spans: ReadableSpan[], done: Parameters<SpanExporter['export']>[1]) {
       exporter.export(spans, (result) => {
-        // ExportResultCode.SUCCESS
-        if (result.code !== 0) {
+        if (exportFailed(result.code)) {
           failed = true;
         }
         done(result);
@@ -196,7 +200,8 @@ function recorder(
   report: (code: AgentTracingDiagnostic) => void,
   stopped: () => boolean,
 ): AgentTracing['record'] {
-  const tracer = provider.getTracer('offscreen-agent-metadata');
+  // The API Tracer, not the SDK's CJS copy: SpanStatusCode then matches setStatus.
+  const tracer: Tracer = provider.getTracer('offscreen-agent-metadata');
   let reportedRejection = false;
   return (record) => {
     if (stopped()) {
@@ -218,7 +223,6 @@ function recorder(
       }
       const span = tracer.startSpan(record.name, {
         root: true,
-        kind: SpanKind.INTERNAL,
         startTime: record.startedAtMs,
         attributes,
       });

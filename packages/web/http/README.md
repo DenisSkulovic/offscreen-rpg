@@ -7,7 +7,7 @@ Shared native Fetch transport for web features. It is a lower-level dependency, 
 ## Browser
 
 ```ts
-import { ApiError, requestJson } from '@offscreen/web-http';
+import { ApiError, isOwnerRefusal, requestJson } from '@offscreen/web-http';
 
 const home = await requestJson({
   path: '/api/stories/home',
@@ -42,5 +42,7 @@ const home = await requestJson({
 The server entry is `server-only`. It uses the same executor as the browser. The caller passes the internal origin and the incoming cookie. The module does not read environment, session or identity state.
 
 ## Development
+
+`isOwnerRefusal` is the one session-end classifier (401, or 409 `web_owner_changed`). Feature packages import it from this package.
 
 `pnpm --filter @offscreen/web-http test` runs the specification tests in `test/request.test.ts`, titled by the `WH` IDs they prove. WH-9 is proven by Web's WEB-41 telemetry test: the host's `fetch` instrumentation carries trace context.

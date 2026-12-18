@@ -26,7 +26,7 @@ export class Effects {
   ) {}
 
   key(ordinal: number): string {
-    return `${this.turnId}:e${ordinal}`;
+    return `${this.turnId}:e${String(ordinal)}`;
   }
 
   /** Records `count` calls from `first` as never invoked. */
@@ -42,7 +42,7 @@ export class Effects {
     toolName: string,
     ordinal: number,
   ): TurnCode | undefined {
-    const kind = outcome?.kind;
+    const { kind } = outcome;
     if (kind === 'ok') {
       return this.settleOk(outcome.output, toolName, this.key(ordinal));
     }

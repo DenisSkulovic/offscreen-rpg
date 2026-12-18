@@ -5,7 +5,10 @@ import { SignOutButton } from '../src/components/sign-out-button';
 
 const signOut = vi.fn();
 vi.mock('../src/auth-client', () => ({
-  authClient: { signOut: (...args: unknown[]) => signOut(...args) },
+  authClient: {
+    signOut: (...args: unknown[]): ReturnType<typeof signOut> =>
+      signOut(...args),
+  },
 }));
 
 describe('SignOutButton', () => {

@@ -1,11 +1,11 @@
 # MONO-FIX-INV | Clear the strict-enforcement findings from the recorded list
 
 **Type:** Improvement
-**State:** Proposed
+**State:** In progress
 **Blocked:** no.
 **Parent:** [Strict enforcement](../EPIC.md)
 **Target branch:** `main`
-**Selected by:** not selected
+**Selected by:** owner, 2026-12-11 (careful slices)
 
 ## Outcome
 
@@ -59,7 +59,11 @@ The inventory marks each slice `cheap`, `careful`, or `split`. Cheap slices are 
 
 ## Progress
 
-The snapshot is recorded and was re-linted after the 2026-12-11 rule change. Copied field spellings, unused `_` bindings, class and story names, program shebangs and `process.exit`, and archived work are no longer findings. The list is 3,963 rows. Stale `eslint-disable` comments that only existed for those findings were removed. No fix slice has started. Next permitted action: the owner selects a slice. `pnpm check:structure` fails until a tooling issue authorizes the `eslint.config.mjs` edit.
+The snapshot is recorded and was re-linted after the 2026-12-11 rule change. Cheap slices landed on `main`. The careful slice on `change/MONO-FIX-INV-careful` (merged with `main` at MONO-04A) has proven lint 0 for observability, admin, authn-web, text-versioning, agents, content-packages and worker; the temporal-payloads `exactOptionalPropertyTypes` typecheck; and the 13 recorded dependency-cruiser errors (`isOwnerRefusal` moved to `@offscreen/web-http`; infra imported by package name). Document-collections `ContentRow`/`MetadataRow` are type aliases so drizzle `execute` accepts them; that unblocked the worker/content-packages build.
+
+Experimental Node 24 builtins are allowed on the Node plugin configs (`allowExperimental: true`); `module.register` stays because `registerHooks` cannot load OTel's ESM hook specifier. `ProxyTracerProvider` is replaced by `BasicTracerProvider` + `AlwaysOffSampler`. Agents findings were fixed with guards and `jsonText`, not `!` or `eslint-disable`. `check:structure` refuses `eslint.config.mjs` and the `pnpm-workspace.yaml` packages glob until a selected tooling issue authorizes those control changes.
+
+Next: remaining careful lint workspaces (story-play, document-collections, apps/web, stories, …), then Knip.
 
 ## Verification record
 

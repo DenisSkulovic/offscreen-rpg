@@ -2,6 +2,7 @@
 // the operation, a private per-call effect sink filled before any projection, and the classification
 // of what happened into one ToolOutcome. A refusal is trusted only when the effect is known to be none.
 import type { JSONValue, Tool } from 'ai';
+import { jsonText } from '../canonical-json.js';
 import type { ToolOutcome } from '../turn/ports.js';
 
 export type EffectFact =
@@ -61,7 +62,7 @@ const encoder = new TextEncoder();
 
 /** Serialized UTF-8 bytes; throws when the value is not serializable. */
 export const byteLength = (value: unknown): number =>
-  encoder.encode(JSON.stringify(value) ?? '').length;
+  encoder.encode(jsonText(value) ?? '').length;
 
 function hasUnsafeKey(value: unknown, depth = 0): boolean {
   if (depth > 16) {

@@ -94,21 +94,26 @@ function count(value: unknown, max: number, where: string): number {
     : fail('malformed', where);
 }
 
+function toolAt(index: number, field?: string): string {
+  const path = `tools[${String(index)}]`;
+  return field === undefined ? path : `${path}.${field}`;
+}
+
 function descriptor(value: unknown, i: number): ToolDescriptor {
   const t = record(
     value,
     ['name', 'version', 'kind', 'digest', 'bytes'],
-    `tools[${i}]`,
+    toolAt(i),
   );
   if (t.kind !== 'read' && t.kind !== 'write') {
-    return fail('malformed', `tools[${i}].kind`);
+    return fail('malformed', toolAt(i, 'kind'));
   }
   return {
-    name: toolName(t.name, `tools[${i}].name`),
-    version: text(t.version, VERSION_PATTERN, `tools[${i}].version`),
+    name: toolName(t.name, toolAt(i, 'name')),
+    version: text(t.version, VERSION_PATTERN, toolAt(i, 'version')),
     kind: t.kind,
-    digest: text(t.digest, DIGEST_PATTERN, `tools[${i}].digest`),
-    bytes: count(t.bytes, DEFINITION_CAPS.descriptorBytes, `tools[${i}].bytes`),
+    digest: text(t.digest, DIGEST_PATTERN, toolAt(i, 'digest')),
+    bytes: count(t.bytes, DEFINITION_CAPS.descriptorBytes, toolAt(i, 'bytes')),
   };
 }
 

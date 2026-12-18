@@ -13,7 +13,7 @@ import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL, URL } from 'node:url';
-import { derivedEnv } from '../../../../infra/development/host-identity.mjs';
+import { derivedEnv } from '@offscreen/infra-development/host-identity';
 import { isLoopbackHost, parseAlias } from './egress-guard.ts';
 import {
   checkPreconditions,

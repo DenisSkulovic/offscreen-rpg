@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, requestJson } from '../src/index';
+import { ApiError, isOwnerRefusal, requestJson } from '../src/index';
 import { requestJsonFromOrigin } from '../src/request';
 
 vi.mock('server-only', () => ({}));
@@ -438,6 +438,17 @@ describe('request contract', () => {
   });
 
   // WH-9 is met by the host's `fetch` instrumentation; Web's WEB-41 telemetry test proves it on the built server.
+
+  it('WH-23 classifies 401 and 409 web_owner_changed as owner refusals', () => {
+    expect(isOwnerRefusal({ status: 401, code: 'x' })).toBe(true);
+    expect(
+      isOwnerRefusal({ status: 409, code: 'web_owner_changed' }),
+    ).toBe(true);
+    expect(isOwnerRefusal({ status: 404, code: 'web_owner_changed' })).toBe(
+      false,
+    );
+    expect(isOwnerRefusal(new ApiError(409, 'busy'))).toBe(false);
+  });
 
   it('WH-13 passes other validated problem fields through without interpreting codes', async () => {
     const wide = {

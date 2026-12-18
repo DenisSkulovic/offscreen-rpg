@@ -81,7 +81,7 @@ test('a grant list refuses duplicates and more than 200 entries', () => {
   );
   const many = Array.from({ length: 201 }, (_, index) => ({
     ...grant,
-    resourceUserId: `player-${index}`,
+    resourceUserId: `player-${String(index)}`,
   }));
   assert.ok(accepts(adminGrantsSchema, many.slice(0, 200)));
   assert.ok(!accepts(adminGrantsSchema, many));

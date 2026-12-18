@@ -16,5 +16,5 @@ export const humanTextSchema = (maximumUnits: number) =>
     .min(1)
     .max(maximumUnits)
     .refine((value) => !value.includes('\u0000') && !/\p{Cs}/u.test(value), {
-      message: 'Text must not contain NUL or a lone surrogate',
+      error: 'Text must not contain NUL or a lone surrogate',
     });

@@ -1,5 +1,6 @@
 // The turn's pure decisions on one step's observation: what an unsuccessful step means, whether a
 // batch of proposed calls is admitted (AGT-9 to AGT-13) and what an answer means (AGT-26 to AGT-30).
+import { jsonText } from '../canonical-json.js';
 import { utf8Bytes } from '../context/model-context.js';
 import type { Terminal } from '../composition/definition.js';
 import type { TurnCode } from './outcome.js';
@@ -9,7 +10,7 @@ import type { ProposedCall, StepObservation } from './ports.js';
 /** Serialized bytes of a JSON value, or undefined when it is not JSON. */
 export function jsonBytes(value: unknown): number | undefined {
   try {
-    const text = JSON.stringify(value);
+    const text = jsonText(value);
     return text === undefined ? undefined : utf8Bytes(text);
   } catch {
     return undefined;

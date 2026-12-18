@@ -1,5 +1,5 @@
 'use client';
-import { isOwnerRefusal } from '@offscreen/authn-web';
+import { isOwnerRefusal } from '@offscreen/web-http';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';

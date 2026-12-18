@@ -1,0 +1,10 @@
+{
+  "name": "@offscreen/infra-verification",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./diagnostic-engine": "./diagnostic-engine.mjs",
+    "./verify": "./verify.mjs"
+  }
+}

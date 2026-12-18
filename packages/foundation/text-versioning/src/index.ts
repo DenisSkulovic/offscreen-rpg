@@ -58,7 +58,7 @@ function utf8Length(text: string): number {
   }
   const length = Buffer.byteLength(text, 'utf8');
   if (length > MAX_TEXT_BYTES) {
-    throw new RangeError(`text exceeds ${MAX_TEXT_BYTES} bytes`);
+    throw new RangeError(`text exceeds ${String(MAX_TEXT_BYTES)} bytes`);
   }
   return length;
 }
@@ -166,7 +166,8 @@ async function decodeFrame(
   frame: Frame,
   previous: Buffer | undefined,
 ): Promise<Buffer> {
-  const { encoding, payload } = frame;
+  const encoding: string = frame.encoding;
+  const { payload } = frame;
   if (!Buffer.isBuffer(payload)) {
     throw new CorruptContentError('payload is not a Buffer');
   }
@@ -232,8 +233,7 @@ function admitReconstruction(
   const metered =
     large(baseBytes) ||
     frames.some(
-      ({ encoding, payload }) =>
-        encoding !== 'raw' || large(payload?.length ?? 0),
+      ({ encoding, payload }) => encoding !== 'raw' || large(payload.length),
     );
   return metered ? admission.runWithPermit(job) : job();
 }

@@ -24,13 +24,13 @@ const documentPathSchema = z
       value
         .split('/')
         .every((part) => part !== '' && part !== '.' && part !== '..'),
-    { message: 'Narrative-start documents must be normalized documents/*.md' },
+    { error: 'Narrative-start documents must be normalized documents/*.md' },
   );
 
 const lockSchema = z
   .string()
   .regex(new RegExp(`^invention\\.(${INVENTION_DOMAINS.join('|')})$`), {
-    message: 'Unsupported narrative-start lock',
+    error: 'Unsupported narrative-start lock',
   });
 
 const narrativeStartFormat = 'offscreen.narrative-start.v1';
@@ -78,10 +78,10 @@ export const experienceDescriptorSchema = z
     (value) =>
       new Set(value.documents.map((document) => document.path)).size ===
       value.documents.length,
-    { message: 'Narrative-start document paths must be unique' },
+    { error: 'Narrative-start document paths must be unique' },
   )
   .refine((value) => new Set(value.locks).size === value.locks.length, {
-    message: 'Narrative-start locks must be unique',
+    error: 'Narrative-start locks must be unique',
   });
 
 export type ExperienceDescriptor = z.infer<typeof experienceDescriptorSchema>;

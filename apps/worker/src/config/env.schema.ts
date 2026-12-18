@@ -40,7 +40,12 @@ const json = z.string().transform((value, context): unknown => {
 
 const redisUrl = z.string().transform((value, context) => {
   try {
-    return readRedisConfig({ REDIS_URL: value })!.url;
+    const redis = readRedisConfig({ REDIS_URL: value });
+    if (redis === undefined) {
+      context.addIssue({ code: 'custom' });
+      return z.NEVER;
+    }
+    return redis.url;
   } catch {
     context.addIssue({ code: 'custom' });
     return z.NEVER;

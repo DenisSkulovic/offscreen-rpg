@@ -114,7 +114,7 @@ class Turn {
     let observed: StepObservation;
     try {
       observed = await this.ports.generateStep({
-        stepId: `${turnId}:s${step.number}`,
+        stepId: `${turnId}:s${String(step.number)}`,
         instructions: step.final
           ? finalInstructions(instructions, this.submission)
           : instructions,
@@ -162,8 +162,8 @@ class Turn {
       const caps = this.admission.caps;
       return this.join(acceptResponse(observed.responseMessages, [], caps));
     }
-    if (meaning === 'text') {
-      return this.finish('ok', { answer: observed.text as string });
+    if (meaning === 'text' && typeof observed.text === 'string') {
+      return this.finish('ok', { answer: observed.text });
     }
     return meaning === 'object'
       ? this.finish('ok', { object: observed.object as JSONValue })

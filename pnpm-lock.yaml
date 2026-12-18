@@ -305,6 +305,9 @@ importers:
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../packages/foundation/config
+      '@offscreen/infra-development':
+        specifier: workspace:*
+        version: link:../../infra/development
       '@playwright/test':
         specifier: 1.65.2
         version: 1.65.2
@@ -420,6 +423,10 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
+
+  infra/development: {}
+
+  infra/verification: {}
 
   packages/ai/agents:
     dependencies:
@@ -1087,6 +1094,9 @@ importers:
       '@offscreen/design-system':
         specifier: workspace:*
         version: link:../design-system
+      '@offscreen/web-http':
+        specifier: workspace:*
+        version: link:../http
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.107.1(@types/react@19.3.0)(react@19.3.0)
@@ -1392,9 +1402,6 @@ importers:
 
   packages/web/stories:
     dependencies:
-      '@offscreen/authn-web':
-        specifier: workspace:*
-        version: link:../authn
       '@offscreen/design-system':
         specifier: workspace:*
         version: link:../design-system
@@ -1474,9 +1481,6 @@ importers:
 
   packages/web/story-play:
     dependencies:
-      '@offscreen/authn-web':
-        specifier: workspace:*
-        version: link:../authn
       '@offscreen/design-system':
         specifier: workspace:*
         version: link:../design-system
@@ -1714,7 +1718,11 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
-  tools/verification: {}
+  tools/verification:
+    dependencies:
+      '@offscreen/infra-verification':
+        specifier: workspace:*
+        version: link:../../infra/verification
 
 packages:
 

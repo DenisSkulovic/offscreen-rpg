@@ -1,5 +1,5 @@
 'use client';
-import { isOwnerRefusal } from '@offscreen/authn-web';
+import { isOwnerRefusal } from '@offscreen/web-http';
 
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';

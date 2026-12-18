@@ -56,7 +56,7 @@ function operations({
 
 const callerWith = (sessions: SessionCheck[] = []): AdminCaller => ({
   actorId: 'staff',
-  recheckSession: async () => sessions.shift() ?? 'current',
+  recheckSession: () => Promise.resolve(sessions.shift() ?? 'current'),
 });
 
 const change = (extra: Record<string, unknown> = {}) => ({
@@ -113,7 +113,7 @@ before(async () => {
 });
 
 after(async () => {
-  await testDb?.close();
+  await testDb.close();
 });
 
 test('a user without a Usage account is missingAccount, never zeros', async () => {
@@ -241,9 +241,10 @@ test('after Usage wrote, a failed final check never says "not saved"', async () 
     const live = read.value.modes.live.limits.find(
       (l) => l.scope === 'account',
     );
+    assert.ok(live);
     const result = await operations().setAllowance(
       callerWith(['current', session]),
-      change({ expectedVersion: live!.version, limitMicrousd: '6000000' }),
+      change({ expectedVersion: live.version, limitMicrousd: '6000000' }),
     );
     assert.deepEqual(result, { ok: false, code: expected });
     // The change was admitted and saved; only the receipt is withheld.

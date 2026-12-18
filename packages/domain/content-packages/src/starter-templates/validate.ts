@@ -54,7 +54,7 @@ export function validateTemplates(
     }
     if (text.length > STORY_LIMITS.directionUnits) {
       throw new Error(
-        `Template exceeds ${STORY_LIMITS.directionUnits} UTF-16 units: ${entry.file}`,
+        `Template exceeds ${String(STORY_LIMITS.directionUnits)} UTF-16 units: ${entry.file}`,
       );
     }
     if (text.includes('\u0000')) {

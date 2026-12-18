@@ -306,7 +306,7 @@ test('TP-13 any other storage failure propagates as the storage error, and no re
     encode([sized(CLAIM_THRESHOLD_BYTES * 2)]),
     (error) => error === unavailable,
   );
-  fault.put = undefined;
+  delete fault.put;
   fault.get = unavailable;
   await assert.rejects(decode([reference!]), (error) => error === unavailable);
 });

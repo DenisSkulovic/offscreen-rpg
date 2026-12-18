@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { CATALOG_SCENARIO_IDS } from '../../../../infra/verification/verify.mjs';
+import { CATALOG_SCENARIO_IDS } from '@offscreen/infra-verification/verify';
 import { validateChildReportPath } from '../../runner/report.mjs';
 import {
   createInfraScenarioRunner,

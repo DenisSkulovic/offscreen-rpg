@@ -22,7 +22,7 @@ export const templateCatalogueSchema = z
             suggestedProfileKey: starterKeySchema.optional(),
           })
           .refine((entry) => entry.file === `${entry.key}.md`, {
-            message: 'Template file must be <key>.md',
+            error: 'Template file must be <key>.md',
           }),
       )
       .min(1)
@@ -32,7 +32,7 @@ export const templateCatalogueSchema = z
     (value) =>
       new Set(value.templates.map((entry) => entry.key)).size ===
       value.templates.length,
-    { message: 'Template keys must be unique' },
+    { error: 'Template keys must be unique' },
   );
 
 export type TemplateCatalogue = z.infer<typeof templateCatalogueSchema>;

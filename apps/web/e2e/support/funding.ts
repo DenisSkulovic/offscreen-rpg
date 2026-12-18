@@ -5,7 +5,7 @@ import {
   fundScriptedAccount,
   provisionScripted,
   type UsageAdministration,
-} from '../../../../infra/development/usage-operator.mjs';
+} from '@offscreen/infra-development/usage-operator';
 import { loadFrom, openDatabase } from './workspace';
 
 export interface FundingState {

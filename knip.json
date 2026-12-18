@@ -27,6 +27,14 @@
         "src/{index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
         "src/migrations/cli.ts"
       ]
+    },
+    "infra/development": {
+      "entry": ["*.{mjs,mts}", "**/*.{mjs,mts}"],
+      "includeEntryExports": false
+    },
+    "infra/verification": {
+      "entry": ["*.{mjs,mts}", "**/*.{mjs,mts}"],
+      "includeEntryExports": false
     }
   }
 }

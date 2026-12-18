@@ -8,6 +8,8 @@ packages:
   - packages/platform/*
   - packages/web/*
   - tools/*
+  - infra/verification
+  - infra/development
 catalog:
   '@ai-sdk/provider': 4.0.39
   '@mastra/core': 1.82.0

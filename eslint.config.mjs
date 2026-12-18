@@ -393,10 +393,29 @@ export default ts.config(
   ...ts.configs.stylisticTypeChecked,
   { files: JAVASCRIPT, ...ts.configs.disableTypeChecked },
   // Node: every script and all server TypeScript.
-  ...nodePlugin.configs['flat/mixed-esm-and-cjs'],
+  // engines.node is Node 24. APIs still marked experimental in that range
+  // (zlib zstd, module.register, module.registerHooks, EventSource) are
+  // selected product surfaces, not unsupported builtins.
+  ...nodePlugin.configs['flat/mixed-esm-and-cjs'].map((config) => ({
+    ...config,
+    rules: {
+      ...config.rules,
+      'n/no-unsupported-features/node-builtins': [
+        'error',
+        { allowExperimental: true },
+      ],
+    },
+  })),
   {
     ...nodePlugin.configs['flat/recommended-module'],
     files: NODE_TYPESCRIPT,
+    rules: {
+      ...nodePlugin.configs['flat/recommended-module'].rules,
+      'n/no-unsupported-features/node-builtins': [
+        'error',
+        { allowExperimental: true },
+      ],
+    },
   },
   { settings: { node: { version: nodeVersion } } },
   {
@@ -405,6 +424,16 @@ export default ts.config(
     rules: {
       'n/no-missing-import': 'off',
       'n/no-deprecated-api': 'off',
+      // module.register loads a hook module by specifier. registerHooks only
+      // accepts in-process sync hooks, so it cannot replace this for OTel's ESM hook.
+      '@typescript-eslint/no-deprecated': [
+        'error',
+        {
+          allow: [
+            { from: 'package', name: 'register', package: 'node:module' },
+          ],
+        },
+      ],
     },
   },
   // Browser code: React and accessibility at their strictest, React's own hooks rules.

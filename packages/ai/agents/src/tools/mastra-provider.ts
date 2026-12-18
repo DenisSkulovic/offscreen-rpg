@@ -127,7 +127,10 @@ export class ProviderCalls {
 
   /** Views the workspace through a filesystem that records what the call did before delegating. */
   track(workspace: Workspace): Workspace {
-    const fs = workspace.filesystem as NonNullable<Workspace['filesystem']>;
+    const fs = workspace.filesystem;
+    if (fs === undefined) {
+      throw new Error('workspace has no filesystem');
+    }
     const trackedFs = new Proxy(fs, {
       get: (target, prop) => {
         const member = (target as unknown as Record<PropertyKey, unknown>)[

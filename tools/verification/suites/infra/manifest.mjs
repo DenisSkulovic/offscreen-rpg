@@ -2,7 +2,7 @@ import {
   CATALOG_SCENARIO_IDS,
   MON_FIXTURE_EVIDENCE,
   SCENARIO_TIER_MAP,
-} from '../../../../infra/verification/verify.mjs';
+} from '@offscreen/infra-verification/verify';
 
 export const INFRA_MANIFEST_SCHEMA_VERSION = 1;
 

@@ -1,10 +1,13 @@
-import { ProxyTracerProvider } from '@opentelemetry/api';
 import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
 import {
   AggregationType,
   createAllowListAttributesProcessor,
   type ViewOptions,
 } from '@opentelemetry/sdk-metrics';
+import {
+  AlwaysOffSampler,
+  BasicTracerProvider,
+} from '@opentelemetry/sdk-trace-base';
 
 const METER = '@opentelemetry/instrumentation-pg';
 
@@ -45,11 +48,13 @@ export function postgresMetrics() {
     instrumentation,
     views,
     /**
-     * Its spans would carry query text. A provider with nothing behind it makes spans that
-     * record nothing. Call after `sdk.start()`, which hands every instrumentation the global one.
+     * Its spans would carry query text. A private always-off provider records nothing.
+     * Call after `sdk.start()`, which hands every instrumentation the global one.
      */
     withoutSpans(): void {
-      instrumentation.setTracerProvider(new ProxyTracerProvider());
+      instrumentation.setTracerProvider(
+        new BasicTracerProvider({ sampler: new AlwaysOffSampler() }),
+      );
     },
   };
 }

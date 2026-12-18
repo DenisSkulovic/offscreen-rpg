@@ -5,7 +5,12 @@ import { SignInButton } from '../src/components/sign-in-button';
 
 const social = vi.fn();
 vi.mock('../src/auth-client', () => ({
-  authClient: { signIn: { social: (...args: unknown[]) => social(...args) } },
+  authClient: {
+    signIn: {
+      social: (...args: unknown[]): ReturnType<typeof social> =>
+        social(...args),
+    },
+  },
 }));
 
 describe('SignInButton', () => {
