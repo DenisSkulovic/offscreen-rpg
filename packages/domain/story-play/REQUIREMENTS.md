@@ -189,7 +189,7 @@ The interface specification is the schema in `src/db/` and its migrations ([stac
 - **SP-173** A paid model result or a committed tool effect is never repeated, and a sealed proposal is never regenerated.
 - **SP-174** Workspaces, model inputs and outputs and tool records are never visible to participants or to another story. No story content appears in logs, metrics, traces, broker messages or unencrypted execution history ([no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants)).
 - **SP-175** Every admission, effect and publication commits atomically with its records. Duplicate deliveries, retried activities, competing recovery passes and concurrent commands converge on one outcome.
-- **SP-176** Story Play serializes with Stories' membership and configuration changes in the order Stories states ([serialized changes](../../../packages/domain/stories/REQUIREMENTS.md#invariants)) and takes Usage's locks in Usage's order.
+- **SP-176** Story Play takes its locks in the [cross-unit lock order](../../../docs/system/data-integrity.md#invariants), which serializes it with Stories' membership and configuration changes ([serialized changes](../../../packages/domain/stories/REQUIREMENTS.md#invariants)).
 
 ## Bounds
 
