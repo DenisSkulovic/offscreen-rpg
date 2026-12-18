@@ -91,7 +91,7 @@ How each hosted transport meets the host statements. A source is written here wi
 
 **Temporal.**
 
-- **WRK-46** A Temporal source polls one task queue in one namespace, for the role's Activities and Workflows, with Worker Versioning on and pinned by default to the process's deployment name and build identity (WRK-45).
+- **WRK-46** A Temporal source polls one task queue in one namespace, for the role's Activities and Workflows, with Worker Versioning on and pinned by default to the process's deployment name and build identity (WRK-45). The Worker's configuration (`TEMPORAL_TASK_QUEUE`) owns the queue's name: no package exports one. The API starts Workflows on the queue its own `TEMPORAL_TASK_QUEUE` names, so a deployment sets the two to the same value; a start on a queue no Worker polls is never processed.
 - **WRK-47** Its caps are the Activity and Workflow task slots, and its drain deadline is the SDK's shutdown grace time.
 - **WRK-48** In staging and production, Workflows run from a prebuilt bundle; a missing bundle path is refused at startup.
 - **WRK-49** Its client and worker use the one data converter ([TP-23](../../packages/foundation/temporal-payloads/REQUIREMENTS.md#required-behavior)). (inspection)

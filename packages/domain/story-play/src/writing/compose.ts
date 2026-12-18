@@ -143,7 +143,8 @@ export async function writerTools(parts: WriterParts) {
     buffers,
   };
 
-  // The built-in grep stays unbound: the Story Play `grep` below replaces it (README "Grep safety").
+  // Agents' `grep` and `move_file` stay unbound: Story Play's own below replace them (README "Grep
+  // safety"; its move refuses a cross-area move and an earlier passage). SPR-06 T08 adopts Agents' move.
   const mastra = (
     await workspaceToolBindings(base, {
       readTracker: tracker,
@@ -171,7 +172,7 @@ export async function writerTools(parts: WriterParts) {
       },
     })
   )
-    .filter((b) => b.name !== 'grep')
+    .filter((b) => b.name !== 'grep' && b.name !== 'move_file')
     .map((binding) => {
       const read = SETTLED_FILE_READS.find((name) => name === binding.name);
       return read === undefined

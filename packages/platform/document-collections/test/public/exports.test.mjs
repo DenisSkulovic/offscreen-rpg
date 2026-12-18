@@ -23,6 +23,7 @@ test('DC-95 the root exposes exactly the declared runtime names', () => {
     'editionFilesystem',
     'encodePathCursor',
     'getCurrentEdition',
+    'getManagedEdition',
     'grepEdition',
     'listCollections',
     'listDocumentHistory',

@@ -7,13 +7,15 @@ The public surface the [baseline](../../../packages/domain/story-play/REQUIREMEN
 | Entry          | Runtime names                                                                                                                  | Consumer                         |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
 | `.`            | `createStoryPlay`, `STORY_PLAY_REFUSALS`                                                                                       | API                              |
-| `./worker`     | `createStoryPlayWorker`, `STORY_PLAY_TASK_QUEUE`                                                                               | Worker                           |
+| `./worker`     | `createStoryPlayWorker`                                                                                                        | Worker                           |
 | `./workflows`  | `stepAttemptWorkflow`, `recoveryWorkflow`                                                                                      | Worker (bundled by path)         |
 | `./inspection` | `createInspection`                                                                                                             | API and Worker, development only |
 | `./schemas`    | the browser-safe request and response schemas below, `checkProposal` (SP-61, SP-62, SP-192 to SP-195) and `activityOf` (SP-92) | web packages, API, tests         |
 | `./db`         | the tables                                                                                                                     | migration registry               |
 
 Nothing else is exported.
+
+The Temporal task queue name is the Worker's configuration, not an export of this package ([WRK-46](../../../apps/worker/REQUIREMENTS.md)).
 
 ## `createStoryPlay(config): StoryPlay`
 

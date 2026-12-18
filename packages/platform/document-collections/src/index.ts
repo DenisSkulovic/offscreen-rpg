@@ -48,6 +48,7 @@ export type { AdoptableEdition } from './adoption/require-adoptable-edition.js';
 export {
   commitManagedEdition,
   createManagedCollection,
+  getManagedEdition,
   prepareManagedEdition,
 } from './managed/managed.js';
 export type {

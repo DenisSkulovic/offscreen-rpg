@@ -30,7 +30,9 @@ Dependencies: `ai` (types only in `./turn`), `zod`, `@mastra/core` 1.82.0 (compo
 | Composition: descriptor identity, collisions, narrowing, own-name lookup | `src/composition/compose.ts` `composeAgent` | 137 |
 | Invocation contract: effect sink, refusals, settlement, input checks | `src/tools/invocation.ts` `settleInvocation`, `LocalToolRefusal` | 234 |
 | Local tool binding | `src/tools/local-tool.ts` `bindLocalTool` | 100 |
-| Mastra Workspace file and skill bindings | `src/tools/workspace-tools.ts` `workspaceToolBindings`, `skillToolBindings` | 277 |
+| Mastra Workspace file and skill bindings | `src/tools/workspace-tools.ts` `workspaceToolBindings`, `skillToolBindings` | 289 |
+| Mastra tool shape check | `src/tools/mastra-tool.ts` | 23 |
+| The `move_file` tool on the filesystem's `moveFile` | `src/tools/move-file-tool.ts` | 43 |
 | Pinned Workspace configuration, provider tracking, Mastra refusals | `src/tools/mastra-provider.ts` `WORKSPACE_TOOLS_CONFIG`, `ProviderCalls` | 157 |
 | Canonical JSON (comparison and digests) | `src/canonical-json.ts` | 18 |
 
@@ -40,7 +42,7 @@ Physical lines, 2,518 in all. Every module is within the structure limits, with 
 
 **Token accounting.** Each step observation reports its token usage. `runTurn` sums it and offers each step only the remainder. A count a step does not report is charged as everything the step was offered (AGT-36 to AGT-38).
 
-**Mastra bindings.** `workspaceToolBindings` binds `read_file`, `write_file`, `edit_file`, `list_files`, `delete` and `grep`; `skillToolBindings` binds `skill` and `skill_read`. Every Workspace must be built with `WORKSPACE_TOOLS_CONFIG`. A per-call filesystem proxy notes entry into any mutating method. With no owner fact, a call that entered none is a known no-effect, and one that entered a mutation is `unknown`. Mastra's own refusal classes map to recoverable codes. Any other error goes through the host's `refusalOf` mapping, given at binding. The proxy also remembers a host refusal that a read swallowed, and the call then returns it (AGT-64, AGT-65). Agents names no host error class (AGT-71).
+**Mastra bindings.** `workspaceToolBindings` binds `read_file`, `write_file`, `edit_file`, `list_files`, `delete`, `grep` and `move_file` (Agents' own tool on the filesystem's `moveFile`, since Mastra has none); `skillToolBindings` binds `skill` and `skill_read`. Every Workspace must be built with `WORKSPACE_TOOLS_CONFIG`. A per-call filesystem proxy notes entry into any mutating method. With no owner fact, a call that entered none is a known no-effect, and one that entered a mutation is `unknown`. Mastra's own refusal classes map to recoverable codes. Any other error goes through the host's `refusalOf` mapping, given at binding. The proxy also remembers a host refusal that a read swallowed, and the call then returns it (AGT-64, AGT-65). Agents names no host error class (AGT-71).
 
 ## Consumers
 

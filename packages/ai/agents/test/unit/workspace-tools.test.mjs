@@ -146,7 +146,7 @@ async function skillWorkspace() {
   });
 }
 
-test('AGT-58 the six file tools are bound under plain names as reads and writes, and no other Mastra workspace tool', async () => {
+test('AGT-58 the seven file tools are bound under plain names as reads and writes, and no other Mastra workspace tool', async () => {
   const { bindings } = await harness();
   assert.deepEqual(
     bindings.map((b) => [b.name, b.kind]),
@@ -157,6 +157,7 @@ test('AGT-58 the six file tools are bound under plain names as reads and writes,
       ['list_files', 'read'],
       ['delete', 'write'],
       ['grep', 'read'],
+      ['move_file', 'write'],
     ],
   );
   const invoker = invokerOf(bindings);
@@ -200,11 +201,70 @@ test('AGT-58 AGT-59 the file and skill tools compose into one definition with th
       'list_files',
       'delete',
       'grep',
+      'move_file',
       'skill',
       'skill_read',
     ],
   );
   assert.ok(result.definition.tools.every((entry) => entry.bytes > 0));
+});
+
+test('AGT-58 move_file moves one file as one mutation under the call effect key and keeps the source out of the workspace', async () => {
+  const { by, store, calls } = await harness({ files: { 'a.txt': 'old' } });
+  assert.deepEqual(Object.keys(by.move_file.definition.inputSchema.shape), [
+    'source',
+    'destination',
+  ]);
+  const result = await by.move_file.invoke(
+    { source: 'a.txt', destination: 'b/c.txt' },
+    ctx(undefined, 'turn-1:e3'),
+  );
+  assert.equal(result.outcome.kind, 'ok');
+  assert.match(result.disposition.receiptRef, /^receipt:move:/);
+  assert.equal(store.has('/a.txt'), false);
+  assert.equal(store.get('/b/c.txt').content, 'old');
+  assert.deepEqual(
+    calls.map((c) => [c.toolName, c.effectKey]),
+    [['move_file', 'turn-1:e3']],
+  );
+});
+
+test('AGT-58 move_file refuses an existing destination and a missing source as recoverable with no effect, and moves nothing', async () => {
+  const { by, store } = await harness({
+    files: { 'a.txt': 'one', 'b.txt': 'two' },
+  });
+  const exists = await by.move_file.invoke(
+    { source: 'a.txt', destination: 'b.txt' },
+    ctx(),
+  );
+  assert.deepEqual(exists.outcome, {
+    kind: 'recoverable',
+    code: 'file-exists',
+  });
+  assert.deepEqual(exists.disposition, { kind: 'known-no-effect' });
+  assert.equal(store.get('/a.txt').content, 'one');
+  assert.equal(store.get('/b.txt').content, 'two');
+  const missing = await by.move_file.invoke(
+    { source: 'zzz.txt', destination: 'c.txt' },
+    ctx(),
+  );
+  assert.deepEqual(missing.outcome, {
+    kind: 'recoverable',
+    code: 'file-not-found',
+  });
+  assert.deepEqual(missing.disposition, { kind: 'known-no-effect' });
+});
+
+test('AGT-58 move_file refuses an input key it does not declare and a missing path before the provider', async () => {
+  const { by, store } = await harness({ files: { 'a.txt': 'one' } });
+  const extra = await by.move_file.invoke(
+    { source: 'a.txt', destination: 'b.txt', overwrite: true },
+    ctx(),
+  );
+  assert.equal(extra.outcome.code, 'invalid-input');
+  const partial = await by.move_file.invoke({ source: 'a.txt' }, ctx());
+  assert.equal(partial.outcome.code, 'invalid-input');
+  assert.equal(store.get('/a.txt').content, 'one');
 });
 
 test('AGT-59 skill and skill_read are reads serving the pinned skill; skill_search is not bound', async () => {
