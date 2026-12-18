@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { SignInButton } from '../src/components/sign-in-button';
@@ -96,6 +96,13 @@ describe('SignInButton', () => {
   it('AW-5 keeps the query of an own-origin destination', async () => {
     expect(await callbackFor('/stories?page=2')).toBe('/stories?page=2');
   });
+
+  it.each(['/%E0%A4%A', `/%${'25'.repeat(8)}41`])(
+    'AW-5 drops %s, which cannot be decoded or keeps changing',
+    async (value) => {
+      expect(await callbackFor(value)).toBe('/home');
+    },
+  );
 
   it.each(['/%252e%252e/evil', '/%2F%2Fevil'])(
     'AW-5 drops %s, which escapes only after more decoding',
@@ -227,5 +234,21 @@ describe('SignInButton', () => {
     });
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(other).toHaveFocus();
+  });
+
+  it('AW-2 two activations in one turn start one sign-in', () => {
+    social.mockReset();
+    social.mockReturnValue(
+      new Promise(() => {
+        void 0;
+      }),
+    );
+    render(<SignInButton />);
+    const button = screen.getByRole('button');
+    act(() => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    expect(social).toHaveBeenCalledTimes(1);
   });
 });

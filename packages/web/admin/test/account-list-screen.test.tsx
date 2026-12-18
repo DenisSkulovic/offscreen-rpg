@@ -131,4 +131,24 @@ describe('AccountListScreen', () => {
       await screen.findByRole('button', { name: 'Try again' }),
     ).toBeInTheDocument();
   });
+
+  it('ADW-5 says the accounts are not available, without saying why', async () => {
+    server.use(
+      http.get('*/api/admin/accounts', () =>
+        HttpResponse.json(
+          {
+            type: 'about:blank',
+            title: 'Refused',
+            status: 403,
+            code: 'not_available',
+          },
+          { status: 403 },
+        ),
+      ),
+    );
+    show('me');
+    expect(
+      await screen.findByText('Accounts are not available.'),
+    ).toBeInTheDocument();
+  });
 });

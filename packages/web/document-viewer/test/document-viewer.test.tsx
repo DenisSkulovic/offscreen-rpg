@@ -49,6 +49,15 @@ describe('untrusted content', () => {
     expect(screen.getByText('<script>alert(1)</script>')).toBeInTheDocument();
   });
 
+  it('DV-1 plain-text mode keeps every line of a multi-line body, markup included', () => {
+    const { container } = view('first <b>line</b>\nsecond line', {
+      mode: 'text',
+    });
+    expect(screen.getByText('first <b>line</b>')).toBeInTheDocument();
+    expect(screen.getByText('second line')).toBeInTheDocument();
+    expect(container.querySelector('b')).toBeNull();
+  });
+
   it('DV-2 an image is shown as its alternative text and never loaded', () => {
     view('![tracker](https://evil.example/track.gif)');
     expectNothingLoaded();
@@ -108,6 +117,18 @@ describe('reading', () => {
       'href',
       `#${heading.id}`,
     );
+  });
+
+  it('DV-7 a percent-encoded fragment reaches its heading, and a malformed one stays a link', () => {
+    view('[Go](#caf%C3%A9)\n\n## café\n\n[Bad](#100%)');
+    const heading = screen.getByRole('heading', { name: 'café' });
+    expect(screen.getByRole('link', { name: 'Go' })).toHaveAttribute(
+      'href',
+      `#${heading.id}`,
+    );
+    expect(
+      screen.getByRole('link', { name: 'Bad' }).getAttribute('href'),
+    ).toMatch(/^#/);
   });
 
   it('DV-5 a focused link keeps focus when the viewer re-renders', () => {

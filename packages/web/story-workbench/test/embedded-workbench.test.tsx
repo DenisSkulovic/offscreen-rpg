@@ -146,6 +146,10 @@ let api: {
   transport: 'scripted' | 'live';
   emptySteps: boolean;
   eventsStatus: number;
+  allowance: object | null;
+  edgeRows: boolean;
+  effects: boolean;
+  changesCorrupt: boolean;
 };
 const usagePage = (attemptId: string, after: string | null) => ({
   state: 'available',
@@ -171,8 +175,35 @@ const usagePage = (attemptId: string, after: string | null) => ({
   },
   inputTokens: { measured: 0, known: 1, unknown: 0, notFinal: 1 },
   outputTokens: { measured: 7, known: 0, unknown: 1, notFinal: 1 },
-  allowance: { status: 'limit', limitMicrousd: '12345678901234567890' },
+  allowance: api.allowance ?? {
+    status: 'limit',
+    limitMicrousd: '12345678901234567890',
+  },
   rows: [
+    ...(api.edgeRows
+      ? [
+          {
+            usageOrdinal: 7,
+            step: null,
+            state: 'released',
+            disposition: 'definitelyUnsent',
+            held: false,
+            reservedMicrousd: '1000',
+            actualUsd: null,
+            final: null,
+          },
+          {
+            usageOrdinal: 8,
+            step: null,
+            state: 'uncertain',
+            disposition: 'uncertain',
+            held: false,
+            reservedMicrousd: '1000',
+            actualUsd: null,
+            final: null,
+          },
+        ]
+      : []),
     {
       usageOrdinal: after === null ? 1 : 2,
       step:
@@ -243,6 +274,10 @@ beforeEach(() => {
     transport: 'live',
     emptySteps: false,
     eventsStatus: 200,
+    allowance: null,
+    edgeRows: false,
+    effects: false,
+    changesCorrupt: false,
   };
   holds = { manifest: new Map(), changes: null, usage: null };
   requests = [];
@@ -275,6 +310,13 @@ beforeEach(() => {
             { status: api.changesStatus, code: 'nope' },
             { status: api.changesStatus === 200 ? 404 : api.changesStatus },
           );
+        }
+        if (api.changesCorrupt) {
+          return HttpResponse.json({
+            state: 'unavailable',
+            publicationId: PUBLICATION,
+            coverage: 'corrupt',
+          });
         }
         return HttpResponse.json(
           changesPage(new URL(request.url).searchParams.get('after')),
@@ -321,8 +363,25 @@ beforeEach(() => {
         const suffix = params.attempt === OLDER ? '-older' : '';
         const story = params.story === OTHER_STORY ? 'other-' : '';
         const body = page(`${story}${api.stepId}${suffix}`);
+        const withEffects = api.effects
+          ? {
+              ...body,
+              effects: [
+                {
+                  ordinal: 3,
+                  effectKey: 'k',
+                  toolName: 'lookup',
+                  toolVersion: '2',
+                  status: 'ok',
+                  receiptRef: 'rcpt-9',
+                  createdAt: '2026-12-07T00:00:00.000Z',
+                  updatedAt: '2026-12-07T00:01:00.000Z',
+                },
+              ],
+            }
+          : body;
         return HttpResponse.json(
-          api.emptySteps ? { ...body, steps: [] } : body,
+          api.emptySteps ? { ...withEffects, steps: [] } : withEffects,
         );
       },
     ),
@@ -635,6 +694,33 @@ describe('EmbeddedWorkbench', () => {
       },
     );
 
+    it.each([
+      [
+        { status: 'corrupt' },
+        /\(limit, not remaining\): unavailable: corrupt record/,
+      ],
+      [{ status: 'not-recorded' }, /\(limit, not remaining\): not recorded/],
+    ] as const)(
+      'SWB-12 names an allowance that is not a limit, never zero (%j)',
+      async (allowance, text) => {
+        api.allowance = allowance;
+        await openUsage();
+        expect(await screen.findByText(text)).toBeVisible();
+      },
+    );
+
+    it('SWB-12 SWB-13 says nothing was booked for a released dispatch and names an unresolved charge', async () => {
+      api.edgeRows = true;
+      await openUsage();
+      expect(
+        await screen.findByText(/Dispatch 7 .*nothing booked/),
+      ).toBeVisible();
+      expect(
+        screen.getByText(/Dispatch 8 .*charge unknown \(unresolved\)/),
+      ).toBeVisible();
+      expect(screen.getAllByText(/not finalized/)).toHaveLength(2);
+    });
+
     it('SWB-9 re-reads the expense when a poll succeeds without a stream', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       await openUsage();
@@ -894,6 +980,86 @@ describe('EmbeddedWorkbench', () => {
     chunk(4, 'e');
     expect(screen.getByText('The preview was interrupted.')).toBeVisible();
     expect(screen.queryByText(/^e$/)).not.toBeInTheDocument();
+  });
+
+  it('SWB-11 SWB-12 lists each tool call with its status and receipt', async () => {
+    api.effects = true;
+    open(STORY);
+    await click('Agent execution');
+    expect(
+      await screen.findByText(/3\. lookup@2 · ok · receipt rcpt-9/),
+    ).toBeVisible();
+  });
+
+  it('SWB-15 names a corrupt committed-changes record as unavailable, not empty', async () => {
+    api.changesCorrupt = true;
+    open(STORY);
+    await click('Documents');
+    expect(
+      await screen.findByText(
+        'The committed changes are unavailable: corrupt record.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('SWB-6 follows the latest attempt again when the pick is cleared', async () => {
+    open(STORY);
+    await click('Agent execution');
+    await pickOlder();
+    expect(await row(/step-one-older/)).toBeVisible();
+    await click('Follow latest');
+    await waitFor(() => {
+      expect(screen.queryByText(/step-one-older/)).toBeNull();
+    });
+    expect(await row()).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Follow latest' })).toBeNull();
+  });
+
+  it('SWB-7 closes a stream whose first event is not ready, and ignores malformed data', async () => {
+    open(STORY);
+    await click('Agent execution');
+    await row();
+    const stream = openStream();
+    act(() => {
+      stream.dispatchEvent(new MessageEvent('message', { data: 'not json' }));
+    });
+    expect(stream.closed).toBe(true);
+    expect(await screen.findByText(/Live: unavailable/)).toBeVisible();
+  });
+
+  it('SWB-7 closes a stream that sends a valid frame before ready', async () => {
+    open(STORY);
+    await click('Agent execution');
+    await row();
+    const stream = openStream();
+    stream.send({ type: 'heartbeat' });
+    expect(stream.closed).toBe(true);
+  });
+
+  it('SWB-10 says the preview is unavailable where the stream carries none, and a snapshot clears it', async () => {
+    open(STORY);
+    await click('Agent execution');
+    await row();
+    const stream = openStream();
+    stream.ready();
+    await userEvent.click(screen.getByRole('tab', { name: 'Live preview' }));
+    stream.send({
+      type: 'preview',
+      attemptId: LATEST,
+      stepId: 'step',
+      firstSeq: 0,
+      lastSeq: 0,
+      text: 'zz',
+    });
+    expect(await screen.findByText('zz')).toBeVisible();
+    stream.send({ type: 'snapshot', attemptId: LATEST });
+    await waitFor(() => {
+      expect(screen.queryByText('zz')).toBeNull();
+    });
+    stream.send({ type: 'preview-unavailable' });
+    expect(
+      await screen.findByText('The preview is unavailable.'),
+    ).toBeVisible();
   });
 
   it('SWB-15 withheld bodies, diffs and working tree read as unavailable with a reason', async () => {

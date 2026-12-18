@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LaunchStatusScreen } from '../src';
 import { id, OWNER_TAG, startMockServer } from './msw';
 import { renderScoped } from './render';
@@ -47,5 +47,52 @@ describe('LaunchStatusScreen renderFrame', () => {
       heading,
     );
     expect(reads).toBe(1);
+  });
+
+  describe('polling', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const moving = (phase: string) =>
+      HttpResponse.json({
+        launchId: id(9),
+        storyId: id(3),
+        phase,
+        foundationReady: false,
+        firstPublicationId: null,
+        updatedAt: '2030-01-01T00:00:00.000Z',
+        actions: { checkStatus: true },
+      });
+
+    it('STW-26 reads a moving start at 2 s, then 5 s, then 10 s intervals, and stops at a final state', async () => {
+      vi.useFakeTimers({
+        toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+      });
+      const times: number[] = [];
+      let now = 0;
+      let reads = 0;
+      server.use(
+        http.get('*/api/stories/launches/:launchId', () => {
+          reads += 1;
+          times.push(now);
+          return moving(reads < 12 ? 'queued' : 'ready');
+        }),
+      );
+      renderScoped(
+        <LaunchStatusScreen launchId={id(9)} ownerTag={OWNER_TAG} />,
+      );
+      for (let step = 0; step < 1000 && reads < 12; step += 1) {
+        await vi.advanceTimersByTimeAsync(500);
+        now += 500;
+      }
+      expect(reads).toBe(12);
+      const gaps = times.slice(1).map((time, i) => time - (times[i] ?? 0));
+      // The first gap is shorter only because the test's clock steps by 500 ms.
+      expect(gaps.slice(1)).toEqual([
+        2_000, 2_000, 2_000, 5_000, 5_000, 5_000, 5_000, 5_000, 10_000, 10_000,
+      ]);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(reads).toBe(12);
+    });
   });
 });

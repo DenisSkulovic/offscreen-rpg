@@ -296,6 +296,34 @@ describe('reading an account', () => {
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
   });
 
+  it('ADW-5 the account summary reads "not available" for a refusal', async () => {
+    server.use(
+      http.get('*/api/admin/accounts/:userId', () =>
+        problem(403, 'not_available'),
+      ),
+    );
+    show();
+    expect(
+      await screen.findByText('The account summary is not available.'),
+    ).toBeInTheDocument();
+  });
+
+  it('ADW-9 a failed account summary says so and offers a retry', async () => {
+    let reads = 0;
+    server.use(
+      http.get('*/api/admin/accounts/:userId', () => {
+        reads += 1;
+        return problem(503, 'unavailable');
+      }),
+    );
+    show();
+    await screen.findByText('The account summary could not be read right now.');
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => {
+      expect(reads).toBe(2);
+    });
+  });
+
   it('ADW-11 ADW-29 offers no form without an allowance grant and reads once', async () => {
     show(false);
     await screen.findByText(/The account is enabled/);
@@ -551,6 +579,27 @@ describe('setting a lifetime limit', () => {
       expect(writes).toHaveLength(1);
     },
   );
+
+  it('ADW-21 a lost response is not confirmed and offers the identical retry', async () => {
+    onWrite(() => HttpResponse.error());
+    show();
+    await submit('10');
+    await screen.findByText(/may or may not have been saved/);
+    expect(
+      screen.getByRole('button', { name: 'Retry the same change' }),
+    ).toBeInTheDocument();
+  });
+
+  it('ADW-19 shows a sameCommand receipt as already saved to the mode', async () => {
+    onWrite(() => HttpResponse.json({ status: 'sameCommand', version: '9' }));
+    show();
+    await submit('10');
+    expect(
+      await screen.findByText(
+        /Already saved to the scripted mode as version 9/,
+      ),
+    ).toBeInTheDocument();
+  });
 
   it('ADW-18 ADW-20 after a stale version refreshes and waits for a new submit with a new ID and the new version', async () => {
     onWrite(() => problem(409, 'allowance_revision_mismatch'), saved);

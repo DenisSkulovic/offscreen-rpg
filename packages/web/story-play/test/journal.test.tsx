@@ -72,6 +72,32 @@ describe('Journal', () => {
     expect(refusals).toBe(1);
   });
 
+  it('SPW-31 SPW-28 a failed older page is never shown as empty, keeps the newer rows and retries', async () => {
+    let fail = true;
+    server.use(
+      pages(() =>
+        fail
+          ? problem(503, 'unavailable')
+          : HttpResponse.json({ publications: [publication(1, 'older')] }),
+      ),
+    );
+    journal();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Load older' }),
+    );
+    expect(
+      await screen.findByText(
+        'The journal is unavailable right now.',
+        {},
+        { timeout: 4_000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('newer')).toBeInTheDocument();
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('older')).toBeInTheDocument();
+  });
+
   it('SPW-24 SPW-31 settles after a first page is refused', async () => {
     let reads = 0;
     server.use(
@@ -161,6 +187,42 @@ describe('Journal', () => {
     );
     expect(await screen.findByText('exact')).toBeInTheDocument();
     expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('SPW-29 SPW-31 a failed past passage says it is unavailable, is never empty, and can be tried again', async () => {
+    let fail = true;
+    server.use(
+      http.get(`${API}/publications/3`, () =>
+        fail
+          ? problem(503, 'unavailable')
+          : HttpResponse.json(publication(3, 'exact')),
+      ),
+    );
+    renderWithQuery(
+      <PublicationScreen storyId={STORY} sequence="3" ownerTag={OWNER} />,
+    );
+    expect(
+      await screen.findByText(
+        'The passage is unavailable right now.',
+        {},
+        { timeout: 4_000 },
+      ),
+    ).toBeInTheDocument();
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('exact')).toBeInTheDocument();
+  });
+
+  it('SPW-24 a refused past passage reads not available', async () => {
+    server.use(
+      http.get(`${API}/publications/3`, () => problem(404, 'not_available')),
+    );
+    renderWithQuery(
+      <PublicationScreen storyId={STORY} sequence="3" ownerTag={OWNER} />,
+    );
+    expect(
+      await screen.findByText('This passage is not available.'),
+    ).toBeInTheDocument();
   });
 });
 

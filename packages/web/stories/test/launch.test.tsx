@@ -494,6 +494,39 @@ describe('starting in one action', () => {
   });
 });
 
+describe('a start that cannot be recorded or is refused before admission', () => {
+  it('STW-17 sends nothing and tells the participant when the record cannot be written', async () => {
+    catalogue();
+    const user = await quoted();
+    spyOnSessionStorage('setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    await user.click(begin());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /cannot keep a record of the start, so nothing was sent/i,
+    );
+    expect(count('PUT')).toBe(0);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('STW-21 removes the record and shows the reason for a refusal made before admission', async () => {
+    catalogue();
+    server.use(
+      http.put('*/api/stories/launches/:launchId', () =>
+        problem('selection_stale', {}, 409),
+      ),
+    );
+    const user = await quoted();
+    await user.click(begin());
+    expect(
+      await screen.findByText(/one of your choices has changed/i),
+    ).toBeInTheDocument();
+    expect(count('PUT')).toBe(1);
+    expect(window.sessionStorage.getItem(KEY)).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
 describe('pre-admission refusal', () => {
   it('STW-21 requires the canonical code and status together', () => {
     expect(isPreAdmissionRefusal(new ApiError(403, 'hold_not_permitted'))).toBe(
@@ -538,6 +571,84 @@ describe('a session that ends during a launch', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(count('PUT')).toBe(0);
     expect(window.sessionStorage.getItem(KEY)).toBeNull();
+  });
+});
+
+describe('a start whose answer is lost or refused for another session', () => {
+  const found = () =>
+    HttpResponse.json({
+      launchId: id(9),
+      storyId: id(3),
+      phase: 'held',
+      foundationReady: false,
+      firstPublicationId: null,
+      updatedAt: '2030-01-01T00:00:00.000Z',
+      actions: { checkStatus: true },
+    });
+
+  it('STW-20 STW-16 moves to the launch when the status read finds the start a lost response hid', async () => {
+    catalogue();
+    server.use(
+      http.put('*/api/stories/launches/:launchId', () => HttpResponse.error()),
+      http.get('*/api/stories/launches/:launchId', found),
+    );
+    const user = await quoted();
+    await user.click(begin());
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith(`/stories/launches/${id(9)}`);
+    });
+    expect([count('PUT'), count('GET')]).toEqual([1, 1]);
+    expect(window.sessionStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('STW-16 sends no status read and keeps the record when the start is refused for another session', async () => {
+    catalogue();
+    server.use(
+      http.put('*/api/stories/launches/:launchId', () =>
+        problem('web_owner_changed', {}, 409),
+      ),
+      http.get('*/api/stories/launches/:launchId', found),
+    );
+    const user = await quoted();
+    await user.click(begin());
+    await waitFor(() => {
+      expect(count('PUT')).toBe(1);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(count('GET')).toBe(0);
+    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('STW-20 shows the start as uncertain and keeps the record when the status read is refused for another session', async () => {
+    catalogue();
+    server.use(
+      http.put('*/api/stories/launches/:launchId', () => HttpResponse.error()),
+      http.get('*/api/stories/launches/:launchId', () =>
+        problem('web_owner_changed', {}, 409),
+      ),
+    );
+    const user = await quoted();
+    await user.click(begin());
+    await screen.findByRole('link', { name: 'Check status' });
+    expect([count('PUT'), count('GET')]).toEqual([1, 1]);
+    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('STW-34 sends nothing when the shown quote has gone stale, and shows a fresh one', async () => {
+    catalogue();
+    const user = await quoted();
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now + 11 * 60_000);
+    const before = sent.filter((line) => line.endsWith('launch-quotes')).length;
+    await user.click(begin());
+    expect(count('PUT')).toBe(0);
+    await waitFor(() => {
+      expect(
+        sent.filter((line) => line.endsWith('launch-quotes')).length,
+      ).toBeGreaterThan(before);
+    });
   });
 });
 

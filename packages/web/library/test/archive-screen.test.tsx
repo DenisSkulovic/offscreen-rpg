@@ -422,6 +422,22 @@ describe('archive screen', () => {
     });
   });
 
+  it('LW-2 LW-12 when the server cannot name the latest publication, the page renders and the browser retries', async () => {
+    server.use(
+      http.get('*/api/stories/:story/archive', () =>
+        refusal(503, 'unavailable'),
+      ),
+    );
+    const first = await loadArchive({
+      apiOrigin: window.location.origin,
+      cookie: 'session=1',
+      ownerTag: OWNER_TAG,
+      storyId: STORY,
+      searchParams: {},
+    });
+    expect(first.kind).not.toBe('redirect');
+  });
+
   it('LW-10 the first view is read on the server and rendered with the page', async () => {
     const first = await loadArchive({
       apiOrigin: window.location.origin,
@@ -570,6 +586,120 @@ describe('archive screen', () => {
     expect(
       screen.getByRole('link', { name: /edition 1/i }),
     ).not.toHaveAttribute('aria-current');
+  });
+
+  it('LW-12 a failed open-document read is an alert with a retry', async () => {
+    let fail = true;
+    server.use(
+      http.get('*/archive/:publication/documents/:document', ({ params }) =>
+        fail
+          ? refusal(503, 'unavailable')
+          : HttpResponse.json(
+              text(documentParam(params.document), 'recovered body'),
+            ),
+      ),
+    );
+    visit(`?publication=${OLD}&document=${KEPT}&version=${VERSION}`);
+    const { user } = show();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/document could not be read/i);
+    fail = false;
+    await user.click(within(alert).getByRole('button', { name: /try again/i }));
+    expect(await screen.findByText('recovered body')).toBeInTheDocument();
+  });
+
+  it('LW-12 a failed latest-publication read is an alert with a retry', async () => {
+    let fail = true;
+    server.use(
+      http.get('*/api/stories/:story/archive', () =>
+        fail
+          ? refusal(503, 'unavailable')
+          : HttpResponse.json({
+              publicationId: HEAD,
+              edition: 2,
+              items: [summary(KEPT, 'notes/a.txt')],
+            }),
+      ),
+    );
+    const { user } = show();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/latest publication could not be read/i);
+    fail = false;
+    await user.click(within(alert).getByRole('button', { name: /try again/i }));
+    await waitFor(() => {
+      expect(query().get('publication')).toBe(HEAD);
+    });
+  });
+
+  it('LW-14 a latest-publication read that answers not found is not available, without offering the latest', async () => {
+    server.use(
+      http.get('*/api/stories/:story/archive', () => refusal(404, 'not_found')),
+    );
+    show();
+    expect(await screen.findByText(/not available/i)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /latest publication/i }),
+    ).toBeNull();
+  });
+
+  it.each([
+    ['a document without a version', `?publication=${OLD}&document=${KEPT}`],
+    [
+      'a start that is not a number',
+      `?publication=${OLD}&document=${KEPT}&version=${VERSION}&start=abc`,
+    ],
+    ['a version without a document', `?publication=${OLD}&version=${VERSION}`],
+  ])('LW-14 an address naming %s is not available', (_name, search) => {
+    visit(search);
+    show();
+    expect(screen.getByText(/not available/i)).toBeInTheDocument();
+  });
+
+  it('LW-7 a part start in the address is kept in the links that move through the document', async () => {
+    server.use(
+      http.get('*/archive/:publication/documents/:document', ({ params }) =>
+        HttpResponse.json({
+          ...text(documentParam(params.document), 'the second part'),
+          start: 4,
+          end: 19,
+        }),
+      ),
+    );
+    visit(`?publication=${OLD}&document=${KEPT}&version=${VERSION}&start=4`);
+    show();
+    expect(await screen.findByText('the second part')).toBeInTheDocument();
+    expect(query().get('start')).toBe('4');
+  });
+
+  it('LW-16 a failed next page of versions is an alert with a retry', async () => {
+    let failNext = true;
+    server.use(
+      http.get(
+        '*/archive/:publication/documents/:document/history',
+        ({ request }) => {
+          if (!new URL(request.url).searchParams.get('cursor')) {
+            return HttpResponse.json({
+              versions: [version(VERSION, 2)],
+              nextCursor: 2,
+            });
+          }
+          return failNext
+            ? refusal(503, 'unavailable')
+            : HttpResponse.json({ versions: [version(EARLIER, 1)] });
+        },
+      ),
+    );
+    visit(`?publication=${OLD}&document=${KEPT}&version=${VERSION}`);
+    const { user } = show();
+    await user.click(
+      await screen.findByRole('button', { name: /older versions/i }),
+    );
+    const alert = await screen.findByRole('alert');
+    failNext = false;
+    await user.click(within(alert).getByRole('button', { name: /try again/i }));
+    expect(
+      await screen.findByRole('link', { name: /edition 1/i }),
+    ).toBeInTheDocument();
   });
 
   it.todo('LW-6 a spoiler-sensitive version stays hidden until revealed');

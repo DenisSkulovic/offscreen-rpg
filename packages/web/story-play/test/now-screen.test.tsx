@@ -345,6 +345,34 @@ describe('Now', () => {
     },
   );
 
+  it('SPW-20 shows an exhausted allowance as such, sends nothing and records nothing', async () => {
+    setup();
+    const sent = putHandler(() => accepted());
+    renderNow();
+    await screen.findAllByText(/US\$0\.012 /);
+    server.use(
+      http.post(`${API}/quotes`, () => problem(402, 'insufficient_allowance')),
+    );
+    await choose();
+    expect(
+      await screen.findByText(/sponsored allowance is not enough/),
+    ).toBeInTheDocument();
+    expect(sent).toHaveLength(0);
+    expect(window.sessionStorage.getItem(POINTER)).toBeNull();
+  });
+
+  it('SPW-16 a refused PUT because the quote expired says nothing was started and clears the record', async () => {
+    setup();
+    const sent = putHandler(() => problem(409, 'quote_expired'));
+    renderNow();
+    await choose();
+    expect(
+      await screen.findByText(/quoted maximum expired\. Nothing was started/),
+    ).toBeInTheDocument();
+    expect(sent).toHaveLength(1);
+    expect(window.sessionStorage.getItem(POINTER)).toBeNull();
+  });
+
   it('SPW-13 clears the record only for a canonical pre-admission refusal', async () => {
     setup();
     const sent = putHandler(() => problem(403, 'forbidden'));
@@ -455,6 +483,72 @@ describe('Now', () => {
     });
     expect(await screen.findByText(/no longer allows/)).toBeInTheDocument();
     expect(sent).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      'SPW-17 releases an unrecorded retry once a later attempt is offered',
+      'Retry',
+      () =>
+        view('a', null, {
+          phase: 'failed',
+          actions: {
+            retry: { admissionId: uuid(7), expectedAttemptId: uuid(8) },
+          },
+        }),
+      () =>
+        view('b', null, {
+          phase: 'failed',
+          actions: {
+            retry: { admissionId: uuid(7), expectedAttemptId: uuid(9) },
+          },
+        }),
+      '/retries/',
+    ],
+    [
+      'SPW-17 releases an unrecorded retry once the story has completed',
+      'Retry',
+      () =>
+        view('a', null, {
+          phase: 'failed',
+          actions: {
+            retry: { admissionId: uuid(7), expectedAttemptId: uuid(8) },
+          },
+        }),
+      () => view('b', second),
+      '/retries/',
+    ],
+    [
+      'SPW-23 releases an unrecorded opening start once the foundation has moved',
+      'Start the opening',
+      () =>
+        view('a', null, {
+          phase: 'held',
+          actions: {
+            reviewOpeningCost: { expectedFoundationId: uuid(50) },
+          },
+        }),
+      () => view('b', first),
+      '/opening-start/',
+    ],
+  ] as const)('%s', async (_title, label, before, after, path) => {
+    let current = before();
+    setup(() => current);
+    server.use(
+      http.put(`${API}${path}:operationId`, () => HttpResponse.error()),
+    );
+    statusHandler(() => problem(404, 'not_available'));
+    renderNow();
+    await choose(label);
+    const check = await screen.findByRole('button', {
+      name: 'Check status',
+    });
+    current = after();
+    await userEvent.click(check);
+    await waitFor(() => {
+      expect(window.sessionStorage.getItem(POINTER)).toBeNull();
+    });
+    expect(await screen.findByText(/no longer allows/)).toBeInTheDocument();
   });
 
   it('SPW-12 releases a command the server proves it never admitted', async () => {

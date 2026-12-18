@@ -457,7 +457,63 @@ describe('request contract', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['an empty owner tag', { ownerTag: '' }],
+    ['a control character in the owner tag', { ownerTag: 'a\nb' }],
+    ['a control character in the quote token', { quoteToken: 'q\r\n' }],
+    ['a body that cannot be serialized', { body: { n: 1n } }],
+    ['a malformed percent escape in the path', { path: '/api/a/%E0%A4%A' }],
+    [
+      'a path that climbs above the root once decoded',
+      { path: '/api/a%2F..%2F..%2F..%2Fb' },
+    ],
+    ['a fragment', { path: '/api/a#x' }],
+  ])(
+    'WH-5 WH-1 refuses %s before any request, as a TypeError',
+    async (_name, change) => {
+      vi.stubGlobal('fetch', vi.fn());
+      const error = await requestJson({ ...base, ...change }).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(TypeError);
+      expect(error).not.toBeInstanceOf(ApiError);
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    'not a url',
+    'ftp://api.test',
+    'http://api.test/base',
+    'http://api.test/?q=1',
+    'http://api.test/#h',
+  ])('WH-7 refuses the origin %s before any request', async (origin) => {
+    vi.stubGlobal('fetch', vi.fn());
+    await expect(
+      requestJsonFromOrigin({ ...base, origin, cookie: 'session=1' }),
+    ).rejects.toBeInstanceOf(TypeError);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   // WH-9 is met by the host's `fetch` instrumentation; Web's WEB-41 telemetry test proves it on the built server.
+
+  it('WH-23 anything that is not an error object is not an owner refusal', () => {
+    expect(isOwnerRefusal(null)).toBe(false);
+    expect(isOwnerRefusal('401')).toBe(false);
+    expect(isOwnerRefusal(undefined)).toBe(false);
+  });
+
+  it('WH-11 an expected status with no body at all is malformed_response', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 200 }))),
+    );
+    await expect(requestJson(base)).rejects.toMatchObject({
+      code: 'malformed_response',
+      status: 200,
+    });
+  });
 
   it('WH-23 classifies 401 and 409 web_owner_changed as owner refusals', () => {
     expect(isOwnerRefusal({ status: 401, code: 'x' })).toBe(true);
