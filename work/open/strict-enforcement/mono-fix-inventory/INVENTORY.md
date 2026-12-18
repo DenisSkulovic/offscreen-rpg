@@ -11,7 +11,7 @@ Columns of `evidence/lint.tsv`: `workspace`, `file`, `line`, `column`, `rule`, `
 | `pnpm typecheck`       | PASS, 54 of 54 tasks                                                                           |
 | `pnpm lint:deps`       | PASS, no violations                                                                            |
 | `pnpm lint`            | Clear                                                                                          |
-| `pnpm knip`            | FAIL, about 330 findings ([Knip](#knip--evidenceknip-txt))                                     |
+| `pnpm knip`            | FAIL, 254 findings ([Knip](#knip--evidenceknip-txt))                                           |
 | `pnpm format:check`    | FAIL, three story-play files ([Prettier](#prettier--3-files--evidenceprettier-unformattedtxt)) |
 | `pnpm check:structure` | PASS                                                                                           |
 
@@ -31,13 +31,13 @@ All 54 tasks pass. The recorded `exactOptionalPropertyTypes` error is gone, and 
 
 ## Knip | evidence/knip.txt
 
-Status: open. **Model: careful.** A Knip finding is a lead, not permission to delete, and most of these are capabilities or entry points that nothing wires yet. `work/**` is ignored; the system binaries `script` and `helmfile` are declared; unused entry patterns are gone.
+Status: open. **Model: careful.** Exports that only their own file used, in modules that are not a package entry, are no longer exported (107 declarations, 2026-12-18); what remains is entry-point exports, symbols tests import, and whole unused files. A Knip finding is a lead, not permission to delete, and most of these are capabilities or entry points that nothing wires yet. `work/**` is ignored; the system binaries `script` and `helmfile` are declared; unused entry patterns are gone.
 
 | Kind                  | Count | What it is                                                                                                                                                                                                                                                                        |
 | --------------------- | ----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Unused files          |    26 | `packages/ai/models/src/execution/` (14, the invoke path that Story Play has not adopted), dev-only pages and e2e fixtures in `apps/web`, `apps/api/src/dev-main.ts`, and scripts that shell scripts or runbooks call (`release-process-env-shim.mjs`, `headlamp-kubeconfig.mjs`) |
-| Unused exports        |   263 | concentrated in `infra/platform` and `infra/verification` (exported helpers nothing imports) and `packages/domain/story-play`                                                                                                                                                     |
-| Unused exported types |    36 | `packages/domain/story-play` and `packages/platform/document-collections`                                                                                                                                                                                                         |
+| Unused exports        |   214 | concentrated in `infra/platform` and `infra/verification` (exported helpers nothing imports) and `packages/domain/story-play`                                                                                                                                                     |
+| Unused exported types |     9 | `packages/domain/story-play` and `packages/platform/document-collections`                                                                                                                                                                                                         |
 | Unused dependencies   |     3 | `@ai-sdk/provider`, `@openrouter/ai-sdk-provider`, `@opentelemetry/core` in `packages/ai/models`, tied to the unwired execution path                                                                                                                                              |
 | Duplicate exports     |     2 | `infra/platform/observability/identity.mjs`, `packages/domain/story-play/src/schemas/selection.ts`                                                                                                                                                                                |
 
