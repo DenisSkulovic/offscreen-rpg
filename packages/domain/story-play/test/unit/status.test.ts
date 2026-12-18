@@ -236,7 +236,8 @@ function fakeDb(world: World = {}) {
   });
   const db = {
     ...tx,
-    transaction:  (run: (handle: unknown) => Promise<unknown>) => Promise.resolve(run(tx)),
+    transaction: (run: (handle: unknown) => Promise<unknown>) =>
+      Promise.resolve(run(tx)),
   } as unknown as Parameters<typeof readLaunchStatus>[0];
   return { db, log };
 }

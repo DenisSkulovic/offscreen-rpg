@@ -48,7 +48,7 @@ function fakeDb(answer: (text: string, params: unknown[]) => Rows) {
   const statements: string[] = [];
   const inserted: { digest: string; class: string }[] = [];
   const tx = {
-    execute:  (query: SQL) => {
+    execute: (query: SQL) => {
       const built = new PgDialect().sqlToQuery(query);
       statements.push(built.sql);
       // The finance transaction restores the lock timeout it read.
@@ -59,7 +59,7 @@ function fakeDb(answer: (text: string, params: unknown[]) => Rows) {
     },
     insert: () => ({
       values: (row: { digest: string; class: string }) => ({
-        onConflictDoUpdate:  () => {
+        onConflictDoUpdate: () => {
           inserted.push(row);
           return Promise.resolve();
         },
@@ -655,10 +655,10 @@ function moneyFake(world: Money = {}) {
   const calls: unknown[] = [];
   const call =
     <T>(name: string, result: T) =>
-     (_tx: unknown, _fin: unknown, input: unknown) => {
+    (_tx: unknown, _fin: unknown, input: unknown) => {
       log.push(name);
       calls.push(input);
-      return Promise.resolve(result)
+      return Promise.resolve(result);
     };
   const find = (pattern: RegExp) =>
     fake.statements.filter((s) => pattern.test(s));

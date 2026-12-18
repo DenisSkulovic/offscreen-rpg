@@ -376,7 +376,7 @@ async function collectHits(
         break;
       } catch (error) {
         if (
-          !(((): boolean => opened)()) &&
+          !((): boolean => opened)() &&
           attempt === 0 &&
           errorCode(error) === SERIALIZATION_FAILURE
         ) {

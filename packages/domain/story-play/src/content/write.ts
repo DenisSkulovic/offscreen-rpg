@@ -264,7 +264,8 @@ async function reencodeIfOptionalBase(
     return;
   }
   const body =
-    text ?? contentTextOf(await readContentTexts(tx, storyId, [digest]), digest);
+    text ??
+    contentTextOf(await readContentTexts(tx, storyId, [digest]), digest);
   const full = await encodeFull(body);
   await tx.execute(sql`
     update story_play_content

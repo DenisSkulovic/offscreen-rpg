@@ -212,8 +212,7 @@ const flags = (r: Ready) =>
     [r.operationId],
   );
 
-const usageOf = async (r: Ready) =>
-  headRow(await money(r), 'usage attempt');
+const usageOf = async (r: Ready) => headRow(await money(r), 'usage attempt');
 
 const stepOf = async (r: Ready) => headRow(await steps(r), 'story play step');
 
@@ -274,9 +273,7 @@ async function result(r: Ready, text?: string) {
 async function markByErasure(r: Ready): Promise<void> {
   const text = `elsewhere ${randomUUID()}`;
   const other = headRow(
-    await captureBodies(h.db, r.input, [
-      { text, mediaType: 'text/plain' },
-    ]),
+    await captureBodies(h.db, r.input, [{ text, mediaType: 'text/plain' }]),
     'erasure body',
   );
   await eraseContent(h.fx.runtime, r.storyId, other.digest);
@@ -491,10 +488,7 @@ test('release against authorize has exactly one winner', async () => {
     } else {
       winners.add('authorize');
       assert.equal(authorized.kind, 'authorized', JSON.stringify(authorized));
-      assert.deepEqual(
-        [row.status, usage.state],
-        ['dispatched', 'authorized'],
-      );
+      assert.deepEqual([row.status, usage.state], ['dispatched', 'authorized']);
       await finish(r, reserved);
     }
   }

@@ -1,105 +1,65 @@
 # MONO-FIX-INV | working list
 
-Snapshot at `cdcbae981`, 2026-12-11. This page is the index. The rows live in [evidence/](evidence/). A later chat reads this page and filters the evidence file. It does not rerun the repository lint to reconstruct the list.
+Position on `main` after the 2026-12-18 fix rounds. This page is the index; the rows are in [evidence/](evidence/). A later chat reads this page and filters the evidence file; it does not rerun the repository lint to reconstruct the list.
 
-**Clearing a slice.** Fix the code. Run that workspace's `eslint . --max-warnings 0` (or the matching command below). Delete the cleared rows from the evidence file and set the status here to `clear`. Line numbers are from the re-lint after the 2026-12-11 rule change, not from `cdcbae981`.
+Columns of `evidence/lint.tsv`: `workspace`, `file`, `line`, `column`, `rule`, `group`, `severity`, `message`.
 
-Filter example, from this directory:
+## Position
 
-```bash
-awk -F '\t' '$1 == "apps/api" && $6 == "typescript"' evidence/lint.tsv
-```
+| Command                | Result on `main`                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- |
+| `pnpm typecheck`       | PASS, 54 of 54 tasks                                                                                    |
+| `pnpm lint:deps`       | PASS, no violations                                                                                     |
+| `pnpm lint`            | FAIL, 30 rows in two places: `apps/api` 15 and `root` 15 ([Lint](#lint--30-rows--evidencelinttsv))      |
+| `pnpm knip`            | FAIL, about 350 findings ([Knip](#knip--evidenceknip-txt))                                              |
+| `pnpm format:check`    | FAIL, 12 files and one Helm template ([Prettier](#prettier--13-paths--evidenceprettier-unformattedtxt)) |
+| `pnpm check:structure` | PASS                                                                                                    |
 
-Columns: `workspace`, `file`, `line`, `column`, `rule`, `group`, `severity`, `message`. Groups: `typescript`, `naming-other`, `naming-snake-key`, `naming-wire-caps` (a variable copying a provider's caps, or `isOAuthEnvSatisfied`), `node`, `local-style`, `imports`, `react-a11y`, `framework`, `other`.
+Every other workspace is clear of strict lint: the document-collections, apps/web, stories, usage, storyteller, temporal-payloads, models, design-system, db, cache, entitlements, authn and story-play packages, and the three tools. Integration, durable, end-to-end and cluster tests were not run for any of them; they were checked by typecheck and by reading.
 
-## Already clear
+## Lint | 30 rows | evidence/lint.tsv
 
-`packages/web/admin`, `packages/web/document-viewer`, `packages/web/http`, `packages/web/library`, `packages/foundation/object-storage`, `packages/web/story-workbench`, `packages/web/stories`, `packages/web/story-play`, `packages/domain/story-play`, `tools/verification`. Their lint exits 0. They have no rows.
+These rows need a decision or a change outside the slice; none is a code-effort problem.
 
-## Lint | 1,368 rows | evidence/lint.tsv
+| Where      | Rows | Rule and cause                                                                                                                                                                                                                            | What it needs                                                                                               |
+| ---------- | ---: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `apps/api` |   10 | `no-extraneous-class`: Nest `@Module` classes with a static `register()`. The framework requires the decorated class.                                                                                                                     | Owner decision: typescript-eslint's `allowWithDecorator` is the documented option for decorator frameworks. |
+| `apps/api` |    2 | `no-unsafe-class-instance-assignment`: the options literal passed to `NestFactory.create`, whose parameter type is a class.                                                                                                               | Owner decision, or a Nest-typed options helper.                                                             |
+| `apps/api` |    3 | `no-unsafe-enum-comparison` in `request-span-admission.ts`: OpenTelemetry's `SpanKind` and `SpanStatusCode` are typed twice (CJS typings through `ReadableSpan`, ESM typings for the imports).                                            | Align the observability package's exported types or the resolution mode.                                    |
+| `root`     |    5 | `no-control-regex`: terminal-escape patterns in `infra-presentation.test.mjs`, `topology-presentation.test.mjs`, `diagnostic-engine.mjs` (2), `live-http.mjs`.                                                                            | Each needs a judgment: the control characters are the point of the pattern.                                 |
+| `root`     |    4 | `import-x/no-extraneous-dependencies`: `yaml` twice, `@opentelemetry/api`, `@opentelemetry/sdk-logs`, imported from root test files and not declared at the root.                                                                         | A `package.json` change and lockfile update.                                                                |
+| `root`     |    3 | `no-require-imports` in `.cursor/hooks/model-budget-guard.test.cjs`, a CommonJS hook file.                                                                                                                                                | Convert the hook to ESM or decide the CommonJS file stays.                                                  |
+| `root`     |    3 | `.dependency-cruiser.cjs` (unused constant) and `scripts/repo-tools/check-structure.mjs` (empty block): protected quality controls. `infra/environments/release/web-e1-artifact-qualification.test.mjs` (dynamic delete): a blocked path. | A tooling issue authorized to edit the controls; the release path needs its own authorization.              |
 
-Re-recorded 2026-12-11 after the naming and program-entry rules. The first snapshot had 5,616 rows. Copied keys, unused `_` bindings, class and story names, program shebangs and `process.exit`, and everything under `work/archive/` are no longer rows. What remains is a real miss against the current rules. Ten of the rows are warnings; `--max-warnings 0` still fails the script.
+## Dependency rules | clear
 
-**Model.** `cheap` is a fast model: the edit is local and must not change behavior (renames, import style, braces, `void`, a described disable on an intentional empty stub). `careful` is a slower model: removing `!`, typing `any`, deleting a condition, an `async` with no `await`, a deprecated call, a floating promise, an experimental Node API, an architecture import, or an unused export. The wrong edit changes behavior or a boundary. `split` means both piles are large enough to assign separately. Cheap and careful counts are the rows in that workspace.
+`pnpm lint:deps` passes: the infra workspaces and the `web-http` owner-refusal rule removed the 13 recorded errors.
 
-| Group       | Model   |  Rows | What it is                                                                                                                                                                                                                                                                                         |
-| ----------- | ------- | ----: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| typescript  | careful | 3,732 | Strict and stylistic typescript-eslint. Largest rules: `no-non-null-assertion` 845, `no-unsafe-member-access` 525, `restrict-template-expressions` 370, `require-await` 363. The mechanical subset (type-import style, `dot-notation`, `void`, empty stubs) is counted as cheap on each workspace. |
-| local-style | cheap   |    75 | Nested ternaries, braces, undescribed disable comments.                                                                                                                                                                                                                                            |
-| naming      | cheap   |    53 | Local `UPPER_CASE` and one-letter names (31), names with an underscore that are not an unused `_` binding (14, including `old_string`, `new_string`, `base_digest`, `REDIS_URL` and `close_`), and variables that copy a provider's caps (`imageID`, `podIP`) or say `isOAuthEnvSatisfied` (8).    |
-| imports     | cheap   |    40 | Duplicate imports 37, three devDependency imports.                                                                                                                                                                                                                                                 |
-| other       | cheap   |    26 | `no-useless-assignment` 7, `no-control-regex` 5, four unused disables, `preserve-caught-error` 4, `no-redeclare` 3, `no-empty` 3. The regex and caught-error rows are the exception: leave those for a careful pass.                                                                               |
-| node        | careful |    16 | Experimental Node APIs on the declared `>=24.19.0 <25` range: `EventSource`, `module.register`, `module.registerHooks`, and `zlib` zstd. Allowing one is a product decision, not a rewrite.                                                                                                        |
-| react-a11y  | careful |    16 | React and accessibility, including the 10 warnings. Keyboard and label fixes change what the control does.                                                                                                                                                                                         |
-| framework   | careful |     5 | TanStack Query. Dependency arrays and query options.                                                                                                                                                                                                                                               |
+## Typecheck | clear
 
-| Workspace                              | Status | Model   | Total | Cheap | Careful |
-| -------------------------------------- | ------ | ------- | ----: | ----: | ------: |
-| packages/domain/story-play             | clear  | careful |     0 |     0 |       0 |
-| packages/platform/document-collections | open   | careful |   485 |     0 |     485 |
-| apps/web                               | open   | careful |   129 |     0 |     129 |
-| root                                   | open   | careful |    48 |     0 |      48 |
-| packages/domain/stories                | open   | careful |   110 |     0 |     110 |
-| apps/api                               | open   | careful |    27 |     0 |      27 |
-| packages/ai/models                     | open   | careful |    52 |     0 |      52 |
-| packages/commerce/usage                | open   | careful |    82 |     0 |      82 |
-| packages/domain/storyteller            | open   | careful |    72 |     0 |      72 |
-| packages/foundation/temporal-payloads  | open   | careful |    67 |     0 |      67 |
-| packages/web/story-play                | clear  | split   |     0 |     0 |       0 |
-| packages/foundation/db                 | open   | careful |    32 |     0 |      32 |
-| packages/web/design-system             | open   | careful |    49 |     0 |      49 |
-| packages/platform/authn                | open   | careful |    27 |     0 |      27 |
-| packages/web/stories                   | clear  | split   |     0 |     0 |       0 |
-| packages/web/authn                     | open   | careful |    14 |     0 |      14 |
-| packages/foundation/cache              | open   | careful |    25 |     0 |      25 |
-| tools/storyteller-publish              | open   | careful |    26 |     0 |      26 |
-| tools/db-migrations                    | open   | careful |    26 |     0 |      26 |
-| packages/commerce/entitlements         | open   | careful |    28 |     0 |      28 |
-| packages/ai/agents                     | open   | careful |    19 |     0 |      19 |
-| tools/api-integration                  | open   | careful |    13 |     0 |      13 |
-| packages/foundation/observability      | open   | careful |     7 |     0 |       7 |
-| packages/domain/admin                  | open   | careful |    15 |     0 |      15 |
-| packages/foundation/text-versioning    | open   | careful |    17 |     0 |      17 |
-| packages/domain/content-packages       | open   | careful |    14 |     0 |      14 |
-| apps/worker                            | open   | careful |     4 |     0 |       4 |
-| packages/web/story-workbench           | clear  | cheap   |     0 |     0 |       0 |
-| tools/verification                     | clear  | cheap   |     0 |     0 |       0 |
-
-`root` is everything outside `apps/`, `packages/` and `tools/`. 132 of its 145 rows are under `infra/`.
-
-## Dependency rules | 13 errors | evidence/lint-deps.txt
-
-Recorded after the packages were built, which is the CI order. Status: open. **Model: careful.** These are package boundaries. A rename does not fix them.
-
-| Rule                      | Rows | Where                                                                                                                   |
-| ------------------------- | ---: | ----------------------------------------------------------------------------------------------------------------------- |
-| web-peer-isolation        |    4 | `packages/web/story-play` (3) and `packages/web/stories` (1) import `packages/web/authn`                                |
-| no-cross-package-relative |    9 | `tools/verification` reaches into `infra/verification` (6); `apps/web/e2e/support` reaches into `infra/development` (3) |
-
-No cycles. No other architecture law fired.
-
-## Typecheck | 1 error
-
-Status: open. **Model: careful.** One error, and the fix has to keep `exactOptionalPropertyTypes` intact.
-
-`packages/foundation/temporal-payloads/test/unit/converter.test.ts:299` — `TS2412`, `undefined` is not assignable to `Error` under `exactOptionalPropertyTypes`. The other 53 typecheck tasks passed.
+All 54 tasks pass. The recorded `exactOptionalPropertyTypes` error is gone, and two regressions that earlier lint passes introduced (the `story-play` build and a renamed test variable in `document-collections`) are fixed.
 
 ## Knip | evidence/knip.txt
 
-Status: open. **Model: careful.** Thirty workspaces are on `knip-inherited.json`, so the structure gate does not treat their existing findings as a new violation. `pnpm knip` still fails. Deleting an export or a file needs a consumer check. Unused dependencies are the same kind of check.
+Status: open. **Model: careful.** Thirty workspaces are on `knip-inherited.json`, so the structure gate does not treat their existing findings as a new violation. `pnpm knip` still fails. Deleting an export or a file needs a consumer check, because many are used by tests only and Knip's production mode ignores tests.
 
-| Kind                   | Count | Where it concentrates                                                                                   |
-| ---------------------- | ----: | ------------------------------------------------------------------------------------------------------- |
-| Unused exports         |   318 | `infra/platform` 114, `infra/verification` 38, `packages/domain/story-play` 24, `infra/environments` 18 |
-| Unused files           |    54 | `packages/ai/models/src/execution/` 14, `infra/development` 9, `apps/web` 5                             |
-| Unused exported types  |    35 | `packages/domain/story-play` 17, `packages/platform/document-collections` 12                            |
-| Unlisted dependencies  |     8 | observability tests, and archived prototypes                                                            |
-| Unused dependencies    |     4 | three in `packages/ai/models`, `zod` in `tools/api-integration`                                         |
-| Unused devDependencies |     1 | `@testing-library/user-event` in `packages/web/document-viewer`                                         |
-| Unlisted binaries      |     2 | `script`, `helmfile`                                                                                    |
-| Unresolved imports     |     2 | an archived prototype                                                                                   |
-| Duplicate exports      |     2 | `infra/platform/observability`, `packages/domain/story-play`                                            |
+| Kind                   | Count |
+| ---------------------- | ----: |
+| Unused exports         |   262 |
+| Unused files           |    43 |
+| Unused exported types  |    36 |
+| Unlisted dependencies  |     8 |
+| Unused dependencies    |     4 |
+| Unused devDependencies |     1 |
+| Unlisted binaries      |     2 |
+| Unresolved imports     |     2 |
+| Duplicate exports      |     2 |
+| Configuration hints    |     5 |
 
-## Prettier | 8 files | evidence/prettier-unformatted.txt
+## Prettier | 13 paths | evidence/prettier-unformatted.txt
 
-Status: open (residual). **Model: split.** The 707-file snapshot and 153 follow-on paths are formatted; eight paths remain. Six are production sources at or past the `max-lines` cap (`operations.ts`, `settlement.ts`, four in `domain/story-play`); Prettier adds lines and fails `check:structure` (**careful**: format only with a line-budget fix or exemption). `pvc.yaml` is unparsable Go-template YAML (**careful** tooling: `.prettierignore` extension). `knip.json` is a quality-control file (no trailing newline by policy; do not hand-edit).
+Status: open (residual). The listed `story-play`, `usage` and archive sources are on purpose unformatted: Prettier wraps their long lines, which lengthens functions the structure gate already tolerates (`generateStep` 509 to 513 lines), and the gate refuses growth. Formatting them needs those functions split, or an owner decision on the structure baseline. `infra/platform/object-storage/providers/seaweedfs/chart/templates/pvc.yaml` is a Helm template Prettier cannot parse; it belongs in `.prettierignore` beside the other chart templates.
+
+## Pre-existing test failures found on the way
+
+Run on clean `main`, not caused by lint edits: `tools/api-integration` 1 failing unit test (invalid-port configuration); `tools/db-migrations` 2 (journal digest, frozen baseline digest); `tools/storyteller-publish` 15 (`validateReleaseTree` reports a skill `treeDigest` that does not match its prepared digest); six platform install tests under `infra/platform` fail at load with `apiServerAddress must be a quoted string`.

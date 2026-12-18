@@ -1,4 +1,5 @@
-Unused files (54)
+$ knip
+Unused files (43)
 apps/api/src/dev-main.ts                                                                                                
 apps/web/app/(authenticated)/dev/stories/[storyId]/loading.dev.tsx                                                      
 apps/web/app/(authenticated)/dev/stories/[storyId]/page.dev.tsx                                                         
@@ -6,20 +7,8 @@ apps/web/e2e/fixtures/seed.ts
 apps/web/e2e/measure/gates.measure.ts                                                                                   
 apps/web/e2e/measure/playwright.config.ts                                                                               
 eslint.quality.config.mjs                                                                                               
-infra/development/activate-live.mjs                                                                                     
-infra/development/check-db-before-start.mjs                                                                             
-infra/development/compose-members.mjs                                                                                   
-infra/development/disposable-postgres-18.mjs                                                                            
-infra/development/phoenix.mjs                                                                                           
-infra/development/provision-live.mjs                                                                                    
-infra/development/provision-scripted.mjs                                                                                
-infra/development/reconcile-held-openrouter-generation.mjs                                                              
-infra/development/usage-operator.d.mts                                                                                  
 infra/images/release/release-process-env-shim.mjs                                                                       
 infra/platform/common/release-baseline.mjs                                                                              
-infra/verification/fixtures/document-access/credentials.mjs                                                             
-infra/verification/smoke/gateway/long-stream-probe.mjs                                                                  
-infra/verification/smoke/redis/smoke-preflight.mjs                                                                      
 packages/ai/models/src/execution/classify.ts                                                                            
 packages/ai/models/src/execution/execute-generation.ts                                                                  
 packages/ai/models/src/execution/index.ts                                                                               
@@ -35,6 +24,7 @@ packages/ai/models/src/execution/supplier-charge.ts
 packages/ai/models/src/execution/transport.ts                                                                           
 packages/ai/models/src/execution/usd-decimal.ts                                                                         
 packages/platform/authn/scripts/auth.generate.ts                                                                        
+packages/web/stories/src/components/quote-panel.tsx                                                                     
 scripts/repo-tools/headlamp-kubeconfig.mjs                                                                              
 work/archive/2026-12/other/2026-12-09--dev-07e-01-native-type-aware-eslint/eslint.qualify-presets.config.mjs            
 work/archive/2026-12/other/2026-12-09--dev-07e-01-native-type-aware-eslint/eslint.qualify-selected.config.mjs           
@@ -68,85 +58,81 @@ Unlisted dependencies (8)
 @temporalio/testing      …10--domain-capabilities/walkthroughs/prototypes/mastra-reuse/integrated/test/d1.test.mjs:13:41
 @temporalio/worker       …10--domain-capabilities/walkthroughs/prototypes/mastra-reuse/integrated/test/d1.test.mjs:14:36
 ai                       …apabilities/walkthroughs/prototypes/mastra-reuse/workspace-reuse/e1-mastra-tools.test.mjs:7:43
-ai                       …apabilities/walkthroughs/prototypes/mastra-reuse/workspace-reuse/e2-e3-files-git.test.mjs:9:43
+ai                       …pabilities/walkthroughs/prototypes/mastra-reuse/workspace-reuse/e2-e3-files-git.test.mjs:15:43
 Unlisted binaries (2)
 script    infra/development/local-admin.e2e.mjs
 helmfile  infra/kubernetes/tests/render.mjs    
 Unresolved imports (2)
 ../../../../../packages/ai/agents/dist/turn/run-turn.js      …klog/agent-delegation/prototypes/nested-turn.test.mjs:5:25
-../../../../../packages/ai/agents/test/fixtures/scripted-p…  …cklog/agent-delegation/prototypes/nested-turn.test.mjs:9:8
-Unused exports (318)
+../../../../../packages/ai/agents/test/fixtures/scripted-p…  …klog/agent-delegation/prototypes/nested-turn.test.mjs:15:8
+Unused exports (262)
 AppModule                            class     apps/api/src/app.module.ts:29:14                                         
 DRAIN_DEADLINE_MS                              apps/api/src/bootstrap/process-lifecycle.ts:9:14                         
-shutDownGracefully                   function  apps/api/src/bootstrap/process-lifecycle.ts:12:23                        
 exitAfterOutput                      function  apps/api/src/bootstrap/process-lifecycle.ts:57:17                        
 newStoryPath                                   apps/web/e2e/fixtures/first-story.ts:18:14                               
-installEgressGuard                   function  apps/web/e2e/support/egress-guard.ts:41:17                               
-answerNextVersionCheck               function  apps/web/e2e/support/egress-guard.ts:84:17                               
+installEgressGuard                   function  apps/web/e2e/support/egress-guard.ts:42:17                               
+answerNextVersionCheck               function  apps/web/e2e/support/egress-guard.ts:86:17                               
 REQUIRED_ENV                                   apps/web/e2e/support/preconditions.ts:11:14                              
 PRODUCER_FILES                                 apps/web/e2e/support/preconditions.ts:26:14                              
 NotRunError                          class     apps/web/e2e/support/preconditions.ts:43:14                              
 TASK_QUEUE                                     apps/web/e2e/support/producer-env.ts:17:14                               
 WRITER_ROUTES                                  apps/web/e2e/support/producer-env.ts:87:14                               
-buildWorkspace                       function  apps/web/e2e/support/stack.ts:76:23                                      
+buildWorkspace                       function  apps/web/e2e/support/stack.ts:80:23                                      
 script                               function  apps/web/e2e/support/workbench-scripted-model.mjs:49:17                  
 SERVICE_API_ORIGIN                             apps/web/src/config/api-internal-url.ts:6:14                             
-readInjectedReleaseClusterProbe      function  infra/clusters/kind/manager/cli.mjs:41:17                                
+readInjectedReleaseClusterProbe      function  infra/clusters/kind/manager/cli.mjs:48:17                                
 HOST_PROBE_TIMEOUT_MS                          infra/clusters/kind/manager/host-probe.mjs:3:14                          
-IDENTITY_DIR                                   infra/development/host-identity.mjs:24:14                                
-openUsage                            function  infra/development/usage-operator.mjs:38:23                               
-confirmTyped                         function  infra/development/usage-operator.mjs:267:23                              
 REPO_ROOT                                      infra/environments/platform-plan.mjs:5:14                                
 MODES                                          infra/environments/release/web-artifact-fixture.mjs:14:14                
-COUNT_KEYS                                     infra/environments/release/web-artifact-fixture.mjs:16:14                
-SLOW_MS                                        infra/environments/release/web-artifact-fixture.mjs:18:14                
-HELD_MS                                        infra/environments/release/web-artifact-fixture.mjs:19:14                
-CONFIRM_FLAG                                   infra/environments/release/web-e1-artifact-qualification.mjs:20:14       
-CONFIRM_VALUE                                  infra/environments/release/web-e1-artifact-qualification.mjs:21:14       
-LABEL_KEY                                      infra/environments/release/web-e1-artifact-qualification.mjs:22:14       
-RUN_LABEL_KEY                                  infra/environments/release/web-e1-artifact-qualification.mjs:23:14       
-TIMEOUTS                                       infra/environments/release/web-e1-artifact-qualification.mjs:31:14       
-READY_POLL_MS                                  infra/environments/release/web-e1-artifact-qualification.mjs:32:14       
-MIN_MEM_AVAILABLE_GIB                          infra/environments/release/web-e1-artifact-qualification.mjs:33:14       
-probeScript                          function  infra/environments/release/web-e1-artifact-qualification.mjs:109:17      
-upstreamCalls                                  infra/environments/release/web-e1-artifact-qualification.mjs:147:14      
-totalRequests                                  infra/environments/release/web-e1-artifact-qualification.mjs:149:14      
-readTreeEntries                      function  infra/environments/release/web-e1-artifact-qualification.mjs:181:17      
-parseImageInspect                    function  infra/environments/release/web-e1-artifact-qualification.mjs:196:17      
-realDeps                             function  infra/environments/release/web-e1-artifact-qualification.mjs:517:17      
+COUNT_KEYS                                     infra/environments/release/web-artifact-fixture.mjs:23:14                
+SLOW_MS                                        infra/environments/release/web-artifact-fixture.mjs:25:14                
+HELD_MS                                        infra/environments/release/web-artifact-fixture.mjs:26:14                
+CONFIRM_FLAG                                   infra/environments/release/web-e1-artifact-qualification.mjs:27:14       
+CONFIRM_VALUE                                  infra/environments/release/web-e1-artifact-qualification.mjs:28:14       
+LABEL_KEY                                      infra/environments/release/web-e1-artifact-qualification.mjs:29:14       
+RUN_LABEL_KEY                                  infra/environments/release/web-e1-artifact-qualification.mjs:30:14       
+TIMEOUTS                                       infra/environments/release/web-e1-artifact-qualification.mjs:50:14       
+READY_POLL_MS                                  infra/environments/release/web-e1-artifact-qualification.mjs:56:14       
+MIN_MEM_AVAILABLE_GIB                          infra/environments/release/web-e1-artifact-qualification.mjs:57:14       
+probeScript                          function  infra/environments/release/web-e1-artifact-qualification.mjs:245:17      
+upstreamCalls                                  infra/environments/release/web-e1-artifact-qualification.mjs:308:14      
+totalRequests                                  infra/environments/release/web-e1-artifact-qualification.mjs:314:14      
+readTreeEntries                      function  infra/environments/release/web-e1-artifact-qualification.mjs:368:17      
+parseImageInspect                    function  infra/environments/release/web-e1-artifact-qualification.mjs:387:17      
+realDeps                             function  infra/environments/release/web-e1-artifact-qualification.mjs:934:17      
 IMAGE_APP                                      infra/images/common/workspace-graph.mjs:7:14                             
 normalizeRelative                    function  infra/images/common/workspace-graph.mjs:32:17                            
 isNonRuntimePath                     function  infra/images/common/workspace-graph.mjs:50:17                            
 normalizeCtrRef                      function  infra/images/distribution/kind-image-loader.mjs:47:17                    
 discoverKindNodes                    function  infra/images/distribution/kind-image-loader.mjs:416:17                   
-defaultRun                           function  infra/images/distribution/kind-image-loader.mjs:583:17                   
-inspectKindImageOnNode               function  infra/images/distribution/kind-image-loader.mjs:603:17                   
-ensureReleaseGenerationImage         function  infra/images/distribution/kind-image-loader.mjs:753:17                   
+defaultRun                           function  infra/images/distribution/kind-image-loader.mjs:585:17                   
+inspectKindImageOnNode               function  infra/images/distribution/kind-image-loader.mjs:607:17                   
+ensureReleaseGenerationImage         function  infra/images/distribution/kind-image-loader.mjs:831:17                   
 classifyExitCode                     function  infra/monitoring/operation-entrypoint.mjs:13:17                          
 completeOperation                    function  infra/monitoring/operation-entrypoint.mjs:25:17                          
 emitTerminalOperation                function  infra/monitoring/operation-entrypoint.mjs:40:17                          
-beginShellOperation                  function  infra/monitoring/operation-entrypoint.mjs:64:17                          
+beginShellOperation                  function  infra/monitoring/operation-entrypoint.mjs:71:17                          
 MAX_OPERATION_RECORD_BYTES                     infra/monitoring/operation-event.mjs:17:14                               
 RECORD_SOURCE                                  infra/monitoring/operation-event.mjs:18:14                               
 OPERATION_RESULT_CODES                         infra/monitoring/operation-event.mjs:30:14                               
 resolveMonitorStateRoot              function  infra/monitoring/operation-event.mjs:56:17                               
-sanitizeResultCode                   function  infra/monitoring/operation-event.mjs:96:17                               
-sanitizeBoundedLabel                 function  infra/monitoring/operation-event.mjs:108:17                              
-readProcessStartTicks                function  infra/monitoring/operation-event.mjs:176:17                              
-readBootId                           function  infra/monitoring/operation-event.mjs:195:17                              
-readGitIdentityAtOperationBegin      function  infra/monitoring/operation-event.mjs:214:17                              
-validateOperationRecord              function  infra/monitoring/operation-event.mjs:269:17                              
+sanitizeResultCode                   function  infra/monitoring/operation-event.mjs:103:17                              
+sanitizeBoundedLabel                 function  infra/monitoring/operation-event.mjs:118:17                              
+readProcessStartTicks                function  infra/monitoring/operation-event.mjs:199:17                              
+readBootId                           function  infra/monitoring/operation-event.mjs:222:17                              
+readGitIdentityAtOperationBegin      function  infra/monitoring/operation-event.mjs:243:17                              
+validateOperationRecord              function  infra/monitoring/operation-event.mjs:312:17                              
 PLATFORM_SERVICES                              infra/platform/common/render.mjs:15:14                                   
 helmPlatformStdin                    function  infra/platform/common/render.mjs:228:17                                  
 renderPlatformManifestText           function  infra/platform/common/render.mjs:405:17                                  
 FIELD_MANAGER                                  infra/platform/gateway/install.mjs:22:14                                 
 assertBindingsOverlayPermitted       function  infra/platform/object-storage/binding.mjs:188:17                         
 generateObjectStoreAdminCredentials  function  infra/platform/object-storage/providers/seaweedfs/install.mjs:26:17      
-createObjectStorageIdentityReader    function  …ra/platform/object-storage/providers/seaweedfs/mutation-guard.mjs:788:17
+createObjectStorageIdentityReader    function  …ra/platform/object-storage/providers/seaweedfs/mutation-guard.mjs:789:17
 isObjectStoreHelmStorageName         function  infra/platform/object-storage/providers/seaweedfs/observe.mjs:57:17      
 RELEASE_S3_STORAGE_CLASS                       infra/platform/object-storage/release-install.mjs:16:14                  
 planReleaseObjectStorageInstall      function  infra/platform/object-storage/release-install.mjs:115:17                 
-loadPublicObservabilityBundle        function  infra/platform/observability/artifacts.mjs:813:17                        
+loadPublicObservabilityBundle        function  infra/platform/observability/artifacts.mjs:807:17                        
 DEFAULT_LOCK_WAIT_SEC                          infra/platform/observability/custody.mjs:24:14                           
 DEFAULT_KILL_GRACE_MS                          infra/platform/observability/custody.mjs:25:14                           
 OBSERVABILITY_SERVICE                          infra/platform/observability/custody.mjs:26:14                           
@@ -163,34 +149,34 @@ sanitizeSecretObservation            function  infra/platform/observability/inve
 listHelmReleases                     function  infra/platform/observability/inventory.mjs:875:17                        
 fetchHelmManifest                    function  infra/platform/observability/inventory.mjs:926:17                        
 verifyWorkloadImageIdentity          function  infra/platform/observability/readiness.mjs:156:17                        
-resolveHistoryDescriptors            function  infra/platform/observability/readiness.mjs:951:17                        
+resolveHistoryDescriptors            function  infra/platform/observability/readiness.mjs:920:17                        
 RECEIPT_MAX_BYTES                              infra/platform/observability/receipt.mjs:1:14                            
 STRUCTURAL_STATES                              infra/platform/observability/receipt.mjs:14:14                           
 MUTATION_STATES                                infra/platform/observability/receipt.mjs:26:14                           
 KNOWN_REASON_CODES                             infra/platform/observability/receipt.mjs:29:14                           
-parseFixtureManifestDocuments        function  infra/platform/observability/tests/snapshot-fixtures.mjs:434:17          
-BASELINE_DEADLINE_MS                           infra/platform/postgres/bootstrap/custody.mjs:7:14                       
-BASELINE_OUTER_TIMEOUT_MS                      infra/platform/postgres/bootstrap/custody.mjs:8:14                       
+parseFixtureManifestDocuments        function  infra/platform/observability/tests/snapshot-fixtures.mjs:436:17          
+BASELINE_DEADLINE_MS                           infra/platform/postgres/bootstrap/custody.mjs:14:14                      
+BASELINE_OUTER_TIMEOUT_MS                      infra/platform/postgres/bootstrap/custody.mjs:15:14                      
 observeState                         function  infra/platform/postgres/bootstrap/observation-helpers.mjs:10:17          
 platformRead                         function  infra/platform/postgres/bootstrap/observation-helpers.mjs:22:17          
-readBaselineObject                   function  infra/platform/postgres/bootstrap/observation.mjs:16:17                  
-readyEndpoint                        function  infra/platform/postgres/bootstrap/observation.mjs:29:17                  
+readBaselineObject                   function  infra/platform/postgres/bootstrap/observation.mjs:26:17                  
+readyEndpoint                        function  infra/platform/postgres/bootstrap/observation.mjs:49:17                  
 executeAuthorizedReleaseCnpg         function  infra/platform/postgres/bootstrap/release-execution.mjs:4:17             
 collectReleaseCnpgProbe              function  infra/platform/postgres/bootstrap/release-observation.mjs:3:17           
 assessReleaseCnpg                    function  infra/platform/postgres/bootstrap/release-plan.mjs:108:17                
 TOPOLOGY_READINESS_TIMEOUT_MS                  infra/platform/postgres/cluster-readiness.mjs:6:14                       
 TOPOLOGY_READINESS_POLL_MS                     infra/platform/postgres/cluster-readiness.mjs:7:14                       
 RELEASE_OPERATOR_FIELD_MANAGER                 infra/platform/postgres/config.mjs:14:14                                 
-RELEASE_LAB_LABEL_KEY                          infra/platform/postgres/release-install.mjs:16:3                         
-RELEASE_LAB_LABEL_VALUE                        infra/platform/postgres/release-install.mjs:17:3                         
-RELEASE_CNPG_MIN_MEMORY_MIB                    infra/platform/postgres/release-install.mjs:18:3                         
-RELEASE_OPERATOR_FIELD_MANAGER                 infra/platform/postgres/release-install.mjs:19:3                         
-assertPositiveCnpgInstances                    infra/platform/postgres/release-install.mjs:23:3                         
-assessCnpgClusterTopologyReadiness             infra/platform/postgres/release-install.mjs:24:3                         
-resolveExpectedCnpgInstances                   infra/platform/postgres/release-install.mjs:25:3                         
-executeAuthorizedReleaseCnpg                   infra/platform/postgres/release-install.mjs:34:10                        
-collectReleaseCnpgProbe                        infra/platform/postgres/release-install.mjs:36:10                        
-installReleaseCnpg                   function  infra/platform/postgres/release-install.mjs:42:17                        
+RELEASE_LAB_LABEL_KEY                          infra/platform/postgres/release-install.mjs:24:3                         
+RELEASE_LAB_LABEL_VALUE                        infra/platform/postgres/release-install.mjs:25:3                         
+RELEASE_CNPG_MIN_MEMORY_MIB                    infra/platform/postgres/release-install.mjs:26:3                         
+RELEASE_OPERATOR_FIELD_MANAGER                 infra/platform/postgres/release-install.mjs:27:3                         
+assertPositiveCnpgInstances                    infra/platform/postgres/release-install.mjs:31:3                         
+assessCnpgClusterTopologyReadiness             infra/platform/postgres/release-install.mjs:32:3                         
+resolveExpectedCnpgInstances                   infra/platform/postgres/release-install.mjs:33:3                         
+executeAuthorizedReleaseCnpg                   infra/platform/postgres/release-install.mjs:42:10                        
+collectReleaseCnpgProbe                        infra/platform/postgres/release-install.mjs:44:10                        
+installReleaseCnpg                   function  infra/platform/postgres/release-install.mjs:49:17                        
 TOPOLOGY_READINESS_TIMEOUT_MS                  infra/platform/postgres/topology.mjs:3:3                                 
 TOPOLOGY_READINESS_POLL_MS                     infra/platform/postgres/topology.mjs:4:3                                 
 isOperatorDeploymentAvailable                  infra/platform/postgres/topology.mjs:8:3                                 
@@ -228,79 +214,29 @@ statusRabbitmqInstall                function  infra/platform/rabbitmq/install.m
 LEGACY_BROKER_NAME                             infra/platform/rabbitmq/inventory.mjs:15:14                              
 OPERATOR_NAMESPACE                             infra/platform/rabbitmq/inventory.mjs:18:14                              
 vendorObjectToIdentity               function  infra/platform/rabbitmq/inventory.mjs:88:17                              
-readCrdState                         function  infra/platform/rabbitmq/inventory.mjs:234:17                             
-readInventoryIdentity                function  infra/platform/rabbitmq/inventory.mjs:335:17                             
-listAllRabbitmqClusters              function  infra/platform/rabbitmq/inventory.mjs:396:17                             
+readCrdState                         function  infra/platform/rabbitmq/inventory.mjs:239:17                             
+readInventoryIdentity                function  infra/platform/rabbitmq/inventory.mjs:340:17                             
+listAllRabbitmqClusters              function  infra/platform/rabbitmq/inventory.mjs:401:17                             
 isGenericallyEmpty                   function  infra/platform/rabbitmq/readiness.mjs:35:17                              
 quantityCompatible                   function  infra/platform/rabbitmq/readiness.mjs:61:17                              
 brokerSpecShapeAcceptable            function  infra/platform/rabbitmq/readiness.mjs:128:17                             
-DEFAULT_LOCK_WAIT_SEC                          infra/platform/redis/custody.mjs:31:14                                   
-DEFAULT_KILL_GRACE_MS                          infra/platform/redis/custody.mjs:32:14                                   
-REFUSED_REDIS_RUNNER_ENV_KEYS                  infra/platform/redis/custody.mjs:34:14                                   
-readPendingReceipt                   function  infra/platform/redis/custody.mjs:126:17                                  
-writePendingReceipt                  function  infra/platform/redis/custody.mjs:175:17                                  
-updatePendingReceipt                 function  infra/platform/redis/custody.mjs:196:17                                  
+DEFAULT_LOCK_WAIT_SEC                          infra/platform/redis/custody.mjs:33:14                                   
+DEFAULT_KILL_GRACE_MS                          infra/platform/redis/custody.mjs:34:14                                   
+REFUSED_REDIS_RUNNER_ENV_KEYS                  infra/platform/redis/custody.mjs:36:14                                   
+readPendingReceipt                   function  infra/platform/redis/custody.mjs:128:17                                  
+writePendingReceipt                  function  infra/platform/redis/custody.mjs:177:17                                  
+updatePendingReceipt                 function  infra/platform/redis/custody.mjs:198:17                                  
 assertRedisHelmRunnerEnv             function  infra/platform/redis/install.mjs:51:17                                   
-EXPECTED_REDIS_CONFIG_VALUES                   infra/platform/redis/readiness.mjs:23:14                                 
-redisConfigSha256                    function  infra/platform/redis/readiness.mjs:106:17                                
-serviceShapeCompatible               function  infra/platform/redis/readiness.mjs:114:17                                
-deploymentRolloutReady               function  infra/platform/redis/readiness.mjs:142:17                                
-captureObservationSnapshot           function  infra/platform/redis/readiness.mjs:697:17                                
-assessReadyEndpoints                 function  infra/platform/redis/readiness.mjs:832:17                                
+EXPECTED_REDIS_CONFIG_VALUES                   infra/platform/redis/readiness.mjs:20:14                                 
+redisConfigSha256                    function  infra/platform/redis/readiness.mjs:103:17                                
+serviceShapeCompatible               function  infra/platform/redis/readiness.mjs:111:17                                
+deploymentRolloutReady               function  infra/platform/redis/readiness.mjs:139:17                                
+captureObservationSnapshot           function  infra/platform/redis/readiness.mjs:710:17                                
+assessReadyEndpoints                 function  infra/platform/redis/readiness.mjs:848:17                                
 SMOKE_NAMESPACE_PATTERN                        infra/platform/redis/smoke-proof.mjs:18:14                               
-normalizeRedisStdout                 function  infra/platform/redis/smoke-proof.mjs:85:17                               
-parseRedisBulkReply                  function  infra/platform/redis/smoke-proof.mjs:110:17                              
-execClientRedisCli                   function  infra/platform/redis/smoke-proof.mjs:913:17                              
-BOUNDED_LOAD_SCHEMA                            infra/verification/chaos/bounded-load.mjs:5:14                           
-assertSafePodDeleteArgv              function  infra/verification/chaos/controller.mjs:55:17                            
-controllerOutcome                    function  infra/verification/chaos/controller.mjs:174:17                           
-usage                                function  infra/verification/chaos/controller.mjs:238:17                           
-runExecuteChaos                      function  infra/verification/chaos/controller.mjs:261:17                           
-LIVE_GAME_DRIVER_SCHEMA                        infra/verification/chaos/live-game-driver.mjs:6:14                       
-LIVE_ORACLE_SCHEMA                             infra/verification/chaos/live-oracle.mjs:7:14                            
-detectDuplicateAppliedEffects        function  infra/verification/chaos/live-oracle.mjs:17:17                           
-LAB_CLUSTER_NAME                               infra/verification/chaos/preflight.mjs:10:14                             
-APP_NAMESPACES                                 infra/verification/chaos/preflight.mjs:14:14                             
-readKindClusters                     function  infra/verification/chaos/preflight.mjs:80:17                             
-readCurrentKubeContext               function  infra/verification/chaos/preflight.mjs:95:17                             
-readClusterUid                       function  infra/verification/chaos/preflight.mjs:113:17                            
-readMemAvailableKib                  function  infra/verification/chaos/preflight.mjs:134:17                            
-deploymentImageDigestsFromManifest   function  infra/verification/chaos/preflight.mjs:208:17                            
-podRecordFromK8s                     function  infra/verification/chaos/preflight.mjs:233:17                            
-verifyReleaseOwnersAgainstCluster    function  infra/verification/chaos/preflight.mjs:268:17                            
-resolvePodDeployment                 function  infra/verification/chaos/preflight.mjs:344:17                            
-snapshotPods                         function  infra/verification/chaos/preflight.mjs:359:17                            
-assertSafeRunId                      function  infra/verification/chaos/preflight.mjs:416:17                            
-DRIVER_SCHEMA                                  infra/verification/chaos/scripted-driver.mjs:8:14                        
-verifyScriptedProbe                  function  infra/verification/chaos/scripted-driver.mjs:170:17                      
-PREFLIGHT_COMMAND_CAP_MS                       infra/verification/diagnostic-live.mjs:36:14                             
-INVENTORY_COMMAND_CAP_MS                       infra/verification/diagnostic-live.mjs:37:14                             
-observe                              function  infra/verification/diagnostic-live.mjs:263:17                            
-IMPORTER_SECRET                                …/verification/release-acceptance/content-bootstrap/credentials.mjs:11:14
-READER_SECRET                                  …/verification/release-acceptance/content-bootstrap/credentials.mjs:12:14
-READER_IDENTITY                                …/verification/release-acceptance/content-bootstrap/credentials.mjs:13:14
-INSTALL_SCRIPT                                 …a/verification/release-acceptance/release-acceptance-preflight.mjs:15:14
-BUILD_RELEASE_IMAGES_SCRIPT                    …a/verification/release-acceptance/release-acceptance-preflight.mjs:16:14
-parseImagesPin                       function  …a/verification/release-acceptance/release-acceptance-preflight.mjs:88:17
-loadPinnedReleaseImages              function  …/verification/release-acceptance/release-acceptance-preflight.mjs:105:17
-readReleaseSourceIdentity            function  …/verification/release-acceptance/release-acceptance-preflight.mjs:144:17
-releaseImageDigestMismatch           function  …/verification/release-acceptance/release-acceptance-preflight.mjs:163:17
-readActiveKubeContext                function  …/verification/release-acceptance/release-acceptance-preflight.mjs:180:17
-classifyForeignKubeContext           function  …/verification/release-acceptance/release-acceptance-preflight.mjs:193:17
-classifyReleasePlanStages            function  …/verification/release-acceptance/release-acceptance-preflight.mjs:210:17
-RELEASE_IMAGES                                 infra/verification/release-acceptance/turn03/preflight.mjs:14:14         
-parseEnvFileContent                  function  infra/verification/release-acceptance/turn03/preflight.mjs:34:17         
-isOAuthEnvSatisfied                  function  infra/verification/release-acceptance/turn03/preflight.mjs:62:17         
-KIND_CROSS_POD_GATES                           infra/verification/release-acceptance/turn03/report.mjs:18:14            
-assertNotAuthFailure                 function  infra/verification/release-acceptance/turn03/trace-route.mjs:55:17       
-readOpeningPreview                   function  infra/verification/release-acceptance/turn03/trace-route.mjs:119:17      
-readStorySnapshot                    function  infra/verification/release-acceptance/turn03/trace-route.mjs:135:17      
-readHistoricalScene                  function  infra/verification/release-acceptance/turn03/trace-route.mjs:168:17      
-readReceipt                          function  infra/verification/release-acceptance/turn03/trace-route.mjs:186:17      
-observeResources                     function  infra/verification/resource-snapshot.mjs:63:17                           
-LONG_STREAM_DEADLINE_S                         infra/verification/smoke/gateway/long-stream.mjs:7:14                    
-LONG_STREAM_TOLERANCE_S                        infra/verification/smoke/gateway/long-stream.mjs:10:14                   
-createProofNamespace                 function  infra/verification/smoke/object-storage/proof.mjs:91:17                  
+normalizeRedisStdout                 function  infra/platform/redis/smoke-proof.mjs:83:17                               
+parseRedisBulkReply                  function  infra/platform/redis/smoke-proof.mjs:108:17                              
+execClientRedisCli                   function  infra/platform/redis/smoke-proof.mjs:1016:17                             
 DEFINITION_CAPS                                packages/ai/agents/src/composition/definition.ts:26:14                   
 stateOf                              function  packages/commerce/entitlements/src/features.ts:57:23                     
 MAX_MEASUREMENTS                               packages/commerce/usage/src/inputs.ts:10:14                              
@@ -308,22 +244,22 @@ outcome                                        packages/commerce/usage/src/input
 LOCK_WAIT                                      packages/commerce/usage/src/transaction.ts:13:14                         
 DENY_REASONS                                   packages/commerce/usage/src/transaction.ts:16:14                         
 ALIAS_MAX                                      packages/domain/stories/src/configuration/alias.ts:1:14                  
-consentCoversOpening                 function  packages/domain/story-play/src/commands/continue-opening.ts:56:17        
-createLaunchStory                    function  packages/domain/story-play/src/commands/launch.ts:183:23                 
+consentCoversOpening                 function  packages/domain/story-play/src/commands/continue-opening.ts:53:17        
+createLaunchStory                    function  packages/domain/story-play/src/commands/launch.ts:182:23                 
 routeIdentityMatchesPolicy           function  packages/domain/story-play/src/commands/story-execution-mode.ts:20:17    
 EXECUTION_MODES                                packages/domain/story-play/src/db/tables/gameplay.ts:49:14               
-RECONCILE_BATCH                                packages/domain/story-play/src/execution/recovery/queries.ts:3:14        
-HELD_RESOLVED_CODE                             packages/domain/story-play/src/execution/recovery/reconcile.ts:40:14     
-EXECUTION_ENDED_CODE                           packages/domain/story-play/src/execution/recovery/reconcile.ts:42:14     
+RECONCILE_BATCH                                packages/domain/story-play/src/execution/recovery/queries.ts:4:14        
+HELD_RESOLVED_CODE                             packages/domain/story-play/src/execution/recovery/reconcile.ts:36:14     
+EXECUTION_ENDED_CODE                           packages/domain/story-play/src/execution/recovery/reconcile.ts:38:14     
 RECONCILE_SCHEDULE_ID                          packages/domain/story-play/src/execution/recovery/schedule.ts:7:14       
 RECONCILE_WORKFLOW_TYPE                        packages/domain/story-play/src/execution/recovery/schedule.ts:8:14       
 ATTEMPT_WORKFLOW_TYPE                          packages/domain/story-play/src/execution/start.ts:15:14                  
 changeOf                             function  packages/domain/story-play/src/inspection/publication-changes.ts:77:17   
-versionsAt                           function  packages/domain/story-play/src/publication/writer-references.ts:110:23   
-loadObservations                     function  packages/domain/story-play/src/publication/writer-references.ts:134:23   
-loadAdoptionScopes                   function  packages/domain/story-play/src/publication/writer-references.ts:168:23   
+versionsAt                           function  packages/domain/story-play/src/publication/writer-references.ts:116:23   
+loadObservations                     function  packages/domain/story-play/src/publication/writer-references.ts:140:23   
+loadAdoptionScopes                   function  packages/domain/story-play/src/publication/writer-references.ts:174:23   
 ARCHIVE_PAGE                                   packages/domain/story-play/src/reads/archive.ts:30:14                    
-decodePublicationCursor              function  packages/domain/story-play/src/reads/publications.ts:105:17              
+decodePublicationCursor              function  packages/domain/story-play/src/reads/publications.ts:107:17              
 MAX_ACTIVE_DRAFTS                              packages/domain/story-play/src/workspace/drafts/capacity.ts:5:14         
 MAX_ACTIVE_DRAFT_BYTES                         packages/domain/story-play/src/workspace/drafts/capacity.ts:6:14         
 MOUNT_AREAS                                    packages/domain/story-play/src/workspace/move.ts:10:14                   
@@ -334,7 +270,7 @@ correlationOf                                  packages/domain/story-play/src/wr
 grepInputSchema                                packages/domain/story-play/src/writing/tools/workspace.ts:53:14          
 CLAIM_THRESHOLD_BYTES                          packages/foundation/temporal-payloads/src/claim-check.ts:21:14           
 PayloadTooLargeError                 class     packages/foundation/temporal-payloads/src/claim-check.ts:29:14           
-toLogicalPath                        function  …-collections/src/adapters/mastra-filesystem/edition-filesystem.ts:312:17
+toLogicalPath                        function  …-collections/src/adapters/mastra-filesystem/edition-filesystem.ts:311:17
 DEFAULT_LIMIT                                  …/platform/document-collections/src/collections/list-collections.ts:18:14
 MAX_LIMIT                                      …/platform/document-collections/src/collections/list-collections.ts:19:14
 MAX_NAME_QUERY_LENGTH                          …/platform/document-collections/src/collections/list-collections.ts:20:14
@@ -347,19 +283,19 @@ decodeListCursor                     function  …platform/document-collections/
 userIdSchema                                   …ckages/platform/document-collections/src/collections/validation.ts:10:14
 grantRoleSchema                                …ckages/platform/document-collections/src/collections/validation.ts:11:14
 titleWithinBounds                    function  …ckages/platform/document-collections/src/collections/validation.ts:39:17
-batchSchema                                    packages/platform/document-collections/src/documents/changes.ts:57:14    
+batchSchema                                    packages/platform/document-collections/src/documents/changes.ts:60:14    
 MAX_PATH_UTF16                                 packages/platform/document-collections/src/documents/path.ts:2:14        
 MAX_PATH_BYTES                                 packages/platform/document-collections/src/documents/path.ts:3:14        
 MAX_PATH_SEGMENTS                              packages/platform/document-collections/src/documents/path.ts:4:14        
-isSerializationFailure               function  packages/platform/document-collections/src/operations.ts:39:17           
+isSerializationFailure               function  packages/platform/document-collections/src/operations.ts:47:17           
 MAX_GREP_PATTERN_LENGTH                        packages/platform/document-collections/src/search/grep.ts:22:14          
 MAX_SCAN_BYTES                                 packages/platform/document-collections/src/search/grep.ts:24:14          
 DEFAULT_PAGE_SIZE                              packages/platform/document-collections/src/search/grep.ts:26:14          
 DEFAULT_PAGE_MAX_BYTES                         packages/platform/document-collections/src/search/grep.ts:28:14          
 MAX_CURSOR_LENGTH                              packages/platform/document-collections/src/search/search.ts:34:14        
 DEFAULT_SEARCH_TIMEOUT_MS                      packages/platform/document-collections/src/search/search.ts:35:14        
-validateQuery                        function  packages/platform/document-collections/src/search/search.ts:170:17       
-buildWorkingStatement                function  packages/platform/document-collections/src/search/search.ts:854:17       
+validateQuery                        function  packages/platform/document-collections/src/search/search.ts:172:17       
+buildWorkingStatement                function  packages/platform/document-collections/src/search/search.ts:855:17       
 CardFooter                                     packages/web/design-system/src/components/card.tsx:97:3                  
 CardTitle                                      packages/web/design-system/src/components/card.tsx:98:3                  
 CardAction                                     packages/web/design-system/src/components/card.tsx:99:3                  
@@ -375,11 +311,9 @@ TABLE_ROWS_TOTAL                               packages/web/design-system/storie
 TABLE_ROWS_RENDERED                            packages/web/design-system/stories/fixtures/neutral-composition.tsx:58:14
 TABLE_PAGE_COUNT                               packages/web/design-system/stories/fixtures/neutral-composition.tsx:59:14
 INERT_TEXT_LENGTH                              packages/web/design-system/stories/fixtures/neutral-composition.tsx:60:14
-usd                                            packages/web/stories/src/components/quote-panel.tsx:3:14                 
-fetchHome                            function  packages/web/stories/src/queries.ts:71:17                                
-fetchStoryPage                       function  packages/web/stories/src/queries.ts:81:17                                
-formatMicrousd                       function  packages/web/story-play/src/components/choice-list.tsx:10:17             
-assertReleaseDownAllowlist           function  scripts/repo-tools/stack-lifecycle.mjs:47:17                             
+fetchHome                            function  packages/web/stories/src/queries.ts:76:17                                
+fetchStoryPage                       function  packages/web/stories/src/queries.ts:86:17                                
+assertReleaseDownAllowlist           function  scripts/repo-tools/stack-lifecycle.mjs:55:17                             
 INFRA_SUITE                                    tools/verification/runner/catalog.mjs:14:14                              
 DEFAULT_COMMAND_TIMEOUT_MS                     tools/verification/runner/execute.mjs:19:14                              
 SHUTDOWN_GRACE_MS                              tools/verification/runner/execute.mjs:20:14                              
@@ -394,13 +328,13 @@ recomputeCounts                      function  tools/verification/runner/report.
 INFRA_MANIFEST_SCHEMA_VERSION                  tools/verification/suites/infra/manifest.mjs:7:14                        
 INFRA_SECTION_DEFINITIONS                      tools/verification/suites/infra/manifest.mjs:24:14                       
 INFRA_MANIFEST                                 tools/verification/suites/infra/manifest.mjs:49:14                       
-Unused exported types (35)
+Unused exported types (36)
 ObjectStorageTarget          interface  apps/web/e2e/support/producer-env.ts:21:18                                      
-ServiceName                  type       apps/web/e2e/support/stack.ts:34:13                                             
-StaleRevision                type       packages/domain/stories/src/stories/results.ts:15:13                            
-OpeningBlock                 type       packages/domain/story-play/src/commands/continue-opening.ts:33:13               
+ServiceName                  type       apps/web/e2e/support/stack.ts:38:13                                             
+StaleRevision                interface  packages/domain/stories/src/stories/results.ts:21:18                            
+OpeningBlock                 type       packages/domain/story-play/src/commands/continue-opening.ts:30:13               
 QuoteKey                     interface  packages/domain/story-play/src/commands/quote-token.ts:69:18                    
-Quote                        interface  packages/domain/story-play/src/commands/quotes.ts:138:18                        
+Quote                        interface  packages/domain/story-play/src/commands/quotes.ts:136:18                        
 PreviewMessage               type       packages/domain/story-play/src/inspection/live/preview.ts:20:13                 
 OfferedIntention             interface  packages/domain/story-play/src/publication/prepare.ts:48:18                     
 PreparedPassage              type       packages/domain/story-play/src/publication/prepare.ts:54:13                     
@@ -412,7 +346,8 @@ LiveWriterPurposePolicy      type       packages/domain/story-play/src/writing/r
 ExecutionBinding             interface  packages/domain/story-play/src/writing/steps/binding.ts:22:18                   
 NativeUnitMaximum            type       packages/domain/story-play/src/writing/steps/binding.ts:31:13                   
 Correlation                  interface  packages/domain/story-play/src/writing/steps/binding.ts:68:18                   
-FinancialDisposition         type       packages/domain/story-play/src/writing/steps/settle.ts:90:13                    
+EvidenceMeasurement          type       packages/domain/story-play/src/writing/steps/binding.ts:78:13                   
+FinancialDisposition         type       packages/domain/story-play/src/writing/steps/settle.ts:86:13                    
 ResolvedDocument             interface  packages/domain/story-play/src/writing/tools/read-observations.ts:21:18         
 HistoryOutput                type       packages/domain/story-play/src/writing/tools/research.ts:54:13                  
 ProfileListItem              interface  packages/domain/storyteller/src/profiles/catalogue.ts:73:18                     
@@ -421,14 +356,14 @@ NameQueryValidation          type       packages/platform/document-collections/s
 CreateCollectionInput        type       packages/platform/document-collections/src/collections/validation.ts:34:13      
 SetGrantRoleInput            type       packages/platform/document-collections/src/collections/validation.ts:35:13      
 RevokeGrantInput             type       packages/platform/document-collections/src/collections/validation.ts:36:13      
-BatchInput                   type       packages/platform/document-collections/src/documents/changes.ts:77:13           
+BatchInput                   type       packages/platform/document-collections/src/documents/changes.ts:80:13           
 ChangedVersion               interface  packages/platform/document-collections/src/documents/edit.ts:36:18              
 VersionAt                    interface  packages/platform/document-collections/src/editions/changes.ts:8:18             
 IncompleteReason             type       packages/platform/document-collections/src/search/grep-scan.ts:13:13            
 GrepEditionMatch             interface  packages/platform/document-collections/src/search/grep-scan.ts:20:18            
 InvalidQueryReason           type       packages/platform/document-collections/src/search/search.ts:64:13               
-InvalidQuery                 type       packages/platform/document-collections/src/search/search.ts:72:13               
-InvalidCursor                type       packages/platform/document-collections/src/search/search.ts:76:13               
+InvalidQuery                 interface  packages/platform/document-collections/src/search/search.ts:72:18               
+InvalidCursor                interface  packages/platform/document-collections/src/search/search.ts:76:18               
 DocumentViewerRange          interface  packages/web/document-viewer/src/document-viewer.tsx:4:18                       
 Duplicate exports (2)
 OBSERVABILITY_OBSERVATION_WORKER_MS|OBSERVATION_BUDGET_MS  infra/platform/observability/identity.mjs          
@@ -439,3 +374,4 @@ Configuration hints (5)
 infra/development/activate-live-lane.mjs          Refine knip.json → (root) → entry pattern (no matches)                
 {index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}  Refine knip.json → apps/api → entry pattern (no matches)              
 {index,cli,main}.{js,cjs,mjs,jsx,ts,cts,mts,tsx}  Refine knip.json → packages/foundation/db → entry pattern (no matches)
+[ELIFECYCLE] Command failed with exit code 1.

@@ -59,11 +59,11 @@ The inventory marks each slice `cheap`, `careful`, or `split`. Cheap slices are 
 
 ## Progress
 
-The snapshot is recorded and was re-linted after the 2026-12-11 rule change. Cheap slices landed on `main`. The careful slice on `change/MONO-FIX-INV-careful` (merged with `main` at MONO-04A) has proven lint 0 for observability, admin, authn-web, text-versioning, agents, content-packages and worker; the temporal-payloads `exactOptionalPropertyTypes` typecheck; and the 13 recorded dependency-cruiser errors (`isOwnerRefusal` moved to `@offscreen/web-http`; infra imported by package name). Document-collections `ContentRow`/`MetadataRow` are type aliases so drizzle `execute` accepts them; that unblocked the worker/content-packages build.
+The 2026-12-18 rounds cleared strict lint in every workspace except two: `apps/api` and the repository root keep 30 rows between them, each needing an owner decision or a change outside this issue ([inventory](INVENTORY.md#lint--30-rows--evidencelinttsv)). `pnpm typecheck` and `pnpm lint:deps` pass. `pnpm knip` and `pnpm format:check` still fail ([Knip](INVENTORY.md#knip--evidenceknip-txt), [Prettier](INVENTORY.md#prettier--13-paths--evidenceprettier-unformattedtxt)). Experimental Node 24 builtins are allowed on the Node plugin configs (`allowExperimental: true`); `module.register` stays because `registerHooks` cannot load OTel's ESM hook specifier.
 
-Experimental Node 24 builtins are allowed on the Node plugin configs (`allowExperimental: true`); `module.register` stays because `registerHooks` cannot load OTel's ESM hook specifier. `ProxyTracerProvider` is replaced by `BasicTracerProvider` + `AlwaysOffSampler`. Agents findings were fixed with guards and `jsonText`, not `!` or `eslint-disable`. `check:structure` refuses `eslint.config.mjs` and the `pnpm-workspace.yaml` packages glob until a selected tooling issue authorizes those control changes.
+Two regressions from the earlier mechanical passes were repaired: `@offscreen/story-play` had stopped compiling (256 type errors) and a `document-collections` test used a mangled variable name. The lesson for the next slices: run the workspace typecheck and its unit tests, not only eslint.
 
-Next: remaining careful lint workspaces (story-play, document-collections, apps/web, stories, …), then Knip.
+Next: the owner decisions in the inventory's lint table, then Knip (with consumer checks), then the Prettier residue.
 
 ## Verification record
 

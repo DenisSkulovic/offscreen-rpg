@@ -43,7 +43,11 @@ test('live lane authority uses exchange-bound evidence, not scripted final settl
       ...stepContext(
         h,
         lane,
-        () => Promise.resolve({ kind: 'unresolved' as const, reason: 'missing-total-cost' as const }),
+        () =>
+          Promise.resolve({
+            kind: 'unresolved' as const,
+            reason: 'missing-total-cost' as const,
+          }),
         await createTestInvoker(id),
       ),
     },

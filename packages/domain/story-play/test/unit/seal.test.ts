@@ -393,7 +393,7 @@ function sealDb(
     },
   };
   const db = {
-    transaction:  (
+    transaction: (
       run: (t: unknown) => Promise<unknown>,
       config?: { accessMode?: string },
     ) => {
@@ -402,7 +402,7 @@ function sealDb(
         return { kind: 'not-needed' };
       }
       opened.push('write');
-      return Promise.resolve(run(tx))
+      return Promise.resolve(run(tx));
     },
   } as unknown as Db;
   const effectInserts = () =>

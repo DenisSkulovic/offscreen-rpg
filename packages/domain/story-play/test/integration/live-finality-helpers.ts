@@ -259,7 +259,11 @@ export async function heldGenerateStep(
       ...stepContext(
         h,
         lane,
-        () => Promise.resolve({ kind: 'unresolved' as const, reason: 'missing-total-cost' as const }),
+        () =>
+          Promise.resolve({
+            kind: 'unresolved' as const,
+            reason: 'missing-total-cost' as const,
+          }),
         await createTestInvoker(generationId),
       ),
     },

@@ -15,10 +15,7 @@ import {
   type StartOutcome,
 } from '../start.js';
 import type { StoryPlayAuthorityByTransport } from '../story-authority.js';
-import {
-  advanceErasure,
-  recordedExecutionState,
-} from './erasure.js';
+import { advanceErasure, recordedExecutionState } from './erasure.js';
 import {
   dueOpeningsQuery,
   erasurePendingQuery,

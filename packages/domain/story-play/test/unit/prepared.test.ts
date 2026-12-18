@@ -95,13 +95,15 @@ test('the Bell release verifies to the exact reviewed bytes and three intentions
     },
   ]);
   // The result shares nothing with the held release.
-  const offered = verified.release
-    .offeredIntentions as unknown as { label: string }[];
+  const offered = verified.release.offeredIntentions as unknown as {
+    label: string;
+  }[];
   headRow(offered, 'expected opening intention').label = 'changed';
   const again = verifyPreparedRelease(release, pin);
   assert.ok(again.status === 'verified');
   assert.equal(
-    headRow(again.release.offeredIntentions, 'expected opening intention').label,
+    headRow(again.release.offeredIntentions, 'expected opening intention')
+      .label,
     'Attend to Iona at the pier',
   );
 });

@@ -172,7 +172,8 @@ function fake(world: World = {}) {
     },
   };
   const db = {
-    transaction:  (run: (handle: unknown) => Promise<unknown>) => Promise.resolve(run(tx)),
+    transaction: (run: (handle: unknown) => Promise<unknown>) =>
+      Promise.resolve(run(tx)),
   } as unknown as Parameters<typeof admitDecision>[0];
   return { db, log, updates };
 }

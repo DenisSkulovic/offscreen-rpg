@@ -63,7 +63,9 @@ test('effect ordinals are contiguous, unique and in commit order under concurren
   // Mixed with provider writes and reads on the same attempt (own pool connections).
   const providerOps = (async () => {
     for (let i = 0; i < 4; i++) {
-      await h.mount().fs.writeFile(`notes/n${String(i)}.md`, `note ${String(i)}`);
+      await h
+        .mount()
+        .fs.writeFile(`notes/n${String(i)}.md`, `note ${String(i)}`);
       await h.mount().fs.readFile('lore/a.md');
     }
   })();
@@ -125,8 +127,8 @@ test('effect ordinals are contiguous, unique and in commit order under concurren
     return value;
   };
   assert.equal(
-    sortedByCommit.filter((o, i, a) => i > 0 && o < prevOrdinal(i, a))
-      .length <= writerCount - 1,
+    sortedByCommit.filter((o, i, a) => i > 0 && o < prevOrdinal(i, a)).length <=
+      writerCount - 1,
     true,
     'commit-return order follows ordinal order (JS resume order may swap only concurrent returns)',
   );

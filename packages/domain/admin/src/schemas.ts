@@ -16,10 +16,13 @@ const utf8Length = (value: string) => new TextEncoder().encode(value).length;
 const hasControlCharacter = (value: string) => /\p{Cc}/u.test(value);
 
 const boundedText = (maxBytes: number) =>
-  z.string().refine((value) => {
-    const length = utf8Length(value);
-    return length >= 1 && length <= maxBytes;
-  }, `1..${String(maxBytes)} UTF-8 bytes`);
+  z.string().refine(
+    (value) => {
+      const length = utf8Length(value);
+      return length >= 1 && length <= maxBytes;
+    },
+    `1..${String(maxBytes)} UTF-8 bytes`,
+  );
 
 /* ---------- Identifiers ---------- */
 

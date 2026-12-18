@@ -150,7 +150,8 @@ function fakeDb(world: World): Db {
       select(selection),
   };
   return {
-    transaction: (run: (handle: unknown) => unknown) => Promise.resolve(run(tx)),
+    transaction: (run: (handle: unknown) => unknown) =>
+      Promise.resolve(run(tx)),
   } as unknown as Db;
 }
 
@@ -275,9 +276,9 @@ test('an own pending operation is shown; a launch receipt is not one', async () 
 });
 
 test('the stream revision changes with the attempt state', async () => {
-  const revisionOf =  (over: Partial<StoryState>) => {
+  const revisionOf = (over: Partial<StoryState>) => {
     const db = fakeDb({ states: [state(over)] });
-    return Promise.resolve(db.transaction((tx) => readPlayerPhase(tx, id(1))))
+    return Promise.resolve(db.transaction((tx) => readPlayerPhase(tx, id(1))));
   };
   assert.notEqual(
     (await revisionOf({})).revision,

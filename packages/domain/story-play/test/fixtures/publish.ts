@@ -443,9 +443,7 @@ export async function writeCounts(
 ): Promise<Record<string, number>> {
   return withMigrator(fx, async (c) => {
     const one = async (text: string): Promise<number> => {
-      const row = (
-        await c.query<{ n: number }>(text, [storyId])
-      ).rows[0];
+      const row = (await c.query<{ n: number }>(text, [storyId])).rows[0];
       assert.ok(row);
       return row.n;
     };
@@ -487,11 +485,13 @@ export async function workingDocumentId(
   path: string,
 ): Promise<string> {
   const rows = await withMigrator(fx, async (c) =>
-    c.query<{ document_id: string }>(
-      `select document_id from working_file
+    c
+      .query<{ document_id: string }>(
+        `select document_id from working_file
        where working_set_id = $1 and area = $2 and path = $3 and state = 'live'`,
-      [h.setId, area, path],
-    ).then((r) => r.rows),
+        [h.setId, area, path],
+      )
+      .then((r) => r.rows),
   );
   assert.equal(rows.length, 1, `no live working file ${area}:${path}`);
   const row = rows[0];

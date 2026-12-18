@@ -44,7 +44,7 @@ function fakeDb(member: () => boolean): Db {
     return builder;
   };
   return {
-    transaction:  (run: (tx: unknown) => unknown) =>
+    transaction: (run: (tx: unknown) => unknown) =>
       Promise.resolve(run({ select: query })),
   } as unknown as Db;
 }
@@ -63,10 +63,7 @@ function harness() {
   const deps = {
     db: fakeDb(() => state.member),
     subscriber: {
-       subscribe(
-        channel: string,
-        listener: (message: string | null) => void,
-      ) {
+      subscribe(channel: string, listener: (message: string | null) => void) {
         state.channel = channel;
         state.listeners.add(listener);
         return Promise.resolve(() => {
@@ -84,7 +81,7 @@ function harness() {
       return Promise.resolve(seen);
     },
     limits: createStreamLimits(),
-    verifySession:  () => Promise.resolve(state.session),
+    verifySession: () => Promise.resolve(state.session),
   };
   const hint = (message: string | null = '1') => {
     for (const listener of [...state.listeners]) {
@@ -225,7 +222,7 @@ test('a consumer that stops reading is ended', async () => {
 test('a hint publish failure is counted and never thrown', async () => {
   const sent: string[][] = [];
   const publisher = createHintPublisher({
-     publish(channel, message) {
+    publish(channel, message) {
       sent.push([channel, message]);
       if (sent.length > 1) {
         throw new Error('down');
@@ -243,14 +240,14 @@ test('a synchronous unsubscribe exception does not escape close or leak its slot
   const h = harness();
   let unsubscribed = false;
   h.deps.subscriber = {
-     subscribe(channel, listener) {
+    subscribe(channel, listener) {
       h.state.channel = channel;
       h.state.listeners.add(listener);
       return Promise.resolve((): Promise<void> => {
         unsubscribed = true;
         h.state.listeners.delete(listener);
         throw new Error('unsubscribe sync');
-      })
+      });
     },
   };
   let releases = 0;

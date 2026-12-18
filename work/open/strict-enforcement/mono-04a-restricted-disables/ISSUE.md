@@ -62,15 +62,15 @@ Source built. Owner directed commit, push and join to `main` (2026-12-11). Indep
 
 Worktree `/home/dskul/projects/offscreen-rpg-mono-04a-restricted-disables`, branch `change/MONO-04A-restricted-disables`, base `aeb12a5ac`, Node 24.19.0, pnpm 11.19.0, Linux, 2026-12-11.
 
-| Command | Result |
-| ------- | ------ |
-| `node --test scripts/repo-tools/restricted-disable.test.mjs` | PASS, 2 tests (banned `no-explicit-any` disable refused; described `no-control-regex` disable allowed) |
-| `pnpm exec eslint packages/ai/models/test/fixtures/sse.ts --max-warnings 0` | FAIL as intended: `no-restricted-disable` on the existing `no-explicit-any` comment |
-| `pnpm exec eslint scripts/repo-tools/restricted-disable.test.mjs --max-warnings 0` | PASS |
-| `node --test scripts/repo-tools/check-structure.test.mjs` | PASS, 13 tests |
-| `pnpm exec prettier --check` on changed production and spec files | PASS |
-| `pnpm check:structure` | FAIL as intended: `eslint.config.mjs` without `--allow-control-change` |
-| `pnpm lint` | NOT RUN (repository-wide; not assigned) |
+| Command                                                                            | Result                                                                                                 |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `node --test scripts/repo-tools/restricted-disable.test.mjs`                       | PASS, 2 tests (banned `no-explicit-any` disable refused; described `no-control-regex` disable allowed) |
+| `pnpm exec eslint packages/ai/models/test/fixtures/sse.ts --max-warnings 0`        | FAIL as intended: `no-restricted-disable` on the existing `no-explicit-any` comment                    |
+| `pnpm exec eslint scripts/repo-tools/restricted-disable.test.mjs --max-warnings 0` | PASS                                                                                                   |
+| `node --test scripts/repo-tools/check-structure.test.mjs`                          | PASS, 13 tests                                                                                         |
+| `pnpm exec prettier --check` on changed production and spec files                  | PASS                                                                                                   |
+| `pnpm check:structure`                                                             | FAIL as intended: `eslint.config.mjs` without `--allow-control-change`                                 |
+| `pnpm lint`                                                                        | NOT RUN (repository-wide; not assigned)                                                                |
 
 ## Closure
 

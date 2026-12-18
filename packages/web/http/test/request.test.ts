@@ -441,9 +441,9 @@ describe('request contract', () => {
 
   it('WH-23 classifies 401 and 409 web_owner_changed as owner refusals', () => {
     expect(isOwnerRefusal({ status: 401, code: 'x' })).toBe(true);
-    expect(
-      isOwnerRefusal({ status: 409, code: 'web_owner_changed' }),
-    ).toBe(true);
+    expect(isOwnerRefusal({ status: 409, code: 'web_owner_changed' })).toBe(
+      true,
+    );
     expect(isOwnerRefusal({ status: 404, code: 'web_owner_changed' })).toBe(
       false,
     );

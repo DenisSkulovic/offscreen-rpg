@@ -47,13 +47,13 @@ function host(moves: string[]): WorkingToolHost {
     readFence: undefined as never,
     filesystemFor: (area, invocation) =>
       ({
-        moveFile:  (from: string, to: string) => {
+        moveFile: (from: string, to: string) => {
           moves.push(`${area}:${from}->${to}`);
           invocation.observe({ kind: 'known-applied' });
           return Promise.resolve();
         },
       }) as unknown as WorkspaceFilesystem,
-    grep:  () => Promise.resolve(({ matches: [], incomplete: 'deadline' })),
+    grep: () => Promise.resolve({ matches: [], incomplete: 'deadline' }),
   };
 }
 
@@ -513,10 +513,10 @@ test('search_documents classifies a busy codec as recoverable and a denial as de
           executorRef: 'e',
         },
         setId: 'w',
-        maskedIds:  () => Promise.resolve(new Set()),
+        maskedIds: () => Promise.resolve(new Set()),
         fence: double.effect.fence,
       }),
-      history:  () => Promise.resolve(({ kind: 'ok', versions: [] })),
+      history: () => Promise.resolve({ kind: 'ok', versions: [] }),
     });
     assert.ok(search, 'expected search tool');
     const result = await search.invoke({ query: 'apple' }, context());
@@ -590,11 +590,11 @@ test('a saturated grep is recoverable busy, not an empty result; a retry succeed
   let failure: Error | undefined = new CodecBusyError();
   const grep = bindWorkingTools({
     ...host([]),
-    grep:  () => {
+    grep: () => {
       if (failure !== undefined) {
         throw failure;
       }
-      return Promise.resolve({ matches: [], incomplete: null })
+      return Promise.resolve({ matches: [], incomplete: null });
     },
   }).find((t) => t.name === 'grep');
   assert.ok(grep, 'expected grep tool');

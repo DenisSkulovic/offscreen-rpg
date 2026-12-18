@@ -43,8 +43,9 @@ const CAP_MICROUSD = {
   continuation: '100',
 };
 const policy = writerAdmissionPolicy({ ...ROUTE, capMicrousd: CAP_MICROUSD });
-const captureOf = (skillVersionIds: string[]) =>
-  ({ profile: { revisionId: 'rev-1', skillVersionIds } });
+const captureOf = (skillVersionIds: string[]) => ({
+  profile: { revisionId: 'rev-1', skillVersionIds },
+});
 
 /** The descriptor `composeAgent` admits for one tool at `version`. */
 function descriptorOf(binding: LocalToolBinding, version: string) {

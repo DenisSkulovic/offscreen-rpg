@@ -323,7 +323,9 @@ test('the ranked working prefix is chosen by stored size: later bodies are never
     withMigrator(fx, (c) =>
       c.query(
         `update story_play_content set payload = '\\xdeadbeef'::bytea${
-          byteLength === undefined ? '' : `, byte_length = ${String(byteLength)}`
+          byteLength === undefined
+            ? ''
+            : `, byte_length = ${String(byteLength)}`
         } where story_id = $1 and digest = $2`,
         [h.storyId, sha256(text)],
       ),

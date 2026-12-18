@@ -217,7 +217,10 @@ test('a pending erasure refuses bind and capture; both closes still work', async
     text: `erase me ${randomUUID()}`,
     mediaType: 'text/plain',
   };
-  const captured = headRow(await captureBodies(h.db, writer, [body]), 'capture');
+  const captured = headRow(
+    await captureBodies(h.db, writer, [body]),
+    'capture',
+  );
   await eraseContent(h.db, l.storyId, captured.digest);
 
   const refused = { kind: 'refused', reason: 'content-erased' };
@@ -298,15 +301,10 @@ test('initialization and opening: context, seal, publish; due opening selection'
       initializationAdmissionId: initAdmission.id,
     }),
   );
-  if (
-    advanced.status !== 'committed' ||
-    advanced.value.status !== 'admitted'
-  ) {
+  if (advanced.status !== 'committed' || advanced.value.status !== 'admitted') {
     assert.fail(`${JSON.stringify(advanced)} ${h.errors.join()}`);
   }
-  assert.ok(
-    !(await selected(dueOpeningsQuery())).includes(initAdmission.id),
-  );
+  assert.ok(!(await selected(dueOpeningsQuery())).includes(initAdmission.id));
   const attemptId = advanced.value.attemptId;
   const opening = await sealAndPublish(attemptId, await bound(attemptId));
   assert.match(opening.context.missionContext, /committed foundation/);
