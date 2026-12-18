@@ -44,10 +44,13 @@ function PaginationLink({
   className,
   isActive,
   size = 'icon',
+  href,
+  children,
   ...props
 }: PaginationLinkProps) {
   return (
     <a
+      href={href}
       aria-current={isActive ? 'page' : undefined}
       data-slot="pagination-link"
       data-active={isActive}
@@ -56,7 +59,9 @@ function PaginationLink({
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+    </a>
   );
 }
 

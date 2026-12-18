@@ -23,8 +23,10 @@ const OPTIONS = [
   { value: 'three', label: 'Option three' },
 ];
 
+const DEFAULT_OPTIONS = OPTIONS.slice(0, 2);
+
 function OptionSelect({
-  options = OPTIONS.slice(0, 2),
+  options = DEFAULT_OPTIONS,
   disabledValue,
   disabled,
   invalid,

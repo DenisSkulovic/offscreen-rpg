@@ -1,4 +1,4 @@
-import { createRef } from 'react';
+import { createRef, type ChangeEvent } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,7 @@ import {
 } from '../src/components/combobox';
 import {
   InputGroup,
+  InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
   InputGroupTextarea,
@@ -58,6 +59,24 @@ describe('Field error', () => {
     expect(control).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('lists each distinct error once, keyed by its message', () => {
+    render(
+      <FieldError
+        errors={[
+          { message: 'Too short.' },
+          { message: 'Too short.' },
+          undefined,
+          { message: 'Needs a digit.' },
+        ]}
+      />,
+    );
+    const items = screen.getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Too short.',
+      'Needs a digit.',
+    ]);
+  });
+
   it('renders a single message from the errors prop', () => {
     render(
       <Field>
@@ -77,7 +96,7 @@ describe('Field error', () => {
 describe('Input', () => {
   it('DS-34 forwards ref to the native input and calls onChange when typing', async () => {
     const ref = createRef<HTMLInputElement>();
-    const onChange = vi.fn();
+    const onChange = vi.fn<(event: ChangeEvent<HTMLInputElement>) => void>();
     render(<Input ref={ref} onChange={onChange} aria-label="Ref target" />);
     const input = screen.getByLabelText('Ref target');
     expect(ref.current).toBe(input);
@@ -86,7 +105,7 @@ describe('Input', () => {
     await userEvent.type(input, 'x');
     expect(onChange).toHaveBeenCalled();
     const lastEvent = onChange.mock.calls[onChange.mock.calls.length - 1]?.[0];
-    expect(lastEvent?.target?.value).toBe('x');
+    expect(lastEvent?.target.value).toBe('x');
   });
 });
 
@@ -173,6 +192,25 @@ describe('ComboboxInput native props', () => {
       /clearLabel/,
     );
     error.mockRestore();
+  });
+});
+
+describe('InputGroupAddon', () => {
+  it('focuses the input when a non-button part of the addon is pressed, and leaves buttons alone', async () => {
+    render(
+      <InputGroup>
+        <InputGroupInput aria-label="Grouped" />
+        <InputGroupAddon align="inline-end">
+          <span>Suffix</span>
+          <InputGroupButton>Go</InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>,
+    );
+    const input = screen.getByLabelText('Grouped');
+    await userEvent.click(screen.getByRole('button', { name: 'Go' }));
+    expect(input).not.toHaveFocus();
+    await userEvent.click(screen.getByText('Suffix'));
+    expect(input).toHaveFocus();
   });
 });
 

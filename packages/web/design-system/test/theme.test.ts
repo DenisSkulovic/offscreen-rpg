@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { must } from './must';
 
 const css = readFileSync(
   new URL('../src/styles/theme.css', import.meta.url),
@@ -69,10 +70,9 @@ function ownVariables(text: string): Record<string, string> {
     }
   }
   return Object.fromEntries(
-    [...flat.matchAll(/--([a-z-]+):\s*([^;]+);/g)].map((m) => [
-      m[1],
-      m[2]!.trim(),
-    ]),
+    [...flat.matchAll(/--([a-z-]+):\s*([^;]+);/g)].map(
+      (m): [string, string] => [must(m[1]), must(m[2]).trim()],
+    ),
   );
 }
 
@@ -95,15 +95,16 @@ const highContrastSchemes = {
 };
 
 function luminance(hex: string): number {
-  const [r, g, b] = [1, 3, 5]
-    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  const channel = (start: number) => {
+    const c = parseInt(hex.slice(start, start + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 }
 
 function contrast(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi! + 0.05) / (lo! + 0.05);
+  const [la, lb] = [luminance(a), luminance(b)];
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
 function expectContrast(
@@ -113,7 +114,7 @@ function expectContrast(
 ) {
   for (const [fg, bg] of pairs) {
     expect(
-      contrast(tokens[fg]!, tokens[bg]!),
+      contrast(must(tokens[fg], fg), must(tokens[bg], bg)),
       `${fg} on ${bg}`,
     ).toBeGreaterThanOrEqual(minimum);
   }

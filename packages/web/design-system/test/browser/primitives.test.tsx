@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { must } from '../must';
 import {
   Button,
   Checkbox,
@@ -45,7 +46,7 @@ const SCHEMES = ['light', 'dark'] as const;
 
 function resetRoot() {
   for (const key of ['theme', 'contrast', 'motion', 'art']) {
-    delete root.dataset[key];
+    root.removeAttribute(`data-${key}`);
   }
   root.style.fontSize = '';
 }
@@ -152,7 +153,7 @@ describe('DS-22 focus indication', () => {
       const visited = new Set<Element>();
       for (let i = 0; i < 14; i += 1) {
         await userEvent.tab();
-        const focused = document.activeElement!;
+        const focused = must(document.activeElement, 'focused element');
         if (visited.has(focused) || focused === document.body) {
           continue;
         }
@@ -166,7 +167,7 @@ describe('DS-22 focus indication', () => {
             },
             {
               timeout: 2000,
-              message: `${focused.getAttribute('data-slot')} ${focused.getAttribute('aria-label') ?? focused.textContent}`,
+              message: `${String(focused.getAttribute('data-slot'))} ${focused.getAttribute('aria-label') ?? focused.textContent}`,
             },
           )
           .toBe(`solid 2px ${ring}`);
@@ -260,7 +261,10 @@ describe('DS-24 states', () => {
     expect(checkbox.querySelector('svg')).not.toBeNull();
 
     const sound = screen.getByRole('switch', { name: 'Sound' });
-    const thumb = sound.querySelector('[data-slot="switch-thumb"]')!;
+    const thumb = must(
+      sound.querySelector('[data-slot="switch-thumb"]'),
+      'switch thumb',
+    );
     const before = thumb.getBoundingClientRect().left;
     await userEvent.click(sound);
     await expect
@@ -439,7 +443,10 @@ describe('DS-16 and DS-17 overlays', () => {
     render(<Overlays />);
     await userEvent.click(screen.getByRole('button', { name: 'Open popover' }));
     const body = await screen.findByText('Popover body');
-    const popup = body.closest('[data-slot="popover-content"]')!;
+    const popup = must(
+      body.closest('[data-slot="popover-content"]'),
+      'popover content',
+    );
     expect(getComputedStyle(popup).backgroundColor).toBe(
       resolvedColor('popover'),
     );
@@ -472,10 +479,10 @@ describe('DS-9 and DS-35 text size and reflow', () => {
     render(<Controls />);
     const button = screen.getByRole('button', { name: 'Default' });
     const input = screen.getByLabelText('Name');
-    const before = [button.offsetHeight, input.offsetHeight];
+    const before = { button: button.offsetHeight, input: input.offsetHeight };
     root.style.fontSize = '200%';
-    expect(button.offsetHeight).toBeGreaterThanOrEqual(before[0]! * 1.9);
-    expect(input.offsetHeight).toBeGreaterThanOrEqual(before[1]! * 1.9);
+    expect(button.offsetHeight).toBeGreaterThanOrEqual(before.button * 1.9);
+    expect(input.offsetHeight).toBeGreaterThanOrEqual(before.input * 1.9);
   });
 
   it('DS-35 at 320 px with 200 % text and text spacing nothing scrolls sideways or clips', async () => {

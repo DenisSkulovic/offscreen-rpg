@@ -49,8 +49,13 @@ function ComboboxClear({
   clearLabel,
   ...props
 }: ComboboxPrimitive.Clear.Props & {
-  clearLabel: string;
+  clearLabel: string | undefined;
 }) {
+  if (!clearLabel?.trim()) {
+    throw new Error(
+      'ComboboxInput: clearLabel is required when showClear is true',
+    );
+  }
   return (
     <ComboboxPrimitive.Clear
       data-slot="combobox-clear"
@@ -90,11 +95,6 @@ function ComboboxInput({
       'ComboboxInput: triggerLabel is required when showTrigger is true',
     );
   }
-  if (showClear && !clearLabel?.trim()) {
-    throw new Error(
-      'ComboboxInput: clearLabel is required when showClear is true',
-    );
-  }
 
   return (
     <InputGroup className={cn('w-auto', groupClassName)}>
@@ -116,7 +116,7 @@ function ComboboxInput({
           />
         )}
         {showClear && (
-          <ComboboxClear disabled={disabled} clearLabel={clearLabel!} />
+          <ComboboxClear disabled={disabled} clearLabel={clearLabel} />
         )}
       </InputGroupAddon>
       {children}

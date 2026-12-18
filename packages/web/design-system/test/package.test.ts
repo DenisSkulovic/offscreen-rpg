@@ -2,9 +2,17 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as root from '../src';
+import { must } from './must';
 
 const packageRoot = new URL('../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, packageRoot), 'utf8');
+interface Manifest {
+  exports: Record<string, string>;
+  scripts: Record<string, string | undefined>;
+  dependencies: Record<string, string>;
+  peerDependencies: Record<string, string>;
+}
+const manifest = JSON.parse(read('package.json')) as Manifest;
 const components = readdirSync(new URL('src/components/', packageRoot)).map(
   (f) => f.replace(/\.tsx$/, ''),
 );
@@ -48,7 +56,6 @@ describe('public surface', () => {
   });
 
   it('DS-38 exposes only the root and the theme stylesheet, as source', () => {
-    const manifest = JSON.parse(read('package.json'));
     expect(manifest.exports).toEqual({
       '.': './src/index.ts',
       './theme.css': './src/styles/theme.css',
@@ -57,7 +64,6 @@ describe('public surface', () => {
   });
 
   it('DS-39 source imports nothing outside the package except its declared dependencies', () => {
-    const manifest = JSON.parse(read('package.json'));
     const allowed = new Set([
       ...Object.keys(manifest.dependencies),
       ...Object.keys(manifest.peerDependencies),
@@ -67,7 +73,7 @@ describe('public surface', () => {
       const specifiers = [
         ...source.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g),
         ...source.matchAll(/@import\s+['"]([^'"]+)['"]/g),
-      ].map((m) => m[1]!);
+      ].map((m) => must(m[1]));
       for (const specifier of specifiers) {
         if (specifier.startsWith('.')) {
           const resolved = new URL(specifier, new URL(file, packageRoot)).href;
@@ -79,7 +85,7 @@ describe('public surface', () => {
         }
         const name = specifier.startsWith('@')
           ? specifier.split('/').slice(0, 2).join('/')
-          : specifier.split('/')[0]!;
+          : must(specifier.split('/')[0]);
         expect(
           allowed.has(name) || name === 'react',
           `${file}: ${specifier}`,

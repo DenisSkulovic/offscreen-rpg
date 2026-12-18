@@ -61,7 +61,7 @@ export const INERT_TEXT_LENGTH = 40_000;
 
 const choices = Array.from({ length: CHOICE_COUNT }, (_, index) => ({
   id: `choice-${String(index + 1).padStart(2, '0')}`,
-  label: `Choice ${index + 1}`,
+  label: `Choice ${String(index + 1)}`,
 }));
 
 const choiceItems = choices.map((item) => ({
@@ -71,21 +71,21 @@ const choiceItems = choices.map((item) => ({
 
 const refs = Array.from({ length: REF_COUNT }, (_, index) => ({
   id: `ref-${String(index + 1).padStart(4, '0')}`,
-  label: `Reference ${index + 1}`,
+  label: `Reference ${String(index + 1)}`,
 }));
 
 const sections = Array.from({ length: NAV_SECTIONS }, (_, section) => ({
-  id: `section-${section + 1}`,
-  title: `Section ${section + 1}`,
+  id: `section-${String(section + 1)}`,
+  title: `Section ${String(section + 1)}`,
   children: Array.from({ length: NAV_CHILDREN }, (_, child) => ({
-    id: `section-${section + 1}-page-${child + 1}`,
-    title: `Page ${section + 1}.${child + 1}`,
+    id: `section-${String(section + 1)}-page-${String(child + 1)}`,
+    title: `Page ${String(section + 1)}.${String(child + 1)}`,
   })),
 }));
 
 const rows = Array.from({ length: TABLE_ROWS_TOTAL }, (_, index) => ({
-  id: `row-${index + 1}`,
-  name: `Record ${index + 1}`,
+  id: `row-${String(index + 1)}`,
+  name: `Record ${String(index + 1)}`,
   value: (index * 37) % 1000,
 }));
 
@@ -103,7 +103,7 @@ export function NeutralComposition() {
   const [page, setPage] = useState(0);
   // Ref-owned in-flight guard: a second submit in the same tick is refused
   // even before the pending state has re-rendered the disabled button.
-  const inFlight = useRef(false);
+  const inFlightRef = useRef(false);
   const invalid = name.trim().length === 0;
   const showError = submitted && invalid;
   const firstRow = page * TABLE_ROWS_RENDERED;
@@ -128,10 +128,10 @@ export function NeutralComposition() {
             onSubmit={(event) => {
               event.preventDefault();
               setSubmitted(true);
-              if (invalid || inFlight.current) {
+              if (invalid || inFlightRef.current) {
                 return;
               }
-              inFlight.current = true;
+              inFlightRef.current = true;
               setPending(true);
               setSubmitCount((count) => count + 1);
             }}
@@ -222,7 +222,7 @@ export function NeutralComposition() {
                 type="button"
                 variant="outline"
                 onClick={() => {
-                  inFlight.current = false;
+                  inFlightRef.current = false;
                   setPending(false);
                   setSubmitted(false);
                   setName('');
