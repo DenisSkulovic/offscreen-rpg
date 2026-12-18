@@ -57,28 +57,30 @@ export const denied = (reason: DenyReason): Refusal => ({
 });
 export const conflict: Conflict = { status: 'conflict' };
 
-const handles = new WeakMap<FinanceLock, Tx>();
-
 /** Proof of running inside one `financeTransaction` body. Not constructible elsewhere. */
 export class FinanceLock {
-  private constructor() {
-    void 0;
+  #tx: Tx | undefined;
+
+  private constructor(tx: Tx) {
+    this.#tx = tx;
   }
 
   static open(tx: Tx): FinanceLock {
-    const fin = new FinanceLock();
-    handles.set(fin, tx);
-    return fin;
+    return new FinanceLock(tx);
   }
 
   static close(fin: FinanceLock): void {
-    handles.delete(fin);
+    fin.#tx = undefined;
+  }
+
+  holds(tx: Tx): boolean {
+    return this.#tx === tx;
   }
 }
 
 /** Throws unless `fin` is the live handle of exactly `tx`. */
 export function assertActive(fin: FinanceLock, tx: Tx): void {
-  if (handles.get(fin) !== tx) {
+  if (!fin.holds(tx)) {
     throw new Error('Usage call outside its financeTransaction');
   }
 }
@@ -113,10 +115,11 @@ export async function financeTransaction<T>(
   db: Db,
   body: (tx: Tx, fin: FinanceLock) => Promise<T>,
 ): Promise<FinanceResult<T>> {
-  let finished = false;
+  // A property, so the closure's assignment is not narrowed away at the catch.
+  const progress = { finished: false };
   try {
     const value = await db.transaction(async (tx) => {
-      const { rows } = await tx.execute<{ previous: string }>(
+      const { rows } = await tx.execute<{ previous: string | undefined }>(
         sql`select current_setting('lock_timeout') as previous, set_config('lock_timeout', ${LOCK_WAIT}, true)`,
       );
       const previous = rows[0]?.previous;
@@ -130,7 +133,7 @@ export async function financeTransaction<T>(
       const fin = FinanceLock.open(tx);
       try {
         const result = await body(tx, fin);
-        finished = true;
+        progress.finished = true;
         return result;
       } finally {
         FinanceLock.close(fin);
@@ -138,7 +141,7 @@ export async function financeTransaction<T>(
     });
     return { status: 'committed', value };
   } catch (error) {
-    if (finished) {
+    if (progress.finished) {
       return { status: 'commitUnknown' };
     }
     const code = databaseCode(error);

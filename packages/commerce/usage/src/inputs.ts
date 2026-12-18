@@ -15,7 +15,7 @@ const text = (maxBytes = 256) =>
     .refine(
       (value) =>
         value.length > 0 && Buffer.byteLength(value, 'utf8') <= maxBytes,
-      `1 to ${maxBytes} UTF-8 bytes`,
+      `1 to ${String(maxBytes)} UTF-8 bytes`,
     );
 const micro = z.bigint().min(0n).max(MAX_BIGINT);
 const instant = z.union([z.date(), z.iso.datetime({ offset: true })]);
@@ -40,7 +40,7 @@ const measurements = z
   .record(text(), z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER))
   .refine(
     (value) => Object.keys(value).length <= MAX_MEASUREMENTS,
-    `at most ${MAX_MEASUREMENTS} measurements`,
+    `at most ${String(MAX_MEASUREMENTS)} measurements`,
   );
 
 export const mode = z.enum(MODES);

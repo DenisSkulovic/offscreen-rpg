@@ -17,6 +17,7 @@ import {
   type Outcome,
 } from '../../src/composition/index.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import { must } from '../fixtures/must.js';
 import {
   authorized,
   fundedAccount,
@@ -64,9 +65,11 @@ const reserve = (
     }),
   );
 const view = async (operationId: string) =>
-  (await readOperation(t.db, { operationId }))!;
+  must(await readOperation(t.db, { operationId }));
 const attemptOf = async (operationId: string, attemptId: string) =>
-  (await view(operationId)).attempts.find((a) => a.attemptId === attemptId)!;
+  must(
+    (await view(operationId)).attempts.find((a) => a.attemptId === attemptId),
+  );
 
 test('USG-16 a reservation records the call and moves its amount from unreserved to reserved', async () => {
   const { accountId } = await fundedAccount(t);
@@ -84,7 +87,7 @@ test('USG-16 a reservation records the call and moves its amount from unreserved
       item,
       state,
       amountMicrousd,
-    }))(op.attempts.find((a) => a.attemptId === attemptId)!),
+    }))(must(op.attempts.find((a) => a.attemptId === attemptId))),
     {
       attemptKey: 'call-1',
       source: 'image',
@@ -364,7 +367,7 @@ test('USG-26 one charge identity settles one attempt; another attempt reporting 
   const op = await view(operationId);
   assert.equal(op.settledMicrousd, 100n);
   assert.equal(
-    op.attempts.find((a) => a.attemptId === second)!.state,
+    must(op.attempts.find((a) => a.attemptId === second)).state,
     'authorized',
   );
 });
@@ -489,7 +492,7 @@ test('USG-29 measurements are stored and reported as given, and never change the
     ],
   );
   const tooMany = Object.fromEntries(
-    Array.from({ length: 21 }, (_, i) => [`m${i}`, i]),
+    Array.from({ length: 21 }, (_, i) => [`m${String(i)}`, i]),
   );
   const third = await authorized(t.db, operationId, 100n);
   assert.deepEqual(
@@ -603,7 +606,7 @@ test('USG-32 an operator acknowledges a flag without changing money', async () =
     [after.settledMicrousd, after.heldMicrousd],
     [before.settledMicrousd, before.heldMicrousd],
   );
-  assert.deepEqual(after.attempts[0]!.flags, []);
+  assert.deepEqual(must(after.attempts[0]).flags, []);
   const { rows } = await t.admin.query(
     'select resolved_by, reason from usage_flag where attempt_id = $1',
     [attemptId],

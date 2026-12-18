@@ -19,7 +19,9 @@ import {
 } from '../../src/composition/index.js';
 
 export const show = (value: unknown): string =>
-  JSON.stringify(value, (_key, v) => (typeof v === 'bigint' ? `${v}n` : v));
+  JSON.stringify(value, (_key, v: unknown) =>
+    typeof v === 'bigint' ? `${String(v)}n` : v,
+  );
 
 /** The body's value; fails the test unless the transaction committed. */
 export async function run<T>(

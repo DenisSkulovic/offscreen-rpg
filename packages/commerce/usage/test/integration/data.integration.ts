@@ -8,6 +8,7 @@ import {
   settleAttempt,
 } from '../../src/composition/index.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import { must } from '../fixtures/must.js';
 import {
   authorized,
   fundedAccount,
@@ -41,10 +42,10 @@ test('USG-35 readOperation finds one operation by id or task key, with its attem
       },
     }),
   );
-  const byId = (await readOperation(t.db, { operationId }))!;
+  const byId = must(await readOperation(t.db, { operationId }));
   assert.deepEqual(await readOperation(t.db, { taskKey: byId.taskKey }), byId);
   assert.equal(byId.attempts.length, 1);
-  assert.equal(byId.attempts[0]!.settledBy, 'runtime');
+  assert.equal(must(byId.attempts[0]).settledBy, 'runtime');
   assert.equal(byId.settledUsd, '0.0001');
   assert.deepEqual(
     [
@@ -86,13 +87,10 @@ test('USG-36 readAccountUsage reports each limit of the account and the platform
   }
   const usage = await readAccountUsage(t.db, { userId, mode: 'scripted' });
   assert.equal(usage.status, 'account');
-  if (usage.status !== 'account') {
-    return;
-  }
   assert.equal(usage.accountId, accountId);
   assert.equal(usage.enabled, true);
   assert.deepEqual(usage.settledBySource, { llm: 100n, image: 250n });
-  const account = usage.limits[0]!;
+  const account = must(usage.limits[0]);
   assert.deepEqual(
     [
       account.accountId,
@@ -263,7 +261,7 @@ test('USG-39 the runtime role cannot delete Usage records or rewrite its change 
 });
 
 test('USG-40 a settlement record holds only the effect identity, cost, measurements and who reported it when', async () => {
-  const { rows } = await t.admin.query(
+  const { rows } = await t.admin.query<{ column_name: string }>(
     "select column_name from information_schema.columns where table_name = 'usage_settlement' order by column_name",
   );
   assert.deepEqual(
@@ -413,7 +411,7 @@ test('USG-39 migration 0019 archives every old record and carries accounts, limi
 
     await old.migrate();
 
-    const archived = await db.query(
+    const archived = await db.query<{ table_name: string }>(
       "select table_name from information_schema.tables where table_schema = 'usage_archive' order by 1",
     );
     assert.deepEqual(
@@ -430,10 +428,10 @@ test('USG-39 migration 0019 archives every old record and carries accounts, limi
     );
     assert.equal(
       (
-        await db.query(
+        await db.query<{ n: number }>(
           'select count(*)::int as n from usage_archive.usage_attempt',
         )
-      ).rows[0].n,
+      ).rows[0]?.n,
       4,
     );
 
@@ -471,7 +469,7 @@ test('USG-39 migration 0019 archives every old record and carries accounts, limi
       ),
     );
 
-    const open = (await readOperation(old.db, { operationId: ids.open }))!;
+    const open = must(await readOperation(old.db, { operationId: ids.open }));
     assert.equal(open.mode, 'live');
     assert.equal(open.taskKey, `story-play/${ids.open}`);
     assert.equal(open.execution, JSON.stringify(['default', 'wf', 'run']));
@@ -493,7 +491,9 @@ test('USG-39 migration 0019 archives every old record and carries accounts, limi
       [open.settledMicrousd, open.reservedMicrousd, open.heldMicrousd],
       [124n, 600n, 876n],
     );
-    const closed = (await readOperation(old.db, { operationId: ids.closed }))!;
+    const closed = must(
+      await readOperation(old.db, { operationId: ids.closed }),
+    );
     assert.deepEqual(
       [closed.outcome, closed.settledMicrousd, closed.heldMicrousd],
       ['delivered', 500n, 0n],

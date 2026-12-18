@@ -17,6 +17,7 @@ import {
 import { acknowledgeFlag } from '../../src/account-administration.js';
 import { countOperations } from '../../src/index.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import { must } from '../fixtures/must.js';
 import {
   authorized,
   fundedAccount,
@@ -53,7 +54,7 @@ const opening = (
 
 const held = async (accountId: string) =>
   (
-    await t.admin.query(
+    await t.admin.query<{ held: string }>(
       'select held_microusd::text as held from usage_total where account_id = $1 and day is null',
       [accountId],
     )
@@ -63,7 +64,7 @@ test('USG-9 opening holds the whole cap against the account and the platform at 
   const { accountId } = await fundedAccount(t);
   const platformBefore =
     (
-      await t.admin.query(
+      await t.admin.query<{ held: string }>(
         "select held_microusd as held from usage_total where mode = 'scripted' and account_id is null and day is null",
       )
     ).rows[0]?.held ?? '0';
@@ -73,17 +74,17 @@ test('USG-9 opening holds the whole cap against the account and the platform at 
   assert.equal(opened.status, 'opened');
   assert.equal(await held(accountId), '700');
   const platformAfter = (
-    await t.admin.query(
+    await t.admin.query<{ held: string }>(
       "select held_microusd as held from usage_total where mode = 'scripted' and account_id is null and day is null",
     )
-  ).rows[0].held;
-  assert.equal(BigInt(platformAfter) - BigInt(platformBefore), 700n);
+  ).rows[0]?.held;
+  assert.equal(BigInt(must(platformAfter)) - BigInt(platformBefore), 700n);
   const view = await readOperation(t.db, {
     operationId: (opened as { operationId: string }).operationId,
   });
   assert.equal(view?.purpose, 'opening');
-  assert.equal(view?.storyId, 'story-1');
-  assert.equal(view?.actorId, 'actor');
+  assert.equal(view.storyId, 'story-1');
+  assert.equal(view.actorId, 'actor');
 });
 
 test('USG-11 the same task key returns the operation, or conflict when an input differs', async () => {
@@ -185,7 +186,7 @@ test('USG-15 calls naming another execution, or coming before any binding, are r
   );
   const view = await readOperation(t.db, { operationId });
   assert.equal(view?.closedAt, null);
-  assert.equal(view?.attempts[0]?.state, 'reserved');
+  assert.equal(view.attempts[0]?.state, 'reserved');
 });
 
 test('USG-15 an operation that was never bound closes without an execution', async () => {
@@ -240,9 +241,9 @@ test('USG-33 closing releases reserved attempts and the remainder; authorized on
       [unsent, 'released'],
     ],
   );
-  assert.equal(view?.heldMicrousd, 300n);
-  assert.equal(view?.unreservedMicrousd, 0n);
-  assert.equal(view?.outcome, 'delivered');
+  assert.equal(view.heldMicrousd, 300n);
+  assert.equal(view.unreservedMicrousd, 0n);
+  assert.equal(view.outcome, 'delivered');
   assert.equal(await held(accountId), '300');
 });
 
@@ -318,7 +319,7 @@ test('USG-42 while open, settled plus held equals the cap', async () => {
       },
     }),
   );
-  const view = (await readOperation(t.db, { operationId }))!;
+  const view = must(await readOperation(t.db, { operationId }));
   assert.equal(view.settledMicrousd, 124n);
   assert.equal(view.settledMicrousd + view.heldMicrousd, 1_000n);
   assert.equal(
@@ -345,27 +346,30 @@ test('USG-43 concurrent openings never exceed a limit', async () => {
 
 test('USG-44 USG-48 a caller waiting longer than the lock wait is refused with busy', async () => {
   const blocker = new Client({
-    connectionString: process.env.USAGE_TEST_ADMIN_URL!.replace(
-      /\/[^/]*$/,
-      `/${t.admin.database}`,
-    ),
+    connectionString: must(
+      process.env.USAGE_TEST_ADMIN_URL,
+      'USAGE_TEST_ADMIN_URL',
+    ).replace(/\/[^/]*$/, `/${must(t.admin.database, 'database name')}`),
   });
   await blocker.connect();
   try {
     await blocker.query('begin');
     await blocker.query('select pg_advisory_xact_lock(714092631)');
     const started = Date.now();
-    const result = await financeTransaction(t.db, async () => 'ran');
+    const result = await financeTransaction(t.db, () => Promise.resolve('ran'));
     assert.deepEqual(result, { status: 'denied', reason: 'busy' });
     assert.ok(Date.now() - started >= 900);
   } finally {
     await blocker.query('rollback');
     await blocker.end();
   }
-  assert.deepEqual(await financeTransaction(t.db, async () => 'ran'), {
-    status: 'committed',
-    value: 'ran',
-  });
+  assert.deepEqual(
+    await financeTransaction(t.db, () => Promise.resolve('ran')),
+    {
+      status: 'committed',
+      value: 'ran',
+    },
+  );
 });
 
 test('USG-46 inputs outside their bounds are refused with invalid_input and write nothing', async () => {
@@ -433,7 +437,7 @@ test("USG-51 countOperations counts the account's operations of the mode opened 
     `select (((now() at time zone 'Europe/Vilnius')::date + 1)::timestamp
        at time zone 'Europe/Vilnius') as ends`,
   );
-  const dayEndsAt = rows[0]!.ends.toISOString();
+  const dayEndsAt = must(rows[0]).ends.toISOString();
   assert.deepEqual(await count(userId, 'scripted'), {
     status: 'counted',
     count: 2,

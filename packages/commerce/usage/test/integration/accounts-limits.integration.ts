@@ -15,6 +15,7 @@ import {
   settleAttempt,
 } from '../../src/composition/index.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import { must } from '../fixtures/must.js';
 import {
   authorized,
   fundedAccount,
@@ -53,11 +54,14 @@ const open = (
 
 const accountLimit = async (accountId: string, mode: 'scripted' | 'live') =>
   (await readAccountUsage(t.db, {
-    userId: (
-      await t.admin.query('select user_id from usage_account where id = $1', [
-        accountId,
-      ])
-    ).rows[0].user_id,
+    userId: must(
+      (
+        await t.admin.query<{ user_id: string }>(
+          'select user_id from usage_account where id = $1',
+          [accountId],
+        )
+      ).rows[0],
+    ).user_id,
     mode,
   })) as Extract<
     Awaited<ReturnType<typeof readAccountUsage>>,
@@ -90,11 +94,11 @@ test('USG-2 createAccount creates one disabled account per user; setAccountEnabl
   assert.equal((first as { enabled: boolean }).enabled, false);
   const again = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
   assert.deepEqual(again, first);
-  const { rows } = await t.admin.query(
+  const { rows } = await t.admin.query<{ n: number }>(
     'select count(*)::int as n from usage_account where user_id = $1',
     [userId],
   );
-  assert.equal(rows[0].n, 1);
+  assert.equal(must(rows[0]).n, 1);
   assert.deepEqual(
     await run(t.db, (tx, fin) =>
       setAccountEnabled(tx, fin, { accountId: randomUUID(), enabled: true }),
@@ -121,7 +125,7 @@ test("USG-3 spending in one mode never changes the other mode's totals or headro
   await setPlatformLimit(t, 'live', 'day', 1_000_000_000n);
   assert.equal((await open(accountId, 500n, 'scripted')).status, 'opened');
   const live = await accountLimit(accountId, 'live');
-  assert.equal(live.limits[0]!.countedMicrousd, 0n);
+  assert.equal(must(live.limits[0]).countedMicrousd, 0n);
   assert.equal((await open(accountId, 500n, 'live')).status, 'opened');
   assert.deepEqual(await open(accountId, 1n, 'live'), {
     status: 'denied',
@@ -169,8 +173,8 @@ test('USG-4 setLimit sets an absolute amount against the current version, replay
     reason: 'account_missing',
   });
   const usage = await accountLimit(accountId, 'scripted');
-  assert.equal(usage.limits[0]!.limitMicrousd, 300n);
-  assert.equal(usage.limits[0]!.version, 2);
+  assert.equal(must(usage.limits[0]).limitMicrousd, 300n);
+  assert.equal(must(usage.limits[0]).version, 2);
   const { rows } = await t.admin.query(
     `select c.version, c.previous_microusd::text as previous, c.amount_microusd::text as amount, c.operator_id, c.reason
      from usage_limit_change c join usage_limit l on l.id = c.limit_id
@@ -232,9 +236,11 @@ test('USG-5 USG-6 a day limit counts the settled cost opened today and every hel
     'update usage_operation set opened_day = opened_day - 1 where account_id = $1',
     [accountId],
   );
-  const day = (await accountLimit(accountId, 'scripted')).limits.find(
-    (l) => l.window === 'day',
-  )!;
+  const day = must(
+    (await accountLimit(accountId, 'scripted')).limits.find(
+      (l) => l.window === 'day',
+    ),
+  );
   assert.equal(day.settledMicrousd, 0n);
   assert.equal(day.heldMicrousd, 200n);
   assert.equal(day.remainingMicrousd, 800n);
@@ -260,9 +266,11 @@ test("USG-7 a failed operation's settled cost leaves the account's limits and st
       },
     }),
   );
-  const platformBefore = (
-    await accountLimit(accountId, 'scripted')
-  ).limits.find((l) => l.accountId === null && l.window === 'lifetime')!;
+  const platformBefore = must(
+    (await accountLimit(accountId, 'scripted')).limits.find(
+      (l) => l.accountId === null && l.window === 'lifetime',
+    ),
+  );
   await run(t.db, (tx, fin) =>
     closeOperation(tx, fin, {
       operationId: op,
@@ -271,10 +279,10 @@ test("USG-7 a failed operation's settled cost leaves the account's limits and st
     }),
   );
   const usage = await accountLimit(accountId, 'scripted');
-  const account = usage.limits.find((l) => l.accountId !== null)!;
-  const platform = usage.limits.find(
-    (l) => l.accountId === null && l.window === 'lifetime',
-  )!;
+  const account = must(usage.limits.find((l) => l.accountId !== null));
+  const platform = must(
+    usage.limits.find((l) => l.accountId === null && l.window === 'lifetime'),
+  );
   assert.equal(account.settledMicrousd, 0n);
   assert.equal(
     account.heldMicrousd,
@@ -295,12 +303,13 @@ test("USG-7 a failed operation's settled cost leaves the account's limits and st
   );
   const late = await accountLimit(accountId, 'scripted');
   assert.equal(
-    late.limits.find((l) => l.accountId !== null)!.countedMicrousd,
+    must(late.limits.find((l) => l.accountId !== null)).countedMicrousd,
     0n,
   );
   assert.equal(
-    late.limits.find((l) => l.accountId === null && l.window === 'lifetime')!
-      .settledMicrousd,
+    must(
+      late.limits.find((l) => l.accountId === null && l.window === 'lifetime'),
+    ).settledMicrousd,
     platformBefore.settledMicrousd + 100n,
   );
 });
@@ -356,12 +365,14 @@ test('USG-10 opening refuses a missing required limit and a cap that does not fi
     setAccountEnabled(tx, fin, { accountId, enabled: true }),
   );
   const count = async () =>
-    (
-      await t.admin.query(
-        'select count(*)::int as n from usage_operation where account_id = $1',
-        [accountId],
-      )
-    ).rows[0].n;
+    must(
+      (
+        await t.admin.query<{ n: number }>(
+          'select count(*)::int as n from usage_operation where account_id = $1',
+          [accountId],
+        )
+      ).rows[0],
+    ).n;
   assert.deepEqual(await open(accountId, 1n), {
     status: 'denied',
     reason: 'limit_missing',
@@ -384,9 +395,11 @@ test('USG-10 opening refuses a missing required limit and a cap that does not fi
   });
   try {
     // Other tests already count against the platform today; leave exactly 50 of room.
-    const counted = (await accountLimit(accountId, 'scripted')).limits.find(
-      (l) => l.accountId === null && l.window === 'day',
-    )!.countedMicrousd;
+    const counted = must(
+      (await accountLimit(accountId, 'scripted')).limits.find(
+        (l) => l.accountId === null && l.window === 'day',
+      ),
+    ).countedMicrousd;
     await setPlatformLimit(t, 'scripted', 'day', counted + 50n);
     assert.deepEqual(await open(accountId, 51n), {
       status: 'denied',
@@ -444,7 +457,7 @@ test('USG-12 operations opened in one transaction see each other; checkHeadroom 
     reason: 'account_limit_exceeded',
   });
   assert.equal(
-    (await accountLimit(accountId, 'scripted')).limits[0]!.countedMicrousd,
+    must((await accountLimit(accountId, 'scripted')).limits[0]).countedMicrousd,
     600n,
   );
 });

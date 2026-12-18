@@ -6,14 +6,15 @@ import { financeTransaction } from '../../src/transaction.js';
 /** A database whose transaction runs the body, then ends as `finish` says. */
 function fakeDb(finish: 'commit' | 'lost' | 'lock-timeout'): Db {
   const tx = {
-    async execute() {
+    execute() {
       if (finish === 'lock-timeout') {
-        throw Object.assign(
-          new Error('canceling statement due to lock timeout'),
-          { code: '55P03' },
+        return Promise.reject(
+          Object.assign(new Error('canceling statement due to lock timeout'), {
+            code: '55P03',
+          }),
         );
       }
-      return { rows: [{ previous: '0' }] };
+      return Promise.resolve({ rows: [{ previous: '0' }] });
     },
   };
   return {
@@ -29,13 +30,13 @@ function fakeDb(finish: 'commit' | 'lost' | 'lock-timeout'): Db {
 
 test('USG-44 a commit that is not acknowledged is reported as commitUnknown, never as a refusal', async () => {
   assert.deepEqual(
-    await financeTransaction(fakeDb('lost'), async () => 'done'),
+    await financeTransaction(fakeDb('lost'), () => Promise.resolve('done')),
     {
       status: 'commitUnknown',
     },
   );
   assert.deepEqual(
-    await financeTransaction(fakeDb('commit'), async () => 'done'),
+    await financeTransaction(fakeDb('commit'), () => Promise.resolve('done')),
     {
       status: 'committed',
       value: 'done',
@@ -45,16 +46,18 @@ test('USG-44 a commit that is not acknowledged is reported as commitUnknown, nev
 
 test('USG-44 a lock timeout is busy, and an error thrown by the caller rolls back and propagates', async () => {
   assert.deepEqual(
-    await financeTransaction(fakeDb('lock-timeout'), async () => 'never'),
+    await financeTransaction(fakeDb('lock-timeout'), () =>
+      Promise.resolve('never'),
+    ),
     {
       status: 'denied',
       reason: 'busy',
     },
   );
   await assert.rejects(
-    financeTransaction(fakeDb('commit'), async () => {
-      throw new TypeError('a defect');
-    }),
+    financeTransaction(fakeDb('commit'), () =>
+      Promise.reject(new TypeError('a defect')),
+    ),
     TypeError,
   );
 });
