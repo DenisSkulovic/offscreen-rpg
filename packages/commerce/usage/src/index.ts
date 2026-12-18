@@ -3,6 +3,7 @@
 export { clearance, type ClearanceBlock } from './clearance.js';
 export {
   countOperations,
+  liveHeld,
   readOperation,
   type AttemptView,
   type OperationCount,

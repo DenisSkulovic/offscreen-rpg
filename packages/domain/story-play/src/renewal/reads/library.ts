@@ -1,18 +1,19 @@
-import { and, asc, eq, inArray, lte } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
+  documentHistory,
   listDocumentsAt,
   readDocumentAt,
 } from '@offscreen/document-collections';
-import { collectionDocumentVersion } from '@offscreen/document-collections/db';
-import { story } from '@offscreen/stories/db';
+import { readCaptureForAdmission } from '@offscreen/stories';
 import type { Actor, Refusal, Tx } from '../commands/shared.js';
+import { mayRead } from '../commands/story.js';
 import { storyPassage } from '../db/tables/progression.js';
 import { storyDocumentClass } from '../db/tables/records.js';
+import type { DocumentHistoryVersion } from '@offscreen/document-collections';
 import { pathsSchema } from './stored.js';
 import {
   findPassage,
   notFound,
-  readable,
   type ContentState,
   type Page,
 } from './passages.js';
@@ -20,13 +21,13 @@ import {
 export interface LibraryEntry {
   readonly documentId: string;
   readonly path: string;
-  readonly version: number;
+  readonly versionId: string;
   readonly atHand: boolean;
 }
 export interface LibraryDocument {
   readonly documentId: string;
   readonly path: string;
-  readonly version: number;
+  readonly versionId: string;
   readonly text: string;
   readonly content: ContentState;
 }
@@ -46,31 +47,30 @@ async function scopeOf(
   storyId: string,
   number: number,
 ): Promise<Scope | undefined> {
-  if (!(await readable(tx, actor, storyId))) {
+  if (!(await mayRead(tx, actor, storyId))) {
     return undefined;
   }
   const passage = await findPassage(tx, storyId, number);
-  const [root] = await tx
-    .select({ library: story.managedCollectionId })
-    .from(story)
-    .where(eq(story.id, storyId));
-  if (passage === undefined || root === undefined) {
+  if (passage === undefined) {
     return undefined;
   }
   return {
-    libraryId: root.library,
+    libraryId: (await readCaptureForAdmission(tx, storyId)).libraryId,
     edition: passage.libraryEdition ?? 0,
     atHand: pathsSchema.parse(passage.atHand),
   };
 }
 
-/** Spoiler-sensitive documents are withheld; a document with no class is withheld too (SP-63, SP-96). */
-async function ordinaryIds(
+/**
+ * The one rule for what a participant may read: a document classed ordinary. A spoiler-sensitive
+ * document, and one with no class, is withheld from the listing and from a read by id (SP-96).
+ */
+async function ordinaryAmong(
   tx: Tx,
   libraryId: string,
-  ids: readonly string[],
+  documentIds: readonly string[],
 ): Promise<Set<string>> {
-  if (ids.length === 0) {
+  if (documentIds.length === 0) {
     return new Set();
   }
   const rows = await tx
@@ -80,28 +80,33 @@ async function ordinaryIds(
       and(
         eq(storyDocumentClass.libraryId, libraryId),
         eq(storyDocumentClass.class, 'ordinary'),
-        inArray(storyDocumentClass.documentId, [...ids]),
+        inArray(storyDocumentClass.documentId, [...documentIds]),
       ),
     );
   return new Set(rows.map((r) => r.id));
 }
 
-/** The versions of a document at or before an edition, oldest first; the index + 1 is the version number. */
-async function versionsOf(tx: Tx, scope: Scope, documentId: string) {
-  return await tx
-    .select({
-      versionId: collectionDocumentVersion.versionId,
-      fromEdition: collectionDocumentVersion.fromEdition,
-    })
-    .from(collectionDocumentVersion)
-    .where(
-      and(
-        eq(collectionDocumentVersion.collectionId, scope.libraryId),
-        eq(collectionDocumentVersion.documentId, documentId),
-        lte(collectionDocumentVersion.fromEdition, scope.edition),
-      ),
-    )
-    .orderBy(asc(collectionDocumentVersion.fromEdition));
+/** The versions of a document at or before the edition, oldest first: one history query per page. */
+async function versionsOf(
+  tx: Tx,
+  scope: Scope,
+  documentId: string,
+): Promise<DocumentHistoryVersion[]> {
+  const ref = { collectionId: scope.libraryId, edition: scope.edition };
+  const newestFirst: DocumentHistoryVersion[] = [];
+  let beforeEdition: number | undefined;
+  do {
+    const page = await documentHistory(tx, ref, documentId, {
+      authorize: allow,
+      beforeEdition,
+    });
+    if (page.kind !== 'ok') {
+      return [];
+    }
+    newestFirst.push(...page.versions);
+    beforeEdition = page.nextBeforeEdition;
+  } while (beforeEdition !== undefined);
+  return newestFirst.reverse();
 }
 
 export async function readLibrary(
@@ -114,31 +119,33 @@ export async function readLibrary(
   if (scope === undefined) {
     return notFound();
   }
+  // Every spoiler-sensitive document the Library has had is masked, at every edition (SP-96,
+  // DC-100); a publication keeps their count within the bound DC-100 accepts.
+  const masked = await tx
+    .select({ id: storyDocumentClass.documentId })
+    .from(storyDocumentClass)
+    .where(
+      and(
+        eq(storyDocumentClass.libraryId, scope.libraryId),
+        eq(storyDocumentClass.class, 'spoiler_sensitive'),
+      ),
+    );
   const page = await listDocumentsAt(tx, {
     ref: { collectionId: scope.libraryId, edition: scope.edition },
     ...(cursor === undefined ? {} : { afterPath: cursor }),
     limit: LIBRARY_PAGE,
+    maskedDocumentIds: new Set(masked.map((r) => r.id)),
     authorize: allow,
   });
   if (page.kind !== 'ok') {
     return notFound();
   }
-  const ordinary = await ordinaryIds(
-    tx,
-    scope.libraryId,
-    page.documents.map((d) => d.documentId),
-  );
-  const items: LibraryEntry[] = [];
-  for (const d of page.documents) {
-    if (ordinary.has(d.documentId)) {
-      items.push({
-        documentId: d.documentId,
-        path: d.path,
-        version: (await versionsOf(tx, scope, d.documentId)).length,
-        atHand: scope.atHand.includes(d.path),
-      });
-    }
-  }
+  const items = page.documents.map((d) => ({
+    documentId: d.documentId,
+    path: d.path,
+    versionId: d.versionId,
+    atHand: scope.atHand.includes(d.path),
+  }));
   return page.nextAfterPath === undefined
     ? { items }
     : { items, next: page.nextAfterPath };
@@ -151,20 +158,22 @@ export async function readLibraryDocument(
     storyId: string;
     passage: number;
     documentId: string;
-    version?: number;
+    versionId?: string;
   },
 ): Promise<LibraryDocument | Refusal> {
-  const { documentId, version } = at;
+  const { documentId, versionId } = at;
   const scope = await scopeOf(tx, actor, at.storyId, at.passage);
   if (
     scope === undefined ||
-    !(await ordinaryIds(tx, scope.libraryId, [documentId])).has(documentId)
+    !(await ordinaryAmong(tx, scope.libraryId, [documentId])).has(documentId)
   ) {
     return notFound();
   }
   const versions = await versionsOf(tx, scope, documentId);
   const chosen =
-    version === undefined ? versions.at(-1) : versions[version - 1];
+    versionId === undefined
+      ? versions.at(-1)
+      : versions.find((v) => v.versionId === versionId);
   if (chosen === undefined) {
     return notFound();
   }
@@ -180,7 +189,7 @@ export async function readLibraryDocument(
   return {
     documentId,
     path: read.path,
-    version: versions.indexOf(chosen) + 1,
+    versionId: chosen.versionId,
     text: read.text,
     content: 'present',
   };
@@ -190,12 +199,12 @@ export async function readLibraryHistory(
   tx: Tx,
   actor: Actor,
   at: { storyId: string; passage: number; documentId: string },
-): Promise<readonly { version: number; passage: number }[] | Refusal> {
+): Promise<readonly { versionId: string; passage: number }[] | Refusal> {
   const { storyId, documentId } = at;
   const scope = await scopeOf(tx, actor, storyId, at.passage);
   if (
     scope === undefined ||
-    !(await ordinaryIds(tx, scope.libraryId, [documentId])).has(documentId)
+    !(await ordinaryAmong(tx, scope.libraryId, [documentId])).has(documentId)
   ) {
     return notFound();
   }
@@ -211,8 +220,8 @@ export async function readLibraryHistory(
     .from(storyPassage)
     .where(eq(storyPassage.storyId, storyId))
     .orderBy(asc(storyPassage.number));
-  return versions.map((v, i) => ({
-    version: i + 1,
+  return versions.map((v) => ({
+    versionId: v.versionId,
     passage:
       passages.find((p) => (p.edition ?? 0) >= v.fromEdition)?.number ?? 0,
   }));

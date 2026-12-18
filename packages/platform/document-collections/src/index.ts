@@ -43,7 +43,10 @@ export { readEditionChanges } from './editions/changes.js';
 export type { EditionChange } from './editions/changes.js';
 export type { ExactAuthorize } from './editions/read.js';
 export type { Actor, GrantRole } from './operations.js';
-export { requireAdoptableEdition } from './adoption/require-adoptable-edition.js';
+export {
+  adoptCurrentEdition,
+  requireAdoptableEdition,
+} from './adoption/require-adoptable-edition.js';
 export type { AdoptableEdition } from './adoption/require-adoptable-edition.js';
 export {
   commitManagedEdition,

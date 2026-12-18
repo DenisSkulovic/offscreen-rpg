@@ -33,7 +33,10 @@ export interface StoryPlay {
   choose(actor: Actor, input: unknown): Promise<Result<Chosen>>;
   retry(actor: Actor, input: unknown): Promise<Result<Retried>>;
   readStory(actor: Actor, storyId: string): Promise<Result<StoryView>>;
-  listStories(actor: Actor, cursor?: string): Promise<Page<StorySummary>>;
+  listStories(
+    actor: Actor,
+    cursor?: string,
+  ): Promise<Result<Page<StorySummary>>>;
   listPassages(
     actor: Actor,
     storyId: string,
@@ -54,13 +57,13 @@ export interface StoryPlay {
       storyId: string;
       passage: number;
       documentId: string;
-      version?: number;
+      versionId?: string;
     },
   ): Promise<Result<LibraryDocument>>;
   readLibraryHistory(
     actor: Actor,
     at: { storyId: string; passage: number; documentId: string },
-  ): Promise<Result<readonly { version: number; passage: number }[]>>;
+  ): Promise<Result<readonly { versionId: string; passage: number }[]>>;
   /** Trusted operation, called by the story's erasure (SP-130, SP-131). */
   eraseStory(storyId: string): Promise<void>;
   subscribe(

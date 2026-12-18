@@ -9,6 +9,7 @@ import { Client } from 'pg';
 import type { Db } from '@offscreen/db';
 import {
   retireCollection,
+  adoptCurrentEdition,
   applyBatch,
   commitManagedEdition,
   createCollection,
@@ -984,7 +985,7 @@ test('DC-63 DC-64 adoption admission needs a current role on an active ordinary 
   const pin = { collectionId: id, edition: 0 };
   assert.deepEqual(
     await db.transaction((tx) => requireAdoptableEdition(tx, alice, pin)),
-    { kind: 'ok', pin },
+    { kind: 'ok', pin, title: 'Story' },
   );
   const pins = () =>
     count(
@@ -1002,6 +1003,27 @@ test('DC-63 DC-64 adoption admission needs a current role on an active ordinary 
     { kind: 'not-available' },
   );
   assert.equal(await pins(), recorded, 'a refusal records nothing');
+});
+
+test('DC-101 adopting the current edition pins the edition current under the root lock, with its title', async () => {
+  const id = await newCollection();
+  committed(await batch(id, [create('a.md', 'a')]));
+  const head = await getCurrentEdition(db, alice, id);
+  assert.ok(head.kind === 'ok');
+  const current = head.edition;
+  assert.ok(current > 0);
+  assert.deepEqual(
+    await db.transaction((tx) => adoptCurrentEdition(tx, alice, id)),
+    {
+      kind: 'ok',
+      pin: { collectionId: id, edition: current },
+      title: 'Story',
+    },
+  );
+  assert.deepEqual(
+    await db.transaction((tx) => adoptCurrentEdition(tx, mallory, id)),
+    { kind: 'not-available' },
+  );
 });
 
 test('DC-68 the application runtime cannot rewrite or delete committed rows; only a version end may be set', async () => {

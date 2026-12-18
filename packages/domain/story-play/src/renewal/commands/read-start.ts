@@ -54,7 +54,10 @@ async function stateIn(
   clientKey: string,
 ): Promise<StartState> {
   const creation = await readCreation(tx, actor, clientKey);
-  if (creation === undefined || !(await mayPlay(tx, actor, creation.storyId))) {
+  if (
+    creation.kind !== 'replayed' ||
+    !(await mayPlay(tx, actor, creation.storyId))
+  ) {
     return { state: 'not_found' };
   }
   const { storyId } = creation;

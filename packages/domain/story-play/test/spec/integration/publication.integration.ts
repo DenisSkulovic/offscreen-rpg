@@ -258,9 +258,13 @@ describe('publication', () => {
       await h.play.readLibrary(owner, { storyId, passage: 2 }),
     );
     assert.deepEqual(
-      library.items.map((entry) => [entry.path, entry.version]),
-      [['world/b.md', 2]],
+      library.items.map((entry) => entry.path),
+      ['world/b.md'],
     );
+    const first = admitted(
+      await h.play.readLibrary(owner, { storyId, passage: 1 }),
+    );
+    assert.notEqual(library.items[0]?.versionId, first.items[0]?.versionId);
   });
 
   it('SP-80 SP-171 a sealed proposal changes nothing the story has established until it publishes, and publishing only closes the operation as delivered', async () => {

@@ -131,14 +131,15 @@ export interface Page<T> {
 export interface LibraryEntry {
   readonly documentId: string;
   readonly path: string;
-  readonly version: number;
+  /** Document Collections' version id (DC-45). */
+  readonly versionId: string;
   /** Whether the document is at hand after that passage (SP-162). */
   readonly atHand: boolean;
 }
 export interface LibraryDocument {
   readonly documentId: string;
   readonly path: string;
-  readonly version: number;
+  readonly versionId: string;
   readonly text: string;
   readonly content: ContentState;
 }
@@ -217,7 +218,10 @@ export interface StoryPlay {
     Result<{ readonly attemptId: string; readonly replayed: boolean }>
   >;
   readStory(actor: Actor, storyId: string): Promise<Result<StoryView>>;
-  listStories(actor: Actor, cursor?: string): Promise<Page<StorySummary>>;
+  listStories(
+    actor: Actor,
+    cursor?: string,
+  ): Promise<Result<Page<StorySummary>>>;
   listPassages(
     actor: Actor,
     storyId: string,
@@ -238,7 +242,7 @@ export interface StoryPlay {
       storyId: string;
       passage: number;
       documentId: string;
-      version?: number;
+      versionId?: string;
     },
   ): Promise<Result<LibraryDocument>>;
   /** A document's versions up to that passage, oldest first (SP-96). */
@@ -246,7 +250,7 @@ export interface StoryPlay {
     actor: Actor,
     at: { storyId: string; passage: number; documentId: string },
   ): Promise<
-    Result<readonly { readonly version: number; readonly passage: number }[]>
+    Result<readonly { readonly versionId: string; readonly passage: number }[]>
   >;
   /** Trusted operation, called by the story's erasure (SP-130, SP-131). */
   eraseStory(storyId: string): Promise<void>;

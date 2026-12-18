@@ -126,8 +126,14 @@ const bellCeiling = {
 const bell = (locks: string[] = []): CreationOrigin => ({
   kind: 'prepared',
   pin: originPin,
+  recommendedProfile: {
+    key: 'recommended',
+    sourceSequence: 1,
+    digest: 'b'.repeat(64),
+  },
   inventionCeiling: bellCeiling,
   releaseInvention: bellCeiling,
+  releasePreset: 'custom',
   locks,
 });
 const bellSettings = {
@@ -554,4 +560,21 @@ test('capture: the pinned profile revision supplies defaults and an override rep
   const p = await capture(plain.storyId);
   assert.equal(p.profile.creativeDefaults, null);
   assert.deepEqual(p.effectiveSettings.writerFacing, overrides);
+});
+
+test('STY-4 an identical prepared start replays after the profile it resolved to changed, and a different customization conflicts', async () => {
+  const first = await newProfile();
+  const republished = await newProfile();
+  const request = input(first, { creativeSettings: bellSettings });
+  const created = await made(request, bell());
+  const again = await create({ ...request, profile: republished }, bell());
+  assert.deepEqual(again, { ...created, replayed: true });
+  const different = await create(
+    {
+      ...request,
+      creativeSettings: { ...bellSettings, inventionPreset: 'open-world' },
+    },
+    bell(),
+  );
+  assert.deepEqual(different, { kind: 'operation-conflict' });
 });

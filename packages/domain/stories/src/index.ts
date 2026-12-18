@@ -17,8 +17,9 @@ export type { CurrentParticipant } from './participant.js';
 export {
   createStory,
   createStoryInTransaction,
-  readCreation,
 } from './stories/create-story.js';
+export { readCreation } from './stories/read-creation.js';
+export type { CreationRead, CreationRequest } from './stories/read-creation.js';
 export type {
   CreateStoryResult,
   InvalidSettings,
@@ -35,3 +36,4 @@ export type {
 } from './configuration/creative-settings.js';
 export { listMemberStories } from './stories/list.js';
 export type { ListMemberStoriesResult } from './stories/list.js';
+export { readStoryTitle } from './stories/read-title.js';

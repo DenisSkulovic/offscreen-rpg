@@ -277,8 +277,14 @@ const originPin = { key: 'bell', version: 1, digest: 'a'.repeat(64) };
 const prepared = {
   kind: 'prepared' as const,
   pin: originPin,
+  recommendedProfile: {
+    key: 'recommended',
+    sourceSequence: 1,
+    digest: 'b'.repeat(64),
+  },
   inventionCeiling: everywhere('broad' as const),
   releaseInvention: everywhere('broad' as const),
+  releasePreset: 'custom' as const,
   locks: [] as string[],
 };
 

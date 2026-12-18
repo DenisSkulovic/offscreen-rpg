@@ -82,20 +82,25 @@ export async function clearance(
 
 /**
  * USG-58: `clearance` for an operation that may still be open; it does not block on
- * `operation_open`, and a missing operation is `absent`.
+ * `operation_open`, a missing operation is `absent` and a closed one is `closed`.
  */
 export async function deliverability(
   tx: Tx,
   fin: FinanceLock,
   input: DeliverabilityInput,
-): Promise<OperationClearance | { readonly status: 'absent' } | Refusal> {
+): Promise<
+  OperationClearance | { readonly status: 'absent' | 'closed' } | Refusal
+> {
   assertActive(fin, tx);
   const parsed = deliverabilityInput.safeParse(input);
   if (!parsed.success) {
     return denied('invalid_input');
   }
   const read = await readBlocks(tx, parsed.data.operationId);
-  return read === null ? { status: 'absent' } : answer(read.blocks);
+  if (read === null) {
+    return { status: 'absent' };
+  }
+  return read.closed ? { status: 'closed' } : answer(read.blocks);
 }
 
 export type AttemptClearance =

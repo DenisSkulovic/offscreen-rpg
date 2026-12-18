@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import type { z } from 'zod';
 import {
   createManagedCollection,
   type Actor,
 } from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
-import { initialSettings } from '../configuration/creative-settings.js';
+import {
+  initialSettings,
+  settingsOrReleaseDefaults,
+} from '../configuration/creative-settings.js';
 import { writeConfiguration } from '../configuration/write-configuration.js';
 import { story, storyMember } from '../db/tables.js';
 import {
@@ -15,12 +19,8 @@ import {
 } from './identity.js';
 import { lockMember, lockStory } from './locks.js';
 import { resolveChoices } from './resolve-choices.js';
-import {
-  findReceipt,
-  insertReceipt,
-  sameIntent,
-  type ReceiptIntent,
-} from './receipts.js';
+import { findReceipt, insertReceipt } from './receipts.js';
+import { agrees, type CreationRequest } from './read-creation.js';
 import {
   NOT_AVAILABLE,
   OPERATION_CONFLICT,
@@ -32,7 +32,6 @@ import {
   createStorySchema,
   creationOriginSchema,
   issuesOf,
-  keySchema,
   type CreationOrigin,
 } from './schemas.js';
 
@@ -101,10 +100,12 @@ export async function createStoryInTransaction(
     references,
     creativeSettings,
   } = parsed.data;
-  const initial = initialSettings(
-    creativeSettings,
-    source?.kind === 'prepared' ? source : undefined,
-  );
+  const prepared = source?.kind === 'prepared' ? source : undefined;
+  const given = settingsOrReleaseDefaults(creativeSettings, prepared);
+  if (!given) {
+    return { kind: 'invalid-input', issues: ['creativeSettings: required'] };
+  }
+  const initial = initialSettings(given, prepared);
   if (initial.kind !== 'ok') {
     return initial;
   }
@@ -120,7 +121,8 @@ export async function createStoryInTransaction(
   const storyId = deriveStoryId(actor, key);
   const collectionOperationId = deriveManagedCollectionOperationId(actor, key);
 
-  const replay = await replayCreate(tx, actor, key, request);
+  const same = creationRequest(parsed.data, source);
+  const replay = await replayCreate(tx, actor, key, same);
   if (replay) {
     return replay;
   }
@@ -144,7 +146,7 @@ export async function createStoryInTransaction(
     }
     if (managed.replayed) {
       // A concurrent identical request committed first; adopt its result.
-      const winner = await replayCreate(sp, actor, key, request);
+      const winner = await replayCreate(sp, actor, key, same);
       if (winner) {
         return winner;
       }
@@ -170,8 +172,8 @@ export async function createStoryInTransaction(
     const { pin, references: pinned } = await resolveChoices(
       sp,
       actor,
-      profile,
-      references,
+      { profile, references },
+      source,
     );
 
     await writeConfiguration(sp, {
@@ -206,30 +208,34 @@ export async function createStoryInTransaction(
   });
 }
 
-/**
- * STY-4: the story the actor's creation under `key` named, or none. It reads the creation
- * receipt and writes nothing; whether the actor may still read the story is the caller's check.
- */
-export async function readCreation(
-  tx: Tx,
-  actor: Actor,
-  key: string,
-): Promise<{ readonly storyId: string } | undefined> {
-  if (
-    !actorSchema.safeParse(actor).success ||
-    !keySchema.safeParse(key).success
-  ) {
-    return undefined;
+/** The request as the shared comparator reads it (STY-4): a prepared start is its pin and customization. */
+function creationRequest(
+  input: z.infer<typeof createStorySchema>,
+  origin: CreationOrigin | undefined,
+): CreationRequest {
+  if (origin?.kind === 'prepared') {
+    return {
+      kind: 'prepared',
+      pin: origin.pin,
+      creativeSettings: input.creativeSettings,
+    };
   }
-  const receipt = await findReceipt(tx, actor, 'create-story', key);
-  return receipt?.storyId ? { storyId: receipt.storyId } : undefined;
+  return {
+    kind: 'prompt',
+    title: input.title,
+    profile: input.profile,
+    direction: input.direction,
+    references: input.references,
+    creativeSettings: input.creativeSettings,
+    ...(origin?.kind === 'template' ? { template: origin.pin } : {}),
+  };
 }
 
 async function replayCreate(
   tx: Tx,
   actor: Actor,
   key: string,
-  request: ReceiptIntent,
+  request: CreationRequest,
 ): Promise<CreateStoryResult | undefined> {
   const receipt = await findReceipt(tx, actor, 'create-story', key);
   if (!receipt) {
@@ -249,7 +255,7 @@ async function replayCreate(
   if (!root || !member) {
     return NOT_AVAILABLE;
   }
-  if (!sameIntent(receipt, request)) {
+  if (!agrees(request, receipt.intent)) {
     return OPERATION_CONFLICT;
   }
   return {

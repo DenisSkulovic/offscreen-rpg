@@ -231,6 +231,7 @@ test('the Bell opening publishes into a prepared-origin story with no attempt or
         pin,
         inventionCeiling: held.inventionMaximum,
         releaseInvention: held.recommendedInvention,
+        releasePreset: held.inventionPreset,
         locks: [...held.locks],
       },
     ),

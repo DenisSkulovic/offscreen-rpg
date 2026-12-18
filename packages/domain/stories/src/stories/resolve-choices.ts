@@ -1,8 +1,7 @@
-import { eq, max } from 'drizzle-orm';
 import type { Actor } from '@offscreen/document-collections';
-import { collectionEdition } from '@offscreen/document-collections/db';
 import {
   defaultProfile,
+  resolveBuiltinRelease,
   requireSelectableProfileInTransaction,
   type ProfilePin,
 } from '@offscreen/storyteller';
@@ -17,36 +16,29 @@ import {
   StoryCreationRefused,
   refUnavailable,
 } from './results.js';
+import type { CreationOrigin } from './schemas.js';
 
-/** `default` is the current default profile revision; a named pin is itself. */
+/**
+ * `default` is the current default profile revision, `recommended` the revision of the
+ * prepared origin's recommended release; a named pin is itself.
+ */
 async function chosenPin(
   tx: Tx,
-  profile: 'default' | ProfilePin,
+  profile: 'default' | 'recommended' | ProfilePin,
+  origin: CreationOrigin | undefined,
 ): Promise<ProfilePin | undefined> {
+  if (profile === 'recommended') {
+    const release =
+      origin?.kind === 'prepared' ? origin.recommendedProfile : undefined;
+    return release === undefined
+      ? undefined
+      : await resolveBuiltinRelease(tx, release);
+  }
   if (profile !== 'default') {
     return profile;
   }
   const current = await defaultProfile(tx);
   return current.status === 'available' ? current.pin : undefined;
-}
-
-/** Each collection at its current edition; the request position of the first with none. */
-async function currentEditions(
-  tx: Tx,
-  ids: readonly string[],
-): Promise<{ collectionId: string; edition: number }[]> {
-  const editions: { collectionId: string; edition: number }[] = [];
-  for (const [position, collectionId] of ids.entries()) {
-    const [row] = await tx
-      .select({ edition: max(collectionEdition.edition) })
-      .from(collectionEdition)
-      .where(eq(collectionEdition.collectionId, collectionId));
-    if (row?.edition == null) {
-      throw new StoryCreationRefused(refUnavailable(position));
-    }
-    editions.push({ collectionId, edition: row.edition });
-  }
-  return editions;
 }
 
 /**
@@ -57,10 +49,13 @@ async function currentEditions(
 export async function resolveChoices(
   tx: Tx,
   actor: Actor,
-  profile: 'default' | ProfilePin,
-  references: readonly string[],
+  choices: {
+    readonly profile: 'default' | 'recommended' | ProfilePin;
+    readonly references: readonly string[];
+  },
+  origin: CreationOrigin | undefined,
 ): Promise<{ pin: ProfilePin; references: ResolvedReference[] }> {
-  const named = await chosenPin(tx, profile);
+  const named = await chosenPin(tx, choices.profile, origin);
   if (named === undefined) {
     throw new StoryCreationRefused(PROFILE_NOT_AVAILABLE);
   }
@@ -78,7 +73,10 @@ export async function resolveChoices(
   const resolved = await resolveReferences(
     tx,
     actor,
-    await currentEditions(tx, references),
+    choices.references.map((collectionId) => ({
+      collectionId,
+      edition: 'current',
+    })),
     new Map(),
   );
   if ('unavailableAt' in resolved) {

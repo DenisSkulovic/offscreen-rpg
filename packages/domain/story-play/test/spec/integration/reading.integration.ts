@@ -93,6 +93,7 @@ async function advance(
 function publishing(
   text: string,
   documents: readonly { path: string; text: string; spoiler?: boolean }[],
+  remove: readonly string[] = [],
 ): ScriptedStep[] {
   return [
     tools(
@@ -113,7 +114,7 @@ function publishing(
           path: d.path,
           ...(d.spoiler === undefined ? {} : { spoiler: d.spoiler }),
         })),
-        remove: [],
+        remove,
         atHand: [],
       }),
     ),
@@ -280,6 +281,16 @@ describe('what the next step needs', () => {
     assert.equal(view.next?.blocked, 'live_writing_unavailable');
   });
 
+  it('SP-91 reports writer_busy while another account holds a live attempt', async () => {
+    const owner = await h.participant({ liveWriting: true });
+    const other = await h.participant({ liveWriting: true });
+    const { storyId } = await h.startedStory(owner, 1, 'live');
+    const held = await h.startedStory(other, 1, 'live');
+    const { attemptId } = await choose(other, held.storyId, 1);
+    await h.runAttempt(attemptId, h.storyteller([UNKNOWN_OUTCOME]));
+    assert.equal((await viewOf(owner, storyId)).next?.blocked, 'writer_busy');
+  });
+
   it('SP-91 reports daily steps used up with the time the day ends', async () => {
     const owner = await h.participant({ liveWriting: true });
     const { storyId } = await h.startedStory(owner, 1, 'live');
@@ -289,6 +300,19 @@ describe('what the next step needs', () => {
     assert.ok(typeof blocked === 'object');
     assert.equal(blocked.code, 'daily_steps_used_up');
     assert.ok(Date.parse(blocked.until) > h.clock.now().getTime());
+  });
+});
+
+describe('a failed dependency read in the story view', () => {
+  it('SP-91 fails the view instead of showing no reason when Entitlements cannot be read', async () => {
+    const owner = await h.participant({ liveWriting: true });
+    const { storyId } = await h.startedStory(owner, 1, 'live');
+    const restore = await h.failEntitlements();
+    try {
+      await assert.rejects(h.play.readStory(owner, storyId));
+    } finally {
+      await restore();
+    }
   });
 });
 
@@ -426,7 +450,7 @@ describe('reading the Library as of a passage', () => {
 
     const ordinary2 = entryAt(at2, ordinary.path);
     const ordinary3 = entryAt(at3, ordinary.path);
-    assert.equal(ordinary3.version, ordinary2.version + 1);
+    assert.notEqual(ordinary3.versionId, ordinary2.versionId);
     assert.equal(ordinary3.documentId, ordinary2.documentId);
 
     const id = ordinary2.documentId;
@@ -456,7 +480,7 @@ describe('reading the Library as of a passage', () => {
           storyId,
           passage: 3,
           documentId: id,
-          version: ordinary2.version,
+          versionId: ordinary2.versionId,
         }),
       ).text,
       'Version one.',
@@ -467,7 +491,7 @@ describe('reading the Library as of a passage', () => {
         storyId,
         passage: 2,
         documentId: id,
-        version: ordinary3.version,
+        versionId: ordinary3.versionId,
       }),
       {
         refused: 'not_found',
@@ -521,6 +545,65 @@ describe('reading the Library as of a passage', () => {
       );
     }
   });
+  it('SP-96 a document removed at a later edition is still withheld at an earlier passage', async () => {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 1);
+    const secret = { path: 'notes/secret.md', text: 'The keeper is the heir.' };
+    await advance(owner, storyId, 1, publishing('Two.', [secret]));
+    await advance(owner, storyId, 2, publishing('Three.', [], [secret.path]));
+
+    const at2 = await libraryAt(owner, storyId, 2);
+    assert.ok(!at2.some((e) => e.path === secret.path));
+  });
+
+  it('SP-96 a publication past 5,000 spoiler-sensitive documents over the Library lifetime is an invalid proposal', async () => {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 1);
+    const batch = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        path: `vault/d${String(from + i)}.md`,
+        text: `Secret ${String(from + i)}.`,
+      }));
+    let passage = 1;
+    for (let from = 0; from < 5000; from += 200) {
+      await advance(
+        owner,
+        storyId,
+        passage,
+        publishing('Next.', batch(from, 200)),
+      );
+      passage += 1;
+    }
+    // The 5,001st spoiler-sensitive document is refused and writes nothing.
+    await assert.rejects(
+      advance(owner, storyId, passage, publishing('More.', batch(5000, 1))),
+      /spoiler-limit/,
+    );
+  });
+
+  it('SP-96 a listing page never ends at, or counts, a withheld document', async () => {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 1);
+    const documents = Array.from({ length: 52 }, (_, i) => ({
+      path: `shelf/d${String(i).padStart(2, '0')}.md`,
+      text: `Document ${String(i)}.`,
+      spoiler: i === 49,
+    }));
+    await advance(owner, storyId, 1, publishing('Two.', documents));
+
+    const first = granted(
+      await h.play.readLibrary(owner, { storyId, passage: 2 }),
+    );
+    assert.equal(first.items.length, 50);
+    assert.notEqual(first.next, 'shelf/d49.md');
+    assert.equal(first.next, first.items.at(-1)?.path);
+    const all = await libraryAt(owner, storyId, 2);
+    assert.deepEqual(
+      all.map((e) => e.path),
+      documents.filter((d) => !d.spoiler).map((d) => d.path),
+    );
+  });
+
   it('SP-96 reads a document’s version history up to the passage, oldest first', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
@@ -550,7 +633,7 @@ describe('reading the Library as of a passage', () => {
       at3.map((v) => v.passage),
       [2, 3],
     );
-    assert.equal(at3[1]?.version, (at3[0]?.version ?? 0) + 1);
+    assert.notEqual(at3[1]?.versionId, at3[0]?.versionId);
     const at2 = granted(
       await h.play.readLibraryHistory(owner, {
         storyId,
@@ -578,7 +661,7 @@ describe('the story list', () => {
     const retries = new Map<string, unknown>();
     let cursor: string | undefined;
     do {
-      const page = await h.play.listStories(owner, cursor);
+      const page = granted(await h.play.listStories(owner, cursor));
       for (const item of page.items) {
         listed.set(item.storyId, item.state);
         retries.set(item.storyId, item.retry);
@@ -593,11 +676,32 @@ describe('the story list', () => {
     assert.equal(retries.get(playable.storyId), undefined);
     assert.equal(listed.get(playable.storyId), 'playable');
     assert.equal(listed.has(foreign.storyId), false);
-    const theirs = await h.play.listStories(other);
+    const theirs = granted(await h.play.listStories(other));
     assert.deepEqual(
       theirs.items.map((s) => s.storyId),
       [foreign.storyId],
     );
+  });
+});
+
+describe('the story list pages', () => {
+  it('SP-97 lists newest membership first and refuses a malformed cursor', async () => {
+    const owner = await h.participant();
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      ids.push((await h.startedStory(owner, 1)).storyId);
+    }
+    const listed: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = granted(granted(await h.play.listStories(owner, cursor)));
+      listed.push(...page.items.map((item) => item.storyId));
+      cursor = page.next;
+    } while (cursor !== undefined);
+    assert.deepEqual(listed, ids.toReversed());
+    assert.deepEqual(await h.play.listStories(owner, 'not-a-cursor'), {
+      refused: 'invalid_input',
+    });
   });
 });
 
@@ -662,7 +766,7 @@ describe('reads change nothing and authorize first', () => {
         }
       }
     }
-    const listed = await h.play.listStories(stranger);
+    const listed = await h.storiesOf(stranger);
     assert.equal(
       listed.items.some((s) => s.storyId === storyId),
       false,

@@ -221,7 +221,7 @@ const clearanceWhileOpen = async (operationId: string) => {
     : { status: 'blocked' as const, reasons };
 };
 
-test('USG-58 an operation is deliverable while open and agrees with clearance for every attempt state', async () => {
+test('USG-58 an operation is deliverable while open and agrees with clearance for every attempt state, and is closed once closed', async () => {
   const { accountId } = await fundedAccount(t);
   const cases: [string, 'clear' | 'blocked', (id: string) => Promise<void>][] =
     [
@@ -285,7 +285,7 @@ test('USG-58 an operation is deliverable while open and agrees with clearance fo
     await close(operationId);
     assert.deepEqual(
       await deliverable(operationId),
-      await clearance(t.db, operationId),
+      { status: 'closed' },
       `${name} once closed`,
     );
   }

@@ -3,17 +3,16 @@ import {
   createStoryInTransaction,
   lockStoryRoot,
   readCaptureForAdmission,
+  readCreation,
   type CreationOrigin,
 } from '@offscreen/stories';
-import { resolveBuiltinRelease, type ProfilePin } from '@offscreen/storyteller';
 import { z } from 'zod';
 import { publishPrepared } from '../publication/publish-prepared.js';
 import { storySetting } from '../db/tables/progression.js';
-import type { Customization, StartInput } from '../schemas/shapes.js';
+import type { StartInput } from '../schemas/shapes.js';
 import { requireModeOffered } from './admit.js';
 import { afterCommit, runPlain } from './run.js';
 import {
-  earlierCreation,
   replayOf,
   valueRefusal,
   type Prepared,
@@ -45,35 +44,22 @@ function safeJson(text: string): unknown {
 function originOf(experience: PreparedNarrativeStart): CreationOrigin {
   return {
     kind: 'prepared',
+    releasePreset: experience.inventionPreset,
     pin: {
       key: experience.key,
       version: experience.version,
       digest: experience.digest,
     },
     inventionCeiling: experience.inventionMaximum,
+    recommendedProfile: experience.recommendedProfile,
     releaseInvention: experience.recommendedInvention,
     locks: [...experience.locks].sort(),
   };
 }
 
-/** Without a customization the story takes the experience's own recommended settings. */
-function settingsOf(
-  source: Prepared,
-  experience: PreparedNarrativeStart,
-): Customization {
-  return (
-    source.customization ?? {
-      overrides: {},
-      invention: experience.recommendedInvention,
-      inventionPreset: experience.inventionPreset,
-    }
-  );
-}
-
 interface Created {
   readonly input: StartInput;
   readonly experience: PreparedNarrativeStart;
-  readonly profilePin: ProfilePin;
   readonly source: Prepared;
 }
 
@@ -84,17 +70,19 @@ async function create(
   actor: Actor,
   made: Created,
 ): Promise<Result<Started>> {
-  const { input, experience, profilePin, source } = made;
+  const { input, experience, source } = made;
   const created = await createStoryInTransaction(
     tx,
     actor,
     {
       operationId: input.clientKey,
       title: experience.title,
-      profile: profilePin,
+      profile: 'recommended',
       direction: experience.start.text,
       references: [],
-      creativeSettings: settingsOf(source, experience),
+      ...(source.customization === undefined
+        ? {}
+        : { creativeSettings: source.customization }),
     },
     originOf(experience),
   );
@@ -102,7 +90,7 @@ async function create(
     return valueRefusal(created.kind, true);
   }
   if (created.replayed) {
-    return await replayOf(tx, input, created.storyId);
+    return await replayOf(tx, input, actor, created.storyId);
   }
   await lockStoryRoot(tx, created.storyId);
   requireModeOffered(config, input.mode);
@@ -132,47 +120,28 @@ interface Request {
   readonly pin: z.infer<typeof pinSchema>;
 }
 
-/** A pin that went stale after the story was made still names that story. */
-async function staleOutcome(
-  tx: Tx,
-  request: Request,
-  earlier: Awaited<ReturnType<typeof earlierCreation>>,
-): Promise<Result<Started>> {
-  const { pin, input } = request;
-  if (earlier === undefined || earlier.removed) {
-    return refuse('experience_unavailable');
-  }
-  const was = earlier.origin.prepared;
-  const same =
-    was?.key === pin.key &&
-    was.version === pin.version &&
-    was.digest === pin.digest;
-  return same
-    ? await replayOf(tx, input, earlier.storyId)
-    : refuse('experience_unavailable');
-}
-
 async function body(tx: Tx, request: Request): Promise<Result<Started>> {
   const { config, actor, input, source, pin } = request;
-  const earlier = await earlierCreation(tx, actor, input.clientKey);
-  if (earlier?.removed) {
-    return refuse('not_found');
+  // SP-22: the earlier start answers before the experience is resolved, so a revised one still replays.
+  const earlier = await readCreation(tx, actor, input.clientKey, {
+    kind: 'prepared',
+    pin,
+    creativeSettings: source.customization,
+  });
+  if (earlier.kind === 'conflict') {
+    return refuse('start_conflict');
+  }
+  if (earlier.kind === 'replayed') {
+    return await replayOf(tx, input, actor, earlier.storyId);
   }
   const found = config.release.resolveExperience(pin);
   if (found.status !== 'ok') {
-    return await staleOutcome(tx, request, earlier);
+    return refuse('experience_unavailable');
   }
   const experience = found.value;
-  const profilePin =
-    earlier?.profile ??
-    (await resolveBuiltinRelease(tx, experience.recommendedProfile));
-  if (profilePin === undefined) {
-    return refuse('profile_unavailable');
-  }
   return await create(tx, config, actor, {
     input,
     experience,
-    profilePin,
     source,
   });
 }

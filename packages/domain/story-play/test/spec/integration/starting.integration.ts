@@ -2,7 +2,7 @@
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { after, before, beforeEach, describe, it } from 'node:test';
 import {
   call,
   MODEL_FAILURE,
@@ -79,7 +79,7 @@ function preparedStart(
 }
 
 async function storyCount(h: Harness, user: Participant): Promise<number> {
-  return (await h.play.listStories(user)).items.length;
+  return (await h.storiesOf(user)).items.length;
 }
 
 /** Usage's operations as stored: unchanged when a start opens none. */
@@ -110,6 +110,9 @@ describe('starting a story', () => {
   let h: Harness;
   before(async () => {
     h = await provision();
+  });
+  beforeEach(async () => {
+    await h.endOpenLiveOperations();
   });
   after(async () => {
     await h.cleanup();
@@ -350,6 +353,69 @@ describe('starting a story', () => {
     );
   });
 
+  it('SP-16 SP-22 a prepared start retried after the experience was revised is replayed; with another customization it is start_conflict', async () => {
+    const pin = h.preparedPin();
+    const owner = await h.participant();
+    const input = preparedStart(h, pin);
+    const started = admitted(await h.play.start(owner, input));
+    await h.reviseExperience(pin);
+    assert.deepEqual(await keepsNothing(h, () => h.play.start(owner, input)), {
+      ...started,
+      replayed: true,
+    });
+    const other: Customization = {
+      overrides: {},
+      invention: {
+        characters: 'broad',
+        places: 'reference-only',
+        groups: 'reference-only',
+        worldElements: 'reference-only',
+        history: 'compatible-additions',
+      },
+      inventionPreset: 'custom',
+    };
+    assert.deepEqual(
+      await keepsNothing(h, () =>
+        h.play.start(owner, {
+          ...input,
+          source: { kind: 'prepared', pin, customization: other },
+        }),
+      ),
+      { refused: 'start_conflict' },
+    );
+  });
+
+  it('SP-16 a prepared start retried without the customization it was created with is start_conflict', async () => {
+    const pin = h.preparedPin();
+    const owner = await h.participant();
+    const customization: Customization = {
+      overrides: {},
+      invention: {
+        characters: 'broad',
+        places: 'reference-only',
+        groups: 'reference-only',
+        worldElements: 'reference-only',
+        history: 'compatible-additions',
+      },
+      inventionPreset: 'custom',
+    };
+    const input = preparedStart(h, pin, customization);
+    const started = admitted(await h.play.start(owner, input));
+    assert.deepEqual(await keepsNothing(h, () => h.play.start(owner, input)), {
+      ...started,
+      replayed: true,
+    });
+    assert.deepEqual(
+      await keepsNothing(h, () =>
+        h.play.start(owner, {
+          ...input,
+          source: { kind: 'prepared', pin },
+        }),
+      ),
+      { refused: 'start_conflict' },
+    );
+  });
+
   it('SP-15 a prompt start creates the story and its opening step with its operation together', async () => {
     const owner = await h.participant();
     const attemptsBefore = h.started.length;
@@ -418,6 +484,21 @@ describe('starting a story', () => {
     assert.equal(again.replayed, true);
     assert.equal(h.started.length, attempts);
     assert.equal(await storyCount(h, owner), 1);
+  });
+
+  it('SP-16 SP-22 a prompt start with the default profile replays after the default changes', async () => {
+    const owner = await h.participant();
+    const input = promptStart(h, 'A road with no end.');
+    const first = admitted(await h.play.start(owner, input));
+    const before = await h.novelist();
+    await h.reviseNovelist();
+    assert.notEqual((await h.novelist()).revision, before.revision);
+    const attempts = h.started.length;
+    const again = admitted(await h.play.start(owner, input));
+    assert.equal(again.storyId, first.storyId);
+    assert.equal(again.stepId, first.stepId);
+    assert.equal(again.replayed, true);
+    assert.equal(h.started.length, attempts);
   });
 
   it('SP-16 repeating a prepared start returns the same story with no step', async () => {

@@ -448,6 +448,7 @@ async function preparedLaunch(
       pin,
       inventionCeiling: experience.inventionMaximum,
       releaseInvention: experience.recommendedInvention,
+      releasePreset: experience.inventionPreset,
       locks: [...experience.locks].sort(),
     },
   );

@@ -126,7 +126,7 @@ describe('both modes offered in development', () => {
     assert.deepEqual(await startPrompt(h, poor, 'scripted'), {
       refused: 'allowance_used_up',
     });
-    assert.deepEqual((await h.play.listStories(poor)).items, []);
+    assert.deepEqual((await h.storiesOf(poor)).items, []);
   });
 });
 
@@ -144,7 +144,7 @@ describe('a deployment that offers only live', () => {
     assert.deepEqual(await startPrompt(h, owner, 'scripted'), {
       refused: 'mode_unavailable',
     });
-    assert.deepEqual((await h.play.listStories(owner)).items, []);
+    assert.deepEqual((await h.storiesOf(owner)).items, []);
     assert.equal(h.started.length, 0);
 
     const { storyId } = granted(await startPrompt(h, owner, 'live'));
@@ -166,7 +166,7 @@ describe('the release deployment', () => {
     assert.deepEqual(await startPrompt(h, owner, 'scripted'), {
       refused: 'mode_unavailable',
     });
-    assert.deepEqual((await h.play.listStories(owner)).items, []);
+    assert.deepEqual((await h.storiesOf(owner)).items, []);
     assert.equal(h.started.length, 0);
   });
 });

@@ -12,6 +12,7 @@ import {
   type CreativeSettingsInput,
   type Invention,
   type InventionDomain,
+  type InventionPreset,
 } from '../schemas.js';
 
 const LOCK = new RegExp(`^invention\\.(${INVENTION_DOMAINS.join('|')})$`);
@@ -80,6 +81,21 @@ interface PreparedRelease {
   inventionCeiling: Invention;
   releaseInvention: Invention;
   locks: string[];
+}
+
+/** The caller's settings, or with none the prepared release's own recommended invention and preset. */
+export function settingsOrReleaseDefaults(
+  given: CreativeSettingsInput | undefined,
+  prepared: (PreparedRelease & { releasePreset: InventionPreset }) | undefined,
+): CreativeSettingsInput | undefined {
+  return (
+    given ??
+    (prepared && {
+      overrides: {},
+      invention: prepared.releaseInvention,
+      inventionPreset: prepared.releasePreset,
+    })
+  );
 }
 
 /**
