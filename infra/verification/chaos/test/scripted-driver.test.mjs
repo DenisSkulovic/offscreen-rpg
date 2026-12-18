@@ -100,7 +100,7 @@ describe('scripted-driver', () => {
       ownerId: OWNER_ID,
       store,
       initialState,
-      applyCommittedPassage: ({ frozen: fr, optionId: picked }) => ({
+      applyCommittedPassage: ({ frozen: fr }) => ({
         story: {
           revision: fr.expectedRevision,
           rootHash: ROOT_HASH,

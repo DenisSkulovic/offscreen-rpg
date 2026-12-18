@@ -121,8 +121,11 @@ export function setupIdentity(root, project, { openssl = 'openssl' } = {}) {
     if (error.code === 'EEXIST')
       throw new Error(
         'host identity already exists; setup never adopts, rotates or overwrites it',
+        { cause: error },
       );
-    throw new Error('host identity directory could not be created');
+    throw new Error('host identity directory could not be created', {
+      cause: error,
+    });
   }
   chmodSync(paths.dir, 0o700);
   mkdirSync(paths.trust, { mode: 0o700 });
@@ -325,7 +328,7 @@ export async function waitForApi({
     } catch (error) {
       if (error?.kind === 'refused') outcome = 'retry';
       else if (error instanceof Error) throw error;
-      else throw new Error('host API readiness failed');
+      else throw new Error('host API readiness failed', { cause: error });
     }
     if (outcome === 'retry') {
       if (deadlineMs - (now() - start) <= retryMs)

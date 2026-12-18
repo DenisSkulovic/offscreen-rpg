@@ -821,7 +821,7 @@ test('owned ensure create/reuse/scale uses kubectl create targets only', () => {
   let clock = 0;
   let phase = 'create-ns';
   const scaled = buildOwnedObservation('release', ownerId, clusterName, 2);
-  const run = (command, args, options) => {
+  const run = (command, args) => {
     commandLog.push([command, ...args].join(' '));
     if (command === 'kubectl' && args.includes('create')) {
       if (phase === 'create-ns') {

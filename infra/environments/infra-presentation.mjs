@@ -5,26 +5,6 @@ import { PLATFORM_SERVICE_CATALOG } from './platform-plan.mjs';
 
 const ALLOWED_SERVICES = new Set(PLATFORM_SERVICE_CATALOG);
 
-const ALLOWED_PHASE_IDS = new Set([
-  'cluster-ensure',
-  'cluster-verify',
-  'cluster-inventory',
-  'cluster-ready',
-  'platform-ensure',
-  'complete',
-  'selection',
-  'status',
-  'plan',
-  'cnpg',
-  'postgres',
-  'object-storage',
-  'temporal',
-  'redis',
-  'gateway',
-  'rabbitmq',
-  'observability',
-]);
-
 const ALLOWED_REFUSAL_IDS = new Set([
   'invalid-services',
   'context-confirmation',
@@ -46,15 +26,6 @@ const CLUSTER_LABELS = Object.freeze({
 function allowlistedService(serviceId) {
   return typeof serviceId === 'string' && ALLOWED_SERVICES.has(serviceId)
     ? serviceId
-    : null;
-}
-
-/**
- * @param {string} phaseId
- */
-function allowlistedPhase(phaseId) {
-  return typeof phaseId === 'string' && ALLOWED_PHASE_IDS.has(phaseId)
-    ? phaseId
     : null;
 }
 

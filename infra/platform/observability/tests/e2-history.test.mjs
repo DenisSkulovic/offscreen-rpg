@@ -334,6 +334,12 @@ const row = (id) => ARTIFACT_HISTORY_ROWS.find((r) => r.id === id);
 const nsOf = (snapshot) => snapshot.helmReleases[0].namespace;
 const key = (snapshot, kind, name) => `${nsOf(snapshot)}/${kind}/${name}`;
 
+function dropScoped(snapshot, objectKey) {
+  snapshot.scopedObjects = Object.fromEntries(
+    Object.entries(snapshot.scopedObjects).filter(([k]) => k !== objectKey),
+  );
+}
+
 function refuses(id, mutate, detail, which = 'shape') {
   const r = row(id);
   const snapshot = base(r);
@@ -550,9 +556,7 @@ test('storage bijection refuses wrong metadata, extra and missing Secrets', () =
       secret.metadata.namespace = 'elsewhere';
       s.scopedObjects['elsewhere/Secret/sh.helm.release.v1.obs-grafana.v1'] =
         secret;
-      delete s.scopedObjects[
-        key(s, 'Secret', 'sh.helm.release.v1.obs-grafana.v1')
-      ];
+      dropScoped(s, key(s, 'Secret', 'sh.helm.release.v1.obs-grafana.v1'));
     },
     /scoped-identity-mismatch|helm-storage-namespace/,
     'storage',
@@ -570,9 +574,7 @@ test('storage bijection refuses wrong metadata, extra and missing Secrets', () =
   refuses(
     id,
     (s) => {
-      delete s.scopedObjects[
-        key(s, 'Secret', 'sh.helm.release.v1.obs-prometheus.v1')
-      ];
+      dropScoped(s, key(s, 'Secret', 'sh.helm.release.v1.obs-prometheus.v1'));
     },
     /helm-storage-missing-obs-prometheus-v1/,
     'storage',
@@ -659,9 +661,10 @@ test('runtime images, containers and descendants are exact', () => {
   refuses(
     id,
     (s) => {
-      delete s.scopedObjects[
-        Object.keys(s.scopedObjects).find((k) => k.includes('/Pod/obs-loki'))
-      ];
+      dropScoped(
+        s,
+        Object.keys(s.scopedObjects).find((k) => k.includes('/Pod/obs-loki')),
+      );
     },
     /obs-loki-missing-pod/,
     'workloads',
@@ -669,7 +672,7 @@ test('runtime images, containers and descendants are exact', () => {
   refuses(
     id,
     (s) => {
-      delete s.scopedObjects[key(s, 'Deployment', 'obs-grafana')];
+      dropScoped(s, key(s, 'Deployment', 'obs-grafana'));
     },
     /missing-workload-obs-grafana/,
     'workloads',
@@ -761,7 +764,7 @@ test('whole-row shape refuses scope, inventory and ownership drift', () => {
   refuses(
     id,
     (s) => {
-      delete s.scopedObjects[key(s, 'Service', 'obs-grafana')];
+      dropScoped(s, key(s, 'Service', 'obs-grafana'));
     },
     /missing-obs-grafana/,
   );

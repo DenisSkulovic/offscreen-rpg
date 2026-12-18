@@ -12,7 +12,6 @@ const releaseTarget = redisTargetFromProfile('release');
 const OWNER_KEY = releaseTarget.ownerKey;
 const OWNER_VALUE = releaseTarget.ownerValue;
 const NAMESPACE = releaseTarget.namespace;
-const RESERVED_SERVICE = 'redis';
 
 const MUTATING_HELM = new Set([
   'install',

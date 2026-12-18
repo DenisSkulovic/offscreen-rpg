@@ -372,7 +372,6 @@ function createReleaseObserveRun(options = {}) {
   const {
     historyAbsent = false,
     targetNamespaceAbsent = true,
-    nativeCompatible = false,
     chainEnabled = false,
     chainState = buildReleaseChainState(),
     helmListFail = false,

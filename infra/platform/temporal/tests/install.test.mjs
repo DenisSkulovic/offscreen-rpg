@@ -25,7 +25,7 @@ function fixture({
     status: 0,
     stdout: typeof value === 'string' ? value : JSON.stringify(value),
   });
-  const run = (command, args, options = {}) => {
+  const run = (command, args) => {
     calls.push({ command, args });
     if (command === 'kind') return ok('offscreen-release\n');
     if (command === 'cat')

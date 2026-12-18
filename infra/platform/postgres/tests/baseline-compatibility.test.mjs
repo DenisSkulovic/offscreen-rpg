@@ -100,7 +100,11 @@ test('fresh admission requires both exact ACL hooks; historical observation rema
   assert.equal(assessClusterSpec('release', old).ok, true);
   for (const hook of ['postInitSQL', 'postInitApplicationSQL']) {
     const missing = structuredClone(fresh);
-    delete missing.bootstrap.initdb[hook];
+    missing.bootstrap.initdb = Object.fromEntries(
+      Object.entries(missing.bootstrap.initdb).filter(
+        ([name]) => name !== hook,
+      ),
+    );
     assert.equal(assessClusterSpec('release', missing).ok, false);
     assert.equal(assessClusterSpec('release', missing, options).ok, false);
     const tampered = structuredClone(fresh);

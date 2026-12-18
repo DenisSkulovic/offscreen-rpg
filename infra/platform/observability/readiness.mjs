@@ -166,13 +166,6 @@ export function verifyWorkloadImageIdentity(workload, expected) {
 }
 
 /**
- * @param {[string, string, string, string, string]} row
- */
-function inventoryRowKey(row) {
-  return `${row[0]}|${row[1]}|${row[2]}|${row[3]}`;
-}
-
-/**
  * @param {object | undefined} meta
  */
 function isTerminating(meta) {
@@ -743,30 +736,6 @@ function verifyGrafanaAdminSecret(objects) {
   for (const required of GRAFANA_ADMIN_REQUIRED_KEYS) {
     if (!keys.includes(required)) {
       return { ok: false, detail: 'grafana-secret-key' };
-    }
-  }
-  return { ok: true };
-}
-
-/**
- * @param {object[]} helmReleases
- */
-function verifyHelmRevisions(helmReleases) {
-  const counts = new Map();
-  for (const row of helmReleases) {
-    const name = row?.name;
-    if (typeof name !== 'string') {
-      continue;
-    }
-    counts.set(name, (counts.get(name) ?? 0) + 1);
-  }
-  for (const name of EXPECTED_HELM_RELEASES) {
-    const count = counts.get(name) ?? 0;
-    if (count > 1) {
-      return { ok: false, detail: 'extra-helm-revision' };
-    }
-    if (count !== 1) {
-      return { ok: false, detail: `helm-revision-${name}` };
     }
   }
   return { ok: true };

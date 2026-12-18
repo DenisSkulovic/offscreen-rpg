@@ -22,19 +22,18 @@ const REDIS_IMAGE =
 let dir;
 
 function cleanEnv() {
-  const env = { ...process.env };
-  for (const key of Object.keys(env)) {
-    if (
-      key.startsWith('COMPOSE_') ||
-      key === 'POSTGRES_PORT' ||
-      key === 'REDIS_PORT' ||
-      key === 'DOCKER_HOST' ||
-      key === 'DOCKER_CONTEXT'
-    ) {
-      delete env[key];
-    }
-  }
-  return env;
+  return Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) =>
+        !(
+          key.startsWith('COMPOSE_') ||
+          key === 'POSTGRES_PORT' ||
+          key === 'REDIS_PORT' ||
+          key === 'DOCKER_HOST' ||
+          key === 'DOCKER_CONTEXT'
+        ),
+    ),
+  );
 }
 
 function fixture(name, port) {

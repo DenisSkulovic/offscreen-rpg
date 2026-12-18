@@ -18,7 +18,6 @@ import {
   assertReleaseClusterPin,
   planReleaseCnpg,
 } from '../release-install.mjs';
-import { CNPG_HEALTHY_PHASE } from '../topology.mjs';
 
 const postgresRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pin = parseCnpgPin(
@@ -71,22 +70,6 @@ function compatibleCluster(overrides = {}) {
     },
     ...overrides,
   };
-}
-
-/**
- * @param {number} instances
- */
-function healthyClusterJson(instances) {
-  return JSON.stringify({
-    spec: { instances },
-    status: {
-      instances,
-      readyInstances: instances,
-      phase: CNPG_HEALTHY_PHASE,
-      conditions: [{ type: 'Ready', status: 'True' }],
-      currentPrimary: `lab-pg-${instances}`,
-    },
-  });
 }
 
 const ready = {

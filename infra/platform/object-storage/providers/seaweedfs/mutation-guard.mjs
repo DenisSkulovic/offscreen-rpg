@@ -599,7 +599,7 @@ export async function withObjectStorageMutation(
     const message =
       error instanceof Error ? error.message : 'Object storage lock failed';
     if (message.includes('unavailable')) {
-      throw new Error('Object storage lock wait timed out');
+      throw new Error('Object storage lock wait timed out', { cause: error });
     }
     throw error;
   }

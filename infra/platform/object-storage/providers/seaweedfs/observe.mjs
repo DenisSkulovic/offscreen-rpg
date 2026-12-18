@@ -110,17 +110,20 @@ function normalizeWorkloadForCompare(doc) {
   }
   const annotations = copy.metadata?.annotations;
   if (annotations && typeof annotations === 'object') {
-    for (const key of Object.keys(annotations)) {
-      if (
-        key.startsWith('meta.helm.sh/') ||
-        key.startsWith('helm.sh/') ||
-        key === 'kubectl.kubernetes.io/last-applied-configuration'
-      ) {
-        delete annotations[key];
-      }
-    }
-    if (Object.keys(annotations).length === 0) {
+    const kept = Object.fromEntries(
+      Object.entries(annotations).filter(
+        ([key]) =>
+          !(
+            key.startsWith('meta.helm.sh/') ||
+            key.startsWith('helm.sh/') ||
+            key === 'kubectl.kubernetes.io/last-applied-configuration'
+          ),
+      ),
+    );
+    if (Object.keys(kept).length === 0) {
       delete copy.metadata.annotations;
+    } else {
+      copy.metadata.annotations = kept;
     }
   }
   delete copy.metadata?.creationTimestamp;
@@ -212,13 +215,12 @@ function parseJsonList(result) {
 
 /**
  * @param {{
- *   profileId: 'release',
  *   contextName: string,
  *   namespace: string,
  *   run: typeof runPlatformCommand,
  * }} spec
  */
-function listSecretNames({ profileId, contextName, namespace, run }) {
+function listSecretNames({ contextName, namespace, run }) {
   const result = run('kubectl', [
     '--context',
     contextName,
@@ -369,7 +371,6 @@ function observeHistoryCore(profileId, deps = {}) {
   );
   const helmParsed = parseJsonList(helmList);
   const secrets = listSecretNames({
-    profileId,
     contextName: profile.contextName,
     namespace,
     run,
@@ -1616,9 +1617,7 @@ function readLiveChainObservation(run, profile, namespace, priorReceipt) {
     secretLabels = secretRead.body?.metadata?.labels;
     if (secretRead.body?.data && typeof secretRead.body.data === 'object') {
       secretDataKeys = Object.keys(secretRead.body.data).sort();
-      for (const key of Object.keys(secretRead.body.data)) {
-        delete secretRead.body.data[key];
-      }
+      secretRead.body.data = {};
     }
   }
 

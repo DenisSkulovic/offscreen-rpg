@@ -47,6 +47,7 @@ const allowed = new Set([
 
 for (const key of Object.keys(process.env)) {
   if (!allowed.has(key)) {
-    delete process.env[key];
+    // process.env cannot be replaced, so keys are removed one by one.
+    Reflect.deleteProperty(process.env, key);
   }
 }

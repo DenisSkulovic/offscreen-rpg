@@ -63,7 +63,7 @@ const FORBIDDEN_STATEMENT_KEYS = new Set([
  * @param {unknown} value
  * @returns {string[] | null}
  */
-function normalizeStringArray(value, fieldName) {
+function normalizeStringArray(value) {
   if (typeof value === 'string' && value.length > 0) return [value];
   if (!Array.isArray(value)) return null;
   const out = [];
@@ -111,8 +111,8 @@ function classifyStatement(statement, bucket) {
     if (key !== 'Effect' && key !== 'Action' && key !== 'Resource') return null;
   }
   if (statement.Effect !== 'Allow') return null;
-  const actions = normalizeStringArray(statement.Action, 'Action');
-  const resources = normalizeStringArray(statement.Resource, 'Resource');
+  const actions = normalizeStringArray(statement.Action);
+  const resources = normalizeStringArray(statement.Resource);
   if (!actions || !resources || resources.length !== 1) return null;
   const resource = resources[0];
   const actionSet = new Set(actions);
@@ -481,7 +481,7 @@ export async function ensureObjectStorageTenant(profileId, deps) {
       };
     }
     return { ok: true, mutated: true, reason: after.reason, state: 'reuse' };
-  } catch (error) {
+  } catch {
     return {
       ok: false,
       mutated: true,

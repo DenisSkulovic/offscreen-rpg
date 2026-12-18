@@ -212,14 +212,18 @@ export function assessOperatorObject(vendor, live, { now = Date.now() } = {}) {
   const expected = expectedOperatorObject(vendor);
   const actual = structuredClone(live);
   delete actual.status;
-  for (const key of [
+  const volatileMetadata = [
     'uid',
     'resourceVersion',
     'creationTimestamp',
     'generation',
     'managedFields',
-  ])
-    delete actual.metadata[key];
+  ];
+  actual.metadata = Object.fromEntries(
+    Object.entries(actual.metadata).filter(
+      ([key]) => !volatileMetadata.includes(key),
+    ),
+  );
   let pending = false;
   const bundles = [];
   if (actual.kind === 'Deployment') {

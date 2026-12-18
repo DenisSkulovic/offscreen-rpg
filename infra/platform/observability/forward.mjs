@@ -27,29 +27,22 @@ const STRIPPED_ENV = [
  */
 export function ownedChildEnv(overrides = {}) {
   /** @type {Record<string, string>} */
-  const env = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (typeof value === 'string') {
-      env[key] = value;
+  const merged = {};
+  for (const source of [process.env, overrides]) {
+    for (const [key, value] of Object.entries(source)) {
+      if (typeof value === 'string') {
+        merged[key] = value;
+      }
     }
   }
-  for (const [key, value] of Object.entries(overrides)) {
-    if (typeof value === 'string') {
-      env[key] = value;
-    }
-  }
-  for (const key of STRIPPED_ENV) {
-    delete env[key];
-  }
-  for (const key of Object.keys(env)) {
-    if (key.startsWith('HELM_KUBE')) {
-      delete env[key];
-    }
-  }
-  if (env.HELM_DRIVER != null && env.HELM_DRIVER !== 'secret') {
-    delete env.HELM_DRIVER;
-  }
-  return env;
+  return Object.fromEntries(
+    Object.entries(merged).filter(
+      ([key, value]) =>
+        !STRIPPED_ENV.includes(key) &&
+        !key.startsWith('HELM_KUBE') &&
+        !(key === 'HELM_DRIVER' && value !== 'secret'),
+    ),
+  );
 }
 
 /**

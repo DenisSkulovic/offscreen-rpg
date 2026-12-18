@@ -343,23 +343,22 @@ function assertFresh(access) {
 // CNPG 1.30.2 serializes false role flags and empty memberships away.
 // Compare effective desired state, not raw generation equality.
 function canonicalSpec(type, spec) {
-  const normalized = { ...spec };
-  if (type === ROLE_RESOURCE) {
-    for (const key of [
-      'login',
-      'superuser',
-      'createdb',
-      'createrole',
-      'replication',
-      'bypassrls',
-    ]) {
-      if (normalized[key] === false) delete normalized[key];
-    }
-    if (Array.isArray(normalized.inRoles) && normalized.inRoles.length === 0)
-      delete normalized.inRoles;
-    if (normalized.connectionLimit === -1) delete normalized.connectionLimit;
-  }
-  return normalized;
+  if (type !== ROLE_RESOURCE) return { ...spec };
+  const falseFlags = [
+    'login',
+    'superuser',
+    'createdb',
+    'createrole',
+    'replication',
+    'bypassrls',
+  ];
+  const serializedAway = (key, value) =>
+    (falseFlags.includes(key) && value === false) ||
+    (key === 'inRoles' && Array.isArray(value) && value.length === 0) ||
+    (key === 'connectionLimit' && value === -1);
+  return Object.fromEntries(
+    Object.entries(spec).filter(([key, value]) => !serializedAway(key, value)),
+  );
 }
 
 function sameDeclaration(type, expected, actual) {

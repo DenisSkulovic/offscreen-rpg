@@ -364,24 +364,6 @@ export function verifyReleaseLocalPathProvisioner(run, contextName) {
 }
 
 /**
- * @param {object} deployment
- */
-function deploymentIsReady(deployment) {
-  if (!deployment || typeof deployment !== 'object') return false;
-  const desired = deployment.spec?.replicas ?? 1;
-  const available = deployment.status?.availableReplicas ?? 0;
-  if (desired > 0 && available >= desired) {
-    return true;
-  }
-  const conditions = Array.isArray(deployment.status?.conditions)
-    ? deployment.status.conditions
-    : [];
-  return conditions.some(
-    (item) => item?.type === 'Available' && item?.status === 'True',
-  );
-}
-
-/**
  * @param {{ ok: boolean, state?: string, detail?: string }} observation
  */
 /**
