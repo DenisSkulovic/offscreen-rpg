@@ -8,7 +8,7 @@ Routine work under settled requirements and architecture needs none of this beyo
 
 **The requirement set is the reference point, not the existing implementation** ([requirement sets](documentation.md#requirement-sets)). When current code is the starting point, every existing mechanism quietly acquires a reason to stay. When the requirements are, every mechanism must earn its place. Work in this order, at the depth the risk needs:
 
-1. **Read the current requirement sets** of the affected boundaries: product, system and component.
+1. **Read the current requirement sets** of the affected boundaries: product, system and component. The affected boundaries include every unit the change consumes and every consumer of an interface it changes.
 2. **State the target requirement set:** what is added, changed and removed, and what is explicitly out of scope, each at its strength.
 3. **Settle consequential ambiguities** with their owner before designing on top of them.
 4. **Design the simplest sufficient mechanism for the target set,** starting from the [standard solution](#start-from-the-standard-solution) and the credible alternatives. Inherited machinery is not a constraint.
@@ -32,7 +32,8 @@ Steps 2 to 4 iterate ([Twin Peaks](../../WORKFLOW.md#the-lifecycle)): sketching 
 1. **One decision owner per mechanism.** One design or ADR owns the decisions about a given mechanism. Adjacent designs must not each decide parts of it; designs that already share one get a single owner at their next touch.
 2. **Every mechanism serves a target requirement, and every capability has a consumer.** A mechanism that supports no requirement (including necessary integration, migration, safety and operational obligations) is not built or kept. An increment builds a capability only for a consumer in that same increment or for an intent the owner has expressed. Everything else stays a recorded candidate.
 3. **State the final shape and what disappears:** the package and folder tree, responsibilities, state owners and interfaces, and the code, configuration, tests and documents it replaces and deletes. Temporary coexistence follows [code quality](code-quality.md#replacing-and-retiring-code-before-production).
-4. **No design by committee union.** Review and convergence select one coherent design; they never merge adjacent proposals by keeping the union of their capabilities, modes or hosts.
+4. **Design across boundaries.** For each dependency, state what this change needs from it and whether it provides that in the right shape. Where it does not, the design changes the dependency (its requirement set, interface and implementation) in the same epic; the consumer does not absorb the gap. For each changed interface, list its consumers from the code, read their requirements and decide per consumer. A dependency's current interface is evidence about what exists, never a constraint on the design.
+5. **No design by committee union.** Review and convergence select one coherent design; they never merge adjacent proposals by keeping the union of their capabilities, modes or hosts.
 
 ## Start from the standard solution
 
