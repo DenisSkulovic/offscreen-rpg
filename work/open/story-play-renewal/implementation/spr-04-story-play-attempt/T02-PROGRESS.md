@@ -22,3 +22,11 @@ Branch `change/spr-04-t02`; code in `packages/domain/story-play/src/renewal/mode
 - Usage cannot release an `authorized` attempt, so a call refused by Models after authorization is `held`, not released.
 - `story_model_call.state` vocabulary is now `MODEL_CALL_STATES` in code only; the table has just a length check.
 - The old receipt builder chain (`createLiveExchangeReceipt`, `runtimeObservationAuthentic`) is not used: Models' evidence is qualified (MOD-36) and mapped straight to a Usage outcome. Confirm this is acceptable to H04's "authentication chain stays".
+
+**Coordinator dispositions (for T03):**
+
+- Usage cannot release an `authorized` attempt whose send Models refused before anything left: that refusal proves no effect, so Usage gains the release (a USG statement for SP-67/SP-69), and the call releases instead of holding.
+- The call maps Models' qualified evidence (MOD-36) straight to a Usage outcome without the old receipt builder: check against SPG-D01 H04 ("authentication chain stays") before T03 joins; if H04 requires the chain, restore it in Models or Usage, not in Story Play.
+- Two effect ids reported as two `unknown` outcomes rely on Usage's `effect_conflict`: a database case proves it.
+- `story_model_call.state` vocabulary is only in code: a check constraint in the migration (edited in place; 0022 is unapplied).
+- `eslint.config.mjs` allows `settleAttempt` only in the old `writing/steps/settle.ts`: a protected control; retargeting it needs a tooling issue (owner).
