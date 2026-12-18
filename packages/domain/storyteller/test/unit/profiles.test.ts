@@ -68,7 +68,7 @@ test('presentation: empty by default, at most 1,024 UTF-8 bytes as JSON, multiby
   assert.ok(parse({ presentation: { k: '"'.repeat(508) } }));
   // Many small entries are bounded by the whole map, not per entry.
   const many = Object.fromEntries(
-    Array.from({ length: 100 }, (_, i) => [`key${i}`, 'value']),
+    Array.from({ length: 100 }, (_, i) => [`key${String(i)}`, 'value']),
   );
   assert.ok(Buffer.byteLength(JSON.stringify(many), 'utf8') > 1024);
   assert.ok(!parse({ presentation: many }));
@@ -185,7 +185,7 @@ test('clone path preserves canonical creativeDefaults through contentOf', () => 
 });
 
 test('writerFacingSettings refuses unknown keys, NUL, lone surrogates, excess tags and invalid policies', () => {
-  const tags8 = Array.from({ length: 8 }, (_, i) => `tag${i}`);
+  const tags8 = Array.from({ length: 8 }, (_, i) => `tag${String(i)}`);
   assert.ok(
     writerFacingSettingsSchema.safeParse({ tone: { tags: tags8 } }).success,
   );

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
+import { must } from './must.js';
 import {
   createDatabase,
   readDatabaseConfig,
@@ -69,12 +70,15 @@ export async function provision(): Promise<StorytellerFixture> {
   };
 
   try {
-    const who = (
-      await admin.query(
-        `SELECT pg_is_in_recovery() AS recovery,
+    const who = must(
+      (
+        await admin.query<{ recovery: boolean; super: boolean }>(
+          `SELECT pg_is_in_recovery() AS recovery,
                 (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) AS super`,
-      )
-    ).rows[0];
+        )
+      ).rows[0],
+      'role facts',
+    );
     assert.deepEqual([who.recovery, who.super], [false, true]);
     const taken = await admin.query(
       'SELECT rolname FROM pg_roles WHERE rolname = ANY($1)',

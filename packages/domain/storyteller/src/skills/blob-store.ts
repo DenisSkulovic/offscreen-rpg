@@ -80,8 +80,8 @@ export class PostgresBlobStore extends BlobStore {
   }
 
   /** The table belongs to the migration stream; nothing to create here. */
-  async init(): Promise<void> {
-    void 0;
+  init(): Promise<void> {
+    return Promise.resolve();
   }
 
   async put(entry: StorageBlobEntry): Promise<void> {
@@ -121,11 +121,15 @@ export class PostgresBlobStore extends BlobStore {
     return new Map(rows.map((row) => [row.hash, toEntry(row)]));
   }
 
-  async delete(): Promise<boolean> {
-    throw new Error('skill blobs are immutable and are never deleted');
+  delete(): Promise<boolean> {
+    return Promise.reject(
+      new Error('skill blobs are immutable and are never deleted'),
+    );
   }
 
-  async dangerouslyClearAll(): Promise<void> {
-    throw new Error('skill blobs are immutable and are never cleared');
+  dangerouslyClearAll(): Promise<void> {
+    return Promise.reject(
+      new Error('skill blobs are immutable and are never cleared'),
+    );
   }
 }

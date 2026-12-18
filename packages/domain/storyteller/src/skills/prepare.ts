@@ -70,14 +70,14 @@ function validPath(path: string): boolean {
   if (path === 'SKILL.md') {
     return true;
   }
-  if (segments.length < 2 || !RESOURCE_ROOTS.has(segments[0] as string)) {
+  if (segments.length < 2 || !RESOURCE_ROOTS.has(segments[0] ?? '')) {
     return false;
   }
   return segments.every(
     (segment) =>
       SEGMENT.test(segment) &&
       !segment.endsWith('.') &&
-      !RESERVED_DEVICE.test(segment.split('.')[0] as string),
+      !RESERVED_DEVICE.test(segment.split('.')[0] ?? ''),
   );
 }
 

@@ -25,7 +25,7 @@ async function preparedSkillIntact(skill: PreparedSkill): Promise<boolean> {
     blobs.size === skill.blobs.length &&
     blobs.size === referenced.size &&
     (await verifySkillTreeBlobs(
-      { getMany: async () => blobs },
+      { getMany: () => Promise.resolve(blobs) },
       skill.tree,
       skill.digest,
     ))
@@ -60,18 +60,18 @@ export async function persistPreparedSkill(
     return { status: 'refused', code: 'integrity-mismatch' };
   }
   // A refusal after blobs were inserted rolls them back with the transaction.
-  let refused = false;
+  const outcome = { refused: false };
   try {
     return await db.transaction(async (tx) => {
       const result = await persistInTransaction(tx, skill);
       if (result.status === 'refused') {
-        refused = true;
+        outcome.refused = true;
         tx.rollback();
       }
       return result;
     });
   } catch (error) {
-    if (refused && error instanceof TransactionRollbackError) {
+    if (outcome.refused && error instanceof TransactionRollbackError) {
       return { status: 'refused', code: 'integrity-mismatch' };
     }
     throw error;

@@ -47,7 +47,7 @@ export async function createProfile(
     action: 'create',
     requestKey: input.requestKey,
     digest,
-    beforeInsert: async () => ({ status: 'ok', content }),
+    beforeInsert: () => Promise.resolve({ status: 'ok', content }),
   });
 }
 

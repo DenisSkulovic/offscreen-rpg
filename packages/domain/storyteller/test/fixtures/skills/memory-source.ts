@@ -12,16 +12,17 @@ export function memorySource(files: Record<string, string>): SkillSource {
   });
   const isDir = (path: string) => paths.some((p) => p.startsWith(`${path}/`));
   return {
-    exists: async (path) => path in files || isDir(path),
-    stat: async (path) => stat(path, path in files ? 'file' : 'directory'),
-    readFile: async (path) => {
+    exists: (path) => Promise.resolve(path in files || isDir(path)),
+    stat: (path) =>
+      Promise.resolve(stat(path, path in files ? 'file' : 'directory')),
+    readFile: (path) => {
       const content = files[path];
       if (content === undefined) {
-        throw new Error(`ENOENT ${path}`);
+        return Promise.reject(new Error(`ENOENT ${path}`));
       }
-      return content;
+      return Promise.resolve(content);
     },
-    readdir: async (path) => {
+    readdir: (path) => {
       const names = new Map<string, 'file' | 'directory'>();
       for (const p of paths) {
         if (!p.startsWith(`${path}/`)) {
@@ -29,11 +30,13 @@ export function memorySource(files: Record<string, string>): SkillSource {
         }
         const rest = p.slice(path.length + 1);
         const [head] = rest.split('/');
-        names.set(head as string, rest.includes('/') ? 'directory' : 'file');
+        names.set(head ?? '', rest.includes('/') ? 'directory' : 'file');
       }
-      return [...names].map(([name, type]) => ({ name, type }));
+      return Promise.resolve(
+        [...names].map(([name, type]) => ({ name, type })),
+      );
     },
-    realpath: async (path) => path,
+    realpath: (path) => Promise.resolve(path),
   };
 }
 

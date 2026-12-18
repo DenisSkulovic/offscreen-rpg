@@ -11,6 +11,7 @@ import {
   verifySkillTreeBlobs,
 } from '../../src/skills/blob-store.js';
 import { skillVersion } from '../../src/db/tables/index.js';
+import { must } from '../fixtures/must.js';
 import { memorySource, skillMd } from '../fixtures/skills/memory-source.js';
 
 const bundle = (extra: Record<string, string> = {}, name = 'pacing') => ({
@@ -22,7 +23,7 @@ const bundle = (extra: Record<string, string> = {}, name = 'pacing') => ({
 async function prepared(files: Record<string, string>, name = 'pacing') {
   const result = await prepareSkill(memorySource(files), name);
   assert.equal(result.status, 'prepared');
-  return result.status === 'prepared' ? result.skill : assert.fail();
+  return result.skill;
 }
 
 test('same input gives the same digest and tree, independent of read order and time', async () => {
@@ -71,12 +72,13 @@ test('verifySkillTreeBlobs accepts an intact tree and refuses a tampered blob or
     await verifySkillTreeBlobs(blobs, skill.tree, skill.digest),
     true,
   );
+  const beats = must(skill.tree.entries['references/beats.md']);
   const wrongTree = {
     entries: {
       ...skill.tree.entries,
       'references/beats.md': {
-        ...skill.tree.entries['references/beats.md']!,
-        size: skill.tree.entries['references/beats.md']!.size + 1,
+        ...beats,
+        size: beats.size + 1,
       },
     },
   };
@@ -87,7 +89,7 @@ test('verifySkillTreeBlobs accepts an intact tree and refuses a tampered blob or
   const tampered = new InMemoryBlobStore();
   await tampered.putMany(
     skill.blobs.map((blob) =>
-      blob.hash === skill.blobs[0]!.hash
+      blob.hash === must(skill.blobs[0]).hash
         ? { ...blob, content: 'tampered bytes\n' }
         : blob,
     ),
@@ -117,7 +119,7 @@ test('persistPreparedSkill refuses reuse when the stored tree fails verification
     createdAt: new Date().toISOString(),
   };
   const tx = {
-    execute: async () => undefined,
+    execute: () => Promise.resolve(undefined),
     // As in Drizzle: rolling back throws, and the transaction rethrows it.
     rollback: () => {
       throw new TransactionRollbackError();
@@ -131,9 +133,8 @@ test('persistPreparedSkill refuses reuse when the stored tree fails verification
       }),
     }),
     insert: () => ({
-      values: async () => {
-        throw new Error('insert should not run on integrity refusal');
-      },
+      values: () =>
+        Promise.reject(new Error('insert should not run on integrity refusal')),
     }),
   };
   const db = {
@@ -152,7 +153,7 @@ test('PostgresBlobStore has no deletion path', async () => {
 async function refusal(files: Record<string, string>) {
   const result = await prepareSkill(memorySource(files), 'pacing');
   assert.equal(result.status, 'refused');
-  return result.status === 'refused' ? result : assert.fail();
+  return result;
 }
 
 test('a script file is refused', async () => {
@@ -176,14 +177,14 @@ test('an oversize file, an oversize bundle and too many files are refused', asyn
   );
   const many = Object.fromEntries(
     Array.from({ length: SKILL_LIMITS.files }, (_, i) => [
-      `pacing/references/f${i}.md`,
+      `pacing/references/f${String(i)}.md`,
       'x\n',
     ]),
   );
   assert.equal((await refusal(bundle(many))).code, 'too-many-files');
   const heavy = Object.fromEntries(
     Array.from({ length: 9 }, (_, i) => [
-      `pacing/references/h${i}.md`,
+      `pacing/references/h${String(i)}.md`,
       'x'.repeat(SKILL_LIMITS.resourceBytes),
     ]),
   );

@@ -5,7 +5,7 @@
 // transaction with a failing statement whose error it swallows, so the server
 // answers COMMIT with ROLLBACK.
 import type { Database } from '@offscreen/db';
-import type { Pool, PoolClient } from 'pg';
+import type { PoolClient } from 'pg';
 
 type Wired = PoolClient & {
   processID: number;
@@ -19,7 +19,7 @@ function onCommit(
   marker: string,
   atCommit: (client: Wired, query: Query, args: unknown[]) => Promise<unknown>,
 ) {
-  const pool = (db as Database['db'] & { $client: Pool }).$client;
+  const pool = db.$client;
   const hooked = new WeakSet<PoolClient>();
   let fired = false;
   pool.on('acquire', (acquired) => {
@@ -75,7 +75,7 @@ export function recordStatements(db: Database['db']): {
   statements: string[];
   stop(): void;
 } {
-  const pool = (db as Database['db'] & { $client: Pool }).$client;
+  const pool = db.$client;
   const statements: string[] = [];
   let recording = true;
   const hooked = new WeakSet<PoolClient>();

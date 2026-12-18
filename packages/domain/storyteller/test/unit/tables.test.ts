@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
+import { must } from '../fixtures/must.js';
 import * as tables from '../../src/db/tables/index.js';
 
 const columns = (table: PgTable) =>
@@ -153,7 +154,7 @@ test('builtin release keys and checks are named in the schema', () => {
     'storyteller_builtin_release_pkey',
   );
   assert.deepEqual(
-    release.primaryKeys[0]?.columns.map((c) => c.name),
+    release.primaryKeys[0].columns.map((c) => c.name),
     ['profile_id', 'source_sequence'],
   );
   const fkNames = release.foreignKeys.map((f) => f.getName()).sort();
@@ -165,15 +166,18 @@ test('builtin release keys and checks are named in the schema', () => {
     assert.equal(fk.onDelete, 'restrict', fk.getName());
     assert.equal(fk.onUpdate, 'restrict', fk.getName());
   }
-  const revisionFk = release.foreignKeys.find(
-    (f) => f.getName() === 'storyteller_builtin_release_profile_revision_fkey',
+  const revisionFk = must(
+    release.foreignKeys.find(
+      (f) =>
+        f.getName() === 'storyteller_builtin_release_profile_revision_fkey',
+    ),
   );
   assert.deepEqual(
-    revisionFk?.reference().columns.map((c) => c.name),
+    revisionFk.reference().columns.map((c) => c.name),
     ['profile_id', 'revision_id'],
   );
   assert.deepEqual(
-    revisionFk?.reference().foreignColumns.map((c) => c.name),
+    revisionFk.reference().foreignColumns.map((c) => c.name),
     ['profile_id', 'id'],
   );
   const checkNames = release.checks.map((c) => c.name).sort();
