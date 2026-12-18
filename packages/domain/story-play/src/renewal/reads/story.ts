@@ -1,4 +1,5 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
+import { liveHeld } from '@offscreen/usage';
 import { listMemberStories, readStoryTitle } from '@offscreen/stories';
 import { requireAdmissible } from '../commands/admit.js';
 import { stepStateOf } from '../commands/read-start.js';
@@ -32,6 +33,7 @@ export interface StoryView {
     readonly maximum: string;
     readonly blocked?:
       | 'live_writing_unavailable'
+      | 'writer_busy'
       | { readonly code: 'daily_steps_used_up'; readonly until: string };
   } | null;
 }
@@ -48,7 +50,10 @@ async function blockedReason(
       kind: 'continuation',
       ...next,
     });
-    return undefined;
+    // Another live attempt, held or sealed and not yet ended, restricts every live step (USG-50, USG-59).
+    return next.mode === 'live' && (await liveHeld(tx)).status === 'held'
+      ? 'writer_busy'
+      : undefined;
   } catch (error) {
     // Only a refusal is a reason; a defect or a failed dependency read fails the view (SP-91).
     if (!(error instanceof Refused)) {

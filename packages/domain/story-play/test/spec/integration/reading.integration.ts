@@ -280,6 +280,16 @@ describe('what the next step needs', () => {
     assert.equal(view.next?.blocked, 'live_writing_unavailable');
   });
 
+  it('SP-91 reports writer_busy while another account holds a live attempt', async () => {
+    const owner = await h.participant({ liveWriting: true });
+    const other = await h.participant({ liveWriting: true });
+    const { storyId } = await h.startedStory(owner, 1, 'live');
+    const held = await h.startedStory(other, 1, 'live');
+    const { attemptId } = await choose(other, held.storyId, 1);
+    await h.runAttempt(attemptId, h.storyteller([UNKNOWN_OUTCOME]));
+    assert.equal((await viewOf(owner, storyId)).next?.blocked, 'writer_busy');
+  });
+
   it('SP-91 reports daily steps used up with the time the day ends', async () => {
     const owner = await h.participant({ liveWriting: true });
     const { storyId } = await h.startedStory(owner, 1, 'live');
