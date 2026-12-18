@@ -1,4 +1,5 @@
 import { createServer, type Socket } from 'node:net';
+import { must } from './must.js';
 
 /**
  * A loopback stand-in for a Redis server, speaking just enough RESP2 for the offline specification
@@ -42,7 +43,7 @@ export async function startStubRedis(): Promise<StubRedis> {
   let accepted = 0;
 
   const answer = (socket: Socket, args: string[]): Reply | undefined => {
-    const name = args[0]!.toUpperCase();
+    const name = must(args[0]).toUpperCase();
     const refusal = refuse.get(name);
     if (refusal !== undefined) {
       return new Error(refusal);
@@ -55,9 +56,9 @@ export async function startStubRedis(): Promise<StubRedis> {
       case 'PING':
         return { simple: 'PONG' };
       case 'GET':
-        return values.get(args[1]!) ?? null;
+        return values.get(must(args[1])) ?? null;
       case 'SET':
-        values.set(args[1]!, args[2]!);
+        values.set(must(args[1]), must(args[2]));
         return { simple: 'OK' };
       case 'SUBSCRIBE':
       case 'UNSUBSCRIBE': {
@@ -101,7 +102,7 @@ export async function startStubRedis(): Promise<StubRedis> {
         buffer = buffer.subarray(parsed.length);
         commands.push({ connection, args: parsed.args });
         const args = parsed.args;
-        const wait = delay.get(args[0]!.toUpperCase()) ?? 0;
+        const wait = delay.get(must(args[0]).toUpperCase()) ?? 0;
         const gate = frozen;
         replies = replies
           .then(() => gate)
@@ -125,7 +126,7 @@ export async function startStubRedis(): Promise<StubRedis> {
   }
 
   return {
-    url: `redis://cache:pw@127.0.0.1:${address.port}`,
+    url: `redis://cache:pw@127.0.0.1:${String(address.port)}`,
     commands,
     accepted: () => accepted,
     freeze() {
@@ -184,13 +185,13 @@ function encode(reply: Reply): string {
     return `-${reply.message}\r\n`;
   }
   if (typeof reply === 'number') {
-    return `:${reply}\r\n`;
+    return `:${String(reply)}\r\n`;
   }
   if (typeof reply === 'string') {
-    return `$${Buffer.byteLength(reply)}\r\n${reply}\r\n`;
+    return `$${String(Buffer.byteLength(reply))}\r\n${reply}\r\n`;
   }
   if (Array.isArray(reply)) {
-    return `*${reply.length}\r\n${reply.map(encode).join('')}`;
+    return `*${String(reply.length)}\r\n${reply.map(encode).join('')}`;
   }
   return `+${reply.simple}\r\n`;
 }

@@ -25,7 +25,7 @@ export function createSubscriber(
   client: RedisClient,
   report: () => undefined,
 ): RedisSubscriber {
-  const socket = { ...client.options?.socket };
+  const socket = { ...client.options.socket };
   delete (socket as { socketTimeout?: number }).socketTimeout;
   const connection = client.duplicate({
     commandOptions: undefined,

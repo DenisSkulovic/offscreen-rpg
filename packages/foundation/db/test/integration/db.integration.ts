@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import { createDatabase, type Db } from '../../src/database';
 import { readDatabaseConfig } from '../../src/config';
+import { must } from '../fixtures/must';
 import {
   applyMigrations,
   MigrationRefusedError,
@@ -25,6 +26,7 @@ assert.ok(
   ADMIN_URL,
   'DB_TEST_ADMIN_URL is required (disposable instance only)',
 );
+const adminUrl: string = ADMIN_URL;
 const FIXTURE = resolve(__dirname, '../../../test/fixtures/migrations');
 const CLI = resolve(__dirname, '../../src/migrations/cli.js');
 
@@ -32,7 +34,7 @@ let admin: Client;
 const created: { dbs: string[]; roles: string[] } = { dbs: [], roles: [] };
 
 function urlFor(user: string, password: string, database: string): string {
-  const url = new URL(ADMIN_URL!);
+  const url = new URL(adminUrl);
   url.username = user;
   url.password = password;
   url.pathname = `/${database}`;
@@ -70,7 +72,7 @@ async function provision(production = false): Promise<Fixture> {
   created.dbs.push(db);
   created.roles.push(migrator, runtime);
   const owner = new Client({
-    connectionString: urlFor('postgres', new URL(ADMIN_URL!).password, db),
+    connectionString: urlFor('postgres', new URL(adminUrl).password, db),
   });
   await owner.connect();
   await owner.query('REVOKE ALL ON SCHEMA public FROM PUBLIC');
@@ -98,11 +100,13 @@ function ledgerCount(url: string): Promise<number> {
   return withClient(
     url,
     async (c) =>
-      (
-        await c.query(
-          'SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations',
-        )
-      ).rows[0].n,
+      must(
+        (
+          await c.query<{ n: number }>(
+            'SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations',
+          )
+        ).rows[0],
+      ).n,
   );
 }
 async function withClient<T>(
@@ -123,7 +127,9 @@ function historyPlus(statements: string): string {
   cpSync(FIXTURE, dir, { recursive: true });
   writeFileSync(join(dir, '0001_append.sql'), statements);
   const journalPath = join(dir, 'meta/_journal.json');
-  const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
+  const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as {
+    entries: unknown[];
+  };
   journal.entries.push({
     idx: 1,
     version: '7',
@@ -187,7 +193,7 @@ async function stallableProxy(upstreamUrl: string) {
 }
 
 before(async () => {
-  admin = new Client({ connectionString: ADMIN_URL });
+  admin = new Client({ connectionString: adminUrl });
   await admin.connect();
 });
 after(async () => {
@@ -320,7 +326,7 @@ test('DB-20 DB-24 a role holding any forbidden attribute, directly or through me
 
 test('DB-20 DB-28 a foreign-owned schema or relation and an invalid index are refused', async () => {
   const asSuperuser = (db: string, statement: string) =>
-    withClient(urlFor('postgres', new URL(ADMIN_URL).password, db), (c) =>
+    withClient(urlFor('postgres', new URL(adminUrl).password, db), (c) =>
       c.query(statement),
     );
 
@@ -368,11 +374,13 @@ test("DB-31 the migrate command applies this package's history, exits 0, and exi
     DB_MIGRATE_EXPECTED_DATABASE: f.target.expectedDatabase,
     DB_MIGRATE_EXPECTED_ROLE: f.target.expectedRole,
   };
-  const history = JSON.parse(
-    readFileSync(
-      resolve(__dirname, '../../../migrations/meta/_journal.json'),
-      'utf8',
-    ),
+  const history = (
+    JSON.parse(
+      readFileSync(
+        resolve(__dirname, '../../../migrations/meta/_journal.json'),
+        'utf8',
+      ),
+    ) as { entries: unknown[] }
   ).entries.length;
   for (let run = 0; run < 2; run += 1) {
     const result = spawnSync(process.execPath, [CLI], {
@@ -397,23 +405,35 @@ test('DB-19 DB-30 DB-34 DB-37 a failing migration leaves no partial schema, is u
   );
   await withClient(f.target.connectionString, async (c) => {
     assert.equal(
-      (
-        await c.query(
-          'SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations',
-        )
-      ).rows[0].n,
+      must(
+        (
+          await c.query<{ n: number }>(
+            'SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations',
+          )
+        ).rows[0],
+      ).n,
       0,
     );
     for (const table of ['db_component_fixture', 'half_done']) {
       assert.equal(
-        (await c.query('SELECT to_regclass($1) AS t', [`public.${table}`]))
-          .rows[0].t,
+        must(
+          (
+            await c.query<{ t: string | null }>('SELECT to_regclass($1) AS t', [
+              `public.${table}`,
+            ])
+          ).rows[0],
+        ).t,
         null,
       );
     }
     assert.equal(
-      (await c.query('SELECT pg_try_advisory_lock(683291351::bigint) AS ok'))
-        .rows[0].ok,
+      must(
+        (
+          await c.query<{ ok: boolean }>(
+            'SELECT pg_try_advisory_lock(683291351::bigint) AS ok',
+          )
+        ).rows[0],
+      ).ok,
       true,
     );
   });
@@ -453,11 +473,13 @@ test('DB-11 DB-12 DB-14 commit, rollback, savepoints and the thrown error on Pos
   const { db } = database;
   const count = async () =>
     Number(
-      (
-        await db.execute(
-          sql`SELECT count(*)::int AS n FROM db_component_fixture`,
-        )
-      ).rows[0]!.n,
+      must(
+        (
+          await db.execute(
+            sql`SELECT count(*)::int AS n FROM db_component_fixture`,
+          )
+        ).rows[0],
+      ).n,
     );
   assert.equal(
     await db.transaction(async (tx) => {
@@ -545,7 +567,7 @@ test('DB-4 a statement over the timeout is cancelled and the pool keeps serving'
   );
   assert.ok(Date.now() - started < 3000);
   assert.equal(
-    Number((await database.db.execute(sql`SELECT 1 AS n`)).rows[0]!.n),
+    Number(must((await database.db.execute(sql`SELECT 1 AS n`)).rows[0]).n),
     1,
   );
   await database.close();
@@ -572,7 +594,7 @@ test('DB-4 a transaction idle beyond its timeout is ended by the server and the 
       }),
     );
     assert.equal(
-      Number((await database.db.execute(sql`SELECT 1 AS n`)).rows[0]!.n),
+      Number(must((await database.db.execute(sql`SELECT 1 AS n`)).rows[0]).n),
       1,
     );
   } finally {
@@ -592,7 +614,7 @@ test('DB-42 each connection reports the host-given application name to the serve
     const rows = await database.db.execute(
       sql`SELECT application_name FROM pg_stat_activity WHERE pid = pg_backend_pid()`,
     );
-    assert.equal(rows.rows[0]!.application_name, 'db-spec');
+    assert.equal(must(rows.rows[0]).application_name, 'db-spec');
   } finally {
     await database.close();
   }
@@ -614,7 +636,8 @@ test('DB-43 a connection past its lifetime finishes its transaction, then is rep
   );
   const pid = async (executor: { execute: Db['execute'] }) =>
     Number(
-      (await executor.execute(sql`SELECT pg_backend_pid() AS p`)).rows[0]!.p,
+      must((await executor.execute(sql`SELECT pg_backend_pid() AS p`)).rows[0])
+        .p,
     );
   try {
     const first = await pid(database.db);

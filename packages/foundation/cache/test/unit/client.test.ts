@@ -140,7 +140,7 @@ test('CA-9 the reporter is synchronous: an async function does not type-check', 
   const never = false as boolean;
   if (never) {
     // @ts-expect-error async reporters violate the synchronous reporter contract
-    createRedisClient(stub.url, async () => undefined);
+    createRedisClient(stub.url, () => Promise.resolve(undefined));
   }
 });
 
@@ -151,13 +151,13 @@ test('CA-20 a full queue rejects a further command at once', async () => {
   let refused: Error | undefined;
   try {
     for (let i = 0; i < 10_000 && refused === undefined; i += 1) {
-      const command = open.get(`ca20-${i}`);
+      const command = open.get(`ca20-${String(i)}`);
       pending.push(command.catch(() => undefined));
       // A refusal is already settled; a queued command is not.
       refused = await Promise.race([
         command.then(
           () => undefined,
-          (error: Error) => error,
+          (error: unknown) => (error instanceof Error ? error : undefined),
         ),
         new Promise<undefined>((resolve) =>
           setImmediate(() => {

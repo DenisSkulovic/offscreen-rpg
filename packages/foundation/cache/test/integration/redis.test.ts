@@ -8,6 +8,7 @@ import {
   type RedisClient,
   type RedisSubscriber,
 } from '../../src/index.js';
+import { must } from '../fixtures/must.js';
 
 // The client and subscriber statements against a real Redis, confirming what the unit tests show
 // against the loopback stub. NOT run by `test` or CI. Requires CACHE_TEST_ADMIN_URL, the
@@ -82,9 +83,11 @@ before(async () => {
     '+client|setinfo',
   ]);
   const port = target.port === '' ? '' : `:${target.port}`;
-  url = readRedisConfig({
-    REDIS_URL: `redis://${user}:${password}@${target.hostname}${port}`,
-  })!.url;
+  url = must(
+    readRedisConfig({
+      REDIS_URL: `redis://${user}:${password}@${target.hostname}${port}`,
+    }),
+  ).url;
 });
 
 after(async () => {

@@ -18,7 +18,7 @@ export class MigrationRefusedError extends Error {
     readonly entry?: number,
   ) {
     super(
-      `Migration refused: ${reason}${entry === undefined ? '' : ` at history entry ${entry}`}`,
+      `Migration refused: ${reason}${entry === undefined ? '' : ` at history entry ${String(entry)}`}`,
     );
     this.name = 'MigrationRefusedError';
   }

@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import { sql, TransactionRollbackError } from 'drizzle-orm';
 import { createDatabase } from '../../src/database';
 import { readDatabaseConfig } from '../../src/config';
+import { must } from '../fixtures/must';
 import type { Db } from '../../src/database';
 
 interface Script {
@@ -30,22 +31,28 @@ async function transact(script: Script = {}) {
   let callbackRuns = 0;
   const connection = new EventEmitter() as EventEmitter &
     Record<string, unknown>;
-  connection.query = async (query: string | { text: string }) => {
+  connection.query = (query: string | { text: string }) => {
     const text = (typeof query === 'string' ? query : query.text).trim();
     statements.push(text);
-    const command = text.split(/\s+/)[0]!.toUpperCase();
+    const command = must(text.split(/\s+/)[0]).toUpperCase();
     if (
       (command === 'BEGIN' && script.failBegin) ||
       (command === 'ROLLBACK' && script.failRollback) ||
       (command === 'COMMIT' && script.failCommit)
     ) {
-      throw new Error(`${command} failed`);
+      return Promise.reject(new Error(`${command} failed`));
     }
     const answer =
       command === 'COMMIT' && script.commitAnswer
         ? script.commitAnswer
         : command;
-    return { command: answer, rows: [], rowCount: 0, fields: [], oid: 0 };
+    return Promise.resolve({
+      command: answer,
+      rows: [],
+      rowCount: 0,
+      fields: [],
+      oid: 0,
+    });
   };
   connection.release = (destroy?: unknown) => releases.push(Boolean(destroy));
 
@@ -55,7 +62,7 @@ async function transact(script: Script = {}) {
       void 0;
     },
   );
-  database.db.$client.connect = (async () => connection) as never;
+  database.db.$client.connect = (() => Promise.resolve(connection)) as never;
   let outcome: { value?: string; error?: unknown };
   try {
     const value = await database.db.transaction(async (tx) => {
@@ -75,7 +82,7 @@ async function transact(script: Script = {}) {
   } finally {
     await database.close();
   }
-  const commands = statements.map((s) => s.split(/\s+/)[0]!.toUpperCase());
+  const commands = statements.map((s) => must(s.split(/\s+/)[0]).toUpperCase());
   return { statements, commands, releases, callbackRuns, outcome };
 }
 
@@ -91,7 +98,7 @@ test('DB-11 the requested isolation level and access mode begin the transaction'
     config: { isolationLevel: 'repeatable read', accessMode: 'read only' },
   });
   assert.match(
-    r.statements[0]!,
+    must(r.statements[0]),
     /^begin isolation level repeatable read read only$/i,
   );
 });

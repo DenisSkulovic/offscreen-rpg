@@ -12,8 +12,8 @@ export function verifyPublicTypes(env: {
   const url = readRedisConfig(env)?.url ?? 'redis://cache:pw@127.0.0.1';
   const client: RedisClient = createRedisClient(url, () => undefined);
   // @ts-expect-error async reporters violate the synchronous reporter contract
-  createRedisClient(url, async () => undefined);
+  createRedisClient(url, () => Promise.resolve(undefined));
   const subscriber: RedisSubscriber = createSubscriber(client, () => undefined);
-  subscriber;
+  subscriber.close();
   return client.get('type-check');
 }

@@ -7,6 +7,7 @@ import {
   readRedisConfig,
   type RedisClient,
 } from '../../src/index.js';
+import { must } from '../fixtures/must.js';
 
 // Proves the isolation of the story channel users on a real Redis. NOT run by `test` or CI; skipped
 // without CACHE_TEST_ADMIN_URL, the administrator of a disposable loopback Redis. It creates its
@@ -96,7 +97,7 @@ before(async () => {
       ...rules,
     ]);
     const url = `redis://${name}:${password}@${target.host}`;
-    urls[user as User] = readRedisConfig({ REDIS_URL: url })!.url;
+    urls[user as User] = must(readRedisConfig({ REDIS_URL: url })).url;
   }
 });
 
@@ -158,22 +159,25 @@ test(
   async () => {
     const name = `previewSubscriber-${suffix}`;
     const listening = await subscriber('previewSubscriber');
-    const seen: Record<string, (string | null)[]> = { hint: [], dev: [] };
-    await listening.subscribe(hint, (message) => seen.hint!.push(message));
-    await listening.subscribe(dev, (message) => seen.dev!.push(message));
+    const seen: { hint: (string | null)[]; dev: (string | null)[] } = {
+      hint: [],
+      dev: [],
+    };
+    await listening.subscribe(hint, (message) => seen.hint.push(message));
+    await listening.subscribe(dev, (message) => seen.dev.push(message));
     await denied(listening.subscribe('other:channel', () => undefined));
     const preview = await client('previewPublisher');
     const hints = await client('hintPublisher');
     await hints.publish(hint, '1');
     await preview.publish(dev, 'a');
-    await until(() => seen.hint!.length === 1 && seen.dev!.length === 1);
+    await until(() => seen.hint.length === 1 && seen.dev.length === 1);
 
     await admin.sendCommand(['CLIENT', 'KILL', 'USER', name]);
     // `null` is the reconnect notice, given after the server has the subscriptions again.
-    await until(() => seen.hint!.includes(null) && seen.dev!.includes(null));
+    await until(() => seen.hint.includes(null) && seen.dev.includes(null));
     await until(() => hints.isReady && preview.isReady);
     await hints.publish(hint, '2');
     await preview.publish(dev, 'b');
-    await until(() => seen.hint!.includes('2') && seen.dev!.includes('b'));
+    await until(() => seen.hint.includes('2') && seen.dev.includes('b'));
   },
 );

@@ -4,6 +4,7 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
+import { must } from '../fixtures/must';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import {
   applyMigrations,
@@ -36,7 +37,9 @@ function historyWithSecondEntry(when: number): string {
   cpSync(FIXTURE, dir, { recursive: true });
   writeFileSync(join(dir, '0001_second.sql'), 'SELECT 1;\n');
   const journalPath = join(dir, 'meta/_journal.json');
-  const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
+  const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as {
+    entries: unknown[];
+  };
   journal.entries.push({
     idx: 1,
     version: '7',
@@ -109,28 +112,28 @@ test('the ledger must be an exact prefix of the history', () => {
   assertLedgerPrefix(history, rows);
   assert.throws(
     () => {
-      assertLedgerPrefix(history, [...rows, rows[0]!]);
+      assertLedgerPrefix(history, [...rows, must(rows[0])]);
     },
     refusal('ledger-mismatch', 2),
   );
   assert.throws(
     () => {
-      assertLedgerPrefix(history, [{ ...rows[0]!, hash: 'x' }]);
+      assertLedgerPrefix(history, [{ ...must(rows[0]), hash: 'x' }]);
     },
     refusal('ledger-mismatch', 0),
   );
   assert.throws(
     () => {
       assertLedgerPrefix(history, [
-        rows[0]!,
-        { ...rows[1]!, created_at: null },
+        must(rows[0]),
+        { ...must(rows[1]), created_at: null },
       ]);
     },
     refusal('ledger-mismatch', 1),
   );
   assert.throws(
     () => {
-      assertLedgerPrefix(history, [rows[1]!]);
+      assertLedgerPrefix(history, [must(rows[1])]);
     },
     refusal('ledger-mismatch', 0),
   );
