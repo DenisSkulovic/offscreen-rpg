@@ -20,6 +20,7 @@ Stories owns a story's persistent identity, who may administer, read or play it,
 - Each new source edition must pass Document Collections' current adoption check for the actor. A refusal is `not-available` and creates nothing.
 - The story's identity is stable for the actor's client key: a retried request, including after an uncertain acknowledgement, names the same story and never creates a second one.
 - **STY-4** `readCreation(tx, actor, key)` returns, inside a caller-owned transaction, the story the actor's creation under that client key named, or none when no creation used the key; it writes nothing. Its consumer is Story Play's start state ([SP-18](../story-play/REQUIREMENTS.md#starting-a-story)). (not built)
+- **STY-5** A creation refused as `not-available` names what was not available: the `profile`, or a `reference` with its position in the request. A removed member's replay names neither. Its consumer is Story Play's refusal mapping ([SP-12, SP-39](../story-play/REQUIREMENTS.md#starting-a-story)). (not built)
 
 **Configuration revisions.**
 

@@ -4,7 +4,7 @@ Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined. **State:
 
 **Outcome:** a participant can start a story (prompt or prepared), read its start by client key, choose, retry a failed attempt and read everything they may read, through `createStoryPlay`, on the new tables. Attempts are admitted and their Usage operations opened, but nothing runs them yet (SPR-04). A prepared start publishes passage 1 at once.
 
-**Requirements:** [Story Play](../../../../../packages/domain/story-play/REQUIREMENTS.md): Starting (SP-11 to SP-19), Continuing (SP-20 to SP-24), Admitting (SP-30 to SP-39), Retrying (SP-40 to SP-42 and SP-44, admission), Publication (SP-80 to SP-85, the publication function), Reading (SP-89 to SP-99), Progress (SP-100, SP-101, SP-180), Erasure (SP-130 for stories with no running attempt), Owned data (SP-160 to SP-165), Invariants (SP-170, SP-171, SP-174 to SP-176), Bounds (SP-191 to SP-195, SP-198); [Stories STY-4](../../../../../packages/domain/stories/REQUIREMENTS.md#required-behavior).
+**Requirements:** [Story Play](../../../../../packages/domain/story-play/REQUIREMENTS.md): Starting (SP-11 to SP-19), Continuing (SP-20 to SP-24), Admitting (SP-30 to SP-39), Retrying (SP-40 to SP-42 and SP-44, admission), Publication (SP-80 to SP-85, the publication function), Reading (SP-89 to SP-99), Progress (SP-100, SP-101, SP-180), Erasure (SP-130 for stories with no running attempt), Owned data (SP-160 to SP-165), Invariants (SP-170, SP-171, SP-174 to SP-176), Bounds (SP-191 to SP-195, SP-198); [Stories STY-4 and STY-5](../../../../../packages/domain/stories/REQUIREMENTS.md#required-behavior).
 
 **Accepted at SPR-03:** `test/spec/unit/proposal.test.ts`; the cases of `starting`, `continuing`, `admitting`, `reading`, `progress`, `owned-data` and `erasure` that need no running attempt (a prompt start up to admission, a prepared story, choices on a prepared story's passage 1, refusals, reads of a prepared story). **Accepted at SPR-04:** every case that calls `startedStory`, `runAttempt` or `recover`, because a prompt story reaches a passage only by a run. The coordinator records the split by test title in the handoff; no fixture writes passages around the public commands.
 
@@ -15,7 +15,7 @@ Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined. **State:
 | Old source and tests                                                | moved to `src/legacy/`, `test/legacy/` (T01); deleted in SPR-05                                                                                           |
 | Text storage (`legacy/content/`)                                    | **Add `src/content/`** on the new `story_text` table, judged against SP-130 and SP-164; the handoff records, per legacy file, reused or rewritten and why |
 | Tables                                                              | **Add** the [data model](../EPIC.md#data-model) (T01)                                                                                                     |
-| Stories creation read                                               | **Add** `readCreation` (STY-4) in Stories (T03)                                                                                                           |
+| Stories creation read and refusal subject                           | **Add** `readCreation` (STY-4) and the `not-available` subject (STY-5) in Stories (T03)                                                                   |
 | Commands (quotes, receipts, launches, opening start)                | **Remove** with the legacy folder; **Add** `src/commands/` (T03)                                                                                          |
 | Browser-safe shapes, `checkProposal`, `activityOf`, the refusal set | **Add** `src/schemas/` (T03)                                                                                                                              |
 | Publication (foundation, passage, prepared)                         | **Add** `src/publication/` (T04): `publishStep` and `publishPrepared`                                                                                     |
@@ -52,20 +52,20 @@ Stop: a fault that cannot be injected without a production hook.
 
 ### T03 | commands, admission and shapes | Ready after T02
 
-Mechanism: `start`, `readStart`, `choose`, `retry`, `src/schemas`, `createStoryPlay`, the root entry, and Stories' `readCreation`.
+Mechanism: `start`, `readStart`, `choose`, `retry`, `src/schemas`, `createStoryPlay`, the root entry, and Stories' `readCreation` and `not-available` subject.
 Outcome: the starting, continuing, admitting and unit tests pass within the SPR-03 acceptance above.
 Start from: `@offscreen/stories` (`createStoryInTransaction`, `lockStoryRoot`, `readCurrentParticipant`, `readCaptureForAdmission`), Content Packages' release reads, Entitlements `checkFeature` and `checkQuota`, Usage `financeTransaction`, `openOperation` and the account lookup for a user.
-Requirements: SP-11 to SP-24, SP-30 to SP-42, SP-44, SP-176, SP-191; STY-4.
+Requirements: SP-11 to SP-24, SP-30 to SP-42, SP-44, SP-176, SP-191; STY-4, STY-5.
 Boundaries: publication is T04's `publishPrepared`, called inside the prepared start's transaction.
 Algorithm. Each command parses its input (failure: `invalid_input`) and then runs one `financeTransaction`. Inside it, in this order:
 
-1. **Start.** `createStoryInTransaction(tx, actor, {operationId: clientKey, …}, origin?)`. A replay returns the story: load its opening step; a different mode or inspection opt-in is `start_conflict`; otherwise the stored result with `replayed: true`. `operation-conflict` is `start_conflict`. A new creation continues at 3. Any refusal from here on is thrown out of the body, so Stories' creation rolls back with it (SP-19).
+1. **Start.** `createStoryInTransaction(tx, actor, {operationId: clientKey, …}, origin?)`. A replay returns the story: load its opening step; a different mode or inspection opt-in is `start_conflict`; otherwise the stored result with `replayed: true`. `operation-conflict` is `start_conflict`. Its returned values: `invalid-input` and `invalid-settings` are `invalid_input`, and a removed member's replay is `not_found`. Its thrown `StoryCreationRefused`: `copy-first`, and `not-available` naming the `profile`, are `profile_unavailable`; `not-available` naming a `reference` is `not_found` (STY-5). A new creation continues at 3. Any refusal from here on is thrown out of the body, so Stories' creation rolls back with it (SP-19). Story Play's refusal and `NotYetClear` exceptions carry no `code` property, so `financeTransaction` never reads them as database errors.
 2. **Choose, retry.** Lock the story root. Read authorization (SP-99) and play capability (SP-33): either missing is `not_found`. Then the identity: choose finds `story_choice (story, passage)`. The same option is a replay; a different passage from the current one is `out_of_date`; an option outside the passage's options is `not_offered`; a different offered option is `already_chosen`. Retry finds the attempt numbered one after the named one: if it exists, replay. Otherwise the named attempt `held` is `outcome_uncertain`, and one that is not the step's latest `failed` attempt is `not_retryable`.
-3. **Pure checks.** The mode is offered and scripted only in development, else `mode_unavailable` (SP-122). `inspect` outside development is `inspection_unavailable`. The prompt start's profile: Stories' `copy-first` or the profile's `not-available` is `profile_unavailable`. A reference's `not-available` is `not_found`. The prepared start's pin and customization are `experience_unavailable` and `customization_not_offered`.
+3. **Pure checks.** The mode is offered and scripted only in development, else `mode_unavailable` (SP-122). `inspect` outside development is `inspection_unavailable`. The prepared start's pin and customization are `experience_unavailable` and `customization_not_offered`.
 4. **Cap.** `c = policy[kind][mode].cap`. An echoed maximum below `c` is `maximum_changed` with `c`; otherwise admit at `c`.
 5. **Live checks.** In live mode only: `checkFeature(live_writing)` not `held` is `live_writing_unavailable`; then `checkQuota(daily_steps)`: `quota_exhausted` is `daily_steps_used_up` with `until` = its day end, and `feature_not_held` is `live_writing_unavailable`.
 6. **Writes.** `story_choice` for a choice, then the step (for a start or choice), then the attempt (`admitted`, cap `c`, start deadline from the policy), then `openOperation({ taskKey: 'story-play:attempt:<attemptId>', mode, accountId: the actor's account, capMicrousd: c, maxAttempts: the policy's model-call limit, deadline: the attempt's, actorId, purpose: 'story-step', storyId })`. Its results: `opened` continues. `account_limit_exceeded` is `allowance_used_up`. `platform_limit_exceeded`, `payer_missing` and `payer_disabled` are `writing_unavailable`. `live_busy` is `writer_busy`. `existing`, `conflict` and `invalid_input` are defects and throw.
-7. **Prepared start.** Instead of 4 to 6: `publishPrepared` in the same body (SP-13, SP-14); no step and no operation.
+7. **Prepared start.** It opens no Usage operation, so it runs in a plain `db.transaction`, not `financeTransaction`: steps 1 and 3, then `publishPrepared` (SP-13, SP-14). Stories' unique creation key converges concurrent identical starts.
 8. **The transaction's result.** `busy` and `transaction_failed` throw `StoryPlayUnavailable`. `commitUnknown` throws `StoryPlayOutcomeUnknown`; the client repeats the command and the natural identity answers it (SP-22). A thrown refusal returns as the refusal value. A check that cannot answer throws, and nothing commits (SP-38).
 9. **After commit.** `startAttempt(attemptId)`; its failure is logged and left to recovery (SP-50). Then `notify(storyId)`, best effort.
 
@@ -73,7 +73,7 @@ Algorithm. Each command parses its input (failure: `invalid_input`) and then run
 Disappears: none outside the legacy folder.
 Tests: the files above with `DB_TEST_ADMIN_URL`: `pnpm --filter @offscreen/story-play test:spec:integration`, and `test:spec`. Negative: a replay after `live_writing` is revoked returns the step, and a fresh choice by the same participant is refused.
 Gate: pnpm check:structure
-Stop: a Stories, Entitlements or Usage call that cannot run with `financeTransaction`'s `tx`; Stories results that cannot tell a profile's `not-available` from a reference's.
+Stop: a Stories, Entitlements or Usage call that cannot run with `financeTransaction`'s `tx`.
 
 ### T04 | publication and reads | Ready after T02
 
@@ -87,7 +87,7 @@ Algorithm. `publishStep(attemptId, execution)` runs one `financeTransaction`, in
 2. Refuse unless the attempt is `sealed` and `execution` is its execution reference.
 3. If the admitting actor lost play capability (SP-85), mark the attempt `fenced`, `closeOperation(failed)` with its execution, and return `fenced`.
 4. Apply the proposal's Library changes with `commitManagedEdition` as one edition. Write `story_document_class` for new documents (spoiler-sensitive unless ordinary; a revision keeps its class). Insert `story_passage` numbered base + 1 with its options, provenance, profile revision, settings, edition and documents at hand. Set the step's `published_passage` and the attempt `published`.
-5. `closeOperation(delivered)` with the attempt's execution, then `clearance(tx, operationId)`. If it is `blocked`, throw `NotYetClear`, so the whole transaction rolls back, and return `pending`: the caller (SPR-04) publishes again later, and nothing is regenerated (SP-80, SP-82).
+5. `closeOperation(delivered)` with the attempt's execution. `closed` continues. `conflict` (the operation was already closed as failed, for example by a cancellation) throws, so nothing publishes, and returns `cancelled`. `execution_mismatch`, `operation_missing` and `invalid_input` are defects and throw. Then `clearance(tx, operationId)`. If it is `blocked`, throw `NotYetClear`, so the whole transaction rolls back, and return `pending`: the caller (SPR-04) publishes again later, and nothing is regenerated (SP-80, SP-82).
 6. After commit: `notify`.
 
 `publishPrepared` runs inside the start's body: `commitManagedEdition` with the experience's documents, then `story_passage` 1 with `authored` provenance and no step.
