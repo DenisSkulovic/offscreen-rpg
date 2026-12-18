@@ -6,7 +6,6 @@ import {
   readCreation,
   type CreationOrigin,
 } from '@offscreen/stories';
-import { resolveBuiltinRelease, type ProfilePin } from '@offscreen/storyteller';
 import { z } from 'zod';
 import { publishPrepared } from '../publication/publish-prepared.js';
 import { storySetting } from '../db/tables/progression.js';
@@ -52,6 +51,7 @@ function originOf(experience: PreparedNarrativeStart): CreationOrigin {
       digest: experience.digest,
     },
     inventionCeiling: experience.inventionMaximum,
+    recommendedProfile: experience.recommendedProfile,
     releaseInvention: experience.recommendedInvention,
     locks: [...experience.locks].sort(),
   };
@@ -60,7 +60,6 @@ function originOf(experience: PreparedNarrativeStart): CreationOrigin {
 interface Created {
   readonly input: StartInput;
   readonly experience: PreparedNarrativeStart;
-  readonly profilePin: ProfilePin;
   readonly source: Prepared;
 }
 
@@ -71,14 +70,14 @@ async function create(
   actor: Actor,
   made: Created,
 ): Promise<Result<Started>> {
-  const { input, experience, profilePin, source } = made;
+  const { input, experience, source } = made;
   const created = await createStoryInTransaction(
     tx,
     actor,
     {
       operationId: input.clientKey,
       title: experience.title,
-      profile: profilePin,
+      profile: 'recommended',
       direction: experience.start.text,
       references: [],
       ...(source.customization === undefined
@@ -140,17 +139,9 @@ async function body(tx: Tx, request: Request): Promise<Result<Started>> {
     return refuse('experience_unavailable');
   }
   const experience = found.value;
-  const profilePin = await resolveBuiltinRelease(
-    tx,
-    experience.recommendedProfile,
-  );
-  if (profilePin === undefined) {
-    return refuse('profile_unavailable');
-  }
   return await create(tx, config, actor, {
     input,
     experience,
-    profilePin,
     source,
   });
 }

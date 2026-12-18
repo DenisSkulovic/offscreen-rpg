@@ -21,6 +21,8 @@ export type CreationRequest =
       readonly direction: string;
       readonly references: readonly string[];
       readonly creativeSettings: unknown;
+      /** The pin of a template origin, when the story came from one. */
+      readonly template?: OriginPin;
     }
   | {
       readonly kind: 'prepared';
@@ -34,13 +36,14 @@ export type CreationRead =
   | { readonly kind: 'none' };
 
 const storedIntentSchema = z.object({
+  v: z.literal(2),
   input: z.object({
     title: z.unknown(),
     profile: z.unknown(),
     direction: z.unknown(),
     references: z.unknown(),
     creativeSettings: z.unknown().optional(),
-    origin: z.object({ pin: z.unknown() }).nullable(),
+    origin: z.object({ kind: z.string(), pin: z.unknown() }).nullable(),
   }),
 });
 
@@ -64,8 +67,13 @@ function agreesPrompt(
   request: Extract<CreationRequest, { kind: 'prompt' }>,
   stored: Stored,
 ): boolean {
+  const origin = stored.origin;
+  const sameOrigin =
+    request.template === undefined
+      ? origin === null
+      : origin?.kind === 'template' && same(request.template, origin.pin);
   return (
-    stored.origin === null &&
+    sameOrigin &&
     same(request.title, stored.title) &&
     same(request.profile, stored.profile) &&
     same(request.direction, stored.direction) &&
@@ -79,14 +87,19 @@ function agreesPrepared(
   stored: Stored,
 ): boolean {
   const { origin } = stored;
-  if (origin === null || !same(request.pin, origin.pin)) {
+  if (origin?.kind !== 'prepared' || !same(request.pin, origin.pin)) {
     return false;
   }
   return sameSettings(request.creativeSettings, stored.creativeSettings);
 }
 
-function agrees(request: CreationRequest, intent: string): boolean {
-  const stored = storedIntentSchema.parse(JSON.parse(intent)).input;
+export function agrees(request: CreationRequest, intent: string): boolean {
+  // An intent of another version never agrees.
+  const parsed = storedIntentSchema.safeParse(JSON.parse(intent));
+  if (!parsed.success) {
+    return false;
+  }
+  const stored = parsed.data.input;
   return request.kind === 'prompt'
     ? agreesPrompt(request, stored)
     : agreesPrepared(request, stored);

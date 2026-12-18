@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { z } from 'zod';
 import {
   createManagedCollection,
   type Actor,
@@ -18,12 +19,8 @@ import {
 } from './identity.js';
 import { lockMember, lockStory } from './locks.js';
 import { resolveChoices } from './resolve-choices.js';
-import {
-  findReceipt,
-  insertReceipt,
-  sameIntent,
-  type ReceiptIntent,
-} from './receipts.js';
+import { findReceipt, insertReceipt } from './receipts.js';
+import { agrees, type CreationRequest } from './read-creation.js';
 import {
   NOT_AVAILABLE,
   OPERATION_CONFLICT,
@@ -124,7 +121,8 @@ export async function createStoryInTransaction(
   const storyId = deriveStoryId(actor, key);
   const collectionOperationId = deriveManagedCollectionOperationId(actor, key);
 
-  const replay = await replayCreate(tx, actor, key, request);
+  const same = creationRequest(parsed.data, source);
+  const replay = await replayCreate(tx, actor, key, same);
   if (replay) {
     return replay;
   }
@@ -148,7 +146,7 @@ export async function createStoryInTransaction(
     }
     if (managed.replayed) {
       // A concurrent identical request committed first; adopt its result.
-      const winner = await replayCreate(sp, actor, key, request);
+      const winner = await replayCreate(sp, actor, key, same);
       if (winner) {
         return winner;
       }
@@ -174,8 +172,8 @@ export async function createStoryInTransaction(
     const { pin, references: pinned } = await resolveChoices(
       sp,
       actor,
-      profile,
-      references,
+      { profile, references },
+      source,
     );
 
     await writeConfiguration(sp, {
@@ -210,11 +208,34 @@ export async function createStoryInTransaction(
   });
 }
 
+/** The request as the shared comparator reads it (STY-4): a prepared start is its pin and customization. */
+function creationRequest(
+  input: z.infer<typeof createStorySchema>,
+  origin: CreationOrigin | undefined,
+): CreationRequest {
+  if (origin?.kind === 'prepared') {
+    return {
+      kind: 'prepared',
+      pin: origin.pin,
+      creativeSettings: input.creativeSettings,
+    };
+  }
+  return {
+    kind: 'prompt',
+    title: input.title,
+    profile: input.profile,
+    direction: input.direction,
+    references: input.references,
+    creativeSettings: input.creativeSettings,
+    ...(origin?.kind === 'template' ? { template: origin.pin } : {}),
+  };
+}
+
 async function replayCreate(
   tx: Tx,
   actor: Actor,
   key: string,
-  request: ReceiptIntent,
+  request: CreationRequest,
 ): Promise<CreateStoryResult | undefined> {
   const receipt = await findReceipt(tx, actor, 'create-story', key);
   if (!receipt) {
@@ -234,7 +255,7 @@ async function replayCreate(
   if (!root || !member) {
     return NOT_AVAILABLE;
   }
-  if (!sameIntent(receipt, request)) {
+  if (!agrees(request, receipt.intent)) {
     return OPERATION_CONFLICT;
   }
   return {
