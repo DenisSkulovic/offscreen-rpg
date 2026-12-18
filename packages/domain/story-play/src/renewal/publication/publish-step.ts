@@ -25,6 +25,7 @@ import {
   storyDocumentClass,
   storyWorkspaceRevision,
 } from '../db/tables/records.js';
+import { captureSchema } from '../reads/stored.js';
 import { checkProposal, type Proposal } from '../schemas/proposal.js';
 import { MEDIA_TYPE, managerOf } from './publish-prepared.js';
 
@@ -202,10 +203,7 @@ async function publish(
     }
   }
   const number = step.base + 1;
-  const capture = step.capture as {
-    profile?: { revision?: number };
-    effectiveSettings?: unknown;
-  };
+  const capture = captureSchema.parse(step.capture);
   await tx.insert(storyPassage).values({
     storyId,
     number,
@@ -213,8 +211,8 @@ async function publish(
     textId: await putText(tx, storyId, await prepareText(passageText)),
     options: proposal.options,
     provenance: 'generated',
-    profileRevision: capture.profile?.revision ?? null,
-    settings: capture.effectiveSettings ?? {},
+    profileRevision: capture.profile.revision,
+    settings: capture.effectiveSettings,
     libraryEdition: committed.kind === 'committed' ? committed.edition : base,
     atHand: proposal.atHand,
     stepId: step.id,

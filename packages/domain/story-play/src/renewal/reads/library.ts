@@ -8,6 +8,7 @@ import { story } from '@offscreen/stories/db';
 import type { Actor, Refusal, Tx } from '../commands/shared.js';
 import { storyPassage } from '../db/tables/progression.js';
 import { storyDocumentClass } from '../db/tables/records.js';
+import { pathsSchema } from './stored.js';
 import {
   findPassage,
   notFound,
@@ -59,7 +60,7 @@ async function scopeOf(
   return {
     libraryId: root.library,
     edition: passage.libraryEdition ?? 0,
-    atHand: Array.isArray(passage.atHand) ? (passage.atHand as string[]) : [],
+    atHand: pathsSchema.parse(passage.atHand),
   };
 }
 

@@ -109,8 +109,7 @@ export async function replayOf(
 ): Promise<Result<Started>> {
   const setting = await storySetting(tx, storyId);
   if (
-    setting === undefined ||
-    setting.mode !== input.mode ||
+    setting?.mode !== input.mode ||
     setting.inspect !== (input.inspect === true)
   ) {
     return refuse('start_conflict');

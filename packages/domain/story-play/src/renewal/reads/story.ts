@@ -173,12 +173,13 @@ async function openingState(
   storyId: string,
 ): Promise<StorySummary['state']> {
   const step = await openingStep(tx, storyId);
-  if (step === undefined || step.publishedPassage !== null) {
+  if (step?.publishedPassage !== null) {
     return 'playable';
   }
   const attempt = await latestAttempt(tx, step.id);
   const shown =
-    attempt &&
-    stepStateOf(config, { kind: 'opening', mode: 'scripted' }, attempt);
+    attempt === undefined
+      ? undefined
+      : stepStateOf(config, { kind: 'opening', mode: 'scripted' }, attempt);
   return shown?.state === 'failed' ? 'opening_failed' : 'being_started';
 }

@@ -11,6 +11,7 @@ import { mayRead } from '../commands/story.js';
 import type { Actor, Refusal, Tx } from '../commands/shared.js';
 import { refuse } from '../commands/shared.js';
 import type { Option } from '../schemas/shapes.js';
+import { captureSchema, optionsSchema, settingsSchema } from './stored.js';
 
 export type ContentState = 'present' | 'erased' | 'corrupt';
 
@@ -23,7 +24,7 @@ export interface Passage {
   readonly chosen?: number;
   readonly provenance: 'authored' | 'storyteller';
   readonly profile: { readonly id: string; readonly revision: number } | null;
-  readonly settings: Readonly<Record<string, string>>;
+  readonly settings: Readonly<Record<string, unknown>>;
   readonly edition: number;
   readonly publishedAt: string;
 }
@@ -66,10 +67,6 @@ async function storyExists(tx: Tx, storyId: string): Promise<boolean> {
 
 type PassageRow = typeof storyPassage.$inferSelect;
 
-function parseOptions(value: unknown): Option[] {
-  return Array.isArray(value) ? (value as Option[]) : [];
-}
-
 /** One stored passage as published, with the option chosen from it (SP-95). */
 export async function passageOf(tx: Tx, row: PassageRow): Promise<Passage> {
   const text = (await readTexts(tx, row.storyId, [row.textId])).get(row.textId);
@@ -88,14 +85,14 @@ export async function passageOf(tx: Tx, row: PassageRow): Promise<Passage> {
     ...(row.title === '' ? {} : { title: row.title }),
     text: text?.state === 'present' ? text.text : '',
     content: text?.state ?? 'corrupt',
-    options: parseOptions(row.options),
+    options: optionsSchema.parse(row.options),
     ...(choice === undefined ? {} : { chosen: choice.option }),
     provenance: row.provenance === 'authored' ? 'authored' : 'storyteller',
     profile:
       profile === undefined || row.profileRevision === null
         ? null
         : { id: profile, revision: row.profileRevision },
-    settings: row.settings as Record<string, string>,
+    settings: settingsSchema.parse(row.settings),
     edition: row.libraryEdition ?? 0,
     publishedAt: new Date(row.publishedAt).toISOString(),
   };
@@ -113,10 +110,9 @@ async function profileIdOf(
         ? and(eq(storyStep.storyId, row.storyId), eq(storyStep.base, -1))
         : eq(storyStep.id, row.stepId),
     );
-  const capture = step?.capture as
-    { profile?: { profileId?: string } } | undefined;
-  if (capture?.profile?.profileId !== undefined) {
-    return capture.profile.profileId;
+  const capture = captureSchema.safeParse(step?.capture);
+  if (capture.success) {
+    return capture.data.profile.profileId;
   }
   return (await readCaptureForAdmission(tx, row.storyId, 1)).profile.profileId;
 }
