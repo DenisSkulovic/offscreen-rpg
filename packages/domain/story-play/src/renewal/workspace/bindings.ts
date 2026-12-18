@@ -11,6 +11,7 @@ import {
 } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
 import { workspaceFilesystem, workspaceRefusalOf } from './filesystem.js';
+import { passageReadBinding } from './passage-tool.js';
 import {
   libraryToolBindings,
   type LibraryToolsOptions,
@@ -112,6 +113,7 @@ export async function workspaceBindings(
   });
   return [
     ...libraryToolBindings({ db, ...libraries }),
+    passageReadBinding({ db, storyId }),
     ...files,
     ...(base.skills === undefined ? [] : skillToolBindings(base)),
   ];

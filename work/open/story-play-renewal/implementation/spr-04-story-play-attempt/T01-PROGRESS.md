@@ -8,12 +8,11 @@ Built also: `src/renewal/workspace/tool-runtime.ts` (`createToolRuntime({db, sto
 
 Built (step 1): `workspace/library-tools.ts`, `library-search.ts`, `library-scope.ts`: `library_list/search/read/history` over `libraryToolBindings({db, own, references})` (repeatable-read snapshot per call, edition = the scope given, reference by collection id or alias); wired into `workspaceBindings({libraries})`. Document Collections gained DC-102 and `listDocumentsByPathAt` (`editions/list-by-path.ts`, exported, DC-95 list and exports test updated; integration test written, NOT RUN). The caller of `workspaceBindings` must pass `libraries` (own Library at the step base's `libraryEdition ?? 0`, references from the step capture). Items 3 below is done.
 
+Built (steps 2, 3): `workspace/passage-tool.ts` (`passage_read {number}` returns number, title, text of a published passage of the story; wired into `workspaceBindings`). `workspace/step-tools.ts` (`stepToolBindings({db, storyId, stepId, attemptId})`: reads the step's capture, the base passage's `libraryEdition ?? 0` for the own Library (an opening step with base 0 reads edition 0: check that edition exists for a new story), the capture's references, and `skillSourceFor(db, capture.profile.skillVersionIds)`). The step run (T02) calls it, then `createToolRuntime({..., bindings})`.
+
 Not built:
 
-3. Library tools (`library_list`, `library_search`, `library_read`, `library_history`) as of the step's edition, including reference Libraries from the capture's `references` (`{collectionId, edition, alias}`). Document Collections has `editionFilesystem` and `grepEdition`; `searchDocumentsAt` needs REPEATABLE READ; `listDocumentsAt` has no lookup by path (add one in Document Collections if needed). Bind each as a `LocalToolBinding` (`bindLocalTool` from `@offscreen/agents/composition`) and add it to `createToolRuntime`'s bindings.
-4. `passage_read`.
-5. Wiring `skillSourceFor(db, capture.profile.skillVersionIds)` (from `@offscreen/storyteller`) into `workspaceBindings` at the step run.
-6. The `workspace.integration.ts` and `step.integration.ts` SP-54 to SP-57 cases driven through the tools (spec harness wiring); the model call (T02) must call `createToolRuntime(...).invokeTool` as its `TurnPorts.invokeTool`.
+4. Spec harness wiring for `workspace.integration.ts` and SP-54 to SP-57 of `step.integration.ts`: needs the step run and the model call (T02) to exist; nothing in `src/renewal/` calls `stepToolBindings` or `createToolRuntime` yet.
 
 Concerns for the next developer: `WorkspaceRefusal` 'workspace-closed' maps to `failed`; `story_tool_call` inserted by a write's transaction uses the Agents intent digest; the runtime then only adds the result.
 
