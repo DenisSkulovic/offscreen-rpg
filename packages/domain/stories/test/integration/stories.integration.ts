@@ -195,15 +195,15 @@ test('1 createStory is atomic: non-adoptable and retired sources leave no rows',
   const pin = await newProfile('alice');
   const gone = await newSource();
   await retire(gone.collectionId);
-  assert.equal(
-    (await createStory(db, alice, input(pin, { references: [gone] }))).kind,
-    'not-available',
+  assert.deepEqual(
+    await createStory(db, alice, input(pin, { references: [gone] })),
+    { kind: 'not-available', subject: { kind: 'reference', position: 0 } },
   );
   const foreign = await newSource(bob); // alice holds no grant
   const before = await counts();
-  assert.equal(
-    (await createStory(db, alice, input(pin, { references: [foreign] }))).kind,
-    'not-available',
+  assert.deepEqual(
+    await createStory(db, alice, input(pin, { references: [foreign] })),
+    { kind: 'not-available', subject: { kind: 'reference', position: 0 } },
   );
   assert.deepEqual(await counts(), before);
 });
@@ -876,6 +876,7 @@ test('c a late refusal throws and a caller that swallows it still commits nothin
   assert.ok(thrown instanceof StoryCreationRefused);
   assert.deepEqual(thrown.outcome, {
     kind: 'not-available',
+    subject: { kind: 'reference', position: 0 },
   });
   assert.deepEqual(await counts(), before);
 

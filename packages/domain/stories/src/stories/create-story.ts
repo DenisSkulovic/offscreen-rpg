@@ -27,6 +27,7 @@ import {
   NOT_AVAILABLE,
   OPERATION_CONFLICT,
   StoryCreationRefused,
+  unavailable,
   type CreateStoryResult,
 } from './results.js';
 import {
@@ -34,6 +35,7 @@ import {
   createStorySchema,
   creationOriginSchema,
   issuesOf,
+  keySchema,
   type CreationOrigin,
 } from './schemas.js';
 
@@ -177,12 +179,14 @@ export async function createStoryInTransaction(
       throw new StoryCreationRefused(COPY_FIRST);
     }
     if (selection.status === 'not-available') {
-      throw new StoryCreationRefused(NOT_AVAILABLE);
+      throw new StoryCreationRefused(unavailable({ kind: 'profile' }));
     }
 
     const resolved = await resolveReferences(sp, actor, references, new Map());
-    if (resolved === undefined) {
-      throw new StoryCreationRefused(NOT_AVAILABLE);
+    if ('unavailableAt' in resolved) {
+      throw new StoryCreationRefused(
+        unavailable({ kind: 'reference', position: resolved.unavailableAt }),
+      );
     }
 
     await writeConfiguration(sp, {
@@ -215,6 +219,25 @@ export async function createStoryInTransaction(
       replayed: false,
     };
   });
+}
+
+/**
+ * STY-4: the story the actor's creation under `key` named, or none. It reads the creation
+ * receipt and writes nothing; whether the actor may still read the story is the caller's check.
+ */
+export async function readCreation(
+  tx: Tx,
+  actor: Actor,
+  key: string,
+): Promise<{ readonly storyId: string } | undefined> {
+  if (
+    !actorSchema.safeParse(actor).success ||
+    !keySchema.safeParse(key).success
+  ) {
+    return undefined;
+  }
+  const receipt = await findReceipt(tx, actor, 'create-story', key);
+  return receipt?.storyId ? { storyId: receipt.storyId } : undefined;
 }
 
 async function replayCreate(

@@ -20,14 +20,14 @@ export interface ResolvedReference {
  * edition and alias with no source recheck. New or changed ones are admitted
  * with `requireAdoptableEdition` under source-root locks taken in sorted
  * collection-id order, then get a server-derived alias in request order.
- * Returns `undefined` when any new source is not adoptable.
+ * Returns the request position of the first source that is not adoptable instead of references.
  */
 export async function resolveReferences(
   tx: Tx,
   actor: Actor,
   requested: readonly ReferenceInput[],
   carried: ReadonlyMap<string, { edition: number; alias: string }>,
-): Promise<ResolvedReference[] | undefined> {
+): Promise<ResolvedReference[] | { readonly unavailableAt: number }> {
   const kept = new Map<string, ResolvedReference>();
   const fresh: ReferenceInput[] = [];
   for (const ref of requested) {
@@ -49,7 +49,7 @@ export async function resolveReferences(
   for (const ref of sorted) {
     const admitted = await requireAdoptableEdition(tx, actor, ref);
     if (admitted.kind !== 'ok') {
-      return undefined;
+      return { unavailableAt: requested.indexOf(ref) };
     }
     const [row] = await tx
       .select({ title: collectionEdition.title })
@@ -61,7 +61,7 @@ export async function resolveReferences(
         ),
       );
     if (row === undefined) {
-      return undefined;
+      return { unavailableAt: requested.indexOf(ref) };
     }
     titles.set(ref.collectionId, row.title);
   }
