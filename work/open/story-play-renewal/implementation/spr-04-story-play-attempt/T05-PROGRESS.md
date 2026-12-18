@@ -18,3 +18,9 @@ The attempt must call `ports.diagnostics({ activity, phase, attemptId })` at the
 
 ## Verification
 Story Play typecheck, spec tsconfig (`--noEmitOnError false`: clean, the inspection error is gone), `pnpm build`, legacy unit 437/437, eslint and prettier on changed files: PASS. `pnpm check:structure`: no error in T05 files; fails against origin/main on legacy files only (models, stories, legacy story-play, document-collections). Database suites: NOT RUN.
+
+**Coordinator dispositions:**
+
+- One audit record: `story_inspection_audit` is the audit (EPIC N5, SP-141); the host `config.audit` path is removed, and the harness observes audits by reading the table and fails them with a trigger. Done at the SPR-04 merge.
+- `check:structure` PASSES at `0c9ae5007` (verified by the coordinator); the "Structure changed" lines are informational.
+- The attempt calls the diagnostics and preview sinks (SP-181, SP-182) through `bestEffort`: T03a's lane builds the calls.
