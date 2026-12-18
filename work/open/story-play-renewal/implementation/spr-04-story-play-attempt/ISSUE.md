@@ -34,6 +34,7 @@ Start from: Agents' tool binding and workspace tools (`@offscreen/agents`), Docu
 Requirements: SP-54 to SP-57, SP-70 to SP-74, SP-196, the tool table of [E1-INTERFACE](../../E1-INTERFACE.md#the-storytellers-tools-sp-54).
 Boundaries: no model calls, no attempt states.
 Algorithm: each tool call has the effect key `(attempt, ordinal)`; a write is applied by inserting `story_tool_call` and the revision in one transaction, and a redelivery with the same key returns the recorded result (SP-57). A write whose acknowledgement is lost is `unknown` until recovery reads the row.
+Tool names and inputs follow Agents' bindings (`read_file`, `list_files`, `grep`, `write_file`, `edit_file`, `delete`, `move_file` with `source`, `destination`), with the Agents turn id equal to the attempt id; the spec's `workspace_*` names and shapes in `target.ts`, `E1-INTERFACE.md` and the spec files change to them first (SPR-06 T08 handed this here, since nothing bound tools before this subtask).
 Disappears: none outside legacy.
 Tests: `workspace.integration.ts`, the SP-54 to SP-57 cases of `step.integration.ts`.
 Gate: pnpm check:structure
