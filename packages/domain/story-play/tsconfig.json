@@ -6,6 +6,6 @@
     "types": ["node"],
     "declaration": false
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"],
-  "exclude": ["dist", "node_modules", "test/spec"]
+  "include": ["src/**/*.ts", "test/legacy/**/*.ts", "test/fixtures/**/*.ts"],
+  "exclude": ["dist", "node_modules"]
 }

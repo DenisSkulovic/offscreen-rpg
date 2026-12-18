@@ -10,16 +10,16 @@ import { readDocument } from '@offscreen/document-collections';
 import type {
   Invocation,
   Observation,
-} from '../../src/writing/tool-effects/records.js';
-import { createFence } from '../../src/writing/attempts/fence.js';
-import type { Proposal } from '../../src/publication/proposal.js';
-import type { WriterPurpose } from '../../src/writing/policy.js';
+} from '../../src/legacy/writing/tool-effects/records.js';
+import { createFence } from '../../src/legacy/writing/attempts/fence.js';
+import type { Proposal } from '../../src/legacy/publication/proposal.js';
+import type { WriterPurpose } from '../../src/legacy/writing/policy.js';
 import type {
   SealContext,
   SealedProposal,
-} from '../../src/publication/submit-proposal.js';
-import { WRITER_PURPOSES } from '../../src/writing/policy.js';
-import type { WriterMission } from '../../src/writing/compose.js';
+} from '../../src/legacy/publication/submit-proposal.js';
+import { WRITER_PURPOSES } from '../../src/legacy/writing/policy.js';
+import type { WriterMission } from '../../src/legacy/writing/compose.js';
 import { insertPublication, seedFoundation } from './publication.js';
 import type { Client } from 'pg';
 import { z } from 'zod';

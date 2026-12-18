@@ -179,7 +179,7 @@ branch, and in the same transaction `publication/prepared-opening.ts` verifies t
 - Readability, owner Story Play: in `activities/trace.ts` the helpers `namedBy`, `saidBy` and
   the `Said` type are less direct than "the outcome this Activity returned"; rename when the
   file is next touched. No behavior change.
-- Test fixture, owner Story Play durable tests: `test/integration/durable/run-traced-tree.sh`
+- Test fixture, owner Story Play durable tests: `test/legacy/integration/durable/run-traced-tree.sh`
   runs its final `docker rm --force <id>` without a timeout. The run itself is bounded
   (`timeout --kill-after`). Add a bounded cleanup if the engine ever hangs there. It needs
   `DOCKER_CONTEXT` set to a local engine; with the Linux client under WSL that is `default`.

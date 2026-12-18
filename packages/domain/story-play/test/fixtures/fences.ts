@@ -1,5 +1,5 @@
 import type { Tx } from '@offscreen/db';
-import type { FenceGrant } from '../../src/writing/attempts/fence.js';
+import type { FenceGrant } from '../../src/legacy/writing/attempts/fence.js';
 
 /** What a fence grants an attempt that holds authority. */
 export const grantOf = (attemptId = 'a'): FenceGrant => ({
