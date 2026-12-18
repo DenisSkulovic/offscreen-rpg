@@ -6,7 +6,13 @@ import { assertActive, financeTransaction } from '../../src/transaction.js';
 
 /** A real database over a scripted driver whose transaction runs the body, then ends as `finish` says. */
 function fakeDb(
-  finish: 'commit' | 'lost' | 'lock-timeout' | 'serialization' | 'no-setting',
+  finish:
+    | 'commit'
+    | 'lost'
+    | 'lock-timeout'
+    | 'serialization'
+    | 'no-setting'
+    | 'code-only',
 ): Db {
   return scriptedDatabase(({ text }) => {
     if (/^commit$/i.test(text) && finish === 'lost') {
@@ -16,12 +22,17 @@ function fakeDb(
       if (finish === 'lock-timeout') {
         return Object.assign(
           new Error('canceling statement due to lock timeout'),
-          { code: '55P03' },
+          { code: '55P03', severity: 'ERROR' },
         );
       }
       if (finish === 'serialization') {
         return Object.assign(new Error('driver wrapper'), {
-          cause: { code: '40001' },
+          cause: { code: '40001', severity: 'ERROR' },
+        });
+      }
+      if (finish === 'code-only') {
+        return Object.assign(new Error('not the driver'), {
+          code: 'invalid_input',
         });
       }
       return finish === 'no-setting' ? [] : [{ previous: '0' }];
@@ -70,6 +81,14 @@ test('USG-44 another database error before the body finished is transaction_fail
       Promise.resolve('never'),
     ),
     { status: 'denied', reason: 'transaction_failed' },
+  );
+});
+
+test('USG-44 an error with a code but no driver severity is not a database failure and propagates', async () => {
+  await assert.rejects(
+    financeTransaction(fakeDb('code-only'), () => Promise.resolve('never')),
+    (error: { cause?: { code?: string } }) =>
+      error.cause?.code === 'invalid_input',
   );
 });
 

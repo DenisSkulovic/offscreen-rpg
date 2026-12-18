@@ -9,7 +9,10 @@ import {
   attemptClearance,
   authorizeAttempt,
   clearance,
+  closeOperation,
+  deliverability,
   readOperation,
+  releaseAttempt,
   reserveAttempt,
   settleAttempt,
   type Outcome,
@@ -193,4 +196,122 @@ test('USG-57 an expected-existing reservation refuses, with nothing allocated, w
   );
   assert.deepEqual(await replay(operationId, 'call-1', 100n), mismatch);
   assert.deepEqual(await totalsOf(operationId), before);
+});
+
+const deliverable = (operationId: string) =>
+  run(t.db, (tx, fin) => deliverability(tx, fin, { operationId }));
+const close = (operationId: string) =>
+  run(t.db, (tx, fin) =>
+    closeOperation(tx, fin, {
+      operationId,
+      execution: 'exec-1',
+      outcome: 'delivered',
+    }),
+  );
+
+/** `clearance` on the same operation, without the one reason that only an open operation has. */
+const clearanceWhileOpen = async (operationId: string) => {
+  const answer = await clearance(t.db, operationId);
+  if (answer.status === 'clear') {
+    return answer;
+  }
+  const reasons = answer.reasons.filter((r) => r !== 'operation_open');
+  return reasons.length === 0
+    ? { status: 'clear' as const }
+    : { status: 'blocked' as const, reasons };
+};
+
+test('USG-58 an operation is deliverable while open and agrees with clearance for every attempt state', async () => {
+  const { accountId } = await fundedAccount(t);
+  const cases: [string, 'clear' | 'blocked', (id: string) => Promise<void>][] =
+    [
+      ['none', 'clear', () => Promise.resolve()],
+      [
+        'reserved',
+        'blocked',
+        async (id) => {
+          await reserved(t.db, id, 100n, 'r');
+        },
+      ],
+      [
+        'authorized',
+        'blocked',
+        async (id) => {
+          await authorized(t.db, id, 100n);
+        },
+      ],
+      [
+        'settled',
+        'clear',
+        async (id) => {
+          await settle(await authorized(t.db, id, 100n), {
+            kind: 'charged',
+            costUsd: '0.0001',
+            effectId: effect(),
+          });
+        },
+      ],
+      [
+        'released',
+        'clear',
+        async (id) => {
+          const attemptId = await reserved(t.db, id, 100n, 'r');
+          await run(t.db, (tx, fin) =>
+            releaseAttempt(tx, fin, { attemptId, execution: 'exec-1' }),
+          );
+        },
+      ],
+      [
+        'overrun',
+        'blocked',
+        async (id) => {
+          await settle(await authorized(t.db, id, 100n), {
+            kind: 'charged',
+            costUsd: '0.0002',
+            effectId: effect(),
+          });
+        },
+      ],
+    ];
+  for (const [name, status, arrange] of cases) {
+    const operationId = await openBound(t.db, accountId, {
+      cap: 1_000n,
+      maxAttempts: 3,
+    });
+    await arrange(operationId);
+    const open = await deliverable(operationId);
+    assert.equal(open.status, status, `${name} while open`);
+    assert.deepEqual(open, await clearanceWhileOpen(operationId), name);
+    await close(operationId);
+    assert.deepEqual(
+      await deliverable(operationId),
+      await clearance(t.db, operationId),
+      `${name} once closed`,
+    );
+  }
+});
+
+test('USG-58 an unacknowledged flag blocks and an acknowledged one does not; a missing operation is absent', async () => {
+  const { accountId } = await fundedAccount(t);
+  const operationId = await openBound(t.db, accountId, { cap: 1_000n });
+  const sent = await authorized(t.db, operationId, 100n);
+  await settle(sent, {
+    kind: 'charged',
+    costUsd: '0.0002',
+    effectId: effect(),
+  });
+  assert.deepEqual(await deliverable(operationId), {
+    status: 'blocked',
+    reasons: ['flag_unresolved'],
+  });
+  await run(t.db, (tx, fin) =>
+    acknowledgeFlag(tx, fin, {
+      attemptId: sent,
+      flag: 'overrun',
+      operatorId: 'op',
+      reason: 'checked',
+    }),
+  );
+  assert.deepEqual(await deliverable(operationId), { status: 'clear' });
+  assert.deepEqual(await deliverable(randomUUID()), { status: 'absent' });
 });

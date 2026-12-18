@@ -77,6 +77,7 @@ Usage is the one authority over money spent on external providers. It answers "m
 
 - **USG-56** Inside `financeTransaction`, a trusted composer can read one exact physical attempt by its operation, attempt key and binding: its state, its settlement and whether a flag is open on it. It reports `clear` only when the attempt is settled with no unacknowledged flag. It does not consult current spending eligibility, does not require the operation to be closed and never stands in for `clearance` (USG-34).
 - **USG-57** A reservation call that names an expected existing attempt only verifies that attempt against its original facts. If the attempt is missing, differs or is no longer reserved, the call refuses with `reservation_mismatch` and allocates nothing.
+- **USG-58** Inside `financeTransaction`, a trusted composer can ask whether an operation is deliverable, whether it is still open or already closed: `clear` only when none of its attempts is reserved or authorized and none of its flags is unacknowledged. Otherwise it returns `blocked` with every reason, without `operation_open`; a missing operation is `absent`. For a closed operation it answers as `clearance` (USG-34) does; the two never disagree on the same state. Publication of a step result uses it, because the operation is still open at that point.
 
 **Reads.**
 
@@ -88,7 +89,7 @@ Usage is the one authority over money spent on external providers. It answers "m
 
 - **USG-52** `@offscreen/usage` exports at runtime exactly `clearance`, `countOperations` and `readOperation`. Nothing else is exported.
 - **USG-53** `@offscreen/usage/administration` exports at runtime exactly `acknowledgeFlag`, `createAccount`, `financeTransaction`, `readAccountUsage`, `readOperation`, `resolveAttempt`, `setAccountEnabled` and `setLimit`. Nothing else is exported.
-- **USG-54** `@offscreen/usage/composition` exports at runtime exactly `attemptClearance`, `authorizeAttempt`, `bindExecution`, `checkHeadroom`, `clearance`, `closeOperation`, `financeTransaction`, `lockPayer`, `openOperation`, `readOperation`, `releaseAttempt`, `reserveAttempt` and `settleAttempt`. Nothing else is exported.
+- **USG-54** `@offscreen/usage/composition` exports at runtime exactly `attemptClearance`, `authorizeAttempt`, `bindExecution`, `checkHeadroom`, `clearance`, `closeOperation`, `deliverability`, `financeTransaction`, `lockPayer`, `openOperation`, `readOperation`, `releaseAttempt`, `reserveAttempt` and `settleAttempt`. Nothing else is exported.
 - **USG-55** `@offscreen/usage/db` exports at runtime exactly the constants `ATTEMPT_STATES`, `FLAGS`, `MODES`, `SETTLEMENT_KINDS` and `WINDOWS` and the tables `usageAccount`, `usageAttempt`, `usageFlag`, `usageLimit`, `usageLimitChange`, `usageOperation`, `usageSettlement` and `usageTotal`. Nothing else is exported.
 
 ## Owned data
@@ -105,7 +106,7 @@ The interface specification is the schema in [`src/db/tables.ts`](src/db/tables.
 - **USG-41** Money is exact: a cost is kept as the provider's exact decimal USD, and totals are whole micro-USD with each attempt's cost rounded up on its own, never floating point and never clipped.
 - **USG-42** While an operation is open, its settled total plus what it holds equals its cap, unless an overrun exceeded it.
 - **USG-43** Concurrent openings, however they interleave, never let what a limit counts exceed it, and concurrent settlements never book one charge identity twice.
-- **USG-44** Every Usage change runs inside `financeTransaction`, which serializes Usage's changes, refuses with `busy` when it waits too long for them, and reports a commit that was not acknowledged as `commitUnknown` instead of guessing. Every change is idempotent by its keys, so a caller retries after either.
+- **USG-44** Every Usage change runs inside `financeTransaction`, which serializes Usage's changes, refuses with `busy` when it waits too long for them, and reports a commit that was not acknowledged as `commitUnknown` instead of guessing. A database failure is an error carrying a PostgreSQL SQLSTATE (a five-character `code` on an error that also has the driver's `severity`), found on the error or its `cause` chain, and is refused as `transaction_failed` (a lock timeout while waiting for Usage's own lock is `busy`; one inside the body is `transaction_failed`); every other thrown error propagates unchanged. The driver's error class is never tested, because duplicate copies of the driver would defeat it. Every change is idempotent by its keys, so a caller retries after either.
 - **USG-45** Usage applies no rule that depends on a particular source, provider or item, and makes no provider call. (inspection)
 
 ## Bounds
