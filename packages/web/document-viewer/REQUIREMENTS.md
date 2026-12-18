@@ -33,6 +33,7 @@ Show a Storyteller-written document so a reader can read it comfortably and noth
 
 - **DV-13** The viewer fetches nothing, stores nothing in the browser and depends on no other `@offscreen` package. (inspection)
 - **DV-14** The viewer renders in a Server Component as well as in a Client Component; it holds no state of its own.
+- **DV-15** `@offscreen/document-viewer` exports exactly `DocumentViewer` at runtime, and nothing else.
 
 ## Not required
 

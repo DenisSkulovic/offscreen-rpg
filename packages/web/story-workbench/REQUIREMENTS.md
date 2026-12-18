@@ -44,6 +44,11 @@ Let a designated developer see what the Storyteller did for each attempt of a st
 - **SWB-20** Its controls are the design system's primitives and its links use the link token. (inspection)
 - **SWB-21** The selected attempt and tab live in the address, survive a reload and are browser history entries. (unverified: proven only in component tests against a stand-in for Next's `useSearchParams` and `pushState` integration; no real-browser journey)
 
+**Public surface.** The package exports TypeScript source through its export map; consumers import only these entries.
+
+- **SWB-24** `@offscreen/story-workbench-web` exports at runtime exactly `EmbeddedWorkbench` and `WorkbenchScreen`, and nothing else.
+- **SWB-25** `@offscreen/story-workbench-web/server` exports at runtime exactly `loadCanInspect`, and nothing else.
+
 ## Invariants
 
 - **SWB-22** No evidence is written to browser storage; only which panels are open may persist.

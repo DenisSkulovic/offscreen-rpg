@@ -68,6 +68,11 @@ Get a signed-in participant back into the right story, or into a new one, with o
 - **STW-30** Status changes are announced politely and refusals and failures as alerts; an acknowledged start is never announced as a started story. (unverified: not checked with a screen reader)
 - **STW-31** Controls are the design system's primitives (text area, select, radio group, checkbox) and a link styled as a button is the design system's button rendered as a link. (inspection) (not built: the design system offers no link form of its button; its Button rendered as a link takes the button role)
 
+**Public surface.** The package exports TypeScript source through its export map; consumers import only these entries.
+
+- **STW-39** `@offscreen/stories-web` exports at runtime exactly `HomeScreen`, `LaunchStatusScreen`, `MyStoriesScreen`, `NewStoryScreen` and `StoriesSkeleton`, and nothing else.
+- **STW-40** `@offscreen/stories-web/server` exports at runtime exactly `fetchHome`, `fetchStoryPage`, `loadFirstStoryPage` and `loadHome`, and nothing else.
+
 ## Invariants
 
 - **STW-32** Opening, listing or browsing stories never starts a story or spends anything ([opening is navigation](../../../docs/product/experience/stories-home.md#invariants)).

@@ -48,6 +48,7 @@ Let a visitor sign in and out honestly, let a participant see their account and 
 - **AW-23** This package writes nothing to browser storage and never reads, renders or sends the session credential; the credential stays in its HTTP-only cookie.
 - **AW-24** Browser code imports only the browser-safe schemas of [Authn](../../platform/authn/REQUIREMENTS.md) and no server module. (inspection)
 - **AW-25** Controls are the design system's primitives in their own variants and sizes, without local restyling. (inspection) (not built: the sign-in and sign-out buttons keep a local height until the design system offers a 44 px size, AW-14)
+- **AW-27** `@offscreen/authn-web` exports exactly `AccountScreen`, `OwnerScope`, `PageIdentity` and `SignInScreen` at runtime, and nothing else.
 
 ## Not required
 

@@ -70,6 +70,11 @@ Let a participant read their story and steer it, with every state of continuing 
 
 - **SPW-35** The server entry reads the story view for the first render, or answers nothing for any failure, so the screen reads it again in the browser.
 
+**Public surface.** The package exports TypeScript source through its export map; consumers import only these entries.
+
+- **SPW-42** `@offscreen/story-play-web` exports at runtime exactly `JournalScreen`, `NowScreen` and `PublicationScreen`, and nothing else.
+- **SPW-43** `@offscreen/story-play-web/server` exports at runtime exactly `loadStoryView`, and nothing else.
+
 ## Invariants
 
 - **SPW-36** Reading, opening the journal or a past passage, and moving around never send a command or spend anything ([reading is not steering](../../../docs/product/experience/reading-and-choosing.md#invariants)).

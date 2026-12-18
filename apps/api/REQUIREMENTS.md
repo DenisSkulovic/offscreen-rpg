@@ -126,6 +126,11 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 
 - **API-61** During a rollout the API accepts every request the previous Web release sends. A field or route is removed only after no released Web version uses it. (inspection)
 
+**Public surface.** The package's compiled entries, imported through its own name.
+
+- **API-72** `@offscreen/api/app` exports at runtime exactly `SERVER_TIMEOUTS` and `createApp`, and nothing else.
+- **API-73** `@offscreen/api/config` exports at runtime exactly `readConfig`, `readInspectionConfig`, `readPreviewSubscriberUrl`, `readStoryArchiveEnabled` and `readStoryConfig`, and nothing else.
+
 ## Invariants
 
 - **API-62** Request logs, metrics and spans, and the framework's own log records, never carry the URL, query, headers, body, cookies, user identifiers, exception messages or stacks ([no private content in telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants)).

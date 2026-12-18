@@ -1,7 +1,7 @@
 # MONO-16 | Every package's declared surface is specified and tested; unexercised code is classified
 
 **Type:** Improvement (requirements and verification conformance)
-**State:** In progress (foundation tier joined; the other tiers follow)
+**State:** In progress (public surface done for every unit with an `exports` map; coverage classification and unverified statements remain)
 **Blocked:** no.
 **Parent:** [Strict enforcement](../EPIC.md)
 **Target branch:** `main`
@@ -42,4 +42,8 @@ Control change: `packages/foundation/config/package.json` is a protected quality
 
 **Domain tier** (`stories`, `storyteller`, `content-packages`, `admin`, `story-play`): STY-1..3, STL-1..3, CPK-1, AD-1..3, SP-1..10 and a test per entry (story-play's in `test/unit`, so its unit glob runs it). Unit tests PASS: stories 45, storyteller 37, content-packages 30, admin 37, story-play 422; eslint 0, tsc 0. These five sets had no statement IDs; each now declares a prefix and numbers only its surface statements, so numbering the rest of each set is follow-up work (component requirements, one unit per issue). Leads, none removed: `createStory`, `saveConfiguration` and three constants and schemas (stories); nine profile-lifecycle names and `canonicalCreativeDefaults` (storyteller; the README already says the custom profile lifecycle has no production caller); `StarterReleaseError` (content-packages: the README claims API boot depends on it, check whether stale); `@offscreen/story-play/db` and `@offscreen/admin/db` have no direct importer (likely the db-migrations schema registry, not traced).
 
-Tiers still to do: web, apps, tools. Then classify each unit's unexercised code from the coverage report, and retire the unverified statements.
+**Web and api tier** (nine `web` packages, `apps/api`): ADW-32..33, AW-27, DS-42, DV-15, WH-24..25, LW-21..22, STW-39..40, SPW-42..43, SWB-24..25, API-72..73 and a test per entry (vitest through the package's own name, which resolves to `src`; `apps/api` reads the built dist). Components are asserted by name and `typeof`, never rendered. Unit tests PASS: admin 69 (+2 todo), authn 55 (+1 expected fail, +4 todo), design-system 80, document-viewer 17 (+1 todo), http 21, library 22 (+2 todo), stories 60 (+7 todo), story-play 64 (+8 todo), story-workbench 52 (+1 expected fail), api 146; eslint 0, tsc 0. Defect caught in verification: authn's Vitest config includes only `*.test.tsx`, so the first surface test (`.ts`) never ran; it is renamed. Leads, none removed: `@offscreen/api/app` and `@offscreen/api/config` have no importer by name; `fetchHome` and `fetchStoryPage` (stories-web) are unchecked against `apps/web`; `PageIdentity` (authn-web) and several design-system sub-part names.
+
+`apps/web` and the tools have no `exports` map, so they have no surface to declare; they take part in the later steps only.
+
+Remaining for MONO-16: classify each unit's unexercised code from `pnpm coverage` and `pnpm coverage:web` (owner requirement decides: missing test, missing statement, or removal), number the unnumbered statements of the five sets that had no IDs, and retire the 81 unverified statements (42 in two observability units). Then classify each unit's unexercised code from the coverage report, and retire the unverified statements.

@@ -59,6 +59,8 @@ Give a designated operator an honest view of the accounts they were granted and 
 - **ADW-29** Reads happen only when a screen opens or the operator asks: no polling, no automatic retry, no refetch on focus or reconnect, and nothing is kept after the screen closes, because every read is audited ([Admin audit before effect](../../domain/admin/REQUIREMENTS.md#invariants)).
 - **ADW-30** No cap, balance or affordability is computed and shown as fact; only the preview (ADW-16) is computed in the browser.
 - **ADW-31** Browser code imports only Admin's browser-safe schemas, validates every response against them, and holds no credential or grant data; the server entry is server-only. (inspection)
+- **ADW-32** `@offscreen/admin-web` exports exactly `AccountDetailScreen`, `AccountListScreen`, `ControlLoading`, `ControlShell` and `ControlUnavailable`, and nothing else at runtime.
+- **ADW-33** `@offscreen/admin-web/server` exports exactly `loadAdminEntry` at runtime, and nothing else.
 
 ## Not required
 

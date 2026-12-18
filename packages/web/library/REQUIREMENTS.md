@@ -38,6 +38,11 @@ Let a participant explore their story's committed supporting documents and their
 - **LW-17** The screen has one heading outline, marks the current document and version as current, announces loading politely, and is fully operable by keyboard at a 320 CSS pixel wide viewport.
 - **LW-18** Its controls are the design system's primitives and its links use the link token. (inspection)
 
+**Public surface.** The package exports TypeScript source through its export map; consumers import only these entries.
+
+- **LW-21** `@offscreen/library-web` exports at runtime exactly `ArchiveScreen`, and nothing else.
+- **LW-22** `@offscreen/library-web/server` exports at runtime exactly `loadArchive`, and nothing else.
+
 ## Invariants
 
 - **LW-19** Reading the archive changes nothing, starts no work and spends nothing: the screen sends only reads ([revisiting changes nothing](../../../docs/product/story/continuity-and-history.md#invariants)).
