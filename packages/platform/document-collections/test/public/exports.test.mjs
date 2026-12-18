@@ -12,6 +12,7 @@ test('DC-95 the root exposes exactly the declared runtime names', () => {
     'MAX_BATCH_BYTES',
     'MAX_BATCH_CHANGES',
     'MAX_WORKING_BODIES',
+    'adoptCurrentEdition',
     'applyBatch',
     'boundedMatch',
     'commitManagedEdition',
