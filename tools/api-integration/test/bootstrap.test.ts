@@ -59,9 +59,9 @@ test('API binds a real HTTP listener and closes cleanly', async () => {
       ).status,
       404,
     );
-    const failure = mock.method(auth.api, 'getSession', async () => {
-      throw new Error('sensitive-query-parameter');
-    });
+    const failure = mock.method(auth.api, 'getSession', () =>
+      Promise.reject(new Error('sensitive-query-parameter')),
+    );
     try {
       const unavailable = await fetch(`${origin}/api/me`);
       assert.equal(unavailable.status, 500);

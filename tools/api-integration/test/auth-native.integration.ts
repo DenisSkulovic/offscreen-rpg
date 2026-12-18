@@ -79,7 +79,11 @@ const json = (value: unknown, status = 200) =>
 function github(url: URL, init: RequestInit | undefined): Promise<Response> {
   const tokenCall = url.pathname === '/login/oauth/access_token';
   const code = tokenCall
-    ? (new URLSearchParams(String(init?.body ?? '')).get('code') ?? '')
+    ? (new URLSearchParams(
+        typeof init?.body === 'string' || init?.body instanceof URLSearchParams
+          ? init.body
+          : '',
+      ).get('code') ?? '')
     : String(new Headers(init?.headers).get('authorization')).replace(
         /^Bearer token-/,
         '',
@@ -94,7 +98,8 @@ function github(url: URL, init: RequestInit | undefined): Promise<Response> {
       // Never answers; only the provider's own deadline signal can settle it.
       return new Promise((_, reject) => {
         init?.signal?.addEventListener('abort', () => {
-          reject(init.signal?.reason);
+          const reason: unknown = init.signal?.reason;
+          reject(reason instanceof Error ? reason : new Error(String(reason)));
         });
       });
     }
@@ -106,8 +111,8 @@ function github(url: URL, init: RequestInit | undefined): Promise<Response> {
     url.pathname === '/user'
       ? json({
           id: identity.id,
-          login: `u${identity.id}`,
-          name: `User ${identity.id}`,
+          login: `u${String(identity.id)}`,
+          name: `User ${String(identity.id)}`,
           email: identity.email,
           avatar_url: null,
         })
@@ -223,18 +228,20 @@ const setFault = (name: string, on: boolean) =>
 /** Records everything written to stdout/stderr while `run` executes; the writes still go out. */
 async function captureOutput<T>(run: () => Promise<T>) {
   const written: string[] = [];
-  const streams = [process.stdout, process.stderr];
-  const originals = streams.map((stream) => stream.write.bind(stream));
-  streams.forEach((stream, i) => {
+  const streams = [process.stdout, process.stderr].map((stream) => ({
+    stream,
+    original: stream.write.bind(stream),
+  }));
+  streams.forEach(({ stream, original }) => {
     stream.write = (chunk: unknown, ...rest: never[]) => {
       written.push(String(chunk));
-      return originals[i]!(chunk as string, ...rest);
+      return original(chunk as string, ...rest);
     };
   });
   try {
     return { result: await run(), output: written.join('') };
   } finally {
-    streams.forEach((stream, i) => (stream.write = originals[i]!));
+    streams.forEach(({ stream, original }) => (stream.write = original));
   }
 }
 
@@ -353,12 +360,16 @@ before(async () => {
 after(async () => {
   globalThis.fetch = realFetch;
   await app?.close();
-  await inspect?.close();
-  if (created.database) {
-    await rows(admin!, `DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
-  }
-  for (const role of created.roles.reverse()) {
-    await rows(admin!, `DROP ROLE IF EXISTS ${role}`);
+  // before() may fail part-way: `inspect` may still be unassigned.
+  const made: { inspect?: Sql } = { inspect };
+  await made.inspect?.close();
+  if (admin) {
+    if (created.database) {
+      await rows(admin, `DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+    }
+    for (const role of created.roles.reverse()) {
+      await rows(admin, `DROP ROLE IF EXISTS ${role}`);
+    }
   }
   await admin?.close();
 });
@@ -456,7 +467,11 @@ test('stalled GitHub calls settle at their deadline without a session, and close
     while (!tokenCallOf(code) && performance.now() - started < 2_000) {
       await new Promise((r) => setTimeout(r, 10));
     }
-    return tokenCallOf(code)!.at;
+    const call = tokenCallOf(code);
+    if (!call) {
+      throw new Error(`no token call for ${code}`);
+    }
+    return call.at;
   };
   const a = await authorize(
     { id: 109, email: 'a109@example.test', fail: 'stall' },
@@ -487,11 +502,11 @@ test('stalled GitHub calls settle at their deadline without a session, and close
   const closedAt = performance.now();
   const response = await keptResponse;
   const settled = keptSettledAt - keptTokenAt;
-  assert.ok(settled >= 4_900 && settled < 7_500, `${settled} ms`);
+  assert.ok(settled >= 4_900 && settled < 7_500, `${String(settled)} ms`);
   // The disconnected callback still held shutdown until its own deadline.
   assert.ok(
     closedAt - droppedTokenAt >= 4_900,
-    `${closedAt - droppedTokenAt} ms`,
+    `${String(closedAt - droppedTokenAt)} ms`,
   );
   assert.equal(response.status, 302);
   assert.match(response.headers.get('location') ?? '', /[?&]error=/);

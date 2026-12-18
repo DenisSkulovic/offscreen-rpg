@@ -72,9 +72,6 @@ function runCliFails(args: string[], env?: NodeJS.ProcessEnv) {
 test('check over committed content/storyteller succeeds without a database', async () => {
   const validated = await validateReleaseTree(contentRoot);
   assert.equal(validated.ok, true);
-  if (!validated.ok) {
-    return;
-  }
 
   assert.equal(validated.profiles.length, 4);
   const skillNames = new Set(
@@ -152,9 +149,7 @@ test('negative fixtures are refused during validation without connecting', async
     writeFileSync(skillMd, text.replace('\n# ', '\n\0# '), 'utf8');
     const nul = await validateReleaseTree(nulBase);
     assert.equal(nul.ok, false);
-    if (!nul.ok) {
-      assert.match(nul.error.message, /NUL/i);
-    }
+    assert.match(nul.error.message, /NUL/i);
   } finally {
     rmSync(nulBase, { recursive: true, force: true });
   }
@@ -180,9 +175,7 @@ test('negative fixtures are refused during validation without connecting', async
     );
     const digestMismatch = await validateReleaseTree(digestBase);
     assert.equal(digestMismatch.ok, false);
-    if (!digestMismatch.ok) {
-      assert.match(digestMismatch.error.message, /treeDigest|digest/i);
-    }
+    assert.match(digestMismatch.error.message, /treeDigest|digest/i);
   } finally {
     rmSync(digestBase, { recursive: true, force: true });
   }
@@ -213,9 +206,6 @@ test('a profile body keeps its BOM and exact reviewed bytes', async () => {
   try {
     const validated = await validateReleaseTree(base);
     assert.equal(validated.ok, true);
-    if (!validated.ok) {
-      return;
-    }
     const novelist = validated.profiles.find(
       (profile) => profile.manifest.key === 'novelist',
     );
@@ -241,12 +231,10 @@ test('a blank profile body is refused before any database connection', async () 
     try {
       const validated = await validateReleaseTree(base);
       assert.equal(validated.ok, false);
-      if (!validated.ok) {
-        assert.equal(
-          (validated.error as ReleaseValidationError).code,
-          'invalid-profile-body',
-        );
-      }
+      assert.equal(
+        (validated.error as ReleaseValidationError).code,
+        'invalid-profile-body',
+      );
       const failed = runCliFails(
         ['publish', base, '--operator', 'test-operator'],
         {
@@ -347,9 +335,6 @@ test('profile source reads are confined to the profile tree', async (t) => {
           assert.equal(result.ok, true);
         } else {
           assert.equal(result.ok, false);
-          if (result.ok) {
-            throw new Error('expected refusal');
-          }
           assert.ok(result.error instanceof ReleaseValidationError);
           assert.equal(result.error.code, 'unsafe-source-path');
         }
@@ -527,19 +512,34 @@ test('availability lines name the outcome, whether it changed, and the operator 
   );
 });
 
+function must<T>(value: T | null | undefined, what = 'value'): T {
+  if (value === null || value === undefined) {
+    throw new Error(`expected ${what} to be present`);
+  }
+  return value;
+}
+
+/** The recovery tests inject every database step, so the database is never touched; the double only has to type as a Db. */
+function fakeDb(): Db {
+  return {} as unknown as Db;
+}
+
 test('the publish recovery path: an unknown outcome settles only on the exact release', async () => {
   const validated = await validateReleaseTree(contentRoot);
   assert.ok(validated.ok);
-  const profile = validated.profiles.find(
-    (candidate) => candidate.manifest.key === 'novelist',
-  )!;
-  const db = {} as Db;
+  const profile = must(
+    validated.profiles.find(
+      (candidate) => candidate.manifest.key === 'novelist',
+    ),
+    'the novelist profile',
+  );
+  const db = fakeDb();
   const context = { operator: 'ops', sourceRef: null };
-  const unknown = async () =>
-    ({
+  const unknown = () =>
+    Promise.resolve({
       status: 'unknown',
       failure: { operation: 'profile', phase: 'commit', sqlstate: '08006' },
-    }) as const;
+    } as const);
   const run = (
     readRelease: (typeof publicationSteps)['readRelease'],
     publish: (typeof publicationSteps)['publishBuiltinProfile'] = unknown,
@@ -548,15 +548,16 @@ test('the publish recovery path: an unknown outcome settles only on the exact re
       publishBuiltinProfile: publish,
       readRelease,
     });
-  const found = (manifestDigest: string) => async () => ({
-    profileId: 'p',
-    revisionId: 'r',
-    manifestDigest,
-  });
+  const found = (manifestDigest: string) => () =>
+    Promise.resolve({
+      profileId: 'p',
+      revisionId: 'r',
+      manifestDigest,
+    });
   const reads: unknown[] = [];
 
   assert.deepEqual(
-    await run(async (...args) => {
+    await run((...args) => {
       reads.push(args.slice(1));
       return found(profile.manifestDigest)();
     }),
@@ -566,7 +567,7 @@ test('the publish recovery path: an unknown outcome settles only on the exact re
     },
   );
   assert.deepEqual(reads, [['novelist', profile.manifest.sourceSequence]]);
-  assert.deepEqual(await run(async () => undefined), {
+  assert.deepEqual(await run(() => Promise.resolve(undefined)), {
     line: 'novelist unknown operation=profile phase=commit sqlstate=08006 readback=absent',
     ok: false,
   });
@@ -575,31 +576,35 @@ test('the publish recovery path: an unknown outcome settles only on the exact re
     ok: false,
   });
   assert.deepEqual(
-    await run(async () => {
-      throw new Error('Failed query: select ... params: secret');
-    }),
+    await run(() =>
+      Promise.reject(new Error('Failed query: select ... params: secret')),
+    ),
     {
       line: 'novelist unknown operation=profile phase=commit sqlstate=08006 readback=failed',
       ok: false,
     },
   );
   // Definitive outcomes never read back.
-  const noRead = async () => assert.fail('no readback');
+  const noRead = () => Promise.reject(new Error('no readback'));
   assert.deepEqual(
-    await run(noRead, async () => ({
-      status: 'not-published',
-      failure: { operation: 'profile', phase: 'rolled-back' },
-    })),
+    await run(noRead, () =>
+      Promise.resolve({
+        status: 'not-published',
+        failure: { operation: 'profile', phase: 'rolled-back' },
+      }),
+    ),
     {
       line: 'novelist not-published operation=profile phase=rolled-back',
       ok: false,
     },
   );
   assert.deepEqual(
-    await run(noRead, async () => ({
-      status: 'refused',
-      code: 'body-mismatch',
-    })),
+    await run(noRead, () =>
+      Promise.resolve({
+        status: 'refused',
+        code: 'body-mismatch',
+      }),
+    ),
     { line: 'novelist refused:body-mismatch', ok: false },
   );
 });
@@ -607,35 +612,38 @@ test('the publish recovery path: an unknown outcome settles only on the exact re
 test('an unexpected publication error prints no message, fails the run and does not stop later profiles', async () => {
   const validated = await validateReleaseTree(contentRoot);
   assert.ok(validated.ok);
+  const [first, second] = validated.profiles;
   const secret = 'SENTINEL-SECRET-postgres://admin:hunter2@db';
   const lines: string[] = [];
   const ok = await publishAll(
-    {} as Db,
+    fakeDb(),
     { operator: 'ops', sourceRef: null },
     validated.profiles.slice(0, 2),
     (outcome) => lines.push(outcome.line),
     {
-      publishBuiltinProfile: async (_db, _context, profile) => {
-        if (profile.manifest.key === validated.profiles[0]!.manifest.key) {
-          throw new Error(`Failed query: insert ... params: ${secret}`, {
-            cause: Object.assign(new Error(secret), { code: '23505' }),
-          });
+      publishBuiltinProfile: (_db, _context, profile) => {
+        if (profile.manifest.key === must(first).manifest.key) {
+          return Promise.reject(
+            new Error(`Failed query: insert ... params: ${secret}`, {
+              cause: Object.assign(new Error(secret), { code: '23505' }),
+            }),
+          );
         }
-        return {
+        return Promise.resolve({
           status: 'published',
           profileId: 'p',
           revisionId: 'r',
           sourceSequence: profile.manifest.sourceSequence,
           manifestDigest: 'd',
-        };
+        });
       },
-      readRelease: async () => assert.fail('no readback'),
+      readRelease: () => Promise.reject(new Error('no readback')),
     },
   );
   assert.equal(ok, false);
   assert.deepEqual(lines, [
-    `${validated.profiles[0]!.manifest.key} unexpected-error sqlstate=23505`,
-    `${validated.profiles[1]!.manifest.key} published`,
+    `${must(first).manifest.key} unexpected-error sqlstate=23505`,
+    `${must(second).manifest.key} published`,
   ]);
   assert.doesNotMatch(lines.join('\n'), /SENTINEL|hunter2/);
 });

@@ -193,19 +193,36 @@ function loadBaseline(): Record<string, unknown> {
   >;
 }
 
-function terminalNames(): string[] {
+interface TerminalSnapshot extends Record<string, unknown> {
+  tables: Record<string, unknown>;
+}
+
+function loadTerminalSnapshot(): TerminalSnapshot {
   const meta = path.resolve('../../packages/foundation/db/migrations/meta');
   const journal = JSON.parse(
     readFileSync(path.join(meta, '_journal.json'), 'utf8'),
-  );
-  const idx = journal.entries.at(-1).idx;
-  const terminal = JSON.parse(
+  ) as { entries: { idx: number }[] };
+  const last = journal.entries.at(-1);
+  if (!last) {
+    throw new Error('migration journal has no entries');
+  }
+  return JSON.parse(
     readFileSync(
-      path.join(meta, `${String(idx).padStart(4, '0')}_snapshot.json`),
+      path.join(meta, `${String(last.idx).padStart(4, '0')}_snapshot.json`),
       'utf8',
     ),
-  );
-  return Object.keys(terminal.tables).sort();
+  ) as TerminalSnapshot;
+}
+
+function terminalNames(): string[] {
+  return Object.keys(loadTerminalSnapshot().tables).sort();
+}
+
+function must<T>(value: T | null | undefined, what = 'value'): T {
+  if (value === null || value === undefined) {
+    throw new Error(`expected ${what} to be present`);
+  }
+  return value;
 }
 
 function collectTables(
@@ -353,7 +370,7 @@ test('admin registry partition exposes exactly the access audit table by object 
   assert.equal(registry.accessAudit, adminSource.accessAudit);
   const names = [...partitionTables.values()].map((table) => {
     const cfg = getTableConfig(table);
-    return `${cfg.schema}.${cfg.name}`;
+    return `${cfg.schema ?? 'public'}.${cfg.name}`;
   });
   assert.deepEqual(names, ['admin.access_audit']);
 });
@@ -530,17 +547,7 @@ test('migration journal on this branch is unchanged', () => {
 
 test('frozen synthetic baseline digest matches terminal snapshot', () => {
   const baseline = loadBaseline();
-  const meta = path.resolve('../../packages/foundation/db/migrations/meta');
-  const journal = JSON.parse(
-    readFileSync(path.join(meta, '_journal.json'), 'utf8'),
-  );
-  const idx = journal.entries.at(-1).idx;
-  const terminal = JSON.parse(
-    readFileSync(
-      path.join(meta, `${String(idx).padStart(4, '0')}_snapshot.json`),
-      'utf8',
-    ),
-  );
+  const terminal = loadTerminalSnapshot();
   assert.equal(
     canonicalSnapshotDigest(baseline),
     canonicalSnapshotDigest(terminal),
@@ -564,19 +571,9 @@ test('mutating a copied snapshot table name breaks the baseline digest', () => {
   const copy = structuredClone(loadBaseline()) as {
     tables: Record<string, Record<string, unknown>>;
   };
-  const firstKey = Object.keys(copy.tables).sort()[0]!;
-  copy.tables[firstKey]!.name = 'mutated_table_name';
-  const meta = path.resolve('../../packages/foundation/db/migrations/meta');
-  const journal = JSON.parse(
-    readFileSync(path.join(meta, '_journal.json'), 'utf8'),
-  );
-  const idx = journal.entries.at(-1).idx;
-  const terminal = JSON.parse(
-    readFileSync(
-      path.join(meta, `${String(idx).padStart(4, '0')}_snapshot.json`),
-      'utf8',
-    ),
-  );
+  const firstKey = must(Object.keys(copy.tables).sort()[0], 'a table');
+  must(copy.tables[firstKey], firstKey).name = 'mutated_table_name';
+  const terminal = loadTerminalSnapshot();
   assert.notEqual(
     canonicalSnapshotDigest(copy),
     canonicalSnapshotDigest(terminal),

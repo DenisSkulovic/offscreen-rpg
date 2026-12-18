@@ -343,8 +343,7 @@ export function reviewMigrationChange({
     }
   }
 
-  for (let i = 0; i < baseEntries.length; i += 1) {
-    const entry = baseEntries[i];
+  for (const entry of baseEntries) {
     const sqlPath = migrationSqlGitPath(entry.tag);
     const baseSql = gitShowBytes(baseSha, sqlPath, runGit);
     const headSql = gitShowBytes(headSha, sqlPath, runGit);

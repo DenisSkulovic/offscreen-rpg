@@ -41,7 +41,7 @@ function parseArgs(argv: string[]) {
       index += 1;
       continue;
     }
-    throw new Error(`unknown argument: ${token}`);
+    throw new Error(`unknown argument: ${String(token)}`);
   }
   if (command !== 'check' && !operator) {
     throw new Error(`${command} requires --operator <id>`);

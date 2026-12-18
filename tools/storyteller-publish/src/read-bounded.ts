@@ -68,7 +68,7 @@ export async function readBoundedBytes(
   if (expected.size > maxBytes) {
     throw new ReleaseValidationError(
       'file-too-large',
-      `file exceeds ${maxBytes} bytes`,
+      `file exceeds ${String(maxBytes)} bytes`,
     );
   }
 
@@ -88,7 +88,7 @@ export async function readBoundedBytes(
     if (stat.size > maxBytes) {
       throw new ReleaseValidationError(
         'file-too-large',
-        `file exceeds ${maxBytes} bytes`,
+        `file exceeds ${String(maxBytes)} bytes`,
       );
     }
     if (stat.size === 0) {
@@ -111,7 +111,7 @@ export async function readBoundedBytes(
     if (offset > maxBytes) {
       throw new ReleaseValidationError(
         'file-too-large',
-        `file exceeds ${maxBytes} bytes`,
+        `file exceeds ${String(maxBytes)} bytes`,
       );
     }
     if (offset !== stat.size) {

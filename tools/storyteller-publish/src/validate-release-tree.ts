@@ -8,7 +8,6 @@ import {
   prepareSkill,
   PROFILE_LIMITS,
   profileBodySchema,
-  type BuiltinManifest,
   type PreparedBuiltinProfile,
 } from '@offscreen/storyteller';
 import {
