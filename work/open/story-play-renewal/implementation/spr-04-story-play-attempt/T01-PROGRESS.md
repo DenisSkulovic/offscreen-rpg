@@ -16,3 +16,5 @@ Not built:
 Concerns for the next developer: `WorkspaceRefusal` 'workspace-closed' maps to `failed`; `story_tool_call` inserted by a write's transaction uses the Agents intent digest; the runtime then only adds the result.
 
 Owed: legacy unit 437 (not run), spec tsconfig check, the database suites.
+
+**Gate (coordinator, at `62b5eb301`):** `pnpm check:structure` FAILS on this branch's own files: `workspaceFilesystem` 219 lines and `filesystem.ts` 344 lines; `createToolRuntime` 112 lines and `invokeTool` complexity 11. The "Structure changed" lines for older files are informational, not the failure. Fix these first. The legacy unit suite needs `pnpm build` in story-play before `pnpm test` (its export tests import the built package).
