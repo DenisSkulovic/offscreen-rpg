@@ -625,9 +625,8 @@ function harness(opts = {}) {
             );
         }
       }
-      results[`${u}|${w}`] = r;
+      if (`${u}|${w}` !== dropProbeKey) results[`${u}|${w}`] = r;
     }
-    if (dropProbeKey) delete results[dropProbeKey];
     const assets = {};
     if (/if\(true\)/.test(script))
       assets['/_next/static/chunks/app.js'] = entry(

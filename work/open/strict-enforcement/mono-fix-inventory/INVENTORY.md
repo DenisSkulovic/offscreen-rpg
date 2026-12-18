@@ -10,16 +10,16 @@ Columns of `evidence/lint.tsv`: `workspace`, `file`, `line`, `column`, `rule`, `
 | ---------------------- | ---------------------------------------------------------------------------------------------- |
 | `pnpm typecheck`       | PASS, 54 of 54 tasks                                                                           |
 | `pnpm lint:deps`       | PASS, no violations                                                                            |
-| `pnpm lint`            | One row: `infra/environments/release/web-e1-artifact-qualification.test.mjs:630`               |
+| `pnpm lint`            | Clear                                                                                          |
 | `pnpm knip`            | FAIL, about 330 findings ([Knip](#knip--evidenceknip-txt))                                     |
 | `pnpm format:check`    | FAIL, three story-play files ([Prettier](#prettier--3-files--evidenceprettier-unformattedtxt)) |
 | `pnpm check:structure` | PASS                                                                                           |
 
 Every workspace is clear of strict lint. Integration, durable, end-to-end and cluster tests were not run for any of the fixed workspaces; they were checked by typecheck, unit tests and reading.
 
-## Lint | 1 row | evidence/lint.tsv
+## Lint | clear
 
-`infra/environments/release/web-e1-artifact-qualification.test.mjs:630` deletes a computed property key (`no-dynamic-delete`). It sits under `infra/environments/release/`, a path agents do not write without the owner asking for that edit. The fix is the same as in the other infra tests: build a new object without the key.
+Strict lint is clear in every workspace. The last row, a computed `delete` in `infra/environments/release/web-e1-artifact-qualification.test.mjs`, was removed at the owner's request by never adding the dropped probe key.
 
 ## Dependency rules | clear
 
