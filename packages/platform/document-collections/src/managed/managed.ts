@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '@offscreen/db';
 import { titleSchema } from '../collections/validation.js';
@@ -7,8 +7,10 @@ import { collectionEdition, documentCollection } from '../db/tables.js';
 import { commitEdit, type EditResult } from '../documents/edit.js';
 import { prepareBatch, type PreparedBatch } from '../documents/changes.js';
 import {
+  NOT_AVAILABLE,
   OPERATION_CONFLICT,
   canonicalDigest,
+  type NotAvailable,
   type OperationConflict,
 } from '../operations.js';
 
@@ -206,4 +208,45 @@ export async function commitManagedEdition(
     prepared.digest,
     { kind: 'managed', scopeId: manager.scopeId },
   );
+}
+
+/**
+ * A trusted consumer's read of a managed collection's current edition, in its own
+ * transaction (DC-98). Only the holder of the collection's manager scope is answered; an
+ * ordinary, missing or foreign-scope collection is `not-available`.
+ */
+export async function getManagedEdition(
+  tx: Tx,
+  manager: ManagerContext,
+  collectionId: string,
+): Promise<
+  | {
+      readonly kind: 'ok';
+      readonly edition: number;
+      readonly title: string;
+      readonly createdAt: string;
+    }
+  | NotAvailable
+> {
+  const [root] = await tx
+    .select({
+      mode: documentCollection.mode,
+      managerScopeId: documentCollection.managerScopeId,
+    })
+    .from(documentCollection)
+    .where(eq(documentCollection.id, collectionId));
+  if (root?.mode !== 'managed' || root.managerScopeId !== manager.scopeId) {
+    return NOT_AVAILABLE;
+  }
+  const [row] = await tx
+    .select({
+      edition: collectionEdition.edition,
+      title: collectionEdition.title,
+      createdAt: collectionEdition.createdAt,
+    })
+    .from(collectionEdition)
+    .where(eq(collectionEdition.collectionId, collectionId))
+    .orderBy(desc(collectionEdition.edition))
+    .limit(1);
+  return row === undefined ? NOT_AVAILABLE : { kind: 'ok', ...row };
 }

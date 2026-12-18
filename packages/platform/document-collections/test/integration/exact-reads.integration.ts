@@ -9,6 +9,8 @@ import type { Db } from '@offscreen/db';
 import {
   commitManagedEdition,
   createManagedCollection,
+  documentHistory,
+  getManagedEdition,
   listDocuments,
   listDocumentsAt,
   prepareManagedEdition,
@@ -174,4 +176,110 @@ test('DC-67 DC-76 a read returns the verified committed body, never the derived 
   const read = await readExact(refOf(id, edition), must(changed[0]).documentId);
   assert.ok(read.kind === 'ok');
   assert.equal(read.text, 'committed text');
+});
+
+test('DC-98 a trusted consumer reads a managed current edition in its transaction; another scope, an ordinary collection and a missing one are not available', async () => {
+  await main();
+  const { id, edition } = await managed({ 'a.md': 'alpha' });
+  const head = await db.transaction((tx) => getManagedEdition(tx, manager, id));
+  assert.ok(head.kind === 'ok');
+  assert.equal(head.edition, edition);
+  assert.equal(head.title, 'M');
+  const refused = { kind: 'not-available' };
+  assert.deepEqual(
+    await db.transaction((tx) =>
+      getManagedEdition(tx, { scopeId: 'story-2', actorId: 'play' }, id),
+    ),
+    refused,
+  );
+  assert.deepEqual(
+    await db.transaction(async (tx) =>
+      getManagedEdition(tx, manager, await newCollection(db)),
+    ),
+    refused,
+  );
+  assert.deepEqual(
+    await db.transaction((tx) => getManagedEdition(tx, manager, randomUUID())),
+    refused,
+  );
+});
+
+test('DC-99 history runs in the caller transaction and carries document and version ids', async () => {
+  await main();
+  const id = await newCollection(db);
+  const first = await commit(db, id, [create('a.md', 'one')]);
+  const { documentId, versionId } = must(first.changed[0]);
+  const second = await commit(db, id, [
+    { kind: 'update', documentId, expectedVersionId: versionId, body: 'two' },
+  ]);
+  const history = await db.transaction((tx) =>
+    documentHistory(tx, refOf(id, second.edition), documentId, {
+      authorize: allow,
+    }),
+  );
+  assert.ok(history.kind === 'ok');
+  assert.equal(history.versions.length, 2);
+  for (const version of history.versions) {
+    assert.equal(version.documentId, documentId);
+  }
+  assert.equal(must(history.versions[1]).versionId, versionId);
+});
+
+test('DC-100 DC-88 listing excludes a set before paging and refuses an oversize or malformed set', async () => {
+  await main();
+  const id = await newCollection(db);
+  const done = await commit(
+    db,
+    id,
+    ['a', 'b', 'c', 'd'].map((n) => create(`${n}.md`, n)),
+  );
+  const ref = refOf(id, done.edition);
+  const idOf = (path: string) =>
+    must(done.changed.find((c) => c.path === path)).documentId;
+  const list = (
+    masked: ReadonlySet<string>,
+    afterPath?: string,
+    limit?: number,
+  ) =>
+    db.transaction((tx) =>
+      listDocumentsAt(tx, {
+        ref,
+        authorize: allow,
+        maskedDocumentIds: masked,
+        ...(afterPath === undefined ? {} : { afterPath }),
+        ...(limit === undefined ? {} : { limit }),
+      }),
+    );
+  const pathsOf = (page: Awaited<ReturnType<typeof list>>) => {
+    assert.ok(page.kind === 'ok', JSON.stringify(page));
+    return page.documents.map((d) => d.path);
+  };
+  // Excluded documents do not count toward the page and never end it.
+  const masked = new Set([idOf('b.md').toUpperCase(), idOf('c.md')]);
+  const first = await list(masked, undefined, 2);
+  assert.deepEqual(pathsOf(first), ['a.md', 'd.md']);
+  assert.ok(first.kind === 'ok' && first.nextAfterPath === undefined);
+  const short = await list(new Set([idOf('b.md')]), undefined, 2);
+  assert.deepEqual(pathsOf(short), ['a.md', 'c.md']);
+  assert.ok(short.kind === 'ok' && short.nextAfterPath === 'c.md');
+  assert.deepEqual(pathsOf(await list(new Set([idOf('b.md')]), 'c.md')), [
+    'd.md',
+  ]);
+  assert.deepEqual(
+    pathsOf(
+      await db.transaction((tx) =>
+        listDocumentsAt(tx, { ref, authorize: allow }),
+      ),
+    ),
+    ['a.md', 'b.md', 'c.md', 'd.md'],
+  );
+  const many = new Set(Array.from({ length: 5001 }, () => randomUUID()));
+  assert.deepEqual(await list(many), {
+    kind: 'invalid-query',
+    reason: 'too-many-masked',
+  });
+  assert.deepEqual(await list(new Set(['not-a-uuid'])), {
+    kind: 'invalid-query',
+    reason: 'invalid-masked-id',
+  });
 });
