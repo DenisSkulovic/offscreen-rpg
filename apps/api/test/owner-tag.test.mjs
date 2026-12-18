@@ -34,7 +34,9 @@ async function startApp() {
       getSession: async () => ({ user: USER, session: { id: sessionId } }),
     },
   };
-  class TestModule {}
+  function TestModule() {
+    void 0;
+  }
   Reflect.decorate(
     [
       Module({

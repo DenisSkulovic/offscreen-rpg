@@ -229,7 +229,11 @@ export function readPreviewSubscriberUrl(
   }
   let url: string;
   try {
-    url = readRedisConfig({ REDIS_URL: raw })!.url;
+    const config = readRedisConfig({ REDIS_URL: raw });
+    if (config === undefined) {
+      return refuse();
+    }
+    url = config.url;
   } catch {
     return refuse();
   }

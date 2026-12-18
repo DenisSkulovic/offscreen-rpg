@@ -289,13 +289,13 @@ function browser(player, session = 's1') {
     'x-offscreen-owner': owner,
   };
   const call = async (method, path, body, extra = {}) => {
-    const merged = {
-      ...headers,
-      ...(body !== undefined && { 'content-type': 'application/json' }),
-      ...extra,
-    };
-    for (const key of Object.keys(merged))
-      if (merged[key] === undefined) delete merged[key];
+    const merged = Object.fromEntries(
+      Object.entries({
+        ...headers,
+        ...(body !== undefined && { 'content-type': 'application/json' }),
+        ...extra,
+      }).filter(([, value]) => value !== undefined),
+    );
     const response = await fetch(`${url}/api/${path}`, {
       method,
       headers: merged,

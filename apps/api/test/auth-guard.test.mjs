@@ -29,7 +29,10 @@ function contextFor(headers) {
         function handler() {
           void 0;
         },
-      getClass: () => class Controller {},
+      getClass: () =>
+        function Controller() {
+          void 0;
+        },
     },
   };
 }

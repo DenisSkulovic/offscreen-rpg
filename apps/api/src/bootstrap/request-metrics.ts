@@ -68,15 +68,15 @@ function bindResponse(requestContext: Context, res: ServerResponse) {
 
 /** Runs the rest of the middleware inside the request's context. */
 function nextWithin(requestContext: Context, next: () => void) {
-  let passedOn = false;
+  const state = { passedOn: false };
   try {
     context.with(requestContext, () => {
-      passedOn = true;
+      state.passedOn = true;
       next();
     });
   } catch (error) {
     // A failure of the application is not ours to handle.
-    if (passedOn) {
+    if (state.passedOn) {
       throw error;
     }
     next();

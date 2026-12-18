@@ -100,7 +100,8 @@ export class DevEventsController implements BeforeApplicationShutdown {
     @SseSignal() signal: AbortSignal,
   ): Promise<Observable<MessageEvent>> {
     const { subscriber, previewSubscriber, inspection } = this.dependencies;
-    if (!subscriber) {
+    const response = request.res;
+    if (!subscriber || !response) {
       throw new RefusalError('unavailable');
     }
     const header = request.headers['last-event-id'];
@@ -138,8 +139,10 @@ export class DevEventsController implements BeforeApplicationShutdown {
     return messages(
       stream,
 
-      request.res!,
-      devCursorPattern.test(lastEventId ?? '') ? lastEventId! : '',
+      response,
+      lastEventId !== undefined && devCursorPattern.test(lastEventId)
+        ? lastEventId
+        : '',
     );
   }
 

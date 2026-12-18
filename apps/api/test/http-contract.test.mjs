@@ -158,7 +158,9 @@ test('API-16 a route declared neither public nor authenticated requires a sessio
   );
   Reflect.decorate([Controller('undeclared')], UndeclaredController);
   const { database, auth } = testAuth();
-  class Root {}
+  function Root() {
+    void 0;
+  }
   Reflect.decorate(
     [
       Module({

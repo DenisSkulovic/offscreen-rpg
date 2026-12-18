@@ -55,8 +55,9 @@ export function requestLogging(logger: Logger) {
       isAborted(res) ? 'request aborted' : 'request completed',
     customErrorMessage: (_req, res) =>
       isAborted(res) ? 'request aborted' : 'request failed',
-    customSuccessObject: (req, res, value) => completionFields(req, res, value),
-    customErrorObject: (req, res, _error, value) =>
+    customSuccessObject: (req, res, value: { responseTime?: unknown }) =>
+      completionFields(req, res, value),
+    customErrorObject: (req, res, _error, value: { responseTime?: unknown }) =>
       completionFields(req, res, value),
   });
 }

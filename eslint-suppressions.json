@@ -22,11 +22,6 @@
       "count": 1
     }
   },
-  "apps/api/src/config/env.schema.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "apps/api/src/http/problem-details.filter.ts": {
     "complexity": {
       "count": 1
@@ -38,9 +33,6 @@
     }
   },
   "apps/api/src/modules/dev-stories/dev-events.controller.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "max-params": {
       "count": 1
     }
