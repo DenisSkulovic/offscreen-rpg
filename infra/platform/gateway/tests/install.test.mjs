@@ -37,7 +37,7 @@ const valuesYaml = join(gatewayDir, 'values.yaml');
 const selectedValues = parse(readFileSync(valuesYaml, 'utf8'));
 
 function renderPinnedChart() {
-  const pins = JSON.parse(readFileSync(join(gatewayDir, 'pins.yaml'), 'utf8'));
+  const pins = JSON.parse(readFileSync(join(gatewayDir, 'pins.json'), 'utf8'));
   const result = spawnSync(
     'helm',
     [

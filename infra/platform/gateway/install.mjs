@@ -129,7 +129,7 @@ function readClusterJson(context, resource, name, run) {
  */
 export function loadVerifiedPins(options = {}) {
   const root = options.gatewayRoot ?? moduleDir;
-  const pinsPath = options.pinsPath ?? join(root, 'pins.yaml');
+  const pinsPath = options.pinsPath ?? join(root, 'pins.json');
   let pins;
   try {
     pins = JSON.parse(readFileSync(pinsPath, 'utf8'));

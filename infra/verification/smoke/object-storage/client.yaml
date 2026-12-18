@@ -21,7 +21,7 @@ spec:
     - name: client
       image: public.ecr.aws/aws-cli/aws-cli:2.31.18
       imagePullPolicy: IfNotPresent
-      command: ["sleep", "3600"]
+      command: ['sleep', '3600']
       env:
         - name: AWS_ACCESS_KEY_ID
           valueFrom:
@@ -36,11 +36,11 @@ spec:
         - name: AWS_DEFAULT_REGION
           value: us-east-1
         - name: AWS_PAGER
-          value: ""
+          value: ''
       securityContext:
         allowPrivilegeEscalation: false
         capabilities:
-          drop: ["ALL"]
+          drop: ['ALL']
       resources:
         requests:
           cpu: 20m

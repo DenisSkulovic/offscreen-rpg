@@ -4,7 +4,7 @@ server:
       datastores:
         default:
           sql:
-            connectAddr: "lab-pg-rw.lab-postgres.svc:5432"
+            connectAddr: 'lab-pg-rw.lab-postgres.svc:5432'
         visibility:
           sql:
-            connectAddr: "lab-pg-rw.lab-postgres.svc:5432"
+            connectAddr: 'lab-pg-rw.lab-postgres.svc:5432'

@@ -6,7 +6,7 @@ The cluster edge: Traefik Proxy implementing the Gateway API, and the one Gatewa
 
 | Path | Holds |
 | --- | --- |
-| [`pins.yaml`](pins.yaml) | The Traefik chart and Gateway API bundle versions with their SHA-256 |
+| [`pins.json`](pins.json) | The Traefik chart and Gateway API bundle versions with their SHA-256 |
 | `vendor/` | The pinned Traefik chart archive and Gateway API standard-channel bundle |
 | [`values.yaml`](values.yaml) | Traefik values: Gateway provider only, GatewayClass `lab-traefik`, `ClusterIP`, timeouts |
 | [`gateway.yaml`](gateway.yaml) | The Gateway `lab-edge`: one plain HTTP listener `web` on port 8000 |
@@ -23,13 +23,13 @@ Every command names its context. Never switch the default context.
 
 Part of the [create the cluster](../../../docs/runbooks/release/create-cluster.md) runbook. The namespaces `lab-gateway` and `lab-edge` must exist.
 
-1. Verify the vendored files against [`pins.yaml`](pins.yaml).
+1. Verify the vendored files against [`pins.json`](pins.json).
 
    ```sh
    sha256sum infra/platform/gateway/vendor/gateway-api-v1.6.3-standard.yaml infra/platform/gateway/vendor/traefik-42.4.1.tgz
    ```
 
-   Expected: each hash equals its `sha256` in `pins.yaml`. If one differs, stop.
+   Expected: each hash equals its `sha256` in `pins.json`. If one differs, stop.
 
 2. Apply the Gateway API bundle, then install Traefik without its own CRDs.
 

@@ -1,12 +1,12 @@
 apiVersion: 1
 providers:
-- name: offscreen
-  orgId: 1
-  folder: Offscreen
-  type: file
-  disableDeletion: false
-  allowUiUpdates: false
-  editable: false
-  updateIntervalSeconds: 30
-  options:
-    path: /etc/grafana/offscreen-dashboards
+  - name: offscreen
+    orgId: 1
+    folder: Offscreen
+    type: file
+    disableDeletion: false
+    allowUiUpdates: false
+    editable: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/offscreen-dashboards

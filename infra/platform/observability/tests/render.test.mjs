@@ -199,7 +199,7 @@ test('release render and lint load the release bundle', () => {
   lintObservability('release', { run: helmRun });
 });
 
-test('vendor archives match pins.yaml sha256', () => {
+test('vendor archives match pins.json sha256', () => {
   const pins = parseYaml(
     readFileSync(join(locksRoot, 'charts.yaml'), 'utf8'),
   ).charts;

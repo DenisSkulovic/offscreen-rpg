@@ -33,7 +33,7 @@ spec:
         - name: reader
           image: public.ecr.aws/aws-cli/aws-cli:2.31.18
           imagePullPolicy: IfNotPresent
-          command: ["/bin/sh", "-c"]
+          command: ['/bin/sh', '-c']
           args:
             - |
               set -eu
@@ -164,9 +164,9 @@ spec:
             - name: HOME
               value: /tmp
             - name: AWS_PAGER
-              value: ""
+              value: ''
             - name: AWS_EC2_METADATA_DISABLED
-              value: "true"
+              value: 'true'
             - name: AWS_DEFAULT_REGION
               value: us-east-1
             - name: AWS_CONFIG_FILE
@@ -198,7 +198,7 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
-              drop: ["ALL"]
+              drop: ['ALL']
             readOnlyRootFilesystem: true
           resources:
             requests:

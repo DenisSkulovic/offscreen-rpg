@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 const gatewayDir = dirname(dirname(fileURLToPath(import.meta.url)));
-const pinsPath = join(gatewayDir, 'pins.yaml');
+const pinsPath = join(gatewayDir, 'pins.json');
 const valuesPath = join(gatewayDir, 'values.yaml');
 
 const EXPECTED_IMAGE =
@@ -129,7 +129,7 @@ function assertNativeGatewayRender(render) {
   );
 }
 
-test('pins.yaml loads with JSON.parse and vendor bytes match locked sha256', () => {
+test('pins.json loads with JSON.parse and vendor bytes match locked sha256', () => {
   const pins = JSON.parse(readFileSync(pinsPath, 'utf8'));
   assert.equal(pins.chart.version, '42.4.1');
   assert.equal(pins.chart.archive, 'vendor/traefik-42.4.1.tgz');

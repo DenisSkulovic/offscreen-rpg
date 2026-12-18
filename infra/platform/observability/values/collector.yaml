@@ -12,16 +12,16 @@ serviceAccount:
 clusterRole:
   create: false
 resources:
-  requests: {cpu: 50m, memory: 128Mi}
-  limits: {memory: 256Mi}
+  requests: { cpu: 50m, memory: 128Mi }
+  limits: { memory: 256Mi }
 ports:
-  otlp: {enabled: true, hostPort: null}
-  otlp-http: {enabled: true, hostPort: null}
-  jaeger-compact: {enabled: false}
-  jaeger-thrift: {enabled: false}
-  jaeger-grpc: {enabled: false}
-  zipkin: {enabled: false}
-  metrics: {enabled: true}
+  otlp: { enabled: true, hostPort: null }
+  otlp-http: { enabled: true, hostPort: null }
+  jaeger-compact: { enabled: false }
+  jaeger-thrift: { enabled: false }
+  jaeger-grpc: { enabled: false }
+  zipkin: { enabled: false }
+  metrics: { enabled: true }
 alternateConfig:
   extensions:
     health_check:
@@ -101,7 +101,7 @@ alternateConfig:
   exporters:
     otlp_grpc/tempo:
       endpoint: obs-tempo:4317
-      tls: {insecure: true}
+      tls: { insecure: true }
       timeout: 3s
       sending_queue: &queue
         enabled: true
@@ -138,13 +138,16 @@ alternateConfig:
     pipelines:
       traces:
         receivers: [otlp]
-        processors: [memory_limiter, filter/admission, transform/sanitize, batch]
+        processors:
+          [memory_limiter, filter/admission, transform/sanitize, batch]
         exporters: [otlp_grpc/tempo]
       metrics:
         receivers: [otlp]
-        processors: [memory_limiter, filter/admission, transform/sanitize, batch]
+        processors:
+          [memory_limiter, filter/admission, transform/sanitize, batch]
         exporters: [otlp_http/prometheus]
       logs:
         receivers: [otlp]
-        processors: [memory_limiter, filter/admission, transform/sanitize, batch]
+        processors:
+          [memory_limiter, filter/admission, transform/sanitize, batch]
         exporters: [otlp_http/loki]

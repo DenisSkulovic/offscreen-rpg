@@ -20,7 +20,7 @@ services:
       - -c
       - maintenance_work_mem=32MB
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:?required}:5432"
+      - '127.0.0.1:${POSTGRES_PORT:?required}:5432'
     volumes:
       - pgdata:/var/lib/postgresql
       - ./infra/development/postgres-init.sh:/docker-entrypoint-initdb.d/10-offscreen-roles.sh:ro
@@ -29,7 +29,19 @@ services:
         limits:
           memory: 768M
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-p", "5432", "-U", "game_runtime", "-d", "game"]
+      test:
+        [
+          'CMD',
+          'pg_isready',
+          '-h',
+          '127.0.0.1',
+          '-p',
+          '5432',
+          '-U',
+          'game_runtime',
+          '-d',
+          'game',
+        ]
       interval: 2s
       timeout: 3s
       retries: 30
