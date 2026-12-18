@@ -102,22 +102,6 @@ describe('admitting a step', () => {
     assert.equal((await h.operationOf(lastAttempt(h)))?.state, 'open');
   });
 
-  it('SP-15 SP-30 a failure before the operation opens leaves no story, step or attempt', async () => {
-    const failing = await provision({ failAt: 'before_operation_open' });
-    try {
-      const owner = await failing.participant();
-      const before = await snapshot(failing);
-      await assert.rejects(
-        failing.play.start(owner, promptStart(failing, 'scripted')),
-      );
-      assert.deepEqual(await snapshot(failing), before);
-      assert.equal(failing.started.length, 0);
-      assert.equal(await storyCount(failing, owner), 0);
-    } finally {
-      await failing.cleanup();
-    }
-  });
-
   it('SP-31 the operation cap of each step kind and mode equals the execution policy', async () => {
     for (const mode of ['scripted', 'live'] as const) {
       const owner = await livePlayer(h);
@@ -425,5 +409,24 @@ describe('admitting a step when Entitlements cannot answer', () => {
     await assert.rejects(h.play.start(owner, promptStart(h, 'live')));
     assert.deepEqual(await snapshot(h), before);
     assert.equal(h.started.length, 0);
+  });
+});
+
+describe('admitting a step when a fault precedes the operation', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ failAt: 'before_operation_open' });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  it('SP-15 SP-30 a failure before the operation opens leaves no story, step or attempt', async () => {
+    const owner = await h.participant();
+    const before = await snapshot(h);
+    await assert.rejects(h.play.start(owner, promptStart(h, 'scripted')));
+    assert.deepEqual(await snapshot(h), before);
+    assert.equal(h.started.length, 0);
+    assert.equal(await storyCount(h, owner), 0);
   });
 });

@@ -124,7 +124,7 @@ async function body(
   source: Prompt,
   novelist: ProfilePin | undefined,
 ): Promise<Result<Started | (Started & { attemptId: string })>> {
-  const { tx, config, actor } = funded;
+  const { tx, actor } = funded;
   const earlier = await earlierCreation(tx, actor, input.clientKey);
   if (earlier?.removed) {
     return refuse('not_found');
