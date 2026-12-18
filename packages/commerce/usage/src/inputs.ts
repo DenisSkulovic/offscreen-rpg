@@ -116,6 +116,12 @@ export const attemptInput = z.strictObject({
 });
 export type AttemptInput = z.input<typeof attemptInput>;
 
+/** `notSent` is Models' proof that the request was never sent (USG-21). */
+export const releaseInput = attemptInput.extend({
+  notSent: z.literal(true).optional(),
+});
+export type ReleaseInput = z.input<typeof releaseInput>;
+
 export const outcome = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('charged'),
