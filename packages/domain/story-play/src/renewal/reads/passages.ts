@@ -67,9 +67,7 @@ async function storyExists(tx: Tx, storyId: string): Promise<boolean> {
 
 type PassageRow = typeof storyPassage.$inferSelect;
 
-/** One stored passage as published, with the option chosen from it (SP-95). */
-export async function passageOf(tx: Tx, row: PassageRow): Promise<Passage> {
-  const text = (await readTexts(tx, row.storyId, [row.textId])).get(row.textId);
+async function chosenOption(tx: Tx, row: PassageRow) {
   const [choice] = await tx
     .select({ option: storyChoice.option })
     .from(storyChoice)
@@ -79,19 +77,29 @@ export async function passageOf(tx: Tx, row: PassageRow): Promise<Passage> {
         eq(storyChoice.passage, row.number),
       ),
     );
+  return choice?.option;
+}
+
+async function profileOf(tx: Tx, row: PassageRow) {
   const profile = await profileIdOf(tx, row);
+  return profile === undefined || row.profileRevision === null
+    ? null
+    : { id: profile, revision: row.profileRevision };
+}
+
+/** One stored passage as published, with the option chosen from it (SP-95). */
+export async function passageOf(tx: Tx, row: PassageRow): Promise<Passage> {
+  const text = (await readTexts(tx, row.storyId, [row.textId])).get(row.textId);
+  const chosen = await chosenOption(tx, row);
   return {
     number: row.number,
     ...(row.title === '' ? {} : { title: row.title }),
     text: text?.state === 'present' ? text.text : '',
     content: text?.state ?? 'corrupt',
     options: optionsSchema.parse(row.options),
-    ...(choice === undefined ? {} : { chosen: choice.option }),
+    ...(chosen === undefined ? {} : { chosen }),
     provenance: row.provenance === 'authored' ? 'authored' : 'storyteller',
-    profile:
-      profile === undefined || row.profileRevision === null
-        ? null
-        : { id: profile, revision: row.profileRevision },
+    profile: await profileOf(tx, row),
     settings: settingsSchema.parse(row.settings),
     edition: row.libraryEdition ?? 0,
     publishedAt: new Date(row.publishedAt).toISOString(),

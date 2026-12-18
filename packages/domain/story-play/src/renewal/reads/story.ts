@@ -40,14 +40,12 @@ async function blockedReason(
   tx: Tx,
   config: StoryPlayConfig,
   actor: Actor,
-  mode: Mode,
-  maximum: string,
+  next: { mode: Mode; maximum: string },
 ): Promise<NonNullable<StoryView['next']>['blocked']> {
   try {
     await requireAdmissible(tx, config, actor, {
       kind: 'continuation',
-      mode,
-      maximum,
+      ...next,
     });
     return undefined;
   } catch (error) {
@@ -62,6 +60,32 @@ async function blockedReason(
       ? { code: 'daily_steps_used_up', until: refusal.until }
       : undefined;
   }
+}
+
+/** The state of the story's unpublished step, if one exists. */
+async function continuationOf(
+  tx: Tx,
+  config: StoryPlayConfig,
+  storyId: string,
+  mode: Mode,
+): Promise<StepState | null> {
+  const [pending] = await tx
+    .select()
+    .from(storyStep)
+    .where(
+      and(eq(storyStep.storyId, storyId), isNull(storyStep.publishedPassage)),
+    )
+    .orderBy(desc(storyStep.base))
+    .limit(1);
+  if (pending === undefined) {
+    return null;
+  }
+  const attempt = await latestAttempt(tx, pending.id);
+  if (attempt === undefined) {
+    return null;
+  }
+  const kind = pending.kind === 'opening' ? 'opening' : 'continuation';
+  return stepStateOf(config, { kind, mode }, attempt) ?? null;
 }
 
 export async function readStory(
@@ -84,33 +108,11 @@ export async function readStory(
     .where(eq(storyPassage.storyId, storyId))
     .orderBy(desc(storyPassage.number))
     .limit(1);
-  const [pending] = await tx
-    .select()
-    .from(storyStep)
-    .where(
-      and(eq(storyStep.storyId, storyId), isNull(storyStep.publishedPassage)),
-    )
-    .orderBy(desc(storyStep.base))
-    .limit(1);
-  let continuation: StepState | null = null;
-  if (pending !== undefined) {
-    const attempt = await latestAttempt(tx, pending.id);
-    continuation =
-      (attempt &&
-        stepStateOf(
-          config,
-          {
-            kind: pending.kind === 'opening' ? 'opening' : 'continuation',
-            mode,
-          },
-          attempt,
-        )) ??
-      null;
-  }
+  const continuation = await continuationOf(tx, config, storyId, mode);
   const maximum = config.policy.continuation[mode].cap;
   const blocked =
     latest !== undefined && continuation === null
-      ? await blockedReason(tx, config, actor, mode, maximum)
+      ? await blockedReason(tx, config, actor, { mode, maximum })
       : undefined;
   return {
     storyId,

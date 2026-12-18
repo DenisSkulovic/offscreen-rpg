@@ -107,11 +107,10 @@ async function versionsOf(tx: Tx, scope: Scope, documentId: string) {
 export async function readLibrary(
   tx: Tx,
   actor: Actor,
-  storyId: string,
-  number: number,
-  cursor?: string,
+  at: { storyId: string; passage: number; cursor?: string },
 ): Promise<Page<LibraryEntry> | Refusal> {
-  const scope = await scopeOf(tx, actor, storyId, number);
+  const { cursor } = at;
+  const scope = await scopeOf(tx, actor, at.storyId, at.passage);
   if (scope === undefined) {
     return notFound();
   }
@@ -148,12 +147,15 @@ export async function readLibrary(
 export async function readLibraryDocument(
   tx: Tx,
   actor: Actor,
-  storyId: string,
-  number: number,
-  documentId: string,
-  version?: number,
+  at: {
+    storyId: string;
+    passage: number;
+    documentId: string;
+    version?: number;
+  },
 ): Promise<LibraryDocument | Refusal> {
-  const scope = await scopeOf(tx, actor, storyId, number);
+  const { documentId, version } = at;
+  const scope = await scopeOf(tx, actor, at.storyId, at.passage);
   if (
     scope === undefined ||
     !(await ordinaryIds(tx, scope.libraryId, [documentId])).has(documentId)
@@ -187,11 +189,10 @@ export async function readLibraryDocument(
 export async function readLibraryHistory(
   tx: Tx,
   actor: Actor,
-  storyId: string,
-  number: number,
-  documentId: string,
+  at: { storyId: string; passage: number; documentId: string },
 ): Promise<readonly { version: number; passage: number }[] | Refusal> {
-  const scope = await scopeOf(tx, actor, storyId, number);
+  const { storyId, documentId } = at;
+  const scope = await scopeOf(tx, actor, storyId, at.passage);
   if (
     scope === undefined ||
     !(await ordinaryIds(tx, scope.libraryId, [documentId])).has(documentId)

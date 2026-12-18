@@ -271,7 +271,7 @@ describe('starting a story', () => {
     assert.ok(view.passage.options.length >= 2);
 
     const library = admitted(
-      await h.play.readLibrary(owner, started.storyId, 1),
+      await h.play.readLibrary(owner, { storyId: started.storyId, passage: 1 }),
     );
     assert.ok(library.items.length > 0);
 
@@ -337,7 +337,7 @@ describe('starting a story', () => {
       await h.play.readPassage(owner, started.storyId, 1),
     );
     const library = admitted(
-      await h.play.readLibrary(owner, started.storyId, 1),
+      await h.play.readLibrary(owner, { storyId: started.storyId, passage: 1 }),
     );
     await h.reviseExperience(pin);
     assert.deepEqual(
@@ -345,7 +345,7 @@ describe('starting a story', () => {
       passage,
     );
     assert.deepEqual(
-      await h.play.readLibrary(owner, started.storyId, 1),
+      await h.play.readLibrary(owner, { storyId: started.storyId, passage: 1 }),
       library,
     );
   });
@@ -398,7 +398,7 @@ describe('starting a story', () => {
     );
     assert.equal(passage.text, 'The bell rings once.');
     const library = admitted(
-      await h.play.readLibrary(owner, started.storyId, 1),
+      await h.play.readLibrary(owner, { storyId: started.storyId, passage: 1 }),
     );
     assert.deepEqual(
       library.items.map((entry) => entry.path),

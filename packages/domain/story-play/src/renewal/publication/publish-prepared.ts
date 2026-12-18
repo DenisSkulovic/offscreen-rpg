@@ -22,31 +22,20 @@ export const managerOf = (storyId: string, actorId: string) => ({
   actorId,
 });
 
-/**
- * Publishes a prepared experience's material as the story's Library and its authored opening as
- * passage 1, inside the start's transaction (SP-14). The experience's documents are ordinary:
- * they are the premise the participant chose, not the Storyteller's secrets (SP-63).
- */
-export async function publishPrepared(
+/** Commits the experience's documents as edition 1 and classes them ordinary; returns the edition. */
+async function commitLibrary(
   tx: Tx,
   input: {
-    readonly storyId: string;
-    readonly experience: PreparedNarrativeStart;
-    readonly capture: ConfigurationCapture;
-    readonly publishedAt: Date;
+    storyId: string;
+    actorId: string;
+    experience: PreparedNarrativeStart;
   },
-): Promise<void> {
-  const { storyId, experience, capture } = input;
-  const [root] = await tx
-    .select({ library: story.managedCollectionId })
-    .from(story)
-    .where(eq(story.id, storyId));
-  if (root === undefined) {
-    throw new Error(`story ${storyId} is missing`);
-  }
-  const manager = managerOf(storyId, 'story-play');
+  libraryId: string,
+): Promise<number> {
+  const { storyId, experience } = input;
+  const manager = managerOf(storyId, input.actorId);
   const prepared = prepareManagedEdition(manager, {
-    collectionId: root.library,
+    collectionId: libraryId,
     operationId: storyId,
     baseEdition: 0,
     changes: experience.documents.map((d) => ({
@@ -64,16 +53,45 @@ export async function publishPrepared(
   if (edition.kind !== 'committed' && edition.kind !== 'no-op') {
     throw new Error(`prepared Library not committed: ${edition.kind}`);
   }
-  const changed = edition.kind === 'committed' ? edition.changed : [];
-  if (changed.length > 0) {
+  if (edition.kind === 'no-op') {
+    return 0;
+  }
+  if (edition.changed.length > 0) {
     await tx.insert(storyDocumentClass).values(
-      changed.map((c) => ({
-        libraryId: root.library,
+      edition.changed.map((c) => ({
+        libraryId,
         documentId: c.documentId,
         class: 'ordinary',
       })),
     );
   }
+  return edition.edition;
+}
+
+/**
+ * Publishes a prepared experience's material as the story's Library and its authored opening as
+ * passage 1, inside the start's transaction (SP-14). The experience's documents are ordinary:
+ * they are the premise the participant chose, not the Storyteller's secrets (SP-63).
+ */
+export async function publishPrepared(
+  tx: Tx,
+  input: {
+    readonly storyId: string;
+    readonly actorId: string;
+    readonly experience: PreparedNarrativeStart;
+    readonly capture: ConfigurationCapture;
+    readonly publishedAt: Date;
+  },
+): Promise<void> {
+  const { storyId, experience, capture } = input;
+  const [root] = await tx
+    .select({ library: story.managedCollectionId })
+    .from(story)
+    .where(eq(story.id, storyId));
+  if (root === undefined) {
+    throw new Error(`story ${storyId} is missing`);
+  }
+  const edition = await commitLibrary(tx, input, root.library);
   const text = await putText(
     tx,
     storyId,
@@ -90,7 +108,7 @@ export async function publishPrepared(
     provenance: 'authored',
     profileRevision: capture.profile.revision,
     settings: capture.effectiveSettings,
-    libraryEdition: edition.kind === 'committed' ? edition.edition : 0,
+    libraryEdition: edition,
     atHand: experience.documents
       .slice(0, MAX_DOCUMENTS_AT_HAND)
       .map((d) => d.path),

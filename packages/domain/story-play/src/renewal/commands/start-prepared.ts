@@ -116,6 +116,7 @@ async function create(
   });
   await publishPrepared(tx, {
     storyId: created.storyId,
+    actorId: actor.userId,
     experience,
     capture: await readCaptureForAdmission(tx, created.storyId, 1),
     publishedAt: config.clock(),

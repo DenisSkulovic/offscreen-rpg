@@ -41,22 +41,20 @@ export interface StoryPlay {
   ): Promise<Result<Passage>>;
   readLibrary(
     actor: Actor,
-    storyId: string,
-    number: number,
-    cursor?: string,
+    at: { storyId: string; passage: number; cursor?: string },
   ): Promise<Result<Page<LibraryEntry>>>;
   readLibraryDocument(
     actor: Actor,
-    storyId: string,
-    number: number,
-    documentId: string,
-    version?: number,
+    at: {
+      storyId: string;
+      passage: number;
+      documentId: string;
+      version?: number;
+    },
   ): Promise<Result<LibraryDocument>>;
   readLibraryHistory(
     actor: Actor,
-    storyId: string,
-    number: number,
-    documentId: string,
+    at: { storyId: string; passage: number; documentId: string },
   ): Promise<Result<readonly { version: number; passage: number }[]>>;
 }
 
@@ -79,15 +77,11 @@ export function createStoryPlay(config: StoryPlayConfig): StoryPlay {
       config.db.transaction((tx) => listPassages(tx, who(actor), id, before)),
     readPassage: (actor, id, n) =>
       config.db.transaction((tx) => readPassage(tx, who(actor), id, n)),
-    readLibrary: (actor, id, n, cursor) =>
-      config.db.transaction((tx) => readLibrary(tx, who(actor), id, n, cursor)),
-    readLibraryDocument: (actor, id, n, doc, version) =>
-      config.db.transaction((tx) =>
-        readLibraryDocument(tx, who(actor), id, n, doc, version),
-      ),
-    readLibraryHistory: (actor, id, n, doc) =>
-      config.db.transaction((tx) =>
-        readLibraryHistory(tx, who(actor), id, n, doc),
-      ),
+    readLibrary: (actor, at) =>
+      config.db.transaction((tx) => readLibrary(tx, who(actor), at)),
+    readLibraryDocument: (actor, at) =>
+      config.db.transaction((tx) => readLibraryDocument(tx, who(actor), at)),
+    readLibraryHistory: (actor, at) =>
+      config.db.transaction((tx) => readLibraryHistory(tx, who(actor), at)),
   };
 }

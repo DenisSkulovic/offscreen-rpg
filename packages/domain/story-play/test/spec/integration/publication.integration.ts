@@ -124,9 +124,9 @@ async function libraryPaths(
   storyId: string,
   passage: number,
 ) {
-  return admitted(await h.play.readLibrary(actor, storyId, passage)).items.map(
-    (entry) => entry.path,
-  );
+  return admitted(
+    await h.play.readLibrary(actor, { storyId, passage }),
+  ).items.map((entry) => entry.path);
 }
 
 describe('publication', () => {
@@ -254,7 +254,9 @@ describe('publication', () => {
       ),
     );
     assert.equal((await h.runAttempt(attemptId, revising)).state, 'published');
-    const library = admitted(await h.play.readLibrary(owner, storyId, 2));
+    const library = admitted(
+      await h.play.readLibrary(owner, { storyId, passage: 2 }),
+    );
     assert.deepEqual(
       library.items.map((entry) => [entry.path, entry.version]),
       [['world/b.md', 2]],
@@ -339,7 +341,7 @@ describe('publication', () => {
     const view = admitted(await h.play.readStory(owner, storyId));
     assert.equal(view.passage, null);
     assert.equal(await passageCount(h, owner, storyId), 0);
-    assert.deepEqual(await h.play.readLibrary(owner, storyId, 1), {
+    assert.deepEqual(await h.play.readLibrary(owner, { storyId, passage: 1 }), {
       refused: 'not_found',
     });
 

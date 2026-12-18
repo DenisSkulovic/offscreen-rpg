@@ -89,7 +89,7 @@ export interface Passage {
   readonly provenance: 'authored' | 'storyteller';
   readonly profile: { readonly id: string; readonly revision: number } | null;
   /** The effective settings the passage was written under (SP-84). */
-  readonly settings: Readonly<Record<string, string>>;
+  readonly settings: Readonly<Record<string, unknown>>;
   readonly edition: number;
   readonly publishedAt: string;
 }
@@ -229,23 +229,21 @@ export interface StoryPlay {
   ): Promise<Result<Passage>>;
   readLibrary(
     actor: Actor,
-    storyId: string,
-    number: number,
-    cursor?: string,
+    at: { storyId: string; passage: number; cursor?: string },
   ): Promise<Result<Page<LibraryEntry>>>;
   readLibraryDocument(
     actor: Actor,
-    storyId: string,
-    number: number,
-    documentId: string,
-    version?: number,
+    at: {
+      storyId: string;
+      passage: number;
+      documentId: string;
+      version?: number;
+    },
   ): Promise<Result<LibraryDocument>>;
   /** A document's versions up to that passage, oldest first (SP-96). */
   readLibraryHistory(
     actor: Actor,
-    storyId: string,
-    number: number,
-    documentId: string,
+    at: { storyId: string; passage: number; documentId: string },
   ): Promise<
     Result<readonly { readonly version: number; readonly passage: number }[]>
   >;
