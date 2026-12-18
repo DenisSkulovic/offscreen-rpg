@@ -4,7 +4,7 @@ import {
   listDocumentsAt,
   readDocumentAt,
 } from '@offscreen/document-collections';
-import { readCaptureForAdmission } from '@offscreen/stories';
+import { readStoryLibraryId } from '@offscreen/stories';
 import type { Actor, Refusal, Tx } from '../commands/shared.js';
 import { mayRead } from '../commands/story.js';
 import { storyPassage } from '../db/tables/progression.js';
@@ -54,8 +54,12 @@ async function scopeOf(
   if (passage === undefined) {
     return undefined;
   }
+  const libraryId = await readStoryLibraryId(tx, storyId);
+  if (libraryId === undefined) {
+    return undefined;
+  }
   return {
-    libraryId: (await readCaptureForAdmission(tx, storyId)).libraryId,
+    libraryId,
     edition: passage.libraryEdition ?? 0,
     atHand: pathsSchema.parse(passage.atHand),
   };

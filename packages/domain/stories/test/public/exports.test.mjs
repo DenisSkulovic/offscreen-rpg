@@ -18,6 +18,7 @@ test('STY-1 the root exposes exactly the server operations and their two markers
     'readCaptureForAdmission',
     'readCreation',
     'readCurrentParticipant',
+    'readStoryLibraryId',
     'readStoryTitle',
     'removeMember',
     'requireCurrentParticipant',
