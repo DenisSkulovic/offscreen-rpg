@@ -438,13 +438,13 @@ describe('starting a story', () => {
     );
     const storyteller = h.storyteller([
       tools(
-        call('workspace_write', {
+        call('write_file', {
           path: 'passage.md',
-          text: 'The bell rings once.',
+          content: 'The bell rings once.',
         }),
-        call('workspace_write', {
+        call('write_file', {
           path: 'world.md',
-          text: 'The sea is shallow here.',
+          content: 'The sea is shallow here.',
         }),
       ),
       tools(

@@ -1123,7 +1123,7 @@ export function submitting(
     { label: 'Go' },
   ];
   return [
-    tools(call('workspace_write', { path: 'passage.md', text })),
+    tools(call('write_file', { path: 'passage.md', content: text })),
     tools(
       call('submit', {
         passage: proposal.passage ?? { file: 'passage.md' },

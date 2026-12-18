@@ -258,9 +258,9 @@ describe('retrying a step', () => {
     const { storyId, attemptId } = await chosenStory(h, owner);
     const first: ScriptedStep[] = [
       tools(
-        call('workspace_write', {
+        call('write_file', {
           path: 'draft.md',
-          text: 'Half a draft, kept for the retry.',
+          content: 'Half a draft, kept for the retry.',
         }),
       ),
       MODEL_FAILURE,
@@ -276,7 +276,7 @@ describe('retrying a step', () => {
     );
 
     const second = h.storyteller([
-      tools(call('workspace_list', {})),
+      tools(call('list_files', {})),
       tools(
         call('submit', {
           passage: { file: 'draft.md' },

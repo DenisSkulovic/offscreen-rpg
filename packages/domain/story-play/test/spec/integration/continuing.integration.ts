@@ -332,17 +332,17 @@ describe('continuing a story', () => {
     const owner = await h.participant();
     const storyId = await storyAtPassageOne(h, owner, [
       tools(
-        call('workspace_write', {
+        call('write_file', {
           path: 'passage.md',
-          text: 'The harbour wakes under fog.',
+          content: 'The harbour wakes under fog.',
         }),
-        call('workspace_write', {
+        call('write_file', {
           path: 'hand.md',
-          text: 'HAND-DOCUMENT-TEXT',
+          content: 'HAND-DOCUMENT-TEXT',
         }),
-        call('workspace_write', {
+        call('write_file', {
           path: 'other.md',
-          text: 'OTHER-DOCUMENT-TEXT',
+          content: 'OTHER-DOCUMENT-TEXT',
         }),
       ),
       tools(

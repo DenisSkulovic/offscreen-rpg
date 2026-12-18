@@ -68,25 +68,26 @@ StorySummary  = { storyId; title; profileName?; state: 'being_started' | 'openin
 
 ## The Storyteller's tools (SP-54)
 
-`library_list`, `library_search`, `library_read`, `library_history`, `passage_read`, `workspace_list`, `workspace_read`, `workspace_write`, `workspace_edit`, `workspace_move`, `workspace_delete`, `skill`, `skill_read`, `submit`.
+`library_list`, `library_search`, `library_read`, `library_history`, `passage_read`, `list_files`, `read_file`, `grep`, `write_file`, `edit_file`, `move_file`, `delete`, `skill`, `skill_read`, `submit`. The workspace tools are Agents' bindings (AGT-58) over the step's workspace; their inputs are Agents'.
 
 Inputs. `library` names a reference Library; absent, the story's own. Every path is relative to its Library or the workspace.
 
-| Tool               | Input                                                      | Result                                                                              |
-| ------------------ | ---------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `library_list`     | `{ library?, prefix?, cursor? }`                           | entries `{ path, version }`, next cursor                                            |
-| `library_search`   | `{ query, library? }`                                      | matches `{ path, version, line, excerpt }`; `{ matches: [] }` when nothing is found |
-| `library_read`     | `{ path, library?, version? }`                             | the exact text and version                                                          |
-| `library_history`  | `{ path, library? }`                                       | versions up to the base                                                             |
-| `passage_read`     | `{ number }`                                               | the passage as published                                                            |
-| `workspace_list`   | `{}`                                                       | files `{ path, revision }`                                                          |
-| `workspace_read`   | `{ path, revision? }`                                      | text                                                                                |
-| `workspace_write`  | `{ path, text }`                                           | the new revision                                                                    |
-| `workspace_edit`   | `{ path, find, replace }` (`find` must occur exactly once) | the new revision                                                                    |
-| `workspace_move`   | `{ from, to }`                                             | the new revision                                                                    |
-| `workspace_delete` | `{ path }`                                                 | the new revision                                                                    |
-| `skill`            | `{ name }`                                                 | the skill's instructions                                                            |
-| `skill_read`       | `{ name, file }`                                           | a file of that skill                                                                |
+| Tool              | Input                                                    | Result                                                                              |
+| ----------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `library_list`    | `{ library?, prefix?, cursor? }`                         | entries `{ path, version }`, next cursor                                            |
+| `library_search`  | `{ query, library? }`                                    | matches `{ path, version, line, excerpt }`; `{ matches: [] }` when nothing is found |
+| `library_read`    | `{ path, library?, version? }`                           | the exact text and version                                                          |
+| `library_history` | `{ path, library? }`                                     | versions up to the base                                                             |
+| `passage_read`    | `{ number }`                                             | the passage as published                                                            |
+| `list_files`      | Agents' (`path`, `maxDepth`, ...)                        | the workspace tree                                                                  |
+| `read_file`       | Agents' (`path`, `offset?`, `limit?`)                    | the file's text                                                                     |
+| `grep`            | Agents' (`pattern`, `path?`, ...)                        | matches in the workspace                                                            |
+| `write_file`      | `{ path, content }`                                      | a confirmation; a new revision of `path`                                            |
+| `edit_file`       | `{ path, old_string, new_string }` (`old_string` unique) | a confirmation; a new revision of `path`                                            |
+| `move_file`       | `{ source, destination }`                                | a confirmation; a revision of each path                                             |
+| `delete`          | `{ path }`                                               | a confirmation; a deletion revision of `path`                                       |
+| `skill`           | `{ name }`                                               | the skill's instructions                                                            |
+| `skill_read`      | `{ name, file }`                                         | a file of that skill                                                                |
 
 A tool refusal (a missing path, a bound reached, an ambiguous `find`) is a result the Storyteller sees, not an attempt failure.
 

@@ -283,7 +283,7 @@ describe('the guarded model call', () => {
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([
       tools(
-        call('workspace_write', { path: 'passage.md', text: 'Never written.' }),
+        call('write_file', { path: 'passage.md', content: 'Never written.' }),
       ),
       ...submitting({}),
     ]);
@@ -297,7 +297,7 @@ describe('the guarded model call', () => {
     assert.deepEqual(storyteller.sends, [1]);
     const step = await firstStep(h, owner, storyId);
     assert.deepEqual(step.attempts[0]?.toolCalls, [
-      { name: 'workspace_write', state: 'not_invoked' },
+      { name: 'write_file', state: 'not_invoked' },
     ]);
     assert.deepEqual(step.workspace, []);
     const found = await operation(h, attemptId);

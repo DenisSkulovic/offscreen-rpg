@@ -118,10 +118,10 @@ describe('derived activity', () => {
     [['library_search'], 'researching'],
     [['library_search', 'library_read'], 'reading'],
     [['passage_read'], 'reading'],
-    [['library_read', 'workspace_write'], 'drafting'],
-    [['workspace_write', 'workspace_edit'], 'revising'],
-    [['workspace_write', 'library_read', 'workspace_write'], 'revising'],
-    [['workspace_write', 'submit'], 'submitting'],
+    [['library_read', 'write_file'], 'drafting'],
+    [['write_file', 'edit_file'], 'revising'],
+    [['write_file', 'library_read', 'write_file'], 'revising'],
+    [['write_file', 'submit'], 'submitting'],
   ];
   for (const [calls, activity] of cases) {
     it(`SP-92 ${calls.join(', ') || 'no call'} shows ${activity}`, async () => {

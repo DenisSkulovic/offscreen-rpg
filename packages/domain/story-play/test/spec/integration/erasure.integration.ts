@@ -44,8 +44,8 @@ function marker(name: string): string {
 function writing(passage: string, scratch: string): ScriptedStep[] {
   return [
     tools(
-      call('workspace_write', { path: 'passage.md', text: passage }),
-      call('workspace_write', { path: 'notes/scratch.md', text: scratch }),
+      call('write_file', { path: 'passage.md', content: passage }),
+      call('write_file', { path: 'notes/scratch.md', content: scratch }),
     ),
     tools(
       call('submit', {
