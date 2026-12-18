@@ -11,7 +11,7 @@ import {
   pathSetCollision,
 } from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
-import { canonicalIntentJson, type JsonValue } from '../commands/intent.js';
+import { canonicalIntentJson } from '../commands/intent.js';
 import { contentFailureClass } from '../content/errors.js';
 import { prepareContent, type PreparedContent } from '../content/write.js';
 import { readContentTexts } from '../content/read.js';
@@ -43,7 +43,10 @@ export interface SelectionIdentity {
 }
 
 export const selectionFingerprint = (selection: SelectionIdentity): string =>
-  canonicalIntentJson(selection as unknown as JsonValue);
+  canonicalIntentJson({
+    ...selection,
+    captured: selection.captured.map((change) => ({ ...change })),
+  });
 
 /** The passage as the seal stores it: the direct text, else the selected file, else none. */
 export function sealedPassageOf(

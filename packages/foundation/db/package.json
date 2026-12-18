@@ -10,6 +10,10 @@
     "./migrate": {
       "types": "./dist/src/migrations/migrate.d.ts",
       "default": "./dist/src/migrations/migrate.js"
+    },
+    "./testing": {
+      "types": "./dist/src/testing/scripted-database.d.ts",
+      "default": "./dist/src/testing/scripted-database.js"
     }
   },
   "scripts": {

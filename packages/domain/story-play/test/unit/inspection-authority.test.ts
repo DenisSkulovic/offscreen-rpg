@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getTableConfig, PgDialect } from 'drizzle-orm/pg-core';
-import { drizzle } from 'drizzle-orm/pg-proxy';
 import { AuthorityDenied } from '@offscreen/stories';
 import type { Tx } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import * as tables from '../../src/db/tables/index.js';
 import { AuditUnavailable, recordAccess } from '../../src/inspection/audit.js';
 import {
@@ -26,14 +26,24 @@ const cfg = inspectionConfigSchema.parse({
   DEV_INSPECTORS: `${OTHER}, ${USER}`,
 });
 
-/** A query recorder: returns the scripted rows of each statement in turn. */
+/** Rows as the scripted driver returns them: keyed by position, which is the select order. */
+const asRow = (values: unknown[]) => Object.fromEntries(values.entries());
+
+/** A real transaction over a scripted driver: each statement gets the next scripted rows. */
 function recorder(...results: unknown[][][]) {
-  const statements: string[] = [];
-  const db = drizzle((statement) => {
-    statements.push(statement);
-    return Promise.resolve({ rows: results.shift() ?? [] });
-  });
-  return { tx: db as unknown as Tx, statements };
+  const { db, statements } = scriptedDatabase((statement) =>
+    /^(begin|commit|rollback)/.test(statement.text)
+      ? []
+      : (results.shift() ?? []).map(asRow),
+  );
+  return {
+    run: <T>(work: (tx: Tx) => Promise<T>) => db.transaction(work),
+    /** The statements of the work itself, without transaction control. */
+    sent: () =>
+      statements
+        .map((s) => s.text)
+        .filter((text) => !/^(begin|commit|rollback)/.test(text)),
+  };
 }
 const member = (canRead: boolean) => [['member-1', USER, false, canRead, true]];
 
@@ -96,39 +106,37 @@ test('capabilities are off unless deployment and allowlist both grant', () => {
 test('designation is self-granted, or refused with no statement', async () => {
   const refused = recorder();
   await assert.rejects(
-    designateInTransaction(
-      refused.tx,
-      inspectionConfigSchema.parse({}),
-      actor,
-      STORY,
+    refused.run((tx) =>
+      designateInTransaction(
+        tx,
+        inspectionConfigSchema.parse({}),
+        actor,
+        STORY,
+      ),
     ),
     InspectionRefused,
   );
-  assert.equal(refused.statements.length, 0);
+  assert.equal(refused.sent().length, 0);
 
-  const params: unknown[] = [];
-  const db = drizzle((_statement, values) => {
-    for (const value of values) {
-      params.push(value);
-    }
-    return Promise.resolve({ rows: [] });
-  });
-  await designateInTransaction(db as unknown as Tx, cfg, actor, STORY);
-  assert.deepEqual(params, [STORY, USER, USER, 'development-inspection']);
+  const { db, statements } = scriptedDatabase(() => []);
+  await db.transaction((tx) => designateInTransaction(tx, cfg, actor, STORY));
+  assert.deepEqual(
+    statements.flatMap((statement) => statement.values),
+    [STORY, USER, USER, 'development-inspection'],
+  );
 });
 
 test('requireInspector locks the member and reads a live designation', async () => {
-  const { tx, statements } = recorder(member(true), [
-    ['development-inspection'],
-  ]);
-  assert.deepEqual(await requireInspector(tx, cfg, actor, STORY), {
+  const { run, sent } = recorder(member(true), [['development-inspection']]);
+  const statements = () => sent();
+  assert.deepEqual(await run((tx) => requireInspector(tx, cfg, actor, STORY)), {
     memberId: 'member-1',
     purpose: 'development-inspection',
   });
-  assert.match(statements[0] ?? '', /"story_member".*for share/);
-  assert.match(statements[1] ?? '', /"revoked_at" is null/);
+  assert.match(statements()[0] ?? '', /"story_member".*for share/);
+  assert.match(statements()[1] ?? '', /"revoked_at" is null/);
   assert.match(
-    statements[1] ?? '',
+    statements()[1] ?? '',
     /"expires_at" is null or .*"expires_at" > clock_timestamp\(\)/,
   );
 });
@@ -138,12 +146,12 @@ test('every missing authority is the same denial', async () => {
     config: typeof cfg,
     ...results: unknown[][][]
   ): Promise<number> => {
-    const { tx, statements } = recorder(...results);
+    const { run, sent } = recorder(...results);
     await assert.rejects(
-      requireInspector(tx, config, actor, STORY),
+      run((tx) => requireInspector(tx, config, actor, STORY)),
       AuthorityDenied,
     );
-    return statements.length;
+    return sent().length;
   };
   // Outside the allowlist: nothing is queried.
   assert.equal(await denied(inspectionConfigSchema.parse({})), 0);
@@ -155,16 +163,20 @@ test('every missing authority is the same denial', async () => {
 });
 
 test('an audit write failure is audit_unavailable', async () => {
-  const db = drizzle(() => Promise.reject(new Error('down')));
+  const { db } = scriptedDatabase((statement) =>
+    /^(begin|commit|rollback)/.test(statement.text) ? [] : new Error('down'),
+  );
   await assert.rejects(
-    recordAccess(db as unknown as Tx, {
-      actorUserId: USER,
-      storyId: STORY,
-      action: 'manifest',
-      purpose: 'development-inspection',
-      outcome: 'ok',
-      requestCorrelation: 'request-1',
-    }),
+    db.transaction((tx) =>
+      recordAccess(tx, {
+        actorUserId: USER,
+        storyId: STORY,
+        action: 'manifest',
+        purpose: 'development-inspection',
+        outcome: 'ok',
+        requestCorrelation: 'request-1',
+      }),
+    ),
     (error) => error instanceof AuditUnavailable,
   );
 });

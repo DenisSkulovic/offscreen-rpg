@@ -119,8 +119,8 @@ async function identity(
 ) {
   const set = headRow(await sets(attemptId), 'working set');
   const admission = headRow(
-    await h.rows<{ revision: number }>(
-      `select configuration_revision::int as revision from story_play_admission where id = $1`,
+    await h.rows<{ revision: number; intent: string }>(
+      `select configuration_revision::int as revision, intent from story_play_admission where id = $1`,
       [b.admissionId],
     ),
     'admission revision',
@@ -128,7 +128,9 @@ async function identity(
   return {
     storyId: b.storyId,
     attemptId,
+    executorRef: b.executorRef,
     purpose: b.purpose,
+    intent: admission.intent,
     configurationRevision: admission.revision,
     baseEdition: set.edition,
     collectionId: set.collection,
@@ -142,7 +144,7 @@ async function sealAndPublish(
   b: Awaited<ReturnType<typeof bound>>,
 ) {
   const id = await identity(attemptId, b);
-  const context = await loadWriterContext(h.db, id as never);
+  const context = await loadWriterContext(h.db, id);
   assert.equal(context.userId, b.userId);
   assert.ok(context.profileBody.length > 0);
   const proposal =

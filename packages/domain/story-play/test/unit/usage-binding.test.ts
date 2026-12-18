@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getTableName, type Table } from 'drizzle-orm';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { selectAnswer } from '../fixtures/scripted-world.js';
 import { financeTransaction } from '@offscreen/usage/composition';
 import { spendingRefusal } from '../../src/writing/usage.js';
 import { canonicalIntentJson, sha256Hex } from '../../src/commands/intent.js';
@@ -75,7 +76,7 @@ interface World {
 
 /** Answers only the payer and member reads, so the real Usage and Stories functions run. */
 function fakeDb(world: World) {
-  const rowsOf = (table: string): readonly unknown[] => {
+  const rowsOf = (table: string): readonly object[] => {
     switch (table) {
       case 'story_member':
         return [
@@ -95,22 +96,13 @@ function fakeDb(world: World) {
         throw new Error(`unexpected read of ${table}`);
     }
   };
-  const select = () => ({
-    from: (table: Table) => ({
-      where: () => {
-        const rows = Promise.resolve(rowsOf(getTableName(table)));
-        return Object.assign(rows, { for: () => rows });
-      },
-    }),
-  });
-  const tx = {
-    // The finance transaction restores the lock timeout it read.
-    execute: () => Promise.resolve({ rows: [{ previous: '0' }] }),
-    select,
-  };
-  return {
-    transaction: (body: (handle: unknown) => Promise<unknown>) => body(tx),
-  } as unknown as Parameters<typeof financeTransaction>[0];
+  return scriptedDatabase(({ text }) => {
+    if (text.includes('current_setting')) {
+      // The finance transaction restores the lock timeout it read.
+      return [{ previous: '0' }];
+    }
+    return selectAnswer(text, rowsOf) ?? [];
+  }).db;
 }
 
 const world = (over: Partial<World> = {}): World => ({
@@ -207,9 +199,7 @@ test('live routes refuse missing or invalid input token bounds', () => {
   const withoutInputCeiling: Record<string, unknown> = { ...LIVE_ROUTE };
   delete withoutInputCeiling.maxInputTokensPerStep;
   assert.throws(() =>
-    writerAdmissionPolicy(
-      withoutInputCeiling as unknown as WriterRouteConfiguration,
-    ),
+    Reflect.apply(writerAdmissionPolicy, undefined, [withoutInputCeiling]),
   );
   assert.throws(() =>
     writerAdmissionPolicy({

@@ -1,8 +1,9 @@
 import {
   ScheduleAlreadyRunning,
-  type Client,
   type ScheduleDescription,
+  type ScheduleUpdateOptions,
 } from '@temporalio/client';
+import type { Duration } from '@temporalio/common';
 
 export const RECONCILE_SCHEDULE_ID = 'story-play-reconcile';
 export const RECONCILE_WORKFLOW_TYPE = 'reconcileWorkflow';
@@ -22,9 +23,21 @@ const reconcileSchedule = (taskQueue: string) => ({
   },
 });
 
+/** The part of a described schedule this code reads; the SDK's description satisfies it. */
+export interface ScheduleSnapshot {
+  readonly spec: ScheduleDescription['spec'];
+  readonly action: {
+    readonly workflowType: string;
+    readonly taskQueue: string;
+    readonly workflowRunTimeout?: Duration | undefined;
+  };
+  readonly policies: { readonly overlap?: string | undefined };
+  readonly state: { readonly paused: boolean };
+}
+
 /** Whether the described schedule already is the wanted one. Pause state is the operator's. */
 export function isCurrentSchedule(
-  found: Pick<ScheduleDescription, 'spec' | 'action' | 'policies'>,
+  found: Omit<ScheduleSnapshot, 'state'>,
   taskQueue: string,
 ): boolean {
   return (
@@ -53,9 +66,27 @@ function isEveryMinute(spec: ScheduleDescription['spec']): boolean {
   );
 }
 
+/** What the schedule code uses of the Temporal Client; the real `Client` satisfies it. */
+export interface ScheduleClient {
+  readonly schedule: {
+    create(
+      options: {
+        readonly scheduleId: string;
+        readonly policies: { readonly overlap: 'SKIP' };
+      } & ReturnType<typeof reconcileSchedule>,
+    ): Promise<unknown>;
+    getHandle(scheduleId: string): {
+      describe(): Promise<ScheduleSnapshot>;
+      update(
+        change: (previous: ScheduleSnapshot) => ScheduleUpdateOptions,
+      ): Promise<unknown>;
+    };
+  };
+}
+
 /** Creates the 60 s schedule, or updates one that differs. Safe from every worker at start. */
 export async function ensureReconcileSchedule(
-  client: Client,
+  client: ScheduleClient,
   taskQueue: string,
 ): Promise<'created' | 'updated' | 'unchanged'> {
   const wanted = reconcileSchedule(taskQueue);

@@ -48,11 +48,11 @@ export async function saveConfiguration(
 ): Promise<SaveConfigurationResult> {
   const trusted = actorSchema.safeParse(actor);
   const parsed = saveConfigurationSchema.safeParse(input);
-  if (!trusted.success || !parsed.success) {
-    return {
-      kind: 'invalid-input',
-      issues: issuesOf((trusted.error ?? parsed.error) as never),
-    };
+  if (!trusted.success) {
+    return { kind: 'invalid-input', issues: issuesOf(trusted.error) };
+  }
+  if (!parsed.success) {
+    return { kind: 'invalid-input', issues: issuesOf(parsed.error) };
   }
   const save = parsed.data;
   const intent = requestIntent('save-configuration', actor, {

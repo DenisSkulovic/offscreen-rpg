@@ -1,19 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import type { Executor } from '@offscreen/db';
-import { sql } from 'drizzle-orm';
-import type { PgDatabase } from 'drizzle-orm/pg-core';
-import type { NodePgQueryResultHKT } from 'drizzle-orm/node-postgres';
+import { is, sql } from 'drizzle-orm';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { inStep } from '../failures.js';
 import { accessAudit } from './tables.js';
 
 /*
  * `@offscreen/db` is compiled as CommonJS and this package as an ES module, so TypeScript
  * loads Drizzle's declarations twice and cannot match that client with this package's
- * tables or `sql` queries. This is the one place that crosses the gap; AuthN's
- * `db/queries.ts` does the same. It goes when `@offscreen/db` is an ES module.
+ * tables or `sql` queries. The runtime check narrows it to this package's Drizzle type;
+ * AuthN's `db/queries.ts` does the same. It goes when `@offscreen/db` is an ES module.
  */
-export const drizzleOf = (db: Executor) =>
-  db as unknown as PgDatabase<NodePgQueryResultHKT>;
+export const drizzleOf = (db: Executor) => {
+  if (!is(db, NodePgDatabase)) {
+    throw new TypeError('Admin needs a PostgreSQL Drizzle database.');
+  }
+  return db;
+};
 
 type Row = typeof accessAudit.$inferInsert;
 

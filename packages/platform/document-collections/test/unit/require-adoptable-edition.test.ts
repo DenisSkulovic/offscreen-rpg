@@ -1,53 +1,43 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Tx } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { requireAdoptableEdition, type Actor } from '../../src/index.js';
 
 const alice: Actor = { userId: 'alice' };
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const pin = { collectionId: ID, edition: 0 };
 
-/** A query chain that resolves to `value` whether awaited or ended with `.for(...)`. */
-function chain(value: unknown) {
-  const link: unknown = new Proxy(() => link, {
-    get: (_target, key) => {
-      if (key === 'then') {
-        return (resolve: (v: unknown) => void) => {
-          resolve(value);
-        };
-      }
-      if (key === 'for') {
-        return () => Promise.resolve(value);
-      }
-      return () => link;
-    },
-  });
-  return link;
-}
-
 /**
- * A transaction double. Selects answer in order: the locked root, the actor's grant, the
- * edition. Writes are recorded; the isolation probe answers READ COMMITTED and no text is
- * left to index.
+ * A scripted database for one admission. Selects answer in order: the locked root, the actor's
+ * grant, the edition. Writes are recorded; the isolation probe answers READ COMMITTED and no
+ * text is left to index.
  */
-function fakeTx(selects: unknown[][]) {
-  const writes: string[] = [];
+function fakeTx(selects: Record<string, unknown>[][]) {
   const queue = [...selects];
-  let probes = 0;
-  const tx = {
-    select: () => chain(queue.shift() ?? []),
-    insert: () => {
-      writes.push('insert');
-      return chain([{ edition: pin.edition }]);
-    },
-    execute: () => {
-      probes += 1;
-      return Promise.resolve(
-        probes === 1 ? { rows: [{ level: 'read committed' }] } : { rows: [] },
-      );
-    },
-  } as unknown as Tx;
-  return { tx, writes };
+  const { db, statements } = scriptedDatabase((statement) => {
+    const text = statement.text.trim();
+    if (/^(begin|commit|rollback)\b/i.test(text)) {
+      return [];
+    }
+    if (text.includes('transaction_isolation')) {
+      return [{ level: 'read committed' }];
+    }
+    if (text.includes('select distinct c.digest')) {
+      return [];
+    }
+    if (/^insert\b/i.test(text)) {
+      return [{ edition: pin.edition }];
+    }
+    return /^select\b/i.test(text) ? (queue.shift() ?? []) : [];
+  });
+  return {
+    admit: () =>
+      db.transaction((tx) => requireAdoptableEdition(tx, alice, pin)),
+    writes: () =>
+      statements
+        .filter((statement) => /^\s*insert\b/i.test(statement.text))
+        .map(() => 'insert'),
+  };
 }
 
 const root = (mode: string, retiredAt: string | null = null) => ({
@@ -63,14 +53,14 @@ test('DC-63 a member of an active ordinary collection is admitted to an existing
     [{ role: 'reader' }],
     [{ edition: 0 }],
   ]);
-  assert.deepEqual(await requireAdoptableEdition(fake.tx, alice, pin), {
+  assert.deepEqual(await fake.admit(), {
     kind: 'ok',
     pin,
   });
 });
 
 test('DC-64 DC-35 DC-9 a missing, managed, retired, private or editionless source is not available and records nothing', async () => {
-  const cases: Record<string, unknown[][]> = {
+  const cases: Record<string, Record<string, unknown>[][]> = {
     missing: [[]],
     managed: [[root('managed')], [{ role: 'owner' }], [{ edition: 0 }]],
     retired: [
@@ -83,11 +73,7 @@ test('DC-64 DC-35 DC-9 a missing, managed, retired, private or editionless sourc
   };
   for (const [name, selects] of Object.entries(cases)) {
     const fake = fakeTx(selects);
-    assert.deepEqual(
-      await requireAdoptableEdition(fake.tx, alice, pin),
-      { kind: 'not-available' },
-      name,
-    );
-    assert.deepEqual(fake.writes, [], name);
+    assert.deepEqual(await fake.admit(), { kind: 'not-available' }, name);
+    assert.deepEqual(fake.writes(), [], name);
   }
 });

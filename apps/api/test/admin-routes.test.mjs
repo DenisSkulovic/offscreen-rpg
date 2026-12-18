@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createAdminOperations } from '@offscreen/admin';
 import { createAuth, deriveOwnerTag } from '@offscreen/authn';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { createApp } from '../dist/src/app.js';
 
 const { fetch, setTimeout } = globalThis;
@@ -44,7 +45,7 @@ const GRANTS = [
 /** The real app and guards; `sessions` replaces the signed-in session lookup by lookup. */
 async function withApp({ admin, events = [] }, run) {
   const database = {
-    db: {},
+    db: scriptedDatabase(() => []).db,
     close: async () => void events.push('runtime pool closed'),
   };
   const auth = createAuth(database.db, {
@@ -117,21 +118,22 @@ const fakeAdmin = (operations) => ({
  * Usage wrote are proven in packages/domain/admin/test/integration.
  */
 function realAdmin({ events = [], auditFails = false, lookup } = {}) {
-  const db = {
-    select: () => ({
-      from: () => ({
-        where: async () => {
-          await lookup;
-          return [{ id: 'user-1', name: 'Ada', createdAt: new Date(0) }];
-        },
-      }),
-    }),
-    insert: () => ({
-      values: async () => {
-        if (auditFails) throw new Error('postgres://leaked');
-        events.push('audit saved');
-      },
-    }),
+  const db = scriptedDatabase((statement) => {
+    if (/^select/i.test(statement.text)) {
+      return [{ id: 'user-1', name: 'Ada', createdAt: new Date(0) }];
+    }
+    if (/^insert/i.test(statement.text)) {
+      if (auditFails) return new Error('postgres://leaked');
+      events.push('audit saved');
+    }
+    return [];
+  }).db;
+  // The scripted driver answers at once; the account lookup waits for `lookup`.
+  const pool = db.$client;
+  const query = pool.query.bind(pool);
+  pool.query = async (...args) => {
+    if (/^select/i.test(args[0]?.text ?? args[0])) await lookup;
+    return query(...args);
   };
   const usageDb = new Proxy(
     {},

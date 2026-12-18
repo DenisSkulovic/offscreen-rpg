@@ -1,6 +1,9 @@
 // The PostgreSQL page queries of grep: candidate scope and keyset pages.
 import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
+
+/** What the page statements need of a transaction: only the select builder. */
+type PageBuilder = Pick<Tx, 'select'>;
 import {
   collectionContent,
   collectionDocumentVersion,
@@ -74,7 +77,7 @@ export interface PageQuery {
 }
 
 /** The keyset-ordered `size` candidate rows: ids, path, body hash and size, no text. */
-function orderedRows(page: Tx, q: PageQuery, source: PageSource) {
+function orderedRows(page: PageBuilder, q: PageQuery, source: PageSource) {
   const sized = source === 'indexed' ? collectionSearchText : collectionContent;
   const sizeColumn =
     source === 'indexed'
@@ -122,7 +125,7 @@ function orderedRows(page: Tx, q: PageQuery, source: PageSource) {
  * page reads `byte_length` from `collection_content` and selects the body digest, no text
  * (the fetcher decodes it with `readTexts`).
  */
-function pageWindow(page: Tx, q: PageQuery, source: PageSource) {
+function pageWindow(page: PageBuilder, q: PageQuery, source: PageSource) {
   const ordered = orderedRows(page, q, source);
   const win = sql`order by ${ordered.path} collate "C", ${ordered.documentId} rows between unbounded preceding and current row`;
   return page
@@ -154,7 +157,7 @@ const byteCutOf = (counted: Counted, maxBytes: number) =>
   sql<boolean>`coalesce(${counted.running} + ${counted.nextBytes} > ${maxBytes}::bigint, false)`;
 
 /** Indexed page: ids, path, digest, text and size, from `collection_search_text`. */
-export function buildPageQuery(page: Tx, q: PageQuery) {
+export function buildPageQuery(page: PageBuilder, q: PageQuery) {
   const counted = pageWindow(page, q, 'indexed');
   return page
     .select({
@@ -179,7 +182,7 @@ export function buildPageQuery(page: Tx, q: PageQuery) {
 }
 
 /** On-demand page: sizes from `collection_content.byte_length`, the body digest, no text. */
-export function buildOnDemandPageQuery(page: Tx, q: PageQuery) {
+export function buildOnDemandPageQuery(page: PageBuilder, q: PageQuery) {
   const counted = pageWindow(page, q, 'on-demand');
   return page
     .select({

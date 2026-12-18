@@ -64,6 +64,14 @@ const NO_ENUM = {
   message:
     'Use a string-literal union or an `as const` object, not `enum` (code quality: unions over enum).',
 };
+// `x as unknown as T` and `x as never` tell the compiler nothing it can check. Narrow with a guard
+// or a validator, or give the dependency the narrow type the code uses.
+const NO_DOUBLE_ASSERTION = {
+  selector:
+    "TSAsExpression[typeAnnotation.type='TSNeverKeyword'], TSAsExpression[expression.type='TSAsExpression'][expression.typeAnnotation.type=/^TS(Unknown|Any|Never)Keyword$/]",
+  message:
+    'A double assertion (`as unknown as T`) or `as never` bypasses the type checker. Validate or narrow the value, or type the dependency (code quality: the compiler is a correctness boundary).',
+};
 const NO_EXPORT_ALL = {
   selector: 'ExportAllDeclaration',
   message:
@@ -530,7 +538,7 @@ export default ts.config(
     files: TYPESCRIPT,
     rules: {
       '@typescript-eslint/naming-convention': ['error', ...NAMING],
-      'no-restricted-syntax': ['error', NO_ENUM],
+      'no-restricted-syntax': ['error', NO_ENUM, NO_DOUBLE_ASSERTION],
     },
   },
   {
@@ -572,7 +580,14 @@ export default ts.config(
   },
   {
     files: ENTRY_POINTS,
-    rules: { 'no-restricted-syntax': ['error', NO_ENUM, NO_EXPORT_ALL] },
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        NO_ENUM,
+        NO_DOUBLE_ASSERTION,
+        NO_EXPORT_ALL,
+      ],
+    },
   },
   {
     files: ['**/*.ts', '**/*.tsx'],
@@ -674,7 +689,12 @@ export default ts.config(
     files: COMPUTED_IMPORT_ROOTS,
     ignores: [...webProductionIgnores, 'apps/web/src/server/**'],
     rules: {
-      'no-restricted-syntax': ['error', NO_ENUM, ...NO_COMPUTED_IMPORT],
+      'no-restricted-syntax': [
+        'error',
+        NO_ENUM,
+        NO_DOUBLE_ASSERTION,
+        ...NO_COMPUTED_IMPORT,
+      ],
     },
   },
   {
@@ -687,6 +707,7 @@ export default ts.config(
       'no-restricted-syntax': [
         'error',
         NO_ENUM,
+        NO_DOUBLE_ASSERTION,
         NO_EXPORT_ALL,
         ...NO_COMPUTED_IMPORT,
       ],

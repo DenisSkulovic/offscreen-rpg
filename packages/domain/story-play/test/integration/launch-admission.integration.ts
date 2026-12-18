@@ -21,6 +21,7 @@ import {
 import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
 import { taskKeyOf } from '../../src/writing/usage.js';
 import { PublicationRefusal } from '../../src/publication/prepare.js';
+import { withTransaction } from '../fixtures/db-override.js';
 import { bounded, headRow } from '../fixtures/rows.js';
 import { altered, bellText, delistedRelease } from '../fixtures/starter.js';
 import {
@@ -124,10 +125,9 @@ function intercepted(options: {
         return value;
       },
     });
-  return {
-    transaction: (body: (tx: Tx) => Promise<unknown>, config: never) =>
-      h.db.transaction((tx) => body(wrap(tx)), config),
-  } as unknown as Db;
+  return withTransaction(h.db, (body, config) =>
+    h.db.transaction((tx) => body(wrap(tx)), config),
+  );
 }
 
 test('the cases run as the composition role', async () => {
@@ -756,7 +756,7 @@ test('a publication refused after story creation leaves no row', async () => {
   };
   // A delisting-like change is the typed refusal; held bytes that do not verify are a
   // server fault and propagate.
-  const stale = turning(() => ({ status: 'stale' }) as never);
+  const stale = turning(() => ({ status: 'stale' }));
   assert.deepEqual(
     await writesNothing(() => h.launch(p, q, { release: stale })),
     refused('selection_stale'),

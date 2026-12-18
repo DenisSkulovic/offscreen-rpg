@@ -1,6 +1,6 @@
 // A host-owned tool bound as a schema-only native definition plus a separate trusted invoke function
 // (AGT-47 to AGT-57): exact input validation, then the owner's operation under the shared settlement.
-import { tool, type JSONValue, type Tool } from 'ai';
+import type { JSONValue, Tool } from 'ai';
 import type { z } from 'zod';
 import {
   byteLength,
@@ -40,12 +40,15 @@ const DEFAULT_MAX_OUTPUT_BYTES = 4096;
 const NAME_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 
 function isStrictObject(schema: z.ZodType): boolean {
-  const def = (
-    schema as unknown as {
-      def?: { type?: string; catchall?: { def?: { type?: string } } };
-    }
-  ).def;
-  return def?.type === 'object' && def.catchall?.def?.type === 'never';
+  const { def } = schema;
+  if (def.type !== 'object') {
+    return false;
+  }
+  const catchall: unknown = Reflect.get(def, 'catchall');
+  return (
+    catchall instanceof Object &&
+    Reflect.get(Reflect.get(catchall, 'def') ?? {}, 'type') === 'never'
+  );
 }
 
 export function bindLocalTool<Input, Output extends JSONValue>(
@@ -61,13 +64,11 @@ export function bindLocalTool<Input, Output extends JSONValue>(
   }
   const maxInputBytes = descriptor.maxInputBytes ?? DEFAULT_MAX_INPUT_BYTES;
   const maxOutputBytes = descriptor.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
-  const definition = Object.freeze(
-    tool({
-      description: descriptor.description,
-      inputSchema: inputSchema as z.ZodType,
-      outputSchema: outputSchema as z.ZodType<JSONValue>,
-    } as never),
-  ) as unknown as Tool;
+  const definition: Tool = Object.freeze({
+    description: descriptor.description,
+    inputSchema,
+    outputSchema,
+  });
 
   async function invoke(
     raw: unknown,

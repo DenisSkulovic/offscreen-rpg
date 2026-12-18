@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import { fenceOf, unusedFence } from '../fixtures/fences.js';
 import { test } from 'node:test';
-import type { WorkspaceFilesystem } from '@mastra/core/workspace';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AuthorityDenied } from '@offscreen/stories';
 import { CodecBusyError } from '@offscreen/text-versioning';
-import type { Db } from '@offscreen/db';
+import type { Tx } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import {
   refuseRead,
   settleRead,
@@ -40,19 +41,18 @@ const context = () => ({
 
 function host(moves: string[]): WorkingToolHost {
   return {
-    db: undefined as unknown as Db,
+    db: scriptedDatabase(() => []).db,
     storyId: 's',
     setId: 'w',
-    fence: undefined as never,
-    readFence: undefined as never,
-    filesystemFor: (area, invocation) =>
-      ({
-        moveFile: (from: string, to: string) => {
-          moves.push(`${area}:${from}->${to}`);
-          invocation.observe({ kind: 'known-applied' });
-          return Promise.resolve();
-        },
-      }) as unknown as WorkspaceFilesystem,
+    fence: unusedFence,
+    readFence: unusedFence,
+    filesystemFor: (area, invocation) => ({
+      moveFile: (from: string, to: string) => {
+        moves.push(`${area}:${from}->${to}`);
+        invocation.observe({ kind: 'known-applied' });
+        return Promise.resolve();
+      },
+    }),
     grep: () => Promise.resolve({ matches: [], incomplete: 'deadline' }),
   };
 }
@@ -245,30 +245,18 @@ test('mergeHits orders by path before the limit and reports truncation', () => {
 });
 
 test('grepSnapshot refuses an invalid or over-long pattern before any permit or query, recording a recoverable row', async () => {
-  const statements: string[] = [];
-  const tx = {
-    execute: (query: unknown) => {
-      statements.push(JSON.stringify(query));
-      return Promise.resolve({ rows: [] });
-    },
-  };
+  const { db, statements: driven } = scriptedDatabase(() => []);
   let fences = 0;
-  let transactions = 0;
   const base = {
-    db: {
-      transaction: (run: (t: unknown) => Promise<unknown>) => {
-        transactions += 1;
-        return run(tx);
-      },
-    } as unknown as Db,
+    db,
     storyId: 's',
     userId: 'u',
     attemptId: 'a',
     executorRef: 'e',
-    fence: (() => {
+    fence: (tx: Tx) => {
       fences += 1;
-      return Promise.resolve({ attemptId: 'a' });
-    }) as never,
+      return fenceOf()(tx);
+    },
     invocation: {
       effectKey: 'k',
       intentSha256: 'i',
@@ -298,7 +286,8 @@ test('grepSnapshot refuses an invalid or over-long pattern before any permit or 
     );
   }
   // Only the effect transaction ran: lock, fence, one effect insert per refusal; no page query or set_config.
-  assert.equal(transactions, 2);
+  const statements = driven.map((s) => `${s.text} ${JSON.stringify(s.values)}`);
+  assert.equal(driven.filter((s) => s.text === 'begin').length, 2);
   assert.equal(fences, 2);
   assert.equal(
     statements.filter((q) => q.includes('insert into story_play_tool_effect'))
@@ -463,7 +452,7 @@ test('an uncertain commit is not retried or overwritten', async () => {
   const double = settlementDouble({ commit: lost });
   await assert.rejects(
     settleRead(double.effect, projection, readOf({ text: 'x' }), { text: '' }),
-    (error) => error === lost,
+    (error) => error instanceof Error && error.cause === lost,
   );
   assert.equal(double.transactions(), 1);
 });
@@ -473,7 +462,7 @@ test('an uncertain commit with the abort message is not treated as an aborted re
   const double = settlementDouble({ commit: lost });
   await assert.rejects(
     settleRead(double.effect, projection, readOf({ text: 'x' }), { text: '' }),
-    (error) => error === lost,
+    (error) => error instanceof Error && error.cause === lost,
   );
   assert.equal(double.transactions(), 1);
 });
@@ -496,24 +485,34 @@ test('search_documents classifies a busy codec as recoverable and a denial as de
     ],
   ] as const) {
     const double = settlementDouble();
-    const db = {
-      transaction: (run: (t: unknown) => Promise<unknown>, config?: unknown) =>
-        config === undefined
-          ? double.effect.db.transaction(run)
-          : Promise.reject(error),
-    } as unknown as Db;
+    // The rows the snapshot's authority checks read, so the error below is what fails it.
+    const { db, statements } = scriptedDatabase((statement) => {
+      if (statement.text.includes('from "story_member"')) {
+        return [{ id: 'm', can_admin: false, can_read: true, can_play: true }];
+      }
+      if (statement.text.includes('from "story_play_attempt"')) {
+        return [
+          { status: 'running', executor_ref: 'e', erasure_pending_at: null },
+        ];
+      }
+      if (statement.text.includes('from "working_set"')) {
+        return [{ attempt_id: 'a', status: 'open' }];
+      }
+      return [];
+    });
     const [search] = bindResearchTools({
       search: createSettledSearch({
         db,
         edition: { collectionId: 'c', edition: 1 },
         identity: {
-          storyId: 's',
-          userId: 'u',
+          storyId: '00000000-0000-4000-8000-000000000001',
+          userId: '00000000-0000-4000-8000-000000000002',
           attemptId: 'a',
           executorRef: 'e',
         },
         setId: 'w',
-        maskedIds: () => Promise.resolve(new Set()),
+        // The error is raised inside the snapshot transaction, as the codec raises it.
+        maskedIds: () => Promise.reject(error),
         fence: double.effect.fence,
       }),
       history: () => Promise.resolve({ kind: 'ok', versions: [] }),
@@ -521,7 +520,12 @@ test('search_documents classifies a busy codec as recoverable and a denial as de
     assert.ok(search, 'expected search tool');
     const result = await search.invoke({ query: 'apple' }, context());
     assert.deepEqual(result.outcome, outcome);
-    assert.equal(double.rows().length, 1);
+    assert.equal(
+      statements.filter((s) =>
+        s.text.includes('insert into story_play_tool_effect'),
+      ).length,
+      1,
+    );
   }
 });
 

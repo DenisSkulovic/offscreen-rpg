@@ -24,6 +24,7 @@ import {
 } from '@opentelemetry/sdk-metrics';
 import { expectedAllowanceRights } from '@offscreen/admin';
 import { createDatabase } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { openLocalAdmin } from '../dist/src/bootstrap/local-admin.js';
 import { run } from '../dist/src/server.js';
 
@@ -101,7 +102,7 @@ const openAdmin = (rights) =>
         DATABASE_URL: 'postgresql://game_runtime:x@127.0.0.1:5432/game',
         ADMIN_DATABASE_URL: adminUrl,
       },
-      runtimeDb: { execute: async () => ({ rows: [] }) },
+      runtimeDb: scriptedDatabase(() => []).db,
       cookiePrefix: project,
       logger: {
         error: () => {

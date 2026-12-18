@@ -43,7 +43,7 @@ export class MoveRefusal extends FilesystemError {
 
 /** `move_file`: one mount only; the owning area's provider does the move (about 25 lines of glue). */
 export async function moveFile(
-  filesystemFor: (area: WorkingArea) => WorkspaceFilesystem,
+  filesystemFor: (area: WorkingArea) => Pick<WorkspaceFilesystem, 'moveFile'>,
   from: string,
   to: string,
 ): Promise<{ readonly from: string; readonly to: string }> {

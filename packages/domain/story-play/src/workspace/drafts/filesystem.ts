@@ -43,7 +43,7 @@ export function draftsFilesystem(
     }
     return draft;
   };
-  const fs = {
+  const fs: WorkspaceFilesystem = {
     id: 'story-play-drafts',
     name: 'DraftsFilesystem',
     provider: 'story-play',
@@ -51,7 +51,6 @@ export function draftsFilesystem(
     readOnly: true,
     init: () => Promise.resolve(),
     destroy: () => Promise.resolve(),
-    isReady: () => Promise.resolve(true),
     getInfo: () =>
       Promise.resolve({
         id: 'story-play-drafts',
@@ -139,5 +138,5 @@ export function draftsFilesystem(
       throw new FileNotFoundError(path);
     },
   };
-  return fs as unknown as WorkspaceFilesystem;
+  return fs;
 }

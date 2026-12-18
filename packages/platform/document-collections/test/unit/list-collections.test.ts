@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Db } from '@offscreen/db';
+import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
 import { listCollections, type Actor } from '../../src/index.js';
 
 const alice: Actor = { userId: 'alice' };
@@ -11,37 +11,18 @@ const ID3 = '55555555-5555-4555-8555-555555555555';
 /** The catalogue's name filter bound, in UTF-16 units. */
 const MAX_FILTER_UNITS = 200;
 
-/** A database double whose every select resolves to `rows`; each call is recorded. */
-function listFakeDb(rows: unknown[]) {
-  const log: string[] = [];
-  const chain: unknown = new Proxy(() => chain, {
-    get: (_target, key) => {
-      if (key === 'then') {
-        return (resolve: (value: unknown) => void) => {
-          resolve(rows);
-        };
-      }
-      return () => chain;
-    },
-  });
-  const db = {
-    select: () => {
-      log.push('select');
-      return chain;
-    },
-    insert: () => {
-      log.push('insert');
-      return chain;
-    },
-    execute: () => {
-      log.push('execute');
-      return Promise.resolve({ rows: [] });
-    },
-  } as unknown as Db;
-  return { db, log };
+/** A scripted database whose every query answers `rows`; the statements are recorded. */
+function listFakeDb(rows: Record<string, unknown>[]) {
+  const { db, statements } = scriptedDatabase(() => rows);
+  return { db, statements };
 }
 
-const rows = [
+const wrote = (statements: readonly Statement[]) =>
+  statements.some((statement) =>
+    /^\s*(insert|update|delete)\b/i.test(statement.text),
+  );
+
+const rows: Record<string, unknown>[] = [
   { collectionId: ID, edition: 2, title: 'Alpha' },
   { collectionId: ID2, edition: 0, title: 'Beta' },
   { collectionId: ID3, edition: 1, title: 'Gamma' },
@@ -56,8 +37,8 @@ test('DC-48 a page holds the limit and a continuation, and listing only reads', 
   assert.ok(first.kind === 'ok');
   assert.deepEqual(first.items, rows.slice(0, 2));
   assert.equal(typeof first.nextCursor, 'string');
-  assert.ok(!fake.log.includes('insert'));
-  assert.ok(!fake.log.includes('execute'));
+  assert.ok(fake.statements.length > 0);
+  assert.equal(wrote(fake.statements), false);
 
   const last = await listCollections(listFakeDb(rows).db, alice, {
     scope: 'mine',
@@ -106,7 +87,7 @@ test('DC-48 a continuation is bound to the actor, scope and filter', async () =>
       { kind: 'invalid-cursor' },
       label,
     );
-    assert.deepEqual(fake.log, [], label);
+    assert.deepEqual(fake.statements, [], label);
   }
 });
 
@@ -118,7 +99,7 @@ test('DC-48 a malformed continuation is invalid-cursor before any database acces
       { kind: 'invalid-cursor' },
       cursor,
     );
-    assert.deepEqual(fake.log, []);
+    assert.deepEqual(fake.statements, []);
   }
 });
 
@@ -135,7 +116,7 @@ test('DC-48 an overlong filter, NUL or a lone surrogate is invalid-query before 
     const fake = listFakeDb([]);
     const result = await listCollections(fake.db, alice, { scope: 'mine', q });
     assert.equal(result.kind, 'invalid-query', JSON.stringify(q));
-    assert.deepEqual(fake.log, []);
+    assert.deepEqual(fake.statements, []);
   }
 });
 
@@ -151,7 +132,7 @@ test('DC-48 an empty filter, supplementary characters and a filter at the bound 
     const fake = listFakeDb([]);
     const result = await listCollections(fake.db, alice, { scope: 'mine', q });
     assert.equal(result.kind, 'ok', JSON.stringify(q));
-    assert.ok(fake.log.includes('select'));
+    assert.ok(fake.statements.some((s) => /^\s*select\b/i.test(s.text)));
   }
 });
 

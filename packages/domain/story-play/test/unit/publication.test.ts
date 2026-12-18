@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import {
   convertAtHand,
   finalizeAtHand,
@@ -257,13 +258,20 @@ test('no export path and no clearance input', () => {
 });
 
 test('a prepared publication of another attempt is refused before any statement', async () => {
-  // Any use of the transaction would throw a TypeError instead of the refusal.
+  // Any statement sent would fail with its own error instead of the refusal.
+  const { db } = scriptedDatabase(({ text }) =>
+    /^(begin|commit|rollback)/.test(text)
+      ? []
+      : new Error('a statement was sent'),
+  );
   await assert.rejects(
-    publishGenerated(null as never, {
-      attemptId: id(1),
-      executorRef: 'e',
-      prepared: { attemptId: id(2) } as PreparedPublication,
-    }),
+    db.transaction((tx) =>
+      publishGenerated(tx, {
+        attemptId: id(1),
+        executorRef: 'e',
+        prepared: { attemptId: id(2) } as PreparedPublication,
+      }),
+    ),
     (error) =>
       error instanceof PublicationRefusal && error.code === 'foreign-admission',
   );

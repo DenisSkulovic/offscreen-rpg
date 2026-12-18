@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getTableName, type SQL, type Table } from 'drizzle-orm';
-import { PgDialect } from 'drizzle-orm/pg-core';
 import { AuthorityDenied } from '@offscreen/stories';
-import type { Db, Tx } from '@offscreen/db';
 import { admissionCompositionDigest } from '../../src/writing/composition-digest.js';
 import { bindAttempt, executorRefOf } from '../../src/writing/attempts/bind.js';
 import {
@@ -12,14 +9,17 @@ import {
 } from '../../src/writing/attempts/close.js';
 import { publishAttempt } from '../../src/publication/publish-attempt.js';
 import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
-import { PublicationRefusal } from '../../src/publication/prepare.js';
+import {
+  PublicationRefusal,
+  type PreparedPublication,
+} from '../../src/publication/prepare.js';
 import {
   attemptRow,
   attemptView,
   operationRow,
-  selectedRows,
   USAGE_OPERATION as OPERATION,
 } from '../fixtures/usage-rows.js';
+import { scriptedWorld } from '../fixtures/scripted-world.js';
 
 type Rows = Record<string, unknown>[];
 
@@ -28,54 +28,24 @@ function fakeDb(
   answer: (text: string) => Rows,
   tables: Record<string, Rows> = {},
   commitFails = 0,
+  commitOutcome: (number: number) => Error | undefined = () => undefined,
 ) {
-  const statements: string[] = [];
-  const params: unknown[][] = [];
-  const tx = {
-    execute: (query: SQL) => {
-      const built = new PgDialect().sqlToQuery(query);
-      statements.push(built.sql);
-      params.push(built.params);
-      // The finance transaction restores the lock timeout it read.
-      if (built.sql.includes("current_setting('lock_timeout')")) {
-        return Promise.resolve({ rows: [{ previous: '0' }] });
-      }
-      return Promise.resolve({ rows: answer(built.sql) });
-    },
-  } as unknown as Tx;
-  const select = (projection?: object) => ({
-    from: (table: Table) => {
-      const rows = Promise.resolve(
-        selectedRows(projection, tables[getTableName(table)] ?? []),
-      );
-      const chain = Object.assign(rows, {
-        where: () => chain,
-        orderBy: () => chain,
-        limit: () => chain,
-        innerJoin: () => chain,
-        for: () => chain,
-      });
-      return chain;
-    },
-  });
-  Object.assign(tx, {
-    select,
-    selectDistinct: select,
-    selectDistinctOn: (_on: unknown, projection?: object) => select(projection),
-  });
   let failures = commitFails;
-  const db = {
-    transaction: async <T>(run: (t: Tx) => Promise<T>) => {
-      const value = await run(tx);
-      if (failures > 0 && statements.some((s) => /^\s*update/.test(s))) {
-        failures -= 1;
-        throw new Error('commit lost');
+  return scriptedWorld({
+    answer,
+    tables,
+    commit: (sent, number) => {
+      const lost = commitOutcome(number);
+      if (lost !== undefined) {
+        return lost;
       }
-      return value;
+      if (failures > 0 && sent.some((s) => /^\s*update/.test(s))) {
+        failures -= 1;
+        return new Error('commit lost');
+      }
+      return undefined;
     },
-  } as unknown as Db;
-  const written = () => statements.filter((s) => /^\s*(update|insert)/.test(s));
-  return { db, statements, params, written };
+  });
 }
 
 const policy = writerAdmissionPolicy({
@@ -259,6 +229,34 @@ test('bindAttempt reruns an unknown commit once', async () => {
   assert.equal(result.status, 'committed');
 });
 
+/** What `prepare` hands to `publish`; the stand-in publish reads none of it. */
+const emptyPreparation: PreparedPublication = {
+  storyId: 'story',
+  userId: 'user',
+  admissionId: 'admission',
+  attemptId: 'a',
+  sealedDigest: null,
+  collectionId: 'collection',
+  edition: {
+    scopeId: 'story',
+    actorId: 'user',
+    baseEdition: 0,
+    digest: 'd',
+    batch: {
+      collectionId: 'collection',
+      operationId: 'operation',
+      changes: [],
+      digestInput: {},
+    },
+  },
+  passage: null,
+  removed: [],
+  digests: [],
+  offeredIntentions: null,
+  privateRetain: [],
+  releaseDrafts: [],
+  release: null,
+};
 const settled = attemptView('settled');
 const released = attemptView('released');
 const operation = (
@@ -446,26 +444,22 @@ async function publishWith(
         ? [{ attemptId: 'attempt', kind: 'unknown_outcome' }]
         : [],
     },
+    0,
+    // The second transaction is the finance one.
+    (number) => {
+      if (facts.commitLost && number === 2) {
+        publication.push({ id: 'pub', sequence: 2 });
+        return new Error('commit lost');
+      }
+      return undefined;
+    },
   );
   let bodies = 0;
-  let transactions = 0;
-  const db = {
-    transaction: async <T>(work: (t: Tx) => Promise<T>) => {
-      transactions += 1;
-      const value = await fake.db.transaction(work);
-      // The second transaction is the finance one.
-      if (facts.commitLost && transactions === 2) {
-        publication.push({ id: 'pub', sequence: 2 });
-        throw new Error('commit lost');
-      }
-      return value;
-    },
-  } as unknown as Db;
   const result = await publishAttempt(
-    db,
+    fake.db,
     { attemptId: 'a', executorRef: 'exec' },
     {
-      prepare: () => Promise.resolve({} as never),
+      prepare: () => Promise.resolve(emptyPreparation),
       publish: () => {
         bodies += 1;
         if (facts.refusal) {

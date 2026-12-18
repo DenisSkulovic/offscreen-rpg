@@ -3,9 +3,10 @@
 // inputs are kept as custody, and the shared settlement in invocation.ts owns cancellation, the
 // effect-fact sink and classification.
 import { createHash } from 'node:crypto';
-import { tool, type JSONValue, type Tool } from 'ai';
+import type { AnyWorkspace, Workspace } from '@mastra/core/workspace';
+import type { JSONValue, Tool } from 'ai';
+import type { z } from 'zod';
 import { createSkillTools, createWorkspaceTools } from '@mastra/core/workspace';
-import type { Workspace } from '@mastra/core/workspace';
 import {
   byteLength,
   issuesDetail,
@@ -25,6 +26,7 @@ import {
   isPinnedWorkspace,
   ProviderCalls,
   type RefusalOf,
+  filesystemOf,
   type WorkspaceFileToolName,
 } from './mastra-provider.js';
 
@@ -51,23 +53,30 @@ export interface WorkspaceToolOptions {
     toolName: string;
     intentSha256: string;
     observe: ObserveEffect;
-  }) => Workspace | Promise<Workspace>;
+  }) => AnyWorkspace | Promise<AnyWorkspace>;
   tools?: Partial<Record<WorkspaceFileToolName, WorkspaceToolPolicy>>;
   refusalOf?: RefusalOf;
 }
 
 interface MastraTool {
   description?: string;
-  inputSchema: {
-    shape: Record<string, unknown>;
-    safeParse(input: unknown):
-      | { success: true; data: unknown }
-      | {
-          success: false;
-          error: { issues: { path: PropertyKey[]; code: string }[] };
-        };
-  };
+  inputSchema: z.ZodObject;
   execute(input: unknown, context: unknown): Promise<unknown>;
+}
+
+/** Mastra's published tool types disagree with each other, so the shape this binding relies on is checked. */
+function isMastraTool(value: unknown): value is MastraTool {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const schema: unknown = Reflect.get(value, 'inputSchema');
+  return (
+    typeof schema === 'object' &&
+    schema !== null &&
+    typeof Reflect.get(schema, 'shape') === 'object' &&
+    typeof Reflect.get(schema, 'safeParse') === 'function' &&
+    typeof Reflect.get(value, 'execute') === 'function'
+  );
 }
 
 const sha256 = (text: string): string =>
@@ -84,7 +93,7 @@ interface BindingSpec {
   workspaceFor?: (
     call: { effectKey: string; intentSha256: string; observe: ObserveEffect },
     calls: ProviderCalls,
-  ) => Promise<Workspace>;
+  ) => Promise<AnyWorkspace>;
 }
 
 type Checked = Readonly<{
@@ -165,12 +174,10 @@ async function runMastra(
 }
 
 function bindMastraTool(spec: BindingSpec): LocalToolBinding {
-  const definition = Object.freeze(
-    tool({
-      description: spec.tool.description ?? '',
-      inputSchema: spec.tool.inputSchema as never,
-    } as never),
-  ) as unknown as Tool;
+  const definition: Tool = Object.freeze({
+    description: spec.tool.description ?? '',
+    inputSchema: spec.tool.inputSchema,
+  });
   const project = (value: unknown) => {
     try {
       return byteLength(value) <= spec.maxOutputBytes
@@ -209,10 +216,10 @@ function bindMastraTool(spec: BindingSpec): LocalToolBinding {
 
 /** The six Mastra file tools under plain names (read_file, write_file, edit_file, list_files, delete, grep). */
 export async function workspaceToolBindings(
-  baseWorkspace: Workspace,
+  baseWorkspace: AnyWorkspace,
   options: WorkspaceToolOptions,
 ): Promise<LocalToolBinding[]> {
-  if (baseWorkspace.filesystem === undefined) {
+  if (filesystemOf(baseWorkspace) === undefined) {
     throw new Error(
       'workspace must have a static filesystem so writes can be tracked',
     );
@@ -222,8 +229,11 @@ export async function workspaceToolBindings(
       'workspace tools configuration must be WORKSPACE_TOOLS_CONFIG',
     );
   }
-  const created = (await createWorkspaceTools(baseWorkspace, {
-    workspace: baseWorkspace,
+  // Mastra declares createWorkspaceTools for a Workspace without mounts (its `AnyWorkspace`
+  // exists because that is too narrow); a mounted workspace is the supported runtime case.
+  const mastraWorkspace = baseWorkspace as Workspace;
+  const created = (await createWorkspaceTools(mastraWorkspace, {
+    workspace: mastraWorkspace,
     readTracker: options.readTracker,
   })) as Record<string, MastraTool>;
   return (Object.keys(FILE_TOOLS) as WorkspaceFileToolName[]).map((name) => {
@@ -255,19 +265,16 @@ export async function workspaceToolBindings(
 
 /** `skill` and `skill_read` over the workspace's pinned skills; `skill_search` is not offered. */
 export function skillToolBindings(
-  workspace: Workspace,
+  workspace: AnyWorkspace,
   policy: WorkspaceToolPolicy = {},
 ): LocalToolBinding[] {
   if (workspace.skills === undefined) {
     throw new Error('workspace has no skills');
   }
-  const created = createSkillTools(workspace.skills) as unknown as Record<
-    string,
-    MastraTool
-  >;
+  const created = createSkillTools(workspace.skills);
   return (['skill', 'skill_read'] as const).map((name) => {
-    const tool = created[name];
-    if (tool === undefined) {
+    const tool: unknown = created[name];
+    if (!isMastraTool(tool)) {
       throw new Error(`Mastra skill tool unavailable: ${name}`);
     }
     return bindMastraTool({

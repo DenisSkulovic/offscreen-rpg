@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { SQL } from 'drizzle-orm';
-import { PgDialect } from 'drizzle-orm/pg-core';
-import { asDb } from '../fixtures/fake-db.js';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { must } from '../fixtures/must.js';
 import { listMemberStories } from '../../src/index.js';
 import { memberStorySchema } from '../../src/schemas.js';
@@ -22,21 +20,13 @@ const row = (n: number, title = `Story ${String(n)}`) => ({
   createdAt: at,
 });
 
-function fakeDb(rows: unknown[]) {
-  const seen: { where?: SQL; limit?: number } = {};
-  const query = {
-    from: () => query,
-    innerJoin: () => query,
-    where: (where: SQL) => ((seen.where = where), query),
-    orderBy: () => query,
-    limit: (limit: number) => ((seen.limit = limit), Promise.resolve(rows)),
-  };
-  return { db: asDb({ select: () => query }), seen };
+function fakeDb(rows: Record<string, unknown>[]) {
+  const { db, statements } = scriptedDatabase(() => rows);
+  return { db, statements };
 }
-const rendered = (where: SQL) => new PgDialect().sqlToQuery(where);
 
 test('only the actor readable member rows; fallback title; DTO carries nothing else', async () => {
-  const { db, seen } = fakeDb([row(1), row(2, '   ')]);
+  const { db, statements } = fakeDb([row(1), row(2, '   ')]);
   const result = await listMemberStories(db, { userId: 'u' }, {});
   assert.equal(result.kind, 'ok');
   assert.equal(result.nextCursor, undefined);
@@ -44,10 +34,9 @@ test('only the actor readable member rows; fallback title; DTO carries nothing e
   for (const item of result.items) {
     memberStorySchema.parse(item);
   }
-  const { sql, params } = rendered(must(seen.where));
+  const { text: sql, values: params } = must(statements[0]);
   assert.match(sql, /"user_id" = \$1 and "story_member"\."can_read" = \$2/);
-  assert.deepEqual(params, ['u', true]);
-  assert.equal(seen.limit, 21);
+  assert.deepEqual(params, ['u', true, 21]);
 });
 
 test('a further row yields a cursor that resumes after the last returned position', async () => {
@@ -64,7 +53,7 @@ test('a further row yields a cursor that resumes after the last returned positio
     { userId: 'u' },
     { cursor: first.nextCursor },
   );
-  assert.deepEqual(rendered(must(next.seen.where)).params, [
+  assert.deepEqual(must(next.statements[0]).values.slice(0, -1), [
     'u',
     true,
     at,
@@ -73,7 +62,7 @@ test('a further row yields a cursor that resumes after the last returned positio
 });
 
 test('a cursor of another actor or a malformed one is refused before any query', async () => {
-  const untouched = asDb({});
+  const untouched = fakeDb([]).db;
   const foreign = encodeStoryCursor('other', {
     createdAt: at,
     storyId: id(1),
@@ -93,6 +82,8 @@ test('a cursor of another actor or a malformed one is refused before any query',
 
 test('limit is bounded and unknown input keys are refused', async () => {
   for (const input of [{ limit: 51 }, { limit: 0 }, { userId: 'x' }]) {
-    await assert.rejects(listMemberStories(asDb({}), { userId: 'u' }, input));
+    await assert.rejects(
+      listMemberStories(fakeDb([]).db, { userId: 'u' }, input),
+    );
   }
 });

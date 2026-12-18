@@ -1,31 +1,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Db } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { financeTransaction } from '../../src/transaction.js';
 
-/** A database whose transaction runs the body, then ends as `finish` says. */
+/** A real database over a scripted driver whose transaction runs the body, then ends as `finish` says. */
 function fakeDb(finish: 'commit' | 'lost' | 'lock-timeout'): Db {
-  const tx = {
-    execute() {
+  return scriptedDatabase(({ text }) => {
+    if (/^commit$/i.test(text) && finish === 'lost') {
+      return new Error('Connection terminated unexpectedly');
+    }
+    if (text.includes("current_setting('lock_timeout')")) {
       if (finish === 'lock-timeout') {
-        return Promise.reject(
-          Object.assign(new Error('canceling statement due to lock timeout'), {
-            code: '55P03',
-          }),
+        return Object.assign(
+          new Error('canceling statement due to lock timeout'),
+          { code: '55P03' },
         );
       }
-      return Promise.resolve({ rows: [{ previous: '0' }] });
-    },
-  };
-  return {
-    async transaction(body: (tx: unknown) => Promise<unknown>) {
-      const value = await body(tx);
-      if (finish === 'lost') {
-        throw new Error('Connection terminated unexpectedly');
-      }
-      return value;
-    },
-  } as unknown as Db;
+      return [{ previous: '0' }];
+    }
+    return [];
+  }).db;
 }
 
 test('USG-44 a commit that is not acknowledged is reported as commitUnknown, never as a refusal', async () => {

@@ -54,9 +54,9 @@ type Operation = (...args: unknown[]) => Promise<Result>;
 
 /** Looks an operation up by name, so this file compiles before the operation exists. */
 function operation(name: string): Operation {
-  const found = (collections as unknown as Record<string, unknown>)[name];
-  assert.equal(typeof found, 'function', `${name} is not exported yet`);
-  return found as Operation;
+  const found: unknown = Reflect.get(collections, name);
+  assert.ok(typeof found === 'function', `${name} is not exported yet`);
+  return (...args) => Promise.resolve(Reflect.apply(found, undefined, args));
 }
 
 const op = () => randomUUID();

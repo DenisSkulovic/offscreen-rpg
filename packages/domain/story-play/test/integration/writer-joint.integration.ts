@@ -1365,10 +1365,9 @@ test('Grep safety: a polynomial pattern over /story returns incomplete deadline 
   const elapsed = performance.now() - t0;
   clearInterval(timer);
   assert.equal(r.outcome.kind, 'ok');
-  const out = (
-    r.outcome as unknown as { output: { incomplete: string | null } }
-  ).output;
-  assert.equal(out.incomplete, 'deadline');
+  const out = r.outcome.output;
+  assert.ok(typeof out === 'object' && out !== null && !Array.isArray(out));
+  assert.equal(Reflect.get(out, 'incomplete'), 'deadline');
   assert.ok(elapsed < 5000 + 2500, `grep took ${String(elapsed)}ms`);
   if (elapsed > 500) {
     assert.ok(ticks > 0, 'the event loop stayed responsive');

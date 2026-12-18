@@ -1,7 +1,6 @@
 // Usage rows and views for the fake-database unit tests: a stored `usage_operation` and
 // `usage_attempt` row in the shape Drizzle returns them, and an `AttemptView` as
 // `readOperation` reports it. Integration tests use the real Usage operations instead.
-import { getTableName, type Table } from 'drizzle-orm';
 import type { AttemptView } from '@offscreen/usage/composition';
 
 export const USAGE_OPERATION = '00000000-0000-4000-8000-000000000001';
@@ -67,46 +66,3 @@ export const attemptView = (
   settledBy: null,
   flags,
 });
-
-/**
- * Rows for a fake `select`: Usage's sum of settled costs gets its one total row, every other
- * read gets the table's rows.
- */
-export const selectedRows = (
-  projection: object | undefined,
-  rows: readonly unknown[],
-): readonly unknown[] =>
-  projection !== undefined && 'total' in projection ? [{ total: '0' }] : rows;
-
-/** A query builder that resolves to `rows` whatever is chained onto it. */
-function resolving(rows: readonly unknown[]): object {
-  const builder: object = new Proxy(
-    {},
-    {
-      get: (_target, key) =>
-        key === 'then'
-          ? (resolve: (value: readonly unknown[]) => void) => {
-              resolve(rows);
-            }
-          : () => builder,
-    },
-  );
-  return builder;
-}
-
-/**
- * The `select` reads of a fake executor, by table: enough for Usage's `readOperation` and
- * `lockPayer` to run for real. A table without rows reads as empty.
- */
-export function usageSelects(
-  tables: Readonly<Record<string, readonly unknown[]>>,
-) {
-  const select = (projection?: object) => ({
-    from: (table: Table) =>
-      resolving(selectedRows(projection, tables[getTableName(table)] ?? [])),
-  });
-  return {
-    select,
-    selectDistinctOn: (_on: unknown, projection?: object) => select(projection),
-  };
-}

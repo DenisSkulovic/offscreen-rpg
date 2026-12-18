@@ -88,11 +88,11 @@ export async function createStoryInTransaction(
     origin === undefined ? undefined : creationOriginSchema.parse(origin);
   const trusted = actorSchema.safeParse(actor);
   const parsed = createStorySchema.safeParse(input);
-  if (!trusted.success || !parsed.success) {
-    return {
-      kind: 'invalid-input',
-      issues: issuesOf((trusted.error ?? parsed.error) as never),
-    };
+  if (!trusted.success) {
+    return { kind: 'invalid-input', issues: issuesOf(trusted.error) };
+  }
+  if (!parsed.success) {
+    return { kind: 'invalid-input', issues: issuesOf(parsed.error) };
   }
   const {
     operationId: key,

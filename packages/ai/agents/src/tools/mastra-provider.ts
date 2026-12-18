@@ -2,9 +2,19 @@
 // AGT-64, AGT-65): whether it entered a mutating filesystem method, and which host refusals its
 // reads met, even when Mastra swallowed them.
 import { WORKSPACE_TOOLS } from '@mastra/core/workspace';
-import type { Workspace, WorkspaceToolsConfig } from '@mastra/core/workspace';
+import type {
+  AnyWorkspace,
+  WorkspaceFilesystem,
+  WorkspaceToolsConfig,
+} from '@mastra/core/workspace';
+
 import { canonicalJson } from '../canonical-json.js';
 import { LocalToolRefusal } from './invocation.js';
+
+/** The static filesystem, or undefined: Mastra types `AnyWorkspace.filesystem` as always present. */
+export const filesystemOf = (
+  workspace: AnyWorkspace,
+): WorkspaceFilesystem | undefined => workspace.filesystem;
 
 export const FILE_TOOLS = {
   read_file: { mastra: WORKSPACE_TOOLS.FILESYSTEM.READ_FILE, kind: 'read' },
@@ -40,8 +50,8 @@ export const WORKSPACE_TOOLS_CONFIG = Object.freeze({
 const EXPECTED_TOOLS_CONFIG = canonicalJson(WORKSPACE_TOOLS_CONFIG);
 
 /** True when the workspace has a static filesystem and exactly the code-owned tool configuration (no hooks, background or other tool). */
-export const isPinnedWorkspace = (workspace: Workspace): boolean =>
-  workspace.filesystem !== undefined &&
+export const isPinnedWorkspace = (workspace: AnyWorkspace): boolean =>
+  filesystemOf(workspace) !== undefined &&
   canonicalJson(workspace.getToolsConfig()) === EXPECTED_TOOLS_CONFIG;
 
 /** The host's classification of its own provider errors; undefined means the error is not a refusal. */
@@ -126,16 +136,14 @@ export class ProviderCalls {
   }
 
   /** Views the workspace through a filesystem that records what the call did before delegating. */
-  track(workspace: Workspace): Workspace {
-    const fs = workspace.filesystem;
+  track(workspace: AnyWorkspace): AnyWorkspace {
+    const fs = filesystemOf(workspace);
     if (fs === undefined) {
       throw new Error('workspace has no filesystem');
     }
     const trackedFs = new Proxy(fs, {
       get: (target, prop) => {
-        const member = (target as unknown as Record<PropertyKey, unknown>)[
-          prop
-        ];
+        const member: unknown = Reflect.get(target, prop);
         if (typeof member !== 'function') {
           return member;
         }
@@ -151,10 +159,11 @@ export class ProviderCalls {
       },
     });
     return new Proxy(workspace, {
-      get: (target, prop) =>
-        prop === 'filesystem'
-          ? trackedFs
-          : (target as unknown as Record<PropertyKey, unknown>)[prop],
+      get: (target, prop) => {
+        const member: unknown =
+          prop === 'filesystem' ? trackedFs : Reflect.get(target, prop);
+        return member;
+      },
     });
   }
 }

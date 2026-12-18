@@ -62,7 +62,9 @@ async function transact(script: Script = {}) {
       void 0;
     },
   );
-  database.db.$client.connect = (() => Promise.resolve(connection)) as never;
+  Reflect.set(database.db.$client, 'connect', () =>
+    Promise.resolve(connection),
+  );
   let outcome: { value?: string; error?: unknown };
   try {
     const value = await database.db.transaction(async (tx) => {

@@ -1,5 +1,7 @@
+import type { Tx } from '@offscreen/db';
+import { fenceOf } from './fences.js';
 import { AuthorityDenied } from '@offscreen/stories';
-import type { Db } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
 
 /** A database double that keeps the statements of the effect transactions. */
 export function settlementDouble(
@@ -8,7 +10,7 @@ export function settlementDouble(
     denied?: boolean | (() => boolean);
     commit?: Error;
     /** The rows a query of the effect transaction returns, by its text. */
-    rows?: (query: string) => unknown[];
+    rows?: (query: string) => Record<string, unknown>[];
     /** The row the effect key already holds. */
     held?: {
       tool_name?: string;
@@ -18,56 +20,36 @@ export function settlementDouble(
     };
   } = {},
 ) {
-  const statements: string[] = [];
-  let contentRows = 0;
-  let transactions = 0;
-  const tx = {
-    execute: (query: unknown) => {
-      const text = JSON.stringify(query);
-      statements.push(text);
-      if (over.held !== undefined && text.includes('select tool_name')) {
-        return Promise.resolve({
-          rows: [
-            {
-              tool_name: 'grep',
-              input_digest: 'i',
-              receipt_ref: null,
-              ...over.held,
-            },
-          ],
-        });
-      }
-      return Promise.resolve({ rows: over.rows?.(text) ?? [] });
-    },
-    insert: () => ({
-      values: () => ({
-        onConflictDoUpdate: () => {
-          contentRows += 1;
-          return Promise.resolve();
+  const { db, statements } = scriptedDatabase((statement) => {
+    if (statement.text === 'commit') {
+      return over.commit ?? [];
+    }
+    if (/^(begin|rollback)/.test(statement.text)) {
+      return [];
+    }
+    if (
+      over.held !== undefined &&
+      statement.text.includes('select tool_name')
+    ) {
+      return [
+        {
+          tool_name: 'grep',
+          input_digest: 'i',
+          receipt_ref: null,
+          ...over.held,
         },
-      }),
-    }),
-  };
+      ];
+    }
+    return over.rows?.(statement.text) ?? [];
+  });
   const effect = {
-    db: {
-      transaction: async (run: (t: unknown) => Promise<unknown>) => {
-        transactions += 1;
-        const result = await run(tx);
-        if (over.commit !== undefined) {
-          throw over.commit;
-        }
-        return result;
-      },
-    } as unknown as Db,
+    db,
     storyId: 's',
-    fence: (() => {
+    fence: (tx: Tx) => {
       const denied =
         typeof over.denied === 'function' ? over.denied() : over.denied;
-      if (denied === true) {
-        return Promise.reject(new AuthorityDenied());
-      }
-      return Promise.resolve({ attemptId: 'a' });
-    }) as never,
+      return fenceOf(denied === true ? new AuthorityDenied() : undefined)(tx);
+    },
     invocation: {
       effectKey: 'k',
       intentSha256: 'i',
@@ -80,10 +62,13 @@ export function settlementDouble(
   return {
     effect,
     rows: () =>
-      statements.filter((q) =>
-        q.includes('insert into story_play_tool_effect'),
-      ),
-    contentRows: () => contentRows,
-    transactions: () => transactions,
+      statements
+        .filter((s) => s.text.includes('insert into story_play_tool_effect'))
+        .map((s) => `${s.text} ${JSON.stringify(s.values)}`),
+    contentRows: () =>
+      statements.filter((s) =>
+        s.text.startsWith('insert into "story_play_content"'),
+      ).length,
+    transactions: () => statements.filter((s) => s.text === 'begin').length,
   };
 }

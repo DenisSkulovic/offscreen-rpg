@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { fenceOf } from '../fixtures/fences.js';
 import { test } from 'node:test';
 import { LocalToolRefusal } from '@offscreen/agents/composition';
 import {
@@ -6,11 +7,9 @@ import {
   CorruptContentError,
 } from '@offscreen/text-versioning';
 import type { Db, Tx } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { checkDraftCapacity } from '../../src/workspace/drafts/capacity.js';
-import {
-  proposalSchemaFor,
-  type Proposal,
-} from '../../src/publication/proposal.js';
+import { proposalSchemaFor } from '../../src/publication/proposal.js';
 import {
   proposalSelections,
   refusePublishedPassages,
@@ -63,7 +62,7 @@ test('an initialization proposal with a passage is refused, by schema and by sea
   const withPassage = {
     ...base,
     passage: { kind: 'direct', text: 'x' },
-  } as unknown as Proposal;
+  };
   assert.equal(
     code(() => {
       validateShape('initialization', withPassage);
@@ -88,10 +87,8 @@ test('an opening without intentions is refused, by schema and by seal', () => {
     }),
     'intentions-required',
   );
-  validateShape('opening', {
-    ...input,
-    offeredIntentions: intentions,
-  } as unknown as Proposal);
+  const withIntentions = { ...input, offeredIntentions: intentions };
+  validateShape('opening', withIntentions);
 });
 
 test('a duplicate document_id is refused: the same path twice, or the passage file also selected', () => {
@@ -104,12 +101,14 @@ test('a duplicate document_id is refused: the same path twice, or the passage fi
     code(() => selectChanges(changes, twice.selections)),
     'duplicate-document',
   );
-  const passageAlso = proposalSelections({
-    ...base,
-    changes: [{ path: '/story/a.md' }],
-    passage: { kind: 'selected-file', path: '/story/a.md' },
-    offeredIntentions: intentions,
-  } as unknown as Proposal);
+  const passageAlso = proposalSelections(
+    proposalSchemaFor('opening').parse({
+      ...base,
+      changes: [{ path: '/story/a.md' }],
+      passage: { kind: 'selected-file', path: '/story/a.md' },
+      offeredIntentions: intentions,
+    }),
+  );
   assert.equal(passageAlso.passageSelected, true);
   assert.equal(
     code(() => selectChanges(changes, passageAlso.selections)),
@@ -121,11 +120,13 @@ test('a passage outside the candidate area is refused', () => {
   for (const path of ['/scratch/p.md', '/reference/x/p.md', 'p.md']) {
     assert.equal(
       code(() =>
-        proposalSelections({
-          ...base,
-          passage: { kind: 'selected-file', path },
-          offeredIntentions: intentions,
-        } as unknown as Proposal),
+        proposalSelections(
+          proposalSchemaFor('opening').parse({
+            ...base,
+            passage: { kind: 'selected-file', path },
+            offeredIntentions: intentions,
+          }),
+        ),
       ),
       'passage-outside-candidate',
     );
@@ -193,18 +194,15 @@ test('an earlier passage is refused at seal', () => {
 });
 
 test('an earlier passage is refused at the provider guard, and a non-passage is not', async () => {
-  const txFor = (rows: { document_id: string }[]) =>
-    ({ execute: () => Promise.resolve({ rows }) }) as unknown as Tx;
+  const guard = (rows: { document_id: string }[]) =>
+    scriptedDatabase(() => rows).db.transaction((tx) =>
+      refuseIfPublishedPassage(tx, 's', 'd1', '/a.md'),
+    );
   await assert.rejects(
-    refuseIfPublishedPassage(
-      txFor([{ document_id: 'd1' }]),
-      's',
-      'd1',
-      '/a.md',
-    ),
+    guard([{ document_id: 'd1' }]),
     (e: unknown) => e instanceof MoveRefusal && e.code === 'published-passage',
   );
-  await refuseIfPublishedPassage(txFor([]), 's', 'd1', '/a.md');
+  await guard([]);
 });
 
 test('draft lists and capacity', () => {
@@ -317,11 +315,11 @@ test('deadlock and serialization failures are known rolled-back conflicts', () =
   assert.equal(isRolledBackConflict(new Error('x')), false);
 });
 
-const directOpening = {
+const directOpening = proposalSchemaFor('opening').parse({
   ...base,
   passage: { kind: 'direct', text: 'x' },
   offeredIntentions: intentions,
-} as unknown as Proposal;
+});
 
 function probe() {
   const observed: unknown[] = [];
@@ -344,7 +342,7 @@ const sealCtx = (db: Db, over: Partial<SealContext> = {}): SealContext => ({
   setId: 'w',
   purpose: 'opening',
   baseEdition: 0,
-  fence: (() => Promise.resolve({ attemptId: 'a' })) as never,
+  fence: fenceOf(),
   deadline: new Date(Date.now() + 60_000),
   ...over,
 });
@@ -364,50 +362,35 @@ function sealDb(
     failOn?: { statement: string; error: unknown };
   } = {},
 ) {
-  const statements: string[] = [];
-  const opened: string[] = [];
-  const tx = {
-    execute: (query: unknown) => {
-      const text = JSON.stringify(query);
-      statements.push(text);
-      if (options.failOn && text.includes(options.failOn.statement)) {
-        const { error } = options.failOn;
-        return Promise.reject(
-          error instanceof Error ? error : new Error(String(error)),
-        );
-      }
-      if (text.includes('for update of ws')) {
-        return Promise.resolve({
-          rows: [{ attempt_id: 'a', status: 'open', purpose: 'opening' }],
-        });
-      }
-      if (text.includes('from working_receipt')) {
-        return Promise.resolve({
-          rows: options.receipt ? [options.receipt] : [],
-        });
-      }
-      if (text.includes('clock_timestamp')) {
-        return Promise.resolve({ rows: [{ late: options.late ?? false }] });
-      }
-      return Promise.resolve({ rows: [] });
-    },
-  };
-  const db = {
-    transaction: (
-      run: (t: unknown) => Promise<unknown>,
-      config?: { accessMode?: string },
-    ) => {
-      if (config?.accessMode === 'read only') {
-        opened.push('preflight');
-        return { kind: 'not-needed' };
-      }
-      opened.push('write');
-      return Promise.resolve(run(tx));
-    },
-  } as unknown as Db;
+  const { db, statements } = scriptedDatabase((statement) => {
+    const { text } = statement;
+    if (options.failOn && text.includes(options.failOn.statement)) {
+      const { error } = options.failOn;
+      return error instanceof Error ? error : new Error(String(error));
+    }
+    if (text.includes('pg_backend_pid')) {
+      return [{ pid: 1 }];
+    }
+    if (text.includes('for update of ws')) {
+      return [{ attempt_id: 'a', status: 'open', purpose: 'opening' }];
+    }
+    if (text.includes('from working_receipt')) {
+      return options.receipt ? [options.receipt] : [];
+    }
+    if (text.includes('clock_timestamp')) {
+      return [{ late: options.late ?? false }];
+    }
+    return [];
+  });
+  /** The preflight is the read-only transaction; its read finds no open set, so it is not needed. */
+  const opened = () =>
+    statements
+      .filter((s) => s.text.startsWith('begin'))
+      .map((s) => (s.text.includes('read only') ? 'preflight' : 'write'));
   const effectInserts = () =>
-    statements.filter((q) => q.includes('insert into story_play_tool_effect'))
-      .length;
+    statements.filter((s) =>
+      s.text.includes('insert into story_play_tool_effect'),
+    ).length;
   return { db, opened, effectInserts };
 }
 
@@ -422,36 +405,27 @@ test('a saturated seal is recoverable busy and known-no-effect; corruption stays
     [new CorruptContentError('digest mismatch'), 'failed', 'corrupt'],
   ] as const;
   for (const [failure, refusal, code] of cases) {
-    const statements: string[] = [];
-    let transactions = 0;
-    const tx = {
-      execute: (query: unknown) => {
-        statements.push(JSON.stringify(query));
-        return Promise.resolve({ rows: [] });
-      },
-    };
-    // First the preflight, then the seal transaction fails, then the refusal is recorded.
-    const db = {
-      transaction: (run: (t: unknown) => Promise<unknown>) => {
-        transactions += 1;
-        if (transactions === 1) {
-          return Promise.resolve({ kind: 'not-needed' });
-        }
-        return transactions === 2 ? Promise.reject(failure) : run(tx);
-      },
-    } as unknown as Db;
+    const { db, statements } = scriptedDatabase(() => []);
+    // The seal transaction fails inside its body, as the codec does; the refusal's own
+    // transaction then holds authority.
+    let fences = 0;
+    const fence = (tx: Tx) =>
+      fenceOf((fences += 1) === 1 ? failure : undefined)(tx);
     const { invocation, observed } = probe();
     await assert.rejects(
-      sealProposal(sealCtx(db), directOpening, invocation, live()),
+      sealProposal(sealCtx(db, { fence }), directOpening, invocation, live()),
       isRefusal(refusal, code),
     );
     assert.deepEqual(observed, [{ kind: 'known-no-effect', reason: code }]);
     assert.equal(
-      statements.filter((q) => q.includes('insert into story_play_tool_effect'))
-        .length,
+      statements.filter((s) =>
+        s.text.includes('insert into story_play_tool_effect'),
+      ).length,
       1,
     );
-    assert.ok(statements.some((q) => q.includes(refusal)));
+    assert.ok(
+      statements.some((s) => JSON.stringify(s.values).includes(refusal)),
+    );
   }
 });
 
@@ -491,7 +465,7 @@ test('an aborted or out-of-time seal is busy, known-no-effect, and records nothi
       name,
     );
     // No preflight read is started, and no second transaction records a refusal.
-    assert.deepEqual(fake.opened, ['write'], name);
+    assert.deepEqual(fake.opened(), ['write'], name);
     assert.equal(fake.effectInserts(), 0, name);
   }
 });
@@ -568,7 +542,7 @@ test('a SQL timeout is busy only once the receipt check showed nothing was appli
         unknown.invocation,
         live(),
       ),
-      (error) => error === timeout,
+      (error) => error instanceof Error && error.cause === timeout,
     );
     assert.deepEqual(unknown.observed, []);
   }

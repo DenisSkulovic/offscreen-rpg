@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { getTableName, type SQL, type Table } from 'drizzle-orm';
-import { PgDialect } from 'drizzle-orm/pg-core';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { selectAnswer } from '../fixtures/scripted-world.js';
 import {
   effectiveSelectionSchema,
   quoteCommand,
@@ -70,12 +70,14 @@ function fakeDb(over: Partial<World> = {}) {
     ...over,
   };
   const body = 'Tell it well.';
-  const rowsOf = (table: string): readonly unknown[] => {
+  const rowsOf = (table: string): readonly object[] => {
     switch (table) {
       case 'storyteller_profile':
         return [
           {
             id: PROFILE,
+            // The profile read joins its head revision: its `id` column is told apart.
+            'storyteller_profile_revision.id': REVISION,
             profileId: PROFILE,
             kind: 'builtin',
             builtinKey: 'novelist',
@@ -116,7 +118,7 @@ function fakeDb(over: Partial<World> = {}) {
         return world.attemptPurpose
           ? [
               {
-                admissionId: ID,
+                'story_play_admission.id': ID,
                 purpose: world.attemptPurpose,
                 compositionDigest: null,
                 configurationRevision: 1,
@@ -130,34 +132,14 @@ function fakeDb(over: Partial<World> = {}) {
         throw new Error(`unexpected read of ${table}`);
     }
   };
-  const select = () => ({
-    from: (table: Table) => {
-      const rows = Promise.resolve(rowsOf(getTableName(table)));
-      const chain: Promise<readonly unknown[]> = Object.assign(rows, {
-        innerJoin: () => chain,
-        where: () => chain,
-        for: () => chain,
-        limit: () => chain,
-        orderBy: () => chain,
-      });
-      return chain;
-    },
-  });
-  const tx = {
-    select,
-    execute: (statement: SQL) => {
-      const { sql, params } = new PgDialect().sqlToQuery(statement);
-      assert.match(sql, /^select .*clock_timestamp\(\)/);
-      const [ttl] = params as [number];
-      return Promise.resolve({
-        rows: [{ expiresAtMs: String(NOW_MS + ttl * 1000) }],
-      });
-    },
-  };
-  return {
-    ...tx,
-    transaction: (run: (handle: unknown) => Promise<unknown>) => run(tx),
-  } as unknown as Parameters<typeof quoteLaunch>[0];
+  return scriptedDatabase(({ text, values }) => {
+    if (text.includes('clock_timestamp()')) {
+      const [ttl] = values;
+      assert.equal(typeof ttl, 'number');
+      return [{ expiresAtMs: String(NOW_MS + Number(ttl) * 1000) }];
+    }
+    return selectAnswer(text, rowsOf) ?? [];
+  }).db;
 }
 
 const deps = async (

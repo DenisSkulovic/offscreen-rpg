@@ -1,40 +1,37 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PgDialect } from 'drizzle-orm/pg-core';
-import type { SQL } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { ensureIndexed, pruneIndexed } from '../../src/search/indexed-text.js';
 
-const dialect = new PgDialect();
-
-function fakeTx(presentDigests: string[] = []) {
-  const statements: string[] = [];
-  const tx = {
-    execute: (statement: SQL) => {
-      const text = dialect.sqlToQuery(statement).sql;
-      statements.push(text);
-      if (text.includes('select digest from collection_search_text')) {
-        return Promise.resolve({
-          rows: presentDigests.map((digest) => ({ digest })),
-        });
-      }
-      return Promise.resolve({ rows: [] });
-    },
-  } as unknown as Tx;
-  return { tx, statements };
+/** A real transaction over a scripted driver; the one lookup answers the digests already stored. */
+async function withFakeTx<T>(
+  presentDigests: string[],
+  run: (tx: Tx) => Promise<T>,
+) {
+  const { db, statements } = scriptedDatabase((statement) =>
+    statement.text.includes('select digest from collection_search_text')
+      ? presentDigests.map((digest) => ({ digest }))
+      : [],
+  );
+  await db.transaction(run);
+  return statements
+    .map((statement) => statement.text)
+    .filter((text) => !/^\s*(begin|commit)\b/i.test(text));
 }
 
 const COLLECTION = '00000000-0000-4000-8000-000000000001';
 
 test('ensureIndexed writes the text row and chunks for a missing digest only', async () => {
-  const { tx, statements } = fakeTx(['a']);
-  await ensureIndexed(
-    tx,
-    COLLECTION,
-    new Map<string, string | undefined>([
-      ['a', 'already indexed'],
-      ['b', 'fresh text'],
-    ]),
+  const statements = await withFakeTx(['a'], (tx) =>
+    ensureIndexed(
+      tx,
+      COLLECTION,
+      new Map<string, string | undefined>([
+        ['a', 'already indexed'],
+        ['b', 'fresh text'],
+      ]),
+    ),
   );
   assert.equal(
     statements.filter((s) => s.includes('insert into collection_search_text'))
@@ -49,8 +46,9 @@ test('ensureIndexed writes the text row and chunks for a missing digest only', a
 });
 
 test('ensureIndexed with every digest present writes nothing', async () => {
-  const { tx, statements } = fakeTx(['a']);
-  await ensureIndexed(tx, COLLECTION, new Map([['a', 'x']]));
+  const statements = await withFakeTx(['a'], (tx) =>
+    ensureIndexed(tx, COLLECTION, new Map([['a', 'x']])),
+  );
   assert.equal(
     statements.filter((s) => s.startsWith('\n    insert')).length,
     0,
@@ -59,12 +57,12 @@ test('ensureIndexed with every digest present writes nothing', async () => {
 });
 
 test('pruneIndexed keeps open versions and eager-covered editions, and ignores no digests', async () => {
-  const empty = fakeTx();
-  await pruneIndexed(empty.tx, COLLECTION, []);
-  assert.equal(empty.statements.length, 0);
+  const none = await withFakeTx([], (tx) => pruneIndexed(tx, COLLECTION, []));
+  assert.equal(none.length, 0);
 
-  const { tx, statements } = fakeTx();
-  await pruneIndexed(tx, COLLECTION, ['a']);
+  const statements = await withFakeTx([], (tx) =>
+    pruneIndexed(tx, COLLECTION, ['a']),
+  );
   const [statement] = statements;
   assert.ok(statement?.includes('delete from collection_search_text'));
   assert.ok(statement?.includes('v.to_edition is null)'));

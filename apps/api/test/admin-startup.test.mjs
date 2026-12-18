@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { expectedAllowanceRights } from '@offscreen/admin';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { openLocalAdmin } from '../dist/src/bootstrap/local-admin.js';
 import { run } from '../dist/src/server.js';
 
@@ -73,7 +74,7 @@ async function open({
   const openDatabase = (config) => {
     pool.configs.push(config);
     return {
-      db: { execute: async () => ({ rows: rights.map((line) => ({ line })) }) },
+      db: scriptedDatabase(() => rights.map((line) => ({ line }))).db,
       close: async () => void (pool.closed = true),
     };
   };
@@ -83,11 +84,9 @@ async function open({
       argv,
       {
         env,
-        runtimeDb: {
-          execute: async () => ({
-            rows: runtimeProblems.map((problem) => ({ problem })),
-          }),
-        },
+        runtimeDb: scriptedDatabase(() =>
+          runtimeProblems.map((problem) => ({ problem })),
+        ).db,
         cookiePrefix,
         logger: { error: log, warn: log },
       },

@@ -1,4 +1,8 @@
-import { Workspace, type WorkspaceFilesystem } from '@mastra/core/workspace';
+import {
+  Workspace,
+  type AnyWorkspace,
+  type WorkspaceFilesystem,
+} from '@mastra/core/workspace';
 import { formatSkillsCatalog } from '@mastra/core/processors';
 import {
   composeAgent,
@@ -112,7 +116,7 @@ export async function writerTools(parts: WriterParts) {
   const workspaceFor = (
     invocation: Invocation,
     disclose?: (disclosure: Disclosure) => void,
-  ): Workspace =>
+  ): AnyWorkspace =>
     new Workspace({
       mounts: {
         '/story': parts.filesystemFor('candidate', invocation, disclose),
@@ -123,7 +127,7 @@ export async function writerTools(parts: WriterParts) {
       ...(parts.context.skillSource === undefined
         ? {}
         : { skills: ['/'], skillSource: parts.context.skillSource }),
-    }) as unknown as Workspace;
+    });
   const base = workspaceFor(noopInvocation());
   // Mastra keys its read records by the mounted filesystem's own scope.
   const tracker = new ReadObservationTracker({

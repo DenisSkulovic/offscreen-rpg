@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import type { Db } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import {
   checkAllowanceDatabaseRole,
   checkRuntimeDatabaseRole,
@@ -16,8 +17,8 @@ const grantFile = readFileSync(
 );
 
 /** A connection whose catalog query answers with these rows. */
-const answering = (rows: Record<string, unknown>[]) =>
-  ({ execute: () => Promise.resolve({ rows }) }) as unknown as Db;
+const answering = (rows: Record<string, unknown>[]): Db =>
+  scriptedDatabase(() => rows).db;
 
 test('the allowance login may set limits and read figures, and change nothing else', () => {
   const expected = expectedAllowanceRights(grantFile);

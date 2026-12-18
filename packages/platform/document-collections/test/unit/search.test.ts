@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import type { Db, Tx } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { queriesOf, searchDatabase } from '../fixtures/queued-database.js';
 import { must } from '../fixtures/must.js';
 import { normalizeMaskedIds } from '../../src/search/mask.js';
 import { documentHistory } from '../../src/search/history.js';
@@ -179,15 +180,9 @@ test('metadata statement escapes, covers path title and labels, and orders by pa
 });
 
 test('DC-59 DC-89 rankWorkingBodies refuses ill-formed, duplicate, over 500 or over 64 MiB working texts before SQL', async () => {
-  let statements = 0;
-  const tx = {
-    execute: () => {
-      statements += 1;
-      return Promise.resolve({ rows: [] });
-    },
-  } as unknown as Tx;
+  const { db, statements } = scriptedDatabase(() => []);
   const refused = async (bodies: { id: string; text: string }[]) =>
-    rankWorkingBodies(tx, bodies, 'x');
+    db.transaction((tx) => rankWorkingBodies(tx, bodies, 'x'));
   const reason = (r: Awaited<ReturnType<typeof refused>>) =>
     r.kind === 'invalid-bodies' ? r.reason : r.kind;
   assert.equal(
@@ -230,7 +225,7 @@ test('DC-59 DC-89 rankWorkingBodies refuses ill-formed, duplicate, over 500 or o
     ),
     'total-too-large',
   );
-  assert.equal(statements, 0);
+  assert.equal(queriesOf(statements).length, 0);
 });
 
 test('line localization is document-relative and null when absent', () => {
@@ -244,35 +239,12 @@ test('line localization is document-relative and null when absent', () => {
   assert.equal(localizeLine('dragon', null, 0), null);
 });
 
-/** Records statements; `select` chains (edition existence) resolve to `editionRows`. */
-function fakeDb(editionRows: unknown[], executeRows: unknown[][] = []) {
-  const log: string[] = [];
-  const queue = [...executeRows];
-  const chain: unknown = new Proxy(() => undefined, {
-    get: (_t, key) =>
-      key === 'then'
-        ? (resolve: (value: unknown) => void) => {
-            resolve(editionRows);
-          }
-        : () => chain,
-  });
-  const tx: Record<string, unknown> = {
-    // the savepoint of a statement: same recorder
-    transaction: async (fn: (sp: unknown) => Promise<unknown>) => fn(tx),
-    select: () => {
-      log.push('select');
-      return chain;
-    },
-    execute: () => {
-      log.push('execute');
-      return Promise.resolve({ rows: queue.shift() ?? [] });
-    },
-  };
-  const db = {
-    transaction: async (fn: (tx: Tx) => Promise<unknown>) =>
-      fn(tx as unknown as Tx),
-  } as unknown as Db;
-  return { db, log };
+/** A scripted database: builder selects answer `editionRows`; raw queries take `executeRows` in order. */
+function fakeDb(
+  editionRows: Record<string, unknown>[],
+  executeRows: Record<string, unknown>[][] = [],
+) {
+  return searchDatabase(editionRows, executeRows);
 }
 
 const authorizeOk = () => Promise.resolve(undefined);
@@ -315,7 +287,7 @@ test('DC-53 DC-88 an empty, too-long, NUL or no-positive-term query and a malfor
     }),
     { kind: 'invalid-cursor' },
   );
-  assert.deepEqual(fake.log, []);
+  assert.deepEqual(fake.log(), []);
   // A query of exactly the limit and a negation-only metadata query are accepted.
   for (const [query, mode] of [
     ['x'.repeat(MAX_QUERY_LENGTH), 'content'],
@@ -365,7 +337,7 @@ test('DC-58 DC-88 search and history refuse a mask over 5,000 ids or with a non-
       }),
       { kind: 'invalid-query', reason },
     );
-    assert.deepEqual(fake.log, []);
+    assert.deepEqual(fake.log(), []);
   }
   const atLimit = fakeDb([{ edition: 3 }]);
   const limitIds = new Set([...tooMany].slice(0, MAX_MASKED_DOCUMENTS));
@@ -396,7 +368,7 @@ test('DC-47 DC-39 authorize runs first; a throw reads nothing and reaches the ca
     }),
     /denied/,
   );
-  assert.deepEqual(denied.log, []);
+  assert.deepEqual(denied.log(), []);
 
   const missing = fakeDb([]);
   assert.deepEqual(
@@ -409,7 +381,7 @@ test('DC-47 DC-39 authorize runs first; a throw reads nothing and reaches the ca
     { kind: 'not-available' },
   );
   assert.deepEqual(
-    missing.log,
+    missing.log(),
     ['select'],
     'no search statement for a missing edition',
   );
@@ -457,38 +429,19 @@ test('DC-50 a page gets a next cursor from the limit-th row; a limit over 100 re
 });
 
 test('DC-78 DC-89 a statement timeout is reported as incomplete, not as no matches', async () => {
-  const tx = {
-    select: () => ({
-      then: (r: (v: unknown) => void) => {
-        r([{ edition: 3 }]);
-      },
-      from() {
-        return this;
-      },
-      where() {
-        return this;
-      },
-    }),
-  };
   let calls = 0;
-  const db = {
-    transaction: async (fn: (tx: Tx) => Promise<unknown>) => {
-      const inner: Record<string, unknown> = {
-        ...tx,
-        transaction: async (f: (sp: unknown) => Promise<unknown>) => f(inner),
-        execute: () => {
-          calls += 1;
-          if (calls === 2) {
-            return Promise.reject(
-              Object.assign(new Error('x'), { cause: { code: '57014' } }),
-            );
-          }
-          return Promise.resolve({ rows: [] });
-        },
-      };
-      return fn(inner as unknown as Tx);
-    },
-  } as unknown as Db;
+  const { db } = scriptedDatabase((statement) => {
+    if (/^select "/i.test(statement.text)) {
+      return [{ edition: 3 }];
+    }
+    if (
+      /^\s*(begin|commit|rollback|savepoint|release)\b/i.test(statement.text)
+    ) {
+      return [];
+    }
+    calls += 1;
+    return calls === 2 ? Object.assign(new Error('x'), { code: '57014' }) : [];
+  });
   assert.deepEqual(
     await searchDocuments(db, ref, {
       query: 'x',
@@ -501,28 +454,25 @@ test('DC-78 DC-89 a statement timeout is reported as incomplete, not as no match
 });
 
 test('DC-59 rankWorkingBodies refuses bad queries and bodies; ranks by score then id', async () => {
-  const tx = {
-    execute: () =>
-      Promise.resolve({
-        rows: [
-          { id: 'b', score: '0.2', best_chunk: 1 },
-          { id: 'a', score: '0.2', best_chunk: 0 },
-          { id: 'c', score: '0.9', best_chunk: 2 },
-        ],
-      }),
-  } as unknown as Tx;
-  assert.equal((await rankWorkingBodies(tx, [], '-x')).kind, 'invalid-query');
+  const { db } = scriptedDatabase(() => [
+    { id: 'b', score: '0.2', best_chunk: 1 },
+    { id: 'a', score: '0.2', best_chunk: 0 },
+    { id: 'c', score: '0.9', best_chunk: 2 },
+  ]);
+  const rank = (bodies: { id: string; text: string }[], query: string) =>
+    db.transaction((tx) => rankWorkingBodies(tx, bodies, query));
+  assert.equal((await rank([], '-x')).kind, 'invalid-query');
   assert.equal(
-    (await rankWorkingBodies(tx, [{ id: 'a', text: 'a\0' }], 'x')).kind,
+    (await rank([{ id: 'a', text: 'a\0' }], 'x')).kind,
     'invalid-bodies',
   );
-  const ok = await rankWorkingBodies(tx, [{ id: 'a', text: 'x' }], 'x');
+  const ok = await rank([{ id: 'a', text: 'x' }], 'x');
   assert.ok(ok.kind === 'ok');
   assert.deepEqual(
     ok.ranked.map((r) => r.id),
     ['c', 'a', 'b'],
   );
-  assert.deepEqual(await rankWorkingBodies(tx, [{ id: 'a', text: '' }], 'x'), {
+  assert.deepEqual(await rank([{ id: 'a', text: '' }], 'x'), {
     kind: 'ok',
     ranked: [],
   });
@@ -538,13 +488,13 @@ test('DC-42 DC-47 documentHistory authorizes first, validates the edition and th
     }),
     /denied/,
   );
-  assert.deepEqual(denied.log, []);
+  assert.deepEqual(denied.log(), []);
   const missing = fakeDb([]);
   assert.deepEqual(
     await documentHistory(missing.db, ref, ID, { authorize: authorizeOk }),
     { kind: 'not-available' },
   );
-  assert.deepEqual(missing.log, ['select']);
+  assert.deepEqual(missing.log(), ['select']);
   assert.deepEqual(
     await documentHistory(missing.db, ref, ID, {
       authorize: authorizeOk,
@@ -581,76 +531,64 @@ test('DC-42 DC-47 documentHistory authorizes first, validates the edition and th
 
 const docId = (n: number) => `00000000-0000-4000-8000-00000000000${String(n)}`;
 
-/** Transaction double for a non-indexed edition; answers each statement by its SQL text. */
+/** A scripted database for a non-indexed edition; answers each statement by its SQL text. */
 function onDemandDb(opts: {
   versions: { id: number; path: string; bytes: number; text: string }[];
   scores: Record<string, number>;
   decodeDelayMs?: number;
 }) {
-  const statements: string[] = [];
   // The fake serves indexed text, which a read verifies against the body digest (DC-76).
   const texts = new Map(opts.versions.map((v) => [v.id, v.text]));
   const digest = (id: number) =>
     createHash('sha256')
       .update(must(texts.get(id)))
       .digest('hex');
-  const chain: Record<string, unknown> = {
-    then: (resolve: (v: unknown) => void) => {
-      resolve([{ edition: 3 }]);
+  const { db, statements } = scriptedDatabase((statement) => {
+    const text = statement.text;
+    if (/^select "/i.test(text)) {
+      return [{ edition: 3 }];
+    }
+    if (text.includes('collection_indexed_edition')) {
+      return [{ indexed: false }];
+    }
+    if (text.includes('as byte_length')) {
+      return opts.versions.map((v) => ({
+        document_id: docId(v.id),
+        version_id: docId(v.id),
+        path: v.path,
+        digest: digest(v.id),
+        byte_length: v.bytes,
+      }));
+    }
+    if (text.includes('from collection_search_text')) {
+      // The driver answers synchronously, so a slow decode blocks the thread for its duration.
+      Atomics.wait(
+        new Int32Array(new SharedArrayBuffer(4)),
+        0,
+        0,
+        opts.decodeDelayMs ?? 0,
+      );
+      return opts.versions.map((v) => ({ digest: digest(v.id), text: v.text }));
+    }
+    if (text.includes('jsonb_to_recordset')) {
+      return Object.entries(opts.scores).map(([id, score]) => ({
+        id: docId(Number(id)),
+        score: String(score),
+        best_chunk: 0,
+      }));
+    }
+    return [];
+  });
+  return {
+    db,
+    get statements() {
+      return statements.map((statement) => statement.text);
     },
+    begins: () =>
+      statements
+        .map((statement) => statement.text)
+        .filter((text) => /^\s*begin\b/i.test(text)),
   };
-  for (const method of ['from', 'where']) {
-    chain[method] = () => chain;
-  }
-  const tx: Record<string, unknown> = {
-    select: () => chain,
-    transaction: async (fn: (sp: unknown) => Promise<unknown>) => fn(tx),
-    execute: async (query: Parameters<PgDialect['sqlToQuery']>[0]) => {
-      const text = render(query).sql;
-      statements.push(text);
-      if (text.includes('collection_indexed_edition')) {
-        return { rows: [{ indexed: false }] };
-      }
-      if (text.includes('as byte_length')) {
-        return {
-          rows: opts.versions.map((v) => ({
-            document_id: docId(v.id),
-            version_id: docId(v.id),
-            path: v.path,
-            digest: digest(v.id),
-            byte_length: v.bytes,
-          })),
-        };
-      }
-      if (text.includes('from collection_search_text')) {
-        await new Promise((r) => setTimeout(r, opts.decodeDelayMs ?? 0));
-        return {
-          rows: opts.versions.map((v) => ({
-            digest: digest(v.id),
-            text: v.text,
-          })),
-        };
-      }
-      if (text.includes('jsonb_to_recordset')) {
-        return {
-          rows: Object.entries(opts.scores).map(([id, score]) => ({
-            id: docId(Number(id)),
-            score: String(score),
-            best_chunk: 0,
-          })),
-        };
-      }
-      return { rows: [] };
-    },
-  };
-  let isolation: unknown;
-  const db = {
-    transaction: async (fn: (t: Tx) => Promise<unknown>, config?: unknown) => {
-      isolation = config;
-      return fn(tx as unknown as Tx);
-    },
-  } as unknown as Db;
-  return { db, statements, isolation: () => isolation };
 }
 
 const onDemandVersions = [
@@ -706,7 +644,7 @@ test('DC-50 DC-52 DC-78 DC-89 on-demand ranked search: localized line, score/pat
   assert.equal(second.items[0]?.line, 1);
   assert.equal(second.nextCursor, undefined);
   assert.equal(second.incomplete, true, 'incomplete repeats on every page');
-  assert.deepEqual(fake.isolation(), { isolationLevel: 'repeatable read' });
+  assert.match(fake.begins()[0] ?? '', /isolation level repeatable read/i);
   // the text of the on-demand bodies is never ranked past the bound
   assert.ok(!fake.statements.some((s) => s.includes('d4')));
 });
@@ -804,17 +742,11 @@ test('a serialization failure (40001, also wrapped as a cause) retries the whole
 });
 
 test('searchDocuments retries its whole transaction once on a serialization failure, then throws', async () => {
-  let transactions = 0;
-  const db = {
-    transaction: () => {
-      transactions += 1;
-      return Promise.reject(
-        Object.assign(new Error('Failed query'), {
-          cause: { code: '40001' },
-        }),
-      );
-    },
-  } as unknown as Db;
+  const { db, statements } = scriptedDatabase((statement) =>
+    /^\s*begin\b/i.test(statement.text)
+      ? Object.assign(new Error('Failed query'), { code: '40001' })
+      : [],
+  );
   await assert.rejects(
     searchDocuments(db, ref, {
       query: 'x',
@@ -824,7 +756,11 @@ test('searchDocuments retries its whole transaction once on a serialization fail
     }),
     /Failed query/,
   );
-  assert.equal(transactions, 2);
+  assert.equal(
+    statements.filter((statement) => /^\s*begin\b/i.test(statement.text))
+      .length,
+    2,
+  );
 });
 
 test('DC-89 rankingPrefix: path-ordered prefix within 500 bodies and 64 MiB, judged before decoding', () => {
@@ -865,16 +801,15 @@ test('DC-59 rankWorkingBodies localizes the line in a non-first best chunk (CRLF
     c.includes('dragon'),
   );
   assert.ok(best >= 1, 'the term is past the first chunk');
-  const tx = {
-    execute: () =>
-      Promise.resolve({
-        rows: [{ id: 'w', score: '0.5', best_chunk: best }],
-      }),
-  } as unknown as Tx;
-  const ranked = await rankWorkingBodies(tx, [{ id: 'w', text }], 'Dragon');
+  const { db } = scriptedDatabase(() => [
+    { id: 'w', score: '0.5', best_chunk: best },
+  ]);
+  const rank = (query: string) =>
+    db.transaction((tx) => rankWorkingBodies(tx, [{ id: 'w', text }], query));
+  const ranked = await rank('Dragon');
   assert.ok(ranked.kind === 'ok');
   assert.deepEqual(ranked.ranked, [{ id: 'w', score: 0.5, line: 1001 }]);
-  const none = await rankWorkingBodies(tx, [{ id: 'w', text }], 'castle');
+  const none = await rank('castle');
   assert.ok(none.kind === 'ok');
   assert.equal(none.ranked[0]?.line, null);
 });

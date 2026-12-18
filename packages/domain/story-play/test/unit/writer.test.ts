@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { unusedFence } from '../fixtures/fences.js';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
@@ -6,7 +7,11 @@ import {
   StaleFileError,
   type WorkspaceFilesystem,
 } from '@mastra/core/workspace';
-import { CONTEXT_CAPS, type TurnPorts } from '@offscreen/agents/turn';
+import {
+  CONTEXT_CAPS,
+  type ProposedCall,
+  type TurnPorts,
+} from '@offscreen/agents/turn';
 import type {
   Disclosure,
   Invocation,
@@ -17,7 +22,8 @@ import { settlementDouble } from '../fixtures/settlement.js';
 import { headRow } from '../fixtures/rows.js';
 import { AuthorityDenied } from '@offscreen/stories';
 import { settledFileRead } from '../../src/writing/tools/file-reads.js';
-import type { LocalToolBinding } from '@offscreen/agents/composition';
+import { tool } from 'ai';
+import { z } from 'zod';
 import {
   composeWriter,
   type WriterMission,
@@ -46,6 +52,10 @@ interface World {
   text?: string;
 }
 
+/** A filesystem operation the writer's tools never reach. */
+const unusedOperation = () =>
+  Promise.reject(new Error('not used by these tests'));
+
 /** A working-area filesystem double that discloses reads and reports applied writes like the provider. */
 function memoryArea(
   files: Record<string, string>,
@@ -55,7 +65,7 @@ function memoryArea(
 ): WorkspaceFilesystem {
   const store = new Map(Object.entries(files));
   const key = (p: string) => p.replace(/^\/+/, '');
-  const fs = {
+  const fs: WorkspaceFilesystem = {
     id: 'mem',
     name: 'mem',
     provider: 'memory',
@@ -66,9 +76,6 @@ function memoryArea(
     },
     destroy() {
       return Promise.resolve();
-    },
-    isReady() {
-      return Promise.resolve(true);
     },
     getInfo() {
       return Promise.resolve({
@@ -122,8 +129,14 @@ function memoryArea(
     readdir() {
       return Promise.resolve([]);
     },
+    appendFile: unusedOperation,
+    deleteFile: unusedOperation,
+    copyFile: unusedOperation,
+    moveFile: unusedOperation,
+    mkdir: unusedOperation,
+    rmdir: unusedOperation,
   };
-  return fs as unknown as WorkspaceFilesystem;
+  return fs;
 }
 
 function parts(
@@ -143,7 +156,7 @@ function parts(
     storyId: 's',
     setId: 'w',
     fence: double.effect.fence,
-    readFence: undefined as never,
+    readFence: unusedFence,
     context: {
       profileBody: 'p'.repeat(8 * 1024),
       missionContext: 'The premise.',
@@ -190,8 +203,8 @@ function parts(
 const call = (
   id: string,
   toolName: string,
-  input: Record<string, unknown>,
-) => ({
+  input: ProposedCall['input'],
+): ProposedCall => ({
   toolCallId: id,
   toolName,
   input,
@@ -225,7 +238,7 @@ function scripted(
       if (entry === undefined) {
         throw new Error('unscripted generateStep');
       }
-      return Promise.resolve(entry as never);
+      return Promise.resolve(entry);
     },
     async invokeTool(invocation) {
       const result = await mission.bindings.invoke(
@@ -496,7 +509,12 @@ test('an oversized read result is refused and records nothing', async () => {
     });
   };
   const read = settledFileRead(
-    { name: 'read_file', invoke: inner } as unknown as LocalToolBinding,
+    {
+      name: 'read_file',
+      kind: 'read',
+      definition: tool({ inputSchema: z.object({}) }),
+      invoke: inner,
+    },
     {
       db: double.effect.db,
       storyId: 's',
@@ -711,7 +729,7 @@ test('saturated reads, listing and ranked search are recoverable busy, never an 
     return value;
   };
   const base = parts('opening');
-  const drafts = {
+  const drafts: WorkspaceFilesystem = {
     id: 'drafts',
     name: 'drafts',
     provider: 'memory',
@@ -731,7 +749,23 @@ test('saturated reads, listing and ranked search are recoverable busy, never an 
         }),
       ),
     exists: () => Promise.resolve(true),
-  } as unknown as WorkspaceFilesystem;
+    init: () => Promise.resolve(),
+    destroy: () => Promise.resolve(),
+    getInfo: () =>
+      Promise.resolve({
+        id: 'drafts',
+        name: 'drafts',
+        provider: 'memory',
+        status: 'ready',
+      }),
+    writeFile: unusedOperation,
+    appendFile: unusedOperation,
+    deleteFile: unusedOperation,
+    copyFile: unusedOperation,
+    moveFile: unusedOperation,
+    mkdir: unusedOperation,
+    rmdir: unusedOperation,
+  };
   const mission = await composeWriter({
     ...base,
     readOnlyMounts: () => ({ '/drafts': drafts }),

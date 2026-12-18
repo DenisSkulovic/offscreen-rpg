@@ -1,16 +1,14 @@
-import { TransactionRollbackError } from 'drizzle-orm';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { InMemoryBlobStore } from '@mastra/core/storage';
 import { CompositeVersionedSkillSource } from '@mastra/core/workspace';
-import type { Db } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { persistPreparedSkill } from '../../src/skills/persist.js';
 import { prepareSkill, SKILL_LIMITS } from '../../src/skills/prepare.js';
 import {
   PostgresBlobStore,
   verifySkillTreeBlobs,
 } from '../../src/skills/blob-store.js';
-import { skillVersion } from '../../src/db/tables/index.js';
 import { must } from '../fixtures/must.js';
 import { memorySource, skillMd } from '../fixtures/skills/memory-source.js';
 
@@ -118,34 +116,16 @@ test('persistPreparedSkill refuses reuse when the stored tree fails verification
     },
     createdAt: new Date().toISOString(),
   };
-  const tx = {
-    execute: () => Promise.resolve(undefined),
-    // As in Drizzle: rolling back throws, and the transaction rethrows it.
-    rollback: () => {
-      throw new TransactionRollbackError();
-    },
-    select: () => ({
-      from: (table: unknown) => ({
-        where: () =>
-          table === skillVersion
-            ? Promise.resolve([existing])
-            : Promise.resolve([{ version: 0 }]),
-      }),
-    }),
-    insert: () => ({
-      values: () =>
-        Promise.reject(new Error('insert should not run on integrity refusal')),
-    }),
-  };
-  const db = {
-    transaction: async (fn: (inner: typeof tx) => Promise<unknown>) => fn(tx),
-  } as unknown as Db;
+  // The stored tree names a blob the store does not hold, so verification fails.
+  const { db } = scriptedDatabase(({ text }) =>
+    text.includes('from "skill_version"') ? [existing] : [],
+  );
   const result = await persistPreparedSkill(db, skill);
   assert.deepEqual(result, { status: 'refused', code: 'integrity-mismatch' });
 });
 
 test('PostgresBlobStore has no deletion path', async () => {
-  const store = new PostgresBlobStore({} as never);
+  const store = new PostgresBlobStore(scriptedDatabase(() => []).db);
   await assert.rejects(store.delete(), /never deleted/);
   await assert.rejects(store.dangerouslyClearAll(), /never cleared/);
 });

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getTableName, type Table } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { selectAnswer } from '../fixtures/scripted-world.js';
 import type { LaunchView, OperationView } from '../../src/commands/status.js';
 import {
   hasFirstPassage,
@@ -87,18 +88,18 @@ test('the phase comes only from admission, attempt, publication and block', () =
 });
 
 interface World {
-  members?: unknown[];
+  members?: object[];
   states?: StoryState[];
-  launches?: unknown[];
+  launches?: { launchId: string; storyId: string; title: string }[];
   head?: Record<string, unknown>;
-  receipts?: unknown[];
+  receipts?: { operationId: string; kind: string }[];
   fail?: string;
   canPlay?: boolean;
 }
 
 /** Answers each read by its table and selected fields. It has no write. */
 function fakeDb(world: World): Db {
-  const rowsOf = (table: string, fields: string[]): unknown[] => {
+  const rowsOf = (table: string, fields: string[]): readonly object[] => {
     if (world.fail === table) {
       throw new Error('read failed');
     }
@@ -112,14 +113,28 @@ function fakeDb(world: World): Db {
         }
         return [{ id: id(9), canRead: true, canPlay: world.canPlay }];
       case 'story_play_command':
-        return fields.includes('launchId')
-          ? (world.launches ?? [])
-          : (world.receipts ?? []);
+        return fields.includes('title')
+          ? (world.launches ?? []).map(({ launchId, ...rest }) => ({
+              commandKey: launchId,
+              ...rest,
+            }))
+          : (world.receipts ?? []).map(({ operationId, ...rest }) => ({
+              commandKey: operationId,
+              ...rest,
+            }));
       case 'story_play_admission':
-        if (fields.includes('attemptId')) {
-          return world.states ?? [];
+        if (fields.includes('purpose')) {
+          // The three joined `id` columns are told apart by their table.
+          return (world.states ?? []).map((row) => ({
+            ...row,
+            'story_play_admission.id': row.admissionId,
+            'story_play_attempt.id': row.attemptId,
+            'story_publication.id': row.publicationId,
+          }));
         }
-        return fields.join() === 'id' ? [] : [{ policy: 'hold', block: null }];
+        return fields.join() === 'id'
+          ? []
+          : [{ openingPolicy: 'hold', openingBlock: null }];
       case 'story_publication':
         return world.head ? [world.head] : [];
       case 'story':
@@ -128,31 +143,7 @@ function fakeDb(world: World): Db {
         throw new Error(`unexpected read of ${table}`);
     }
   };
-  const select = (selection: Record<string, unknown> = {}) => ({
-    from: (table: Table) => {
-      const run = () => rowsOf(getTableName(table), Object.keys(selection));
-      const query: object = new Proxy(
-        {},
-        {
-          get: (_target, name) =>
-            name === 'then'
-              ? (resolve: (v: unknown) => void, reject: (e: unknown) => void) =>
-                  Promise.resolve().then(run).then(resolve, reject)
-              : () => query,
-        },
-      );
-      return query;
-    },
-  });
-  const tx = {
-    select,
-    selectDistinctOn: (_on: unknown, selection: Record<string, unknown>) =>
-      select(selection),
-  };
-  return {
-    transaction: (run: (handle: unknown) => unknown) =>
-      Promise.resolve(run(tx)),
-  } as unknown as Db;
+  return scriptedDatabase(({ text }) => selectAnswer(text, rowsOf) ?? []).db;
 }
 
 const member = (n: number) => ({
@@ -203,7 +194,7 @@ test('Home is begin, continue (also while preparing) or my-stories', async () =>
 test('a partial Home read throws instead of answering empty', async () => {
   await assert.rejects(
     readHome(fakeDb({ fail: 'story_play_command' }), actor),
-    /read failed/,
+    (error: Error) => String(error.cause).includes('read failed'),
   );
 });
 

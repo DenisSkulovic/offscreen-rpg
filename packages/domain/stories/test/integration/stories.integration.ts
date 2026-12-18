@@ -704,7 +704,7 @@ test('8 readCaptureForAdmission returns skill ids and collection@edition after s
     'craft/SKILL.md':
       '---\nname: craft\ndescription: Craft guidance.\n---\nWrite with restraint.\n',
   };
-  const source = {
+  const source: Parameters<typeof publishSkill>[1] = {
     exists: (p: string) =>
       Promise.resolve(
         p in files || Object.keys(files).some((f) => f.startsWith(`${p}/`)),
@@ -724,7 +724,7 @@ test('8 readCaptureForAdmission returns skill ids and collection@edition after s
         : Promise.resolve(c);
     },
     readdir: (p: string) => {
-      const names = new Map<string, string>();
+      const names = new Map<string, 'file' | 'directory'>();
       for (const f of Object.keys(files)) {
         if (!f.startsWith(`${p}/`)) {
           continue;
@@ -741,7 +741,7 @@ test('8 readCaptureForAdmission returns skill ids and collection@edition after s
     },
     realpath: (p: string) => Promise.resolve(p),
   };
-  const published = await publishSkill(db, source as never, 'craft');
+  const published = await publishSkill(db, source, 'craft');
   assert.equal(published.status, 'published');
   const pin = await newProfile('alice', [published.skillVersionId]);
   const src = await newSource(alice, 'Atlas');

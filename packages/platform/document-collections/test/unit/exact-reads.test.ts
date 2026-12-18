@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fakeTransaction } from '../fixtures/fake-tx.js';
+import type { Tx } from '@offscreen/db';
+import type { ScriptedAnswer } from '@offscreen/db/testing';
+import { queriesOf, queuedDatabase } from '../fixtures/queued-database.js';
 import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
 import {
   listDocumentsAt,
@@ -8,32 +10,13 @@ import {
   readVersionMetadata,
 } from '../../src/index.js';
 
-/** A transaction double: every query is recorded and resolves to the next canned answer. */
-function fakeTx(rows: unknown[] = []) {
-  const log: string[] = [];
-  const queue = [...rows];
-  const tx = fakeTransaction(
-    new Proxy(
-      {},
-      {
-        get(_target, method: string) {
-          return () => {
-            log.push(method);
-            const chain: unknown = new Proxy(() => undefined, {
-              get: (_t, key) =>
-                key === 'then'
-                  ? (resolve: (value: unknown) => void) => {
-                      resolve(queue.shift() ?? []);
-                    }
-                  : () => chain,
-            });
-            return chain;
-          };
-        },
-      },
-    ),
-  );
-  return { tx, log };
+/** A scripted database: every query takes the next canned answer; reads run inside one transaction. */
+function fakeTx(answers: ScriptedAnswer[] = []) {
+  const { db, statements } = queuedDatabase(answers);
+  return {
+    within: <T>(read: (tx: Tx) => Promise<T>) => db.transaction(read),
+    queries: () => queriesOf(statements),
+  };
 }
 
 const ref = {
@@ -55,7 +38,7 @@ const versionRow = (digest: string) => ({
 });
 
 /** Canned answers for one readDocumentAt: the edition exists, the version is live, its body is indexed. */
-const readOf = (text: string): unknown[] => [
+const readOf = (text: string): ScriptedAnswer[] => [
   [{ edition: 2 }],
   [versionRow(digestOf(text))],
   { rows: [{ digest: digestOf(text), text }] },
@@ -67,36 +50,48 @@ test('DC-47 a throwing authorize refuses both exact reads before any query', asy
     return Promise.reject(new Error('denied'));
   };
   await assert.rejects(
-    readDocumentAt(fake.tx, { ref, documentId: 'd', authorize }),
+    fake.within((tx) =>
+      readDocumentAt(tx, { ref, documentId: 'd', authorize }),
+    ),
     /denied/,
   );
-  await assert.rejects(listDocumentsAt(fake.tx, { ref, authorize }), /denied/);
-  assert.deepEqual(fake.log, []);
+  await assert.rejects(
+    fake.within((tx) => listDocumentsAt(tx, { ref, authorize })),
+    /denied/,
+  );
+  assert.deepEqual(fake.queries(), []);
 });
 
 test('DC-39 a missing edition is not available and reads no document', async () => {
   const fake = fakeTx([[]]);
   assert.deepEqual(
-    await readDocumentAt(fake.tx, { ref, documentId: 'd', authorize: allow }),
+    await fake.within((tx) =>
+      readDocumentAt(tx, { ref, documentId: 'd', authorize: allow }),
+    ),
     { kind: 'not-available' },
   );
-  assert.equal(fake.log.length, 1);
+  assert.equal(fake.queries().length, 1);
   const again = fakeTx([[]]);
-  assert.deepEqual(await listDocumentsAt(again.tx, { ref, authorize: allow }), {
-    kind: 'not-available',
-  });
-  assert.equal(again.log.length, 1);
+  assert.deepEqual(
+    await again.within((tx) => listDocumentsAt(tx, { ref, authorize: allow })),
+    {
+      kind: 'not-available',
+    },
+  );
+  assert.equal(again.queries().length, 1);
 });
 
 test('DC-39 a version that is not live at the named edition is not available', async () => {
   const fake = fakeTx([[{ edition: 2 }], []]);
   assert.deepEqual(
-    await readDocumentAt(fake.tx, {
-      ref,
-      documentId: 'd',
-      versionId: 'old',
-      authorize: allow,
-    }),
+    await fake.within((tx) =>
+      readDocumentAt(tx, {
+        ref,
+        documentId: 'd',
+        versionId: 'old',
+        authorize: allow,
+      }),
+    ),
     { kind: 'not-available' },
   );
 });
@@ -112,11 +107,13 @@ test('DC-40 a list page ends at its limit and continues after its last path', as
     utf8Bytes: 1,
   });
   const fake = fakeTx([[{ edition: 2 }], [row('a'), row('b'), row('c')]]);
-  const page = await listDocumentsAt(fake.tx, {
-    ref,
-    limit: 2,
-    authorize: allow,
-  });
+  const page = await fake.within((tx) =>
+    listDocumentsAt(tx, {
+      ref,
+      limit: 2,
+      authorize: allow,
+    }),
+  );
   assert.ok(page.kind === 'ok');
   assert.deepEqual(
     page.documents.map((d) => d.path),
@@ -128,17 +125,21 @@ test('DC-40 a list page ends at its limit and continues after its last path', as
 test('DC-41 a range read is exact, and an out-of-bounds or pair-splitting range is invalid-range', async () => {
   const text = 'a😀b'; // UTF-16 length 4
   const read = (range: { start: number; end?: number }) =>
-    readDocumentAt(fakeTx(readOf(text)).tx, {
+    fakeTx(readOf(text)).within((tx) =>
+      readDocumentAt(tx, {
+        ref,
+        documentId: 'doc-1',
+        range,
+        authorize: allow,
+      }),
+    );
+  const whole = await fakeTx(readOf(text)).within((tx) =>
+    readDocumentAt(tx, {
       ref,
       documentId: 'doc-1',
-      range,
       authorize: allow,
-    });
-  const whole = await readDocumentAt(fakeTx(readOf(text)).tx, {
-    ref,
-    documentId: 'doc-1',
-    authorize: allow,
-  });
+    }),
+  );
   assert.ok(whole.kind === 'ok');
   assert.equal(whole.text, text);
   for (const [start, end, expected] of [
@@ -163,11 +164,13 @@ test('DC-41 a range read is exact, and an out-of-bounds or pair-splitting range 
 });
 
 test('DC-45 a document read carries its document id and version id', async () => {
-  const got = await readDocumentAt(fakeTx(readOf('hello')).tx, {
-    ref,
-    documentId: 'doc-1',
-    authorize: allow,
-  });
+  const got = await fakeTx(readOf('hello')).within((tx) =>
+    readDocumentAt(tx, {
+      ref,
+      documentId: 'doc-1',
+      authorize: allow,
+    }),
+  );
   assert.ok(got.kind === 'ok');
   assert.equal(got.documentId, 'doc-1');
   assert.equal(got.versionId, 'ver-1');
@@ -181,10 +184,12 @@ test('DC-44 metadata returns only the exact (document, version) pairs live at th
       { documentId: 'd3', versionId: 'v2', title: 'Other', labels: [] },
     ],
   ]);
-  const got = await readVersionMetadata(fake.tx, ref, [
-    { documentId: 'd1', versionId: 'v1' },
-    { documentId: 'd2', versionId: 'v2' },
-  ]);
+  const got = await fake.within((tx) =>
+    readVersionMetadata(tx, ref, [
+      { documentId: 'd1', versionId: 'v1' },
+      { documentId: 'd2', versionId: 'v2' },
+    ]),
+  );
   assert.deepEqual(
     [...got],
     [['d1', { versionId: 'v1', title: 'One', labels: ['x'] }]],
@@ -199,7 +204,9 @@ test('DC-76 a missing body fails the read with an integrity error, not not-avail
     { rows: [] }, // no content row
   ]);
   await assert.rejects(
-    readDocumentAt(fake.tx, { ref, documentId: 'doc-1', authorize: allow }),
+    fake.within((tx) =>
+      readDocumentAt(tx, { ref, documentId: 'doc-1', authorize: allow }),
+    ),
     CorruptContentError,
   );
 });
@@ -211,11 +218,13 @@ test('DC-67 DC-76 indexed text that does not match its digest is never returned;
   tampered[2] = { rows: [{ digest: digestOf('original'), text: 'tampered' }] };
   tampered.push({ rows: [] }); // no committed content row
   await assert.rejects(
-    readDocumentAt(fakeTx(tampered).tx, {
-      ref,
-      documentId: 'doc-1',
-      authorize: allow,
-    }),
+    fakeTx(tampered).within((tx) =>
+      readDocumentAt(tx, {
+        ref,
+        documentId: 'doc-1',
+        authorize: allow,
+      }),
+    ),
     CorruptContentError,
   );
 });

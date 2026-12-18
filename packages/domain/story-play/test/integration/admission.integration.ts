@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { setCapabilities, removeMember } from '@offscreen/stories';
-import type { Db, Tx } from '@offscreen/db';
+import type { Db } from '@offscreen/db';
+import { financeTransaction } from '@offscreen/usage/composition';
 import { Client } from 'pg';
 import {
   IsolationLevelRefused,
@@ -32,6 +33,7 @@ import {
   seedStory,
   setAttemptStatus,
 } from '../fixtures/rows.js';
+import { withTransaction } from '../fixtures/db-override.js';
 import { seedPassage } from '../fixtures/publication.js';
 import {
   closeAttemptOperation,
@@ -293,14 +295,13 @@ test('one live attempt per admission: a second running or sealed attempt violate
 
 /** The launch database of `h`, keeping the transaction's locks until `hold` resolves. */
 const heldDb = (hold: () => Promise<void>): Db =>
-  ({
-    transaction: (body: (tx: Tx) => Promise<unknown>, config: never) =>
-      h.db.transaction(async (tx) => {
-        const value = await body(tx);
-        await hold();
-        return value;
-      }, config),
-  }) as unknown as Db;
+  withTransaction(h.db, (body, config) =>
+    h.db.transaction(async (tx) => {
+      const value = await body(tx);
+      await hold();
+      return value;
+    }, config),
+  );
 
 const launchOn = (db: Db, p: Player, q: Quoted) =>
   launchStory(db, h.deps(), p.actor, {
@@ -449,11 +450,10 @@ test('a command outside READ COMMITTED is refused and writes nothing', async () 
   });
 
   // Each composer checks first: the finance lock handle is never reached.
-  const inRepeatableRead = ((
-    db: Db,
-    body: (tx: Tx, fin: never) => Promise<unknown>,
-  ) =>
-    db.transaction((tx) => body(tx, undefined as never), repeatable)) as never;
+  const repeatableReadDb = (db: Db): Db =>
+    withTransaction(db, (body) => db.transaction(body, repeatable));
+  const inRepeatableRead: typeof financeTransaction = (db, body) =>
+    financeTransaction(repeatableReadDb(db), body);
   const p = await h.player();
   const q = await h.quote(p);
   await writesNothing(() =>
@@ -463,10 +463,7 @@ test('a command outside READ COMMITTED is refused and writes nothing', async () 
     ),
   );
   const prepared = await h.quotePrepared(p);
-  const forced = {
-    transaction: (body: (tx: Tx) => Promise<unknown>) =>
-      h.db.transaction(body, repeatable),
-  } as unknown as Db;
+  const forced = repeatableReadDb(h.db);
   await writesNothing(() =>
     assert.rejects(launchOn(forced, p, prepared), isRefusal),
   );

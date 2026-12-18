@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Db, Tx } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { headRow } from '../fixtures/rows.js';
+import { insertedRow } from '../fixtures/scripted-world.js';
 import {
   continuationAfter,
   openingAfter,
@@ -22,27 +24,24 @@ import { createFence } from '../../src/writing/attempts/fence.js';
 
 /** The values `persistAdmission` inserts for one admission, without its generated id. */
 async function inserted(admission: NewAdmission) {
-  let values: Record<string, unknown> = {};
-  const tx = {
-    insert: () => ({
-      values: (row: Record<string, unknown>) => {
-        values = row;
-        return Promise.resolve();
-      },
-    }),
-  } as unknown as Tx;
+  const { db, statements } = scriptedDatabase(() => []);
   const root =
     admission.purpose === 'initialization' ||
     admission.purpose === 'prepared-opening';
-  const id = await persistAdmission(tx, {
-    storyId: 's',
-    admission,
-    memberId: 'm',
-    configurationRevision: 1,
-    intent: 'i',
-    ...(root ? { executionMode: 'scripted' as const } : {}),
-  });
-  const { id: insertedId, ...row } = values;
+  const id = await db.transaction((tx) =>
+    persistAdmission(tx, {
+      storyId: 's',
+      admission,
+      memberId: 'm',
+      configurationRevision: 1,
+      intent: 'i',
+      ...(root ? { executionMode: 'scripted' as const } : {}),
+    }),
+  );
+  const { id: insertedId, ...row } = headRow(
+    statements.filter((s) => s.text.startsWith('insert')).map(insertedRow),
+    'expected the admission insert',
+  );
   assert.equal(insertedId, id);
   return row;
 }
@@ -133,7 +132,7 @@ test('an opening or continuation needs a published head of the matching kind and
 });
 
 // No database: every command below is refused before a transaction is opened.
-const noDb = undefined as unknown as Db;
+const noDb = scriptedDatabase(() => []).db;
 const actor = { userId: 'u1' };
 const STORY = '00000000-0000-4000-8000-000000000001';
 const OTHER = '00000000-0000-4000-8000-000000000002';

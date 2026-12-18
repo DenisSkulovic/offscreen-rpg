@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { AuthorityDenied } from '@offscreen/stories';
 import type { Db } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { selectAnswer } from '../fixtures/scripted-world.js';
 import { createHintPublisher, hintChannel } from '../../src/progress/hints.js';
 import type { PlayerSnapshot } from '../../src/progress/player-phase.js';
 import {
@@ -18,35 +20,14 @@ const ACTOR = { userId: 'user-1' };
 
 /** A member row read through any drizzle builder chain. */
 function fakeDb(member: () => boolean): Db {
-  const query = (): unknown => {
-    const builder: object = new Proxy(
-      {},
-      {
-        get: (_target, name) =>
-          name === 'then'
-            ? (resolve: (rows: unknown[]) => void) => {
-                resolve(
-                  member()
-                    ? [
-                        {
-                          id: STORY,
-                          canAdmin: true,
-                          canRead: true,
-                          canPlay: true,
-                        },
-                      ]
-                    : [],
-                );
-              }
-            : () => builder,
-      },
-    );
-    return builder;
-  };
-  return {
-    transaction: (run: (tx: unknown) => unknown) =>
-      Promise.resolve(run({ select: query })),
-  } as unknown as Db;
+  return scriptedDatabase(
+    ({ text }) =>
+      selectAnswer(text, () =>
+        member()
+          ? [{ id: STORY, canAdmin: true, canRead: true, canPlay: true }]
+          : [],
+      ) ?? [],
+  ).db;
 }
 
 function harness() {

@@ -14,10 +14,15 @@ import type {
 import { createFence } from '../../src/writing/attempts/fence.js';
 import type { Proposal } from '../../src/publication/proposal.js';
 import type { WriterPurpose } from '../../src/writing/policy.js';
-import type { SealContext } from '../../src/publication/submit-proposal.js';
+import type {
+  SealContext,
+  SealedProposal,
+} from '../../src/publication/submit-proposal.js';
+import { WRITER_PURPOSES } from '../../src/writing/policy.js';
 import type { WriterMission } from '../../src/writing/compose.js';
 import { insertPublication, seedFoundation } from './publication.js';
 import type { Client } from 'pg';
+import { z } from 'zod';
 import type { Tx } from '@offscreen/db';
 import type { StoryPlayFixture } from './postgres.js';
 import {
@@ -107,6 +112,47 @@ export function initProposal(extra: Extra = {}): Proposal {
     releaseDrafts: [],
     ...extra,
   };
+}
+
+const storedProposalSchema = z.strictObject({
+  purpose: z.enum(WRITER_PURPOSES),
+  baseEdition: z.number(),
+  changes: z.array(
+    z.strictObject({
+      documentId: z.string(),
+      kind: z.enum(['added', 'modified', 'moved', 'removed']),
+      baseVersionId: z.string().nullable(),
+      path: z.string().nullable(),
+      bodySha256: z.string().nullable(),
+      revision: z.number(),
+    }),
+  ),
+  passage: z
+    .strictObject({
+      kind: z.enum(['direct', 'selected-file']),
+      digest: z.string(),
+      documentId: z.string().nullable(),
+      baseVersionId: z.string().nullable(),
+      path: z.string().nullable(),
+      revision: z.number().nullable(),
+    })
+    .nullable(),
+  offeredIntentions: z.json(),
+  privateRetain: z.array(
+    z.strictObject({
+      path: z.string(),
+      digest: z.string(),
+      byteLength: z.number(),
+    }),
+  ),
+  releaseDrafts: z.array(z.string()),
+});
+
+/** The stored sealed proposal of an attempt row, checked against its shape. */
+export function storedProposal(row: {
+  sealed_proposal: Record<string, unknown> | null;
+}): SealedProposal {
+  return storedProposalSchema.parse(row.sealed_proposal);
 }
 
 /** The attempt's seal-relevant row. */

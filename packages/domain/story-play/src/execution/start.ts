@@ -1,7 +1,5 @@
-import {
-  WorkflowExecutionAlreadyStartedError,
-  type Client,
-} from '@temporalio/client';
+import { WorkflowExecutionAlreadyStartedError } from '@temporalio/client';
+import type { Duration } from '@temporalio/common';
 import { sql } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
 import type { CommandResult } from '../commands/run-command.js';
@@ -19,9 +17,44 @@ export const attemptWorkflowId = (attemptId: string): string =>
 /** How long a request waits for Temporal before it leaves the start to the reconciler. */
 const REQUEST_START_DEADLINE_MS = 5_000;
 
+/** What story play uses of the Temporal Client; the real `Client` satisfies it. */
+export interface TemporalClient {
+  readonly options: { readonly namespace: string };
+  withDeadline<T>(deadline: number, run: () => Promise<T>): Promise<T>;
+  readonly workflow: {
+    start(
+      workflowType: string,
+      options: {
+        readonly workflowId: string;
+        readonly taskQueue: string;
+        readonly args: [{ readonly attemptId: string }];
+        readonly workflowRunTimeout: Duration;
+        readonly workflowIdReusePolicy: 'REJECT_DUPLICATE';
+      },
+    ): Promise<unknown>;
+    getHandle(
+      workflowId: string,
+      runId?: string,
+    ): {
+      describe(): Promise<{
+        readonly type: string;
+        readonly workflowId: string;
+        readonly status: { readonly name: string };
+      }>;
+      cancel(): Promise<unknown>;
+    };
+  };
+  readonly workflowService: {
+    deleteWorkflowExecution(request: {
+      readonly namespace: string;
+      readonly workflowExecution: { readonly workflowId: string };
+    }): Promise<unknown>;
+  };
+}
+
 export interface AttemptStartDeps {
   /** Carries the namespace and the payload data converter. */
-  readonly client: Client;
+  readonly client: TemporalClient;
   readonly db: Db;
   readonly taskQueue: string;
 }

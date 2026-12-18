@@ -14,10 +14,10 @@ import { currentUserSchema } from '../src/schemas.js';
 
 const key = deriveOwnerTagKey('session-test-placeholder-secret-1234567');
 const headers = new Headers({ cookie: 'session=1' });
-const authReturning = (getSession: () => Promise<unknown>) =>
-  ({ api: { getSession }, ownerTagKey: key }) as unknown as Parameters<
-    typeof resolveSession
-  >[0];
+type SessionSource = Parameters<typeof resolveSession>[0];
+const authReturning = (
+  getSession: SessionSource['api']['getSession'],
+): SessionSource => ({ api: { getSession }, ownerTagKey: key });
 
 test('AN-20 an unexpected failure or a user that does not fit the projection rejects', async () => {
   await assert.rejects(

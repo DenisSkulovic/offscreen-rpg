@@ -90,11 +90,42 @@ export type WriterRuntime = Readonly<{
   policy: typeof WRITER_RUNTIME.policy;
 }>;
 
+function isJsonValue(value: unknown): value is JsonValue {
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean' ||
+    typeof value === 'number'
+  ) {
+    return true;
+  }
+  if (Array.isArray(value)) {
+    return value.every(isJsonValue);
+  }
+  return (
+    typeof value === 'object' &&
+    Object.values(value).every(
+      (member) => member === undefined || isJsonValue(member),
+    )
+  );
+}
+
+/**
+ * The policy as a JSON value. Mastra types its tool configuration as possibly holding functions;
+ * the pinned configuration holds only data, and a function member would refuse here.
+ */
+function jsonOf(value: WriterRuntime['policy']): JsonValue {
+  if (!isJsonValue(value)) {
+    throw new TypeError('the writer runtime policy must be plain JSON');
+  }
+  return value;
+}
+
 /** The running identity: the runtime with the tools, terminal and limits. */
 function runningIdentity(tools: ExecutionDefinition, runtime: WriterRuntime) {
   return {
     implementation: runtime.implementation,
-    policy: runtime.policy as unknown as JsonValue,
+    policy: jsonOf(runtime.policy),
     tools: tools.tools,
     terminal: tools.terminal,
     limits: tools.limits,

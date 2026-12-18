@@ -4,6 +4,9 @@ import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { Tx } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { queriesOf } from '../fixtures/queued-database.js';
+import { must } from '../fixtures/must.js';
 import { GrepMaskError, grepEdition } from '../../src/search/grep.js';
 import {
   scanPages,
@@ -206,7 +209,7 @@ test('the same call yields the same prefix whatever the page size or page byte b
 
 test('page statement: keyset order, window byte cap, first row always kept', () => {
   const q = new PgDialect().sqlToQuery(
-    buildPageQuery(drizzle.mock() as unknown as Tx, {
+    buildPageQuery(drizzle.mock(), {
       where: undefined,
       after: { path: 'a', documentId: '00000000-0000-4000-8000-000000000009' },
       size: 500,
@@ -281,7 +284,7 @@ test('narrowing decision: astral-sensitive `.`/`[^` and non-ASCII /i fall back t
 test('candidate where: regex predicate only when narrowing, masking and scope bound as parameters', () => {
   const dialect = new PgDialect();
   const render = (where: ReturnType<typeof buildCandidateWhere>) =>
-    dialect.sqlToQuery(where as never);
+    dialect.sqlToQuery(must(where));
   const plain = render(buildCandidateWhere(ref, '', new Set(), undefined));
   assert.doesNotMatch(plain.sql, / ~\*? /);
   assert.doesNotMatch(plain.sql, /starts_with|<> all/i);
@@ -307,34 +310,28 @@ test('candidate where: regex predicate only when narrowing, masking and scope bo
   assert.ok(full.params.includes('dir/'));
 });
 
-/** Transaction double answering the isolation, edition and indexed-edition checks of `grepEdition`. */
-function snapshotTx(
-  level = 'repeatable read',
-  indexed = true,
-  exists = true,
-): Tx {
+/** A scripted snapshot answering the isolation, edition and indexed-edition checks of `grepEdition`. */
+function snapshotTx(level = 'repeatable read', indexed = true, exists = true) {
+  const { db, statements } = scriptedDatabase((statement) => {
+    if (statement.text.includes('transaction_isolation')) {
+      return [{ level }];
+    }
+    if (statement.text.includes('collection_indexed_edition')) {
+      return [{ indexed }];
+    }
+    return /^\s*select\b/i.test(statement.text) && exists
+      ? [{ edition: 3 }]
+      : [];
+  });
   return {
-    select: () => ({
-      from: () => ({
-        where: () => Promise.resolve(exists ? [{ edition: 3 }] : []),
-      }),
-    }),
-    execute: (query: Parameters<PgDialect['sqlToQuery']>[0]) => {
-      const text = new PgDialect().sqlToQuery(query).sql;
-      if (text.includes('transaction_isolation')) {
-        return Promise.resolve({ rows: [{ level }] });
-      }
-      if (text.includes('collection_indexed_edition')) {
-        return Promise.resolve({ rows: [{ indexed }] });
-      }
-      return Promise.resolve({ rows: [] });
-    },
-  } as unknown as Tx;
+    run: <T>(read: (tx: Tx) => Promise<T>) => db.transaction(read),
+    queries: () => queriesOf(statements),
+  };
 }
 
 test('on-demand page query: sizes from collection_content, no text and no collection_search_*', () => {
   const q = new PgDialect().sqlToQuery(
-    buildOnDemandPageQuery(drizzle.mock() as unknown as Tx, {
+    buildOnDemandPageQuery(drizzle.mock(), {
       where: undefined,
       after: undefined,
       size: 500,
@@ -362,14 +359,16 @@ test('DC-77 grepEdition refuses a transaction that is not one REPEATABLE READ sn
   let fetcherBuilt = false;
   for (const level of ['read committed', 'serializable']) {
     await assert.rejects(
-      grepEdition(
-        snapshotTx(level),
-        ref,
-        { pattern: 'foo', path: '', caseSensitive: true, ...bound() },
-        () => {
-          fetcherBuilt = true;
-          return stubFetcher([]).fetch;
-        },
+      snapshotTx(level).run((tx) =>
+        grepEdition(
+          tx,
+          ref,
+          { pattern: 'foo', path: '', caseSensitive: true, ...bound() },
+          () => {
+            fetcherBuilt = true;
+            return stubFetcher([]).fetch;
+          },
+        ),
       ),
       /REPEATABLE READ/,
     );
@@ -380,63 +379,52 @@ test('DC-77 grepEdition refuses a transaction that is not one REPEATABLE READ sn
 test('grepEdition: an on-demand edition is never narrowed and never reads collection_search_*', async () => {
   let seen: { sql: string; params: unknown[] } | undefined;
   let source: string | undefined;
-  await grepEdition(
-    snapshotTx('repeatable read', false),
-    ref,
-    { pattern: '^foo', path: '', caseSensitive: false, ...bound() },
-    (_tx, { where, source: pageSource }) => {
-      seen = new PgDialect().sqlToQuery(where as never);
-      source = pageSource;
-      return stubFetcher([]).fetch;
-    },
+  await snapshotTx('repeatable read', false).run((tx) =>
+    grepEdition(
+      tx,
+      ref,
+      { pattern: '^foo', path: '', caseSensitive: false, ...bound() },
+      (_tx, { where, source: pageSource }) => {
+        seen = new PgDialect().sqlToQuery(must(where));
+        source = pageSource;
+        return stubFetcher([]).fetch;
+      },
+    ),
   );
   assert.equal(source, 'on-demand');
   assert.doesNotMatch(seen?.sql ?? '', / ~\*? |collection_search_/);
   assert.ok(!seen?.params.includes('(?n)^foo'));
 });
 
-/** A transaction that records every statement, to prove a refusal reads nothing. */
-function recordingTx() {
-  const tx = snapshotTx();
-  const statements = { count: 0 };
-  const recorded = {
-    select: () => {
-      statements.count += 1;
-      return tx.select();
-    },
-    execute: (query: never) => {
-      statements.count += 1;
-      return tx.execute(query);
-    },
-  } as unknown as Tx;
-  return { tx: recorded, statements };
-}
-
 test('DC-55 DC-88 a pattern over 1,000 characters, with NUL or outside the dialect is refused before any read', async () => {
-  const { tx, statements } = recordingTx();
+  const snapshot = snapshotTx();
   for (const pattern of ['a'.repeat(1001), 'a\0b', '\\w+', '(foo)\\1']) {
     await assert.rejects(
-      grepEdition(tx, ref, {
-        pattern,
-        path: '',
-        caseSensitive: true,
-        ...bound(),
-      }),
+      snapshot.run((tx) =>
+        grepEdition(tx, ref, {
+          pattern,
+          path: '',
+          caseSensitive: true,
+          ...bound(),
+        }),
+      ),
       UnsupportedGrepPatternError,
       pattern.slice(0, 20),
     );
   }
-  assert.equal(statements.count, 0);
-  await grepEdition(
-    tx,
-    ref,
-    { pattern: 'a'.repeat(1000), path: '', caseSensitive: true, ...bound() },
-    () => stubFetcher([]).fetch,
+  assert.equal(snapshot.queries().length, 0);
+  await snapshot.run((tx) =>
+    grepEdition(
+      tx,
+      ref,
+      { pattern: 'a'.repeat(1000), path: '', caseSensitive: true, ...bound() },
+      () => stubFetcher([]).fetch,
+    ),
   );
 });
 
 test('DC-58 DC-88 grep refuses a mask over 5,000 ids or with a non-UUID id before any read', async () => {
-  const { tx, statements } = recordingTx();
+  const snapshot = snapshotTx();
   for (const [ids, reason] of [
     [new Set(['not-a-uuid']), 'invalid-masked-id'],
     [
@@ -450,29 +438,33 @@ test('DC-58 DC-88 grep refuses a mask over 5,000 ids or with a non-UUID id befor
     ],
   ] as const) {
     await assert.rejects(
-      grepEdition(tx, ref, {
-        pattern: 'a',
-        path: '',
-        caseSensitive: true,
-        maskedDocumentIds: ids,
-        ...bound(),
-      }),
+      snapshot.run((tx) =>
+        grepEdition(tx, ref, {
+          pattern: 'a',
+          path: '',
+          caseSensitive: true,
+          maskedDocumentIds: ids,
+          ...bound(),
+        }),
+      ),
       (e: unknown) => e instanceof GrepMaskError && e.reason === reason,
     );
   }
-  assert.equal(statements.count, 0);
+  assert.equal(snapshot.queries().length, 0);
 });
 
 test('grepEdition: a narrowable pattern is passed to PostgreSQL with the (?n) source', async () => {
   let seen: { sql: string; params: unknown[] } | undefined;
-  await grepEdition(
-    snapshotTx(),
-    ref,
-    { pattern: '^foo', path: '', caseSensitive: false, ...bound() },
-    (_tx, { where }) => {
-      seen = new PgDialect().sqlToQuery(where as never);
-      return stubFetcher([]).fetch;
-    },
+  await snapshotTx().run((tx) =>
+    grepEdition(
+      tx,
+      ref,
+      { pattern: '^foo', path: '', caseSensitive: false, ...bound() },
+      (_tx, { where }) => {
+        seen = new PgDialect().sqlToQuery(must(where));
+        return stubFetcher([]).fetch;
+      },
+    ),
   );
   assert.ok(seen?.params.includes('(?n)^foo'));
   assert.match(seen?.sql ?? '', / ~\* /);
@@ -480,14 +472,17 @@ test('grepEdition: a narrowable pattern is passed to PostgreSQL with the (?n) so
 
 test('DC-57 a grep of an edition that does not exist returns not-available and is never searched', async () => {
   let fetcherBuilt = false;
-  const outcome: unknown = await grepEdition(
-    snapshotTx('repeatable read', true, false),
-    ref,
-    { pattern: 'foo', path: '', caseSensitive: true, ...bound() },
-    () => {
-      fetcherBuilt = true;
-      return stubFetcher([]).fetch;
-    },
+  const outcome: unknown = await snapshotTx('repeatable read', true, false).run(
+    (tx) =>
+      grepEdition(
+        tx,
+        ref,
+        { pattern: 'foo', path: '', caseSensitive: true, ...bound() },
+        () => {
+          fetcherBuilt = true;
+          return stubFetcher([]).fetch;
+        },
+      ),
   );
   assert.deepEqual(outcome, { kind: 'not-available' });
   assert.equal(fetcherBuilt, false);

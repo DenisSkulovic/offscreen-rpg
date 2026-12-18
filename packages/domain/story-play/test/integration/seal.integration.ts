@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
+import { withTransaction } from '../fixtures/db-override.js';
 import { Client } from 'pg';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import { LocalToolRefusal } from '@offscreen/agents/composition';
@@ -23,7 +24,6 @@ import { runWriterTurn } from '../../src/writing/run.js';
 import {
   sealedDigestOf,
   sealProposal,
-  type SealedProposal,
 } from '../../src/publication/submit-proposal.js';
 import { submitProposalOperation } from '../../src/writing/tools/submit.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
@@ -41,6 +41,7 @@ import {
   scriptedPorts,
   sealContext,
   sealFacts,
+  storedProposal,
   sealInvocation,
   toolCall,
 } from '../fixtures/seal.js';
@@ -124,27 +125,21 @@ function aroundSealTransaction(
   },
 ): Db {
   let transactions = 0;
-  return {
-    execute: db.execute.bind(db),
-    transaction: async (
-      run: Parameters<Db['transaction']>[0],
-      config?: Parameters<Db['transaction']>[1],
-    ) => {
-      transactions += 1;
-      if (transactions !== 2) {
-        return db.transaction(run, config);
-      }
-      await hooks.before?.();
-      const result = await db.transaction(async (tx) => {
-        hooks.start?.(tx);
-        const value = await run(tx);
-        hooks.body?.();
-        return value;
-      }, config);
-      hooks.committed?.();
-      return result;
-    },
-  } as unknown as Db;
+  return withTransaction(db, async (run, config) => {
+    transactions += 1;
+    if (transactions !== 2) {
+      return db.transaction(run, config);
+    }
+    await hooks.before?.();
+    const result = await db.transaction(async (tx) => {
+      hooks.start?.(tx);
+      const value = await run(tx);
+      hooks.body?.();
+      return value;
+    }, config);
+    hooks.committed?.();
+    return result;
+  });
 }
 
 /** Holds one lock in another session while `run` executes. */
@@ -226,7 +221,7 @@ test('a seal replay after a lost acknowledgement resolves to the same sealed dig
   assert.equal(
     sealedDigestOf(
       { storyId: h.storyId, attemptId: h.attemptId },
-      row.sealed_proposal as unknown as SealedProposal,
+      storedProposal(row),
     ),
     sealed,
   );
@@ -496,7 +491,7 @@ test('a seal racing a write is serialized by the working_set lock: the write que
     // The seal captured the pre-write body; the write appended nothing.
     const row = await attemptRow(h);
     assert.equal(row.status, 'sealed');
-    const passage = (row.sealed_proposal as unknown as SealedProposal).passage;
+    const passage = storedProposal(row).passage;
     assert.equal(passage?.digest, digest('before the seal'));
   } finally {
     await holder.end();
@@ -687,7 +682,7 @@ test('a direct passage is stored through putContent; an erased digest is refused
   assert.equal(content.media_type, 'text/plain; charset=utf-8');
   assert.equal(content.n, Buffer.byteLength(text));
   const row = await attemptRow(h);
-  const passage = (row.sealed_proposal as unknown as SealedProposal).passage;
+  const passage = storedProposal(row).passage;
   assert.deepEqual(
     {
       kind: passage?.kind,
@@ -921,8 +916,7 @@ test('retaining: a real working scratch file is snapshotted; an untouched base d
     probe.invocation,
     live,
   );
-  const sealed = (await attemptRow(h))
-    .sealed_proposal as unknown as SealedProposal;
+  const sealed = storedProposal(await attemptRow(h));
   assert.deepEqual(sealed.privateRetain, [
     {
       path: '/scratch/notes/n.md',
@@ -1019,7 +1013,7 @@ test('composeWriterMission over the real database: read a base document, grep th
   const row = await attemptRow(h);
   assert.equal(row.status, 'sealed');
   assert.ok(row.sealed_digest);
-  const sealed = row.sealed_proposal as unknown as SealedProposal;
+  const sealed = storedProposal(row);
   assert.deepEqual(
     sealed.changes.map((c) => [c.kind, c.path, c.bodySha256]),
     [
@@ -1242,8 +1236,7 @@ test('a selection that changes between preflight and the seal transaction is sel
   });
   await assertRefused(h, proposal, 'selection-changed', db);
   await assertSeals(h, proposal);
-  const sealed = (await attemptRow(h))
-    .sealed_proposal as unknown as SealedProposal;
+  const sealed = storedProposal(await attemptRow(h));
   assert.equal(sealed.passage?.digest, digest('a later body'));
 });
 

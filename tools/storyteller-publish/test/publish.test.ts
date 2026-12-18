@@ -32,6 +32,7 @@ import {
   publishProfile,
 } from '../src/outcome.js';
 import type { Db } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
 
 const testDir = dirname(fileURLToPath(import.meta.url));
 const packageRoot = join(testDir, '..', '..');
@@ -521,7 +522,9 @@ function must<T>(value: T | null | undefined, what = 'value'): T {
 
 /** The recovery tests inject every database step, so the database is never touched; the double only has to type as a Db. */
 function fakeDb(): Db {
-  return {} as unknown as Db;
+  return scriptedDatabase((statement) => {
+    throw new Error(`the database was touched: ${statement.text}`);
+  }).db;
 }
 
 test('the publish recovery path: an unknown outcome settles only on the exact release', async () => {

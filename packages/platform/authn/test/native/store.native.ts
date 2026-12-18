@@ -194,7 +194,7 @@ test('AN-45 the instance sends no telemetry, though the SDK would if it were on'
   const settle = () => new Promise((done) => setTimeout(done, 500));
   try {
     const product = createAuth(runtimeStore().db, CONFIG);
-    await (product as unknown as { $context: Promise<unknown> }).$context;
+    await product.$context;
     await client(product).signIn({ id: 406, email: 'a406@example.test' });
     await settle();
     assert.deepEqual(received, []);

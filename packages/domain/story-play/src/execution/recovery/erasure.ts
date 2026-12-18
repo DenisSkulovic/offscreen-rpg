@@ -1,10 +1,10 @@
-import { isGrpcServiceError, type Client } from '@temporalio/client';
+import { isGrpcServiceError } from '@temporalio/client';
 import { WorkflowNotFoundError } from '@temporalio/common';
 import { sql } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
 import { CONTENT_SCOPE_LOCK_CLASS } from '../../content/locks.js';
 import { closeUnboundAttempt } from '../../writing/attempts/close.js';
-import { attemptWorkflowId } from '../start.js';
+import { attemptWorkflowId, type TemporalClient } from '../start.js';
 
 /*
  * Temporal history of erased content (shared contracts §3.3, DUR §9). `erasure_pending_at`
@@ -38,7 +38,7 @@ const CLOSED_STATUSES: ReadonlySet<string> = new Set([
  * any other status reads `open`, and a failed or foreign-namespace lookup throws.
  */
 export async function recordedExecutionState(
-  client: Client,
+  client: TemporalClient,
   executorRef: string,
 ): Promise<'open' | 'closed' | 'absent'> {
   const [namespace, workflowId, runId] = JSON.parse(executorRef) as string[];
@@ -67,7 +67,7 @@ export type ExecutionStep =
   | 'waiting';
 
 async function executionState(
-  client: Client,
+  client: TemporalClient,
   workflowId: string,
 ): Promise<'open' | 'closed' | 'absent'> {
   try {
@@ -82,7 +82,7 @@ async function executionState(
 }
 
 async function deleteExecution(
-  client: Client,
+  client: TemporalClient,
   workflowId: string,
 ): Promise<void> {
   try {
@@ -104,7 +104,7 @@ export interface AdvanceErasureDeps {
 
 /** One step for one marked attempt. Repeating it is safe. */
 export async function advanceErasure(
-  client: Client,
+  client: TemporalClient,
   db: Db,
   attempt: ErasurePending,
   deps: AdvanceErasureDeps = {},
@@ -185,7 +185,7 @@ async function markStoryAttempts(db: Db, storyId: string): Promise<void> {
  * are already over and asks the running ones to cancel.
  */
 export async function deleteStoryExecutions(
-  client: Client,
+  client: TemporalClient,
   db: Db,
   storyId: string,
 ): Promise<DeletedExecutions> {

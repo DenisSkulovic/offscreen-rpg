@@ -116,11 +116,6 @@ test('a multi-page grep with a concurrent working rename and a Collections remov
     });
     assert.equal(added.kind, 'committed', JSON.stringify(added));
     edition = added.edition;
-    for (const c of added.changed) {
-      (h.base.documents as Map<string, never>).set(c.path, {
-        documentId: c.documentId,
-      } as never);
-    }
   }
   await migrate(`update working_set set base_edition = $2 where id = $1`, [
     h.setId,

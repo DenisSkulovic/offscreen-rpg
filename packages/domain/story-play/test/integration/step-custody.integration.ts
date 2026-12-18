@@ -8,6 +8,7 @@ import {
   bindExecution,
   financeTransaction,
 } from '@offscreen/usage/composition';
+import type { StepRequest } from '@offscreen/models/execution';
 import { AuthorityDenied } from '@offscreen/stories';
 import { eraseContent } from '../../src/content/erase.js';
 import { executorRefOf, type RunRef } from '../../src/writing/attempts/bind.js';
@@ -647,7 +648,14 @@ test('a wire-unstable try satisfies the table constraints and replays', async ()
       value: { status: 'failed', reason: 'wire-unstable' },
     },
   };
-  const check = () => prepareStableWire(h.db, invoker, {} as never, step);
+  const request: StepRequest = {
+    instructions: '',
+    messages: [],
+    toolChoice: 'none',
+    maxOutputTokens: 1,
+    abortSignal: new AbortController().signal,
+  };
+  const check = () => prepareStableWire(h.db, invoker, request, step);
   assert.deepEqual(await check(), expected, h.errors.join());
   assert.deepEqual(await check(), expected);
   const stepRows = await steps(r);

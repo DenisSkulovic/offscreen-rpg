@@ -112,22 +112,21 @@ test.describe('a running server', () => {
   test('WEB-25 the sign-in page runs under its policy without a violation', async ({
     page,
   }) => {
+    const violations: string[] = [];
+    await page.exposeFunction('reportViolation', (report: string) => {
+      violations.push(report);
+    });
     await page.addInitScript(() => {
-      (window as unknown as { violations: string[] }).violations = [];
       document.addEventListener('securitypolicyviolation', (event) => {
-        (window as unknown as { violations: string[] }).violations.push(
-          `${event.violatedDirective} ${event.blockedURI}`,
-        );
+        void (
+          window as Window & { reportViolation?: (report: string) => void }
+        ).reportViolation?.(`${event.violatedDirective} ${event.blockedURI}`);
       });
     });
     await page.goto(`${web.origin}/sign-in`);
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
     await page.waitForLoadState('networkidle');
-    expect(
-      await page.evaluate(
-        () => (window as unknown as { violations: string[] }).violations,
-      ),
-    ).toEqual([]);
+    expect(violations).toEqual([]);
   });
 
   test('WEB-35 readiness answers 200 and is never cached', async ({

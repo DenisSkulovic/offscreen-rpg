@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Db } from '@offscreen/db';
+import { reachedTransactionDatabase } from '../fixtures/reached-transaction.js';
 import { canonicalDigest } from '../../src/operations.js';
 import {
   createCollection,
@@ -10,18 +10,6 @@ import {
 
 const uuid = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const alice = { userId: 'alice' };
-
-/** A database double that records each transaction it is asked to open and runs none. */
-function fakeDb() {
-  const opened: string[] = [];
-  const db = {
-    transaction: () => {
-      opened.push('begin');
-      return Promise.resolve({ kind: 'reached-transaction' });
-    },
-  } as unknown as Db;
-  return { db, opened };
-}
 
 test('the digest ignores key order and undefined members', () => {
   const left = canonicalDigest('set-grant-role', alice, {
@@ -73,16 +61,16 @@ test('DC-2 DC-86 an empty, overlong or NUL title or a non-UUID operation id is i
     { operationId: uuid, title: 'a\0b' },
     { operationId: 'not-a-uuid', title: 'Folklore' },
   ]) {
-    const fake = fakeDb();
+    const fake = reachedTransactionDatabase();
     const result = await createCollection(fake.db, alice, input);
     assert.equal(result.kind, 'invalid-input', JSON.stringify(input));
-    assert.deepEqual(fake.opened, []);
+    assert.equal(fake.opened(), 0);
   }
   // 200 characters, counted in code points, are accepted and reach the write.
   for (const title of ['a'.repeat(200), '😀'.repeat(200)]) {
-    const fake = fakeDb();
+    const fake = reachedTransactionDatabase();
     await createCollection(fake.db, alice, { operationId: uuid, title });
-    assert.deepEqual(fake.opened, ['begin']);
+    assert.equal(fake.opened(), 1);
   }
 });
 
@@ -94,18 +82,18 @@ test('DC-3 a role other than owner, editor or reader is invalid-input and opens 
     role,
   });
   for (const role of ['admin', 'Owner', '', 'public']) {
-    const fake = fakeDb();
+    const fake = reachedTransactionDatabase();
     assert.equal(
       (await setGrantRole(fake.db, alice, grant(role))).kind,
       'invalid-input',
       role,
     );
-    assert.deepEqual(fake.opened, []);
+    assert.equal(fake.opened(), 0);
   }
   for (const role of ['owner', 'editor', 'reader']) {
-    const fake = fakeDb();
+    const fake = reachedTransactionDatabase();
     await setGrantRole(fake.db, alice, grant(role));
-    assert.deepEqual(fake.opened, ['begin'], role);
+    assert.equal(fake.opened(), 1, role);
   }
 });
 
@@ -115,12 +103,12 @@ test('membership commands reject unknown members, bad ids and empty users before
     { collectionId: 'nope', operationId: uuid, userId: 'bob' },
     { collectionId: uuid, operationId: uuid, userId: '' },
   ]) {
-    const fake = fakeDb();
+    const fake = reachedTransactionDatabase();
     assert.equal(
       (await revokeGrant(fake.db, alice, input)).kind,
       'invalid-input',
       JSON.stringify(input),
     );
-    assert.deepEqual(fake.opened, []);
+    assert.equal(fake.opened(), 0);
   }
 });

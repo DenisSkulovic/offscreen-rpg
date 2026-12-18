@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getTableName, type SQL, type Table } from 'drizzle-orm';
-import { PgDialect } from 'drizzle-orm/pg-core';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { selectAnswer } from '../fixtures/scripted-world.js';
 import type { AttemptView } from '@offscreen/usage/composition';
 import {
   readLaunchStatus,
@@ -114,7 +114,7 @@ function fakeDb(world: World = {}) {
   const admissions = world.admissions ?? [admission()];
   const publications = world.publications ?? [];
   let receipt = world.receipt;
-  const rowsOf = (table: string, fields: string[]): unknown[] => {
+  const rowsOf = (table: string, fields: string[]): readonly object[] => {
     switch (table) {
       case 'story_play_command':
         return receipt
@@ -147,9 +147,7 @@ function fakeDb(world: World = {}) {
         ];
       case 'usage_attempt':
         // Usage's sum of settled costs reads one total row.
-        return fields.includes('total')
-          ? [{ total: '0' }]
-          : [attemptRow(SEND, world.usage?.attemptState ?? 'settled')];
+        return [attemptRow(SEND, world.usage?.attemptState ?? 'settled')];
       case 'usage_flag':
         return world.usage?.held
           ? [{ attemptId: SEND, kind: 'amount_conflict' }]
@@ -172,12 +170,6 @@ function fakeDb(world: World = {}) {
         if (fields.join() === 'id') {
           return admissions.filter((row) => row.baseSequence === 1);
         }
-        if (fields.join() === 'policy,block') {
-          return admissions.map((row) => ({
-            policy: row.openingPolicy,
-            block: row.openingBlock,
-          }));
-        }
         return admissions;
       case 'story_play_attempt':
         return world.attempts ?? [attempt()];
@@ -189,56 +181,40 @@ function fakeDb(world: World = {}) {
         throw new Error(`unexpected read of ${table}`);
     }
   };
-  const tx = {
-    select: (selection: Record<string, unknown> = {}) => ({
-      from: (table: Table) => {
-        const name = getTableName(table);
-        log.push(name);
-        const chain: Promise<unknown[]> = Object.assign(
-          Promise.resolve(rowsOf(name, Object.keys(selection))),
-          {
-            where: () => chain,
-            for: () => chain,
-            orderBy: () => chain,
-            limit: () => chain,
-            innerJoin: () => chain,
-          },
-        );
-        return chain;
-      },
-    }),
-    execute: (statement: SQL) => {
-      const { sql } = new PgDialect().sqlToQuery(statement);
-      if (sql.includes('lock_timeout')) {
-        log.push('lock timeout');
-        // The finance transaction restores the lock timeout it read.
-        return Promise.resolve({ rows: [{ previous: '0' }] });
-      } else if (sql.includes('clock_timestamp')) {
-        log.push('clock');
-        return Promise.resolve({ rows: [{ past: past.shift() }] });
-      } else if (sql.includes('pg_advisory_xact_lock(')) {
-        log.push('command lock');
-        if (world.lockError) {
-          throw new Error('query failed', {
-            cause: Object.assign(new Error('lock'), { code: world.lockError }),
-          });
-        }
-        if (world.lateReceipt) {
-          receipt = 'launch';
-        }
+  const { db } = scriptedDatabase(({ text }) => {
+    if (/^(begin|commit|rollback)/.test(text)) {
+      return [];
+    }
+    if (text.includes('lock_timeout')) {
+      log.push('lock timeout');
+      // The finance transaction restores the lock timeout it read.
+      return [{ previous: '0' }];
+    }
+    if (text.includes('clock_timestamp')) {
+      log.push('clock');
+      return [{ past: past.shift() }];
+    }
+    if (text.includes('pg_advisory_xact_lock(')) {
+      log.push('command lock');
+      if (world.lockError) {
+        return Object.assign(new Error('lock'), { code: world.lockError });
       }
-      return Promise.resolve({ rows: [] });
-    },
-  };
-  Object.assign(tx, {
-    selectDistinctOn: (_on: unknown, selection?: Record<string, unknown>) =>
-      tx.select(selection),
+      if (world.lateReceipt) {
+        receipt = 'launch';
+      }
+      return [];
+    }
+    if (text.includes('sum(')) {
+      // Usage's sum of settled costs reads one total row.
+      return [{ total: '0' }];
+    }
+    return (
+      selectAnswer(text, (table, fields) => {
+        log.push(table);
+        return rowsOf(table, fields);
+      }) ?? []
+    );
   });
-  const db = {
-    ...tx,
-    transaction: (run: (handle: unknown) => Promise<unknown>) =>
-      Promise.resolve(run(tx)),
-  } as unknown as Parameters<typeof readLaunchStatus>[0];
   return { db, log };
 }
 

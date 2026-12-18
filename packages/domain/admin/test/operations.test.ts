@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { drizzle } from 'drizzle-orm/pg-proxy';
-import type { Db } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import type { AdminCaller, SessionCheck } from '../src/authorization.js';
 import { errorCode } from '../src/failures.js';
 import { createAdminOperations } from '../src/operations.js';
@@ -47,6 +46,30 @@ const command = {
 
 type AuditRow = Record<string, unknown>;
 
+const camel = (column: string) =>
+  column.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+
+/** The rows of one multi-row audit INSERT, keyed by property name; `default` columns are left out. */
+function auditRowsOf(text: string, values: readonly unknown[]): AuditRow[] {
+  const [columnList = '', tuples = ''] = text
+    .slice(text.indexOf('('))
+    .split(') values ');
+  const columns = columnList.replace(/[("]/g, '').split(', ').map(camel);
+  return (tuples.match(/\(([^)]*)\)/g) ?? []).map((tuple) => {
+    const row: AuditRow = {};
+    tuple
+      .slice(1, -1)
+      .split(', ')
+      .forEach((cell, index) => {
+        const column = columns[index];
+        if (column !== undefined && cell !== 'default') {
+          row[column] = values[Number(cell.slice(1)) - 1];
+        }
+      });
+    return row;
+  });
+}
+
 /**
  * Real AuthN queries against two fake users; audit inserts are recorded. Usage is
  * not reachable here: any use of its database is recorded and fails. Everything from
@@ -56,50 +79,41 @@ function setup({
   grants = [enter, ...allOn('player')],
   sessions = [] as SessionCheck[],
   auditFails = false,
-  authnBlocks = undefined as Promise<void> | undefined,
+  sessionBlocks = undefined as Promise<void> | undefined,
   now = () => NOW,
   reportThrows = false,
 } = {}) {
   const events: string[] = [];
   const audit: AuditRow[][] = [];
   const queried: unknown[][] = [];
-  const reader = drizzle(async (_sql, params) => {
-    await authnBlocks;
-    events.push('authn');
-    queried.push(params);
-    const rows = ['player', 'other']
-      .filter((id) => params.includes(id))
-      .map((id) => [id, `Name of ${id}`, '2026-01-02 03:04:05']);
-    return { rows };
+  const { db } = scriptedDatabase(({ text, values }) => {
+    if (text.includes('insert into "admin"."access_audit"')) {
+      if (auditFails) {
+        return Object.assign(new Error('secret SQL'), { code: '57014' });
+      }
+      events.push('audit');
+      audit.push(auditRowsOf(text, values));
+      return [];
+    }
+    if (text.includes('from "user"')) {
+      events.push('authn');
+      queried.push([...values]);
+      return ['player', 'other']
+        .filter((id) => values.includes(id))
+        .map((id) => ({
+          id,
+          name: `Name of ${id}`,
+          createdAt: new Date('2026-01-02T03:04:05Z'),
+        }));
+    }
+    return [];
   });
-  const db = {
-    select: reader.select.bind(reader),
-    insert: () => ({
-      values: (rows: AuditRow[]) => {
-        if (auditFails) {
-          return Promise.reject(
-            Object.assign(new Error('secret SQL'), { code: '57014' }),
-          );
-        }
-        events.push('audit');
-        audit.push(rows);
-        return Promise.resolve();
-      },
-    }),
-  } as unknown as Db;
-  const usageDb = new Proxy(
-    {},
-    {
-      get: () => () => {
-        events.push('usage');
-        return Promise.reject(
-          Object.assign(new Error('Usage is not reachable'), {
-            code: '08006',
-          }),
-        );
-      },
-    },
-  ) as unknown as Db;
+  const { db: usageDb } = scriptedDatabase(() => {
+    events.push('usage');
+    return Object.assign(new Error('Usage is not reachable'), {
+      code: '08006',
+    });
+  });
   const failures: string[] = [];
   const operations = createAdminOperations({
     reportFailure: (step, error) => {
@@ -116,9 +130,10 @@ function setup({
   });
   const caller: AdminCaller = {
     actorId: 'staff',
-    recheckSession() {
+    async recheckSession() {
+      await sessionBlocks;
       events.push('session');
-      return Promise.resolve(sessions.shift() ?? 'current');
+      return sessions.shift() ?? 'current';
     },
   };
   return { operations, caller, events, audit, queried, failures };
@@ -349,7 +364,7 @@ test('four requests run at once, and shutdown waits for them', async () => {
     void 0;
   };
   const blocked = new Promise<void>((resolve) => (finish = resolve));
-  const { operations, caller, events } = setup({ authnBlocks: blocked });
+  const { operations, caller, events } = setup({ sessionBlocks: blocked });
   const running = [1, 2, 3, 4].map(() =>
     operations.readAccount(caller, 'player'),
   );
@@ -360,7 +375,10 @@ test('four requests run at once, and shutdown waits for them', async () => {
   const settled = operations.settled().then(() => (drained = true));
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(drained, false);
-  assert.deepEqual(events, []);
+  assert.deepEqual(events, [
+    ...Array<string>(4).fill('authn'),
+    ...Array<string>(4).fill('audit'),
+  ]);
 
   finish();
   await settled;

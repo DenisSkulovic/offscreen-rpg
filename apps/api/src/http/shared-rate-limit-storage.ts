@@ -46,12 +46,15 @@ export class SharedRateLimitStorage
   ): Promise<ThrottlerStorageRecord> {
     // Hashed: the throttler's keys carry account ids and client addresses.
     const shared = `rate:${createHash('sha256').update(key).digest('base64url')}`;
-    const [hits, , remaining] = (await redis
+    const [hits, , remaining] = await redis
       .multi()
       .incr(shared)
       .pExpire(shared, ttl, 'NX')
       .pTTL(shared)
-      .exec()) as unknown as [number, number, number];
+      .exec();
+    if (typeof hits !== 'number' || typeof remaining !== 'number') {
+      throw new Error('Unexpected Redis reply to the rate-limit transaction');
+    }
     const seconds = Math.max(1, Math.ceil(remaining / 1000));
     const isBlocked = hits > limit;
     return {

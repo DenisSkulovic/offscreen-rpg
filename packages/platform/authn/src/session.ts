@@ -10,13 +10,27 @@ export type SessionResolution =
   | { status: 'unauthenticated' }
   | { status: 'unavailable' };
 
+/** What the session read uses of the auth product: one read, answering the fields the projection needs. */
+type SessionSource = Readonly<{
+  ownerTagKey: Auth['ownerTagKey'];
+  api: Readonly<{
+    getSession(input: {
+      headers: Headers;
+      query: { disableCookieCache: boolean; disableRefresh: boolean };
+    }): Promise<{
+      user: { id: string; name: string; email: string };
+      session: { id: string };
+    } | null>;
+  }>;
+}>;
+
 /**
  * One verified, database-backed session read. Missing, expired or revoked sessions are
  * unauthenticated; a native storage failure is unavailable; anything else propagates so the
  * host answers a sanitized 500. No session refresh and no cookie cache.
  */
 export async function resolveSession(
-  auth: Pick<Auth, 'api' | 'ownerTagKey'>,
+  auth: SessionSource,
   headers: Headers,
 ): Promise<SessionResolution> {
   let session;

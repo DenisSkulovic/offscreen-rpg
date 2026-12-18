@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Db } from '@offscreen/db';
+import { reachedTransactionDatabase } from '../fixtures/reached-transaction.js';
 import {
   CHUNK_MAX_CP,
   chunkBounds,
@@ -32,15 +32,9 @@ const batch = (changes: unknown[]) => ({
  * requested: a refused batch must be refused before one opens.
  */
 async function apply(input: unknown) {
-  let opened = false;
-  const db = {
-    transaction: () => {
-      opened = true;
-      return Promise.resolve({ kind: 'reached-transaction' });
-    },
-  } as unknown as Db;
+  const { db, opened } = reachedTransactionDatabase();
   const result = await applyBatch(db, alice, input);
-  return { kind: result.kind, opened, result };
+  return { kind: result.kind, opened: opened() > 0, result };
 }
 
 /** Asserts the batch is refused as invalid-input with no transaction. */

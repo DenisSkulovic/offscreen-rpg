@@ -18,7 +18,12 @@ import type {
   LanguageModelV4,
   LanguageModelV4StreamPart,
 } from '@ai-sdk/provider';
-import type { ModelMessage, OutputInterface, StepResult, ToolSet } from 'ai';
+import type {
+  GenerateTextStepEndEvent,
+  ModelMessage,
+  OutputInterface,
+  ToolSet,
+} from 'ai';
 import type { LaneNativeResult } from './result.js';
 import type { LaneNativeRequest } from './execute-generation.js';
 import { invokeStep, type InvokeContext, type StepOutcome } from './invoke.js';
@@ -167,13 +172,14 @@ async function runStep(
     model: base,
     middleware: [guard.middleware],
   });
-  let step: StepResult<ToolSet, never> | undefined;
+  let step:
+    GenerateTextStepEndEvent<ToolSet, Record<string, unknown>> | undefined;
   const errors: unknown[] = [];
   const result = streamTextLowMemory({
     ...callOptions(request, timeout),
     model,
     onStepEnd: (event) => {
-      step = event as unknown as StepResult<ToolSet, never>;
+      step = event;
     },
     onError: ({ error }) => void errors.push(error),
   });
@@ -254,8 +260,7 @@ async function runStep(
       finishReason: step.finishReason,
       toolCalls: laneToolCalls(step.toolCalls),
       content: laneContent(step.content),
-      responseMessages: step.response
-        .messages as unknown as readonly ModelMessage[],
+      responseMessages: step.response.messages,
       ...(request.output !== undefined && step.finishReason === 'stop'
         ? { object }
         : {}),

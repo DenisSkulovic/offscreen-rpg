@@ -83,11 +83,11 @@ export async function removeMember(
 ): Promise<MemberResult> {
   const trusted = actorSchema.safeParse(actor);
   const parsed = targetSchema.safeParse(input);
-  if (!trusted.success || !parsed.success) {
-    return {
-      kind: 'invalid-input',
-      issues: issuesOf((trusted.error ?? parsed.error) as never),
-    };
+  if (!trusted.success) {
+    return { kind: 'invalid-input', issues: issuesOf(trusted.error) };
+  }
+  if (!parsed.success) {
+    return { kind: 'invalid-input', issues: issuesOf(parsed.error) };
   }
   const { storyId, userId } = parsed.data;
   return withAdmin(db, actor, storyId, userId, async (tx, target) => {
@@ -107,11 +107,11 @@ export async function setCapabilities(
 ): Promise<MemberResult> {
   const trusted = actorSchema.safeParse(actor);
   const parsed = capabilitiesSchema.safeParse(input);
-  if (!trusted.success || !parsed.success) {
-    return {
-      kind: 'invalid-input',
-      issues: issuesOf((trusted.error ?? parsed.error) as never),
-    };
+  if (!trusted.success) {
+    return { kind: 'invalid-input', issues: issuesOf(trusted.error) };
+  }
+  if (!parsed.success) {
+    return { kind: 'invalid-input', issues: issuesOf(parsed.error) };
   }
   const { storyId, userId, canAdmin, canRead, canPlay } = parsed.data;
   return withAdmin(db, actor, storyId, userId, async (tx, target) => {

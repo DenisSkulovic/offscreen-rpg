@@ -1,5 +1,5 @@
-import { eq, inArray, lt } from 'drizzle-orm';
-import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import { eq, inArray, is, lt } from 'drizzle-orm';
+import { PgDatabase } from 'drizzle-orm/pg-core';
 import type { AuthDatabase } from '../auth.js';
 import { session, user } from './tables.js';
 
@@ -11,10 +11,15 @@ import { session, user } from './tables.js';
 /*
  * Callers pass the client from `@offscreen/db`. Its Drizzle types come from the
  * CommonJS build and these tables from the ES module build, so TypeScript cannot
- * match the two; `AuthDatabase` accepts it.
+ * match the two; `AuthDatabase` accepts it, and the check below narrows it to the
+ * ES module type.
  */
-const drizzleOf = (db: AuthDatabase) =>
-  db as unknown as PgDatabase<PgQueryResultHKT>;
+const drizzleOf = (db: AuthDatabase) => {
+  if (!is(db, PgDatabase)) {
+    throw new TypeError('AuthN needs a PostgreSQL Drizzle database.');
+  }
+  return db;
+};
 
 export type AdminAccountRecord = Readonly<{
   userId: string;

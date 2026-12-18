@@ -268,10 +268,10 @@ export function sealedDigestOf(
     attempt_id: identity.attemptId,
     purpose: sealed.purpose,
     base_edition: sealed.baseEdition,
-    selection: sealed.changes as unknown as JsonValue,
-    passage: sealed.passage as unknown as JsonValue,
+    selection: sealed.changes.map((change) => ({ ...change })),
+    passage: sealed.passage === null ? null : { ...sealed.passage },
     offeredIntentions: sealed.offeredIntentions,
-    privateRetain: sealed.privateRetain as unknown as JsonValue,
+    privateRetain: sealed.privateRetain.map((file) => ({ ...file })),
     releaseDrafts: sealed.releaseDrafts,
   });
   return createHash('sha256').update(json, 'utf8').digest('hex');

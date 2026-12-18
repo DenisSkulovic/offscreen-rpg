@@ -19,6 +19,7 @@ import type { ExecutionMode } from '../schemas/selection.js';
 import { bindAttempt, executorRefOf } from '../writing/attempts/bind.js';
 import {
   compositionMatches,
+  type CompositionCapture,
   WRITER_RUNTIME,
 } from '../writing/composition-digest.js';
 import { createFence } from '../writing/attempts/fence.js';
@@ -106,7 +107,11 @@ const OPERATIONS = {
   startAttempt,
   reconcile,
   /** The admitted configuration revision of a story, for composition verification. */
-  readCapture: (db: Db, storyId: string, revision: number) =>
+  readCapture: (
+    db: Db,
+    storyId: string,
+    revision: number,
+  ): Promise<CompositionCapture> =>
     db.transaction((tx) => readCaptureForAdmission(tx, storyId, revision)),
 };
 
@@ -115,11 +120,11 @@ type Implementations = Omit<
   StoryPlayActivities,
   'reconcile' | 'generateStep'
 > & {
-  reconcile(): Promise<ReconcileReport>;
-  generateStep(
+  reconcile: () => Promise<ReconcileReport>;
+  generateStep: (
     input: GenerateStepActivityInput,
     stepFacts?: StepFacts,
-  ): Promise<Awaited<ReturnType<StoryPlayActivities['generateStep']>>>;
+  ) => Promise<Awaited<ReturnType<StoryPlayActivities['generateStep']>>>;
 };
 
 type Result<N extends keyof Implementations> = Awaited<
@@ -561,73 +566,106 @@ export function createActivities(
     }
   };
 
-  /** A result that cannot be read reports no detail; the Activity is unaffected. */
-  const detailOf = (
-    activity: keyof StoryPlayActivities,
-    result: unknown,
+  /** Reports, traces and runs one Activity; a result that cannot be read reports no detail. */
+  const instrument =
+    <I, R>(
+      activity: keyof StoryPlayActivities,
+      run: (input: I, stepFacts?: StepFacts) => Promise<R>,
+      detail: ((result: R) => CompletedDetail) | undefined,
+    ) =>
+    async (input: I): Promise<R> => {
+      const startedAt = performance.now();
+      const startedAtMs = Date.now();
+      const durationMs = () => Math.round(performance.now() - startedAt);
+      // Only `generateStep` takes it.
+      const stepFacts =
+        activity === 'generateStep' ? createStepFacts() : undefined;
+      report({ activity, event: 'started' });
+      try {
+        const result = await run(input, stepFacts);
+        report({
+          activity,
+          event: 'completed',
+          durationMs: durationMs(),
+          ...detailOf(detail, result),
+        });
+        trace(
+          activity,
+          input,
+          { kind: 'returned', result },
+          startedAtMs,
+          stepFacts,
+        );
+        return result;
+      } catch (error) {
+        const failure = sanitized(error);
+        report(
+          failure instanceof CancelledFailure
+            ? { activity, event: 'cancelled', durationMs: durationMs() }
+            : {
+                activity,
+                event: 'failed',
+                durationMs: durationMs(),
+                failureCode: failure.type,
+              },
+        );
+        trace(
+          activity,
+          input,
+          { kind: 'thrown', error: failure },
+          startedAtMs,
+          stepFacts,
+        );
+        throw failure;
+      }
+    };
+
+  const detailOf = <R>(
+    detail: ((result: R) => CompletedDetail) | undefined,
+    result: R,
   ): CompletedDetail => {
     try {
-      return COMPLETED_DETAIL[activity]?.(result as never) ?? {};
+      return detail?.(result) ?? {};
     } catch {
       return {};
     }
   };
 
-  return Object.fromEntries(
-    Object.entries(activities).map(
-      ([name, run]: [
-        string,
-        (input: never, stepFacts?: StepFacts) => Promise<unknown>,
-      ]) => [
-        name,
-        async (input: never) => {
-          const activity = name as keyof StoryPlayActivities;
-          const startedAt = performance.now();
-          const startedAtMs = Date.now();
-          const durationMs = () => Math.round(performance.now() - startedAt);
-          // Only `generateStep` takes it.
-          const stepFacts =
-            activity === 'generateStep' ? createStepFacts() : undefined;
-          report({ activity, event: 'started' });
-          try {
-            const result = await run(input, stepFacts);
-            report({
-              activity,
-              event: 'completed',
-              durationMs: durationMs(),
-              ...detailOf(activity, result),
-            });
-            trace(
-              activity,
-              input,
-              { kind: 'returned', result },
-              startedAtMs,
-              stepFacts,
-            );
-            return activity === 'reconcile' ? undefined : result;
-          } catch (error) {
-            const failure = sanitized(error);
-            report(
-              failure instanceof CancelledFailure
-                ? { activity, event: 'cancelled', durationMs: durationMs() }
-                : {
-                    activity,
-                    event: 'failed',
-                    durationMs: durationMs(),
-                    failureCode: failure.type,
-                  },
-            );
-            trace(
-              activity,
-              input,
-              { kind: 'thrown', error: failure },
-              startedAtMs,
-              stepFacts,
-            );
-            throw failure;
-          }
-        },
-      ],
+  const reconciled = instrument(
+    'reconcile',
+    activities.reconcile,
+    COMPLETED_DETAIL.reconcile,
+  );
+  return {
+    bind: instrument('bind', activities.bind, COMPLETED_DETAIL.bind),
+    abandon: instrument('abandon', activities.abandon, undefined),
+    generateStep: instrument(
+      'generateStep',
+      activities.generateStep,
+      undefined,
     ),
-  ) as unknown as StoryPlayActivities;
+    invokeTool: instrument('invokeTool', activities.invokeTool, undefined),
+    seal: instrument('seal', activities.seal, undefined),
+    recoverStep: instrument('recoverStep', activities.recoverStep, undefined),
+    releaseStep: instrument('releaseStep', activities.releaseStep, undefined),
+    recordNotInvoked: instrument(
+      'recordNotInvoked',
+      activities.recordNotInvoked,
+      undefined,
+    ),
+    closeFinance: instrument(
+      'closeFinance',
+      activities.closeFinance,
+      COMPLETED_DETAIL.closeFinance,
+    ),
+    publish: instrument('publish', activities.publish, COMPLETED_DETAIL.publish),
+    admitOpening: instrument(
+      'admitOpening',
+      activities.admitOpening,
+      COMPLETED_DETAIL.admitOpening,
+    ),
+    reconcile: async () => {
+      await reconciled(undefined);
+    },
+  };
 }

@@ -276,12 +276,10 @@ export async function sealPassage(
     changes: [
       ...Object.keys(files).map((p) => ({ path: `/story/${p}` })),
       ...(o.removed ?? []).map((p) => ({ removed: `/story/${p}` })),
-    ] as never,
+    ],
     privateRetain: o.privateRetain ?? [],
     releaseDrafts: o.releaseDrafts ?? [],
-    ...(o.intentions === undefined
-      ? {}
-      : { offeredIntentions: o.intentions as never }),
+    ...(o.intentions === undefined ? {} : { offeredIntentions: o.intentions }),
   });
   const probe = sealInvocation();
   const r = await sealProposal(

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getTableName, type SQL, type Table } from 'drizzle-orm';
-import { PgDialect } from 'drizzle-orm/pg-core';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { selectAnswer } from '../fixtures/scripted-world.js';
+import type { FinanceResult } from '@offscreen/usage/composition';
 import { prepareIntent, sha256Hex } from '../../src/commands/intent.js';
 import { launchStory, type LaunchDeps } from '../../src/commands/launch.js';
 import { fundingRefusalCode } from '../../src/commands/refusals.js';
@@ -127,7 +128,7 @@ interface World {
 /** Records each lock and read. It has no write, so any write fails the test. */
 function fakeDb(world: World = {}) {
   const log: string[] = [];
-  const rowsOf = (table: string): unknown[] => {
+  const rowsOf = (table: string): readonly object[] => {
     switch (table) {
       case 'usage_account':
         return [{ id: ID, enabled: world.payerEnabled ?? true, revision: 1n }];
@@ -141,44 +142,34 @@ function fakeDb(world: World = {}) {
         throw new Error(`unexpected read of ${table}`);
     }
   };
-  const tx = {
-    select: () => ({
-      from: (table: Table) => {
-        const name = getTableName(table);
-        log.push(name);
-        const chain: Promise<unknown[]> = Object.assign(
-          Promise.resolve(rowsOf(name)),
-          { where: () => chain, for: () => chain, limit: () => chain },
-        );
-        return chain;
-      },
-    }),
-    execute: (statement: SQL) => {
-      const { sql, params } = new PgDialect().sqlToQuery(statement);
-      if (sql.includes('current_setting')) {
-        return { rows: [{ level: 'read committed', previous: '0' }] };
-      }
-      if (sql.includes('clock_timestamp')) {
-        log.push('expiry');
-        return { rows: [{ live: world.live ?? true }] };
-      }
-      if (sql.includes('hashtext(')) {
-        log.push('command lock');
-      } else if (sql.includes('advisory') || params.includes(714092631)) {
-        log.push('finance lock');
-      }
-      return Promise.resolve({ rows: [] });
-    },
-  };
-  const db = {
-    transaction: async (run: (handle: unknown) => Promise<unknown>) => {
-      const value = await run(tx);
-      if (world.commitFails) {
-        throw Object.assign(new Error('connection lost'), { code: '08006' });
-      }
-      return value;
-    },
-  } as unknown as Parameters<typeof launchStory>[0];
+  const { db } = scriptedDatabase(({ text, values }) => {
+    if (text === 'commit' && world.commitFails) {
+      return Object.assign(new Error('connection lost'), { code: '08006' });
+    }
+    if (/^(begin|commit|rollback)/.test(text)) {
+      return [];
+    }
+    if (text.includes('current_setting')) {
+      return [{ level: 'read committed', previous: '0' }];
+    }
+    if (text.includes('clock_timestamp')) {
+      log.push('expiry');
+      return [{ live: world.live ?? true }];
+    }
+    if (text.includes('hashtext(')) {
+      log.push('command lock');
+    } else if (text.includes('advisory') || values.includes(714092631)) {
+      log.push('finance lock');
+    }
+    const answered = selectAnswer(text, (table) => {
+      log.push(table);
+      return rowsOf(table);
+    });
+    if (answered !== undefined) {
+      return answered;
+    }
+    return [];
+  });
   return { db, log };
 }
 
@@ -197,7 +188,8 @@ const deps = async (over: Partial<LaunchDeps> = {}): Promise<LaunchDeps> => ({
   ...over,
 });
 
-const noDb = undefined as unknown as Parameters<typeof launchStory>[0];
+// Refusals before any transaction never reach the database.
+const noDb = scriptedDatabase(() => new Error('a statement was sent')).db;
 const refusedWith = (code: string) => ({ status: 'refused', code });
 
 test('malformed input and an unreadable token refuse before any transaction', async () => {
@@ -214,30 +206,48 @@ test('malformed input and an unreadable token refuse before any transaction', as
 
 test('the finance result maps to the launch result, and only an admission hints', async () => {
   const admitted = { status: 'admitted', launchId: LAUNCH, storyId: STORY };
-  const replayed = { ...admitted, status: 'replayed' };
-  const cases = [
-    [{ status: 'committed', value: admitted }, admitted],
-    [{ status: 'committed', value: replayed }, replayed],
+  const withoutValue: [FinanceResult<never>, object][] = [
     [{ status: 'commitUnknown' }, { status: 'commitUnknown' }],
     [
       { status: 'denied', reason: 'transaction_failed' },
       refusedWith('transaction_failed'),
     ],
     [{ status: 'conflict' }, refusedWith('operation_conflict')],
-  ] as const;
+  ];
   const hinted: string[] = [];
-  for (const [finance, expected] of cases) {
+  const hints = {
+    storyChanged: (storyId: string) => {
+      hinted.push(storyId);
+      throw new Error('hint channel down');
+    },
+  };
+  for (const [finance, expected] of withoutValue) {
     const d = await deps({
-      financeTransaction: (() => Promise.resolve(finance)) as never,
-      hints: {
-        storyChanged: (storyId) => {
-          hinted.push(storyId);
-          throw new Error('hint channel down');
-        },
-      },
+      financeTransaction: () => Promise.resolve(finance),
+      hints,
     });
     assert.deepEqual(await launchStory(noDb, d, ACTOR, request()), expected);
   }
+  // A committed replay is the real finance transaction over the stored receipt.
+  const { db } = fakeDb({ receipt: await receipt() });
+  assert.deepEqual(
+    await launchStory(db, await deps({ hints }), ACTOR, request()),
+    {
+      status: 'replayed',
+      launchId: LAUNCH,
+      storyId: STORY,
+      attemptId: ID,
+    },
+  );
+  const d = await deps({
+    financeTransaction: <T>() =>
+      Promise.resolve({
+        status: 'committed',
+        value: admitted,
+      } as FinanceResult<T>),
+    hints,
+  });
+  assert.deepEqual(await launchStory(noDb, d, ACTOR, request()), admitted);
   assert.deepEqual(hinted, [STORY]);
 });
 

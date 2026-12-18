@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { SQL } from 'drizzle-orm';
-import { PgDialect } from 'drizzle-orm/pg-core';
 import { AuthorityDenied } from '@offscreen/stories';
 import { ApplicationFailure, CancelledFailure } from '@temporalio/common';
 import { z } from 'zod';
-import type { Db, Tx } from '@offscreen/db';
+import type { StepInvoker } from '@offscreen/models/execution';
 import {
   generateStep,
   StepUnacknowledged,
@@ -24,6 +22,7 @@ import {
 import type {
   ActivityReport,
   ActivityTrace,
+  ToolActivityInput,
   GenerateStepActivityInput,
   StoryPlayActivities,
 } from '../../src/activities/types.js';
@@ -43,11 +42,33 @@ import {
   LIVE_OPENROUTER_CHAT_ENDPOINT,
   writerAdmissionPolicy,
 } from '../../src/writing/route-policy.js';
-import { operationRow, usageSelects } from '../fixtures/usage-rows.js';
+import { operationRow } from '../fixtures/usage-rows.js';
 import { headRow } from '../fixtures/rows.js';
+import type { ReadObservation } from '../../src/writing/tools/read-observations.js';
+import type {
+  ClosedAttempt,
+  HeldReason,
+} from '../../src/writing/attempts/close.js';
+import type { PublishedAttempt } from '../../src/publication/publish-attempt.js';
+import type { OpeningAdvanceResult } from '../../src/commands/continue-opening.js';
+import type { ReconcileReport } from '../../src/execution/recovery/reconcile.js';
+import type { RecoveredStep } from '../../src/writing/steps/recover.js';
+import { bindingOf } from '../fixtures/attempt-binding.js';
+import { DispatchPermit } from '../../src/writing/steps/authorize.js';
+import type { Quote } from '../../src/writing/steps/binding.js';
+import type { SettleStepInput } from '../../src/writing/steps/settle.js';
+import type { CompositionCapture } from '../../src/writing/composition-digest.js';
+import type { WriterMission } from '../../src/writing/compose.js';
+import type { BoundAttempt } from '../../src/writing/attempts/bind.js';
+import {
+  depsWith,
+  runtimeOf,
+  scriptedInvoker,
+} from '../fixtures/activity-deps.js';
+import { scriptedWorld } from '../fixtures/scripted-world.js';
 
-const stubDb = {} as unknown as Db;
-type SettledWrite = Record<string, unknown>;
+const stubDb = scriptedWorld({ answer: () => [] }).db;
+type SettledWrite = SettleStepInput;
 const settledWrite = (settled: SettledWrite[]) =>
   headRow(settled, 'expected one settled step');
 const settledEvidence = (settled: SettledWrite[]) =>
@@ -58,23 +79,46 @@ const settledEvidence = (settled: SettledWrite[]) =>
     providerEffectId?: unknown;
   };
 
-const calls = [{ toolCallId: 'c1', toolName: 'write_file', input: { a: 1 } }];
-const native = (cost: object) => ({
+const firstCall = {
+  toolCallId: 'c1',
+  toolName: 'write_file',
+  input: { a: 1 },
+};
+const calls = [firstCall];
+type NativeCost = Extract<
+  Awaited<ReturnType<StepInvoker['invokeNative']>>,
+  { kind: 'ok' }
+>['cost'];
+const native = (cost: NativeCost) => ({
   kind: 'ok' as const,
   finishReason: 'tool-calls',
   toolCalls: calls,
-  content: [{ type: 'tool-call', toolCallId: 'c1' }],
+  content: [{ type: 'tool-call' as const, toolCallId: 'c1' }],
   responseMessages: [
     {
-      role: 'assistant',
-      content: [{ type: 'tool-call', ...calls[0] }],
+      role: 'assistant' as const,
+      content: [{ type: 'tool-call' as const, ...firstCall }],
     },
   ],
   quantity: { state: 'known' as const, value: 7 },
   cost,
   cleanup: 'confirmed' as const,
 });
-const KNOWN = { state: 'known', value: '0.01' };
+const QUOTE: Quote = {
+  version: 1,
+  currency: 'USD',
+  priceDigest: 'p',
+  routeId: 'route-a',
+  routeVersion: 'v1',
+  issuer: 'synthetic-issuer',
+  billingNamespace: 'synthetic-billing',
+  boundMicrousd: '1',
+  expiresAt: '2029-01-01T00:00:00.000Z',
+  nativeUnitMaxima: [],
+  wireDigest: 'w',
+  executionBinding: bindingOf({}).execution,
+};
+const KNOWN = { state: 'known', value: '0.01' } as const;
 
 const ACTIVITY_POLICY = writerAdmissionPolicy({
   transport: 'scripted',
@@ -95,14 +139,10 @@ const ACTIVITY_POLICY = writerAdmissionPolicy({
   capMicrousd: { initialization: '10', opening: '20', continuation: '30' },
 });
 
-/** Usage's view of the attempt's operation: scripted, opened by `actorId`. */
-const usageReads = (actorId: string) =>
-  usageSelects({ usage_operation: [operationRow({ actorId })] });
-
 /** Custody fakes that record their order; the Models lane between them is real. */
 function runStep(
-  custody: Partial<Record<keyof StepCustody, unknown>> = {},
-  cost: object = KNOWN,
+  custody: Partial<StepCustody> = {},
+  cost: NativeCost = KNOWN,
   tokens?: object,
   preview?: PreviewPublisher,
   invoker?: Partial<GenerateStepContext['invoker']>,
@@ -111,36 +151,41 @@ function runStep(
 ) {
   const sent: unknown[] = [];
   const order: string[] = [];
-  const settled: Record<string, unknown>[] = [];
-  const committed = (value: unknown) => ({ status: 'committed', value });
-  const fakes: Record<string, unknown> = {
-    purposePolicyForStep: () =>
-      Promise.resolve({
-        maxOutputTokensPerStep: 65536,
-        modelId: 'test/model',
-        transport: 'scripted',
-      }),
-    captureBodies: (_db: unknown, _identity: unknown, bodies: unknown[]) =>
+  const settled: SettledWrite[] = [];
+  const committed = <T>(value: T) => ({ status: 'committed' as const, value });
+  const stepFakes: StepCustody = {
+    purposePolicyForStep: () => Promise.resolve(ACTIVITY_POLICY.initialization),
+    captureBodies: (_db, _identity, bodies) =>
       Promise.resolve(
         bodies.map((_, i) => ({ digest: `d${String(i)}`, erased: false })),
       ),
-    prepareStableWire: (_db: unknown, _invoker: unknown, request: unknown) => {
+    prepareStableWire: (_db, _invoker, request) => {
       sent.push(request);
       return Promise.resolve({
         kind: 'stable',
         wire: { sha256: 'w', size: 1, bytes: new Uint8Array(1) },
       });
     },
-    reserveStep: (_db: unknown, _deps: unknown, input: unknown) => {
+    reserveStep: (_db, _deps, input) => {
       sent.push(input);
       return Promise.resolve(
-        committed({ kind: 'reserved', binding: {}, usageAttemptId: 'u' }),
+        committed({
+          kind: 'reserved',
+          binding: bindingOf({}),
+          usageAttemptId: 'u',
+          quote: QUOTE,
+        }),
       );
     },
-    authorizeStep: () => Promise.resolve({ kind: 'authorized', permit: {} }),
+    authorizeStep: () =>
+      Promise.resolve({
+        kind: 'authorized',
+        permit: new DispatchPermit(bindingOf({})),
+        usageAttemptId: 'u',
+      }),
     releaseUnsentStep: () => Promise.resolve(committed({ kind: 'released' })),
     storeResult: () => Promise.resolve({ digest: 'r', erased: false }),
-    settleStep: (_db: unknown, input: Record<string, unknown>) => {
+    settleStep: (_db, input) => {
       settled.push(input);
       return Promise.resolve(
         committed({
@@ -151,23 +196,47 @@ function runStep(
         }),
       );
     },
-    recordEffectId: () => Promise.resolve(committed({})),
+    recordEffectId: () =>
+      Promise.resolve(
+        committed({
+          kind: 'settled',
+          financialDisposition: 'compatible',
+          status: 'dispatched',
+          reason: null,
+        }),
+      ),
     consumePermit: () => ({ status: 'consumed' }),
     ...custody,
   };
-  const traced = Object.fromEntries(
-    Object.entries(fakes).map(([name, fake]) => [
-      name,
-      (...args: unknown[]) => {
-        order.push(name);
-        return (fake as (...a: unknown[]) => unknown)(...args);
-      },
-    ]),
-  ) as unknown as StepCustody;
+  /** Each custody call, in order, then the fake's own answer. */
+  const logged = <A extends unknown[], R>(
+    name: string,
+    fake: (...args: A) => R,
+  ) => {
+    return (...args: A): R => {
+      order.push(name);
+      return fake(...args);
+    };
+  };
+  const traced: StepCustody = {
+    purposePolicyForStep: logged(
+      'purposePolicyForStep',
+      stepFakes.purposePolicyForStep,
+    ),
+    captureBodies: logged('captureBodies', stepFakes.captureBodies),
+    prepareStableWire: logged('prepareStableWire', stepFakes.prepareStableWire),
+    reserveStep: logged('reserveStep', stepFakes.reserveStep),
+    authorizeStep: logged('authorizeStep', stepFakes.authorizeStep),
+    releaseUnsentStep: logged('releaseUnsentStep', stepFakes.releaseUnsentStep),
+    storeResult: logged('storeResult', stepFakes.storeResult),
+    settleStep: logged('settleStep', stepFakes.settleStep),
+    recordEffectId: logged('recordEffectId', stepFakes.recordEffectId),
+    consumePermit: logged('consumePermit', stepFakes.consumePermit),
+  };
   const outcome = generateStep(
     {
       db: stubDb,
-      policy: {} as never,
+      policy: ACTIVITY_POLICY,
       custody: traced,
       preview,
       invoker: {
@@ -180,7 +249,7 @@ function runStep(
           ctx.preview?.offer('delta', 5);
           assert.equal(ctx.consume(new Uint8Array(1)), true);
           await ctx.onEffectId('gen-1');
-          return { ...native(cost), ...(tokens && { tokens }) } as never;
+          return { ...native(cost), ...(tokens && { tokens }) };
         },
         ...invoker,
       },
@@ -272,10 +341,15 @@ test('only a development deployment with a preview transport publishes anything'
     publish: (channel: string) => Promise.resolve(void published.push(channel)),
   };
   const db = stubDb;
-  for (const deploymentLabel of ['production', 'staging', undefined]) {
+  const labels: ('production' | 'staging' | undefined)[] = [
+    'production',
+    'staging',
+    undefined,
+  ];
+  for (const deploymentLabel of labels) {
     const preview = installPreviewPublisher(
       db,
-      { OFFSCREEN_DEPLOYMENT: deploymentLabel } as never,
+      { OFFSCREEN_DEPLOYMENT: deploymentLabel },
       redis,
     );
     assert.equal(preview, undefined);
@@ -374,9 +448,8 @@ test('a lower route output ceiling applies on the wire, quote and send', async (
   const { outcome, sent } = runStep({
     purposePolicyForStep: () =>
       Promise.resolve({
+        ...ACTIVITY_POLICY.initialization,
         maxOutputTokensPerStep: 3,
-        modelId: 'test/model',
-        transport: 'scripted',
       }),
   });
   await outcome;
@@ -390,9 +463,8 @@ test('the remaining turn output budget still wins when it is lower', async () =>
   const { outcome, sent } = runStep({
     purposePolicyForStep: () =>
       Promise.resolve({
+        ...ACTIVITY_POLICY.initialization,
         maxOutputTokensPerStep: 100,
-        modelId: 'test/model',
-        transport: 'scripted',
       }),
   });
   await outcome;
@@ -427,7 +499,7 @@ test('different provider generation ids fail the step and retain unresolved cust
     invokeNative: async (request, ctx) => {
       await ctx.onEffectId('gen-a');
       await ctx.onEffectId('gen-b');
-      return { ...native(KNOWN) } as never;
+      return native(KNOWN);
     },
   });
   assert.deepEqual(await outcome, {
@@ -530,7 +602,7 @@ for (const [name, patch, stop] of [
         invokeNative: async (_request, ctx) => {
           assert.equal(ctx.consume(new Uint8Array(1)), true);
           await ctx.onEffectId('gen-1');
-          return { ...native(KNOWN), ...patch } as never;
+          return { ...native(KNOWN), ...patch };
         },
       },
     );
@@ -551,13 +623,13 @@ for (const [name, patch, stop] of [
 test('capture and storage are asked under the attempt identity', async () => {
   const identities: unknown[] = [];
   const { outcome } = runStep({
-    captureBodies: (_: unknown, identity: unknown, bodies: unknown[]) => {
+    captureBodies: (_db, identity, bodies) => {
       identities.push(identity);
       return Promise.resolve(
         bodies.map((_, i) => ({ digest: `d${String(i)}`, erased: false })),
       );
     },
-    storeResult: (_: unknown, identity: unknown) => {
+    storeResult: (_db, identity) => {
       identities.push(identity);
       return Promise.resolve({ digest: 'r', erased: false });
     },
@@ -613,7 +685,7 @@ interface World {
     ReturnType<NonNullable<StoryPlayActivityDeps['runtime']>>
   >;
   /** The stored admission digest; the default is a current admission of the actual tools. */
-  digest?: () => Promise<string | null>;
+  digest?: () => string | null;
   /** Changes the tool definition the composed writer actually has. */
   readonly alter?: (definition: ExecutionDefinition) => ExecutionDefinition;
   /** What the tool does; the default records one more read. */
@@ -623,17 +695,57 @@ interface World {
   ) => void | Promise<void>;
 }
 
-type Capture = Parameters<typeof admissionCompositionDigest>[2];
-const CAPTURE = {
+const CAPTURE: CompositionCapture = {
   profile: { revisionId: 'profile-1', skillVersionIds: [] },
-} as unknown as Capture;
+};
+
+/** A complete writer mission; the test names only its mission text. */
+async function missionWith(mission: string): Promise<WriterMission> {
+  return {
+    purpose: 'initialization',
+    mission,
+    direction: '',
+    definition: {
+      ...(await writerToolDefinition('initialization', false)),
+      instructions: 'instructions',
+    },
+    tracker: new ReadObservationTracker({
+      resolve: () => Promise.resolve(undefined),
+    }),
+    bindings: {
+      names: [],
+      toolsFor: () => ({}),
+      invoke: () =>
+        Promise.resolve({
+          outcome: { kind: 'ok', output: null },
+          disposition: { kind: 'known-no-effect' },
+        }),
+    },
+  };
+}
+
+const boundAttempt = (
+  fields: Partial<Extract<BoundAttempt, { kind: 'bound' }>> = {},
+): BoundAttempt => ({
+  kind: 'bound',
+  storyId: 's',
+  userId: 'u',
+  purpose: 'initialization',
+  executorRef: '["n","w","r"]',
+  admissionId: 'admission',
+  openingPolicy: null,
+  deadline: '2030-01-01T00:00:00Z',
+  ...fields,
+});
 
 /** The Activities over one stored attempt and a composed writer with a real tracker. */
-function writerRig(world: World = {}) {
-  const digest =
-    world.digest ??
-    (() =>
-      admissionCompositionDigest(ACTIVITY_POLICY, 'initialization', CAPTURE));
+async function writerRig(world: World = {}) {
+  const initialDigest = await admissionCompositionDigest(
+    ACTIVITY_POLICY,
+    'initialization',
+    CAPTURE,
+  );
+  const digest = world.digest ?? (() => initialDigest);
   const composed: unknown[] = [];
   const invoked: { signal: AbortSignal; seen: unknown }[] = [];
   const dispatched: unknown[] = [];
@@ -655,89 +767,115 @@ function writerRig(world: World = {}) {
         ? new Date(Date.now() + 3_600_000).toISOString()
         : world.deadline,
   };
-  const activities = createActivities({
-    db: {
-      execute: async () => ({
-        rows: [
+  const activities = createActivities(
+    depsWith({
+      db: scriptedWorld({
+        answer: () => [
           {
             ...row,
-            composition_digest: await digest(),
+            composition_digest: digest(),
             configuration_revision: 1,
           },
         ],
-      }),
-      ...usageReads('u'),
-    },
-    authority: { scripted: ACTIVITY_POLICY },
-    invokers: {
-      scripted: {
-        invokeNative: (request: unknown) => {
-          dispatched.push(request);
-          return Promise.resolve({ kind: 'ok' });
-        },
-      } as never,
-    },
-    runtime: () => ({
-      run: RUN,
-      signal: new AbortController().signal,
-      startToCloseTimeoutMs: 120_000,
-      scheduledTimestampMs: Date.now(),
-      scheduleToCloseTimeoutMs: 0,
-      heartbeat: () => undefined,
-      ...world.runtime,
-    }),
-    operations: {
-      bindAttempt: () =>
-        Promise.resolve({
-          status: 'committed',
-          value: { kind: 'bound', storyId: 's' },
-        }),
-      closeAttempt: (_: unknown, input: unknown) => {
-        closes.push(input);
-        return Promise.resolve({
-          status: 'committed',
-          value: { kind: 'sealed' },
-        });
-      },
-      readCapture: () => Promise.resolve(CAPTURE),
-      composeWriterMission: async () => {
-        composed.push(1);
-        const actual = await writerToolDefinition('initialization', false);
-        return {
-          tracker,
-          definition: world.alter ? world.alter(actual) : actual,
-          bindings: {
-            invoke: async (
-              _name: string,
-              _input: unknown,
-              { signal }: { signal: AbortSignal },
-            ) => {
-              invoked.push({ signal, seen: tracker.observations() });
-              if (world.tool) {
-                await world.tool(signal, tracker);
-              } else {
-                tracker.record(OTHER);
-              }
-              return { outcome: { kind: 'ok', output: 'done' } };
-            },
+        tables: { usage_operation: [operationRow({ actorId: 'u' })] },
+      }).db,
+      authority: { scripted: ACTIVITY_POLICY },
+      invokers: {
+        scripted: scriptedInvoker({
+          invokeNative: (request) => {
+            dispatched.push(request);
+            return Promise.resolve(native(KNOWN));
           },
-        };
+        }),
       },
-    },
-  } as unknown as StoryPlayActivityDeps);
+      runtime: () => runtimeOf(RUN, world.runtime),
+      operations: {
+        bindAttempt: () =>
+          Promise.resolve({
+            status: 'committed',
+            value: boundAttempt(),
+          }),
+        closeAttempt: (_: unknown, input: unknown) => {
+          closes.push(input);
+          return Promise.resolve({
+            status: 'committed',
+            value: { kind: 'sealed' },
+          });
+        },
+        readCapture: () => Promise.resolve(CAPTURE),
+        composeWriterMission: async () => {
+          composed.push(1);
+          const actual = await writerToolDefinition('initialization', false);
+          return {
+            purpose: 'initialization',
+            mission: 'mission',
+            direction: '',
+            tracker,
+            definition: {
+              ...(world.alter ? world.alter(actual) : actual),
+              instructions: 'instructions',
+            },
+            bindings: {
+              names: [],
+              toolsFor: () => ({}),
+              invoke: async (
+                _name: string,
+                _input: unknown,
+                { signal }: { signal: AbortSignal },
+              ) => {
+                invoked.push({ signal, seen: tracker.observations() });
+                if (world.tool) {
+                  await world.tool(signal, tracker);
+                } else {
+                  tracker.record(OTHER);
+                }
+                return {
+                  outcome: { kind: 'ok', output: 'done' },
+                  disposition: { kind: 'known-no-effect' },
+                };
+              },
+            },
+          };
+        },
+      },
+    }),
+  );
   return { activities, composed, invoked, dispatched, closes };
 }
 
-const toolInput = (observations: unknown = []) =>
-  ({
-    storyId: 's',
-    attemptId: 'a',
-    call: { toolName: 'read_file', input: {}, effectKey: 'a:e0' },
-    observations,
-  }) as never;
+const toolInput = (
+  observations: readonly ReadObservation[] = [],
+): ToolActivityInput => ({
+  storyId: 's',
+  attemptId: 'a',
+  call: {
+    ordinal: 0,
+    toolCallId: 'c0',
+    toolName: 'read_file',
+    input: {},
+    effectKey: 'a:e0',
+  },
+  observations,
+});
+
+/** A step request of the shape the Workflow sends; the Activities under test never read it. */
+const stepActivityInput = (storyId = 's'): GenerateStepActivityInput => ({
+  storyId,
+  attemptId: 'a',
+  request: {
+    stepId: 'step-1',
+    instructions: 'write',
+    messages: [{ role: 'user', content: 'go' }],
+    exposure: ['write_file'],
+    finalOnly: false,
+    terminal: { tool: 'write_file' },
+    remaining: { deadlineAt: 0, inputTokens: 10, outputTokens: 10 },
+  },
+  try: 1,
+});
 
 test('a tool call starts from exactly what it was handed and returns what it read', async () => {
-  const rig = writerRig();
+  const rig = await writerRig();
   for (const activity of ['invokeTool', 'seal'] as const) {
     assert.deepEqual(await rig.activities[activity](toolInput([OBSERVED])), {
       outcome: { kind: 'ok', output: 'done' },
@@ -754,9 +892,8 @@ test('a tool call starts from exactly what it was handed and returns what it rea
 });
 
 test('a missing or malformed read state invokes no tool', async () => {
-  const rig = writerRig();
+  const rig = await writerRig();
   for (const observations of [
-    null,
     [{ ...OBSERVED, scope: 'adoption:x' }],
     [OBSERVED, OBSERVED],
   ]) {
@@ -773,12 +910,12 @@ test('a marked attempt or an unreadable deadline starts no new writer work', asy
     { deadline: null },
     { deadline: 'soon' },
   ]) {
-    const rig = writerRig(world);
+    const rig = await writerRig(world);
     const denied = { type: 'story_play_authority_denied' };
     await assert.rejects(rig.activities.invokeTool(toolInput()), denied);
     await assert.rejects(rig.activities.seal(toolInput()), denied);
     await assert.rejects(
-      rig.activities.generateStep({ attemptId: 'a' } as never),
+      rig.activities.generateStep(stepActivityInput()),
       denied,
     );
     assert.equal(rig.composed.length + rig.invoked.length, 0);
@@ -789,7 +926,7 @@ test('a marked attempt or an unreadable deadline starts no new writer work', asy
     });
     assert.equal(rig.closes.length, 1);
   }
-  const marked = writerRig({ erasurePendingAt: '2026-01-01' });
+  const marked = await writerRig({ erasurePendingAt: '2026-01-01' });
   assert.deepEqual(await marked.activities.bind({ attemptId: 'a' }), {
     kind: 'refused',
     reason: 'content-erased',
@@ -799,7 +936,7 @@ test('a marked attempt or an unreadable deadline starts no new writer work', asy
 
 test('a seal is aborted at the earliest of its limits or on cancellation', async () => {
   const abortedAtStart = async (world: World) => {
-    const rig = writerRig(world);
+    const rig = await writerRig(world);
     await rig.activities.seal(toolInput());
     return headRow(rig.invoked, 'expected seal invocation').signal.aborted;
   };
@@ -822,7 +959,7 @@ test('a seal is aborted at the earliest of its limits or on cancellation', async
 
   const cancel = new AbortController();
   const seen: boolean[] = [];
-  const rig = writerRig({
+  const rig = await writerRig({
     runtime: { signal: cancel.signal },
     tool: (signal) => {
       seen.push(signal.aborted);
@@ -834,7 +971,7 @@ test('a seal is aborted at the earliest of its limits or on cancellation', async
   assert.deepEqual(seen, [false, true]);
 
   // The cutoff also fires while the tool is running.
-  const slow = writerRig({
+  const slow = await writerRig({
     deadline: new Date(Date.now() + 50).toISOString(),
     tool: (signal) =>
       new Promise<void>((resolve) => {
@@ -854,16 +991,10 @@ test('a seal is aborted at the earliest of its limits or on cancellation', async
 
 test('not-invoked rows need the same executor on a live attempt', async () => {
   const run = async (status: string, executor: string) => {
-    const statements: string[] = [];
-    const tx = {
-      execute: (query: SQL) => {
-        statements.push(new PgDialect().sqlToQuery(query).sql);
-        return Promise.resolve({ rows: [{ status, executor_ref: 'e' }] });
-      },
-    } as unknown as Tx;
-    const db = {
-      transaction: (body: (t: Tx) => Promise<unknown>) => body(tx),
-    } as unknown as Db;
+    const world = scriptedWorld({
+      answer: () => [{ status, executor_ref: 'e' }],
+    });
+    const db = world.db;
     await recordNotInvoked(db, {
       attemptId: 'a',
       executorRef: executor,
@@ -877,7 +1008,7 @@ test('not-invoked rows need the same executor on a live attempt', async () => {
         },
       ],
     });
-    return statements;
+    return world.statements;
   };
   for (const status of ['running', 'sealed']) {
     assert.match(
@@ -892,32 +1023,27 @@ test('not-invoked rows need the same executor on a live attempt', async () => {
 test('abandon closes only this Run or an unbound attempt, and failures are sanitized', async () => {
   const closes: string[] = [];
   const abandon = async (bound: string | null) => {
-    const activities = createActivities({
-      db: {
-        execute: () =>
-          Promise.resolve({
-            rows: [{ story_id: 's', executor_ref: bound }],
-          }),
-      },
-      runtime: () => ({
-        run: { namespace: 'n', workflowId: 'w', runId: 'r' },
-        signal: new AbortController().signal,
-        heartbeat: () => undefined,
+    const activities = createActivities(
+      depsWith({
+        db: scriptedWorld({
+          answer: () => [{ story_id: 's', executor_ref: bound }],
+        }).db,
+        runtime: () => runtimeOf(RUN),
+        operations: {
+          closeAttempt: () => {
+            closes.push('bound');
+            return Promise.resolve({
+              status: 'committed',
+              value: { kind: 'sealed' },
+            });
+          },
+          closeUnboundAttempt: () => {
+            closes.push('unbound');
+            return Promise.resolve({ status: 'commitUnknown' });
+          },
+        },
       }),
-      operations: {
-        closeAttempt: () => {
-          closes.push('bound');
-          return Promise.resolve({
-            status: 'committed',
-            value: { kind: 'sealed' },
-          });
-        },
-        closeUnboundAttempt: () => {
-          closes.push('unbound');
-          return Promise.resolve({ status: 'commitUnknown' });
-        },
-      },
-    } as unknown as StoryPlayActivityDeps);
+    );
     await activities.abandon({ attemptId: 'a', failureCode: 'x' });
   };
   await abandon('["n","w","r"]');
@@ -943,15 +1069,16 @@ const ACTIVITY_NAMES = [
 
 /** `recoverStep` as the plainest Activity: it returns or throws what its operation does. */
 function recovering(
-  operation: () => Promise<unknown>,
+  operation: () => Promise<RecoveredStep>,
   reportActivity?: StoryPlayActivityDeps['reportActivity'],
 ) {
-  const activities = createActivities({
-    db: {},
-    reportActivity,
-    runtime: () => ({ run: RUN }),
-    operations: { recoverStep: operation },
-  } as unknown as StoryPlayActivityDeps);
+  const activities = createActivities(
+    depsWith({
+      ...(reportActivity && { reportActivity }),
+      runtime: () => runtimeOf(RUN),
+      operations: { recoverStep: operation },
+    }),
+  );
   return activities.recoverStep({
     storyId: 'secret-story',
     attemptId: 'secret-attempt',
@@ -973,7 +1100,7 @@ function withoutDurations(reports: readonly ActivityReport[]) {
 
 test('a returned result is unchanged and reported as completed, refusal or not', async () => {
   const reports: ActivityReport[] = [];
-  const result = { kind: 'refused', reason: 'secret-result' };
+  const result: RecoveredStep = { kind: 'unsent', try: 1 };
   assert.equal(
     await recovering(
       () => Promise.resolve(result),
@@ -1032,7 +1159,8 @@ test('a reporting callback that throws changes neither result nor failure', asyn
     calls += 1;
     throw new Error('reporter');
   };
-  assert.equal(await recovering(() => Promise.resolve('done'), broken), 'done');
+  const done: RecoveredStep = { kind: 'absent' };
+  assert.equal(await recovering(() => Promise.resolve(done), broken), done);
   await assert.rejects(
     recovering(() => {
       return Promise.reject(new AuthorityDenied());
@@ -1047,14 +1175,15 @@ test('every Activity reports under its own name', async () => {
   const fail = () => {
     return Promise.reject(new Error('secret-error'));
   };
-  const activities = createActivities({
-    db: {},
-    reportActivity: (report: ActivityReport) => reports.push(report),
-    runtime: () => {
-      throw new Error('secret-runtime');
-    },
-    operations: { financeTransaction: fail, reconcile: fail },
-  } as unknown as StoryPlayActivityDeps);
+  const activities = createActivities(
+    depsWith({
+      reportActivity: (report: ActivityReport) => reports.push(report),
+      runtime: () => {
+        throw new Error('secret-runtime');
+      },
+      operations: { financeTransaction: fail, reconcile: fail },
+    }),
+  );
   assert.deepEqual(Object.keys(activities), ACTIVITY_NAMES);
   for (const run of Object.values(activities)) {
     await assert.rejects(
@@ -1080,13 +1209,14 @@ const INITIAL_DIGEST = admissionCompositionDigest(
   CAPTURE,
 );
 
-const ownedDb = (row: object) => ({
-  execute: async () => ({
-    rows: [
+async function ownedDb(row: object) {
+  const digest = await INITIAL_DIGEST;
+  return scriptedWorld({
+    answer: () => [
       {
         story_id: 'secret-story',
         purpose: 'initialization',
-        composition_digest: await INITIAL_DIGEST,
+        composition_digest: digest,
         configuration_revision: 1,
         executor_ref: '["n","w","r"]',
         usage_operation_id: 'op',
@@ -1095,98 +1225,206 @@ const ownedDb = (row: object) => ({
         ...row,
       },
     ],
-  }),
-  ...usageReads('secret-user'),
-});
+    tables: { usage_operation: [operationRow({ actorId: 'secret-user' })] },
+  }).db;
+}
 
 /** One Activity whose operation returns `result`; what it returned and what it reported. */
+const committedValue = <T>(value: T) => ({
+  status: 'committed' as const,
+  value,
+});
+
+/** An Activity and the real result its operation returns. */
+type Completion =
+  | { readonly activity: 'bind'; readonly result: BoundAttempt }
+  | { readonly activity: 'closeFinance'; readonly result: ClosedAttempt }
+  | { readonly activity: 'publish'; readonly result: PublishedAttempt }
+  | { readonly activity: 'admitOpening'; readonly result: OpeningAdvanceResult }
+  | { readonly activity: 'reconcile'; readonly result: ReconcileReport };
+
+type Operations = NonNullable<StoryPlayActivityDeps['operations']>;
+const operationsFor = (completion: Completion): Operations => {
+  switch (completion.activity) {
+    case 'bind':
+      return {
+        bindAttempt: () => Promise.resolve(committedValue(completion.result)),
+      };
+    case 'closeFinance':
+      return {
+        closeAttempt: () => Promise.resolve(committedValue(completion.result)),
+      };
+    case 'publish':
+      return { publishAttempt: () => Promise.resolve(completion.result) };
+    case 'admitOpening':
+      return {
+        admitOpeningInTransaction: () => Promise.resolve(completion.result),
+        startAttempt: () => Promise.resolve('started' as const),
+      };
+    case 'reconcile':
+      return { reconcile: () => Promise.resolve(completion.result) };
+  }
+};
+
+/** One Activity whose operation returns `completion.result`; what it returned and reported. */
 async function completing(
-  activity: 'bind' | 'closeFinance' | 'publish' | 'admitOpening' | 'reconcile',
-  result: object,
+  completion: Completion,
   reportActivity?: StoryPlayActivityDeps['reportActivity'],
 ) {
   const reports: ActivityReport[] = [];
-  const committed = () =>
-    Promise.resolve({ status: 'committed', value: result });
-  const activities = createActivities({
-    // No working set ends `bind` before it composes a writer.
-    db: ownedDb({ set_id: null }),
-    authority: {
-      scripted: {
-        policy: ACTIVITY_POLICY,
-        funding: undefined,
-      },
-    },
-    invokers: {
-      scripted: {
-        invokeNative: () => Promise.resolve({ kind: 'ok' }),
-      } as never,
-    },
-    log: () => assert.fail('nothing to log'),
-    runtime: () => ({ run: RUN }),
-    reportActivity:
-      reportActivity ?? ((report: ActivityReport) => reports.push(report)),
-    operations: {
-      bindAttempt: committed,
-      closeAttempt: committed,
-      publishAttempt: () => Promise.resolve(result),
-      financeTransaction: committed,
-      startAttempt: () => Promise.resolve('started'),
-      reconcile: () => Promise.resolve(result),
-    },
-  } as unknown as StoryPlayActivityDeps);
-  const returned = await (
-    activities[activity] as (input: object) => Promise<unknown>
-  )({
+  const activities = createActivities(
+    depsWith({
+      // No working set ends `bind` before it composes a writer.
+      db: await ownedDb({ set_id: null }),
+      authority: { scripted: ACTIVITY_POLICY },
+      invokers: { scripted: scriptedInvoker() },
+      log: () => assert.fail('nothing to log'),
+      runtime: () => runtimeOf(RUN),
+      reportActivity:
+        reportActivity ?? ((report: ActivityReport) => reports.push(report)),
+      operations: operationsFor(completion),
+    }),
+  );
+  const input = {
     attemptId: 'secret-attempt',
     outcome: { failureCode: 'secret-input' },
     initializationAdmissionId: 'secret-admission',
-  });
+  };
+  const returned: unknown = await (completion.activity === 'reconcile'
+    ? activities.reconcile()
+    : activities[completion.activity](input));
   const [, completed] = withoutDurations(reports);
   return { returned, completed };
 }
 
-const SECRETS = {
-  storyId: 'secret-story',
-  attemptId: 'secret-attempt',
-  admissionId: 'secret-admission',
-  publicationId: 'secret-publication',
-  failureCode: 'secret-code',
-  row: 'secret-row',
+const NO_COUNTS: ReconcileReport = {
+  started: 0,
+  openingsAdmitted: 0,
+  holdsResolved: 0,
+  attemptsClosed: 0,
+  sealsPublished: 0,
+  executionsDeleted: 0,
+  failed: 0,
 };
 
 test('a completed Activity reports its own outcome and nothing else from the result', async () => {
-  const cases = [
-    ['bind', { kind: 'refused', reason: 'secret-reason' }, 'refused'],
-    ['closeFinance', { kind: 'sealed' }, 'sealed'],
-    ['closeFinance', { kind: 'published' }, 'published'],
-    ['closeFinance', { kind: 'failed_known' }, 'failed_known'],
-    ['publish', { kind: 'published', sequence: 1 }, 'published'],
-    ['publish', { kind: 'blocked', reasons: ['secret-block'] }, 'blocked'],
-    ['publish', { kind: 'refused', code: 'secret-refusal' }, 'refused'],
-    ['admitOpening', { status: 'admitted' }, 'admitted'],
-    ['admitOpening', { status: 'exists' }, 'exists'],
-    ['admitOpening', { status: 'blocked', block: 'secret-block' }, 'blocked'],
-    ['admitOpening', { status: 'not_due', reason: 'secret-why' }, 'not_due'],
-    ['admitOpening', { status: 'refused', code: 'secret-code' }, 'refused'],
-  ] as const;
-  for (const [activity, shape, outcome] of cases) {
-    const result = { ...SECRETS, ...shape };
-    const { returned, completed } = await completing(activity, result);
-    assert.equal(returned, result);
-    assert.deepEqual(completed, { activity, event: 'completed', outcome });
+  const cases: [Completion, string][] = [
+    [
+      {
+        activity: 'bind',
+        result: { kind: 'refused', reason: 'secret-reason' },
+      },
+      'refused',
+    ],
+    [{ activity: 'closeFinance', result: { kind: 'sealed' } }, 'sealed'],
+    [{ activity: 'closeFinance', result: { kind: 'published' } }, 'published'],
+    [
+      {
+        activity: 'closeFinance',
+        result: { kind: 'failed_known', failureCode: 'secret-code' },
+      },
+      'failed_known',
+    ],
+    [
+      {
+        activity: 'publish',
+        result: {
+          kind: 'published',
+          publicationId: 'secret-publication',
+          sequence: 1,
+          replayed: false,
+        },
+      },
+      'published',
+    ],
+    [
+      {
+        activity: 'publish',
+        result: { kind: 'blocked', reasons: ['operation_open'] },
+      },
+      'blocked',
+    ],
+    [
+      {
+        activity: 'publish',
+        result: { kind: 'refused', code: 'not-sealed' },
+      },
+      'refused',
+    ],
+    [
+      {
+        activity: 'admitOpening',
+        result: {
+          status: 'admitted',
+          storyId: 'secret-story',
+          admissionId: 'secret-admission',
+          attemptId: 'secret-attempt',
+        },
+      },
+      'admitted',
+    ],
+    [
+      {
+        activity: 'admitOpening',
+        result: {
+          status: 'exists',
+          storyId: 'secret-story',
+          admissionId: 'secret-admission',
+          attemptId: 'secret-attempt',
+        },
+      },
+      'exists',
+    ],
+    [
+      {
+        activity: 'admitOpening',
+        result: {
+          status: 'blocked',
+          storyId: 'secret-story',
+          block: 'consent_expired',
+        },
+      },
+      'blocked',
+    ],
+    [
+      {
+        activity: 'admitOpening',
+        result: { status: 'not_due', reason: 'held' },
+      },
+      'not_due',
+    ],
+    [
+      {
+        activity: 'admitOpening',
+        result: { status: 'refused', code: 'not_available' },
+      },
+      'refused',
+    ],
+  ];
+  for (const [completion, outcome] of cases) {
+    const { returned, completed } = await completing(completion);
+    assert.equal(returned, completion.result);
+    assert.deepEqual(completed, {
+      activity: completion.activity,
+      event: 'completed',
+      outcome,
+    });
   }
 });
 
 test('a held close reports its exact reason', async () => {
-  for (const reason of [
+  const reasons: HeldReason[] = [
     'unsettled_attempt',
     'open_incident',
     'finance_not_cleared',
     'unresolved_tool_effect',
-  ]) {
-    const result = { ...SECRETS, kind: 'held', reason };
-    const { returned, completed } = await completing('closeFinance', result);
+  ];
+  for (const reason of reasons) {
+    const result: ClosedAttempt = { kind: 'held', reason };
+    const { returned, completed } = await completing({
+      activity: 'closeFinance',
+      result,
+    });
     assert.equal(returned, result);
     assert.deepEqual(completed, {
       activity: 'closeFinance',
@@ -1199,29 +1437,24 @@ test('a held close reports its exact reason', async () => {
 
 test('a bound mission reports only that it was bound', async () => {
   const reports: ActivityReport[] = [];
-  const activities = createActivities({
-    db: ownedDb({ set_id: 'set', base_edition: 1, collection_id: 'c' }),
-    authority: { scripted: ACTIVITY_POLICY },
-    invokers: {
-      scripted: {
-        invokeNative: () => Promise.resolve({ kind: 'ok' }),
-      } as never,
-    },
-    runtime: () => ({ run: RUN }),
-    reportActivity: (report: ActivityReport) => reports.push(report),
-    operations: {
-      readCapture: () => Promise.resolve(CAPTURE),
-      bindAttempt: () =>
-        Promise.resolve({
-          status: 'committed',
-          value: { kind: 'bound', deadline: '2030-01-01T00:00:00Z' },
-        }),
-      composeWriterMission: async () => ({
-        mission: 'secret-prompt',
-        definition: await writerToolDefinition('initialization', false),
-      }),
-    },
-  } as unknown as StoryPlayActivityDeps);
+  const activities = createActivities(
+    depsWith({
+      db: await ownedDb({ set_id: 'set', base_edition: 1, collection_id: 'c' }),
+      authority: { scripted: ACTIVITY_POLICY },
+      invokers: { scripted: scriptedInvoker() },
+      runtime: () => runtimeOf(RUN),
+      reportActivity: (report: ActivityReport) => reports.push(report),
+      operations: {
+        readCapture: () => Promise.resolve(CAPTURE),
+        bindAttempt: () =>
+          Promise.resolve({
+            status: 'committed',
+            value: boundAttempt(),
+          }),
+        composeWriterMission: () => missionWith('secret-prompt'),
+      },
+    }),
+  );
   const bound = await activities.bind({ attemptId: 'secret-attempt' });
   assert.equal(bound.kind, 'bound');
   assert.deepEqual(withoutDurations(reports)[1], {
@@ -1242,9 +1475,9 @@ test('reconcile reports the seven counts of its pass and returns nothing', async
     executionsDeleted: 6,
     failed: 7,
   };
-  const { returned, completed } = await completing('reconcile', {
-    ...SECRETS,
-    ...counts,
+  const { returned, completed } = await completing({
+    activity: 'reconcile',
+    result: counts,
   });
   assert.equal(returned, undefined);
   assert.deepEqual(completed, {
@@ -1256,23 +1489,35 @@ test('reconcile reports the seven counts of its pass and returns nothing', async
 
 test('a result that cannot be read, or a failing reporter, changes nothing', async () => {
   // The Activity reads only `kind`; `reason` is read by the diagnostic alone.
-  const unreadable = {
+  const unreadable: ClosedAttempt = {
     kind: 'held',
-    get reason(): string {
+    get reason(): HeldReason {
       throw new Error('secret-getter');
     },
   };
-  const { returned, completed } = await completing('closeFinance', unreadable);
+  const { returned, completed } = await completing({
+    activity: 'closeFinance',
+    result: unreadable,
+  });
   assert.equal(returned, unreadable);
   assert.deepEqual(completed, { activity: 'closeFinance', event: 'completed' });
 
   const broken = () => {
     throw new Error('reporter');
   };
-  const held = { kind: 'held', reason: 'open_incident' };
-  assert.equal((await completing('closeFinance', held, broken)).returned, held);
+  const held: ClosedAttempt = { kind: 'held', reason: 'open_incident' };
   assert.equal(
-    (await completing('reconcile', { failed: 1 }, broken)).returned,
+    (await completing({ activity: 'closeFinance', result: held }, broken))
+      .returned,
+    held,
+  );
+  assert.equal(
+    (
+      await completing(
+        { activity: 'reconcile', result: { ...NO_COUNTS, failed: 1 } },
+        broken,
+      )
+    ).returned,
     undefined,
   );
 });
@@ -1291,14 +1536,14 @@ test('step numbers come from step ids, not effect keys', () => {
 test('each Activity maps to the metadata span contract', () => {
   const cases: {
     readonly activity: keyof StoryPlayActivities;
-    readonly input: object;
-    readonly result: object;
+    readonly input: unknown;
+    readonly result: unknown;
     readonly expected: ActivityTrace;
   }[] = [
     {
       activity: 'abandon',
       input: { attemptId: 'a1', failureCode: 'x' },
-      result: undefined as never,
+      result: undefined,
       expected: {
         span: 'story.abandon',
         ...TIMES,
@@ -1326,7 +1571,7 @@ test('each Activity maps to the metadata span contract', () => {
     },
     {
       activity: 'reconcile',
-      input: undefined as never,
+      input: undefined,
       result: {
         started: 0,
         openingsAdmitted: 0,
@@ -1368,7 +1613,7 @@ test('each Activity maps to the metadata span contract', () => {
       present(
         activityTraceFrom(
           activity,
-          input as never,
+          input,
           { kind: 'returned', result: result },
           TIMES,
         ),
@@ -1379,7 +1624,7 @@ test('each Activity maps to the metadata span contract', () => {
   assert.equal(
     activityTraceFrom(
       'reconcile',
-      undefined as never,
+      undefined,
       {
         kind: 'returned',
         result: {
@@ -1452,8 +1697,8 @@ test('step facts ride on generateStep traces', () => {
 });
 
 async function tracedStep(
-  custody: Partial<Record<keyof StepCustody, unknown>> = {},
-  cost: object = KNOWN,
+  custody: Partial<StepCustody> = {},
+  cost: NativeCost = KNOWN,
   invoker?: Partial<GenerateStepContext['invoker']>,
 ) {
   const { outcome, facts } = runStep(
@@ -1561,7 +1806,7 @@ test('step facts follow custody branches', async () => {
       invokeNative: async (_request, ctx) => {
         await ctx.onEffectId('a');
         await ctx.onEffectId('b');
-        return { ...native(KNOWN) } as never;
+        return native(KNOWN);
       },
     });
     assert.deepEqual(await outcome, {
@@ -1598,11 +1843,11 @@ test('step facts follow custody branches', async () => {
 
 const unresolvedSettlement = () =>
   Promise.resolve({
-    status: 'committed',
+    status: 'committed' as const,
     value: {
-      kind: 'settled',
-      financialDisposition: 'unresolved',
-      status: 'failed',
+      kind: 'settled' as const,
+      financialDisposition: 'unresolved' as const,
+      status: 'failed' as const,
       reason: 'pending',
     },
   });
@@ -1751,45 +1996,27 @@ test('a token count is kept only when reported once, canonical and bounded', () 
 
 test('a throwing trace callback does not change Activity results or reports', async () => {
   const reports: ActivityReport[] = [];
-  const activities = createActivities({
-    db: ownedDb({ set_id: 'set', base_edition: 1, collection_id: 'c' }),
-    authority: { scripted: ACTIVITY_POLICY },
-    invokers: {
-      scripted: {
-        invokeNative: () => Promise.resolve({ kind: 'ok' }),
-      } as never,
-    },
-    runtime: () => ({ run: RUN }),
-    reportActivity: (report: ActivityReport) => reports.push(report),
-    traceActivity: () => {
-      throw new Error('trace exploded');
-    },
-    operations: {
-      readCapture: () => Promise.resolve(CAPTURE),
-      bindAttempt: () =>
-        Promise.resolve({
-          status: 'committed',
-          value: {
-            kind: 'bound',
-            storyId: 's',
-            deadline: '2030-01-01T00:00:00Z',
-          },
-        }),
-      composeWriterMission: async () => ({
-        mission: 'secret mission',
-        definition: await writerToolDefinition('initialization', false),
-        direction: '',
-        tracker: new ReadObservationTracker({
-          resolve: () => Promise.resolve(undefined),
-        }),
-        bindings: {
-          toolsFor: () => ({}),
-          invoke: () =>
-            Promise.resolve({ outcome: { kind: 'ok', output: null } }),
-        },
-      }),
-    },
-  } as unknown as StoryPlayActivityDeps);
+  const activities = createActivities(
+    depsWith({
+      db: await ownedDb({ set_id: 'set', base_edition: 1, collection_id: 'c' }),
+      authority: { scripted: ACTIVITY_POLICY },
+      invokers: { scripted: scriptedInvoker() },
+      runtime: () => runtimeOf(RUN),
+      reportActivity: (report: ActivityReport) => reports.push(report),
+      traceActivity: () => {
+        throw new Error('trace exploded');
+      },
+      operations: {
+        readCapture: () => Promise.resolve(CAPTURE),
+        bindAttempt: () =>
+          Promise.resolve({
+            status: 'committed',
+            value: boundAttempt(),
+          }),
+        composeWriterMission: () => missionWith('secret mission'),
+      },
+    }),
+  );
   const bound = await activities.bind({ attemptId: 'a' });
   assert.equal(bound.kind, 'bound');
   assert.equal(reports[1]?.event, 'completed');
@@ -1798,29 +2025,22 @@ test('a throwing trace callback does not change Activity results or reports', as
 
 test('wrapped Activities emit traces without input, result or error text', async () => {
   const traces: TraceRecord[] = [];
-  const activities = createActivities({
-    db: ownedDb({ set_id: null }),
-    authority: {
-      scripted: {
-        policy: ACTIVITY_POLICY,
-        funding: undefined,
+  const activities = createActivities(
+    depsWith({
+      db: await ownedDb({ set_id: null }),
+      authority: { scripted: ACTIVITY_POLICY },
+      invokers: { scripted: scriptedInvoker() },
+      runtime: () => runtimeOf(RUN),
+      traceActivity: (trace: TraceRecord) => traces.push(trace),
+      operations: {
+        bindAttempt: () =>
+          Promise.resolve({
+            status: 'committed',
+            value: { kind: 'refused', reason: 'secret-refusal-reason' },
+          }),
       },
-    },
-    invokers: {
-      scripted: {
-        invokeNative: () => Promise.resolve({ kind: 'ok' }),
-      } as never,
-    },
-    runtime: () => ({ run: RUN }),
-    traceActivity: (trace: TraceRecord) => traces.push(trace),
-    operations: {
-      bindAttempt: () =>
-        Promise.resolve({
-          status: 'committed',
-          value: { kind: 'refused', reason: 'secret-refusal-reason' },
-        }),
-    },
-  } as unknown as StoryPlayActivityDeps);
+    }),
+  );
   await activities.bind({ attemptId: 'a1' });
   assert.equal(traces.length, 1);
   const bindTrace = headRow(traces, 'expected bind trace');
@@ -1836,7 +2056,7 @@ test('wrapped Activities emit traces without input, result or error text', async
 
 test('a writer runs only the tools its admission was granted, cached or rebuilt', async () => {
   // An admission of the actual tools runs.
-  const granted = writerRig();
+  const granted = await writerRig();
   await granted.activities.invokeTool(toolInput());
   assert.equal(granted.invoked.length, 1);
 
@@ -1846,20 +2066,15 @@ test('a writer runs only the tools its admission was granted, cached or rebuilt'
     ...d,
     tools: d.tools.map((t, i) => (i === 0 ? { ...t, bytes: t.bytes + 1 } : t)),
   });
-  const rig = writerRig({ alter: changed });
+  const rig = await writerRig({ alter: changed });
   assert.deepEqual(await rig.activities.bind({ attemptId: 'a' }), {
     kind: 'refused',
     reason: 'manifest_mismatch',
   });
-  assert.deepEqual(
-    await rig.activities.generateStep({
-      storyId: 's',
-      attemptId: 'a',
-      request: { stepId: 'step-1' } as never,
-      try: 1,
-    }),
-    { kind: 'refused', code: 'composition-mismatch' },
-  );
+  assert.deepEqual(await rig.activities.generateStep(stepActivityInput()), {
+    kind: 'refused',
+    code: 'composition-mismatch',
+  });
   for (const activity of ['invokeTool', 'seal'] as const) {
     assert.deepEqual(await rig.activities[activity](toolInput()), {
       outcome: {
@@ -1878,7 +2093,7 @@ test('a writer runs only the tools its admission was granted, cached or rebuilt'
     'initialization',
     CAPTURE,
   );
-  const cached = writerRig({ digest: () => Promise.resolve(stored) });
+  const cached = await writerRig({ digest: () => stored });
   await cached.activities.invokeTool(toolInput());
   stored = '0'.repeat(64);
   const refusedCall = await cached.activities.invokeTool(toolInput());

@@ -25,11 +25,17 @@ export function codecBusyAt(
         };
       },
     });
-  return {
-    db: {
-      transaction: (run: (tx: Tx) => Promise<unknown>) =>
-        db.transaction((tx) => run(guard(tx))),
-    } as unknown as Db,
-    raised: () => raised,
-  };
+  const guarded = new Proxy(db, {
+    get(target, property): unknown {
+      if (property !== 'transaction') {
+        const member: unknown = Reflect.get(target, property);
+        return member;
+      }
+      return (
+        run: (tx: Tx) => Promise<unknown>,
+        config?: Parameters<Db['transaction']>[1],
+      ) => target.transaction((tx) => run(guard(tx)), config);
+    },
+  });
+  return { db: guarded, raised: () => raised };
 }

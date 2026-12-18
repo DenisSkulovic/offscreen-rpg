@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { AuthorityDenied } from '@offscreen/stories';
-import type { Db } from '@offscreen/db';
+import { getTableName } from 'drizzle-orm';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { insertedRow, selectAnswer } from '../fixtures/scripted-world.js';
 import * as tables from '../../src/db/tables/index.js';
 import { AuditUnavailable } from '../../src/inspection/audit.js';
 import { inspectionConfigSchema } from '../../src/inspection/config.js';
@@ -38,54 +40,29 @@ function harness() {
     session: true,
     previewRefused: false,
     auditDown: false,
-    audits: [] as { action: string }[],
+    audits: [] as Record<string, unknown>[],
     attempt: ATTEMPT,
     steps: [1, 2],
     effects: [1],
     channels: new Map<string, (message: string | null) => void>(),
     reads: [] as (DevCursor | null)[],
   };
-  const rows = (table: unknown) => {
-    if (table === tables.storyDiagnosticDesignation) {
+  const rows = (table: string) => {
+    if (table === getTableName(tables.storyDiagnosticDesignation)) {
       return state.designated ? [{ purpose: 'development-inspection' }] : [];
     }
     return [{ id: STORY, canAdmin: true, canRead: true, canPlay: true }];
   };
-  const select = (): unknown => {
-    let from: unknown;
-    const builder: object = new Proxy(
-      {},
-      {
-        get: (_target, name) => {
-          if (name === 'then') {
-            return (resolve: (value: unknown[]) => void) => {
-              resolve(rows(from));
-            };
-          }
-          return (arg: unknown) => {
-            if (name === 'from') {
-              from = arg;
-            }
-            return builder;
-          };
-        },
-      },
-    );
-    return builder;
-  };
-  const insert = () => ({
-    values: (row: { action: string }) => {
+  const { db } = scriptedDatabase((statement) => {
+    if (statement.text.startsWith('insert')) {
       if (state.auditDown) {
-        throw new Error('audit down');
+        return new Error('audit down');
       }
-      state.audits.push(row);
-      return Promise.resolve();
-    },
+      state.audits.push(insertedRow(statement));
+      return [];
+    }
+    return selectAnswer(statement.text, rows) ?? [];
   });
-  const db = {
-    transaction: (run: (tx: unknown) => unknown) =>
-      Promise.resolve(run({ select, insert })),
-  } as unknown as Db;
   const deps = {
     db,
     inspection: cfg,

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getTableName, type SQL, type Table } from 'drizzle-orm';
-import { PgDialect } from 'drizzle-orm/pg-core';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import {
   financeTransaction,
   type FinanceLock,
@@ -19,7 +18,10 @@ import {
   readUnverifiedQuoteTerms,
 } from '../../src/commands/consent.js';
 import { admitOpeningInTransaction } from '../../src/commands/continue-opening.js';
-import { commandSelectionDigest } from '../../src/commands/quotes.js';
+import {
+  commandSelectionDigest,
+  type CommandTuple,
+} from '../../src/commands/quotes.js';
 import { isClearedForRetry } from '../../src/commands/retry.js';
 import {
   signQuote,
@@ -27,6 +29,7 @@ import {
 } from '../../src/commands/quote-token.js';
 import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
 import { attemptView } from '../fixtures/usage-rows.js';
+import { selectAnswer, updatedValues } from '../fixtures/scripted-world.js';
 
 const ACTOR = { userId: 'user-1' };
 const STORY = '22222222-2222-4222-8222-222222222222';
@@ -83,7 +86,11 @@ const PASSAGE = { id: ID, sequence: 2, kind: 'passage' };
 function fake(world: World = {}) {
   const log: string[] = [];
   const updates: unknown[] = [];
-  const rowsOf = (table: string, fields: string[]): unknown[] => {
+  const rowsOf = (
+    table: string,
+    fields: string[],
+    qualified: string[],
+  ): readonly object[] => {
     switch (table) {
       case 'usage_account':
         return [{ id: ID, enabled: world.payerEnabled ?? true, revision: 1n }];
@@ -93,7 +100,7 @@ function fake(world: World = {}) {
         return [{ managedCollectionId: ID, currentConfigurationRevision: 1 }];
       case 'story_member': {
         const member = world.member ?? { canRead: true, canPlay: true };
-        return [{ id: ID, canAdmin: true, ...member }];
+        return [{ id: ID, userId: ACTOR.userId, canAdmin: true, ...member }];
       }
       case 'story_publication':
         return world.head ? [{ offeredIntentions: ['a'], ...world.head }] : [];
@@ -109,11 +116,17 @@ function fake(world: World = {}) {
             },
           ];
         }
-        if (fields.includes('policy')) {
-          return [world.hold ?? { policy: 'continue', block: null }];
+        if (fields.includes('openingPolicy')) {
+          const hold = world.hold ?? { policy: 'continue', block: null };
+          return [{ openingPolicy: hold.policy, openingBlock: hold.block }];
         }
-        if (fields.includes('attemptId')) {
-          return [{ admissionId: ID, attemptId: OTHER }];
+        if (qualified.includes('story_play_attempt.id')) {
+          return [
+            {
+              'story_play_admission.id': ID,
+              'story_play_attempt.id': OTHER,
+            },
+          ];
         }
         return world.slotTaken ? [{ id: ID }] : [];
       case 'story_play_attempt':
@@ -130,69 +143,41 @@ function fake(world: World = {}) {
         return assert.fail(`unexpected read of ${table}`);
     }
   };
-  const tx = {
-    select: (selected?: object) => ({
-      from: (table: Table) => {
-        const name = getTableName(table);
-        log.push(name);
-        const chain: Promise<unknown[]> = Object.assign(
-          Promise.resolve().then(() =>
-            rowsOf(name, Object.keys(selected ?? {})),
-          ),
-          {
-            where: () => chain,
-            for: () => chain,
-            limit: () => chain,
-            orderBy: () => chain,
-            innerJoin: () => chain,
-          },
-        );
-        return chain;
-      },
-    }),
-    update: () => ({
-      set: (values: unknown) => ({
-        where: () => {
-          updates.push(values);
-          return Promise.resolve();
-        },
-      }),
-    }),
-    execute: (statement: SQL) => {
-      const { sql } = new PgDialect().sqlToQuery(statement);
-      if (sql.includes('current_setting')) {
-        return Promise.resolve({
-          rows: [{ level: 'read committed', previous: '0' }],
-        });
-      }
-      if (sql.includes('clock_timestamp')) {
-        return Promise.resolve({ rows: [{ live: world.live ?? true }] });
-      }
-      return Promise.resolve({ rows: [] });
-    },
-  };
-  const db = {
-    transaction: (run: (handle: unknown) => Promise<unknown>) =>
-      Promise.resolve(run(tx)),
-  } as unknown as Parameters<typeof admitDecision>[0];
+  const { db } = scriptedDatabase(({ text, values }) => {
+    if (/^(begin|commit|rollback)/.test(text)) {
+      return [];
+    }
+    if (text.startsWith('update')) {
+      updates.push(updatedValues({ text, values }));
+      return [];
+    }
+    if (text.includes('current_setting')) {
+      return [{ level: 'read committed', previous: '0' }];
+    }
+    if (text.includes('clock_timestamp')) {
+      return [{ live: world.live ?? true }];
+    }
+    const answered = selectAnswer(text, (table, fields, qualified) => {
+      log.push(table);
+      return rowsOf(table, fields, qualified);
+    });
+    if (answered !== undefined) {
+      return answered;
+    }
+    return [];
+  });
   return { db, log, updates };
 }
 
-const token = (
-  purpose: 'decision' | 'opening-start' | 'retry',
-  tuple: Record<string, unknown>,
-) =>
+const token = (command: CommandTuple) =>
   signQuote(KEYS, {
     v: 1,
     actorId: ACTOR.userId,
     commandKey: OPERATION,
-    purpose,
-    selectionDigest: commandSelectionDigest(STORY, {
-      purpose,
-      tuple,
-    } as never),
+    purpose: command.purpose,
+    selectionDigest: commandSelectionDigest(STORY, command),
     ...currentTerms(POLICY, [
-      purpose === 'opening-start' ? 'opening' : 'continuation',
+      command.purpose === 'opening-start' ? 'opening' : 'continuation',
     ]),
     expiresAt: '2030-01-01T00:00:00.000Z',
   });
@@ -200,23 +185,29 @@ const token = (
 const COMMANDS = {
   decision: {
     admit: admitDecision,
-    tuple: { expectedPublicationId: ID, optionOrdinal: 0 },
+    command: {
+      purpose: 'decision',
+      tuple: { expectedPublicationId: ID, optionOrdinal: 0 },
+    },
   },
   'opening-start': {
     admit: admitOpeningStart,
-    tuple: { expectedFoundationId: ID },
+    command: { purpose: 'opening-start', tuple: { expectedFoundationId: ID } },
   },
-  retry: { admit: admitRetry, tuple: { expectedAttemptId: ID } },
-} as const;
+  retry: {
+    admit: admitRetry,
+    command: { purpose: 'retry', tuple: { expectedAttemptId: ID } },
+  },
+} as const satisfies Record<string, { command: CommandTuple; admit: unknown }>;
 
 const send = (kind: keyof typeof COMMANDS, world: World) => {
-  const { admit, tuple } = COMMANDS[kind];
+  const { admit, command } = COMMANDS[kind];
   const database = fake(world);
   const request = {
     storyId: STORY,
     operationId: OPERATION,
-    quoteToken: token(kind, tuple),
-    ...tuple,
+    quoteToken: token(command),
+    ...command.tuple,
   };
   return {
     ...database,
@@ -298,8 +289,8 @@ test('each command keeps its refusal codes and calls no Usage operation', async 
 });
 
 async function receiptOf(kind: keyof typeof COMMANDS) {
-  const { tuple } = COMMANDS[kind];
-  const quoteToken = token(kind, tuple);
+  const { command } = COMMANDS[kind];
+  const quoteToken = token(command);
   const terms = readUnverifiedQuoteTerms(quoteToken);
   assert.ok(terms);
   const { intent, intentDigest } = await prepareIntent({
@@ -308,7 +299,7 @@ async function receiptOf(kind: keyof typeof COMMANDS) {
       kind,
       actor: ACTOR.userId,
       storyId: STORY,
-      tuple,
+      tuple: command.tuple,
       quoteTokenDigest: terms.quoteTokenDigest,
       consent: terms.consent,
     },

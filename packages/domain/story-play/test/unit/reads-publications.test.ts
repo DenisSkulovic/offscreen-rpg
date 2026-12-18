@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { SQL } from 'drizzle-orm';
-import { PgDialect } from 'drizzle-orm/pg-core';
 import {
   CodecBusyError,
   CorruptContentError,
 } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import {
   encodePublicationCursor,
   listPublications,
@@ -22,29 +21,26 @@ const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const actor = { userId: 'u' };
 
-/** Each awaited select takes the next result; `wheres` records every filter in order. */
-function fakeDb(results: unknown[][]) {
-  const wheres: SQL[] = [];
-  const select = () => {
-    const query = {
-      from: () => query,
-      where: (where: SQL) => (wheres.push(where), query),
-      orderBy: () => query,
-      limit: () => query,
-      for: () => query,
-      then: (resolve: (rows: unknown[]) => unknown) =>
-        resolve(results.shift() ?? []),
-    };
-    return query;
+/** Each select takes the next result, in statement order; `reads` is every select sent. */
+function fakeDb(results: Record<string, unknown>[][]) {
+  const queue = [...results];
+  const { db, statements } = scriptedDatabase(({ text }) =>
+    /^(begin|commit|rollback)/.test(text) ? [] : (queue.shift() ?? []),
+  );
+  return {
+    db,
+    reads: () =>
+      statements.filter((s) => !/^(begin|commit|rollback)/.test(s.text)),
   };
-  const db = {
-    transaction: (run: (tx: unknown) => unknown) => run({ select }),
-  } as unknown as Db;
-  return { db, wheres };
 }
-const member = { id: id(9), canAdmin: false, canRead: true, canPlay: true };
+const member = {
+  id: id(9),
+  userId: 'u',
+  canAdmin: false,
+  canRead: true,
+  canPlay: true,
+};
 const root = { collectionId: id(8) };
-const params = (where: SQL) => new PgDialect().sqlToQuery(where).params;
 
 test('a foreign and a missing story are one refusal, before any publication is read', async () => {
   for (const found of [[], [{ ...member, canRead: false }]]) {
@@ -52,9 +48,9 @@ test('a foreign and a missing story are one refusal, before any publication is r
       (db: Db) => listPublications(db, actor, { storyId: id(1) }),
       (db: Db) => readPublication(db, actor, { storyId: id(1), sequence: 2 }),
     ]) {
-      const { db, wheres } = fakeDb([found]);
+      const { db, reads } = fakeDb([found]);
       await assert.rejects(read(db), { name: 'AuthorityDenied' });
-      assert.equal(wheres.length, 1);
+      assert.equal(reads().length, 1);
     }
   }
 });
@@ -65,18 +61,18 @@ test('the foundation is never listed or served: both reads select passages only'
     await listPublications(listed.db, actor, { storyId: id(1) }),
     { kind: 'ok', publications: [] },
   );
-  const listedWhere = listed.wheres[2];
+  const listedWhere = listed.reads()[2];
   assert.ok(listedWhere);
-  assert.deepEqual(params(listedWhere), [id(1), 'passage']);
+  assert.deepEqual(listedWhere.values, [id(1), 'passage', 21]);
 
   const one = fakeDb([[member], [root], []]);
   assert.deepEqual(
     await readPublication(one.db, actor, { storyId: id(1), sequence: 1 }),
     { kind: 'not-available' },
   );
-  const oneWhere = one.wheres[2];
+  const oneWhere = one.reads()[2];
   assert.ok(oneWhere);
-  assert.deepEqual(params(oneWhere), [id(1), 'passage', 1]);
+  assert.deepEqual(oneWhere.values, [id(1), 'passage', 1]);
 });
 
 test('the cursor pages older sequences of its own story only', async () => {
@@ -85,9 +81,9 @@ test('the cursor pages older sequences of its own story only', async () => {
     storyId: id(1),
     cursor: encodePublicationCursor(id(1), 7),
   });
-  const olderWhere = older.wheres[2];
+  const olderWhere = older.reads()[2];
   assert.ok(olderWhere);
-  assert.deepEqual(params(olderWhere), [id(1), 'passage', 7]);
+  assert.deepEqual(olderWhere.values, [id(1), 'passage', 7, 21]);
   for (const cursor of [encodePublicationCursor(id(2), 7), 'junk']) {
     assert.deepEqual(
       await listPublications(fakeDb([[member], [root]]).db, actor, {

@@ -15,6 +15,17 @@ const user = { id: 'u1', name: 'N', email: 'n@example.com', ownerTag };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 
+type FetchCall = [url: string, init: RequestInit];
+const fetchDouble = () =>
+  vi.fn<(...call: FetchCall) => Promise<Response>>(() =>
+    Promise.resolve(json(user)),
+  );
+function firstCall(double: ReturnType<typeof fetchDouble>): FetchCall {
+  const call = double.mock.calls[0];
+  if (!call) throw new Error('fetch was not called');
+  return call;
+}
+
 describe('fetchSessionUser', () => {
   beforeEach(() => {
     vi.stubEnv('API_INTERNAL_URL', 'http://game-api:3001');
@@ -25,13 +36,10 @@ describe('fetchSessionUser', () => {
   });
 
   it('WEB-10 WEB-48 returns the validated user and sends only the cookie, uncached, without redirects, under a deadline', async () => {
-    const fetchMock = vi.fn(() => Promise.resolve(json(user)));
+    const fetchMock = fetchDouble();
     vi.stubGlobal('fetch', fetchMock);
     expect(await fetchSessionUser('session=1')).toEqual(user);
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [
-      string,
-      RequestInit,
-    ];
+    const [url, init] = firstCall(fetchMock);
     expect(url).toBe('http://game-api:3001/api/me');
     expect(init.headers).toEqual({ cookie: 'session=1' });
     expect(init.cache).toBe('no-store');
@@ -85,13 +93,10 @@ describe('fetchSessionUser', () => {
   it('WEB-6 WEB-10 uses the explicit development HTTPS origin, cookie only, with no fallback', async () => {
     vi.stubEnv('NODE_ENV', 'development');
     vi.stubEnv('API_INTERNAL_URL', 'https://127.0.0.1:3101');
-    const fetchMock = vi.fn(() => Promise.resolve(json(user)));
+    const fetchMock = fetchDouble();
     vi.stubGlobal('fetch', fetchMock);
     expect(await fetchSessionUser('session=1')).toEqual(user);
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [
-      string,
-      RequestInit,
-    ];
+    const [url, init] = firstCall(fetchMock);
     expect(url).toBe('https://127.0.0.1:3101/api/me');
     expect(init.headers).toEqual({ cookie: 'session=1' });
   });

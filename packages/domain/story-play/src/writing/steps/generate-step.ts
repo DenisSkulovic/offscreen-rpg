@@ -158,7 +158,7 @@ function accepted(native: NativeOk): StepObservation {
         calls: native.toolCalls.map(({ toolCallId, toolName, input }) => ({
           toolCallId,
           toolName,
-          input: input as never,
+          input: z.json().parse(input),
         })),
         responseMessages,
         usage,
@@ -320,7 +320,7 @@ export async function generateStep(
   const checked = await custody.prepareStableWire(
     db,
     ctx.invoker,
-    wireRequest as never,
+    wireRequest,
     {
       ...step,
       turnId: attemptId,
@@ -467,7 +467,7 @@ export async function generateStep(
             stepId: request.stepId,
           }),
         });
-      native = await ctx.invoker.invokeNative(capped as never, {
+      native = await ctx.invoker.invokeNative(capped, {
         ...(preview && { preview }),
         consume: (bytes) =>
           custody.consumePermit(requirePermit(permit), signal, bytes).status ===

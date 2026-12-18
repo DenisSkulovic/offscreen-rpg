@@ -3,13 +3,16 @@ import { test } from 'node:test';
 import {
   ScheduleAlreadyRunning,
   WorkflowExecutionAlreadyStartedError,
-  type Client,
 } from '@temporalio/client';
 import { WorkflowNotFoundError } from '@temporalio/common';
+import type { ScheduleUpdateOptions } from '@temporalio/client';
+import type { Duration } from '@temporalio/common';
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { Db } from '@offscreen/db';
 import { startAdmitted, startAttempt } from '../../src/execution/start.js';
+import type { TemporalClient } from '../../src/execution/start.js';
+import type { closeUnboundAttempt } from '../../src/writing/attempts/close.js';
 import {
   advanceErasure,
   deleteStoryExecutions,
@@ -23,55 +26,60 @@ import {
 } from '../../src/execution/recovery/queries.js';
 import { reconcile } from '../../src/execution/recovery/reconcile.js';
 import { headRow } from '../fixtures/rows.js';
+import { scriptedWorld } from '../fixtures/scripted-world.js';
 import {
   ensureReconcileSchedule,
   isCurrentSchedule,
+  type ScheduleClient,
+  type ScheduleSnapshot,
 } from '../../src/execution/recovery/schedule.js';
 
 type Rows = Record<string, unknown>[];
+
 const text = (query: SQL) => new PgDialect().sqlToQuery(query).sql;
 
 function fakeDb(answer: (sql: string) => Rows = () => []) {
-  const statements: string[] = [];
-  const db = {
-    execute: (query: SQL) => {
-      const statement = text(query);
-      statements.push(statement);
-      return Promise.resolve({ rows: answer(statement) });
+  const world = scriptedWorld({ answer: (statement) => answer(statement) });
+  const written = () => world.statements.filter((s) => /^\s*update/.test(s));
+  return {
+    db: world.db,
+    get statements() {
+      return world.statements;
     },
-    transaction: <T>(run: (tx: Db) => Promise<T>) => run(db),
-  } as unknown as Db;
-  const written = () => statements.filter((s) => /^\s*update/.test(s));
-  return { db, statements, written };
+    written,
+  };
 }
 
 interface Execution {
   readonly type?: string;
-  readonly status: 'RUNNING' | 'COMPLETED';
+  readonly status: string;
 }
 
 function fakeClient(
   executions: Record<string, Execution> = {},
   failures: { start?: Error; delete?: Error } = {},
 ) {
-  const starts: { type: string; options: Record<string, unknown> }[] = [];
+  const starts: {
+    type: string;
+    options: Parameters<TemporalClient['workflow']['start']>[1];
+  }[] = [];
   const cancelled: string[] = [];
   const deleted: unknown[] = [];
-  const client = {
+  const client: TemporalClient = {
     options: { namespace: 'ns' },
     withDeadline: <T>(_: number, run: () => Promise<T>) => run(),
     workflow: {
-      start: (type: string, options: Record<string, unknown>) => {
+      start: (type, options) => {
         starts.push({ type, options });
         if (failures.start) {
           throw failures.start;
         }
-        if (executions[options.workflowId as string]) {
+        if (executions[options.workflowId]) {
           throw new WorkflowExecutionAlreadyStartedError('started', 'w', type);
         }
         return Promise.resolve();
       },
-      getHandle: (workflowId: string) => ({
+      getHandle: (workflowId) => ({
         describe: () => {
           const found = executions[workflowId];
           if (!found) {
@@ -90,7 +98,7 @@ function fakeClient(
       }),
     },
     workflowService: {
-      deleteWorkflowExecution: (request: unknown) => {
+      deleteWorkflowExecution: (request) => {
         if (failures.delete) {
           throw failures.delete;
         }
@@ -98,7 +106,7 @@ function fakeClient(
         return Promise.resolve();
       },
     },
-  } as unknown as Client;
+  };
   return { client, starts, cancelled, deleted };
 }
 
@@ -109,7 +117,7 @@ const pending = (s: string): Rows =>
 
 const startDeps = (
   db: Db,
-  client: Client,
+  client: TemporalClient,
   logged: unknown[] = [],
 ): Parameters<typeof startAdmitted>[1] => ({
   db,
@@ -259,7 +267,7 @@ test('erasure never clears the marker of a running attempt', async () => {
   const advance = async (
     executions: Record<string, Execution>,
     unbound: boolean,
-    result: object = {
+    result: Awaited<ReturnType<typeof closeUnboundAttempt>> = {
       status: 'committed',
       value: { kind: 'failed_known', failureCode: 'content-erased' },
     },
@@ -269,7 +277,7 @@ test('erasure never clears the marker of a running attempt', async () => {
     const step = await advanceErasure(client, db, marked('running', unbound), {
       closeUnboundAttempt: (_, input) => {
         closes.push(input);
-        return Promise.resolve(result as never);
+        return Promise.resolve(result);
       },
     });
     assert.equal(cancelled.length + deleted.length + written().length, 0);
@@ -285,10 +293,11 @@ test('erasure never clears the marker of a running attempt', async () => {
   assert.deepEqual(closes, [
     { attemptId: ID, outcome: { failureCode: 'content-erased' } },
   ]);
-  for (const result of [
+  const unsettled: Awaited<ReturnType<typeof closeUnboundAttempt>>[] = [
     { status: 'commitUnknown' },
     { status: 'committed', value: { kind: 'close_refused', reason: 'r' } },
-  ]) {
+  ];
+  for (const result of unsettled) {
     assert.equal(await advance(closed, true, result), 'waiting');
   }
 });
@@ -423,13 +432,6 @@ test('a pass starts, admits, resolves and deletes, and one failure stops nothing
     ...startDeps(db, client),
     authority: {},
     hints: { storyChanged: (storyId) => void hinted.push(storyId) },
-    financeTransaction: (async (
-      _: Db,
-      body: (tx: unknown, fin: unknown) => Promise<unknown>,
-    ) => ({
-      status: 'committed',
-      value: await body({}, {}),
-    })) as never,
     admitOpening: () =>
       Promise.resolve({
         status: 'admitted',
@@ -468,7 +470,7 @@ test('a pass starts, admits, resolves and deletes, and one failure stops nothing
 test('only an ended Run is closed out; a seal is published unless blocked', async () => {
   const ref = JSON.stringify(['ns', WORKFLOW, 'run-1']);
   const pass = async (
-    executions: Record<string, unknown>,
+    executions: Record<string, Execution>,
     options: { expired?: boolean; executorRef?: string; blocked?: true } = {},
   ) => {
     const { db } = fakeDb((s) =>
@@ -485,7 +487,7 @@ test('only an ended Run is closed out; a seal is published unless blocked', asyn
     );
     const calls: string[] = [];
     const report = await reconcile({
-      ...startDeps(db, fakeClient(executions as never).client),
+      ...startDeps(db, fakeClient(executions).client),
       authority: {},
       closeAttempt: () => {
         calls.push('close');
@@ -545,13 +547,13 @@ const described = (
   every: number,
   overlap: string,
   taskQueue = 'queue',
-  timeout: { workflowRunTimeout?: number } = { workflowRunTimeout: 600_000 },
-) =>
-  ({
-    spec: { intervals: [{ every, offset: 0 }], calendars: [] },
-    action: { workflowType: 'reconcileWorkflow', taskQueue, ...timeout },
-    policies: { overlap },
-  }) as unknown as Parameters<typeof isCurrentSchedule>[0];
+  timeout: { workflowRunTimeout?: Duration } = { workflowRunTimeout: 600_000 },
+): ScheduleSnapshot => ({
+  spec: { intervals: [{ every, offset: 0 }], calendars: [] },
+  action: { workflowType: 'reconcileWorkflow', taskQueue, ...timeout },
+  policies: { overlap },
+  state: { paused: false },
+});
 
 test('the schedule comparison is exact on spec, action and overlap', () => {
   assert.ok(isCurrentSchedule(described(60_000, 'SKIP'), 'queue'));
@@ -572,22 +574,25 @@ test('a pass that does not finish within its 10-minute run timeout ends, so the 
     ),
   );
   let created: { action?: { workflowRunTimeout?: unknown } } | undefined;
-  const client = {
+  const client: ScheduleClient = {
     schedule: {
-      create: (options: typeof created) => {
+      create: (options) => {
         created = options;
         return Promise.resolve();
       },
+      getHandle: () => {
+        throw new Error('the schedule was created');
+      },
     },
-  } as unknown as Client;
+  };
   assert.equal(await ensureReconcileSchedule(client, 'queue'), 'created');
   assert.equal(created?.action?.workflowRunTimeout, 600_000);
 });
 
 test('ensureReconcileSchedule creates, keeps or updates', async () => {
   const run = async (existing?: ReturnType<typeof described>) => {
-    const updates: unknown[] = [];
-    const client = {
+    const updates: ScheduleUpdateOptions[] = [];
+    const client: ScheduleClient = {
       schedule: {
         create: () => {
           if (existing) {
@@ -596,14 +601,22 @@ test('ensureReconcileSchedule creates, keeps or updates', async () => {
           return Promise.resolve();
         },
         getHandle: () => ({
-          describe: () => Promise.resolve(existing),
-          update: (change: (previous: unknown) => unknown) => {
+          describe: () => {
+            if (!existing) {
+              throw new Error('no schedule');
+            }
+            return Promise.resolve(existing);
+          },
+          update: (change) => {
+            if (!existing) {
+              throw new Error('no schedule');
+            }
             updates.push(change({ ...existing, state: { paused: true } }));
             return Promise.resolve();
           },
         }),
       },
-    } as unknown as Client;
+    };
     return {
       outcome: await ensureReconcileSchedule(client, 'queue'),
       updates,
@@ -613,13 +626,7 @@ test('ensureReconcileSchedule creates, keeps or updates', async () => {
   assert.equal((await run(described(60_000, 'SKIP'))).outcome, 'unchanged');
   const changed = await run(described(30_000, 'SKIP'));
   assert.equal(changed.outcome, 'updated');
-  const scheduleUpdate = headRow(
-    changed.updates,
-    'expected schedule update',
-  ) as {
-    spec: unknown;
-    state: unknown;
-  };
+  const scheduleUpdate = headRow(changed.updates, 'expected schedule update');
   assert.deepEqual(scheduleUpdate.spec, { intervals: [{ every: 60_000 }] });
   assert.deepEqual(scheduleUpdate.state, { paused: true });
 });

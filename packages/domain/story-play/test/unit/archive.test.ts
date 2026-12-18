@@ -5,37 +5,39 @@ import {
   readArchiveDocument,
   readDocumentHistory,
 } from '../../src/reads/archive.js';
-import type { Db } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 // Input is refused before any transaction opens (the db is never touched).
-const untouched = new Proxy(
-  {},
-  {
-    get() {
-      throw new Error('db touched');
-    },
-  },
-) as unknown as Db;
+const { db: untouched } = scriptedDatabase(() => new Error('db touched'));
+// The inputs below are deliberately invalid, so they reach the validating entry point untyped.
+const readDocumentUntyped = (input: unknown): Promise<unknown> => {
+  const result: unknown = Reflect.apply(readArchiveDocument, undefined, [
+    untouched,
+    { userId: 'u' },
+    input,
+  ]);
+  return Promise.resolve(result);
+};
 const actor = { userId: 'u' };
 
 test('no latest fallback and no spoiler parameter: a version is required and unknown keys are refused', async () => {
   await assert.rejects(
-    readArchiveDocument(untouched, actor, {
+    readDocumentUntyped({
       storyId: id(1),
       publicationId: id(2),
       documentId: id(3),
-    } as never),
+    }),
   );
   await assert.rejects(
-    readArchiveDocument(untouched, actor, {
+    readDocumentUntyped({
       storyId: id(1),
       publicationId: id(2),
       documentId: id(3),
       versionId: id(4),
       showSpoilers: true,
-    } as never),
+    }),
   );
   await assert.rejects(
     readDocumentHistory(untouched, actor, {

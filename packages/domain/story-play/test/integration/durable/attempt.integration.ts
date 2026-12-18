@@ -157,7 +157,7 @@ test('funded launch runs to a published opening on Temporal', async () => {
         }
       },
     ]),
-  ) as never;
+  );
 
   const worker = await Worker.create({
     connection: env.nativeConnection,

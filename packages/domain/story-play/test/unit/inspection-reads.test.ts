@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { drizzle } from 'drizzle-orm/pg-proxy';
 import type { Db } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import type { AttemptView, OperationView } from '@offscreen/usage/composition';
 import * as tables from '../../src/db/tables/index.js';
 import { AuditUnavailable } from '../../src/inspection/audit.js';
@@ -52,20 +52,23 @@ function fakeDb(results: unknown[][][], auditDown = false) {
   const queue = [...results];
   const selects: Statement[] = [];
   const audits: unknown[][] = [];
-  const tx = drizzle((sql, params) => {
+  const { db } = scriptedDatabase(({ text: sql, values: params }) => {
+    if (/^(begin|commit|rollback)/.test(sql)) {
+      return [];
+    }
     if (sql.startsWith('insert into "story_diagnostic_access"')) {
       if (auditDown) {
-        throw new Error('down');
+        return new Error('down');
       }
-      audits.push(params);
-      return Promise.resolve({ rows: [] });
+      audits.push([...params]);
+      return [];
     }
-    selects.push({ sql, params });
-    return Promise.resolve({ rows: queue.shift() ?? [] });
+    selects.push({ sql, params: [...params] });
+    // Rows are read by position, which is the select's column order.
+    return (queue.shift() ?? []).map((row) =>
+      Object.fromEntries(row.entries()),
+    );
   });
-  const db = {
-    transaction: (run: (t: unknown) => unknown) => run(tx),
-  } as unknown as Db;
   return { db, selects, audits };
 }
 

@@ -9,6 +9,7 @@ import {
   createStepInvoker,
   createTransport,
 } from '@offscreen/models/execution';
+import type { StepInvoker } from '@offscreen/models/execution';
 import { Context } from '@temporalio/activity';
 import { Client } from '@temporalio/client';
 import { launchStory } from '../../../src/commands/launch.js';
@@ -81,6 +82,8 @@ function die(): Promise<never> {
   );
 }
 
+type NativeResult = Awaited<ReturnType<StepInvoker['invokeNative']>>;
+
 interface Fault {
   readonly script?: (wire: Uint8Array) => Response | Promise<Response>;
   readonly custody?: StoryPlayActivityDeps['custody'];
@@ -91,9 +94,7 @@ interface Fault {
     fresh: () => StoryPlayActivities,
   ) => StoryPlayActivities;
   /** Changes what the invoker returns for each step, for example an unconfirmed cleanup. */
-  readonly native?: (
-    result: Record<string, unknown>,
-  ) => Record<string, unknown>;
+  readonly native?: (result: NativeResult) => NativeResult;
   /** Sees each Activity's cancellation signal. */
   readonly signal?: (activity: string, signal: AbortSignal) => void;
 }
@@ -155,7 +156,7 @@ async function rig(fault: Fault = {}) {
     const invokeNative = invoker.invokeNative.bind(invoker);
     const change = fault.native;
     invoker.invokeNative = async (request, ctx) =>
-      change({ ...(await invokeNative(request, ctx)) }) as never;
+      change({ ...(await invokeNative(request, ctx)) });
   }
   const logged: string[] = [];
   const deps = {

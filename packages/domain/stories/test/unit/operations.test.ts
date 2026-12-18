@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { AuthorityDenied, requireCurrentParticipant } from '../../src/index.js';
 import { deriveAlias, slugify } from '../../src/configuration/alias.js';
 import {
@@ -240,21 +241,25 @@ test('AuthorityDenied shape', () => {
 });
 
 test('requireCurrentParticipant validates its input before any query', async () => {
-  const tx = {} as never;
-  await assert.rejects(() =>
-    requireCurrentParticipant(tx, {
-      storyId: 'nope',
-      userId: 'u',
-      capability: 'read',
-    }),
-  );
-  await assert.rejects(() =>
-    requireCurrentParticipant(tx, {
-      storyId: uuid(3),
-      userId: 'u',
-      capability: 'admin' as never,
-    }),
-  );
+  const { db } = scriptedDatabase(() => []);
+  await db.transaction(async (tx) => {
+    await assert.rejects(() =>
+      requireCurrentParticipant(tx, {
+        storyId: 'nope',
+        userId: 'u',
+        capability: 'read',
+      }),
+    );
+    const unknownCapability: unknown = 'admin';
+    await assert.rejects(() =>
+      Promise.resolve(
+        Reflect.apply(requireCurrentParticipant, undefined, [
+          tx,
+          { storyId: uuid(3), userId: 'u', capability: unknownCapability },
+        ]),
+      ),
+    );
+  });
 });
 
 test('operation key and actor id refuse NUL and lone surrogates', async () => {
@@ -326,10 +331,12 @@ test('save settings strictly exclude the ceiling, locks and origin', () => {
 });
 
 test('create refuses settings before any query', async () => {
-  const tx = {} as never;
+  const { db } = scriptedDatabase(() => []);
   const actor = { userId: 'u1' };
   const codes = async (input: unknown, origin?: typeof prepared) => {
-    const result = await createStoryInTransaction(tx, actor, input, origin);
+    const result = await db.transaction((tx) =>
+      createStoryInTransaction(tx, actor, input, origin),
+    );
     assert.equal(result.kind, 'invalid-settings');
     return result.issues.map((issue) => issue.code);
   };
@@ -345,10 +352,12 @@ test('create refuses settings before any query', async () => {
     ['unsupported-lock'],
   );
   await assert.rejects(() =>
-    createStoryInTransaction(tx, actor, base, {
-      ...prepared,
-      pin: { ...originPin, digest: 'x' },
-    }),
+    db.transaction((tx) =>
+      createStoryInTransaction(tx, actor, base, {
+        ...prepared,
+        pin: { ...originPin, digest: 'x' },
+      }),
+    ),
   );
 });
 

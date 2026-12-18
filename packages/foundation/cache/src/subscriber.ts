@@ -25,12 +25,11 @@ export function createSubscriber(
   client: RedisClient,
   report: () => undefined,
 ): RedisSubscriber {
-  const socket = { ...client.options.socket };
-  delete (socket as { socketTimeout?: number }).socketTimeout;
+  const { socketTimeout: _ignored, ...socket } = client.options.socket ?? {};
   const connection = client.duplicate({
-    commandOptions: undefined,
+    commandOptions: {},
     socket,
-  } as unknown as Parameters<RedisClient['duplicate']>[0]);
+  });
   // One entry per subscription, so releasing one never removes another of the same listener.
   const subscriptions = new Set<{ listener: SubscriberListener }>();
   let connected = false;

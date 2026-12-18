@@ -1,54 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fakeTransaction } from '../fixtures/fake-tx.js';
+import type { ScriptedAnswer } from '@offscreen/db/testing';
+import {
+  beginsOf,
+  queriesOf,
+  queuedDatabase,
+} from '../fixtures/queued-database.js';
 import { FileNotFoundError, PermissionError } from '@mastra/core/workspace';
-import type { Db, Tx } from '@offscreen/db';
 import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
 import { editionFilesystem } from '../../src/index.js';
 
-/** A transaction double: every query chain is recorded and resolves to canned rows. */
-function fakeDb(rows: unknown[] = []) {
-  const log: string[] = [];
-  const txs: unknown[] = [];
-  let queue = [...rows];
-  const tx = new Proxy(
-    {},
-    {
-      get(_target, method: string) {
-        return () => {
-          log.push(`query:${method}`);
-          const chain: unknown = new Proxy(() => undefined, {
-            get: (_t, key) =>
-              key === 'then'
-                ? (resolve: (value: unknown) => void) => {
-                    resolve(queue.shift() ?? []);
-                  }
-                : () => chain,
-          });
-          return chain;
-        };
-      },
-    },
-  );
-  const isolation: unknown[] = [];
-  const db = {
-    transaction: async (
-      fn: (tx: Tx) => Promise<unknown>,
-      config?: { isolationLevel?: string },
-    ) => {
-      log.push('begin');
-      txs.push(tx);
-      isolation.push(config?.isolationLevel);
-      return fn(fakeTransaction(tx));
-    },
-  } as unknown as Db;
+/** A scripted database: every query takes the next canned answer; each transaction is recorded. */
+function fakeDb(rows: ScriptedAnswer[] = []) {
+  const { db, statements, reset } = queuedDatabase(rows);
   return {
     db,
-    log,
-    txs,
-    isolation,
-    tx,
-    reset: (next: unknown[]) => (queue = [...next]),
+    statements,
+    queries: () => queriesOf(statements),
+    begins: () => beginsOf(statements),
+    reset,
   };
 }
 
@@ -75,15 +45,12 @@ test('DC-47 a throwing authorize refuses every read with no data query', async (
   ]) {
     await assert.rejects(async () => read(), /denied/);
   }
-  assert.deepEqual(
-    fake.log.filter((entry) => entry.startsWith('query:')),
-    [],
-  );
-  assert.equal(fake.log.filter((entry) => entry === 'begin').length, 5);
+  assert.deepEqual(fake.queries(), []);
+  assert.equal(fake.begins().length, 5);
 });
 
 /** Canned answers for one readFile of `text` stored at a document of the edition. */
-const fileRead = (text: string, indexed = text): unknown[] => [
+const fileRead = (text: string, indexed = text): ScriptedAnswer[] => [
   [{ edition: 2 }],
   [
     {
@@ -98,23 +65,23 @@ const fileRead = (text: string, indexed = text): unknown[] => [
 
 test('DC-47 DC-60 DC-77 authorize runs first in the one repeatable-read transaction that reads the whole file', async () => {
   const fake = fakeDb(fileRead('hello'));
-  const seen: unknown[] = [];
+  let authorizations = 0;
   const fs = editionFilesystem({
     db: fake.db,
     edition: ref,
-    authorize: (tx) => {
-      seen.push(tx);
-      assert.equal(
-        fake.log.some((entry) => entry.startsWith('query:')),
-        false,
-      );
+    authorize: () => {
+      authorizations += 1;
+      assert.equal(fake.queries().length, 0);
       return Promise.resolve();
     },
   });
   assert.equal(await fs.readFile('/a.md'), 'hello');
-  assert.deepEqual(seen, [fake.tx]);
-  assert.equal(fake.txs.length, 1);
-  assert.deepEqual(fake.isolation, ['repeatable read']);
+  assert.equal(authorizations, 1);
+  assert.equal(fake.begins().length, 1);
+  assert.match(
+    fake.begins()[0]?.text ?? '',
+    /isolation level repeatable read/i,
+  );
 });
 
 test('DC-62 the view reports the document id of the body a read returned', async () => {
@@ -159,7 +126,7 @@ test('DC-61 writes refuse with PermissionError and no transaction opens', async 
   ]) {
     await assert.rejects(async () => write(), PermissionError);
   }
-  assert.deepEqual(fake.log, []);
+  assert.deepEqual(fake.statements, []);
 });
 
 test('DC-61 there is no resolveAbsolutePath or host path surface', async () => {
@@ -208,11 +175,7 @@ test('DC-61 a path that is not a valid document path is not found, never resolve
     await assert.rejects(fs.readFile(bad), FileNotFoundError, bad);
     assert.equal(await fs.exists(bad), false, bad);
     // Only the edition check ran: no document was looked up by that path.
-    assert.equal(
-      fake.log.filter((entry) => entry.startsWith('query:')).length,
-      2,
-      bad,
-    );
+    assert.equal(fake.queries().length, 2, bad);
   }
 });
 
@@ -224,7 +187,7 @@ test('DC-60 exists and stat answer for a file and for a directory derived from p
     utf8Bytes: 5,
     modifiedAt: stamp,
   };
-  const fs = (rows: unknown[]) =>
+  const fs = (rows: ScriptedAnswer[]) =>
     editionFilesystem({
       db: fakeDb(rows).db,
       edition: ref,

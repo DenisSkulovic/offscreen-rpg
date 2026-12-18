@@ -5,7 +5,6 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import type { WorkspaceFilesystem } from '@mastra/core/workspace';
 import { Client } from 'pg';
-import type { Db } from '@offscreen/db';
 import { createFence } from '../../src/writing/attempts/fence.js';
 import { createReadFence } from '../../src/writing/attempts/read-fence.js';
 import { workingFilesystem } from '../../src/workspace/filesystem.js';
@@ -15,6 +14,7 @@ import {
 } from '../../src/workspace/views.js';
 import { splitMountPath } from '../../src/workspace/move.js';
 import { composeWriter } from '../../src/writing/compose.js';
+import { withTransaction } from '../fixtures/db-override.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
   alice,
@@ -68,16 +68,14 @@ async function writer() {
   const faults: Faults = {};
   /** Counts the transactions of one write: the base capture, then the mutation. */
   let lose: number | undefined;
-  const db = {
-    transaction: async (run: Parameters<Db['transaction']>[0]) => {
-      const result = await fx.runtime.transaction(run);
-      if (lose !== undefined && (lose -= 1) === 0) {
-        lose = undefined;
-        throw new Error('connection lost at commit');
-      }
-      return result;
-    },
-  } as unknown as Db;
+  const db = withTransaction(fx.runtime, async (run) => {
+    const result = await fx.runtime.transaction(run);
+    if (lose !== undefined && (lose -= 1) === 0) {
+      lose = undefined;
+      throw new Error('connection lost at commit');
+    }
+    return result;
+  });
   const mission = await composeWriter({
     purpose: 'opening',
     db,

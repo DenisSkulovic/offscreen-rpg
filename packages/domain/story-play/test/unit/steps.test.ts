@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
-import { getTableName, type SQL, type Table } from 'drizzle-orm';
-import { PgDialect } from 'drizzle-orm/pg-core';
 import { AuthorityDenied } from '@offscreen/stories';
 import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
-import type { Db, Tx } from '@offscreen/db';
-import type { AttemptView } from '@offscreen/usage/composition';
+import type { Tx } from '@offscreen/db';
+import {
+  authorizeAttempt,
+  lockPayer,
+  releaseAttempt,
+  reserveAttempt,
+  settleAttempt,
+  type AttemptView,
+} from '@offscreen/usage/composition';
 import { prepareContent } from '../../src/content/write.js';
 import { writerAdmissionPolicy } from '../../src/writing/route-policy.js';
 import {
@@ -29,11 +34,12 @@ import {
 import {
   attemptRow,
   operationRow,
-  selectedRows,
   USAGE_ACCOUNT,
   USAGE_OPERATION,
 } from '../fixtures/usage-rows.js';
 import { headRow } from '../fixtures/rows.js';
+import { scriptedWorld } from '../fixtures/scripted-world.js';
+import { bindingOf } from '../fixtures/attempt-binding.js';
 
 type Rows = Record<string, unknown>[];
 
@@ -44,32 +50,33 @@ function takeRow<T>(rows: T[], label: string): T {
 }
 
 /** Records every statement and insert; `answer` supplies the rows of each statement. */
-function fakeDb(answer: (text: string, params: unknown[]) => Rows) {
-  const statements: string[] = [];
-  const inserted: { digest: string; class: string }[] = [];
-  const tx = {
-    execute: (query: SQL) => {
-      const built = new PgDialect().sqlToQuery(query);
-      statements.push(built.sql);
-      // The finance transaction restores the lock timeout it read.
-      if (built.sql.includes("current_setting('lock_timeout')")) {
-        return Promise.resolve({ rows: [{ previous: '0' }] });
-      }
-      return Promise.resolve({ rows: answer(built.sql, built.params) });
+function fakeDb(
+  answer: (text: string, params: unknown[]) => Rows,
+  tables: Record<string, Rows> = {},
+  commit: (number: number) => Error | undefined = () => undefined,
+) {
+  const world = scriptedWorld({
+    answer,
+    tables,
+    commit: (_sent, number) => commit(number),
+  });
+  return {
+    db: world.db,
+    /** Runs `work` in one real transaction. */
+    inTx: <T>(work: (tx: Tx) => Promise<T>) => world.db.transaction(work),
+    get statements() {
+      return world.statements;
     },
-    insert: () => ({
-      values: (row: { digest: string; class: string }) => ({
-        onConflictDoUpdate: () => {
-          inserted.push(row);
-          return Promise.resolve();
-        },
-      }),
-    }),
-  } as unknown as Tx;
-  const db = {
-    transaction: <T>(run: (t: Tx) => Promise<T>) => run(tx),
-  } as unknown as Db;
-  return { db, tx, statements, inserted };
+    get inserted() {
+      return world.inserted.filter(
+        (row): row is { digest: string; class: string } =>
+          typeof row.digest === 'string' && typeof row.class === 'string',
+      );
+    },
+    get moves() {
+      return world.moves;
+    },
+  };
 }
 
 const tombstone = (digest: string) => ({
@@ -97,20 +104,20 @@ const lockedRow = (marked = false) => ({
   erasure_pending: marked,
 });
 
+/** The write fence's member and attempt reads. */
+const fenceTables = (erasurePendingAt: string | null = null) => ({
+  story_member: [{ id: 'm', canAdmin: false, canRead: true, canPlay: true }],
+  story_play_attempt: [
+    { id: 'a', status: 'running', executorRef: 'run-1', erasurePendingAt },
+  ],
+});
+
 /** `fakeDb` that also answers the write fence's member and attempt reads. */
 function fencedFake(
   answer: Parameters<typeof fakeDb>[0],
   erasurePendingAt: string | null = null,
 ) {
-  const fake = fakeDb(answer);
-  const reads = [
-    [{ id: 'm', canRead: true, canPlay: true }],
-    [{ id: 'a', status: 'running', executorRef: 'run-1', erasurePendingAt }],
-  ];
-  Object.assign(fake.tx, {
-    select: () => chain(takeRow(reads, 'expected fence read')),
-  });
-  return fake;
+  return fakeDb(answer, fenceTables(erasurePendingAt));
 }
 const writes = (statements: string[]) =>
   statements.filter((s) =>
@@ -212,7 +219,7 @@ test('a pending erasure stores no new input and no result', async () => {
 
 test('inputsLive: all live, one erased, one missing', async () => {
   const check = (rows: Rows) =>
-    inputsLive(fakeDb(() => rows).tx, 's', ['a', 'b', 'a']);
+    fakeDb(() => rows).inTx((tx) => inputsLive(tx, 's', ['a', 'b', 'a']));
   assert.equal(await check([{ erased: false }, { erased: false }]), true);
   assert.equal(await check([{ erased: false }, { erased: true }]), false);
   await assert.rejects(check([{ erased: false }]), CorruptContentError);
@@ -230,10 +237,13 @@ const unreserved = {
 
 test('an unreserved step is inserted failed with an ordinal from the attempt and no Usage ids', async () => {
   const fake = fakeDb(() => []);
-  assert.deepEqual(await recordUnreservedStep(fake.tx, unreserved), {
-    status: 'failed',
-    reason: 'wire-unstable',
-  });
+  assert.deepEqual(
+    await fake.inTx((tx) => recordUnreservedStep(tx, unreserved)),
+    {
+      status: 'failed',
+      reason: 'wire-unstable',
+    },
+  );
   const insert = headRow(writes(fake.statements), 'expected step insert');
   assert.match(insert, /next_event_ordinal \+ 1/);
   assert.doesNotMatch(insert, /usage_attempt_id|physical_dispatch_key/);
@@ -241,10 +251,13 @@ test('an unreserved step is inserted failed with an ordinal from the attempt and
 
 test('an existing try is returned unchanged and consumes no ordinal', async () => {
   const fake = fakeDb(() => [{ status: 'reserved', reason: null }]);
-  assert.deepEqual(await recordUnreservedStep(fake.tx, unreserved), {
-    status: 'reserved',
-    reason: null,
-  });
+  assert.deepEqual(
+    await fake.inTx((tx) => recordUnreservedStep(tx, unreserved)),
+    {
+      status: 'reserved',
+      reason: null,
+    },
+  );
   assert.deepEqual(writes(fake.statements), []);
 });
 
@@ -373,57 +386,26 @@ function releaseFake(
     executor?: string;
   } = {},
 ) {
-  const fake = fakeDb((text) => {
-    if (text.includes('executor_ref')) {
-      return [{ executor_ref: usage.executor ?? 'run-1' }];
-    }
-    if (text.includes('select status, reason, usage_attempt_id')) {
-      return [{ reason: null, usage_attempt_id: usageAttemptId, ...step }];
-    }
-    return [];
-  });
-  const moves: unknown[] = [];
   const operation = operationRow({
     execution: usage.execution ?? 'run-1',
     reservedMicrousd: 1n,
     expired: false,
   });
-  const reads = [
-    attemptRow(usageAttemptId, usage.state ?? 'reserved'),
-    operation,
-  ];
-  Object.assign(fake.tx, {
-    select: () => chain([reads.shift()]),
-    insert: () => ({
-      values: (row: unknown) => {
-        moves.push(row);
-        return chain([]);
-      },
-    }),
-    update: () => ({
-      set: (row: unknown) => {
-        moves.push(row);
-        return chain([{ ...operation, ...(row as object) }]);
-      },
-    }),
-  });
-  return { ...fake, moves };
-}
-
-/** A query builder that resolves to `rows` whatever is chained onto it. */
-function chain(rows: unknown[]): object {
-  const builder: object = new Proxy(
-    {},
+  return fakeDb(
+    (text) => {
+      if (text.includes('executor_ref')) {
+        return [{ executor_ref: usage.executor ?? 'run-1' }];
+      }
+      if (text.includes('select status, reason, usage_attempt_id')) {
+        return [{ reason: null, usage_attempt_id: usageAttemptId, ...step }];
+      }
+      return [];
+    },
     {
-      get: (_target, key) =>
-        key === 'then'
-          ? (resolve: (value: unknown[]) => void) => {
-              resolve(rows);
-            }
-          : () => builder,
+      usage_attempt: [attemptRow(usageAttemptId, usage.state ?? 'reserved')],
+      usage_operation: [operation],
     },
   );
-  return builder;
 }
 
 const unsent = {
@@ -516,20 +498,7 @@ test('identical wire bytes pass without touching the database', async () => {
 });
 
 test('differing wire bytes record the try wire-unstable and reserve nothing', async () => {
-  const fake = fakeDb(() => []);
-  const members = [{ id: 'm', canRead: true, canPlay: true }];
-  const attempts = [
-    {
-      id: 'a',
-      status: 'running',
-      executorRef: 'run-1',
-      erasurePendingAt: null,
-    },
-  ];
-  const reads = [members, attempts];
-  Object.assign(fake.tx, {
-    select: () => chain(takeRow(reads, 'expected fence read')),
-  });
+  const fake = fencedFake(() => []);
   assert.deepEqual(
     await prepareStableWire(fake.db, invoker('x', 'y'), request, wireStep),
     {
@@ -565,42 +534,8 @@ interface Money {
 
 function moneyFake(world: Money = {}) {
   const log: string[] = [];
-  const fake = fakeDb((text) => {
-    if (text.includes('executor_ref')) {
-      return [
-        {
-          executor_ref: 'run-1',
-          status: 'running',
-          usage_operation_id: USAGE_OPERATION,
-          purpose: 'initialization',
-          erasure_pending: world.marked ?? false,
-        },
-      ];
-    }
-    if (text.includes('select logical_attempt_id, status, reason')) {
-      return world.tries ?? [];
-    }
-    if (text.includes('from story_play_step') && text.includes('for update')) {
-      return world.step ? [world.step] : [];
-    }
-    if (text.includes('erased_at is not null')) {
-      return [{ erased: world.erased ?? false }];
-    }
-    if (text.includes('returning attempt_id')) {
-      return world.moved === false ? [] : [{ attempt_id: 'a' }];
-    }
-    if (
-      text.includes('from story_play_content') &&
-      text.includes('for no key')
-    ) {
-      return [
-        { ...tombstone('d'), erased_at: world.erased ? '2026-01-01' : null },
-      ];
-    }
-    return [];
-  });
   // Rows by table: the fence's member and attempt, Usage's operation and the payer.
-  const tables: Record<string, unknown[]> = {
+  const tables: Record<string, Rows> = {
     story_member: [
       {
         id: 'm',
@@ -632,37 +567,80 @@ function moneyFake(world: Money = {}) {
       },
     ],
   };
-  const select = (projection?: object) => ({
-    from: (table: Table) =>
-      chain([...selectedRows(projection, tables[getTableName(table)] ?? [])]),
-  });
-  Object.assign(fake.tx, {
-    select,
-    selectDistinctOn: (_on: unknown, projection?: object) => select(projection),
-  });
   let lost = world.loseCommits ?? 0;
-  const db = {
-    transaction: async <T>(run: (t: Tx) => Promise<T>) => {
-      const value = await run(fake.tx);
+  const fake = fakeDb(
+    (text) => {
+      if (text.includes('executor_ref')) {
+        return [
+          {
+            executor_ref: 'run-1',
+            status: 'running',
+            usage_operation_id: USAGE_OPERATION,
+            purpose: 'initialization',
+            erasure_pending: world.marked ?? false,
+          },
+        ];
+      }
+      if (text.includes('select logical_attempt_id, status, reason')) {
+        return world.tries ?? [];
+      }
+      if (
+        text.includes('from story_play_step') &&
+        text.includes('for update')
+      ) {
+        return world.step ? [world.step] : [];
+      }
+      if (text.includes('erased_at is not null')) {
+        return [{ erased: world.erased ?? false }];
+      }
+      if (text.includes('returning attempt_id')) {
+        return world.moved === false ? [] : [{ attempt_id: 'a' }];
+      }
+      if (
+        text.includes('from story_play_content') &&
+        text.includes('for no key')
+      ) {
+        return [
+          { ...tombstone('d'), erased_at: world.erased ? '2026-01-01' : null },
+        ];
+      }
+      return [];
+    },
+    tables,
+    () => {
       log.push('commit');
       if (lost > 0) {
         lost -= 1;
-        throw new Error('connection lost');
+        return new Error('connection lost');
       }
-      return value;
+      return undefined;
     },
-  } as unknown as Db;
+  );
   const calls: unknown[] = [];
+  /** Stands in for `dependency` (named only for its type): records the call, answers `result`. */
   const call =
-    <T>(name: string, result: T) =>
-    (_tx: unknown, _fin: unknown, input: unknown) => {
+    <A extends readonly unknown[], R>(
+      name: string,
+      _dependency: (...args: A) => Promise<R>,
+      result: R,
+    ) =>
+    (...args: A) => {
       log.push(name);
-      calls.push(input);
+      calls.push(args[2]);
       return Promise.resolve(result);
     };
   const find = (pattern: RegExp) =>
     fake.statements.filter((s) => pattern.test(s));
-  return { ...fake, db, log, call, calls, find };
+  return {
+    db: fake.db,
+    get statements() {
+      return fake.statements;
+    },
+    log,
+    call,
+    calls,
+    find,
+  };
 }
 
 const policy = writerAdmissionPolicy({
@@ -697,18 +675,27 @@ const t1Input = {
   deadline: '2029-01-01T00:00:00.000Z',
 };
 
-function t1(fake: ReturnType<typeof moneyFake>, result: object, input = {}) {
+const PAYER = { status: 'payer', accountId: USAGE_ACCOUNT } as const;
+
+function t1(
+  fake: ReturnType<typeof moneyFake>,
+  result: Awaited<ReturnType<typeof reserveAttempt>>,
+  input = {},
+) {
   return reserveStep(
     fake.db,
     {
       policy,
-      lockPayer: fake.call('payer', {}) as never,
-      reserveAttempt: fake.call('reserve', result) as never,
+      lockPayer: fake.call('payer', lockPayer, PAYER),
+      reserveAttempt: fake.call('reserve', reserveAttempt, result),
     },
     { ...t1Input, ...input },
   );
 }
-const reservedByUsage = { status: 'reserved', attemptId: usageAttemptId };
+const reservedByUsage = {
+  status: 'reserved',
+  attemptId: usageAttemptId,
+} as const;
 
 test('T1 reserves the quote under the locks and stores the binding with the step', async () => {
   const fake = moneyFake();
@@ -811,30 +798,36 @@ const reservedRow = {
 };
 const SENT_BYTES = new TextEncoder().encode('the bound request');
 
-function t2(fake: ReturnType<typeof moneyFake>, decision: object) {
+function t2(
+  fake: ReturnType<typeof moneyFake>,
+  decision: Awaited<ReturnType<typeof authorizeAttempt>>,
+) {
   return authorizeStep(
     fake.db,
     {
       usage: {
-        lockPayer: fake.call('payer', {}) as never,
-        authorizeAttempt: fake.call('authorize', decision) as never,
-        releaseAttempt: fake.call('release', { status: 'released' }) as never,
+        lockPayer: fake.call('payer', lockPayer, PAYER),
+        authorizeAttempt: fake.call('authorize', authorizeAttempt, decision),
+        releaseAttempt: fake.call('release', releaseAttempt, {
+          status: 'released',
+        }),
       },
     },
     {
       ...paid,
-      binding: {
+      binding: bindingOf({
         operationId: USAGE_OPERATION,
         deadline: '2029-01-01T00:00:00.000Z',
         execution: {
+          ...bindingOf({}).execution,
           bytesDigest: createHash('sha256').update(SENT_BYTES).digest('hex'),
         },
-      } as never,
+      }),
       signal: new AbortController().signal,
     },
   );
 }
-const authorized = { status: 'authorized' };
+const authorized = { status: 'authorized' } as const;
 
 test('T2 makes a one-use send permit only after the commit', async () => {
   const fake = moneyFake({ step: reservedRow });
@@ -910,12 +903,15 @@ test('T2 gives no permit when the step cannot follow or the commit is unknown', 
   assert.ok(!sent.log.includes('authorize'));
 });
 
-function b(fake: ReturnType<typeof moneyFake>, settled: object) {
+function b(
+  fake: ReturnType<typeof moneyFake>,
+  settled: Awaited<ReturnType<typeof settleAttempt>>,
+) {
   return settleStep(
     fake.db,
     {
       ...paid,
-      binding: { execution: {} } as never,
+      binding: bindingOf({}),
       observedAt: '2028-01-01T00:00:00.000Z',
       evidence: {
         providerEffectId: 'gen',
@@ -924,7 +920,7 @@ function b(fake: ReturnType<typeof moneyFake>, settled: object) {
       },
       outcome: { status: 'answer', resultDigest: 'd' },
     },
-    { settleAttempt: fake.call('settle', settled) as never },
+    { settleAttempt: fake.call('settle', settleAttempt, settled) },
   );
 }
 const dispatchedRow = {
@@ -932,7 +928,7 @@ const dispatchedRow = {
   reason: null,
   usage_attempt_id: usageAttemptId,
 };
-const applied = { status: 'settled', flags: [] };
+const applied = { status: 'settled', flags: [] } as const;
 const stored = (
   status: string,
   reason: string | null,
@@ -1042,15 +1038,15 @@ test('an early effect id is reported as unknown and leaves the step dispatched',
         ...paid,
         stepId: 'step-1',
         try: 1,
-        binding: { execution: {} } as never,
+        binding: bindingOf({}),
         observedAt: '2028-01-01T00:00:00.000Z',
         providerEffectId: 'gen',
       },
       {
-        settleAttempt: fake.call('settle', {
+        settleAttempt: fake.call('settle', settleAttempt, {
           status: 'held',
           flags: ['unknown_outcome'],
-        }) as never,
+        }),
       },
     ),
     {

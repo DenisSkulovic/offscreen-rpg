@@ -88,14 +88,14 @@ function mountFs(
 /** Real scratch and candidate mounts bound like `composeWriter` (per-call workspace). */
 async function boundWriteFile(h: WorkingHarness) {
   const readFence = createReadFence(identityOf(h));
-  const workspaceFor = (invocation: Invocation): Workspace =>
+  const workspaceFor = (invocation: Invocation) =>
     new Workspace({
       mounts: {
         '/story': mountFs(h, 'candidate', invocation),
         '/scratch': mountFs(h, 'scratch', invocation),
       },
       tools: WORKSPACE_TOOLS_CONFIG,
-    }) as unknown as Workspace;
+    });
   const base = workspaceFor(noopInvocation());
   const tracker = new ReadObservationTracker({
     resolve: async (path) => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { and, eq, sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { canonicalDigest, canonicalJson } from '../../src/canonical.js';
 import {
   storytellerProfile,
@@ -227,7 +227,7 @@ test('defaultProfile targets only the novelist built-in root id', () => {
   assert.equal(DEFAULT_BUILTIN_KEY, 'novelist');
   const p = storytellerProfile;
   const r = storytellerProfileRevision;
-  const db = drizzle({} as never);
+  const { db } = scriptedDatabase(() => []);
   const { sql: compiled, params } = db
     .select({ profileId: p.id })
     .from(p)

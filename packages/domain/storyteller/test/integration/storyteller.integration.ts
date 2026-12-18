@@ -982,13 +982,19 @@ test('visibility: an owner enables against the exact head; stale, nonowner and a
       ...{ expectedRevisionId: second }, // the type forbids it; the schema must refuse
     }),
   );
+  const enablingWithoutExpectation: unknown = {
+    actorId: 'u-vis',
+    profileId: p.profileId,
+    requestKey: key(),
+    isPublic: true,
+  };
   await assert.rejects(
-    setProfileVisibility(db, {
-      actorId: 'u-vis',
-      profileId: p.profileId,
-      requestKey: key(),
-      isPublic: true,
-    } as never),
+    Promise.resolve(
+      Reflect.apply(setProfileVisibility, undefined, [
+        db,
+        enablingWithoutExpectation,
+      ]),
+    ),
   );
   // Disabling needs no expectation and ends public reads.
   applied(

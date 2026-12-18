@@ -41,7 +41,7 @@ export interface WorkingToolHost {
   readonly filesystemFor: (
     area: WorkingArea,
     invocation: Invocation,
-  ) => WorkspaceFilesystem;
+  ) => Pick<WorkspaceFilesystem, 'moveFile'>;
   /** Runs the overlay grep across the writer's mounts (WVW-08 T02 composes them). */
   readonly grep: (
     input: GrepToolInput,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { drizzle } from 'drizzle-orm/pg-proxy';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import { LocalToolRefusal } from '@offscreen/agents/composition';
 import type { SearchResult } from '@offscreen/document-collections';
 import {
@@ -123,6 +123,10 @@ test('overlaySearch passes a refusal through and reports an aborted call as inco
   assert.deepEqual(r, { kind: 'ok', items: [], incomplete: true });
 });
 
+/** Rows as the scripted driver takes them: keyed by position, which is the select order. */
+const positional = (rows: unknown[][]) =>
+  rows.map((row) => Object.fromEntries(row.entries()));
+
 test('working metadata matches path, pinned title and labels literally, with the exact revision', async () => {
   // Scripted statements in order: the set's base, its live candidate files, the pinned metadata.
   const file = (id: string, path: string, base: string | null = null) => [
@@ -132,8 +136,8 @@ test('working metadata matches path, pinned title and labels literally, with the
     base,
   ];
   const selects: { sql: string; params: unknown[] }[] = [];
-  const sp = drizzle((text, params) => {
-    let rows: unknown[] = [];
+  const { db } = scriptedDatabase(({ text, values: params }) => {
+    let rows: unknown[][] = [];
     if (text.includes('"working_set"')) {
       rows = [['c', 3]];
     } else if (text.includes('"working_file"')) {
@@ -151,18 +155,19 @@ test('working metadata matches path, pinned title and labels literally, with the
         ['5', 'v5', 'Pinned', []],
       ];
     }
-    selects.push({ sql: text, params });
-    return Promise.resolve({ rows });
+    selects.push({ sql: text, params: [...params] });
+    return positional(rows);
   });
-  const tx = { transaction: (run: (t: unknown) => unknown) => run(sp) };
   const match = async (text: string) =>
     (
-      await matchLiveMetadata({
-        tx: tx as never,
-        setId: 'w',
-        query: text,
-        deadlineAt: performance.now() + 60_000,
-      })
+      await db.transaction((tx) =>
+        matchLiveMetadata({
+          tx,
+          setId: 'w',
+          query: text,
+          deadlineAt: performance.now() + 60_000,
+        }),
+      )
     ).items;
   assert.deepEqual(
     (await match('harbor')).map((i) => i.documentId),
@@ -208,8 +213,8 @@ test("working metadata refuses a recorded base that is not the document's own pi
     },
   ];
   for (const { files, pinned } of cases) {
-    const sp = drizzle((text) => {
-      let rows: unknown[] = [];
+    const { db } = scriptedDatabase(({ text }) => {
+      let rows: unknown[][] = [];
       if (text.includes('"working_set"')) {
         rows = [['c', 3]];
       } else if (text.includes('"working_file"')) {
@@ -217,15 +222,17 @@ test("working metadata refuses a recorded base that is not the document's own pi
       } else if (text.includes('"collection_document_version"')) {
         rows = pinned;
       }
-      return Promise.resolve({ rows });
+      return positional(rows);
     });
     await assert.rejects(
-      matchLiveMetadata({
-        tx: { transaction: (run: (t: unknown) => unknown) => run(sp) } as never,
-        setId: 'w',
-        query: 'moved',
-        deadlineAt: performance.now() + 60_000,
-      }),
+      db.transaction((tx) =>
+        matchLiveMetadata({
+          tx,
+          setId: 'w',
+          query: 'moved',
+          deadlineAt: performance.now() + 60_000,
+        }),
+      ),
       (e: unknown) =>
         e instanceof LocalToolRefusal &&
         e.refusal === 'failed' &&
