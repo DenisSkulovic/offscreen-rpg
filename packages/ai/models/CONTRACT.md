@@ -43,7 +43,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 - **MOD-22** The charge is known only when the record's id, model and provider match the step, the record is not bring-your-own-key and not cancelled, its finish reason is terminal, its cost is a nonnegative decimal number and its token counts are present. Otherwise the charge is unresolved with its reason, and a record for another identity is never known. If the stream names a second, different effect id, the charge is unresolved as an identity conflict.
 - **MOD-23** If the stream's reported token counts or cost disagree with the record, the charge is unresolved as contradictory.
 - **MOD-24** A transient read failure (network, timeout, HTTP 404, 408, 429 or 5xx, an incomplete record) is read again within the bound. An identity mismatch, a refused credential (401, 403), a malformed record and a caller abort are not.
-- **MOD-25** The charge is read through the step's transport, so a scripted step gets its charge from its script and never from the provider. `(not built)`
+- **MOD-25** The charge is read through the step's transport, so a scripted step gets its charge from its script and never from the provider.
 
 **Prepared native step.** Selected by the [generation-step design](../../../work/open/story-play-generation-step/PROPOSAL.md) for the Story Play renewal; Story Play composes the step's lifecycle around it ([SP-58, SP-65 to SP-69](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step)).
 

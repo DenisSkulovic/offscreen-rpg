@@ -16,6 +16,7 @@ import {
   must,
   posts,
   reads,
+  record,
   ROUTING,
 } from '../fixtures/provider.ts';
 import { Output, tool, type ToolSet } from 'ai';
@@ -260,4 +261,32 @@ test('MOD-36: the outcome carries no financial authority, only plain facts', asy
     'usage',
   ]);
   assert.deepEqual(structuredClone(outcome), outcome);
+});
+
+test('MOD-25: a scripted step gets its charge from its script and makes no provider request', async () => {
+  const requested: string[] = [];
+  const scripted = createStepInvoker({
+    transport: await createTransport({
+      kind: 'scripted',
+      ...BOUNDS,
+      script: () => completion('hello'),
+      generation: (id) => {
+        requested.push(id);
+        return record({}, '0.000123000');
+      },
+    }),
+    model: MODEL,
+    routing: ROUTING,
+    caps: CAPS,
+    cleanupMs: 300,
+  });
+  answer(() => {
+    throw new Error('the provider must not be reached');
+  });
+  const outcome = await scripted.invoke(request(), context());
+  assert.equal(outcome.result.kind, 'answer');
+  assert.ok(outcome.evidence?.qualified);
+  assert.equal(outcome.evidence.amount, '0.000123000');
+  assert.deepEqual(requested, [GENERATION_ID]);
+  assert.equal(exchanges.length, 0);
 });
