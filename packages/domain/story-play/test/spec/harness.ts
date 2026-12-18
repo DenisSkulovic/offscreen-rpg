@@ -794,6 +794,12 @@ export async function provision(
     const audits: { developer: string; storyId: string; granted: boolean }[] =
       [];
     const inspectionEntry = await loadInspection().catch(() => undefined);
+    const previews = inspectionEntry?.createPreviewHub();
+    const diagnostics: {
+      activity: string;
+      phase: 'start' | 'end';
+      attemptId: string;
+    }[] = [];
     const driver = createDriver({
       db: fixture.runtime,
       play,
@@ -810,6 +816,18 @@ export async function provision(
       startAttempt: (attemptId) => {
         started.push(attemptId);
         return Promise.resolve();
+      },
+      diagnostics(diagnostic) {
+        if (options.diagnosticsFail === true) {
+          throw new Error('injected diagnostics failure');
+        }
+        diagnostics.push(diagnostic);
+      },
+      preview(attemptId, text) {
+        if (options.previewFails === true) {
+          throw new Error('injected preview failure');
+        }
+        return previews?.sink(attemptId, text);
       },
       sql,
     });
@@ -1110,13 +1128,14 @@ export async function provision(
         if (options.deployment === 'release') {
           return null;
         }
-        if (inspectionEntry === undefined) {
+        if (inspectionEntry === undefined || previews === undefined) {
           return notBuilt();
         }
         return inspectionEntry.createInspection({
           db: fixture.runtime,
           deployment: options.deployment ?? 'development',
           allowlist: [developer.userId],
+          previews,
           audit(event) {
             if (options.auditFails === true) {
               return Promise.reject(new Error('injected audit failure'));
@@ -1130,10 +1149,7 @@ export async function provision(
       deliverEvidence: (attemptId, callNumber, outcome) =>
         deliverEvidence(money.owner, sql, attemptId, callNumber, outcome),
       holdClearance: (attemptId) => holdClearance(sql, attemptId),
-      // Built with SPR-04 T05.
-      get diagnostics(): never {
-        return notBuilt();
-      },
+      diagnostics,
     };
     return harness;
   } catch (error) {

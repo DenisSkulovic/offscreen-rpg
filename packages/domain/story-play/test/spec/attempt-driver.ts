@@ -50,6 +50,14 @@ export interface AttemptPorts {
   /** Aborted when the attempt is cancelled while it runs. */
   readonly signal: AbortSignal;
   readonly hooks: AttemptHooks;
+  /** Best-effort report of an activity's start or end (SP-182); the attempt never lets it fail. */
+  readonly diagnostics: (diagnostic: {
+    readonly activity: string;
+    readonly phase: 'start' | 'end';
+    readonly attemptId: string;
+  }) => void | Promise<void>;
+  /** Best-effort live preview of model output (SP-181). */
+  readonly preview: (attemptId: string, text: string) => void | Promise<void>;
 }
 
 export interface RecoveryPorts {
@@ -98,6 +106,8 @@ export interface DriverEnvironment {
     storyId: string,
   ) => Promise<string>;
   readonly startAttempt: (attemptId: string) => Promise<void>;
+  readonly diagnostics: AttemptPorts['diagnostics'];
+  readonly preview: AttemptPorts['preview'];
   readonly sql: (
     text: string,
     params?: readonly unknown[],
@@ -231,6 +241,8 @@ export function createDriver(env: DriverEnvironment) {
         clock: () => env.clock.now(),
         execution: options?.execution ?? `execution-${attemptId}`,
         signal: controller.signal,
+        diagnostics: env.diagnostics,
+        preview: env.preview,
         hooks: {
           afterSeal() {
             if (fault?.at === 'after_seal') {
