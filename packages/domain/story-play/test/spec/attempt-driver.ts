@@ -2,16 +2,22 @@
 // scripted Storyteller over Models' scripted transport, the injected faults, and the story
 // helpers built on them (VERIFICATION.md, Harness: storyteller, runAttempt, recover, startedStory).
 //
-// SURFACE NOTE (SPR-04 T03b): `target.ts` names no execution entry, so this file defines the one
-// the harness drives and the attempt run (T03a) and recovery (T04) must provide from
-// `src/renewal/attempt/index.js`:
-//   runAttempt(ports: AttemptPorts, attemptId): Promise<AttemptEnd>
-//   recoverAttempts(ports: RecoveryPorts): Promise<void>
-// An injected fault is a `FaultInjected` thrown from a port; the entry lets it propagate (a crashed
-// execution), and the harness reports the attempt as `interrupted`.
+// The product carries no test hooks. This file builds the product's `AttemptDeps` (policy, route,
+// quote, an orientation stub) and calls its `runAttempt`; faults are the invoker wrapper (before
+// and after a send, cancellation) and database triggers (a failed input record, a failed
+// publication, a tool call whose result cannot be recorded, which the turn reads as unknown).
+// An injected fault is a `FaultInjected` thrown from a port; the product lets it propagate (a
+// crashed execution) and the harness reports the attempt as `interrupted`.
 import { randomUUID } from 'node:crypto';
 import type { Db } from '@offscreen/db';
 import type { StepInvoker } from '@offscreen/models/execution';
+import {
+  DEFAULT_PUBLISH_RETRY,
+  runAttempt as runProductAttempt,
+  type AttemptDeps,
+  type AttemptEnd as ProductEnd,
+} from '../../src/renewal/attempt/index.js';
+import type { StoryPlayConfig } from '../../src/renewal/commands/shared.js';
 import {
   newStoryteller,
   register,
@@ -27,37 +33,18 @@ import type {
 } from './harness.js';
 import { isRefusal, type Mode, type StoryPlay } from './target.js';
 
+/** Faults that are failed database writes: the run that meets one has crashed. */
+const DATABASE_FAULTS: ReadonlySet<string> = new Set([
+  'record_input_fails',
+  'before_publish_commit',
+  'after_seal',
+]);
+
 export class FaultInjected extends Error {
   constructor(readonly fault: Fault) {
     super(`injected fault: ${fault.at}`);
     this.name = 'FaultInjected';
   }
-}
-
-export interface AttemptHooks {
-  /** Called right after the attempt is sealed and before anything publishes. */
-  afterSeal(): void | Promise<void>;
-  /** Called after the tool calls of model call `call` (1-based) are applied and recorded, before they are acknowledged. */
-  afterToolsApplied(call: number): void | Promise<void>;
-}
-
-export interface AttemptPorts {
-  readonly db: Db;
-  readonly invoker: Pick<StepInvoker, 'prepareWire' | 'invoke'>;
-  readonly clock: () => Date;
-  /** The execution reference the attempt binds its operation to (SP-51). */
-  readonly execution: string;
-  /** Aborted when the attempt is cancelled while it runs. */
-  readonly signal: AbortSignal;
-  readonly hooks: AttemptHooks;
-  /** Best-effort report of an activity's start or end (SP-182); the attempt never lets it fail. */
-  readonly diagnostics: (diagnostic: {
-    readonly activity: string;
-    readonly phase: 'start' | 'end';
-    readonly attemptId: string;
-  }) => void | Promise<void>;
-  /** Best-effort live preview of model output (SP-181). */
-  readonly preview: (attemptId: string, text: string) => void | Promise<void>;
 }
 
 export interface RecoveryPorts {
@@ -71,32 +58,63 @@ export interface RecoveryPorts {
   startAttempt(attemptId: string): Promise<void>;
 }
 
-interface AttemptEntry {
-  runAttempt(ports: AttemptPorts, attemptId: string): Promise<AttemptEnd>;
+interface RecoveryEntry {
   recoverAttempts(ports: RecoveryPorts): Promise<void>;
 }
 
-const NOT_BUILT = 'not built: the attempt execution does not exist yet';
-const ENTRY = '../../src/renewal/attempt/index.js';
+const NOT_BUILT = 'not built: the attempt recovery does not exist yet';
+const RECOVERY = '../../src/renewal/attempt/index.js';
 
-function isAttemptEntry(entry: object): entry is AttemptEntry {
-  return ['runAttempt', 'recoverAttempts'].every(
-    (name) => typeof Reflect.get(entry, name) === 'function',
-  );
-}
-
-async function loadAttempt(): Promise<AttemptEntry> {
-  // A variable specifier: the entry is T03a's and may not exist while this file is typechecked.
-  const specifier: string = ENTRY;
+async function loadRecovery(): Promise<RecoveryEntry> {
+  // A variable specifier: recovery is T04's and may not exist while this file is typechecked.
+  const specifier: string = RECOVERY;
   const entry: unknown = await import(specifier);
-  if (typeof entry !== 'object' || entry === null || !isAttemptEntry(entry)) {
+  if (!isRecoveryEntry(entry)) {
     throw new Error(NOT_BUILT);
   }
   return entry;
 }
 
+function isRecoveryEntry(entry: unknown): entry is RecoveryEntry {
+  return (
+    typeof entry === 'object' &&
+    entry !== null &&
+    typeof Reflect.get(entry, 'recoverAttempts') === 'function'
+  );
+}
+
+/** The Storyteller's words are the scripted model's concern; the product only needs some. */
+const orientation: AttemptDeps['orientation'] = () =>
+  Promise.resolve({
+    instructions: 'You are the Storyteller of this story.',
+    userInput: 'Write the next passage and submit it.',
+  });
+
+/** Maps the product's end of an attempt to the harness's. */
+async function endOf(
+  env: DriverEnvironment,
+  attemptId: string,
+  end: ProductEnd,
+): Promise<AttemptEnd> {
+  if (end.state === 'published' || end.state === 'held') {
+    return end;
+  }
+  const [row] = await env.sql(
+    'select state, failure_reason from story_attempt where id = $1',
+    [attemptId],
+  );
+  if (row?.state === 'fenced') {
+    return { state: 'fenced' };
+  }
+  if (row?.state === 'failed') {
+    return { state: 'failed', reason: String(row.failure_reason) };
+  }
+  return { state: 'interrupted' };
+}
+
 export interface DriverEnvironment {
   readonly db: Db;
+  readonly config: StoryPlayConfig;
   readonly play: StoryPlay;
   readonly started: readonly string[];
   readonly clock: { now(): Date; advance(ms: number): void };
@@ -106,8 +124,8 @@ export interface DriverEnvironment {
     storyId: string,
   ) => Promise<string>;
   readonly startAttempt: (attemptId: string) => Promise<void>;
-  readonly diagnostics: AttemptPorts['diagnostics'];
-  readonly preview: AttemptPorts['preview'];
+  readonly diagnostics: NonNullable<AttemptDeps['diagnostics']>;
+  readonly preview: NonNullable<AttemptDeps['preview']>;
   readonly sql: (
     text: string,
     params?: readonly unknown[],
@@ -126,10 +144,15 @@ async function installFaultTriggers(env: DriverEnvironment): Promise<void> {
               if exists (select 1 from harness_fault where kind = 'record_input_fails' and call = new.ordinal) then
                 raise exception 'injected failure: recording the input';
               end if;
-            elsif exists (select 1 from harness_fault where kind = 'before_publish_commit') then
-              raise exception 'injected failure: before the publication commit';
+            elsif tg_table_name = 'story_tool_call' then
+              if exists (select 1 from harness_fault where kind = 'tool_unknown'
+                  and call = (select count(*) from story_model_call where attempt_id = new.attempt_id)) then
+                raise exception 'injected failure: recording the tool result';
+              end if;
+            elsif exists (select 1 from harness_fault where kind in ('before_publish_commit', 'after_seal')) then
+              raise exception 'injected failure: publishing';
             end if;
-            return null;
+            return new;
           end $$`,
   );
   await env.sql(
@@ -137,6 +160,13 @@ async function installFaultTriggers(env: DriverEnvironment): Promise<void> {
   );
   await env.sql(
     `create trigger harness_record_input before insert on story_model_call
+       for each row execute function harness_fault_fires()`,
+  );
+  await env.sql(
+    `drop trigger if exists harness_tool_result on story_tool_call`,
+  );
+  await env.sql(
+    `create trigger harness_tool_result before insert on story_tool_call
        for each row execute function harness_fault_fires()`,
   );
   await env.sql(`drop trigger if exists harness_publish on story_passage`);
@@ -210,7 +240,6 @@ export function createDriver(env: DriverEnvironment) {
       fault?: Fault,
       options?: { readonly execution?: string },
     ): Promise<AttemptEnd> {
-      const entry = await loadAttempt();
       const state = states.get(storyteller);
       if (state === undefined) {
         throw new Error(
@@ -223,50 +252,58 @@ export function createDriver(env: DriverEnvironment) {
         triggers = true;
       }
       await env.sql('delete from harness_fault');
-      if (fault?.at === 'record_input_fails') {
+      if (fault?.at === 'record_input_fails' || fault?.at === 'tool_unknown') {
         await env.sql(
-          `insert into harness_fault (kind, call) values ('record_input_fails', $1)`,
-          [fault.call],
+          `insert into harness_fault (kind, call) values ($1, $2)`,
+          [fault.at, fault.call],
         );
-      } else if (fault?.at === 'before_publish_commit') {
+      } else if (
+        fault?.at === 'before_publish_commit' ||
+        fault?.at === 'after_seal'
+      ) {
         await env.sql(
-          `insert into harness_fault (kind, call) values ('before_publish_commit', null)`,
+          `insert into harness_fault (kind, call) values ($1, null)`,
+          [fault.at],
         );
       }
-      const ports: AttemptPorts = {
-        db: env.db,
+      const deps: AttemptDeps = {
+        config: env.config,
         invoker: faulted(await invokerOf(state), state, fault, () => {
           controller.abort();
         }),
-        clock: () => env.clock.now(),
-        execution: options?.execution ?? `execution-${attemptId}`,
-        signal: controller.signal,
+        route: {
+          source: 'llm',
+          provider: 'openai',
+          item: 'openai/gpt-4o-mini',
+        },
+        quote: () => 100_000n,
+        orientation,
         diagnostics: env.diagnostics,
         preview: env.preview,
-        hooks: {
-          afterSeal() {
-            if (fault?.at === 'after_seal') {
-              throw new FaultInjected(fault);
-            }
-          },
-          afterToolsApplied(call) {
-            if (fault?.at === 'tool_unknown' && fault.call === call) {
-              throw new FaultInjected(fault);
-            }
-          },
+      };
+      const retry = {
+        ...DEFAULT_PUBLISH_RETRY,
+        // A publication that keeps failing is a crashed execution, not a wait.
+        wait: (ms: number) => {
+          if (fault !== undefined && DATABASE_FAULTS.has(fault.at)) {
+            throw new FaultInjected(fault);
+          }
+          env.clock.advance(ms);
+          return Promise.resolve();
         },
       };
       try {
-        return await entry.runAttempt(ports, attemptId);
+        const end = await runProductAttempt(deps, {
+          attemptId,
+          executionRef: options?.execution ?? `execution-${attemptId}`,
+          retry,
+          signal: controller.signal,
+        });
+        return await endOf(env, attemptId, end);
       } catch (error) {
-        if (error instanceof FaultInjected) {
-          return { state: 'interrupted' };
-        }
-        // A failed commit or a failed insert of an injected database fault is a crash too.
         if (
-          fault !== undefined &&
-          (fault.at === 'record_input_fails' ||
-            fault.at === 'before_publish_commit')
+          error instanceof FaultInjected ||
+          (fault !== undefined && DATABASE_FAULTS.has(fault.at))
         ) {
           return { state: 'interrupted' };
         }
@@ -279,7 +316,7 @@ export function createDriver(env: DriverEnvironment) {
     async recover(engine?: {
       readonly executionEnded?: boolean | 'unknown';
     }): Promise<void> {
-      const entry = await loadAttempt();
+      const entry = await loadRecovery();
       const ended = engine?.executionEnded;
       let answer: 'ended' | 'running' | 'unknown' = 'unknown';
       if (ended === true) {

@@ -9,9 +9,10 @@ const nonFinal = sql.raw(
 );
 
 /**
- * SP-130, SP-131: one transaction under the story lock erases every text of the story and marks
- * each non-final attempt `failed` with reason `cancelled`, which the attempt's executor reads as
- * "send no new call" (SP-64). The Usage operations are not touched, so settlement stays possible.
+ * SP-130, SP-131: one transaction under the story lock erases every text of the story, records a
+ * cancellation request on each running attempt (its executor stops, settles and fails it, SP-64)
+ * and fails every other non-final attempt as `cancelled`. The Usage operations are not touched,
+ * so settlement stays possible.
  */
 export async function eraseStory(
   config: StoryPlayConfig,
@@ -22,10 +23,13 @@ export async function eraseStory(
       return;
     }
     await eraseStoryTexts(tx, storyId);
+    const inStory = sql`step_id in (select id from story_step where story_id = ${storyId})`;
+    await tx.execute(sql`
+      update story_attempt set cancel_requested_at = now(), updated_at = now()
+      where state = 'running' and cancel_requested_at is null and ${inStory}`);
     await tx.execute(sql`
       update story_attempt set state = 'failed', failure_reason = 'cancelled', updated_at = now()
-      where state in (${nonFinal})
-        and step_id in (select id from story_step where story_id = ${storyId})`);
+      where state in (${nonFinal}) and state <> 'running' and ${inStory}`);
   });
   try {
     await config.notify(storyId);

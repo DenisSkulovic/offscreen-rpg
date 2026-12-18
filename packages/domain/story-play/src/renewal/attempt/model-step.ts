@@ -1,0 +1,102 @@
+import type {
+  StepObservation,
+  StepRequest as TurnStepRequest,
+} from '@offscreen/agents/turn';
+import { runModelCall, type ModelCallInput } from '../model-call/call.js';
+import type { AttemptContext } from './context.js';
+import type { AttemptDeps } from './deps.js';
+import { observationOf } from './step-result.js';
+import type { TurnResult } from './turn-result.js';
+
+/** A call proven unsent is sent again at most this often within one step. */
+const MAX_UNSENT_RETRIES = 3;
+
+type Tools = NonNullable<ModelCallInput['request']['tools']>;
+
+function callInput(
+  deps: AttemptDeps,
+  context: AttemptContext,
+  request: TurnStepRequest,
+  call: { readonly tools: Tools; readonly signal: AbortSignal },
+): ModelCallInput {
+  const { stepId } = request;
+  return {
+    storyId: context.storyId,
+    attemptId: context.attemptId,
+    ordinal: Number(stepId.slice(stepId.lastIndexOf('s') + 1)),
+    operationId: context.operationId,
+    executorRef: context.executionRef,
+    route: deps.route,
+    inputText: JSON.stringify({
+      instructions: request.instructions,
+      messages: request.messages,
+      exposure: request.exposure,
+    }),
+    deadline: new Date(request.remaining.deadlineAt),
+    request: {
+      maxOutputTokens: request.remaining.outputTokens,
+      instructions: request.instructions,
+      messages: [...request.messages],
+      toolChoice: 'auto',
+      tools: call.tools,
+      abortSignal: call.signal,
+    },
+    quote: deps.quote,
+  };
+}
+
+/**
+ * The turn's model port (SP-59, SP-60): each step is a guarded call whose outcome is read from the
+ * database. A failed or held call ends the turn; `stopped` says how.
+ */
+export function stepGenerator(
+  deps: AttemptDeps,
+  context: AttemptContext,
+  options: {
+    readonly toolsFor: (exposure: TurnStepRequest['exposure']) => Tools;
+    readonly signal: AbortSignal;
+    readonly refresh: () => Promise<void>;
+  },
+) {
+  const { config } = deps;
+  let stopped: TurnResult | undefined;
+
+  async function generateStep(
+    request: TurnStepRequest,
+  ): Promise<StepObservation> {
+    await options.refresh();
+    const input = callInput(deps, context, request, {
+      tools: options.toolsFor(request.exposure),
+      signal: options.signal,
+    });
+    const callDeps = {
+      db: config.db,
+      invoker: deps.invoker,
+      clock: config.clock,
+    };
+    for (let sends = 0; sends <= MAX_UNSENT_RETRIES; sends += 1) {
+      const event = {
+        activity: 'model_call',
+        attemptId: context.attemptId,
+      } as const;
+      deps.diagnostics?.({ ...event, phase: 'start' });
+      const result = await runModelCall(callDeps, input);
+      deps.diagnostics?.({ ...event, phase: 'end' });
+      if (result.kind === 'accepted') {
+        return observationOf(result.resultText);
+      }
+      if (result.kind === 'failed') {
+        stopped = { kind: 'failed', reason: result.reason };
+        return { kind: 'failed', code: result.reason };
+      }
+      if (result.kind === 'held') {
+        stopped = { kind: 'held' };
+        return { kind: 'unknown', code: 'held' };
+      }
+    }
+    stopped = { kind: 'failed', reason: 'model_failure' };
+    return { kind: 'failed', code: 'unsent' };
+  }
+
+  return { generateStep, stopped: () => stopped };
+}

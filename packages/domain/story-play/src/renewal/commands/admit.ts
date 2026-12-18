@@ -118,7 +118,8 @@ export async function admitAttempt(
     accountId: payer.accountId,
     capMicrousd: input.cap,
     maxAttempts: policy.steps,
-    deadline: deadline.toISOString(),
+    // L5: the operation outlives a late start by the work deadline (SP-110).
+    deadline: new Date(deadline.getTime() + policy.deadlineMs).toISOString(),
     actorId: actor.userId,
     purpose: 'story-step',
     storyId: input.storyId,

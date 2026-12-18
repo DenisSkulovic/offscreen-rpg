@@ -153,7 +153,7 @@ Constrained by [scripted and live spending are separate](../../../docs/system/fi
 Constrained by [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
 
 - **SP-130** One Story Play operation erases a story's content held by Story Play: every passage, workspace revision, model input and output, and tool record of the story then reads as erased, and nothing is substituted. An erased content identity is never revived.
-- **SP-131** Erasure of an attempt with work in flight marks it and cancels it (SP-64); its financial records are kept, and settlement never depends on erased bytes.
+- **SP-131** Erasure of an attempt that is running records a cancellation request on it, and the attempt honors it (SP-64): it stops new calls, lets in-flight calls settle or release, then fails with reason `cancelled` and closes its operation. Erasure fails an attempt that is not running directly. Financial records are kept, and settlement never depends on erased bytes.
 
 > **Needs clarification:** who may invoke erasure ([participant data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure)). Story Play exposes the operation to no caller until that is decided.
 

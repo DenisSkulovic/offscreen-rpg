@@ -6,7 +6,7 @@ import {
   prepareManagedEdition,
 } from '@offscreen/document-collections';
 import { readCaptureForAdmission } from '@offscreen/stories';
-import type { Executor } from '@offscreen/db';
+import type { Db, Executor } from '@offscreen/db';
 import type { StoryPlayConfig, Tx } from '../commands/shared.js';
 import { prepareText, putText, type PreparedText } from '../content/write.js';
 import { readTexts } from '../content/read.js';
@@ -142,13 +142,13 @@ function proposalChanges(
   return changes;
 }
 
-/** SP-96: a publication that would take the Library past its lifetime spoiler bound is an invalid proposal. */
-async function refuseBeyondSpoilerLimit(
+/** SP-96: whether a publication would take the Library past its lifetime spoiler bound. */
+async function beyondSpoilerLimit(
   tx: Tx,
   library: string,
   proposal: Proposal,
   live: Map<string, Live>,
-): Promise<void> {
+): Promise<boolean> {
   const added = proposal.publish.filter(
     (p) => p.spoiler && !live.has(p.path),
   ).length;
@@ -161,9 +161,21 @@ async function refuseBeyondSpoilerLimit(
         eq(storyDocumentClass.class, 'spoiler_sensitive'),
       ),
     );
-  if ((held?.n ?? 0) + added > SPOILER_DOCUMENT_LIMIT) {
-    throw new Error('invalid proposal: spoiler-limit');
-  }
+  return (held?.n ?? 0) + added > SPOILER_DOCUMENT_LIMIT;
+}
+
+/** SP-96: the check `submit` makes so the Storyteller can correct a proposal before the seal. */
+export async function proposalBeyondSpoilerLimit(
+  db: Db,
+  storyId: string,
+  actorId: string,
+  proposal: Proposal,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const { library, edition } = await currentEdition(tx, storyId, actorId);
+    const live = await liveDocuments(tx, library, edition);
+    return beyondSpoilerLimit(tx, library, proposal, live);
+  });
 }
 
 /** Commits the proposal's Library edition and classes the documents it created; returns the edition. */
@@ -248,13 +260,12 @@ export async function publish(
   const { proposal, texts } = sealed;
   const { attempt, step } = row;
   const { storyId } = step;
-  const { library, edition: base } = await currentEdition(
-    tx,
-    storyId,
-    attempt.actorId,
-  );
+  const current = await currentEdition(tx, storyId, attempt.actorId);
+  const { library, edition: base } = current;
   const live = await liveDocuments(tx, library, base);
-  await refuseBeyondSpoilerLimit(tx, library, proposal, live);
+  if (await beyondSpoilerLimit(tx, library, proposal, live)) {
+    throw new Error('invalid proposal: spoiler-limit');
+  }
   const edition = await commitLibrary(tx, row, proposal, {
     library,
     base,
@@ -262,7 +273,7 @@ export async function publish(
     files: texts.files,
   });
   const number = step.base + 1;
-  const capture = captureSchema.parse(step.capture);
+  const { profile, effectiveSettings } = captureSchema.parse(step.capture);
   await tx.insert(storyPassage).values({
     storyId,
     number,
@@ -270,8 +281,8 @@ export async function publish(
     textId: await putText(tx, storyId, texts.passage),
     options: proposal.options,
     provenance: 'generated',
-    profileRevision: capture.profile.revision,
-    settings: capture.effectiveSettings,
+    profileRevision: profile.revision,
+    settings: effectiveSettings,
     libraryEdition: edition,
     atHand: proposal.atHand,
     stepId: step.id,

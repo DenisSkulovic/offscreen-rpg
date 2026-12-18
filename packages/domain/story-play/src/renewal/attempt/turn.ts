@@ -1,0 +1,128 @@
+import {
+  composeAgent,
+  type LocalToolBinding,
+} from '@offscreen/agents/composition';
+import { runTurn, type TurnPorts } from '@offscreen/agents/turn';
+import { stepToolBindings } from '../workspace/step-tools.js';
+import { createToolRuntime } from '../workspace/tool-runtime.js';
+import { cancelRequested } from './cancellation.js';
+import type { AttemptContext } from './context.js';
+import type { AttemptDeps } from './deps.js';
+import { stepGenerator } from './model-step.js';
+import { submitBinding } from './submit.js';
+import { turnLimits } from './turn-limits.js';
+import { resultOf, type TurnResult } from './turn-result.js';
+
+const TOOL_VERSION = '1.0.0';
+
+/** The attempt's own abort signal: it follows the caller's, and a cancellation request aborts it. */
+function cancellation(
+  deps: AttemptDeps,
+  context: AttemptContext,
+  outer: AbortSignal,
+) {
+  const abort = new AbortController();
+  const stop = () => {
+    abort.abort();
+  };
+  if (outer.aborted) {
+    stop();
+  }
+  outer.addEventListener('abort', stop, { once: true });
+  let cancelled = false;
+  return {
+    signal: abort.signal,
+    isCancelled: () => cancelled || abort.signal.aborted,
+    async refresh() {
+      cancelled ||= await cancelRequested(deps.config.db, context);
+      if (cancelled) {
+        stop();
+      }
+    },
+  };
+}
+
+/** The turn's tool port: a cancellation check, then the call, observed by the diagnostics sink. */
+function toolPort(
+  deps: AttemptDeps,
+  context: AttemptContext,
+  cancel: ReturnType<typeof cancellation>,
+  runtime: ReturnType<typeof createToolRuntime>,
+): TurnPorts['invokeTool'] {
+  const event = {
+    activity: 'tool_call',
+    attemptId: context.attemptId,
+  } as const;
+  return async (call) => {
+    await cancel.refresh();
+    deps.diagnostics?.({ ...event, phase: 'start' });
+    try {
+      return await runtime.invokeTool(call);
+    } finally {
+      deps.diagnostics?.({ ...event, phase: 'end' });
+    }
+  };
+}
+
+/**
+ * The Storyteller's turn (SP-50, SP-60): Agents' turn over this attempt's tools and its guarded
+ * model calls. A step's outcome is read from the database by `runModelCall`, never from memory,
+ * so a rerun after a crash replays what was recorded. `signal` cancels the turn from outside.
+ */
+export async function runStoryteller(
+  deps: AttemptDeps,
+  context: AttemptContext,
+  deadlineAt: number,
+  signal: AbortSignal,
+): Promise<TurnResult> {
+  const { db } = deps.config;
+  const bindings: LocalToolBinding[] = [
+    ...(await stepToolBindings({
+      db,
+      storyId: context.storyId,
+      stepId: context.stepId,
+      attemptId: context.attemptId,
+    })),
+    submitBinding(db, context),
+  ];
+  const policy = deps.config.policy[context.kind][context.mode];
+  const composed = composeAgent({
+    tools: bindings.map((binding) => ({ binding, version: TOOL_VERSION })),
+    terminal: { tool: 'submit' },
+    limits: { maxSteps: policy.steps, maxToolCalls: policy.toolCalls },
+  });
+  if (!composed.ok) {
+    throw new Error(`the Storyteller does not compose: ${composed.code}`);
+  }
+  const { instructions, userInput } = await deps.orientation(context);
+  const cancel = cancellation(deps, context, signal);
+  const runtime = createToolRuntime({
+    db,
+    storyId: context.storyId,
+    attemptId: context.attemptId,
+    bindings,
+    signal: cancel.signal,
+  });
+  const generator = stepGenerator(deps, context, {
+    toolsFor: (exposure) => composed.bindings.toolsFor(exposure),
+    signal: cancel.signal,
+    refresh: () => cancel.refresh(),
+  });
+  const ports: TurnPorts = {
+    generateStep: generator.generateStep,
+    invokeTool: toolPort(deps, context, cancel, runtime),
+    now: () => deps.config.clock().getTime(),
+    isCancelled: cancel.isCancelled,
+  };
+  const outcome = await runTurn(
+    { ...composed.definition, instructions },
+    {
+      turnId: context.attemptId,
+      mission: 'story step',
+      userInput,
+      limits: turnLimits(policy, deadlineAt),
+    },
+    ports,
+  );
+  return generator.stopped() ?? resultOf(outcome.code);
+}
