@@ -2,7 +2,7 @@
 
 Storyteller profiles: reusable creative instructions a story is written with, and the writing skills they pin. The package owns their tables, rules and transactions.
 
-[Requirements](#requirements) below are this package's requirement set. Participant-facing behavior is owned by [reusable profiles](../../../docs/product/storyteller/profiles-and-settings.md). Cross-package authorization (named roles, live public read, frozen story selection) is owned by [identity and access](../../../docs/system/identity-and-access.md#authorization).
+[Requirements](#requirements) below are this package's requirement set (statement ID prefix `STL`). Participant-facing behavior is owned by [reusable profiles](../../../docs/product/storyteller/profiles-and-settings.md). Cross-package authorization (named roles, live public read, frozen story selection) is owned by [identity and access](../../../docs/system/identity-and-access.md#authorization).
 
 ## Requirements
 
@@ -72,6 +72,12 @@ Exported from `@offscreen/storyteller/schemas`. Profile revisions persist it, an
 - **Absence means no direction.** An absent field gives no direction, and nothing is inferred from profile Markdown. In persisted profile creative defaults, an empty object and `null` are the same and stored as `null`.
 - **Not in V1.** Surprise frequency, risk permissions and pace keep their product meaning and are reserved for a later schema version.
 - **Stories owns the rest.** Story permissions, effective resolution and configuration capture belong to Stories. Meaning and precedence are owned by [creative settings](../../../docs/product/storyteller/profiles-and-settings.md): application invariants, story permissions, mechanical facts and explicit overrides all outrank profile defaults.
+
+**Public surface.**
+
+- **STL-1** `@offscreen/storyteller` exports at runtime exactly `PROFILE_LIMITS`, `builtinManifestSchema`, `builtinReleaseDigest`, `cloneProfile`, `createProfile`, `defaultProfile`, `getProfile`, `getProfileRevision`, `listProfileHistory`, `listProfiles`, `listSelectableProfiles`, `prepareSkill`, `profileBodySchema`, `profilePinSchema`, `publishBuiltinProfile`, `publishSkill`, `readProfileRevision`, `readRelease`, `removeProfileMember`, `requireSelectableProfileInTransaction`, `resolveBuiltinRelease`, `restoreProfile`, `saveProfile`, `setBuiltinAvailability`, `setProfileAvailability`, `setProfileMember`, `setProfileVisibility`, `skillSourceFor`, `sqlstateOf` and `writerFacingSettingsSchema`. Nothing else is exported.
+- **STL-2** `@offscreen/storyteller/db` exports at runtime exactly the tables `skillBlob`, `skillVersion`, `storytellerBuiltinRelease`, `storytellerProfile`, `storytellerProfileMember`, `storytellerProfileReceipt`, `storytellerProfileRevision` and `storytellerProfileRevisionSkill`. Nothing else is exported.
+- **STL-3** `@offscreen/storyteller/schemas` exports at runtime exactly `canonicalCreativeDefaults`, `profilePinSchema` and `writerFacingSettingsSchema`. Nothing else is exported.
 
 ### Invariants
 

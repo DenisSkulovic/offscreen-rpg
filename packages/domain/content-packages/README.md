@@ -4,7 +4,7 @@
 
 ## Requirements
 
-The requirement set of this package, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). Product intent stays with its product owners ([first contact](../../../docs/product/experience/first-contact.md), [Library and Workbench](../../../docs/product/storyteller/library-and-workbench.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md)).
+The requirement set of this package, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets); statement ID prefix `CPK`. Product intent stays with its product owners ([first contact](../../../docs/product/experience/first-contact.md), [Library and Workbench](../../../docs/product/storyteller/library-and-workbench.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md)).
 
 `(not built)` marks selected intent without an implementation. **Needs clarification** marks an unresolved matter; the current behavior stays until its owner settles it. **Policy** marks a selected value that stays until it is changed with evidence through its owner.
 
@@ -34,6 +34,10 @@ The invention domains, levels, presets and locks, and the direction bound that `
 - **Maintainer obligation.** The inventory is append-only: a recorded `(kind, key, version)` keeps its digest forever, and changed content gets a new version and a new entry.
 - **Historical verification.** Checking that a release keeps every earlier recorded entry and digest needs the earlier reviewed inventory, so it is a repository verification obligation, not a runtime check and not automatic CI enforcement. `pnpm --filter @offscreen/content-packages verify:history <baseline>` performs it ([authoring guide](../../../docs/guides/content-package-authoring.md)); a Change that edits the starter release runs it against its reviewed baseline and again against the integration target if that moved.
 - **Runtime validation.** The reader proves only that the current tree agrees with the current inventory. It cannot prove historical consistency.
+
+**Public surface.**
+
+- **CPK-1** `@offscreen/content-packages` exports at runtime exactly `StarterReleaseError`, `narrativeStartDigest` and `readStarterRelease`. Nothing else is exported.
 
 ### Invariants
 

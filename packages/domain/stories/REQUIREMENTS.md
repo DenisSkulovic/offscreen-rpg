@@ -1,6 +1,6 @@
 # Stories requirements
 
-The requirement set of `@offscreen/stories`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). It states what must hold, not how the current code does it. Product intent stays with its product owners ([first contact](../../../docs/product/experience/first-contact.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md), [stories home](../../../docs/product/experience/stories-home.md)); shared authorization and privacy policy stays in [identity and access](../../../docs/system/identity-and-access.md) and [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md). Realization, mechanisms and known gaps are in the [package README](README.md).
+The requirement set of `@offscreen/stories`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). Statement ID prefix `STY`. It states what must hold, not how the current code does it. Product intent stays with its product owners ([first contact](../../../docs/product/experience/first-contact.md), [profiles and settings](../../../docs/product/storyteller/profiles-and-settings.md), [stories home](../../../docs/product/experience/stories-home.md)); shared authorization and privacy policy stays in [identity and access](../../../docs/system/identity-and-access.md) and [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md). Realization, mechanisms and known gaps are in the [package README](README.md).
 
 `(not built)` marks selected intent without an implementation. **Needs clarification** marks an unresolved matter; the behavior it describes stays until its owner settles it. **Policy** marks a selected value or technical choice that stays until it is changed with evidence through its owner.
 
@@ -70,6 +70,12 @@ Inconsistent stored data is an integrity failure, never a client outcome.
 - Saving a draft twice with the same client key replays the first save; a save based on an older version of the draft is refused, never merged.
 - Starting a story from a draft removes the draft in the same transaction as the story's creation, so one start never leaves both or neither.
 - Drafts are personal data within [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md).
+
+**Public surface.**
+
+- **STY-1** `@offscreen/stories` exports at runtime exactly `AuthorityDenied`, `StoryCreationRefused`, `createStory`, `createStoryInTransaction`, `listMemberStories`, `lockStoryRoot`, `readCaptureForAdmission`, `readCurrentParticipant`, `removeMember`, `requireCurrentParticipant`, `saveConfiguration` and `setCapabilities`. Nothing else is exported.
+- **STY-2** `@offscreen/stories/db` exports at runtime exactly the tables `story`, `storyConfiguration`, `storyConfigurationReference`, `storyMember` and `storyReceipt`, and the constants `MAX_DIRECTION_UNITS`, `MAX_ENCODED_DIRECTION_CHARS`, `RECEIPT_ACTIONS` and `STORY_LIFECYCLES`. Nothing else is exported.
+- **STY-3** `@offscreen/stories/schemas` exports at runtime exactly `CREATIVE_SETTINGS_LIMITS`, `INVENTION_DOMAINS`, `INVENTION_LEVELS`, `INVENTION_PRESETS`, `STORY_LIMITS`, `STORY_LIST_LIMITS`, `UNTITLED_STORY_TITLE`, `creativeSettingsInputSchema`, `expandPreset`, `inventionSchema`, `listStoriesQuerySchema`, `memberStoryPageSchema`, `memberStorySchema` and `rank`. Nothing else is exported.
 
 ## Invariants
 

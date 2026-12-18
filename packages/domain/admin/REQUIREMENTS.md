@@ -1,6 +1,6 @@
 # Admin requirements
 
-The requirement set of `@offscreen/admin`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). It states what must hold, not how the current code does it. The source map, verification and known gaps live in the [package README](README.md).
+The requirement set of `@offscreen/admin`, ID prefix `AD`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). It states what must hold, not how the current code does it. The source map, verification and known gaps live in the [package README](README.md).
 
 Scope: local development. Product intent is in [operator accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md); browser obligations are in [Admin Web](../../web/admin/REQUIREMENTS.md).
 
@@ -22,6 +22,12 @@ Let an explicitly designated local operator find the accounts they were granted,
 - **Replay.** Resending the identical command (same command ID and body) by a currently authorized operator returns the original receipt (`sameCommand`, with the version it gave) without a second effect, even after later versions. The same ID with a different body, actor or target is a conflict (409 `allowance_command_conflict`) and discloses nothing about the other command. A stale expected revision is refused (409 `allowance_revision_mismatch`) and is never rebased.
 - **Outcomes.** A definite refusal (`invalid_request`, `allowance_revision_mismatch`, `allowance_command_conflict`, `allowance_unavailable`, `not_available` from the database-time grant check, or `unavailable` when Usage refused before writing) means nothing was saved. Any failure once Usage may have written answers `outcome_unknown`, never "not saved".
 - **Features.** (not built) For a granted account, a read returns each feature, whether the account holds it, its limit, today's use and its last change (who, when, why), and a command grants or revokes a feature or sets its limit with a required reason, under the same grant, audit, replay and outcome rules as an allowance change. Features and money stay apart: a feature change never changes a limit or spending ([features](../../../docs/product/admin/accounts-and-spending.md#features), [Entitlements](../../commerce/entitlements/README.md)). The screen is [admin-web](../../web/admin/REQUIREMENTS.md) ADW-25 and ADW-26.
+
+**Public surface.** Each entry of the package's export map exports exactly the runtime names below and nothing else.
+
+- **AD-1** `@offscreen/admin` exports at runtime exactly `allowanceRoleExists`, `checkAllowanceDatabaseRole`, `checkRuntimeDatabaseRole`, `createAdminOperations`, `errorCode`, `expectedAllowanceRights`, `readLocalAdminProfile`. Nothing else is exported.
+- **AD-2** `@offscreen/admin/schemas` exports at runtime exactly `accountUsageSchema`, `adminAccountSchema`, `adminAccountsSchema`, `adminActionSchema`, `adminGrantSchema`, `adminGrantsSchema`, `adminMeSchema`, `adminProblemSchema`, `allowanceReceiptSchema`, `environmentSchema`, `lowercaseUuidSchema`, `modeSchema`, `setAllowanceSchema`, `userIdSchema`. Nothing else is exported.
+- **AD-3** `@offscreen/admin/db` exports at runtime exactly `accessAudit`, `adminSchema`. Nothing else is exported.
 
 ## Invariants
 
