@@ -32,14 +32,23 @@ export interface StepTokens {
   readonly output?: number;
 }
 
+/**
+ * What the supplier's own record says about the step, whether or not its output validated (MOD-36). `effectIds` are
+ * the first effect id and, if the stream named a different one, that one too; `usage` is the stream's token counts.
+ * Qualifying creates no financial authority: the caller decides what an amount means.
+ */
+export type StepEvidence = SupplierCharge & {
+  readonly effectIds: readonly string[];
+  readonly usage: StepTokens;
+};
+
 export interface StepOutcome {
+  /** The validated output (an answer or proposals), or why the step has none. */
   readonly result: LaneStepObservation<ModelMessage, unknown>;
   /** False only when the request was proven unsent: the permit was never asked, or refused. */
   readonly possiblySent: boolean;
-  readonly effectId?: string;
-  readonly tokens: StepTokens;
   /** Present exactly when the step was possibly sent. */
-  readonly charge?: SupplierCharge;
+  readonly evidence?: StepEvidence;
   readonly cleanup: 'confirmed' | 'unconfirmed';
 }
 
@@ -63,9 +72,16 @@ const unsent = (
 ): StepOutcome => ({
   result,
   possiblySent: false,
-  tokens: {},
   cleanup: 'confirmed',
 });
+
+/** What the one send did, as its ports saw it. */
+interface Exchange {
+  asked: boolean;
+  refused: boolean;
+  /** The first effect id and the first different one; nothing further is kept. */
+  readonly effectIds: string[];
+}
 
 const notify = (port: InvokeContext['onEffectId'], id: string): void => {
   if (port === undefined) {
@@ -90,7 +106,7 @@ export async function invokeStep(
     return unsent(early);
   }
   const clock = stepClock(request.abortSignal, ctx.deadlineAt);
-  const exchange: Exchange = { asked: false, refused: false, conflict: false };
+  const exchange: Exchange = { asked: false, refused: false, effectIds: [] };
   const preview =
     ctx.preview && createPreviewHandoff({ ...PREVIEW, publish: ctx.preview });
   let sent: Sent<ModelMessage, unknown> | 'hung';
@@ -150,15 +166,6 @@ function stepClock(caller: AbortSignal, deadlineAt: number) {
   };
 }
 
-/** What the one send did, as its ports saw it. */
-interface Exchange {
-  asked: boolean;
-  refused: boolean;
-  effectId?: string;
-  /** A second, different effect id was seen. */
-  conflict: boolean;
-}
-
 function portsFor(ctx: InvokeContext, exchange: Exchange) {
   return {
     consume: (bytes: Uint8Array) => {
@@ -167,11 +174,11 @@ function portsFor(ctx: InvokeContext, exchange: Exchange) {
       return !exchange.refused;
     },
     onEffectId: (id: string) => {
-      if (exchange.effectId === undefined) {
-        exchange.effectId = id;
+      if (exchange.effectIds.length === 0) {
         notify(ctx.onEffectId, id);
-      } else if (id !== exchange.effectId) {
-        exchange.conflict = true;
+      }
+      if (exchange.effectIds.length < 2 && !exchange.effectIds.includes(id)) {
+        exchange.effectIds.push(id);
       }
     },
   };
@@ -201,15 +208,17 @@ async function sentOutcome(
   return {
     result: outcomeOf(read, step.cause),
     possiblySent: true,
-    ...(exchange.effectId === undefined ? {} : { effectId: exchange.effectId }),
-    tokens,
-    charge: await supplierCharge(deps, {
-      exchange,
-      tokens,
-      streamCost: read.cost.state === 'known' ? read.cost.value : undefined,
-      deadlineAt: ctx.deadlineAt,
-      signal: request.abortSignal,
-    }),
+    evidence: {
+      ...(await supplierCharge(deps, {
+        effectIds: exchange.effectIds,
+        tokens,
+        streamCost: read.cost.state === 'known' ? read.cost.value : undefined,
+        deadlineAt: ctx.deadlineAt,
+        signal: request.abortSignal,
+      })),
+      effectIds: exchange.effectIds,
+      usage: tokens,
+    },
     cleanup: read.cleanup,
   };
 }

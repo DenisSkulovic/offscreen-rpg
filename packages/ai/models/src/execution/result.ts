@@ -68,6 +68,16 @@ export interface LanePart {
   readonly text?: string;
 }
 
+export interface LaneNativeRequest<Msg, Tools, Spec> {
+  readonly instructions: string;
+  readonly messages: readonly Msg[];
+  /** `none` and no `tools` key for a final-only step. */
+  readonly toolChoice: 'auto' | 'none';
+  readonly tools?: Tools;
+  readonly output?: Spec;
+  readonly abortSignal: AbortSignal;
+}
+
 /** Provider-reported token counts. A count the provider did not report is absent, never zero. */
 export interface LaneTokens {
   readonly input?: number;
