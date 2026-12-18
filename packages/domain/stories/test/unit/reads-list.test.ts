@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { must } from '../fixtures/must.js';
-import { listMemberStories } from '../../src/index.js';
+import { listMemberStories, readCreation } from '../../src/index.js';
 import { memberStorySchema } from '../../src/schemas.js';
 import {
   decodeStoryCursor,
@@ -86,4 +86,44 @@ test('limit is bounded and unknown input keys are refused', async () => {
       listMemberStories(fakeDb([]).db, { userId: 'u' }, input),
     );
   }
+});
+
+test('STY-4 readCreation names the story of the actor creation key and writes nothing', async () => {
+  const { db, statements } = fakeDb([
+    {
+      intent: 'i',
+      digest: 'd',
+      storyId: id(7),
+      resultConfigurationRevision: 1,
+    },
+  ]);
+  const found = await db.transaction((tx) =>
+    readCreation(tx, { userId: 'u' }, 'key-1'),
+  );
+  assert.deepEqual(found, { storyId: id(7) });
+  const sql = statements.map((s) => s.text.toLowerCase());
+  assert.ok(sql.some((text) => text.startsWith('select')));
+  assert.ok(!sql.some((text) => /^(insert|update|delete)/.test(text)));
+});
+
+test('STY-4 readCreation returns none when no creation used the key or the key is not valid', async () => {
+  const none = fakeDb([]);
+  assert.equal(
+    await none.db.transaction((tx) =>
+      readCreation(tx, { userId: 'u' }, 'key-1'),
+    ),
+    undefined,
+  );
+  const invalid = fakeDb([]);
+  assert.equal(
+    await invalid.db.transaction((tx) =>
+      readCreation(tx, { userId: 'u' }, 'k\0'),
+    ),
+    undefined,
+  );
+  assert.equal(
+    invalid.statements.filter((s) => s.text.toLowerCase().includes('select'))
+      .length,
+    0,
+  );
 });

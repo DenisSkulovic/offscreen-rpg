@@ -129,7 +129,11 @@ async function libraryAt(
   let cursor: string | undefined;
   do {
     const page = granted(
-      await h.play.readLibrary(actor, storyId, number, cursor),
+      await h.play.readLibrary(actor, {
+        storyId,
+        passage: number,
+        ...(cursor === undefined ? {} : { cursor }),
+      }),
     );
     entries.push(...page.items);
     cursor = page.next;
@@ -427,41 +431,55 @@ describe('reading the Library as of a passage', () => {
 
     const id = ordinary2.documentId;
     assert.equal(
-      granted(await h.play.readLibraryDocument(owner, storyId, 2, id)).text,
+      granted(
+        await h.play.readLibraryDocument(owner, {
+          storyId,
+          passage: 2,
+          documentId: id,
+        }),
+      ).text,
       'Version one.',
     );
     assert.equal(
-      granted(await h.play.readLibraryDocument(owner, storyId, 3, id)).text,
+      granted(
+        await h.play.readLibraryDocument(owner, {
+          storyId,
+          passage: 3,
+          documentId: id,
+        }),
+      ).text,
       'Version two.',
     );
     assert.equal(
       granted(
-        await h.play.readLibraryDocument(
-          owner,
+        await h.play.readLibraryDocument(owner, {
           storyId,
-          3,
-          id,
-          ordinary2.version,
-        ),
+          passage: 3,
+          documentId: id,
+          version: ordinary2.version,
+        }),
       ).text,
       'Version one.',
     );
     // History stops at the passage: a later version and a later document are not there.
     assert.deepEqual(
-      await h.play.readLibraryDocument(
-        owner,
+      await h.play.readLibraryDocument(owner, {
         storyId,
-        2,
-        id,
-        ordinary3.version,
-      ),
+        passage: 2,
+        documentId: id,
+        version: ordinary3.version,
+      }),
       {
         refused: 'not_found',
       },
     );
     const later = entryAt(at3, 'notes/later.md');
     assert.deepEqual(
-      await h.play.readLibraryDocument(owner, storyId, 2, later.documentId),
+      await h.play.readLibraryDocument(owner, {
+        storyId,
+        passage: 2,
+        documentId: later.documentId,
+      }),
       {
         refused: 'not_found',
       },
@@ -482,13 +500,21 @@ describe('reading the Library as of a passage', () => {
     const id = await h.documentId(storyId, 'notes/secret.md');
     for (const passage of [1, 2]) {
       assert.deepEqual(
-        await h.play.readLibraryDocument(owner, storyId, passage, id),
+        await h.play.readLibraryDocument(owner, {
+          storyId,
+          passage,
+          documentId: id,
+        }),
         {
           refused: 'not_found',
         },
       );
       assert.deepEqual(
-        await h.play.readLibraryHistory(owner, storyId, passage, id),
+        await h.play.readLibraryHistory(owner, {
+          storyId,
+          passage,
+          documentId: id,
+        }),
         {
           refused: 'not_found',
         },
@@ -513,13 +539,25 @@ describe('reading the Library as of a passage', () => {
     );
     const id = entryAt(await libraryAt(owner, storyId, 2), path).documentId;
 
-    const at3 = granted(await h.play.readLibraryHistory(owner, storyId, 3, id));
+    const at3 = granted(
+      await h.play.readLibraryHistory(owner, {
+        storyId,
+        passage: 3,
+        documentId: id,
+      }),
+    );
     assert.deepEqual(
       at3.map((v) => v.passage),
       [2, 3],
     );
     assert.equal(at3[1]?.version, (at3[0]?.version ?? 0) + 1);
-    const at2 = granted(await h.play.readLibraryHistory(owner, storyId, 2, id));
+    const at2 = granted(
+      await h.play.readLibraryHistory(owner, {
+        storyId,
+        passage: 2,
+        documentId: id,
+      }),
+    );
     assert.deepEqual(at2, at3.slice(0, 1));
   });
 });
@@ -537,11 +575,13 @@ describe('the story list', () => {
     const foreign = await h.startedStory(other, 1);
 
     const listed = new Map<string, string>();
+    const retries = new Map<string, unknown>();
     let cursor: string | undefined;
     do {
       const page = await h.play.listStories(owner, cursor);
       for (const item of page.items) {
         listed.set(item.storyId, item.state);
+        retries.set(item.storyId, item.retry);
       }
       cursor = page.next;
     } while (cursor !== undefined);
@@ -549,6 +589,8 @@ describe('the story list', () => {
     assert.equal(listed.get(writing.storyId), 'being_started');
     assert.equal(listed.get(held.storyId), 'being_started');
     assert.equal(listed.get(failed.storyId), 'opening_failed');
+    assert.notEqual(retries.get(failed.storyId), undefined);
+    assert.equal(retries.get(playable.storyId), undefined);
     assert.equal(listed.get(playable.storyId), 'playable');
     assert.equal(listed.has(foreign.storyId), false);
     const theirs = await h.play.listStories(other);
@@ -569,7 +611,7 @@ describe('reads change nothing and authorize first', () => {
       await h.play.listStories(actor),
       await h.play.listPassages(actor, storyId),
       await h.play.readPassage(actor, storyId, 1),
-      await h.play.readLibrary(actor, storyId, 1),
+      await h.play.readLibrary(actor, { storyId, passage: 1 }),
       await h.play.readStart(actor, randomUUID()),
     ];
   }
@@ -608,8 +650,12 @@ describe('reads change nothing and authorize first', () => {
           await h.play.readStory(actor, id),
           await h.play.listPassages(actor, id),
           await h.play.readPassage(actor, id, 1),
-          await h.play.readLibrary(actor, id, 1),
-          await h.play.readLibraryDocument(actor, id, 1, randomUUID()),
+          await h.play.readLibrary(actor, { storyId: id, passage: 1 }),
+          await h.play.readLibraryDocument(actor, {
+            storyId: id,
+            passage: 1,
+            documentId: randomUUID(),
+          }),
         ];
         for (const read of reads) {
           assert.deepEqual(read, { refused: 'not_found' });

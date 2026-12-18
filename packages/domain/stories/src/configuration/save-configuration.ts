@@ -205,7 +205,7 @@ async function appendRevision(
     references,
     await carriedReferences(tx, storyId, current),
   );
-  if (resolved === undefined) {
+  if ('unavailableAt' in resolved) {
     throw new SaveRefused(NOT_AVAILABLE);
   }
 

@@ -1,0 +1,111 @@
+import { choose, type Chosen } from './commands/choose.js';
+import { readStart, type StartState } from './commands/read-start.js';
+import { retry, type Retried } from './commands/retry.js';
+import type { Actor, Result, StoryPlayConfig } from './commands/shared.js';
+import { listPassages, readPassage } from './reads/passages.js';
+import type { Page, Passage, PassageSummary } from './reads/passages.js';
+import {
+  readLibrary,
+  readLibraryDocument,
+  readLibraryHistory,
+  type LibraryDocument,
+  type LibraryEntry,
+} from './reads/library.js';
+import {
+  listStories,
+  readStory,
+  type StorySummary,
+  type StoryView,
+} from './reads/story.js';
+import { start, type Started } from './commands/start.js';
+import { eraseStory } from './progress/erase-story.js';
+import {
+  createSubscriptions,
+  type ChangeNotice,
+} from './progress/subscribe.js';
+
+export type { StoryPlayConfig } from './commands/shared.js';
+
+/** The renewed Story Play: commands, reads, progress and erasure. */
+export interface StoryPlay {
+  start(actor: Actor, input: unknown): Promise<Result<Started>>;
+  readStart(actor: Actor, clientKey: string): Promise<StartState>;
+  choose(actor: Actor, input: unknown): Promise<Result<Chosen>>;
+  retry(actor: Actor, input: unknown): Promise<Result<Retried>>;
+  readStory(actor: Actor, storyId: string): Promise<Result<StoryView>>;
+  listStories(actor: Actor, cursor?: string): Promise<Page<StorySummary>>;
+  listPassages(
+    actor: Actor,
+    storyId: string,
+    before?: string,
+  ): Promise<Result<Page<PassageSummary>>>;
+  readPassage(
+    actor: Actor,
+    storyId: string,
+    number: number,
+  ): Promise<Result<Passage>>;
+  readLibrary(
+    actor: Actor,
+    at: { storyId: string; passage: number; cursor?: string },
+  ): Promise<Result<Page<LibraryEntry>>>;
+  readLibraryDocument(
+    actor: Actor,
+    at: {
+      storyId: string;
+      passage: number;
+      documentId: string;
+      version?: number;
+    },
+  ): Promise<Result<LibraryDocument>>;
+  readLibraryHistory(
+    actor: Actor,
+    at: { storyId: string; passage: number; documentId: string },
+  ): Promise<Result<readonly { version: number; passage: number }[]>>;
+  /** Trusted operation, called by the story's erasure (SP-130, SP-131). */
+  eraseStory(storyId: string): Promise<void>;
+  subscribe(
+    actor: Actor,
+    storyId: string,
+    signal: AbortSignal,
+  ): Promise<Result<AsyncIterable<ChangeNotice>>>;
+}
+
+/** Only the user id of an actor is used; anything else on the object is not Story Play's. */
+const who = (actor: Actor): Actor => ({ userId: actor.userId });
+
+export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
+  const subscriptions = createSubscriptions(given.db);
+  // Every notice reaches this process's subscribers first, then the configured sink (SP-180).
+  const config: StoryPlayConfig = {
+    ...given,
+    notify: (storyId) => {
+      subscriptions.announce(storyId);
+      return given.notify(storyId);
+    },
+  };
+  return {
+    subscribe: (actor, storyId, signal) =>
+      subscriptions.subscribe(who(actor), storyId, signal),
+    eraseStory: (storyId) => eraseStory(config, storyId),
+    start: (actor, input) => start(config, who(actor), input),
+    readStart: (actor, clientKey) => readStart(config, who(actor), clientKey),
+    choose: (actor, input) => choose(config, who(actor), input),
+    retry: (actor, input) => retry(config, who(actor), input),
+    readStory: (actor, id) =>
+      config.db.transaction((tx) => readStory(tx, config, who(actor), id)),
+    listStories: (actor, cursor) =>
+      config.db.transaction((tx) =>
+        listStories(tx, config, who(actor), cursor),
+      ),
+    listPassages: (actor, id, before) =>
+      config.db.transaction((tx) => listPassages(tx, who(actor), id, before)),
+    readPassage: (actor, id, n) =>
+      config.db.transaction((tx) => readPassage(tx, who(actor), id, n)),
+    readLibrary: (actor, at) =>
+      config.db.transaction((tx) => readLibrary(tx, who(actor), at)),
+    readLibraryDocument: (actor, at) =>
+      config.db.transaction((tx) => readLibraryDocument(tx, who(actor), at)),
+    readLibraryHistory: (actor, at) =>
+      config.db.transaction((tx) => readLibraryHistory(tx, who(actor), at)),
+  };
+}

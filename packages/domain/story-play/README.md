@@ -5,6 +5,21 @@ This README is the source map, realization notes and known gaps.
 
 **The source predates its requirement set.** The set was renewed on 2026-12-18 ([Story Play renewal](../../../work/open/story-play-renewal/PROPOSAL.md)). The code below still realizes the earlier model: signed quotes and consent, command receipts, a foundation publication followed by an automatic opening, and retained drafts. Its specification tests mark what is not yet built. The source map and notes below describe that code until the renewal's construction epic replaces it.
 
+**Renewed source: `src/renewal/`.** The renewed Story Play is built beside the old modules and replaces them at SPR-05. Paths below are under `src/renewal/`.
+
+| Path                        | Holds                                                                                                                                                                        |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `story-play.ts`, `index.ts` | `createStoryPlay`: the `StoryPlay` surface the hosts call                                                                                                                    |
+| `commands/`                 | `start` (prompt and prepared), `choose`, `retry`, `read-start`, admission (`admit.ts`), the finance-transaction runners (`run.ts`), story and membership checks (`story.ts`) |
+| `publication/`              | `publishStep` (fencing, clearance, one publication), `publish-proposal` (Library edition, classes, passage), `publish-prepared` (authored opening)                           |
+| `reads/`                    | story view and list, passages, Library reads, stored-shape schemas                                                                                                           |
+| `progress/`                 | change-notice subscriptions (SP-100, SP-198) and story erasure                                                                                                               |
+| `content/`                  | text storage, reads and erasure (`story_text`)                                                                                                                               |
+| `schemas/`                  | input shapes, refusals, `checkProposal`                                                                                                                                      |
+| `db/tables/`                | the renewal's tables (migration 0022)                                                                                                                                        |
+
+Built and not yet run end to end: the attempt executor, recovery and inspection (SPR-04); the spec cases that need them are accepted there.
+
 Playing a story: accept what the participant asked for, run the writer, keep its drafts private,
 publish the result, and show it back. The API host and the Worker host call this package;
 neither holds story logic of its own. All paths below are under `src/`.
@@ -40,6 +55,7 @@ admission can still bind, retry or open: every one is closed, sealed or no longe
 
 **Deploying a digest change.** The bound mission carries the tool definition without a manifest,
 and admissions carry the composition digest, so:
+
 - API and Worker are deployed together: the API writes admissions the Worker must verify.
 - The Worker gets a new build ID; running attempts stay on their pinned build until drained.
 - A Run on an earlier build that admits an automatic opening writes a configuration-only digest;
@@ -104,11 +120,11 @@ and admissions carry the composition digest, so:
 
 Story Play needs these interfaces from its counterparts; none is built. The [generation-step replacement](../../../work/open/story-play-generation-step/implementation/spg-01-generation-step-replacement/ISSUE.md) proposes their exact signatures.
 
-| Counterpart | Expected interface and guarantee | Realization |
-| --- | --- | --- |
-| Models | Prepared bounded native step, one authorized physical send, native text/object/tool terminal validation, immutable authenticated supplier evidence validated independently of output validity. No financial orchestration in Models. | Not built. The current callback lane remains. |
-| Usage | Transaction-scoped exact physical-attempt result clearance (`stepResultClearance` in the packet): exact Run, operation, attempt and immutable binding; settled and no unacknowledged flag on it, using Usage's flag semantics. No current spending eligibility or operation-closure prerequisite, no new authority or publication-clearance substitution. | Not built; Usage owns the financial implementation and its contract. |
-| Usage | Existing reservation replay expectation (`expectedExistingAttemptId`): exact original reservation facts, refusal if missing/mismatched/nonreserved, never fresh allocation. Ordinary fresh reservation and one-send authorization unchanged. | Not built; Usage owns it. |
+| Counterpart | Expected interface and guarantee                                                                                                                                                                                                                                                                                                                          | Realization                                                          |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Models      | Prepared bounded native step, one authorized physical send, native text/object/tool terminal validation, immutable authenticated supplier evidence validated independently of output validity. No financial orchestration in Models.                                                                                                                      | Not built. The current callback lane remains.                        |
+| Usage       | Transaction-scoped exact physical-attempt result clearance (`stepResultClearance` in the packet): exact Run, operation, attempt and immutable binding; settled and no unacknowledged flag on it, using Usage's flag semantics. No current spending eligibility or operation-closure prerequisite, no new authority or publication-clearance substitution. | Not built; Usage owns the financial implementation and its contract. |
+| Usage       | Existing reservation replay expectation (`expectedExistingAttemptId`): exact original reservation facts, refusal if missing/mismatched/nonreserved, never fresh allocation. Ordinary fresh reservation and one-send authorization unchanged.                                                                                                              | Not built; Usage owns it.                                            |
 
 No local finance imitation, permissive fallback, direct Usage table read or fictitious success is allowed. A component test of the replacement uses a contract-faithful test-only counterpart, which does not establish the integrated replacement. The existing guarded production path stays until the whole replacement is ready.
 
@@ -192,12 +208,12 @@ per Activity (plain field names, no story text). The package logs nothing itself
 host writes each report as a record and may forward each trace to observability. A throwing
 trace callback is ignored and does not change the Activity result.
 
-| Record | When | Fields |
-| --- | --- | --- |
-| `activity started` | before the Activity runs | `activity` |
-| `activity completed` | it returned | `activity`, `durationMs`, and what the result said (below) |
-| `activity cancelled` | it threw Temporal's `CancelledFailure` | `activity`, `durationMs` |
-| `activity failed` | it threw anything else | `activity`, `durationMs`, `failureCode` |
+| Record               | When                                   | Fields                                                     |
+| -------------------- | -------------------------------------- | ---------------------------------------------------------- |
+| `activity started`   | before the Activity runs               | `activity`                                                 |
+| `activity completed` | it returned                            | `activity`, `durationMs`, and what the result said (below) |
+| `activity cancelled` | it threw Temporal's `CancelledFailure` | `activity`, `durationMs`                                   |
+| `activity failed`    | it threw anything else                 | `activity`, `durationMs`, `failureCode`                    |
 
 - `activity`: `bind`, `abandon`, `generateStep`, `invokeTool`, `seal`, `recoverStep`,
   `releaseStep`, `recordNotInvoked`, `closeFinance`, `publish`, `admitOpening`, `reconcile`.
@@ -206,14 +222,14 @@ trace callback is ignored and does not change the Activity result.
 
 What a completed record adds, picked by name from the result:
 
-| `activity` | Fields |
-| --- | --- |
-| `bind` | `outcome`: `bound`, `refused` |
+| `activity`     | Fields                                                                                                                                                                 |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bind`         | `outcome`: `bound`, `refused`                                                                                                                                          |
 | `closeFinance` | `outcome`: `sealed`, `published`, `held`, `failed_known`. With `held`, `reason`: `unsettled_attempt`, `open_incident`, `finance_not_cleared`, `unresolved_tool_effect` |
-| `publish` | `outcome`: `published`, `blocked`, `refused` |
-| `admitOpening` | `outcome`: `admitted`, `exists`, `blocked`, `not_due`, `refused` |
-| `reconcile` | the pass's `ReconcileReport` counts: `started`, `openingsAdmitted`, `holdsResolved`, `attemptsClosed`, `sealsPublished`, `executionsDeleted`, `failed` |
-| any other | nothing |
+| `publish`      | `outcome`: `published`, `blocked`, `refused`                                                                                                                           |
+| `admitOpening` | `outcome`: `admitted`, `exists`, `blocked`, `not_due`, `refused`                                                                                                       |
+| `reconcile`    | the pass's `ReconcileReport` counts: `started`, `openingsAdmitted`, `holdsResolved`, `attemptsClosed`, `sealsPublished`, `executionsDeleted`, `failed`                 |
+| any other      | nothing                                                                                                                                                                |
 
 No other part of a result is reported: no id, failure code, block or refusal reason. The
 `reconcile` Activity still returns nothing to its Workflow.
@@ -243,18 +259,18 @@ previews; the writer knows only the preview shape in `writing/preview.ts`.
 
 ## Public imports
 
-| Import | Used by | Contents |
-| --- | --- | --- |
-| `.` | API, Worker | archive reads, `verifyPreparedRelease`, `publishPreparedOpening`, deployment schema |
-| `./commands` | API | quote, launch, decision, opening start, retry, status, refusals |
-| `./execution` | API, Worker | start, recovery schedule, writer policy and limits, funding, quote keys |
-| `./activities` | Worker | `createActivities` |
-| `./workflows` | Worker | the registered workflows (resolved with `import.meta.resolve`) |
-| `./reads` | API | home, story list, story view, publications |
-| `./progress` | API, Worker | `readPlayerPhase`, hints, `openPlayerStream` |
-| `./inspection` | API, Worker | inspection config, reads, developer stream, preview publisher |
-| `./schemas` | anyone (browser safe) | request and response shapes, Zod only |
-| `./db` | migrations | Drizzle tables, declared in `db/tables/` |
+| Import         | Used by               | Contents                                                                            |
+| -------------- | --------------------- | ----------------------------------------------------------------------------------- |
+| `.`            | API, Worker           | archive reads, `verifyPreparedRelease`, `publishPreparedOpening`, deployment schema |
+| `./commands`   | API                   | quote, launch, decision, opening start, retry, status, refusals                     |
+| `./execution`  | API, Worker           | start, recovery schedule, writer policy and limits, funding, quote keys             |
+| `./activities` | Worker                | `createActivities`                                                                  |
+| `./workflows`  | Worker                | the registered workflows (resolved with `import.meta.resolve`)                      |
+| `./reads`      | API                   | home, story list, story view, publications                                          |
+| `./progress`   | API, Worker           | `readPlayerPhase`, hints, `openPlayerStream`                                        |
+| `./inspection` | API, Worker           | inspection config, reads, developer stream, preview publisher                       |
+| `./schemas`    | anyone (browser safe) | request and response shapes, Zod only                                               |
+| `./db`         | migrations            | Drizzle tables, declared in `db/tables/`                                            |
 
 Everything else is internal and tests reach it by relative import. Cross-package foreign keys
 use only the public `./db` exports of the owning packages. Only `writing/steps/settle.ts` may

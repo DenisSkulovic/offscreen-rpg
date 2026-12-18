@@ -15,9 +15,9 @@ import {
   type StarterRelease,
 } from '@offscreen/content-packages';
 import { z } from 'zod';
+import { REPO_ROOT } from './repo-root.js';
 
-// build/test/fixtures -> test -> build -> story-play -> domain -> packages -> repository root.
-export const REPO_ROOT = resolve(__dirname, '../../../../../..');
+export { REPO_ROOT };
 export const STARTER_DIR = join(REPO_ROOT, 'content/starter');
 export const BELL_DIR = join(STARTER_DIR, 'experiences/bell-beneath-the-tide');
 

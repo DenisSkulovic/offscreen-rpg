@@ -2,7 +2,45 @@
 // (work/open/story-play-renewal/VERIFICATION.md#harness-testspecharnessts).
 // Its signatures are the contract the tests use; construction writes the bodies.
 // Until then every helper fails its test with the same not-built reason.
-import type { Db } from '@offscreen/db';
+import { createHash, randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { Client } from 'pg';
+import { LocalSkillSource } from '@mastra/core/workspace';
+import {
+  readStarterRelease,
+  type StarterPin,
+  type StarterRelease,
+} from '@offscreen/content-packages';
+import {
+  createDatabase,
+  readDatabaseConfig,
+  type Db,
+  type Tx,
+} from '@offscreen/db';
+import { applyBatch, createCollection } from '@offscreen/document-collections';
+import { removeMember, saveConfiguration } from '@offscreen/stories';
+import {
+  builtinManifestSchema,
+  createProfile,
+  prepareSkill,
+  type PreparedSkill,
+  publishBuiltinProfile,
+} from '@offscreen/storyteller';
+import {
+  createAccount,
+  setAccountEnabled,
+  setLimit,
+} from '@offscreen/usage/administration';
+import {
+  bindExecution,
+  closeOperation,
+  financeTransaction,
+  openOperation,
+  type FinanceLock,
+} from '@offscreen/usage/composition';
+import { provision as provisionDatabase } from '../fixtures/postgres.js';
+import { REPO_ROOT } from '../fixtures/starter.js';
+import { loadStoryPlay } from './target.js';
 import type {
   Actor,
   ExecutionPolicy,
@@ -139,7 +177,7 @@ export interface Harness {
     mode?: Mode,
   ): Promise<{ readonly storyId: string }>;
   /** Read-only SQL for statements about stored data. */
-  rows<T = Record<string, unknown>>(
+  rows<T extends Record<string, unknown> = Record<string, unknown>>(
     sql: string,
     params?: readonly unknown[],
   ): Promise<readonly T[]>;
@@ -148,7 +186,8 @@ export interface Harness {
   /** An exact prepared-experience pin from the harness release; `stale` names a superseded one. */
   preparedPin(options?: {
     readonly stale?: boolean;
-    readonly customizable?: readonly string[];
+    /** Invention locks of the experience (`invention.<domain>`); the customization may not change them (SP-13). */
+    readonly locks?: readonly string[];
   }): string;
   /** Publishes a new revision of the story's profile instructions or route after admission (SP-52). */
   reviseProfile(storyId: string): Promise<void>;
@@ -245,8 +284,742 @@ export interface DurableHarness extends Harness {
 const NOT_BUILT =
   'not built: the Story Play specification harness is written with the construction';
 
-export function provision(_options?: ProvisionOptions): Promise<Harness> {
-  return Promise.reject(new Error(NOT_BUILT));
+const MODES: readonly Mode[] = ['live', 'scripted'];
+const PLATFORM_LIMIT = 1_000_000_000_000n;
+const DEFAULT_ALLOWANCE = '50000000';
+
+function stepPolicy(cap: Microusd) {
+  return {
+    cap,
+    steps: 8,
+    toolCalls: 40,
+    tokens: 20_000,
+    deadlineMs: 600_000,
+  };
+}
+
+/** The default execution policy; each step policy is its own mutable object (`setCap`). */
+function defaultPolicy(over: Partial<ExecutionPolicy> = {}): ExecutionPolicy {
+  return {
+    opening: over.opening ?? {
+      live: stepPolicy('4000000'),
+      scripted: stepPolicy('1000000'),
+    },
+    continuation: over.continuation ?? {
+      live: stepPolicy('2000000'),
+      scripted: stepPolicy('500000'),
+    },
+  };
+}
+
+interface Money {
+  runtime: Db;
+  owner: Db;
+  sql<T extends Record<string, unknown> = Record<string, unknown>>(
+    text: string,
+    params?: readonly unknown[],
+  ): Promise<readonly T[]>;
+}
+
+async function run<T>(
+  db: Db,
+  body: (tx: Tx, fin: FinanceLock) => Promise<T>,
+): Promise<T> {
+  const result = await financeTransaction(db, body);
+  if (result.status !== 'committed') {
+    throw new Error(`harness Usage call: ${JSON.stringify(result)}`);
+  }
+  return result.value;
+}
+
+/** Sets a Usage limit (the platform's when `accountId` is null), whatever its version. */
+async function setUsageLimit(
+  money: Money,
+  mode: Mode,
+  window: 'lifetime' | 'day',
+  accountId: string | null,
+  amount: bigint,
+): Promise<void> {
+  const rows = await money.sql<{ version: number }>(
+    accountId === null
+      ? 'select version from usage_limit where mode = $1 and account_id is null and "window" = $2'
+      : 'select version from usage_limit where mode = $1 and account_id = $3 and "window" = $2',
+    accountId === null ? [mode, window] : [mode, window, accountId],
+  );
+  const result = await run(money.owner, (tx, fin) =>
+    setLimit(tx, fin, {
+      changeId: randomUUID(),
+      mode,
+      accountId,
+      window,
+      amountMicrousd: amount,
+      expectedVersion: rows[0]?.version ?? null,
+      operatorId: 'harness',
+      reason: 'harness',
+    }),
+  );
+  if (result.status !== 'set') {
+    throw new Error(`harness limit: ${JSON.stringify(result)}`);
+  }
+}
+
+/** Sets one Entitlements feature state of a user directly (the harness's operator). */
+async function setFeatureState(
+  money: Money,
+  userId: string,
+  feature: 'live_writing' | 'daily_steps',
+  held: boolean,
+  limit: number | null,
+): Promise<void> {
+  await money.sql(
+    `with f as (
+       insert into entitlement_feature (user_id, feature, held, daily_limit, version)
+       values ($1, $2, $3, $4, 1)
+       on conflict (user_id, feature) do update
+         set held = excluded.held, daily_limit = excluded.daily_limit,
+             version = entitlement_feature.version + 1, updated_at = now()
+       returning version)
+     insert into entitlement_change
+       (id, user_id, feature, version, previous_held, previous_limit, held, daily_limit, operator_id, reason)
+     select $5, $1, $2, version, null, null, $3, $4, 'harness', 'harness' from f`,
+    [userId, feature, held, limit, randomUUID()],
+  );
+}
+
+async function newParticipant(
+  money: Money,
+  options: ParticipantOptions = {},
+): Promise<Participant> {
+  const userId = `user-${randomUUID()}`;
+  const account = await run(money.runtime, (tx, fin) =>
+    createAccount(tx, fin, userId),
+  );
+  if (account.status !== 'account') {
+    throw new Error(`harness account: ${JSON.stringify(account)}`);
+  }
+  const { accountId } = account;
+  await run(money.runtime, (tx, fin) =>
+    setAccountEnabled(tx, fin, { accountId, enabled: true }),
+  );
+  const setAllowance = async (amount: Microusd) => {
+    for (const mode of MODES) {
+      await setUsageLimit(money, mode, 'lifetime', accountId, BigInt(amount));
+    }
+  };
+  await setAllowance(options.allowance ?? DEFAULT_ALLOWANCE);
+  if (options.liveWriting !== undefined) {
+    await setFeatureState(
+      money,
+      userId,
+      'live_writing',
+      options.liveWriting,
+      null,
+    );
+  }
+  if (options.dailySteps !== undefined) {
+    await setFeatureState(
+      money,
+      userId,
+      'daily_steps',
+      true,
+      options.dailySteps,
+    );
+  }
+  return {
+    userId,
+    setAllowance,
+    setLiveWriting: (held) =>
+      setFeatureState(money, userId, 'live_writing', held, null),
+    async useUpDailySteps() {
+      const [state] = await money.sql<{
+        held: boolean;
+        daily_limit: number | null;
+      }>(
+        `select held, daily_limit from entitlement_feature where user_id = $1 and feature = 'daily_steps'`,
+        [userId],
+      );
+      const limit = state?.daily_limit ?? 10;
+      if (state === undefined || state.daily_limit === null) {
+        await setFeatureState(money, userId, 'daily_steps', true, limit);
+      }
+      for (let i = 0; i < limit; i += 1) {
+        await money.sql(
+          `insert into usage_operation (id, task_key, mode, account_id, cap_microusd, max_attempts,
+             deadline, actor_id, purpose, opened_day, closed_at, outcome, settled_microusd,
+             reserved_microusd, attempt_count)
+           values ($1, $2, 'live', $3, 1000, 1, now() + interval '1 day', 'harness', 'step',
+             (now() at time zone 'Europe/Vilnius')::date, now(), 'delivered', 0, 0, 0)`,
+          [randomUUID(), `task/${randomUUID()}`, accountId],
+        );
+      }
+    },
+  };
+}
+
+/** A starter release whose experience can be revised and whose locks are set by `preparedPin`. */
+function harnessRelease(base: StarterRelease, novelistDigest: string) {
+  const state = { revision: 0, locks: [] as readonly string[] };
+  const [summary] = base.listExperiences();
+  if (summary === undefined) {
+    throw new Error('the starter release lists no experience');
+  }
+  const current = (): StarterPin =>
+    state.revision === 0
+      ? { key: summary.key, version: summary.version, digest: summary.digest }
+      : {
+          key: summary.key,
+          version: summary.version + state.revision,
+          digest: createHash('sha256')
+            .update(`${summary.digest}:${String(state.revision)}`)
+            .digest('hex'),
+        };
+  const release: StarterRelease = {
+    ...base,
+    resolveExperience(pin) {
+      const now = current();
+      if (
+        pin.key !== now.key ||
+        pin.version !== now.version ||
+        pin.digest !== now.digest
+      ) {
+        return { status: 'stale' };
+      }
+      const found = base.resolveExperience({
+        key: summary.key,
+        version: summary.version,
+        digest: summary.digest,
+      });
+      if (found.status !== 'ok') {
+        return found;
+      }
+      const held = found.value;
+      const value = {
+        ...held,
+        version: now.version,
+        digest: now.digest,
+        opening:
+          state.revision === 0
+            ? held.opening
+            : {
+                ...held.opening,
+                passage: `${held.opening.passage} (revised ${String(state.revision)})`,
+              },
+        locks: state.locks,
+        // The release names the novelist as published in this database.
+        recommendedProfile: {
+          ...held.recommendedProfile,
+          digest: novelistDigest,
+        },
+      };
+      return { status: 'ok', value };
+    },
+  };
+  return { release, state, current };
+}
+
+async function publishNovelist(db: Db): Promise<string> {
+  const content = join(REPO_ROOT, 'content/storyteller');
+  const dir = join(content, 'profiles/novelist');
+  const { readFile } = await import('node:fs/promises');
+  const declared = builtinManifestSchema.parse(
+    JSON.parse(await readFile(join(dir, 'profile.json'), 'utf8')),
+  );
+  const body = await readFile(join(dir, declared.profileFile), 'utf8');
+  const source = new LocalSkillSource({ basePath: join(content, 'skills') });
+  const skills: PreparedSkill[] = [];
+  for (const entry of declared.skills) {
+    const prepared = await prepareSkill(source, entry.name);
+    if (prepared.status !== 'prepared') {
+      throw new Error(`skill ${entry.name}: ${prepared.status}`);
+    }
+    skills.push(prepared.skill);
+  }
+  // The checked-in manifest's skill digests no longer match the formatted skill files on main;
+  // the harness publishes the novelist with the digests of the files it reads.
+  const manifest = {
+    ...declared,
+    skills: declared.skills.map((entry, index) => ({
+      ...entry,
+      treeDigest: skills[index]?.digest ?? entry.treeDigest,
+    })),
+  };
+  const result = await publishBuiltinProfile(
+    db,
+    { operator: 'harness', sourceRef: null },
+    { manifest, body, skills },
+  );
+  if (result.status !== 'published') {
+    throw new Error(`novelist: ${JSON.stringify(result)}`);
+  }
+  return result.manifestDigest;
+}
+
+const GUIDANCE = 'Harness narrative-initiative guidance.';
+
+export async function provision(
+  options: ProvisionOptions = {},
+): Promise<Harness> {
+  // Fails first, without a database, until the package provides `createStoryPlay`.
+  const { createStoryPlay } = await loadStoryPlay();
+  const fixture = await provisionDatabase();
+  const admin = new Client({ connectionString: fixture.migratorUrl });
+  const ownerDatabase = createDatabase(
+    readDatabaseConfig({
+      DATABASE_URL: fixture.migratorUrl,
+      DB_POOL_MAX: '2',
+    }),
+    () => undefined,
+  );
+  let adminConnected = false;
+  const saved = {
+    log: console.log,
+    info: console.info,
+    warn: console.warn,
+    error: console.error,
+    debug: console.debug,
+  };
+  const cleanup = async () => {
+    Object.assign(console, saved);
+    await ownerDatabase.close().catch(() => undefined);
+    if (adminConnected) {
+      await admin.end().catch(() => undefined);
+    }
+    await fixture.cleanup();
+  };
+  try {
+    await admin.connect();
+    adminConnected = true;
+    const sql = async <
+      T extends Record<string, unknown> = Record<string, unknown>,
+    >(
+      text: string,
+      params: readonly unknown[] = [],
+    ): Promise<readonly T[]> => (await admin.query<T>(text, [...params])).rows;
+    const money: Money = {
+      runtime: fixture.runtime,
+      owner: ownerDatabase.db,
+      sql,
+    };
+
+    const started: string[] = [];
+    const notices: string[] = [];
+    const logs: string[] = [];
+    for (const level of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+      console[level] = (...args: unknown[]) => {
+        logs.push(args.map(String).join(' '));
+      };
+    }
+    let offset = 0;
+    const clock = {
+      now: () => new Date(Date.now() + offset),
+      advance(ms: number) {
+        offset += ms;
+      },
+    };
+    const policy = defaultPolicy(options.policy);
+
+    // The platform's Usage limits.
+    for (const mode of MODES) {
+      for (const window of ['lifetime', 'day'] as const) {
+        await setUsageLimit(money, mode, window, null, PLATFORM_LIMIT);
+      }
+    }
+    const novelistDigest =
+      options.withoutNovelist === true
+        ? '0'.repeat(64)
+        : await publishNovelist(fixture.runtime);
+    const starter = harnessRelease(
+      await readStarterRelease(join(REPO_ROOT, 'content/starter')),
+      novelistDigest,
+    );
+
+    // Faults are injected in the disposable database.
+    if (options.failAt !== undefined) {
+      await sql(
+        `create function harness_injected_failure() returns trigger language plpgsql as
+           $$ begin raise exception 'injected failure'; end $$`,
+      );
+      await sql(
+        options.failAt === 'after_story_insert'
+          ? 'create trigger harness_failure after insert on story for each row execute function harness_injected_failure()'
+          : 'create trigger harness_failure before insert on usage_operation for each row execute function harness_injected_failure()',
+      );
+    }
+    if (options.entitlementsFail === true) {
+      await sql('revoke select on entitlement_feature from game_runtime');
+    }
+
+    const play = createStoryPlay({
+      db: fixture.runtime,
+      release: starter.release,
+      policy,
+      modes: options.modes ?? MODES,
+      deployment: options.deployment ?? 'development',
+      startAttempt(attemptId) {
+        started.push(attemptId);
+        return options.startFails === true
+          ? Promise.reject(new Error('injected startAttempt failure'))
+          : Promise.resolve();
+      },
+      notify(storyId) {
+        notices.push(storyId);
+        if (options.notifyFails === true) {
+          throw new Error('injected notify failure');
+        }
+      },
+      clock: () => clock.now(),
+    });
+
+    const revisionOf = async (profileId: string, revisionId: string) => {
+      const [row] = await sql<{
+        revision: number;
+        body: string;
+        creative_defaults: {
+          narrativeInitiative?: { guidance?: string };
+        } | null;
+      }>(
+        'select revision, body, creative_defaults from storyteller_profile_revision where profile_id = $1 and id = $2',
+        [profileId, revisionId],
+      );
+      if (row === undefined) {
+        throw new Error('the profile revision is missing');
+      }
+      return {
+        id: profileId,
+        revision: row.revision,
+        instructions: row.body,
+        inventionPermission:
+          row.creative_defaults?.narrativeInitiative?.guidance ?? '',
+      } satisfies ProfileRevision;
+    };
+    const customProfile = async (actor: Actor, body: string) => {
+      const created = await createProfile(fixture.runtime, {
+        actorId: actor.userId,
+        requestKey: randomUUID(),
+        content: {
+          name: 'Harness profile',
+          description: 'A harness profile',
+          body,
+          presentation: {},
+          skillVersionIds: [],
+          creativeDefaults: {
+            narrativeInitiative: { policy: 'respond', guidance: GUIDANCE },
+          },
+        },
+      });
+      if (created.status !== 'applied') {
+        throw new Error(`harness profile: ${JSON.stringify(created)}`);
+      }
+      if (created.revisionId === null) {
+        throw new Error('harness profile: no revision');
+      }
+      return revisionOf(created.profileId, created.revisionId);
+    };
+    const adminOf = async (storyId: string): Promise<Actor> => {
+      const [row] = await sql<{ user_id: string }>(
+        'select user_id from story_member where story_id = $1 and can_admin limit 1',
+        [storyId],
+      );
+      if (row === undefined) {
+        throw new Error('the story has no administrator');
+      }
+      return { userId: row.user_id };
+    };
+
+    const harness: Harness = {
+      play,
+      db: fixture.runtime,
+      started,
+      notices,
+      logs,
+      clock,
+      policy,
+      participant: (participantOptions) =>
+        newParticipant(money, participantOptions),
+      async addMember(storyId, _owner, capabilities) {
+        const member = await newParticipant(money);
+        await sql(
+          'insert into story_member (id, story_id, user_id, can_admin, can_read, can_play) values ($1, $2, $3, false, $4, $5)',
+          [
+            randomUUID(),
+            storyId,
+            member.userId,
+            capabilities.includes('read'),
+            capabilities.includes('play'),
+          ],
+        );
+        return member;
+      },
+      async removeMember(storyId, owner, member) {
+        const result = await removeMember(fixture.runtime, owner, {
+          storyId,
+          userId: member.userId,
+        });
+        if (result.kind !== 'removed') {
+          throw new Error(`harness removeMember: ${JSON.stringify(result)}`);
+        }
+      },
+      async rows<T extends Record<string, unknown> = Record<string, unknown>>(
+        text: string,
+        params: readonly unknown[] = [],
+      ) {
+        const reader = new Client({ connectionString: fixture.migratorUrl });
+        await reader.connect();
+        try {
+          await reader.query('begin read only');
+          const result = await reader.query<T>(text, [...params]);
+          await reader.query('rollback');
+          return result.rows;
+        } finally {
+          await reader.end();
+        }
+      },
+      async maximumFor(actor, storyId) {
+        const view = await play.readStory(actor, storyId);
+        if ('refused' in view || view.next === null) {
+          throw new Error('the story view shows no next maximum');
+        }
+        return view.next.maximum;
+      },
+      preparedPin(pinOptions) {
+        starter.state.locks = pinOptions?.locks ?? [];
+        const pin = starter.current();
+        return JSON.stringify(
+          pinOptions?.stale === true ? { ...pin, digest: '0'.repeat(64) } : pin,
+        );
+      },
+      reviseExperience(_pin) {
+        starter.state.revision += 1;
+        return Promise.resolve();
+      },
+      async reviseProfile(storyId) {
+        const owner = await adminOf(storyId);
+        const [config] = await sql<{
+          revision: number;
+          direction: string;
+          creative_settings: {
+            overrides: unknown;
+            invention: unknown;
+            inventionPreset: string;
+          };
+        }>(
+          `select c.revision, c.direction, c.creative_settings from story s
+             join story_configuration c on c.story_id = s.id and c.revision = s.current_configuration_revision
+            where s.id = $1`,
+          [storyId],
+        );
+        const references = await sql<{
+          collection_id: string;
+          edition: number;
+        }>(
+          `select r.collection_id, r.edition from story s
+             join story_configuration_reference r on r.story_id = s.id
+              and r.configuration_revision = s.current_configuration_revision
+            where s.id = $1`,
+          [storyId],
+        );
+        if (config === undefined) {
+          throw new Error('the story has no configuration');
+        }
+        const revised = await customProfile(owner, 'Revised instructions.');
+        const [row] = await sql<{ id: string }>(
+          'select id from storyteller_profile_revision where profile_id = $1 and revision = $2',
+          [revised.id, revised.revision],
+        );
+        const result = await saveConfiguration(fixture.runtime, owner, {
+          storyId,
+          expectedRevision: config.revision,
+          key: randomUUID(),
+          profilePin: { profileId: revised.id, revisionId: row?.id },
+          direction: config.direction,
+          references: references.map((r) => ({
+            collectionId: r.collection_id,
+            edition: r.edition,
+          })),
+          creativeSettings: {
+            overrides: config.creative_settings.overrides,
+            invention: config.creative_settings.invention,
+            inventionPreset: config.creative_settings.inventionPreset,
+          },
+        });
+        if (result.kind !== 'saved') {
+          throw new Error(`harness reviseProfile: ${JSON.stringify(result)}`);
+        }
+      },
+      async operationOf(attemptId) {
+        const [row] = await sql<{
+          id: string;
+          closed_at: Date | null;
+          outcome: 'delivered' | 'failed' | null;
+          cap_microusd: string;
+          settled_microusd: string;
+        }>(
+          `select o.id, o.closed_at, o.outcome, o.cap_microusd::text, o.settled_microusd::text
+             from story_attempt a join usage_operation o on o.id = a.operation_id
+            where a.id = $1`,
+          [attemptId],
+        );
+        if (row === undefined) {
+          return null;
+        }
+        const [counts] = await sql<{ releases: number; permits: number }>(
+          `select count(*) filter (where state = 'released')::int as releases,
+                  count(*) filter (where authorized_at is not null)::int as permits
+             from usage_attempt where operation_id = $1`,
+          [row.id],
+        );
+        return {
+          state: row.closed_at === null ? 'open' : (row.outcome ?? 'open'),
+          cap: row.cap_microusd,
+          charged: row.outcome === 'failed' ? '0' : row.settled_microusd,
+          releases: counts?.releases ?? 0,
+          sendPermits: counts?.permits ?? 0,
+        };
+      },
+      async novelist() {
+        const [row] = await sql<{ profile_id: string; id: string }>(
+          `select r.profile_id, r.id from storyteller_profile p
+             join storyteller_profile_revision r on r.profile_id = p.id
+            where p.builtin_key = 'novelist' order by r.revision desc limit 1`,
+        );
+        if (row === undefined) {
+          throw new Error('the novelist is not published');
+        }
+        return revisionOf(row.profile_id, row.id);
+      },
+      profile: (actor) => customProfile(actor, 'Narrate with a dry wit.'),
+      async referenceLibrary(actor) {
+        const created = await createCollection(
+          fixture.runtime,
+          { userId: actor.userId },
+          { operationId: randomUUID(), title: 'Reference' },
+        );
+        if (created.kind !== 'created') {
+          throw new Error(`harness library: ${JSON.stringify(created)}`);
+        }
+        const { collectionId } = created;
+        let edition = 0;
+        return {
+          libraryId: collectionId,
+          async publish(path, text) {
+            const result = await applyBatch(
+              fixture.runtime,
+              { userId: actor.userId },
+              {
+                collectionId,
+                operationId: randomUUID(),
+                baseEdition: edition,
+                changes: [
+                  {
+                    kind: 'create' as const,
+                    path,
+                    title: path,
+                    mediaType: 'text/markdown',
+                    body: text,
+                  },
+                ],
+              },
+            );
+            if (result.kind !== 'committed') {
+              throw new Error(`harness publish: ${JSON.stringify(result)}`);
+            }
+            edition = result.edition;
+          },
+        };
+      },
+      setCap(kind, mode, cap) {
+        (policy[kind][mode] as { cap: Microusd }).cap = cap;
+      },
+      async setPlatformLimit(mode, remaining) {
+        const amount = remaining === null ? PLATFORM_LIMIT : BigInt(remaining);
+        for (const window of ['lifetime', 'day'] as const) {
+          await setUsageLimit(money, mode, window, null, amount);
+        }
+      },
+      async holdLiveWriter() {
+        const holder = await newParticipant(money);
+        const [account] = await sql<{ id: string }>(
+          'select id from usage_account where user_id = $1',
+          [holder.userId],
+        );
+        const accountId = account?.id ?? '';
+        const opened = await run(money.runtime, (tx, fin) =>
+          openOperation(tx, fin, {
+            taskKey: `task/${randomUUID()}`,
+            mode: 'live',
+            accountId,
+            capMicrousd: 1000n,
+            maxAttempts: 1,
+            deadline: new Date(Date.now() + 86_400_000).toISOString(),
+            actorId: holder.userId,
+            purpose: 'step',
+            storyId: null,
+          }),
+        );
+        if (opened.status !== 'opened') {
+          throw new Error(`harness live writer: ${JSON.stringify(opened)}`);
+        }
+        const { operationId } = opened;
+        await run(money.runtime, (tx, fin) =>
+          bindExecution(tx, fin, { operationId, execution: 'harness-hold' }),
+        );
+        return {
+          async release() {
+            await run(money.runtime, (tx, fin) =>
+              closeOperation(tx, fin, {
+                operationId,
+                execution: 'harness-hold',
+                outcome: 'failed',
+              }),
+            );
+          },
+        };
+      },
+      async documentId(storyId, path) {
+        const [row] = await sql<{ document_id: string }>(
+          `select v.document_id from story s
+             join collection_document_version v on v.collection_id = s.managed_collection_id
+            where s.id = $1 and v.path = $2 limit 1`,
+          [storyId, path],
+        );
+        if (row === undefined) {
+          throw new Error(`no document at ${path}`);
+        }
+        return row.document_id;
+      },
+      async corrupt(storyId, passage) {
+        await sql(
+          `update story_text t set payload = decode(repeat('7a', t.byte_length), 'hex')
+             from story_passage p
+            where p.story_id = $1 and p.number = $2 and t.id = p.text_id`,
+          [storyId, passage],
+        );
+      },
+      cleanup,
+      // Built with SPR-04.
+      storyteller: notBuilt,
+      runAttempt: notBuilt,
+      recover: notBuilt,
+      startedStory: notBuilt,
+      inspection: notBuilt,
+      deliverEvidence: notBuilt,
+      holdClearance: notBuilt,
+      get audits(): never {
+        return notBuilt();
+      },
+      get diagnostics(): never {
+        return notBuilt();
+      },
+    };
+    return harness;
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+}
+
+function notBuilt(): never {
+  throw new Error(NOT_BUILT);
 }
 
 /** A model step calling tools. */

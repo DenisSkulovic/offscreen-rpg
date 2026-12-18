@@ -16,6 +16,7 @@ import {
 import { snapshot } from './stored-data.js';
 import {
   isRefusal,
+  type Customization,
   type Mode,
   type Result,
   type StartInput,
@@ -63,7 +64,7 @@ function promptStart(
 function preparedStart(
   h: Harness,
   pin: string,
-  customization?: Record<string, string>,
+  customization?: Customization,
 ): StartInput {
   return {
     clientKey: randomUUID(),
@@ -209,7 +210,7 @@ describe('starting a story', () => {
 
   it('SP-17 SP-11 a prompt of 24,000 code units is not truncated; one of 24,001 is refused', async () => {
     const owner = await h.participant();
-    const prompt = `${'a'.repeat(23_999)}\u{1F600}`.slice(0, 24_000);
+    const prompt = `${'a'.repeat(23_998)}\u{1F600}`;
     assert.equal(prompt.length, 24_000);
     admitted(await h.play.start(owner, promptStart(h, prompt)));
     const storyteller = h.storyteller(submitting({}));
@@ -270,7 +271,7 @@ describe('starting a story', () => {
     assert.ok(view.passage.options.length >= 2);
 
     const library = admitted(
-      await h.play.readLibrary(owner, started.storyId, 1),
+      await h.play.readLibrary(owner, { storyId: started.storyId, passage: 1 }),
     );
     assert.ok(library.items.length > 0);
 
@@ -280,20 +281,40 @@ describe('starting a story', () => {
     );
   });
 
-  it('SP-13 a customization the experience exposes is accepted; one it does not expose is refused with nothing created', async () => {
-    const pin = h.preparedPin({ customizable: ['tone'] });
+  it('SP-13 a customization within the invention ceiling and the locks is accepted; one over the ceiling or against a lock is refused with nothing created', async () => {
+    // The Bell experience: ceiling places 'compatible-additions', recommended history 'compatible-additions'.
+    const pin = h.preparedPin({ locks: ['invention.history'] });
+    const recommended = {
+      characters: 'compatible-additions',
+      places: 'reference-only',
+      groups: 'reference-only',
+      worldElements: 'reference-only',
+      history: 'compatible-additions',
+    } as const;
+    const custom = (invention: Customization['invention']): Customization => ({
+      overrides: {},
+      invention,
+      inventionPreset: 'custom',
+    });
     const owner = await h.participant();
     admitted(
-      await h.play.start(owner, preparedStart(h, pin, { tone: 'grim' })),
+      await h.play.start(
+        owner,
+        preparedStart(h, pin, custom({ ...recommended, characters: 'broad' })),
+      ),
     );
 
     const other = await h.participant();
-    assert.deepEqual(
-      await keepsNothing(h, () =>
-        h.play.start(other, preparedStart(h, pin, { colour: 'red' })),
-      ),
-      { refused: 'customization_not_offered' },
-    );
+    const overCeiling = custom({ ...recommended, places: 'broad' });
+    const againstLock = custom({ ...recommended, history: 'broad' });
+    for (const refused of [overCeiling, againstLock]) {
+      assert.deepEqual(
+        await keepsNothing(h, () =>
+          h.play.start(other, preparedStart(h, pin, refused)),
+        ),
+        { refused: 'customization_not_offered' },
+      );
+    }
     assert.equal(await storyCount(h, other), 0);
   });
 
@@ -316,7 +337,7 @@ describe('starting a story', () => {
       await h.play.readPassage(owner, started.storyId, 1),
     );
     const library = admitted(
-      await h.play.readLibrary(owner, started.storyId, 1),
+      await h.play.readLibrary(owner, { storyId: started.storyId, passage: 1 }),
     );
     await h.reviseExperience(pin);
     assert.deepEqual(
@@ -324,7 +345,7 @@ describe('starting a story', () => {
       passage,
     );
     assert.deepEqual(
-      await h.play.readLibrary(owner, started.storyId, 1),
+      await h.play.readLibrary(owner, { storyId: started.storyId, passage: 1 }),
       library,
     );
   });
@@ -377,28 +398,12 @@ describe('starting a story', () => {
     );
     assert.equal(passage.text, 'The bell rings once.');
     const library = admitted(
-      await h.play.readLibrary(owner, started.storyId, 1),
+      await h.play.readLibrary(owner, { storyId: started.storyId, passage: 1 }),
     );
     assert.deepEqual(
       library.items.map((entry) => entry.path),
       ['world.md'],
     );
-  });
-
-  it('SP-15 SP-30 an injected failure after the story insert leaves nothing stored', async () => {
-    const failing = await provision({ failAt: 'after_story_insert' });
-    try {
-      const owner = await failing.participant();
-      const before = await snapshot(failing);
-      await assert.rejects(
-        failing.play.start(owner, promptStart(failing, 'A lamp on a cliff.')),
-      );
-      assert.deepEqual(await snapshot(failing), before);
-      assert.equal(failing.started.length, 0);
-      assert.equal(await storyCount(failing, owner), 0);
-    } finally {
-      await failing.cleanup();
-    }
   });
 
   it('SP-16 repeating a prompt start returns the same story and step with no new effect', async () => {
@@ -617,5 +622,26 @@ describe('starting without the built-in novelist', () => {
     );
     assert.equal(await storyCount(h, owner), 0);
     assert.equal(h.started.length, 0);
+  });
+});
+
+describe('starting when a fault follows the story insert', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ failAt: 'after_story_insert' });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  it('SP-15 SP-30 an injected failure after the story insert leaves nothing stored', async () => {
+    const owner = await h.participant();
+    const before = await snapshot(h);
+    await assert.rejects(
+      h.play.start(owner, promptStart(h, 'A lamp on a cliff.')),
+    );
+    assert.deepEqual(await snapshot(h), before);
+    assert.equal(h.started.length, 0);
+    assert.equal(await storyCount(h, owner), 0);
   });
 });

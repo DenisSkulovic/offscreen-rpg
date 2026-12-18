@@ -160,6 +160,17 @@ const STORY_PLAY_TABLE_EXPORTS = [
   'storyPublicationDocument',
   'storyPublicationAtHand',
   'storyRetainedDraft',
+  'storyPassage',
+  'storyChoice',
+  'storySetting',
+  'storyStep',
+  'storyAttempt',
+  'storyModelCall',
+  'storyToolCall',
+  'storyWorkspaceRevision',
+  'storyDocumentClass',
+  'storyInspectionAudit',
+  'storyText',
 ] as const;
 
 const STORY_PLAY_TERMINAL_TABLES = [
@@ -179,6 +190,17 @@ const STORY_PLAY_TERMINAL_TABLES = [
   'public.working_file',
   'public.working_receipt',
   'public.working_set',
+  'public.story_attempt',
+  'public.story_choice',
+  'public.story_document_class',
+  'public.story_inspection_audit',
+  'public.story_model_call',
+  'public.story_passage',
+  'public.story_setting',
+  'public.story_step',
+  'public.story_text',
+  'public.story_tool_call',
+  'public.story_workspace_revision',
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =

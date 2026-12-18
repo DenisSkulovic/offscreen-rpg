@@ -140,30 +140,26 @@ export async function publishAttempt(
     return (await readBack()) ?? { kind: 'refused', code: error.code };
   }
 
-  // `financeTransaction` reads any error with a string `code` as a database denial, so the
-  // refusal is kept here; it is still thrown through, to roll the body back.
-  let refusal: PublicationRefusalCode | undefined;
-  const result = await financeTransaction(db, async (tx) => {
-    const clearance = await financialClearance(tx, attempt.operationId);
-    if (clearance.status !== 'clear') {
-      return { kind: 'blocked', reasons: clearance.reasons } as const;
-    }
-    try {
+  // A refusal is thrown to roll the body back; `financeTransaction` lets it propagate.
+  let result;
+  try {
+    result = await financeTransaction(db, async (tx) => {
+      const clearance = await financialClearance(tx, attempt.operationId);
+      if (clearance.status !== 'clear') {
+        return { kind: 'blocked', reasons: clearance.reasons } as const;
+      }
       const published = await publish(tx, {
         attemptId: input.attemptId,
         executorRef: input.executorRef,
         prepared,
       });
       return { kind: 'published', ...published } as const;
-    } catch (error) {
-      if (error instanceof PublicationRefusal) {
-        refusal = error.code;
-      }
-      throw error;
+    });
+  } catch (error) {
+    if (error instanceof PublicationRefusal) {
+      return { kind: 'refused', code: error.code };
     }
-  });
-  if (refusal !== undefined) {
-    return { kind: 'refused', code: refusal };
+    throw error;
   }
   if (result.status === 'committed') {
     return result.value;

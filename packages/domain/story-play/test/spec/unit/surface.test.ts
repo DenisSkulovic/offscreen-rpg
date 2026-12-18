@@ -36,8 +36,12 @@ it('SP-150 the export map names exactly the target entries', () => {
 
 it('SP-150 the root entry exports only the command surface', async () => {
   const root = await loadStoryPlay();
-  assert.deepEqual(Object.keys(root).sort(), [
-    'STORY_PLAY_REFUSALS',
-    'createStoryPlay',
-  ]);
+  // Importing a CommonJS build adds these names to the namespace; they are not exports.
+  const interop = new Set(['__esModule', 'default', 'module.exports']);
+  assert.deepEqual(
+    Object.keys(root)
+      .filter((k) => !interop.has(k))
+      .sort(),
+    ['STORY_PLAY_REFUSALS', 'createStoryPlay'],
+  );
 });

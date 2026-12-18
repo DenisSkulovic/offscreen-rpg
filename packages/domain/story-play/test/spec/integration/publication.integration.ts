@@ -124,9 +124,9 @@ async function libraryPaths(
   storyId: string,
   passage: number,
 ) {
-  return admitted(await h.play.readLibrary(actor, storyId, passage)).items.map(
-    (entry) => entry.path,
-  );
+  return admitted(
+    await h.play.readLibrary(actor, { storyId, passage }),
+  ).items.map((entry) => entry.path);
 }
 
 describe('publication', () => {
@@ -254,7 +254,9 @@ describe('publication', () => {
       ),
     );
     assert.equal((await h.runAttempt(attemptId, revising)).state, 'published');
-    const library = admitted(await h.play.readLibrary(owner, storyId, 2));
+    const library = admitted(
+      await h.play.readLibrary(owner, { storyId, passage: 2 }),
+    );
     assert.deepEqual(
       library.items.map((entry) => [entry.path, entry.version]),
       [['world/b.md', 2]],
@@ -339,7 +341,7 @@ describe('publication', () => {
     const view = admitted(await h.play.readStory(owner, storyId));
     assert.equal(view.passage, null);
     assert.equal(await passageCount(h, owner, storyId), 0);
-    assert.deepEqual(await h.play.readLibrary(owner, storyId, 1), {
+    assert.deepEqual(await h.play.readLibrary(owner, { storyId, passage: 1 }), {
       refused: 'not_found',
     });
 
@@ -496,6 +498,16 @@ describe('publication', () => {
     assert.deepEqual(await h.play.readPassage(owner, storyId, 2), {
       refused: 'not_found',
     });
+    const shown = admitted(await h.play.readStory(member, storyId));
+    assert.ok(shown.continuation?.state === 'failed');
+    assert.equal(shown.continuation.reason, 'cancelled');
+    const retried = await h.play.retry(member, {
+      storyId,
+      attemptId: shown.continuation.retry.attemptId,
+      maximum: shown.continuation.retry.maximum,
+    });
+    assert.ok(!isRefusal(retried));
+    assert.notEqual(retried.attemptId, attemptId);
   });
 
   it('SP-170 concurrent choices of one passage admit one continuation, and a step is started once', async () => {

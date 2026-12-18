@@ -110,7 +110,11 @@ async function libraryAt(
   let cursor: string | undefined;
   do {
     const page = granted(
-      await h.play.readLibrary(actor, storyId, number, cursor),
+      await h.play.readLibrary(actor, {
+        storyId,
+        passage: number,
+        ...(cursor === undefined ? {} : { cursor }),
+      }),
     );
     entries.push(...page.items);
     cursor = page.next;

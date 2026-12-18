@@ -89,7 +89,7 @@ export interface Passage {
   readonly provenance: 'authored' | 'storyteller';
   readonly profile: { readonly id: string; readonly revision: number } | null;
   /** The effective settings the passage was written under (SP-84). */
-  readonly settings: Readonly<Record<string, string>>;
+  readonly settings: Readonly<Record<string, unknown>>;
   readonly edition: number;
   readonly publishedAt: string;
 }
@@ -120,6 +120,7 @@ export interface StorySummary {
   readonly title: string;
   readonly profileName?: string;
   readonly state: 'being_started' | 'opening_failed' | 'playable';
+  readonly retry?: { readonly attemptId: string; readonly maximum: string };
 }
 
 export interface Page<T> {
@@ -142,6 +143,19 @@ export interface LibraryDocument {
   readonly content: ContentState;
 }
 
+/** The creative settings a prepared start may change: within the experience's invention ceiling and not its locks. */
+export interface Customization {
+  readonly overrides: Readonly<Record<string, unknown>>;
+  readonly invention: Readonly<
+    Record<
+      'characters' | 'places' | 'groups' | 'worldElements' | 'history',
+      'reference-only' | 'compatible-additions' | 'broad'
+    >
+  >;
+  readonly inventionPreset:
+    'canon-bound' | 'grounded-expansion' | 'open-world' | 'custom';
+}
+
 export type StartSource =
   | {
       readonly kind: 'prompt';
@@ -152,7 +166,7 @@ export type StartSource =
   | {
       readonly kind: 'prepared';
       readonly pin: string;
-      readonly customization?: Readonly<Record<string, string>>;
+      readonly customization?: Customization;
     };
 
 export interface StartInput {
@@ -216,23 +230,21 @@ export interface StoryPlay {
   ): Promise<Result<Passage>>;
   readLibrary(
     actor: Actor,
-    storyId: string,
-    number: number,
-    cursor?: string,
+    at: { storyId: string; passage: number; cursor?: string },
   ): Promise<Result<Page<LibraryEntry>>>;
   readLibraryDocument(
     actor: Actor,
-    storyId: string,
-    number: number,
-    documentId: string,
-    version?: number,
+    at: {
+      storyId: string;
+      passage: number;
+      documentId: string;
+      version?: number;
+    },
   ): Promise<Result<LibraryDocument>>;
   /** A document's versions up to that passage, oldest first (SP-96). */
   readLibraryHistory(
     actor: Actor,
-    storyId: string,
-    number: number,
-    documentId: string,
+    at: { storyId: string; passage: number; documentId: string },
   ): Promise<
     Result<readonly { readonly version: number; readonly passage: number }[]>
   >;
@@ -383,7 +395,7 @@ function provides<T extends object>(
 
 /** Loads the package's root entry; fails each test that needs it until construction provides it. */
 export async function loadStoryPlay(): Promise<RootEntry> {
-  const entry: object = await import('../../src/index.js');
+  const entry: object = await import('../../src/renewal/index.js');
   if (!provides<RootEntry>(entry, ['createStoryPlay'])) {
     throw new Error(NOT_BUILT);
   }
@@ -392,7 +404,7 @@ export async function loadStoryPlay(): Promise<RootEntry> {
 
 /** Loads the `./inspection` entry. */
 export async function loadInspection(): Promise<InspectionEntry> {
-  const entry: object = await import('../../src/inspection/index.js');
+  const entry: object = await import('../../src/renewal/inspection/index.js');
   if (!provides<InspectionEntry>(entry, ['createInspection'])) {
     throw new Error(NOT_BUILT);
   }
@@ -401,7 +413,7 @@ export async function loadInspection(): Promise<InspectionEntry> {
 
 /** Loads the proposal rules from the `./schemas` entry. */
 export async function loadProposalRules(): Promise<ProposalEntry> {
-  const entry: object = await import('../../src/schemas/index.js');
+  const entry: object = await import('../../src/renewal/schemas/index.js');
   if (!provides<ProposalEntry>(entry, ['checkProposal', 'activityOf'])) {
     throw new Error(NOT_BUILT);
   }

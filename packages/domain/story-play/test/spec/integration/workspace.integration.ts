@@ -165,21 +165,19 @@ async function everythingReadable(
   const reads: unknown[] = [view, passages, await h.play.listStories(actor)];
   if (!isRefusal(view) && view.passage !== null) {
     reads.push(await h.play.readPassage(actor, storyId, view.passage.number));
-    const library = await h.play.readLibrary(
-      actor,
+    const library = await h.play.readLibrary(actor, {
       storyId,
-      view.passage.number,
-    );
+      passage: view.passage.number,
+    });
     reads.push(library);
     if (!isRefusal(library)) {
       for (const entry of library.items) {
         reads.push(
-          await h.play.readLibraryDocument(
-            actor,
+          await h.play.readLibraryDocument(actor, {
             storyId,
-            view.passage.number,
-            entry.documentId,
-          ),
+            passage: view.passage.number,
+            documentId: entry.documentId,
+          }),
         );
       }
     }
@@ -287,7 +285,9 @@ describe('the workspace', () => {
         },
       ),
     );
-    const library = admitted(await h.play.readLibrary(owner, storyId, 1));
+    const library = admitted(
+      await h.play.readLibrary(owner, { storyId, passage: 1 }),
+    );
     assert.deepEqual(
       library.items.map((entry) => entry.path),
       ['world/town.md'],
@@ -485,9 +485,12 @@ describe('the workspace', () => {
     assert.deepEqual(await h.play.readPassage(stranger, storyId, 1), {
       refused: 'not_found',
     });
-    assert.deepEqual(await h.play.readLibrary(stranger, storyId, 1), {
-      refused: 'not_found',
-    });
+    assert.deepEqual(
+      await h.play.readLibrary(stranger, { storyId, passage: 1 }),
+      {
+        refused: 'not_found',
+      },
+    );
     assert.deepEqual(await h.play.listPassages(stranger, storyId), {
       refused: 'not_found',
     });

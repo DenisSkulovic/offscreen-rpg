@@ -17,10 +17,12 @@ export type { CurrentParticipant } from './participant.js';
 export {
   createStory,
   createStoryInTransaction,
+  readCreation,
 } from './stories/create-story.js';
 export type {
   CreateStoryResult,
   InvalidSettings,
+  NotAvailableSubject,
   SaveConfigurationResult,
 } from './stories/results.js';
 export type { CreationOrigin, OriginPin } from './stories/schemas.js';
