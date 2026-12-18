@@ -6,8 +6,9 @@ import {
 } from '@offscreen/document-collections';
 import { collectionEdition } from '@offscreen/document-collections/db';
 import { story } from '@offscreen/stories/db';
+import type { Executor } from '@offscreen/db';
 import type { StoryPlayConfig, Tx } from '../commands/shared.js';
-import { prepareText, putText } from '../content/write.js';
+import { prepareText, putText, type PreparedText } from '../content/write.js';
 import { readTexts } from '../content/read.js';
 import {
   storyAttempt,
@@ -23,7 +24,7 @@ import { PASSAGE_UNITS, type Proposal } from '../schemas/proposal.js';
 import { MEDIA_TYPE, managerOf } from './publish-prepared.js';
 
 async function workspaceText(
-  tx: Tx,
+  tx: Executor,
   storyId: string,
   stepId: string,
   path: string,
@@ -99,15 +100,14 @@ export interface StepRow {
 }
 
 /** The edition changes the proposal asks for, against the live documents. */
-async function proposalChanges(
-  tx: Tx,
-  step: StepRow['step'],
+function proposalChanges(
   proposal: Proposal,
   live: Map<string, Live>,
-): Promise<unknown[]> {
+  files: ReadonlyMap<string, string>,
+): unknown[] {
   const changes: unknown[] = [];
   for (const p of proposal.publish) {
-    const body = await workspaceText(tx, step.storyId, step.id, p.file);
+    const body = files.get(p.file) ?? '';
     const existing = live.get(p.path);
     changes.push(
       existing === undefined
@@ -145,15 +145,20 @@ async function commitLibrary(
   tx: Tx,
   row: StepRow,
   proposal: Proposal,
-  at: { library: string; base: number; live: Map<string, Live> },
+  at: {
+    library: string;
+    base: number;
+    live: Map<string, Live>;
+    files: ReadonlyMap<string, string>;
+  },
 ): Promise<number> {
-  const { library, base, live } = at;
+  const { library, base, live, files } = at;
   const manager = managerOf(row.step.storyId, row.attempt.actorId);
   const prepared = prepareManagedEdition(manager, {
     collectionId: library,
     operationId: row.attempt.id,
     baseEdition: base,
-    changes: await proposalChanges(tx, row.step, proposal, live),
+    changes: proposalChanges(proposal, live, files),
   });
   if (prepared.kind !== 'ok') {
     throw new Error(`proposal edition refused: ${prepared.issues.join('; ')}`);
@@ -180,29 +185,50 @@ async function commitLibrary(
   return committed.edition;
 }
 
+/** The sealed proposal's texts, read and encoded before the transaction so no codec work runs under a lock. */
+export interface SealedTexts {
+  readonly passage: PreparedText;
+  readonly files: ReadonlyMap<string, string>;
+}
+
+export async function readSealedTexts(
+  db: Executor,
+  step: StepRow['step'],
+  proposal: Proposal,
+): Promise<SealedTexts> {
+  const read = (path: string) => workspaceText(db, step.storyId, step.id, path);
+  const files = new Map<string, string>();
+  for (const p of proposal.publish) {
+    files.set(p.file, await read(p.file));
+  }
+  const passage =
+    'file' in proposal.passage
+      ? await read(proposal.passage.file)
+      : proposal.passage.text;
+  if (passage.length > PASSAGE_UNITS) {
+    // SP-194 also binds a passage given as a workspace file; nothing is stored.
+    throw new Error('the sealed passage exceeds the passage length limit');
+  }
+  return { passage: await prepareText(passage), files };
+}
+
 /** Publishes the sealed proposal: the Library edition, the classes and the passage, all in `tx`. */
 export async function publish(
   tx: Tx,
   config: StoryPlayConfig,
   row: StepRow,
-  proposal: Proposal,
+  sealed: { readonly proposal: Proposal; readonly texts: SealedTexts },
 ): Promise<number> {
+  const { proposal, texts } = sealed;
   const { attempt, step } = row;
   const { storyId } = step;
   const { library, edition: base } = await currentEdition(tx, storyId);
   const live = await liveDocuments(tx, library, base);
-  const passageText =
-    'file' in proposal.passage
-      ? await workspaceText(tx, storyId, step.id, proposal.passage.file)
-      : proposal.passage.text;
-  if (passageText.length > PASSAGE_UNITS) {
-    // SP-194 also binds a passage given as a workspace file; nothing is stored.
-    throw new Error('the sealed passage exceeds the passage length limit');
-  }
   const edition = await commitLibrary(tx, row, proposal, {
     library,
     base,
     live,
+    files: texts.files,
   });
   const number = step.base + 1;
   const capture = captureSchema.parse(step.capture);
@@ -210,7 +236,7 @@ export async function publish(
     storyId,
     number,
     title: proposal.title ?? '',
-    textId: await putText(tx, storyId, await prepareText(passageText)),
+    textId: await putText(tx, storyId, texts.passage),
     options: proposal.options,
     provenance: 'generated',
     profileRevision: capture.profile.revision,

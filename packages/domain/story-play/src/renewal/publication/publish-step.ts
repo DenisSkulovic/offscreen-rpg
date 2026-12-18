@@ -1,15 +1,20 @@
 import { eq } from 'drizzle-orm';
 import { lockStoryRoot } from '@offscreen/stories';
 import {
-  clearance,
   closeOperation,
+  deliverability,
   financeTransaction,
 } from '@offscreen/usage/composition';
 import { mayPlay } from '../commands/story.js';
 import type { StoryPlayConfig, Tx } from '../commands/shared.js';
 import { storyAttempt, storyStep } from '../db/tables/progression.js';
 import { checkProposal } from '../schemas/proposal.js';
-import { publish, type StepRow } from './publish-proposal.js';
+import {
+  publish,
+  readSealedTexts,
+  type SealedTexts,
+  type StepRow,
+} from './publish-proposal.js';
 
 export type PublishOutcome =
   | { readonly state: 'published'; readonly passage: number }
@@ -18,13 +23,6 @@ export type PublishOutcome =
   | { readonly state: 'pending' }
   | { readonly state: 'refused' };
 
-/** Thrown inside the transaction so nothing publishes until Usage clears the operation (SP-80). */
-class NotYetClear extends Error {
-  constructor() {
-    super('the step is not yet clear');
-    this.name = 'NotYetClear';
-  }
-}
 class Cancelled extends Error {
   constructor() {
     super('the operation was closed as failed');
@@ -39,6 +37,8 @@ interface Run {
   readonly fin: Fin;
   readonly config: StoryPlayConfig;
   readonly execution: string;
+  /** Read before the transaction from the sealed proposal; absent when the attempt was not sealed. */
+  readonly texts: SealedTexts | undefined;
 }
 
 interface Progress {
@@ -89,15 +89,30 @@ async function fence(run: Run, row: StepRow): Promise<void> {
   }
 }
 
-/** Publishes, closes the operation as delivered and requires Usage to clear it. */
-async function deliver(run: Run, row: StepRow): Promise<number> {
-  const { tx, fin, config, execution } = run;
+/**
+ * Publishes and closes the operation as delivered, or answers `pending` with no writes while
+ * Usage still holds the operation back (SP-80).
+ */
+async function deliver(run: Run, row: StepRow): Promise<PublishOutcome> {
+  const { tx, fin, config, execution, texts } = run;
   const { attempt } = row;
+  const ready = await deliverability(tx, fin, {
+    operationId: attempt.operationId,
+  });
+  if (ready.status === 'blocked') {
+    return { state: 'pending' };
+  }
+  if (ready.status !== 'clear') {
+    throw new Error(`the operation of a sealed step is ${ready.status}`);
+  }
   const parsed = checkProposal(attempt.proposal);
-  if (!parsed.ok) {
+  if (!parsed.ok || texts === undefined) {
     throw new Error('the sealed proposal does not parse');
   }
-  const number = await publish(tx, config, row, parsed.proposal);
+  const number = await publish(tx, config, row, {
+    proposal: parsed.proposal,
+    texts,
+  });
   const closed = await closeOperation(tx, fin, {
     operationId: attempt.operationId,
     execution,
@@ -109,10 +124,7 @@ async function deliver(run: Run, row: StepRow): Promise<number> {
   if (closed.status !== 'closed') {
     throw new Error(`delivered close refused: ${closed.status}`);
   }
-  if ((await clearance(tx, attempt.operationId)).status === 'blocked') {
-    throw new NotYetClear();
-  }
-  return number;
+  return { state: 'published', passage: number };
 }
 
 /** The transaction body: records the outcome in `progress`. */
@@ -136,9 +148,25 @@ async function publishInTransaction(
     await fence(run, row);
     progress.value = { state: 'fenced' };
   } else {
-    const passage = await deliver(run, row);
-    progress.value = { state: 'published', passage };
+    progress.value = await deliver(run, row);
   }
+}
+
+/** The sealed proposal's texts, read outside the transaction; the locked row is rechecked inside it. */
+async function sealedTexts(
+  config: StoryPlayConfig,
+  attemptId: string,
+): Promise<SealedTexts | undefined> {
+  const [row] = await config.db
+    .select({ attempt: storyAttempt, step: storyStep })
+    .from(storyAttempt)
+    .innerJoin(storyStep, eq(storyStep.id, storyAttempt.stepId))
+    .where(eq(storyAttempt.id, attemptId));
+  const parsed =
+    row?.attempt.state === 'sealed' && checkProposal(row.attempt.proposal);
+  return row !== undefined && parsed && parsed.ok
+    ? await readSealedTexts(config.db, row.step, parsed.proposal)
+    : undefined;
 }
 
 /** SP-80 to SP-85: publishes the sealed proposal of an attempt, once, in one finance transaction. */
@@ -148,9 +176,14 @@ export async function publishStep(
   execution: string,
 ): Promise<PublishOutcome> {
   const progress: Progress = {};
+  const texts = await sealedTexts(config, attemptId);
   try {
     const result = await financeTransaction(config.db, (tx, fin) =>
-      publishInTransaction({ tx, fin, config, execution }, attemptId, progress),
+      publishInTransaction(
+        { tx, fin, config, execution, texts },
+        attemptId,
+        progress,
+      ),
     );
     if (result.status === 'commitUnknown') {
       throw new Error('the publication outcome is unknown; publish again');
@@ -159,9 +192,6 @@ export async function publishStep(
       throw new Error(`publication not committed: ${result.status}`);
     }
   } catch (error) {
-    if (error instanceof NotYetClear) {
-      return { state: 'pending' };
-    }
     if (error instanceof Cancelled) {
       return { state: 'cancelled' };
     }

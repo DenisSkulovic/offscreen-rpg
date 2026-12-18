@@ -45,10 +45,7 @@ export type Refusal =
   | { readonly refused: 'maximum_changed'; readonly maximum: Microusd };
 export type Result<T> = T | Refusal;
 
-/**
- * Thrown inside a command's transaction so the whole body rolls back. It has no `code`
- * property, so `financeTransaction` never reads it as a database error.
- */
+/** Thrown inside a command's transaction so the whole body rolls back. */
 export class Refused extends Error {
   constructor(readonly refusal: Refusal) {
     super(refusal.refused);
