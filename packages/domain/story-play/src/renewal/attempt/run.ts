@@ -1,0 +1,83 @@
+import {
+  publishStep,
+  type PublishOutcome,
+} from '../publication/publish-step.js';
+import { begin } from './begin.js';
+import { failAttempt, holdAttempt } from './close.js';
+import { runStoryteller, type AttemptDeps } from './turn.js';
+
+/** SP-80: how a `pending` publication is retried before it is left to recovery. */
+export interface PublishRetry {
+  readonly wait: (ms: number) => Promise<void>;
+  readonly firstDelayMs: number;
+  readonly maxDelayMs: number;
+  readonly runTimeoutMs: number;
+}
+
+export const DEFAULT_PUBLISH_RETRY: Omit<PublishRetry, 'wait'> = {
+  firstDelayMs: 1_000,
+  maxDelayMs: 30_000,
+  runTimeoutMs: 10 * 60_000,
+};
+
+/** Publishes the sealed proposal; `pending` is retried with backoff until the run timeout. */
+export async function publishSealed(
+  deps: Pick<AttemptDeps, 'config'>,
+  attemptId: string,
+  executionRef: string,
+  retry: PublishRetry,
+): Promise<PublishOutcome> {
+  const { config } = deps;
+  const until = config.clock().getTime() + retry.runTimeoutMs;
+  let delay = retry.firstDelayMs;
+  for (;;) {
+    const outcome = await publishStep(config, attemptId, executionRef);
+    if (outcome.state !== 'pending' || config.clock().getTime() >= until) {
+      return outcome;
+    }
+    await retry.wait(delay);
+    delay = Math.min(delay * 2, retry.maxDelayMs);
+  }
+}
+
+export type AttemptEnd =
+  | { readonly state: 'published'; readonly passage: number }
+  | { readonly state: 'failed' }
+  | { readonly state: 'held' }
+  /** Not run here: another state or execution owns the attempt, or publication is left to recovery. */
+  | { readonly state: 'left'; readonly reason: string };
+
+/**
+ * One attempt (SP-50): begin, the Storyteller's turn, then publication or a recorded end. A known
+ * failure closes the operation as failed; an unknown outcome holds the attempt (SP-172).
+ */
+export async function runAttempt(
+  deps: AttemptDeps,
+  attemptId: string,
+  executionRef: string,
+  retry: PublishRetry,
+): Promise<AttemptEnd> {
+  const { config } = deps;
+  const begun = await begin(config, attemptId, executionRef);
+  if (begun.kind === 'other') {
+    return { state: 'left', reason: begun.state };
+  }
+  const { context } = begun;
+  const policy = config.policy[context.kind][context.mode];
+  const deadlineAt = context.startDeadline.getTime() + policy.deadlineMs;
+  const turn = await runStoryteller(deps, context, deadlineAt);
+  if (turn.kind === 'held') {
+    await holdAttempt(config, attemptId);
+    return { state: 'held' };
+  }
+  if (turn.kind === 'failed') {
+    const ended = await failAttempt(config, context, turn.reason);
+    return ended === 'failed'
+      ? { state: 'failed' }
+      : { state: 'left', reason: 'ended elsewhere' };
+  }
+  const published = await publishSealed(deps, attemptId, executionRef, retry);
+  return published.state === 'published'
+    ? { state: 'published', passage: published.passage }
+    : { state: 'left', reason: `publication ${published.state}` };
+}

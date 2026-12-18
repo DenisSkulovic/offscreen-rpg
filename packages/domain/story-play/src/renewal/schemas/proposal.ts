@@ -10,7 +10,7 @@ const MAX_PATH = 512;
 
 const pathSchema = z.string().min(1).max(MAX_PATH);
 
-const proposalSchema = z.strictObject({
+export const proposalSchema = z.strictObject({
   passage: z.union([
     z.strictObject({ file: pathSchema }),
     z.strictObject({

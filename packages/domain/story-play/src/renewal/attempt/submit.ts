@@ -1,0 +1,98 @@
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import {
+  bindLocalTool,
+  LocalToolRefusal,
+  type LocalToolBinding,
+} from '@offscreen/agents/composition';
+import type { Db } from '@offscreen/db';
+import { storyAttempt } from '../db/tables/progression.js';
+import { proposalBeyondSpoilerLimit } from '../publication/publish-proposal.js';
+import { checkProposal, proposalSchema } from '../schemas/proposal.js';
+import { liveFiles, normalize } from '../workspace/files.js';
+import type { AttemptContext } from './context.js';
+
+const MAX_SUBMIT_BYTES = 256 * 1024;
+
+/**
+ * The Storyteller's `submit` (SP-61, SP-62): the proposal is checked against its rules, the
+ * workspace and the Library's state, so every problem is correctable before the seal; a
+ * proposal that passes is stored and the attempt is `sealed`, in one transaction.
+ */
+export function submitBinding(
+  db: Db,
+  context: AttemptContext,
+): LocalToolBinding {
+  return bindLocalTool(
+    {
+      name: 'submit',
+      description:
+        'Submit the passage, its options and the Library changes for publication. A refused submission names its problems; correct them and submit again.',
+      kind: 'write',
+      inputSchema: proposalSchema,
+      outputSchema: z.strictObject({ sealed: z.literal(true) }),
+      maxInputBytes: MAX_SUBMIT_BYTES,
+    },
+    async (input) => {
+      const checked = checkProposal(input);
+      if (!checked.ok) {
+        throw new LocalToolRefusal(
+          'recoverable',
+          'invalid-proposal',
+          checked.problems.join('; '),
+        );
+      }
+      const { proposal } = checked;
+      const files = new Set(
+        (await liveFiles(db, context.stepId)).map((f) => f.path),
+      );
+      const named = [
+        ...('file' in proposal.passage ? [proposal.passage.file] : []),
+        ...proposal.publish.map((p) => p.file),
+      ];
+      const problems = named
+        .filter((file) => !files.has(normalize(file)))
+        .map((file) => `${file}: the workspace has no such file`);
+      if (
+        problems.length === 0 &&
+        (await proposalBeyondSpoilerLimit(
+          db,
+          context.storyId,
+          context.actorId,
+          proposal,
+        ))
+      ) {
+        problems.push(
+          'spoiler-limit: the Library holds too many spoiler documents',
+        );
+      }
+      if (problems.length > 0) {
+        throw new LocalToolRefusal(
+          'recoverable',
+          'invalid-proposal',
+          problems.join('; '),
+        );
+      }
+      const [sealed] = await db
+        .update(storyAttempt)
+        .set({ state: 'sealed', proposal, updatedAt: new Date().toISOString() })
+        .where(
+          and(
+            eq(storyAttempt.id, context.attemptId),
+            eq(storyAttempt.state, 'running'),
+          ),
+        )
+        .returning({ id: storyAttempt.id });
+      if (sealed === undefined) {
+        const [now] = await db
+          .select({ state: storyAttempt.state })
+          .from(storyAttempt)
+          .where(eq(storyAttempt.id, context.attemptId));
+        if (now?.state !== 'sealed') {
+          throw new LocalToolRefusal('failed', 'attempt-ended');
+        }
+      }
+      return { sealed: true } as const;
+    },
+  );
+}
