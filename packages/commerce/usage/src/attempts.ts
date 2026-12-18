@@ -120,7 +120,41 @@ async function reservationRefusal(
   return amount > unreserved ? 'envelope_exceeded' : undefined;
 }
 
-/** USG-16 to USG-18: reserves the quoted amount for one provider call. */
+/** Whether the attempt is still reserved with the call's original facts. */
+const sameReservation = (attempt: AttemptRow, call: Reservation): boolean =>
+  attempt.state === 'reserved' &&
+  attempt.source === call.source &&
+  attempt.provider === call.provider &&
+  attempt.item === call.item &&
+  attempt.amountMicrousd === call.amountMicrousd;
+
+/** USG-57: the stored reservation when it is still reserved and matches the call, else a refusal. Allocates nothing. */
+async function verifyExistingReservation(
+  tx: Tx,
+  call: Reservation,
+): Promise<
+  { readonly status: 'existing'; readonly attemptId: string } | Refusal
+> {
+  const mismatch = denied('reservation_mismatch');
+  const [found] = await tx
+    .select({ id: usageAttempt.id })
+    .from(usageAttempt)
+    .where(
+      and(
+        eq(usageAttempt.operationId, call.operationId),
+        eq(usageAttempt.attemptKey, call.attemptKey),
+      ),
+    );
+  const attempt = found && (await lockAttempt(tx, found.id));
+  const op = attempt && (await lockOperation(tx, attempt.operationId));
+  return attempt !== undefined &&
+    op?.execution === call.execution &&
+    sameReservation(attempt, call)
+    ? { status: 'existing', attemptId: attempt.id }
+    : mismatch;
+}
+
+/** USG-16 to USG-18, USG-57: reserves the quoted amount for one provider call. */
 export async function reserveAttempt(
   tx: Tx,
   fin: FinanceLock,
@@ -136,6 +170,9 @@ export async function reserveAttempt(
     return denied('invalid_input');
   }
   const call = parsed.data;
+  if (call.expect === 'existing') {
+    return verifyExistingReservation(tx, call);
+  }
   const op = await boundOperation(tx, call.operationId, call.execution);
   if ('status' in op) {
     return op;
