@@ -1,4 +1,4 @@
-// The `./db` entry. Until SPR-05 it exports the legacy tables; the new tables join them.
+// The `./db` entry: the legacy tables until SPR-05, and the renewal tables.
 export {
   ADMISSION_PURPOSES,
   ATTEMPT_START_STATES,
@@ -46,3 +46,24 @@ export {
   storyDiagnosticAccess,
   storyDiagnosticDesignation,
 } from '../../legacy/db/tables/inspection.js';
+export {
+  ATTEMPT_STATES,
+  MAX_DOCUMENTS_AT_HAND,
+  NON_FINAL_ATTEMPT_STATES,
+  STEP_KINDS,
+  STEP_MODES,
+  storyAttempt,
+  storyChoice,
+  storyPassage,
+  storyStep,
+} from './progression.js';
+export {
+  DOCUMENT_CLASSES,
+  TOOL_CALL_STATES,
+  storyDocumentClass,
+  storyInspectionAudit,
+  storyModelCall,
+  storyToolCall,
+  storyWorkspaceRevision,
+} from './records.js';
+export { MAX_TEXT_DEPTH, TEXT_ENCODINGS, storyText } from './text.js';
