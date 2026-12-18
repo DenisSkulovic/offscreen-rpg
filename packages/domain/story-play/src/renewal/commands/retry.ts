@@ -59,7 +59,7 @@ async function admitRetry(funded: Funded, input: RetryInput): Promise<Retried> {
   if (found.attempt.state === 'held') {
     throw new Refused(refuse('outcome_uncertain'));
   }
-  if (found.attempt.state !== 'failed') {
+  if (found.attempt.state !== 'failed' && found.attempt.state !== 'fenced') {
     throw new Refused(refuse('not_retryable'));
   }
   const { config, tx, actor } = funded;

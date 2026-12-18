@@ -575,11 +575,13 @@ describe('the story list', () => {
     const foreign = await h.startedStory(other, 1);
 
     const listed = new Map<string, string>();
+    const retries = new Map<string, unknown>();
     let cursor: string | undefined;
     do {
       const page = await h.play.listStories(owner, cursor);
       for (const item of page.items) {
         listed.set(item.storyId, item.state);
+        retries.set(item.storyId, item.retry);
       }
       cursor = page.next;
     } while (cursor !== undefined);
@@ -587,6 +589,8 @@ describe('the story list', () => {
     assert.equal(listed.get(writing.storyId), 'being_started');
     assert.equal(listed.get(held.storyId), 'being_started');
     assert.equal(listed.get(failed.storyId), 'opening_failed');
+    assert.notEqual(retries.get(failed.storyId), undefined);
+    assert.equal(retries.get(playable.storyId), undefined);
     assert.equal(listed.get(playable.storyId), 'playable');
     assert.equal(listed.has(foreign.storyId), false);
     const theirs = await h.play.listStories(other);

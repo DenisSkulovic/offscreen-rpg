@@ -106,7 +106,7 @@ Constrained by [publication](../../../docs/product/storyteller/library-and-workb
 - **SP-82** A step publishes at most once. A repeated publication returns the existing passage. A sealed proposal that finance has not cleared yet publishes later and is never regenerated.
 - **SP-83** Passages are numbered from 1 in publication order; a step's passage is one more than its base.
 - **SP-84** Each passage keeps what it was published with: its provenance (authored or the Storyteller), the profile revision and effective settings it was written under, and the Library edition it published ([history](../../../docs/product/story/continuity-and-history.md#history)).
-- **SP-85** If the admitting participant has lost play capability, publication is refused and the attempt ends fenced; restoring the capability never revives it ([story membership](../../../docs/system/identity-and-access.md#story-membership)).
+- **SP-85** If the admitting participant has lost play capability, publication is refused and the attempt ends fenced. A fenced attempt reads as failed with reason cancellation and is never revived, even if the capability is restored; a participant who has play capability may retry the step, which is a new attempt ([story membership](../../../docs/system/identity-and-access.md#story-membership)).
 
 ### Reading a story
 
@@ -174,7 +174,7 @@ Constrained by [operator and developer access](../../../docs/system/identity-and
 
 The interface specification is the schema in `src/db/` and its migrations ([stack data](../../../.agents/rules/stack-data.md)).
 
-- **SP-160** Story Play is the authority for a story's passages and their options, its steps and attempts, the choice made from each passage, model call and tool call records, workspaces and their revisions, the spoiler class of each published Library document version (Document Collections stores the documents and leaves disclosure classes to Story Play), and inspection opt-ins and audit records. Passages are identified by story and number, steps by story and base, attempts by step and ordinal.
+- **SP-160** Story Play is the authority for a story's passages and their options, its steps and attempts, the choice made from each passage, model call and tool call records, workspaces and their revisions, the spoiler class of each Library document (Document Collections stores the documents and leaves disclosure classes to Story Play), and inspection opt-ins and audit records. Passages are identified by story and number, steps by story and base, attempts by step and ordinal.
 - **SP-161** A passage, its options, the choice made from it and the record of what it was published with are never changed or removed while the story exists, except by erasure (SP-130) ([history is immutable](../../../docs/product/story/continuity-and-history.md#invariants)).
 - **SP-162** For every passage, the exact state of the story at that passage stays readable for the story's lifetime: the passage, the Library edition, the documents at hand and the configuration it was written under. This is what a future fork starts from ([forks](../../../docs/product/story/continuity-and-history.md#forks)); no time-based expiry removes it.
 - **SP-163** The records of each step (attempts, model inputs and outputs, tool calls and results, workspace revisions, failures and refusals) are kept for the story's lifetime, whether or not anyone inspects them ([operator investigation](../../../docs/product/experience/operator-investigation.md#required-behavior)).

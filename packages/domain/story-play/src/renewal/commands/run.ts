@@ -76,7 +76,11 @@ export async function runPlain<T>(
     if (phase.finished) {
       throw new StoryPlayOutcomeUnknown();
     }
-    return asRefusal(error);
+    if (error instanceof Refused || error instanceof StoryCreationRefused) {
+      return asRefusal(error);
+    }
+    // The transaction did not commit: the host answers unavailable, not a raw database error.
+    throw new StoryPlayUnavailable('database', { cause: error });
   }
 }
 

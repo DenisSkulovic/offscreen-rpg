@@ -1,5 +1,4 @@
 import { and, desc, eq, lt } from 'drizzle-orm';
-import { readCaptureForAdmission } from '@offscreen/stories';
 import { story } from '@offscreen/stories/db';
 import { readTexts } from '../content/read.js';
 import {
@@ -80,11 +79,18 @@ async function chosenOption(tx: Tx, row: PassageRow) {
   return choice?.option;
 }
 
+/** An authored passage has no profile (SP-84); a generated one names its step's captured profile. */
 async function profileOf(tx: Tx, row: PassageRow) {
-  const profile = await profileIdOf(tx, row);
-  return profile === undefined || row.profileRevision === null
-    ? null
-    : { id: profile, revision: row.profileRevision };
+  if (row.stepId === null || row.profileRevision === null) {
+    return null;
+  }
+  const [step] = await tx
+    .select({ capture: storyStep.capture })
+    .from(storyStep)
+    .where(eq(storyStep.id, row.stepId));
+  // An unparsable capture is an integrity failure, not a reason to guess.
+  const capture = captureSchema.parse(step?.capture);
+  return { id: capture.profile.profileId, revision: row.profileRevision };
 }
 
 /** One stored passage as published, with the option chosen from it (SP-95). */
@@ -104,25 +110,6 @@ export async function passageOf(tx: Tx, row: PassageRow): Promise<Passage> {
     edition: row.libraryEdition ?? 0,
     publishedAt: new Date(row.publishedAt).toISOString(),
   };
-}
-
-async function profileIdOf(
-  tx: Tx,
-  row: PassageRow,
-): Promise<string | undefined> {
-  const [step] = await tx
-    .select({ capture: storyStep.capture, base: storyStep.base })
-    .from(storyStep)
-    .where(
-      row.stepId === null
-        ? and(eq(storyStep.storyId, row.storyId), eq(storyStep.base, -1))
-        : eq(storyStep.id, row.stepId),
-    );
-  const capture = captureSchema.safeParse(step?.capture);
-  if (capture.success) {
-    return capture.data.profile.profileId;
-  }
-  return (await readCaptureForAdmission(tx, row.storyId, 1)).profile.profileId;
 }
 
 export async function findPassage(tx: Tx, storyId: string, number: number) {

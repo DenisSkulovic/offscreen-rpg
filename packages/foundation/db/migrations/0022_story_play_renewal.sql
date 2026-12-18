@@ -177,6 +177,7 @@ ALTER TABLE "story_passage" ADD CONSTRAINT "story_passage_step_id_fkey" FOREIGN 
 ALTER TABLE "story_setting" ADD CONSTRAINT "story_setting_story_id_fkey" FOREIGN KEY ("story_id") REFERENCES "public"."story"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "story_step" ADD CONSTRAINT "story_step_story_id_fkey" FOREIGN KEY ("story_id") REFERENCES "public"."story"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "story_step" ADD CONSTRAINT "story_step_configuration_fkey" FOREIGN KEY ("story_id","configuration_revision") REFERENCES "public"."story_configuration"("story_id","revision") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "story_step" ADD CONSTRAINT "story_step_published_passage_fkey" FOREIGN KEY ("story_id","published_passage") REFERENCES "public"."story_passage"("story_id","number") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "story_text" ADD CONSTRAINT "story_text_story_id_fkey" FOREIGN KEY ("story_id") REFERENCES "public"."story"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "story_text" ADD CONSTRAINT "story_text_base_id_fkey" FOREIGN KEY ("base_id") REFERENCES "public"."story_text"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "story_tool_call" ADD CONSTRAINT "story_tool_call_attempt_id_fkey" FOREIGN KEY ("attempt_id") REFERENCES "public"."story_attempt"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -197,6 +198,7 @@ ALTER TABLE "story_text" ALTER COLUMN "payload" SET STORAGE EXTERNAL;--> stateme
 -- Nothing the renewal stores is deleted by the runtime role. Passages, choices, workspace revisions,
 -- inspection audit rows and document classes and the story setting are insert-only (SP-161); text changes only by erasure.
 REVOKE DELETE ON TABLE "public"."story_passage", "public"."story_choice", "public"."story_setting", "public"."story_step", "public"."story_attempt", "public"."story_model_call", "public"."story_tool_call", "public"."story_workspace_revision", "public"."story_document_class", "public"."story_inspection_audit", "public"."story_text" FROM "game_runtime";--> statement-breakpoint
-REVOKE UPDATE ON TABLE "public"."story_passage", "public"."story_choice", "public"."story_setting", "public"."story_workspace_revision", "public"."story_document_class", "public"."story_inspection_audit" FROM "game_runtime";--> statement-breakpoint
-REVOKE UPDATE ON TABLE "public"."story_text" FROM "game_runtime";--> statement-breakpoint
-GRANT UPDATE ("base_id", "payload", "erased_at") ON TABLE "public"."story_text" TO "game_runtime";
+REVOKE UPDATE ON TABLE "public"."story_passage", "public"."story_choice", "public"."story_setting", "public"."story_workspace_revision", "public"."story_document_class", "public"."story_inspection_audit", "public"."story_text", "public"."story_step", "public"."story_attempt" FROM "game_runtime";--> statement-breakpoint
+GRANT UPDATE ("base_id", "payload", "erased_at") ON TABLE "public"."story_text" TO "game_runtime";--> statement-breakpoint
+GRANT UPDATE ("published_passage") ON TABLE "public"."story_step" TO "game_runtime";--> statement-breakpoint
+GRANT UPDATE ("state", "failure_reason", "execution_ref", "proposal", "updated_at") ON TABLE "public"."story_attempt" TO "game_runtime";

@@ -168,7 +168,10 @@ export async function publishStep(
     throw error;
   }
   const value = progress.value ?? { state: 'refused' as const };
-  if (value.state === 'published' && progress.storyId !== undefined) {
+  if (
+    (value.state === 'published' || value.state === 'fenced') &&
+    progress.storyId !== undefined
+  ) {
     try {
       await config.notify(progress.storyId);
     } catch {

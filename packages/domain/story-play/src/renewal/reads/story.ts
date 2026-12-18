@@ -131,6 +131,8 @@ export interface StorySummary {
   readonly storyId: string;
   readonly title: string;
   readonly state: 'being_started' | 'opening_failed' | 'playable';
+  /** Present when the opening failed (SP-97). */
+  readonly retry?: { readonly attemptId: string; readonly maximum: string };
 }
 
 const LIST_PAGE = 20;
@@ -160,7 +162,7 @@ export async function listStories(
     items.push({
       storyId: row.id,
       title: row.title,
-      state: await openingState(tx, config, row.id),
+      ...(await openingState(tx, config, row.id)),
     });
   }
   const last = items.at(-1);
@@ -169,19 +171,29 @@ export async function listStories(
     : { items };
 }
 
+/** A story with no opening step was prepared: its opening is published with it (SP-97). */
 async function openingState(
   tx: Tx,
   config: StoryPlayConfig,
   storyId: string,
-): Promise<StorySummary['state']> {
+): Promise<Pick<StorySummary, 'state' | 'retry'>> {
   const step = await openingStep(tx, storyId);
-  if (step?.publishedPassage !== null) {
-    return 'playable';
+  if (step === undefined) {
+    return { state: 'playable' };
+  }
+  if (step.publishedPassage !== null) {
+    return { state: 'playable' };
   }
   const attempt = await latestAttempt(tx, step.id);
   const shown =
     attempt === undefined
       ? undefined
-      : stepStateOf(config, { kind: 'opening', mode: 'scripted' }, attempt);
-  return shown?.state === 'failed' ? 'opening_failed' : 'being_started';
+      : stepStateOf(
+          config,
+          { kind: 'opening', mode: await storyMode(tx, storyId) },
+          attempt,
+        );
+  return shown?.state === 'failed'
+    ? { state: 'opening_failed', retry: shown.retry }
+    : { state: 'being_started' };
 }

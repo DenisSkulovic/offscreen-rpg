@@ -31,6 +31,7 @@ export function stepStateOf(
       return { state: 'held' };
     case 'failed':
     case 'fenced':
+      // Fencing is a cancellation: the attempt reads as failed with reason `cancelled` (SP-85).
       return {
         state: 'failed',
         reason:

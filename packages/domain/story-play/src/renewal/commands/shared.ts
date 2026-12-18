@@ -62,8 +62,8 @@ export const refuse = (
 
 /** The lock or the database was not available; the command did nothing (SP-38). */
 export class StoryPlayUnavailable extends Error {
-  constructor(reason: string) {
-    super(`story play unavailable: ${reason}`);
+  constructor(reason: string, options?: ErrorOptions) {
+    super(`story play unavailable: ${reason}`, options);
     this.name = 'StoryPlayUnavailable';
   }
 }

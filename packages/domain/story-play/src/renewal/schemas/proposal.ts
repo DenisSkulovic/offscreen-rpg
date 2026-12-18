@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { optionSchema, type Activity, type Option } from './shapes.js';
 
 /** SP-194, SP-195: what one passage and one step may make the system store. */
-const PASSAGE_UNITS = 100_000;
+export const PASSAGE_UNITS = 100_000;
 const MAX_AT_HAND = 20;
 const MAX_PATH = 512;
 

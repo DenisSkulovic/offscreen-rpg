@@ -498,6 +498,16 @@ describe('publication', () => {
     assert.deepEqual(await h.play.readPassage(owner, storyId, 2), {
       refused: 'not_found',
     });
+    const shown = admitted(await h.play.readStory(member, storyId));
+    assert.ok(shown.continuation?.state === 'failed');
+    assert.equal(shown.continuation.reason, 'cancelled');
+    const retried = await h.play.retry(member, {
+      storyId,
+      attemptId: shown.continuation.retry.attemptId,
+      maximum: shown.continuation.retry.maximum,
+    });
+    assert.ok(!isRefusal(retried));
+    assert.notEqual(retried.attemptId, attemptId);
   });
 
   it('SP-170 concurrent choices of one passage admit one continuation, and a step is started once', async () => {

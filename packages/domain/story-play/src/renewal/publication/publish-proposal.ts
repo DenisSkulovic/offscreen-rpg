@@ -19,7 +19,7 @@ import {
   storyWorkspaceRevision,
 } from '../db/tables/records.js';
 import { captureSchema } from '../reads/stored.js';
-import type { Proposal } from '../schemas/proposal.js';
+import { PASSAGE_UNITS, type Proposal } from '../schemas/proposal.js';
 import { MEDIA_TYPE, managerOf } from './publish-prepared.js';
 
 async function workspaceText(
@@ -195,6 +195,10 @@ export async function publish(
     'file' in proposal.passage
       ? await workspaceText(tx, storyId, step.id, proposal.passage.file)
       : proposal.passage.text;
+  if (passageText.length > PASSAGE_UNITS) {
+    // SP-194 also binds a passage given as a workspace file; nothing is stored.
+    throw new Error('the sealed passage exceeds the passage length limit');
+  }
   const edition = await commitLibrary(tx, row, proposal, {
     library,
     base,

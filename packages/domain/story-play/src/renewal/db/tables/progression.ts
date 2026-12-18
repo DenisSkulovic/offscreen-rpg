@@ -9,6 +9,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  type PgTableExtraConfigValue,
   text,
   unique,
   uniqueIndex,
@@ -165,7 +166,8 @@ export const storyStep = pgTable(
     publishedPassage: integer('published_passage'),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
-  (t) => [
+  // The step and the passage reference each other; the annotation breaks the type cycle.
+  (t): PgTableExtraConfigValue[] => [
     foreignKey({
       name: 'story_step_story_id_fkey',
       columns: [t.storyId],
@@ -175,6 +177,11 @@ export const storyStep = pgTable(
       name: 'story_step_configuration_fkey',
       columns: [t.storyId, t.configurationRevision],
       foreignColumns: [storyConfiguration.storyId, storyConfiguration.revision],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'story_step_published_passage_fkey',
+      columns: [t.storyId, t.publishedPassage],
+      foreignColumns: [storyPassage.storyId, storyPassage.number],
     }).onDelete('restrict'),
     unique('story_step_story_id_base_key').on(t.storyId, t.base),
     unique('story_step_story_id_published_passage_key').on(

@@ -7066,6 +7066,21 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "story_step_published_passage_fkey": {
+          "name": "story_step_published_passage_fkey",
+          "tableFrom": "story_step",
+          "tableTo": "story_passage",
+          "columnsFrom": [
+            "story_id",
+            "published_passage"
+          ],
+          "columnsTo": [
+            "story_id",
+            "number"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},

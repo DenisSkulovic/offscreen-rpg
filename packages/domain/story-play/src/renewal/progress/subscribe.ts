@@ -26,6 +26,8 @@ export interface ChangeNotice {
 class Subscription implements AsyncIterableIterator<ChangeNotice> {
   private closed = false;
   private checking = false;
+  /** A notice that arrived while a recheck was running; delivered when it ends (SP-180). */
+  private noticeWaiting = false;
   private queued = 0;
   private wake: (() => void) | undefined;
   /** Set by the registry that tracks this subscription. */
@@ -73,7 +75,11 @@ class Subscription implements AsyncIterableIterator<ChangeNotice> {
   }
 
   private async recheck(queue: boolean): Promise<void> {
-    if (this.closed || this.checking) {
+    if (this.closed) {
+      return;
+    }
+    if (this.checking) {
+      this.noticeWaiting ||= queue;
       return;
     }
     this.checking = true;
@@ -83,7 +89,7 @@ class Subscription implements AsyncIterableIterator<ChangeNotice> {
       );
       if (!allowed) {
         this.close();
-      } else if (queue && this.isOpen()) {
+      } else if ((queue || this.noticeWaiting) && this.isOpen()) {
         // Notices coalesce: a reader that has not caught up still reads the latest state.
         this.queued = Math.min(
           this.queued + 1,
@@ -94,6 +100,7 @@ class Subscription implements AsyncIterableIterator<ChangeNotice> {
     } catch {
       this.close();
     } finally {
+      this.noticeWaiting = false;
       this.checking = false;
     }
   }

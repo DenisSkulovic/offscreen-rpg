@@ -120,6 +120,7 @@ export interface StorySummary {
   readonly title: string;
   readonly profileName?: string;
   readonly state: 'being_started' | 'opening_failed' | 'playable';
+  readonly retry?: { readonly attemptId: string; readonly maximum: string };
 }
 
 export interface Page<T> {
