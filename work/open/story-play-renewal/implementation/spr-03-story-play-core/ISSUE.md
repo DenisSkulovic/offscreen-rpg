@@ -117,4 +117,6 @@ From [the SPR-03 built-result review](../../reviews/spr-03-result-review-01.md):
 
 **T06 record:** M1 to M5, L1, L2, L4 and L6 built in `56ffb9bba`; README source map added. Not yet done: the database acceptance run after the fixes (another session held `game_migrate`/`game_runtime` on the shared cluster, so the spec harness refused to provision) and the by-title list of cases accepted at SPR-04.
 
+**Acceptance:** at `2f8b5897a` (with SPR-06's Usage, Storyteller, Agents and Collections changes): legacy unit 437/437; spec integration 39 pass, 160 wait on SPR-04 ([listed by title](ACCEPTED-AT-SPR-04.md)), 3 wait on SPR-06 T08's harness isolation; typecheck and `pnpm check:structure` PASS. Review fixes after T06: `publishStep`'s notice split (complexity), and the old `publishAttempt` follows USG-44 (`9142d5295`).
+
 **Closure:** joins the integration branch with the SPR-03 acceptance passing; the handoff lists the cases accepted at SPR-04 by title; the README source map describes the old modules and `src/renewal/`.
