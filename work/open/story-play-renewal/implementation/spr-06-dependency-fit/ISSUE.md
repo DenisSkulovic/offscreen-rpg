@@ -54,4 +54,8 @@ In order, one developer: (a) start and replay: delete the earlier-request rebuil
 
 **T08 (d):** `7a4a7a15e` (SP-37, SP-91; each case ends the live operation it left open), `17ceadda8` (novelist published as checked in; Entitlements and Usage operations instead of raw writes). Spec integration 44 pass. Story Play's tool names following Agents' bindings, `move_file` and the turn id equal to the attempt id move to SPR-04 T01, which builds the attempt runner that binds them; the spec's `workspace_*` names and `{from, to}` change with it.
 
+**T08 (c2):** `283707310` (Stories STY-6 `readStoryTitle`), `908918089` (titles and the story list through Stories, with Stories' paging; the story view's reason fails on a failed dependency instead of hiding it), `6f166d72b` (that case faults the file's own database). Membership: the product allows one participant per story now and holds invitations ([vision](../../../../../docs/product/foundations/vision.md), Stories' Participation section), so Stories has no add-member operation and the harness's `addMember` stays as test-only setup of a second member.
+
+**Verification at `6f166d72b`:** Stories unit 53, PostgreSQL 38; Usage unit 19, PostgreSQL 58; Document Collections unit 198, PostgreSQL 137; Storyteller unit 40, PostgreSQL 49; Agents 104; Story Play typecheck, legacy unit 437/437, spec integration 44 pass, 164 waiting on SPR-04's harness members (none for another cause), 2 todo; API typecheck PASS; Web typecheck fails only on Next's generated `PageProps` (same 6 errors on the integration branch); `pnpm check:structure` PASS.
+
 **Order:** round 1 T02a, T02b, T04, T05, T06, T07 (two heavy at a time); T03 then T01 (both touch the Stories set; T01 after SPR-03 joins); then T08.
