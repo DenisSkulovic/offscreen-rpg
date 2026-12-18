@@ -1,16 +1,31 @@
 # Config requirements
 
-Component requirements of `@offscreen/config`. The source map and operating notes are in the [README](README.md).
+Component requirements of `@offscreen/config`, ID prefix `CFG`. **Owns:** the shared TypeScript compiler settings that every workspace extends. **Does not own:** a workspace's roots, output directories and included files (that workspace), or lint, format and runtime settings. The source map and operating notes are in the [README](README.md).
 
-> **Needs clarification:** this requirement set is not written yet. Write it with the [component requirements skill](../../../.agents/skills/component-requirements/SKILL.md), starting from the [template](../../../.agents/skills/component-requirements/assets/REQUIREMENTS.md).
+## Purpose
 
-<!--
-Seeds for the author, generated from the manifests on 2026-12-10. Verify them; delete this comment when the set is written.
-Kind: Library package (see the unit kinds table in the skill).
-Public surface (package.json): ./typescript/base, ./typescript/node, ./typescript/web.
-Runtime consumers: none.
-Development consumers: apps/api, apps/web, apps/worker, packages/ai/agents, packages/ai/models, packages/commerce/entitlements, packages/commerce/usage, packages/domain/admin, packages/domain/content-packages, packages/domain/stories, packages/domain/story-play, packages/domain/storyteller, packages/foundation/cache, packages/foundation/db, packages/foundation/object-storage, packages/foundation/observability, packages/foundation/temporal-payloads, packages/foundation/text-versioning, packages/platform/authn, packages/platform/document-collections, packages/web/admin, packages/web/authn, packages/web/design-system, packages/web/document-viewer, packages/web/http, packages/web/library, packages/web/stories, packages/web/story-play, packages/web/story-workbench, tools/api-integration, tools/db-migrations, tools/storyteller-publish.
-Depends on: none.
-Claims to check: the README describes the unit today. Treat its statements as candidates, classify each
-(skill: Classification), and move what is not a requirement to its home.
--->
+One compiler baseline for the monorepo, so strict typing is the same everywhere and is weakened nowhere without a project-wide reason ([engineering environment](../../../docs/system/engineering-environment.md#engineering-system)). It is developer tooling configuration: it holds no runtime settings, secrets, participant configuration or model policy.
+
+## Required behavior
+
+**Baseline.**
+
+- **CFG-1** The `base` preset targets ES2023 and turns on `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noEmitOnError` and `forceConsistentCasingInFileNames`.
+- **CFG-2** No other preset turns off or loosens a setting of the baseline: `node` and `web` extend `base` and change only module, resolution, library and emit settings.
+
+**Node preset.**
+
+- **CFG-3** The `node` preset extends `base` with `NodeNext` module and resolution, declaration output and source maps. Source maps stay on because coverage reports map compiled code back to the TypeScript ([verification](../../../.agents/rules/verification.md#tests-are-specification)).
+
+**Web preset.**
+
+- **CFG-4** The `web` preset extends `base` with the DOM libraries, `esnext` modules with `bundler` resolution, `isolatedModules` and no emit.
+
+**Public surface.** The package's entries are the contract workspaces extend.
+
+- **CFG-5** `@offscreen/config` exports exactly `./typescript/base`, `./typescript/node` and `./typescript/web`, each a JSON compiler configuration; it exports no code.
+
+## Not required
+
+- A workspace's own `tsconfig.json` choices (roots, outputs, includes, test configurations).
+- Lint and format rules ([code quality](../../../.agents/rules/code-quality.md)).

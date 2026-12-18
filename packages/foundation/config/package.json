@@ -6,5 +6,8 @@
     "./typescript/base": "./typescript/base.json",
     "./typescript/node": "./typescript/node.json",
     "./typescript/web": "./typescript/web.json"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
   }
 }

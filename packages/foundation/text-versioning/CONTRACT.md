@@ -46,6 +46,10 @@ A storage-free codec for versioned UTF-8 text: it encodes a text as a self-descr
 
 - **TV-16** The package is ESM without top-level `await`, so CommonJS consumers ([Document Collections](../../platform/document-collections/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md)) can `require()` it on Node 24.
 
+**Public surface.**
+
+- **TV-25** `@offscreen/text-versioning`, its only export entry, exports at runtime `CHAIN_POLICY`, `CodecBusyError`, `CorruptContentError`, `MAX_TEXT_BYTES`, `acceptDelta`, `decodeChain`, `decodeFrom`, `deltaAllowed`, `digestOf`, `encodeDelta` and `encodeFull`, and nothing else; the types `Frame` and `ContentEncoding` are part of the contract.
+
 ## Invariants
 
 - **TV-17** A returned text is exactly the text that was encoded: decoding never returns a text that failed digest verification, and never a partial text.

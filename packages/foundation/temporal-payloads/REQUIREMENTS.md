@@ -41,6 +41,10 @@ Keep story content out of Temporal: everything a Client or Worker hands to Tempo
 - **TP-23** Every Temporal Client and Worker of the system is built with this converter. (inspection)
 - **TP-17** A history recorded through the converter replays through any converter with a ring holding its key and with the same storage. If the key or a referenced object is gone, replay fails instead of proceeding.
 
+**Public surface.**
+
+- **TP-24** `@offscreen/temporal-payloads`, its only export entry, exports at runtime `KeyRing`, `createDataConverter`, `failureConverterPath` and `readKeyRing`, and nothing else.
+
 ## Owned data
 
 Constrained by [durable execution compatibility](../../../docs/system/compatibility-and-delivery.md#durable-execution). The interface specification of the formats is the labels and layout in [`src/codec.ts`](src/codec.ts) and [`src/claim-check.ts`](src/claim-check.ts).

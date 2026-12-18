@@ -35,6 +35,10 @@ Give each process that uses Redis, for optional cache-aside reads, shared counte
 - **CA-17** The subscriber connection is not closed for being idle: a quiet channel is healthy. (inspection)
 - **CA-18** After `close()`, no listener is called and the connection is closed.
 
+**Public surface.** The package's one entry is the contract consumers import.
+
+- **CA-23** `@offscreen/cache` exports at runtime exactly `createRedisClient`, `createSubscriber` and `readRedisConfig`, and the types `RedisClient` and `RedisSubscriber`; nothing else is exported.
+
 ## Invariants
 
 - **CA-19** The package holds no module-level client or connection: each belongs to the call that created it, and its caller owns its lifetime. (inspection)

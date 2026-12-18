@@ -58,6 +58,10 @@ Give each process that runs SQL against the authoritative PostgreSQL store a bou
 - **DB-31** The `migrate` command reads the target from `DATABASE_URL`, `DB_MIGRATE_EXPECTED_DATABASE` and `DB_MIGRATE_EXPECTED_ROLE`, applies this package's history, and exits 0 on success and 1 on failure. A missing variable is a failure before connecting, and the output names it.
 - **DB-32** The `migrate` command's output says whether the run was refused (with its reason) or is unconfirmed, and contains no SQL, connection string, credential, database identifier or driver message.
 
+**Public surface.** The entries of the package's export map are the contract consumers import.
+
+- **DB-45** `@offscreen/db` exports at runtime exactly `createDatabase` and `readDatabaseConfig`, and the types `Database`, `Db`, `Executor`, `Tx` and `DatabaseConfig`; `@offscreen/db/migrate` exports exactly `applyMigrations`, `MigrationRefusedError` and `MigrationUnconfirmedError`, and the type `MigrationTarget`; `@offscreen/db/testing` exports exactly `scriptedDatabase`, and the types `ScriptedAnswer` and `Statement`. Nothing else is exported.
+
 ## Owned data
 
 The interface specification is the history in [`migrations/`](migrations) (its journal `meta/_journal.json` and one SQL file per entry). Tables in it belong to the packages that declare them.

@@ -53,6 +53,14 @@ Give every Node application process one way to write local structured logs and, 
 - **OBS-27** The first dropped record reports `agent_tracing_span_rejected` once. `record` never throws, also after shutdown.
 - **OBS-28** `shutdown()` returns the same promise on every call, never rejects and resolves within the shutdown bound; a failed export at shutdown reports `agent_tracing_shutdown_failed`.
 
+**Public surface.** Each entry of the package's export map exports exactly the runtime names below and nothing else.
+
+- **OBS-36** `@offscreen/observability` exports `createLogger` and `createStdoutDestination`.
+- **OBS-37** `@offscreen/observability/config` exports `readTelemetryConfig`.
+- **OBS-38** `@offscreen/observability/startup` exports `startTelemetry`.
+- **OBS-39** `@offscreen/observability/pool-metrics` exports `withPoolMetrics`.
+- **OBS-40** `@offscreen/observability/agent-tracing` exports `startAgentTracing`.
+
 ## Invariants
 
 - **OBS-29** Export failure, an unreachable or failing endpoint and queue overflow never throw into, block or change the caller; they lose telemetry only ([telemetry never changes an outcome](../../../docs/system/observability-and-operability.md#invariants)).

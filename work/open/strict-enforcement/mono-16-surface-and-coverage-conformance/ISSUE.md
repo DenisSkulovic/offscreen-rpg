@@ -1,7 +1,7 @@
 # MONO-16 | Every package's declared surface is specified and tested; unexercised code is classified
 
 **Type:** Improvement (requirements and verification conformance)
-**State:** Planned
+**State:** In progress (foundation tier joined; the other tiers follow)
 **Blocked:** no.
 **Parent:** [Strict enforcement](../EPIC.md)
 **Target branch:** `main`
@@ -20,18 +20,22 @@ The rules now say ([documentation](../../../.agents/rules/documentation.md#requi
 
 ## Findings on 2026-12-18 (measured; the statement count is by `**PREFIX-n**` bullets and is approximate)
 
-- Without a requirement set: `packages/ai/models`, `packages/commerce/entitlements`, `packages/domain/content-packages`, `packages/domain/storyteller`, `packages/foundation/text-versioning`.
+- Requirement sets: every unit has one. `ai/models`, `commerce/entitlements` and `foundation/text-versioning` keep `CONTRACT.md` (allowed by REPOSITORY-STRUCTURE); `domain/storyteller` and `domain/content-packages` state theirs in the README `#requirements` section. The first count of five missing sets looked only for `REQUIREMENTS.md` and was wrong.
 - Statements named by a test: 935 of 1,169 in the sets that use the bullet layout; 142 verified by inspection, analysis or demonstration; 47 `(not built)`; 81 with no verification (two observability units under `infra/platform/observability/` hold 42 of them).
-- Public-surface tests: `packages/foundation/cache` (`test/public/exports.test.mjs` and `declarations.ts`) is the only complete example.
-- Coverage: no unit publishes a coverage report. The 107 symbols un-exported by `99af52c2f` are in no requirement set except five limit constants, which now say so.
+- Public-surface tests: `packages/foundation/cache` (`test/public/exports.test.mjs` and `declarations.ts`) is the only complete example; of 28 units with an `exports` map, entries are named in the requirement text for all but two (`foundation/db`, `web/admin`), and exact runtime names are asserted by a test in none but `cache`.
+- Coverage: [MONO-17](../mono-17-coverage-run/ISSUE.md) adds the report (`pnpm coverage`, `pnpm coverage:web`); no unit has been classified from it yet. The 107 symbols un-exported by `99af52c2f` are in no requirement set except five limit constants, which now say so.
 
 ## Plan
 
 1. A tooling issue adds a per-package coverage run (`node --test --experimental-test-coverage`, Vitest coverage for the web packages) as a script, with no threshold.
-2. Providers before consumers (foundation, platform, ai, commerce, domain, web, apps, tools), one unit per change, with the [component requirements skill](../../../.agents/skills/component-requirements/SKILL.md): write the surface and statements, then the surface test, then conform the export map. The five missing sets are written first and need the owner's decisions where intent is unclear.
+2. Providers before consumers (foundation, platform, ai, commerce, domain, web, apps, tools), one unit per change, with the [component requirements skill](../../../.agents/skills/component-requirements/SKILL.md): write the surface and statements, then the surface test, then conform the export map. Each unit gets one statement per export entry (the exact runtime names, taken from the built package and its consumers, not invented intent) and the surface test; a name no consumer uses and no requirement names is a lead, not removed here.
 3. For each unit, run coverage, list unexercised code, classify it with the owner's requirement, and remove what no requirement needs.
 4. Retire the 81 unverified statements (add the test or the verification method).
 
 ## Verification record
 
-Not started.
+**Foundation tier** (`cache`, `config`, `db`, `object-storage`, `observability`, `temporal-payloads`, `text-versioning`): one `Public surface` statement per export entry (CA-23, CFG-1..5 with the first requirement set for `config`, DB-45, OBJ-33, OBS-36..40, TP-24, TV-25) and a test through each package's own export map. Unit tests PASS: cache 23, config 5, db 39, object-storage 34, observability 36, temporal-payloads 18, text-versioning 19. eslint 0 in each. Lead: `observability` OBS-35 (a fetch is a client span) fails intermittently on clean main too (2 of 3 runs), independent of this change.
+
+Control change: `packages/foundation/config/package.json` is a protected quality control; it gains only a `test` script that checks the presets (nothing is weakened), joined with `--allow-control-change`.
+
+Tiers still to do: platform, ai, commerce, domain, web, apps, tools. Then classify each unit's unexercised code from the coverage report, and retire the unverified statements.

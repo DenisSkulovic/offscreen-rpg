@@ -56,6 +56,10 @@ Store immutable byte objects in a private S3-compatible bucket, written once and
 - **OBJ-26** `new MemoryObjectStorage()` keeps objects in memory and meets OBJ-7, OBJ-9 to OBJ-11, OBJ-14 to OBJ-17, OBJ-20 and OBJ-21.
 - **OBJ-27** `delete(key)` removes the object under the key, so a test can expire it; a later `get` of the key fails with `missing`.
 
+**Public surface.** The entries of the package's export map are the contract consumers import.
+
+- **OBJ-33** `@offscreen/object-storage` exports at runtime exactly `createObjectStorage`, `maximumObjectBytes`, `ObjectStorageError` and `readObjectStorageConfig`, and the types `ObjectStorage`, `ObjectStorageConfig`, `ObjectStorageErrorCode` and `PutIfAbsentResult`; `@offscreen/object-storage/testing` exports exactly `MemoryObjectStorage`. Nothing else is exported.
+
 ## Invariants
 
 - **OBJ-28** The storage that `createObjectStorage` returns sends only object creation and object read requests. It never overwrites, deletes or lists objects.
