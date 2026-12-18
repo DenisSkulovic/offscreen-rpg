@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { must } from '../fixtures/must.js';
-import { listMemberStories, readCreation } from '../../src/index.js';
+import {
+  listMemberStories,
+  readCreation,
+  readStoryTitle,
+} from '../../src/index.js';
 import { memberStorySchema } from '../../src/schemas.js';
 import {
   decodeStoryCursor,
@@ -204,4 +208,12 @@ test('STY-4 readCreation is none for a removed member, an unused key and an inva
       .length,
     0,
   );
+});
+
+test('STY-6 the title of a story, the fallback for a blank one, and nothing for a missing story', async () => {
+  const title = async (rows: Record<string, unknown>[]) =>
+    readStoryTitle(fakeDb(rows).db, id(1));
+  assert.equal(await title([{ title: 'A lighthouse' }]), 'A lighthouse');
+  assert.equal(await title([{ title: '   ' }]), 'Untitled story');
+  assert.equal(await title([]), undefined);
 });
