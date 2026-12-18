@@ -1,4 +1,4 @@
-import { and, asc, eq, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   documentHistory,
   listDocumentsAt,
@@ -61,37 +61,29 @@ async function scopeOf(
   };
 }
 
-/** The ids of the story's spoiler-sensitive documents, which Document Collections leaves out (SP-63, SP-96). */
-async function withheldIds(tx: Tx, libraryId: string): Promise<Set<string>> {
+/**
+ * The one rule for what a participant may read: a document classed ordinary. A spoiler-sensitive
+ * document, and one with no class, is withheld from the listing and from a read by id (SP-96).
+ */
+async function ordinaryAmong(
+  tx: Tx,
+  libraryId: string,
+  documentIds: readonly string[],
+): Promise<Set<string>> {
+  if (documentIds.length === 0) {
+    return new Set();
+  }
   const rows = await tx
     .select({ id: storyDocumentClass.documentId })
     .from(storyDocumentClass)
     .where(
       and(
         eq(storyDocumentClass.libraryId, libraryId),
-        ne(storyDocumentClass.class, 'ordinary'),
+        eq(storyDocumentClass.class, 'ordinary'),
+        inArray(storyDocumentClass.documentId, [...documentIds]),
       ),
     );
   return new Set(rows.map((r) => r.id));
-}
-
-/** A document with no class is withheld too: only a document classed ordinary is read by id (SP-96). */
-async function isOrdinary(
-  tx: Tx,
-  libraryId: string,
-  documentId: string,
-): Promise<boolean> {
-  const [row] = await tx
-    .select({ id: storyDocumentClass.documentId })
-    .from(storyDocumentClass)
-    .where(
-      and(
-        eq(storyDocumentClass.libraryId, libraryId),
-        eq(storyDocumentClass.class, 'ordinary'),
-        eq(storyDocumentClass.documentId, documentId),
-      ),
-    );
-  return row !== undefined;
 }
 
 /** The versions of a document at or before the edition, oldest first: one history query per page. */
@@ -127,19 +119,24 @@ export async function readLibrary(
   if (scope === undefined) {
     return notFound();
   }
+  // Every spoiler-sensitive document the Library has had is masked, at every edition (SP-96,
+  // DC-100); a publication keeps their count within the bound DC-100 accepts.
+  const masked = await tx
+    .select({ id: storyDocumentClass.documentId })
+    .from(storyDocumentClass)
+    .where(
+      and(
+        eq(storyDocumentClass.libraryId, scope.libraryId),
+        eq(storyDocumentClass.class, 'spoiler_sensitive'),
+      ),
+    );
   const page = await listDocumentsAt(tx, {
     ref: { collectionId: scope.libraryId, edition: scope.edition },
     ...(cursor === undefined ? {} : { afterPath: cursor }),
     limit: LIBRARY_PAGE,
-    maskedDocumentIds: await withheldIds(tx, scope.libraryId),
+    maskedDocumentIds: new Set(masked.map((r) => r.id)),
     authorize: allow,
   });
-  if (page.kind === 'invalid-query') {
-    // Over Document Collections' limit: a defect, never a truncated mask that would show a withheld document.
-    throw new Error(
-      `the Library's withheld documents were refused: ${page.reason}`,
-    );
-  }
   if (page.kind !== 'ok') {
     return notFound();
   }
@@ -168,7 +165,7 @@ export async function readLibraryDocument(
   const scope = await scopeOf(tx, actor, at.storyId, at.passage);
   if (
     scope === undefined ||
-    !(await isOrdinary(tx, scope.libraryId, documentId))
+    !(await ordinaryAmong(tx, scope.libraryId, [documentId])).has(documentId)
   ) {
     return notFound();
   }
@@ -207,7 +204,7 @@ export async function readLibraryHistory(
   const scope = await scopeOf(tx, actor, storyId, at.passage);
   if (
     scope === undefined ||
-    !(await isOrdinary(tx, scope.libraryId, documentId))
+    !(await ordinaryAmong(tx, scope.libraryId, [documentId])).has(documentId)
   ) {
     return notFound();
   }

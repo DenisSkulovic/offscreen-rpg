@@ -102,6 +102,10 @@ async function deliver(run: Run, row: StepRow): Promise<PublishOutcome> {
   if (ready.status === 'blocked') {
     return { state: 'pending' };
   }
+  if (ready.status === 'closed') {
+    // Closed under the sealed attempt (for example failed by its deadline): nothing is written.
+    throw new Cancelled();
+  }
   if (ready.status !== 'clear') {
     throw new Error(`the operation of a sealed step is ${ready.status}`);
   }
