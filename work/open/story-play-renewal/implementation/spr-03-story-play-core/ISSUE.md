@@ -10,16 +10,16 @@ Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined. **State:
 
 **Mechanism map:**
 
-| Mechanism                                                           | Disposition                                                                                                                                               |
-| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Old source and tests                                                | moved to `src/legacy/`, `test/legacy/` (T01); deleted in SPR-05                                                                                           |
-| Text storage (`legacy/content/`)                                    | **Add `src/content/`** on the new `story_text` table, judged against SP-130 and SP-164; the handoff records, per legacy file, reused or rewritten and why |
-| Tables                                                              | **Add** the [data model](../EPIC.md#data-model) (T01)                                                                                                     |
-| Stories creation read and refusal subject                           | **Add** `readCreation` (STY-4) and the `not-available` subject (STY-5) in Stories (T03)                                                                   |
-| Commands (quotes, receipts, launches, opening start)                | **Remove** with the legacy folder; **Add** `src/commands/` (T03)                                                                                          |
-| Browser-safe shapes, `checkProposal`, `activityOf`, the refusal set | **Add** `src/schemas/` (T03)                                                                                                                              |
-| Publication (foundation, passage, prepared)                         | **Add** `src/publication/` (T04): `publishStep` and `publishPrepared`                                                                                     |
-| Reads, progress                                                     | **Add** `src/reads/`, `src/progress/` (T04, T05); the handoff records whether the legacy event stream was reused and why                                  |
+| Mechanism                                                           | Disposition                                                                                                                                                       |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Old source and tests                                                | stay in place; deleted in SPR-05                                                                                                                                  |
+| Text storage (`legacy/content/`)                                    | **Add `src/renewal/content/`** on the new `story_text` table, judged against SP-130 and SP-164; the handoff records, per legacy file, reused or rewritten and why |
+| Tables                                                              | **Add** the [data model](../EPIC.md#data-model) (T01)                                                                                                             |
+| Stories creation read and refusal subject                           | **Add** `readCreation` (STY-4) and the `not-available` subject (STY-5) in Stories (T03)                                                                           |
+| Commands (quotes, receipts, launches, opening start)                | **Remove** with the legacy folder; **Add** `src/commands/` (T03)                                                                                                  |
+| Browser-safe shapes, `checkProposal`, `activityOf`, the refusal set | **Add** `src/schemas/` (T03)                                                                                                                                      |
+| Publication (foundation, passage, prepared)                         | **Add** `src/publication/` (T04): `publishStep` and `publishPrepared`                                                                                             |
+| Reads, progress                                                     | **Add** `src/reads/`, `src/progress/` (T04, T05); the handoff records whether the legacy event stream was reused and why                                          |
 
 ## Subtasks
 
@@ -27,10 +27,10 @@ Base: the integration branch at its cut; recheck before dispatch.
 Shared resources: the migration, `src/db`, `src/content`, package `exports`, scripts and `tsconfig.json` → T01; `test/spec/harness.ts` → T02 (later SPR-04); the root entry, `createStoryPlay`, `src/schemas` and Stories' `readCreation` → T03.
 Order: T01 → T02 → T03 and T04 in parallel → T05.
 
-### T01 | legacy move, data model and text storage | Ready
+### T01 | data model and text storage | Ready
 
 Mechanism: the source layout, the new tables and their migration, text storage.
-Outcome: the old code builds and its suites pass from `src/legacy/` and `test/legacy/`; migration `0022_story_play_renewal.sql` creates the [data model](../EPIC.md#data-model) with its keys and indexes; `src/content/` stores and reads text by content id with the four distinct states of SP-164; the migration registry registers both table sets.
+Outcome: the old code and its suites are unchanged; migration `0022_story_play_renewal.sql` creates the [data model](../EPIC.md#data-model) with its keys and indexes; `src/content/` stores and reads text by content id with the four distinct states of SP-164; the migration registry registers both table sets.
 Start from: `src/db/tables/*`, `src/content/*`, `packages/foundation/db/migrations`, `tools/db-migrations/src/registry/story-play.ts` and its `schema-registry-identity` test, the package scripts and tsconfigs.
 Requirements: SP-160 to SP-165, SP-130 (content erasure), the epic's data model and coexistence rules.
 Boundaries: no command, read or publication logic.
@@ -105,4 +105,4 @@ Tests: `progress.integration.ts`, `erasure.integration.ts`.
 Gate: pnpm check:structure
 Stop: none beyond the epic's.
 
-**Closure:** joins the integration branch with the SPR-03 acceptance passing; the handoff lists the cases accepted at SPR-04 by title; the README source map describes `src/` and `src/legacy/`.
+**Closure:** joins the integration branch with the SPR-03 acceptance passing; the handoff lists the cases accepted at SPR-04 by title; the README source map describes the old modules and `src/renewal/`.

@@ -22,16 +22,14 @@ SPR-01, SPR-02 and SPR-03 are independent and start together. Collisions: none b
 
 ## Coexistence until SPR-05
 
-The new tables use names no old table uses, so both sets live in one database. SPR-03 T01 first moves the whole old source to `src/legacy/` and the old tests to `test/legacy/` (a mechanical move: paths only, no behavior change), so the new modules take the target folder names. Until SPR-05:
+The new tables use names no old table uses, so both sets live in one database. The old source and tests stay exactly where they are: moving them would re-key their ESLint suppressions, which only a tooling issue may change. The new code is built beside them in `src/renewal/` (its target folders inside it: `commands/`, `content/`, `db/tables/`, and so on), and its spec tests stay in `test/spec/`, whose target loaders import `src/renewal/…`. Every new `src/<folder>` that SPR-03 and SPR-04 name means `src/renewal/<folder>` until SPR-05. Until SPR-05:
 
-- The old modules stay compiled and wired to the API, Worker and web. They are never edited except by that move and by their deletion.
-- New code never imports from `src/legacy/`.
-- The entries `./commands`, `./execution`, `./activities`, `./workflows`, `./reads`, `./progress` and `./inspection` keep pointing at the legacy modules. The new `./worker` entry is added in SPR-04.
-- The root entry, `./db` and `./schemas` export both the legacy and the new names. The new inspection module is reached by its path, and its entry switches in SPR-05.
+- The old modules stay compiled and wired to the API, Worker and web. They are never edited except by their deletion.
+- New code never imports an old module, and old code never imports `src/renewal/`.
+- The package entries keep pointing at the old modules; `./db` and `./schemas` also export the new names. The new `./worker` entry is added in SPR-04; the new inspection module is reached by its path.
+- Knip sees the old modules as reachable from their entries and the new ones from `./db` and the spec tests. If a runtime name would be exported twice from `./db` or `./schemas`, the developer stops and reports it, and the coordinator renames the new one.
 
-The move also changes, and only in these ways: the package scripts (`test`, `test:integration` and `test:traced-tree` point at `test/legacy/`), `tsconfig.json`'s include (`test/legacy` with `test/fixtures`, which stays where it is because the legacy suites and the spec harness share `postgres.ts`), and the export map (the legacy entries target `dist/src/legacy/…`). Knip sees the legacy modules as reachable from their entries and the new ones from theirs and from the spec tests, so neither set reads as unused. If a runtime name would be exported twice from the root, `./db` or `./schemas`, the developer stops and reports it, and the coordinator renames the new one before construction continues.
-
-SPR-05 switches the consumers, then deletes `src/legacy/`, `test/legacy/`, the old tables and the legacy exports. Obligation owner: SPR-05. The SP-150 surface tests pass only then.
+SPR-05 switches the consumers, deletes the old source, tests, tables and exports, then moves `src/renewal/*` up to `src/` (new files carry no suppressions, so this move is free) and points the entries and spec loaders at it. Obligation owner: SPR-05. The SP-150 surface tests pass only then.
 
 D5's liability condition applies to the drop migration: before the old tables are dropped in a database, every Usage operation that references an old Story Play attempt there is settled or accounted. A development database where that cannot be shown is reset whole (`pnpm` reset of the development stack), never partially.
 
