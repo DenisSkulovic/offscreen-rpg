@@ -22,3 +22,9 @@ Branch `change/spr-04-t03c` (from T03a). Code in `packages/domain/story-play/src
 - A `pending` publication is retried by the Workflow and published once Usage releases; past the run timeout it is left and recovery publishes it.
 - A Workflow start is idempotent (`REJECT_DUPLICATE`), and a lost start is found by recovery.
 - The workflow bundle builds in the Worker (sandbox: no non-Temporal imports).
+
+**Coordinator dispositions:**
+
+- `apps/worker` composition moves to SPR-05, which switches the API, Worker and web to the renewed package: the inputs it lacks (the renewed `StoryPlayConfig`, `quote`, the route) are Story Play composition, built there once.
+- `orientation` (the Storyteller's instructions and first message) belongs to Storyteller, which owns profiles and their instructions: a Storyteller statement and function (for SP-50, SP-52), built before SPR-04 closes; Story Play only passes the step's context.
+- `runAttempt` takes one options object `{attemptId, executionRef, retry, signal}` (T03a lane); align `activities.ts` at the merge.
