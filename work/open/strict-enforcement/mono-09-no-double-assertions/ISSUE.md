@@ -42,4 +42,17 @@
 
 ## Verification record
 
-Filled at closure.
+Joined to main as 43d6276a4 (squash of the branch commit). Lint rows for `as unknown as`, `as any as`, `as never as` and `as never`: 0 in every workspace. Witness `scripts/repo-tools/double-assertion.test.mjs`: 5 of 5 PASS. `pnpm check:structure --allow-control-change <rev>`: PASS. tsc PASS in every touched workspace.
+
+| Suite                                                                        | Result                                                                                                                                            |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| story-play unit                                                              | 412 PASS                                                                                                                                          |
+| document-collections unit                                                    | 193 PASS, 1 todo                                                                                                                                  |
+| agents / models / db / cache / usage unit                                    | 99 / 143 / 34 / 23 / 7 PASS                                                                                                                       |
+| stories / storyteller / admin / authn unit                                   | 42 / 34 / 34 / 11 PASS (authn 4 todo)                                                                                                             |
+| apps/api                                                                     | 144 PASS (clean main 144)                                                                                                                         |
+| tools/api-integration                                                        | 3 PASS, 1 FAIL, same failure as clean main                                                                                                        |
+| tools/storyteller-publish                                                    | 8 PASS, 15 FAIL, same as before the change (digest mismatch from the earlier Prettier pass); the new database double is untested at runtime there |
+| Integration, native, e2e, Playwright (apps/web host.spec) and durable suites | NOT RUN                                                                                                                                           |
+
+Behavior notes. authn and admin now throw `TypeError` for a non-Drizzle database instead of casting; the three apps/api test files that passed `{}` were moved onto `scriptedDatabase`. The Redis rate-limit reply is validated and a malformed reply now throws into the existing local-counter fallback. A native tool-call input in `generate-step.ts` is parsed as JSON. The admission-time tool definition builds a lazy, never-connected Drizzle client instead of a Proxy. Test data changed: reads-publications limit parameter in where-params, reads-list LIMIT in values, admin `operations.test.ts` four-at-once stall moved from the AuthN query to `recheckSession` (its mid-flight `events` assertion now lists four authn then four audit entries). Open: let `ScriptedHandler` return a Promise and restore the original stall; the workarounds in the INVENTORY register.
