@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { queriesOf, searchDatabase } from '../fixtures/queued-database.js';
@@ -543,7 +544,7 @@ function onDemandDb(opts: {
     createHash('sha256')
       .update(must(texts.get(id)))
       .digest('hex');
-  const { db, statements } = scriptedDatabase((statement) => {
+  const { db, statements } = scriptedDatabase(async (statement) => {
     const text = statement.text;
     if (/^select "/i.test(text)) {
       return [{ edition: 3 }];
@@ -561,13 +562,7 @@ function onDemandDb(opts: {
       }));
     }
     if (text.includes('from collection_search_text')) {
-      // The driver answers synchronously, so a slow decode blocks the thread for its duration.
-      Atomics.wait(
-        new Int32Array(new SharedArrayBuffer(4)),
-        0,
-        0,
-        opts.decodeDelayMs ?? 0,
-      );
+      await setTimeout(opts.decodeDelayMs ?? 0);
       return opts.versions.map((v) => ({ digest: digest(v.id), text: v.text }));
     }
     if (text.includes('jsonb_to_recordset')) {

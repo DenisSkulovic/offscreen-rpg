@@ -100,3 +100,34 @@ test('a nested transaction uses a savepoint', async () => {
   ]);
   await scripted.close();
 });
+
+test('a handler that answers later holds the statement open until it resolves', async () => {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const scripted = scriptedDatabase(async () => {
+    await held;
+    return [{ n: 1 }];
+  });
+  let finished = false;
+  const pending = scripted.db.execute(sql`select 1 as n`).then((result) => {
+    finished = true;
+    return result.rows;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(finished, false);
+  release();
+  assert.deepEqual(await pending, [{ n: 1 }]);
+  await scripted.close();
+});
+
+test('an asynchronous Error answer rejects the call with that Error as the cause', async () => {
+  const failure = new Error('connection lost');
+  const scripted = scriptedDatabase(() => Promise.resolve(failure));
+  await assert.rejects(
+    scripted.db.execute(sql`select 1`),
+    (error: Error) => error.cause === failure,
+  );
+  await scripted.close();
+});

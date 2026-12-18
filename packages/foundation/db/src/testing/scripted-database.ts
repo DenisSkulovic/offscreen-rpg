@@ -21,7 +21,10 @@ export type ScriptedAnswer =
   | { readonly rows: readonly Row[]; readonly rowCount?: number }
   | Error;
 
-export type ScriptedHandler = (statement: Statement) => ScriptedAnswer;
+/** The handler may answer later (a Promise) to hold a statement open, as a slow server would. */
+export type ScriptedHandler = (
+  statement: Statement,
+) => ScriptedAnswer | Promise<ScriptedAnswer>;
 
 export interface ScriptedDatabase {
   /** The real native Drizzle client over a scripted pg driver; nothing connects anywhere. */
@@ -93,7 +96,7 @@ function readQuery(
   };
 }
 
-function scriptedQuery(
+async function scriptedQuery(
   statements: Statement[],
   handler: ScriptedHandler,
   config: unknown,
@@ -102,10 +105,11 @@ function scriptedQuery(
   const { text, values: list, arrayMode } = readQuery(config, values);
   const statement = { text, values: list };
   statements.push(statement);
-  const answer = handler(statement);
-  return answer instanceof Error
-    ? Promise.reject(answer)
-    : Promise.resolve(toResult(text, answer, arrayMode));
+  const answer = await handler(statement);
+  if (answer instanceof Error) {
+    throw answer;
+  }
+  return toResult(text, answer, arrayMode);
 }
 
 /** A pg client that never connects: every query is answered by the script. */

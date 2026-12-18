@@ -79,14 +79,14 @@ function setup({
   grants = [enter, ...allOn('player')],
   sessions = [] as SessionCheck[],
   auditFails = false,
-  sessionBlocks = undefined as Promise<void> | undefined,
+  authnBlocks = undefined as Promise<void> | undefined,
   now = () => NOW,
   reportThrows = false,
 } = {}) {
   const events: string[] = [];
   const audit: AuditRow[][] = [];
   const queried: unknown[][] = [];
-  const { db } = scriptedDatabase(({ text, values }) => {
+  const { db } = scriptedDatabase(async ({ text, values }) => {
     if (text.includes('insert into "admin"."access_audit"')) {
       if (auditFails) {
         return Object.assign(new Error('secret SQL'), { code: '57014' });
@@ -96,6 +96,7 @@ function setup({
       return [];
     }
     if (text.includes('from "user"')) {
+      await authnBlocks;
       events.push('authn');
       queried.push([...values]);
       return ['player', 'other']
@@ -130,10 +131,9 @@ function setup({
   });
   const caller: AdminCaller = {
     actorId: 'staff',
-    async recheckSession() {
-      await sessionBlocks;
+    recheckSession() {
       events.push('session');
-      return sessions.shift() ?? 'current';
+      return Promise.resolve(sessions.shift() ?? 'current');
     },
   };
   return { operations, caller, events, audit, queried, failures };
@@ -364,7 +364,7 @@ test('four requests run at once, and shutdown waits for them', async () => {
     void 0;
   };
   const blocked = new Promise<void>((resolve) => (finish = resolve));
-  const { operations, caller, events } = setup({ sessionBlocks: blocked });
+  const { operations, caller, events } = setup({ authnBlocks: blocked });
   const running = [1, 2, 3, 4].map(() =>
     operations.readAccount(caller, 'player'),
   );
@@ -375,10 +375,7 @@ test('four requests run at once, and shutdown waits for them', async () => {
   const settled = operations.settled().then(() => (drained = true));
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(drained, false);
-  assert.deepEqual(events, [
-    ...Array<string>(4).fill('authn'),
-    ...Array<string>(4).fill('audit'),
-  ]);
+  assert.deepEqual(events, []);
 
   finish();
   await settled;
