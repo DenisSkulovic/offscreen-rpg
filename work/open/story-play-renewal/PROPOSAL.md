@@ -63,7 +63,7 @@ step:    admitted ─► attempt 1 ─► sealed ─► published
 
 ```text
 src/
-  commands/      start, choose, read-on, retry: one admission transaction
+  commands/      start, choose, retry: one admission transaction
   steps/         step and attempt states and their transitions
   writer/        orientation, tools, the guarded model-call lifecycle, Agents composition
   workspace/     per-step files and revisions
