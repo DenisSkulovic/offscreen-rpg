@@ -420,7 +420,7 @@ describe('the release deployment', () => {
     });
 
     assert.deepEqual(answer, { refused: 'inspection_unavailable' });
-    assert.deepEqual((await h.play.listStories(owner)).items, []);
+    assert.deepEqual((await h.storiesOf(owner)).items, []);
     assert.equal(h.started.length, 0);
   });
 });

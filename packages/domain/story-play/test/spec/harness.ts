@@ -49,8 +49,10 @@ import type {
   Microusd,
   Mode,
   Option,
+  Page,
   Proposal,
   StoryPlay,
+  StorySummary,
   StorytellerTool,
 } from './target.js';
 
@@ -177,6 +179,10 @@ export interface Harness {
     passages?: number,
     mode?: Mode,
   ): Promise<{ readonly storyId: string }>;
+  /** The actor's first page of stories; a refusal is a failure of the case. */
+  storiesOf(actor: Actor): Promise<Page<StorySummary>>;
+  /** From now on Entitlements' state cannot be read by the runtime, as a failed dependency. */
+  failEntitlements(): Promise<void>;
   /** Read-only SQL for statements about stored data. */
   rows<T extends Record<string, unknown> = Record<string, unknown>>(
     sql: string,
@@ -806,6 +812,16 @@ export async function provision(
           ],
         );
         return member;
+      },
+      async storiesOf(actor) {
+        const page = await play.listStories(actor);
+        if ('refused' in page) {
+          throw new Error(`harness storiesOf: ${page.refused}`);
+        }
+        return page;
+      },
+      async failEntitlements() {
+        await sql('revoke select on entitlement_feature from game_runtime');
       },
       async removeMember(storyId, owner, member) {
         const result = await removeMember(fixture.runtime, owner, {

@@ -1,5 +1,4 @@
 import { and, desc, eq, lt } from 'drizzle-orm';
-import { story } from '@offscreen/stories/db';
 import { readTexts } from '../content/read.js';
 import {
   storyChoice,
@@ -44,25 +43,6 @@ const PAGE = 20;
 const PREVIEW_UNITS = 160;
 
 export const notFound = (): Refusal => refuse('not_found');
-
-/** Authorizes a read, or answers not found (SP-99). */
-export async function readable(
-  tx: Tx,
-  actor: Actor,
-  storyId: string,
-): Promise<boolean> {
-  return (
-    (await mayRead(tx, actor, storyId)) && (await storyExists(tx, storyId))
-  );
-}
-
-async function storyExists(tx: Tx, storyId: string): Promise<boolean> {
-  const [row] = await tx
-    .select({ id: story.id })
-    .from(story)
-    .where(eq(story.id, storyId));
-  return row !== undefined;
-}
 
 type PassageRow = typeof storyPassage.$inferSelect;
 
@@ -128,7 +108,7 @@ export async function readPassage(
   storyId: string,
   number: number,
 ): Promise<Passage | Refusal> {
-  if (!(await readable(tx, actor, storyId))) {
+  if (!(await mayRead(tx, actor, storyId))) {
     return notFound();
   }
   const row = await findPassage(tx, storyId, number);
@@ -141,7 +121,7 @@ export async function listPassages(
   storyId: string,
   before?: string,
 ): Promise<Page<PassageSummary> | Refusal> {
-  if (!(await readable(tx, actor, storyId))) {
+  if (!(await mayRead(tx, actor, storyId))) {
     return notFound();
   }
   const limit = before === undefined ? undefined : Number(before);

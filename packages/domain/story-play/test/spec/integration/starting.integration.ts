@@ -79,7 +79,7 @@ function preparedStart(
 }
 
 async function storyCount(h: Harness, user: Participant): Promise<number> {
-  return (await h.play.listStories(user)).items.length;
+  return (await h.storiesOf(user)).items.length;
 }
 
 /** Usage's operations as stored: unchanged when a start opens none. */

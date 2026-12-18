@@ -1,9 +1,10 @@
-import { and, asc, desc, eq, gt, isNull } from 'drizzle-orm';
-import { story, storyMember } from '@offscreen/stories/db';
+import { and, desc, eq, isNull } from 'drizzle-orm';
+import { listMemberStories, readStoryTitle } from '@offscreen/stories';
 import { requireAdmissible } from '../commands/admit.js';
 import { stepStateOf } from '../commands/read-start.js';
 import {
   Refused,
+  refuse,
   type Actor,
   type Mode,
   type Refusal,
@@ -13,18 +14,13 @@ import {
 import {
   latestAttempt,
   mayPlay,
+  mayRead,
   openingStep,
   storyMode,
 } from '../commands/story.js';
 import { storyPassage, storyStep } from '../db/tables/progression.js';
 import type { StepState } from '../schemas/shapes.js';
-import {
-  notFound,
-  passageOf,
-  readable,
-  type Page,
-  type Passage,
-} from './passages.js';
+import { notFound, passageOf, type Page, type Passage } from './passages.js';
 
 export interface StoryView {
   readonly storyId: string;
@@ -54,9 +50,9 @@ async function blockedReason(
     });
     return undefined;
   } catch (error) {
-    // A dependency that cannot answer leaves the reason unknown; the view is still readable (SP-90, SP-91).
+    // Only a refusal is a reason; a defect or a failed dependency read fails the view (SP-91).
     if (!(error instanceof Refused)) {
-      return undefined;
+      throw error;
     }
     const { refusal } = error;
     if (refusal.refused === 'live_writing_unavailable') {
@@ -100,13 +96,13 @@ export async function readStory(
   actor: Actor,
   storyId: string,
 ): Promise<StoryView | Refusal> {
-  if (!(await readable(tx, actor, storyId))) {
+  if (!(await mayRead(tx, actor, storyId))) {
     return notFound();
   }
-  const [root] = await tx
-    .select({ title: story.title })
-    .from(story)
-    .where(eq(story.id, storyId));
+  const title = await readStoryTitle(tx, storyId);
+  if (title === undefined) {
+    return notFound();
+  }
   const mode = await storyMode(tx, storyId);
   const [latest] = await tx
     .select()
@@ -125,7 +121,7 @@ export async function readStory(
     : undefined;
   return {
     storyId,
-    title: root?.title ?? '',
+    title,
     mode,
     passage: latest === undefined ? null : await passageOf(tx, latest),
     continuation,
@@ -143,40 +139,28 @@ export interface StorySummary {
   readonly retry?: { readonly attemptId: string; readonly maximum: string };
 }
 
-const LIST_PAGE = 20;
-
-/** SP-97: the actor's stories, with the opening's state. */
+/** SP-97: the actor's stories, with the opening's state. Paging and its cursor are Stories'. */
 export async function listStories(
   tx: Tx,
   config: StoryPlayConfig,
   actor: Actor,
   cursor?: string,
-): Promise<Page<StorySummary>> {
-  const rows = await tx
-    .select({ id: story.id, title: story.title })
-    .from(storyMember)
-    .innerJoin(story, eq(story.id, storyMember.storyId))
-    .where(
-      and(
-        eq(storyMember.userId, actor.userId),
-        eq(storyMember.canRead, true),
-        cursor === undefined ? undefined : gt(story.id, cursor),
-      ),
-    )
-    .orderBy(asc(story.id))
-    .limit(LIST_PAGE + 1);
+): Promise<Page<StorySummary> | Refusal> {
+  const page = await listMemberStories(tx, actor, { cursor });
+  if (page.kind === 'invalid-cursor') {
+    return refuse('invalid_input');
+  }
   const items: StorySummary[] = [];
-  for (const row of rows.slice(0, LIST_PAGE)) {
+  for (const row of page.items) {
     items.push({
-      storyId: row.id,
+      storyId: row.storyId,
       title: row.title,
-      ...(await openingState(tx, config, row.id)),
+      ...(await openingState(tx, config, row.storyId)),
     });
   }
-  const last = items.at(-1);
-  return rows.length > LIST_PAGE && last !== undefined
-    ? { items, next: last.storyId }
-    : { items };
+  return page.nextCursor === undefined
+    ? { items }
+    : { items, next: page.nextCursor };
 }
 
 /** A story with no opening step was prepared: its opening is published with it (SP-97). */

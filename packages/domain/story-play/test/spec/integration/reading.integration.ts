@@ -292,6 +292,20 @@ describe('what the next step needs', () => {
   });
 });
 
+describe('a failed dependency read in the story view', () => {
+  it('SP-91 fails the view instead of showing no reason when Entitlements cannot be read', async () => {
+    const own = await provision({ modes: ['live'] });
+    try {
+      const owner = await own.participant({ liveWriting: true });
+      const { storyId } = await own.startedStory(owner, 1, 'live');
+      await own.failEntitlements();
+      await assert.rejects(own.play.readStory(owner, storyId));
+    } finally {
+      await own.cleanup();
+    }
+  });
+});
+
 describe('pending work never replaces the latest passage', () => {
   const cases: readonly {
     state: string;
@@ -601,7 +615,7 @@ describe('the story list', () => {
     const retries = new Map<string, unknown>();
     let cursor: string | undefined;
     do {
-      const page = await h.play.listStories(owner, cursor);
+      const page = granted(await h.play.listStories(owner, cursor));
       for (const item of page.items) {
         listed.set(item.storyId, item.state);
         retries.set(item.storyId, item.retry);
@@ -616,11 +630,32 @@ describe('the story list', () => {
     assert.equal(retries.get(playable.storyId), undefined);
     assert.equal(listed.get(playable.storyId), 'playable');
     assert.equal(listed.has(foreign.storyId), false);
-    const theirs = await h.play.listStories(other);
+    const theirs = granted(await h.play.listStories(other));
     assert.deepEqual(
       theirs.items.map((s) => s.storyId),
       [foreign.storyId],
     );
+  });
+});
+
+describe('the story list pages', () => {
+  it('SP-97 lists newest membership first and refuses a malformed cursor', async () => {
+    const owner = await h.participant();
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      ids.push((await h.startedStory(owner, 1)).storyId);
+    }
+    const listed: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = granted(granted(await h.play.listStories(owner, cursor)));
+      listed.push(...page.items.map((item) => item.storyId));
+      cursor = page.next;
+    } while (cursor !== undefined);
+    assert.deepEqual(listed, ids.toReversed());
+    assert.deepEqual(await h.play.listStories(owner, 'not-a-cursor'), {
+      refused: 'invalid_input',
+    });
   });
 });
 
@@ -685,7 +720,7 @@ describe('reads change nothing and authorize first', () => {
         }
       }
     }
-    const listed = await h.play.listStories(stranger);
+    const listed = await h.storiesOf(stranger);
     assert.equal(
       listed.items.some((s) => s.storyId === storyId),
       false,

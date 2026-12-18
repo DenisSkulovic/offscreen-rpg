@@ -33,7 +33,10 @@ export interface StoryPlay {
   choose(actor: Actor, input: unknown): Promise<Result<Chosen>>;
   retry(actor: Actor, input: unknown): Promise<Result<Retried>>;
   readStory(actor: Actor, storyId: string): Promise<Result<StoryView>>;
-  listStories(actor: Actor, cursor?: string): Promise<Page<StorySummary>>;
+  listStories(
+    actor: Actor,
+    cursor?: string,
+  ): Promise<Result<Page<StorySummary>>>;
   listPassages(
     actor: Actor,
     storyId: string,

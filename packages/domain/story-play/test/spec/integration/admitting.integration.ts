@@ -38,7 +38,7 @@ function lastAttempt(h: Harness): string {
 }
 
 async function storyCount(h: Harness, user: Participant): Promise<number> {
-  return (await h.play.listStories(user)).items.length;
+  return (await h.storiesOf(user)).items.length;
 }
 
 /** Runs a command that must be refused and shows that no stored data changed. */

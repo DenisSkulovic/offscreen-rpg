@@ -6,6 +6,7 @@ import {
 } from '@offscreen/document-collections';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import type { Actor, Refusal, Tx } from '../commands/shared.js';
+import { mayRead } from '../commands/story.js';
 import { storyPassage } from '../db/tables/progression.js';
 import { storyDocumentClass } from '../db/tables/records.js';
 import type { DocumentHistoryVersion } from '@offscreen/document-collections';
@@ -13,7 +14,6 @@ import { pathsSchema } from './stored.js';
 import {
   findPassage,
   notFound,
-  readable,
   type ContentState,
   type Page,
 } from './passages.js';
@@ -47,7 +47,7 @@ async function scopeOf(
   storyId: string,
   number: number,
 ): Promise<Scope | undefined> {
-  if (!(await readable(tx, actor, storyId))) {
+  if (!(await mayRead(tx, actor, storyId))) {
     return undefined;
   }
   const passage = await findPassage(tx, storyId, number);
