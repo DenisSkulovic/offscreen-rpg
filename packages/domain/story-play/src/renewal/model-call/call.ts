@@ -85,17 +85,10 @@ async function send(
     },
   });
   if (!outcome.possiblySent) {
-    // Authorized but never sent: Usage cannot release it, so its exposure stays held.
-    await deps.db
-      .update(storyModelCall)
-      .set({ state: 'held' })
-      .where(
-        and(
-          eq(storyModelCall.id, row.id),
-          eq(storyModelCall.state, 'authorized'),
-        ),
-      );
-    return { kind: 'held' };
+    // Models proved nothing was sent, so Usage releases the authorized reservation (USG-21).
+    return (await release(call, usageAttemptId, 'authorized'))
+      ? { kind: 'released' }
+      : { kind: 'held' };
   }
   const settled = await settle(
     call,

@@ -58,19 +58,27 @@ export async function reserve(call: Call, wire: PreparedWire) {
   return { kind: 'reserved', usageAttemptId: result.attemptId } as const;
 }
 
-/** Releases a reservation proven unsent, exactly once; counts as done only when Usage says so (SP-67). */
-export async function release(call: Call, usageAttemptId: string) {
+/**
+ * Releases a call proven unsent, exactly once; counts as done only when Usage says so (SP-67).
+ * An authorized call is released on Models' proof that nothing was sent (`notSent`, USG-21).
+ */
+export async function release(
+  call: Call,
+  usageAttemptId: string,
+  from: 'reserved' | 'authorized' = 'reserved',
+) {
   const { deps, input, row } = call;
   const done = committed(
     await financeTransaction(deps.db, async (tx, fin) => {
       const released = await releaseAttempt(tx, fin, {
         attemptId: usageAttemptId,
         execution: input.executorRef,
+        ...(from === 'authorized' ? { notSent: true as const } : {}),
       });
       if (released.status !== 'released') {
         return false;
       }
-      await setState(tx, row, 'reserved', { state: 'released' });
+      await setState(tx, row, from, { state: 'released' });
       return true;
     }),
     'the release',
