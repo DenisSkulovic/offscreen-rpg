@@ -3,6 +3,8 @@
 **Requirements:** [REQUIREMENTS.md](REQUIREMENTS.md) states what this package must do and guarantee.
 This README is the source map, realization notes and known gaps.
 
+**The source predates its requirement set.** The set was renewed on 2026-12-18 ([Story Play renewal](../../../work/open/story-play-renewal/PROPOSAL.md)). The code below still realizes the earlier model: signed quotes and consent, command receipts, a foundation publication followed by an automatic opening, and retained drafts. Its specification tests mark what is not yet built. The source map and notes below describe that code until the renewal's construction epic replaces it.
+
 Playing a story: accept what the participant asked for, run the writer, keep its drafts private,
 publish the result, and show it back. The API host and the Worker host call this package;
 neither holds story logic of its own. All paths below are under `src/`.

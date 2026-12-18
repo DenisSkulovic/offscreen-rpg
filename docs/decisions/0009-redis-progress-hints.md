@@ -14,7 +14,7 @@ The [first live writer progress design](https://github.com/DenisSkulovic/offscre
 ## Decision drivers
 
 - **Hints are best effort.** Progress hints and live previews are attempted; a missed hint is recovered by the next read, and losing a preview does not block, retry, settle or cancel paid work ([best effort](../../packages/domain/story-play/REQUIREMENTS.md#best-effort)).
-- **Reads are the truth.** A hint carries no content, and the stream re-checks authority before each read it triggers ([reading and history](../../packages/domain/story-play/REQUIREMENTS.md#reading-and-history)).
+- **Reads are the truth.** A hint carries no content, and the stream re-checks authority before each read it triggers ([reading and history](../../packages/domain/story-play/REQUIREMENTS.md#reading-a-story)).
 - **Previews exist only in development and are audited.** Preview disclosure is limited to designated stories and revoked readers lose it ([development inspection](../../packages/domain/story-play/REQUIREMENTS.md#development-inspection)).
 - **Redis is not authority.** Loss, eviction or restart of Redis changes no committed state ([data integrity invariants](../system/data-integrity.md#invariants)).
 - **Simplicity.** One delivery mechanism, and no new infrastructure.

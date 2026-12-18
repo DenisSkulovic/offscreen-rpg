@@ -112,7 +112,7 @@ Every operation returns a business refusal as a typed result (`not-available`, `
 - **DC-56** Matching runs off the calling thread and is bounded in time, so a pathological pattern cannot block the process; a body the matcher cannot finish within its bound ends the grep as `incomplete`.
 - **DC-57** If the named edition does not exist, grep returns `not-available`, as search does.
 
-**Working overlay.** Constrained by Story Play's [writing execution](../../domain/story-play/REQUIREMENTS.md#writing-execution), which merges its private working files into search and grep results.
+**Working overlay.** Constrained by Story Play's [writing execution](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step), which merges its private working files into search and grep results.
 
 - **DC-58** Search, grep and history accept a set of document ids to exclude before ranking, limits and counting. If the set holds more than its limit or an id that is not a UUID, the operation is refused before reading (search and history return `invalid-query`); a set is never dropped or applied in part.
 - **DC-59** A consumer ranks its own working texts with the same scoring as content search, receiving each text's score and best-match line, so working and committed results merge into one deterministic order.

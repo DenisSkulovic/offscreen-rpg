@@ -1,231 +1,230 @@
 # Story Play requirements
 
-The requirement set of `@offscreen/story-play`, ID prefix `SP`, in the [requirement-set shape](../../../.agents/rules/documentation.md#requirement-sets). It states what must hold, not how the current code does it. Product intent lives in [`docs/product/`](../../../docs/product/README.md); cross-package financial, security and inference guarantees live with their technical owners and are linked, not restated. The source map, realization and known gaps live in the [package README](README.md); proof lives in tests and evidence.
-
-Statements marked **(not built)** are required but not realized. Statements marked **Needs clarification** are unresolved; the behavior they describe stays until its owner settles it. Realization gaps and open test obligations are in the README.
+Component requirements of `@offscreen/story-play`, ID prefix `SP`. **Owns:** a story's progression: starting it, the Storyteller's steps that write its passages, the private workspace of each step, the atomic publication of a passage with its Library changes, the participant's commands on a story, and the reads of a story and its history. **Does not own:** story identity, membership and configuration ([Stories](../../../packages/domain/stories/REQUIREMENTS.md)); profiles and writing skills ([Storyteller](../../../packages/domain/storyteller/README.md)); prepared experiences ([Content Packages](../../../packages/domain/content-packages/README.md)); documents, versions and editions ([Document Collections](../../../packages/platform/document-collections/REQUIREMENTS.md)); the agent turn ([Agents](../../../packages/ai/agents/REQUIREMENTS.md)); one model step ([Models](../../../packages/ai/models/CONTRACT.md)); money ([Usage](../../../packages/commerce/usage/REQUIREMENTS.md)); features ([Entitlements](../../../packages/commerce/entitlements/CONTRACT.md)); HTTP ([API](../../../apps/api/REQUIREMENTS.md)); screens ([story-play-web](../../../packages/web/story-play/REQUIREMENTS.md)).
 
 ## Purpose
 
-Play a story: admit what a participant asked for, run the writer on that admitted work, keep the writer's changes private until they are published, publish the result atomically, and serve the story's history back exactly as it was. Consumers are the API host (commands, quotes, reads, streams, development inspection), the Worker host (durable execution and recovery), the browser (request and response shapes) and migration composition (persisted relations).
-
-Story Play owns story admission, writing execution, private working changes, publication, story history and its inspection contracts. It relies on, and does not restate:
-
-| Owner                                                                                                          | Responsibility Story Play consumes                                                                                       |
-| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| [Stories](../stories/README.md)                                                                                | Story identity, membership, participant authority, immutable configuration revisions                                     |
-| [Storyteller](../storyteller/README.md)                                                                        | Reusable creative profiles and skills at exact versions                                                                  |
-| [Document Collections](../../platform/document-collections/REQUIREMENTS.md)                                    | Committed documents, immutable bodies, editions, adoption and managed publication                                        |
-| [Agents](../../ai/agents/README.md)                                                                            | Generic agent turn execution, effect keys and terminal outcomes                                                          |
-| [Models](../../ai/models/README.md) and [requirements](../../ai/models/CONTRACT.md)                            | Guarded provider dispatch, transports and preview                                                                        |
-| [Usage](../../commerce/usage/README.md) and [financial integrity](../../../docs/system/financial-integrity.md) | Financial custody: accounts, limits per mode, operations, reservations, one-send authorization, settlement, holds, flags |
-| [Identity and access](../../../docs/system/identity-and-access.md)                                             | Per-resource authorization, revocation, concealment and the participant data lifecycle                                   |
-
-Apps remain composition roots: they parse configuration, authenticate, map refusals to HTTP and host the runtime; they hold no story logic.
+Let a story move forward one passage at a time, exactly as the [story specification](../../../docs/product/story/options-and-choices.md#purpose) describes: a participant begins a story or steers it, the Storyteller researches the story's Library and writes the next passage in a private workspace, and the passage is published with its Library changes as one fact that is never changed afterwards. Consumers: the API (commands, reads, the progress stream, development inspection), the Worker (durable execution and recovery), the browser packages (request and response shapes) and the migration registry (persisted relations).
 
 ## Required behavior
 
 ### Starting a story
 
-- **Prepared opening.** A participant can start an authored prepared experience. Its reviewed release is verified by the server and published as the story's first passage in the launch transaction: no writer attempt, no model call, no financial operation, no fabricated execution, seal or settlement. A stale or unverifiable release is refused and nothing is created. A prepared opening has no development hold. ([vision](../../../docs/product/foundations/vision.md), CONVERGENCE §1, D-7)
-- **Custom story.** A participant can start a story from one verbatim Story Prompt of up to 24,000 UTF-16 code units, with optional profile, references and creative settings. The prompt is stored and passed to the writer without truncation, including NUL and non-BMP characters; an unpaired surrogate is refused before any effect. The bound itself is owned by Stories and the [vision](../../../docs/product/foundations/vision.md).
-- **Two generated missions.** A custom story runs a creative initialization (which publishes a non-playable foundation) and then a separate opening mission (which publishes the first playable passage). A foundation never offers a decision.
-- **Automatic opening.** After the foundation commits, the opening is admitted automatically under the consent given at launch, if that consent is still valid and funding allows it. If not, the foundation is kept and the story records that its opening is blocked (funding unavailable or consent expired). The automatic path, recovery and reads never admit a blocked opening.
-- **Opening recovery.** For a blocked opening, the participant can request a fresh quote, consent again and start the opening. This admits the same single opening slot. The foundation is never regenerated and no new story is created.
-- **Development hold.** An authorized development user can launch a custom story, in live or scripted execution, with its opening held after the foundation, then start the opening with the same explicit command, a fresh quote and new consent. Hold requires development designation at launch; anyone else is refused. Holding changes no funding, consent or designation rule.
+Constrained by [beginning a story](../../../docs/product/story/configuration.md#beginning-a-story), [starting](../../../docs/product/experience/story-creation.md#starting) and [one start, one story](../../../docs/product/experience/story-creation.md#invariants).
 
-- **Launch identity and status.** Each launch has one server-minted launch id bound to exactly one quote. A participant can ask for the status of a launch by id at any time. A missing or foreign launch is answered with a concealed not-found. Absence is reported as proven non-admission only when it is conclusively verified; quote expiry alone does not establish it. Otherwise the answer is unknown. An absent, unverifiable or contended lookup may stay unknown; `certainAfter`, when given, is the earliest time at which conclusive verification can be attempted, not a promised resolution time. The proof depends on database operating conditions (a single fenced writable primary, acknowledged durable commits for these transactions, and a primary clock that never steps back), which the database owner must state; they are not Story Play's to own.
+- **SP-11** A signed-in actor can start a story from a Story Prompt, optionally naming a Storyteller profile revision they may select and up to the reference Libraries [Stories](../../../packages/domain/stories/REQUIREMENTS.md#bounds) allows. Nothing else is asked for. The story is created through Stories, with the actor as its only participant.
+- **SP-12** Where no profile is named, the story uses the current revision of the built-in `novelist`. If that revision is unavailable, the start is refused with `profile_unavailable` and nothing is created ([default](../../../docs/product/storyteller/profiles-and-settings.md#profiles)).
+- **SP-13** A signed-in actor can start a story from a listed prepared experience by naming its exact pin, with only the customization that experience exposes. A stale pin, or a customization the experience does not expose, is refused with `experience_unavailable` or `customization_not_offered`, and nothing is created.
+- **SP-14** A prepared start copies the experience's material into the story's own Library and publishes the experience's authored opening as passage 1, in the start's own transaction: no Storyteller step, no model call and no financial operation ([prepared experiences](../../../docs/product/story/configuration.md#prepared-experiences), [responsiveness](../../../docs/product/policies/responsiveness.md#required-behavior)). Later changes to the experience never reach the story.
+- **SP-15** A Story Prompt start creates the story and admits its opening step in one transaction, or does neither (admission rules: [Admitting a step](#admitting-a-step)). The opening step writes passage 1 and the foundation of the story's Library together.
+- **SP-16** A start is identified by the actor and a client key, with the equality and conflict rules of [Stories' creation idempotency](../../../packages/domain/stories/REQUIREMENTS.md#required-behavior). Repeating it with the same request returns the same story and step, with no new effect, however the earlier response was lost; the same key with a different request is refused with `start_conflict`, and nothing changes.
+- **SP-18** After a lost start response, the actor can read the state of that same start by its client key: not found, being started, failed (with its retry), held, or playable with the story to open ([starting](../../../docs/product/experience/story-creation.md#starting)). Losing the key on a device is not proof the start never happened; the story list (SP-97) also shows it.
+- **SP-19** A refused start keeps nothing on the server: no story, no prompt. The browser keeps the participant's text (the [Stories web set](../../../packages/web/stories/REQUIREMENTS.md) owns that), so the participant can submit it again.
+- **SP-17** The Story Prompt reaches the Storyteller exactly as Stories stored it, without truncation, normalization or rewriting ([the prompt is kept](../../../docs/product/experience/story-creation.md#invariants)).
 
 ### Continuing a story
 
-- **Decision.** The current participant can choose one offered intention of the current playable passage. The choice names the passage it was made from; a choice from any other passage, or an intention not offered by it, is refused. The admitted command records exactly which intention was chosen.
-- **One slot per boundary.** Each published boundary admits at most one progression. Competing commands for the same boundary leave exactly one admitted; the others read the current state and incur no expense.
-- **Reading on.** (not built) When the current playable passage offers no intentions and does not end the story, the current participant can ask for the next passage without an intention. It is admitted, quoted, replayed, retried and refused exactly like a decision, and it names the passage it was made from ([options and choices](../../../docs/product/story/options-and-choices.md#continuing-a-story)).
-- **Ending.** (not built) A published passage that ends the story makes it ended: no decision, reading on or retry is admitted afterwards, and each is refused with one closed refusal code. Reads, history, the archive and forks from earlier passages are unaffected.
-- **Past offers are inert.** An offer from a past passage is never executable, from any surface.
-- **No silent substitution.** A failed admitted intention never becomes a different choice, a regenerated choice or a new boundary. It stays the same admitted work until it publishes or the participant explicitly retries it.
-- **Explicit retry.** After an attempt has a resolved failure, the participant can retry the same admitted work with a fresh quote and new consent. A retry runs on the same admission and captured configuration, as a new funded task with its own envelope. Retry is never automatic. Earlier expense stays settled and counted. Retry is refused while the failure is unresolved (`held`, unknown expense, unknown effects or unknown commit).
+Constrained by [continuing a story](../../../docs/product/story/options-and-choices.md#continuing-a-story) and [one choice, one continuation](../../../docs/product/story/options-and-choices.md#invariants).
 
-### Commands, quotes and consent
+- **SP-20** A participant with play capability can continue the story by choosing one option of its current passage. The command names the passage and the option.
+- **SP-21** A passage has at most one continuation. Once a continuation of a passage has been admitted, a command for that passage with a different option is refused with `already_chosen`, and nothing changes. Concurrent commands for one passage leave exactly one admitted.
+- **SP-22** Repeating the command that admitted a continuation returns that continuation and its current state, with no new effect, whatever has changed since: the maximum, the allowance, the features, another step's progress or the story's passage. The identity lookup (this passage, this option) runs before every admission check of SP-31 to SP-38, so a replay is never refused for a reason that arose after its admission. The same holds for a repeated start (SP-16) and a repeated retry (SP-41).
+- **SP-23** A command that names a passage other than the current one is refused with `out_of_date`; one that names an option the passage did not offer, with `not_offered`. Nothing changes. An option of a past passage is never executable from any surface.
+- **SP-24** The continuation keeps the chosen option exactly as it was offered, and the step's Storyteller input carries it as the attempt the participant chose ([honoring choices](../../../docs/product/storyteller/role-and-authority.md#honoring-choices)).
 
-- **Quotes.** Every command that can spend is preceded by a server-signed quote bound to the actor, the command key, the purpose, the exact selection and the price terms, with a bounded lifetime. A prepared launch is quoted with zero caps and no route. A new admission requires a current valid quote; one that is expired, foreign, altered or for other terms is refused.
-- **Exact replay.** Every command (launch, decision, opening start, retry) has one receipt holding its complete canonical intent. Repeating the same command key with the same intent, by an actor who can still read the story, returns the original receipt with no new effect. Replay of a committed receipt does not depend on an unexpired quote or consent, current funding, a currently configured execution runtime or unchanged commercial terms. The same key with a different intent is refused as a conflict. Equality is exact, not by digest alone; free-text parts are referenced so that erasure does not change replay equality.
-- **Atomic admission.** Admission, the opening of the financial operation, the story creation (for a launch) and the receipt commit together or not at all. A refusal at any step leaves nothing behind. Financial locks are taken first, in the canonical order owned by [Usage](../../commerce/usage/REQUIREMENTS.md#required-behavior); Story Play rows are locked last.
-- **Combined affordability.** A custom launch is refused unless the initialization and the opening are affordable together; initialization funds are released before the opening is funded.
-- **Closed refusals.** Every refusal is one code from a closed set that the API host maps to a stable HTTP problem. Refusals do not reveal whether a story the actor cannot access exists.
-- **Refusals a participant can act on.** (not built) The closed set tells apart, so the story screen can name them ([reading and choosing, states](../../../docs/product/experience/reading-and-choosing.md#states), [story-play-web](../../web/story-play/REQUIREMENTS.md) SPW-16 to SPW-21): another step of the story already running; the account not holding live writing; the day's steps used up, with the time the account can continue; and an exhausted allowance or limit.
+### Admitting a step
 
-### Execution modes
+A **step** is the Storyteller's work toward one passage: the opening step of a Story Prompt start, or one continuation. Constrained by [charges and spending](../../../docs/product/policies/charges-and-spending.md), [access and entitlements](../../../docs/product/policies/access-and-entitlements.md) and [financial integrity: admission](../../../docs/system/financial-integrity.md#required-behavior).
 
-- **Two modes, both required.** A story is either **live** (real provider) or **scripted** (provider-free model transport behind the same boundaries). Both remain supported capabilities.
-- **Fixed per story.** A story's mode is fixed at its first admission and every later admission, retry and opening of that story uses it. Mode is never switched by configuration change, process restart or worker routing.
-- **Genuine boundaries in both modes.** Authentication, participant authorization, admission, durable execution, financial reservation, dispatch, settlement and publication are the real mechanisms in both modes. Only the model transport differs.
-- **Isolation.** Each mode's work is a Usage operation in that mode, checked only against that mode's platform and account limits ([Usage](../../commerce/usage/REQUIREMENTS.md#required-behavior)). Spending or a limit in one mode never affects the other; a zero live limit does not block scripted play, and scripted limits are never consulted for live spend.
-- **Scripted mode is development-only.** It is offered only in the development deployment with a scripted runtime configured, and is unavailable everywhere else. A mode that is not configured is refused, never substituted.
-- **Funding semantics are unchanged.** The payer is the authenticated actor's own enabled Usage account, never inferred from story ownership. Product-path funding and internal diagnostic budgets stay separate, and no credits are invented.
+- **SP-30** A step's admission and the opening of its Usage operation commit together, or neither does. A refused command leaves nothing behind.
+- **SP-31** The step's cap, the most it may draw, is computed by the server from the story's execution policy, for the actor's own payer account and the story's fixed mode. No client value, prompt, profile or model output sets or widens it ([who pays](../../../docs/system/financial-integrity.md#required-behavior)).
+- **SP-32** A command that starts a step carries the maximum the participant was shown for it; that echo is the participant's agreement ([no separate cost confirmation](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much)). If the step's current maximum is higher, the command is refused with `maximum_changed`, and nothing changes. If it is lower or equal, the step is admitted at the current maximum, so the cap never exceeds what the participant agreed to.
+- **SP-33** Only a current participant with play capability can start a step; reading, administering or inspecting a story grants none ([story membership](../../../docs/system/identity-and-access.md#story-membership)).
+- **SP-34** A live step is admitted only after Entitlements' `checkFeature` for `live_writing` answers `held`; otherwise Story Play refuses with `live_writing_unavailable` ([ENT-2](../../../packages/commerce/entitlements/CONTRACT.md#required-behavior)).
+- **SP-35** A live step is admitted only after `checkQuota` for `daily_steps` answers `within`, run in the finance transaction that opens the operation as [ENT-5](../../../packages/commerce/entitlements/CONTRACT.md#required-behavior) requires; otherwise Story Play refuses with `daily_steps_used_up`, carrying when the day ends.
+- **SP-36** Usage's account-limit refusal becomes `allowance_used_up` and its platform-limit refusal `writing_unavailable` ([USG-10](../../../packages/commerce/usage/REQUIREMENTS.md#required-behavior)). The refusal never describes a one-time allowance as renewing.
+- **SP-37** While another step of the story is admitted and not settled, a command that would start a step is refused with `step_in_progress`. A platform-wide live restriction ([USG-50](../../../packages/commerce/usage/REQUIREMENTS.md#required-behavior)) refuses with `writer_busy`.
+- **SP-38** If whether a feature is held, or whether a limit has room, cannot be established, the step is not admitted ([when in doubt, no](../../../docs/product/policies/access-and-entitlements.md#invariants)).
+- **SP-39** Every refusal is one code from a closed, exported set. A story the actor cannot read is answered exactly as a missing story.
 
-### Writing execution
+### Retrying a step
 
-- **Durable start.** Admitted work starts after its transaction commits. A start that did not happen (crash, lost acknowledgement, unavailable engine) is found and started by recovery; the command response never fails because of it.
-- **Exact executor.** An attempt is bound to exactly one execution, recorded both by Story Play and by Usage. Every later step, tool call, seal and publication verifies that exact execution; any other is refused.
-- **Captured composition.** The writer runs on the configuration captured at admission (profile revision, skill versions, references, creative settings, route and caps). A composition that no longer matches what was admitted is refused before any dispatch.
-- **Mission inputs.** Initialization receives the prompt, effective settings and references. The opening receives the committed foundation and the prompt. A continuation receives the last passage and the exact chosen intention.
-- **Paid steps.** Each model call is reserved, authorized for one send, sent at most once and settled through Usage, and its result and settlement are recorded together. Story Play owns the domain lifecycle of the step; Models owns bounded native invocation, native result validation and authenticated supplier evidence, and Usage owns all financial decisions. This responsibility split is not yet built.
-- **Authoritative result delivery (selected; not built).** A generated answer or proposal may continue the turn only when the exact executor, logical step and physical try match the live, authoritative committed result and Usage confirms clearance for that exact physical attempt under its immutable admitted binding. The accepted result is the committed result, not a local candidate with different bytes. Missing, mismatched, erased or financially unresolved facts, or unknown acknowledgement of the decisive read, never authorize continuation or another send. Result recovery does not decode content or wait for codec admission while holding financial serialization. Attributable expense is settled even when output cannot be accepted. Operation-wide publication clearance remains a separate requirement.
-- **Input capture before dispatch.** Before any byte of a step can be sent, its model input (instructions, messages, exposed tool schemas, route and options) is durably recorded with the step's input manifest, and every input is verified as not erased. A step whose input cannot be captured, or whose input is erased, is not sent.
-- **Step cutoffs.** A step whose input exceeds its bound, or an attempt whose execution history reaches its cutoff, sends no further step. A cutoff or deadline stops fresh work only: it does not establish financial or effect clearance, and an unresolved outcome is still held, not classified as a known failure.
-- **Physical tries.** A step makes another physical try only after the previous try is proven unsent and released, and only within the remaining authority, deadline and budget. Verification or replay of an existing reservation must use its original immutable facts and must never allocate a fresh reservation when the expected reservation is missing, mismatched or no longer reserved (selected; replay-only enforcement not built).
-- **Tool effects.** Each tool call has a stable effect identity. A committed effect is never applied twice; a call that never ran is recorded as not invoked.
-- **Terminal proposal.** The writer ends by submitting one proposal whose shape depends on the mission: initialization proposes document changes only; opening and continuation also propose a passage and zero to four offered intentions, and say whether the passage ends the story (not built: one to four, and no ending). A proposal that could not publish is refused before it seals. A seal is final.
-- **Cancellation** is checked before every step, tool call and dispatch. It stops new sends, lets in-flight evidence settle, and never means zero expense or discards working changes before settlement. A cancelled turn does not continue from a newly delivered or recovered model result; a result already committed remains historical evidence (selected; successor delivery fence not built).
+Constrained by [continuing a story](../../../docs/product/story/options-and-choices.md#continuing-a-story) and [never charged twice](../../../docs/product/policies/charges-and-spending.md#invariants).
 
-### Private working changes and drafts
+- **SP-40** After an attempt has failed with every outcome known (no unknown expense, effect or commit), a participant with play capability can retry the step. The command names the failed attempt. The retry is a new attempt of the same step, from the same base, option and captured configuration, admitted as a new funded operation under SP-30 to SP-39.
+- **SP-41** Repeating a retry of the same failed attempt returns the same new attempt, with no new effect.
+- **SP-42** While an attempt is held because an outcome is unknown, a retry is refused with `outcome_uncertain`.
+- **SP-43** A retry continues in the step's workspace as the failed attempt left it; it does not start the preparation over ([the workspace](../../../docs/product/storyteller/library-and-workbench.md#the-workspace)).
+- **SP-44** Nothing retries a step automatically. A failed attempt never becomes another option, another base or a new set of options.
+- **SP-45** When an attempt ends in a failure with every outcome known, Story Play closes its Usage operation as failed, so the failure costs the participant nothing and does not count against `daily_steps` ([failures are free](../../../docs/product/policies/charges-and-spending.md#invariants), [USG-7](../../../packages/commerce/usage/REQUIREMENTS.md#required-behavior), [ENT-4](../../../packages/commerce/entitlements/CONTRACT.md#required-behavior)). A published step closes it as delivered.
+- **SP-46** A failed attempt records why it failed (a work limit reached, the deadline, an invalid proposal, a model failure), and the story view reports that reason class, so a participant facing a repeated limit failure is not invited to repeat it blindly.
 
-- The writer's file operations act on a private working set of the attempt. Nothing in it is visible to participants until publication.
-- Writer-visible areas are separated: candidate files may be selected for publication; scratch files never can. A path is unique among live files of one area; a cross-area move is refused.
-- Every committed working mutation is recorded as an immutable revision. Discarding or moving keeps the history.
-- Retained private drafts are created only from the sealed proposal at publication, continue into later missions only as read-only copies, and are released only by the writer's proposal or the owner. Releasing unmounts a draft from future missions and keeps its bytes. An unresolved attempt never promotes drafts.
-- After settlement the working set accepts no further reads or writes; its revisions stay.
+### The Storyteller's step
+
+Constrained by [memory and research](../../../docs/product/storyteller/memory-and-research.md), [Library and workbench](../../../docs/product/storyteller/library-and-workbench.md), [role and authority](../../../docs/product/storyteller/role-and-authority.md) and [model tools and agent execution](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution).
+
+- **SP-50** An attempt runs as durable background work, started after its admission commits. A start that did not happen is found and made by recovery; the command's answer never depends on it.
+- **SP-51** An attempt runs under exactly one execution. Every model call, tool effect, submission and publication of the attempt verifies that execution, and any other execution is refused with no effect.
+- **SP-52** An attempt runs on the configuration captured at its admission: profile revision and its skill versions, references and their editions, creative settings, route and work limits. If what would run differs from what was captured, the attempt is refused before its first model call.
+- **SP-53** The Storyteller's input for a step is a bounded orientation: the story's direction verbatim, the profile's creative instructions, the effective invention permission, the latest passage and the chosen option (or the opening's task), and the documents at hand. It never contains the whole Library ([working from the story's sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources)).
+- **SP-54** The Storyteller's tools are exactly: list, search and read the story's Library and its reference Libraries; read an exact earlier version and the version history of a document; read any published passage; write, edit, move and delete files of the step's workspace; load a writing skill of its profile; and submit. No tool grants access, spending or publication ([skills and assistants grant nothing](../../../docs/product/storyteller/library-and-workbench.md#invariants)).
+- **SP-55** Every Library read returns committed content as of the step's base: nothing published after the base, nothing from another story and nothing from a workspace of another step ([stories stay apart](../../../docs/system/identity-and-access.md#invariants)).
+- **SP-56** A search result names a document, its version and where the match is; it is lexical, and finding nothing is reported as finding nothing, not as absence of the fact.
+- **SP-57** Each tool call has a stable effect identity. A committed effect is never applied twice, a call that never ran is recorded as not invoked, and a call whose effect is unknown holds the attempt.
+- **SP-58** Every model call goes through the guarded path of [financial integrity: dispatch](../../../docs/system/financial-integrity.md#required-behavior), which Story Play composes with Usage and Models: reserved within the step's operation at the call's quoted maximum, authorized for one send immediately before it, sent at most once, and settled with the supplier's evidence. Another physical try is made only after the previous one is proven unsent and released.
+- **SP-59** Before any byte of a model call is sent, its exact input is durably recorded with the attempt. A call whose input cannot be recorded is not sent.
+- **SP-60** An attempt sends nothing beyond its work limits ([Agents bounds](../../../packages/ai/agents/REQUIREMENTS.md#bounds)) or its deadline. Reaching one is a failure with every outcome known only when no model call or effect is unknown; otherwise the attempt is held.
+- **SP-61** The step ends when the Storyteller submits one proposal: the passage text in Markdown, an optional title, the options, the Library changes (workspace files to publish as new or revised documents, documents to remove), the classification of each new document as ordinary or spoiler-sensitive, and the documents to keep at hand. Each option has a label naming what is attempted and, optionally, what the participant's side knows of its cost and risk ([options](../../../docs/product/story/options-and-choices.md#options)).
+- **SP-62** A proposal that could not publish (an option count outside SP-192, a change naming a missing workspace file, a size beyond its bound) is returned to the Storyteller as a correctable refusal and seals nothing. An accepted proposal seals the attempt, and a seal is final.
+- **SP-63** A new document is spoiler-sensitive unless the proposal classifies it as ordinary; a revised document keeps its classification ([what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see)).
+- **SP-64** Cancellation of an attempt (revocation or erasure) stops new model calls and tool calls and lets in-flight work settle. It never treats expense as zero and never discards the workspace. Settlement still happens after the participant lost play capability, and grants no read, retry or publication ([liabilities survive](../../../docs/system/financial-integrity.md#invariants)).
+
+The next five statements carry the ratified semantics of the [generation-step design](../../../work/open/story-play-generation-step/PROPOSAL.md) (SPG-D01; the IDs in parentheses are its own) into the target.
+
+- **SP-65** A model call's deadline is fixed once, before it is reserved, and kept across a replay of its reservation. It is checked at the moment of sending; a call that reaches its cutoff before it is sent is never sent, and no new send permission is created for it (I2, H02).
+- **SP-66** A model call's result continues the Storyteller's turn only when it is the committed, accepted and unerased result of that exact call, and Usage reports that exact physical attempt settled with no open flag. Any other result is resolved from the authoritative record by recovery, never replaced by a newly assembled one (H01).
+- **SP-67** A reservation refused or cancelled before its send is released exactly once, and a release counts as done only when Usage has acknowledged it.
+- **SP-68** If the supplier reports two different effect identities for one call, that call's charge stays unresolved and its attempt held; a later report never clears the conflict by itself (I3, I4, H03).
+- **SP-69** A cancelled turn never continues from a model result delivered or recovered after the cancellation; that result's expense is still settled (H05).
+
+### The workspace
+
+Constrained by [the workspace](../../../docs/product/storyteller/library-and-workbench.md#the-workspace).
+
+- **SP-70** Each step has one private workspace, created by its first attempt and kept by its retries.
+- **SP-71** Nothing in a workspace is visible to participants or to another story, and nothing in it is part of the story until it is published.
+- **SP-72** Every committed workspace change is recorded as an immutable revision, so the workspace can be read as it was at any point of the step ([operator investigation](../../../docs/product/experience/operator-investigation.md#required-behavior)).
+- **SP-73** Once the step publishes, its workspace accepts no change.
+- **SP-74** A workspace holds only that step's work. Material the Storyteller keeps for later passages is published to the Library (a possibility as a spoiler-sensitive document, never as an event).
 
 ### Publication
 
-- Publication of generated work requires: a sealed attempt, the exact executor, the sealed content still live, the current participant, and financial clearance of the exact operation ([Usage clearance](../../commerce/usage/REQUIREMENTS.md#required-behavior): closed, no attempt reserved or authorized and unsettled, no unacknowledged flag). Publication itself makes no financial write. A valid seal survives blocked finance and publishes later; it is never regenerated.
-- Publication is atomic: the edition, the publication record, its passage and supporting documents, the documents at hand, draft changes and the attempt's final state commit together or not at all.
-- A repeated publication of the same admission returns the existing publication.
-- Each publication's position in the story is one more than its admitted base. Passage numbering counts playable passages only. The playable head is the latest passage.
+Constrained by [publication](../../../docs/product/storyteller/library-and-workbench.md#publication) and [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior).
 
-### Reading and history
+- **SP-80** A sealed attempt publishes only when its execution is the attempt's, the participant who admitted the step is still a current participant with play capability, and Usage reports the step's operation clear. Publication makes no financial write.
+- **SP-81** Publication commits at once the passage, its title and options, the Library changes as one new edition of the story's Library, the documents at hand, and the final state of the step and attempt, or none of them.
+- **SP-82** A step publishes at most once. A repeated publication returns the existing passage. A sealed proposal that finance has not cleared yet publishes later and is never regenerated.
+- **SP-83** Passages are numbered from 1 in publication order; a step's passage is one more than its base.
+- **SP-84** Each passage keeps what it was published with: its provenance (authored or the Storyteller), the profile revision and effective settings it was written under, and the Library edition it published ([history](../../../docs/product/story/continuity-and-history.md#history)).
+- **SP-85** If the admitting participant has lost play capability, publication is refused and the attempt ends fenced; restoring the capability never revives it ([story membership](../../../docs/system/identity-and-access.md#story-membership)).
 
-- A participant can read the current story, its playable head and its passages, and resume after reload or absence. Reads never admit, retry, spend, dispatch or advance fiction.
-- Pending or uncertain work never replaces the last published passage in any read ([reading and choosing](../../../docs/product/experience/reading-and-choosing.md)).
-- A historical read of publication _p_ returns _p_'s exact state: passage and supporting document versions, edition, lineage, offered intentions and the choice made from them, the configuration that created it and the effective configuration at that boundary, the documents at hand after it, and the retained drafts active after it. A later configuration change, at-hand eviction or draft release does not alter it.
-- The story archive serves documents and their history as of a publication, to authorized readers only.
-- (not built) A publication read carries the passage's title when it has one and the presentation it was published with, so history shows it as published ([continuity and history](../../../docs/product/story/continuity-and-history.md#history), SPW-1, SPW-39).
-- (not built) The story read says when whether a step was charged is not yet known, apart from other reasons the story waits (SPW-19).
-- (not built) The story read says why a story's opening is blocked, funding unavailable or consent expired, so the participant can act on it ([story-play-web](../../web/story-play/REQUIREMENTS.md) SPW-32).
-- **Progress hints.** An open browser is told that something changed, without content; the stream re-checks authority before every read it triggers.
+### Reading a story
+
+Constrained by [reading and choosing](../../../docs/product/experience/reading-and-choosing.md), [journal and return](../../../docs/product/experience/journal-and-return.md), [stories home](../../../docs/product/experience/stories-home.md) and [what a response carries](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries).
+
+- **SP-90** A participant with read capability can read the story view: the current passage in full (title, text and options) and the state of its continuation, one of: none; being written, with the Storyteller's current activity; failed, with its reason class (SP-46) and the retry that may be taken; held, with the charge uncertain.
+- **SP-89** Before passage 1 is published, the story view has no passage and reports the opening step's state under the same states (being written, failed with its retry, held).
+- **SP-91** Where a control would start a step, the story view carries that step's maximum (SP-32) and any known reason it would be refused now (live writing not held, daily steps used up and until when).
+- **SP-92** The Storyteller's current activity is derived from the attempt's committed records (searching, reading, drafting, revising, submitting). Nothing is reported as happening that did not happen ([while the Storyteller works](../../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works)).
+- **SP-93** Pending, failed or uncertain work never replaces the latest published passage in any read.
+- **SP-94** A participant can read the story's passages newest first, in pages, each page giving a cursor for older ones.
+- **SP-95** A participant can read one passage by its number exactly as published: its text, title and options (never executable), the option chosen from it, and what it was published with (SP-84). A later change in the story never alters it.
+- **SP-96** A participant can read the story's committed Library as of any passage: its document list, a document's exact version and its version history up to that passage. Spoiler-sensitive document versions are withheld from this read: they are neither listed nor counted, because revealing them is held ([what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see)). Workspaces and unpublished proposals are never returned.
+- **SP-97** A signed-in actor can read the list of their stories with each one's state: being started (opening step being written, or its outcome unknown), opening failed (with its retry), or playable ([my stories](../../../docs/product/experience/stories-home.md#my-stories)).
+- **SP-98** No read admits, starts, retries, spends or changes anything ([reading is not steering](../../../docs/product/story/options-and-choices.md#invariants)).
+- **SP-99** Every read authorizes the actor against current story membership before reading protected data; a missing or foreign story is answered as not found.
+
+### Progress
+
+- **SP-100** An open browser can subscribe to a story's changes. A change notice names the story and nothing else ([progress hints](../../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries)); the browser then reads the story.
+- **SP-101** A subscription authorizes the actor when opened and before every read it prompts, and closes when read capability is lost ([every later sensitive read rechecks current rights](../../../docs/system/identity-and-access.md#story-membership)).
 
 ### Recovery
 
-- A periodic bounded pass starts pending attempts, admits due automatic openings, resolves holds whose conditions are met, closes or publishes attempts whose execution has ended, and removes operational history for erased content.
-- A pass that does not finish within its run timeout ends, so it never keeps the next pass from starting ([Worker WRK-13](../../../apps/worker/REQUIREMENTS.md)).
-- An execution counts as ended only on the engine's affirmative report or after its run timeout has passed with the engine not knowing it. A failed lookup changes nothing.
-- An attempt whose execution ended while running is classified only as `held` or resolved failure; nothing is sent, regenerated or retried.
-- A `held` attempt becomes a resolved failure only when every physical attempt is settled or released, the operation has no unacknowledged flag, and every tool effect is resolved.
-- An unbound attempt past its start deadline may be ended only with a fenced proof that nothing ran **(not built)**.
+Constrained by [durability and recovery](../../../docs/system/durability-and-recovery.md#required-behavior).
+
+- **SP-110** A periodic bounded pass starts admitted attempts that were not started, publishes sealed attempts whose execution ended, classifies attempts whose execution ended without a seal, and resolves held attempts whose outcomes have become known.
+- **SP-111** An execution counts as ended only on the engine's affirmative answer, or after its run timeout has passed with the engine not knowing it. A failed lookup changes nothing ([unknown outcomes are resolved from the authoritative record](../../../docs/system/durability-and-recovery.md#required-behavior)).
+- **SP-115** Recovery of a model call reads the authoritative call and finance records and changes nothing until they are known; it then resolves the call as settled, released or held (H06).
+- **SP-112** An attempt whose execution ended without a seal becomes failed only when every model call is settled or released and every tool effect is resolved; otherwise it is held. Recovery never sends, regenerates or retries.
+- **SP-113** An attempt never started by its start deadline is ended as failed only with proof that no execution ran it.
+- **SP-114** A pass that does not finish within its run timeout ends, so it never prevents the next pass.
+
+### Execution modes
+
+Constrained by [scripted and live spending are separate](../../../docs/system/financial-integrity.md#required-behavior) and [engineering environment](../../../docs/system/engineering-environment.md).
+
+- **SP-120** A story is either live (a real model provider) or scripted (a provider-free model transport behind the same boundaries). Its mode is fixed at its start and every later step of the story uses it.
+- **SP-121** In both modes every mechanism is the real one (authorization, admission, durable execution, reservation, dispatch, settlement, publication); only the model transport differs.
+- **SP-122** Scripted mode is available only in the development deployment with a scripted transport configured. A mode that is not configured is refused with `mode_unavailable`, never substituted.
 
 ### Erasure
 
-- Lawful or security erasure of story content is one Story Play operation that removes the bytes everywhere they are referenced in that story; every reference then reads as erased, and nothing is substituted. An erased digest is never revived.
-- Once erasure commits, the affected execution performs no fresh writer read, edit, generation, dispatch or submission over the erased scope; recovery and settlement of what already happened still proceed.
-- Erasure never terminates an attempt that may have a paid effect in flight; the attempt is marked, cancellation is requested, and its operational history is deleted once it is closed or held.
-- The authoritative body is erased in the story store at once, and operational execution history is deleted. Encrypted, access-restricted claim copies held by the execution engine expire under their lifecycle bound; erasure does not promise immediate physical deletion of every infrastructure copy.
-- Settlement never depends on erased bytes; financial and recovery records keep digests, charges and states.
-- Story Play exposes erasure to no caller of its own choosing. Who may invoke it externally is unresolved with the participant data lifecycle owner ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure)) and with Document Collections withdrawal; no such authority is granted here.
+Constrained by [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
+
+- **SP-130** One Story Play operation erases a story's content held by Story Play: every passage, workspace revision, model input and output, and tool record of the story then reads as erased, and nothing is substituted. An erased content identity is never revived.
+- **SP-131** Erasure of an attempt with work in flight marks it and cancels it (SP-64); its financial records are kept, and settlement never depends on erased bytes.
+
+> **Needs clarification:** who may invoke erasure ([participant data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#erasure)). Story Play exposes the operation to no caller until that is decided.
 
 ### Development inspection
 
-- In the development deployment only, a developer on the configured allowlist who opted a story into inspection at launch can read that story's execution evidence: steps, tool effects, working revisions and diffs, publication changes, context metadata, expense and live preview, subject to the gates recorded in the README.
-- Every sensitive read and every preview batch is audited before disclosure; an audit failure closes disclosure and never fails the writer.
-- Designation, allowlist membership and current read access are re-checked on every read and on idle streams; revocation closes the stream.
-- Outside the development deployment, inspection routes, the developer stream and the preview sink do not exist, and an inspection or hold request at launch is refused.
+Constrained by [operator and developer access](../../../docs/system/identity-and-access.md#operator-and-developer-access) and [operator investigation](../../../docs/product/experience/operator-investigation.md).
+
+- **SP-140** In the development deployment only, a developer on the configured allowlist can inspect a story that was opted into inspection when it started: for each step, its attempts, model calls with their inputs and outputs, tool calls, workspace revisions and their differences, the published changes, and expense.
+- **SP-141** Allowlist membership, the story's opt-in and current read access are checked on every inspection read and every stream batch. Each disclosure is audited before it is returned; an audit failure withholds the disclosure and never affects the story.
+- **SP-142** Outside the development deployment, inspection reads and streams do not exist, and an opt-in request at start is refused with `inspection_unavailable` ([developer inspection exists only in development](../../../docs/system/security-boundaries.md#trust-boundaries)).
+- **SP-143** Inspection grants no starting, retrying, spending, publication, recovery or cancellation.
 
 ### Public surface
 
-**Public surface.** Each entry of the package's export map exports exactly the runtime names below and nothing else.
+- **SP-150** The package exports, through its export map: commands (start, choose, retry) with their refusal set; story reads (story view, story list, passages, one passage, the Library as of a passage); the progress subscription; Worker composition (activities, workflows, recovery schedule); browser-safe request and response schemas; development inspection; and its tables for the migration registry. Nothing else is exported. `(not built)`: the exact names per entry are fixed at construction and proven by the public-surface test.
 
-- **SP-1** `@offscreen/story-play` exports at runtime exactly `offscreenDeploymentSchema`, `publishPreparedOpening`, `readArchiveDocument`, `readArchiveDocuments`, `readDocumentHistory`, `verifyPreparedRelease`. Nothing else is exported.
-- **SP-2** `@offscreen/story-play/commands` exports at runtime exactly `AdmissionRefused`, `STORY_PLAY_LIVE_ADMISSION_REFUSALS`, `admitDecision`, `admitOpeningStart`, `admitRetry`, `commandQuoteSchema`, `effectiveSelectionSchema`, `launchInputSchema`, `launchSelectionSchema`, `launchStory`, `quoteCommand`, `quoteLaunch`, `quoteTtlSecondsSchema`, `readLaunchStatus`, `readOperationStatus`. Nothing else is exported.
-- **SP-3** `@offscreen/story-play/execution` exports at runtime exactly `LIVE_OPENROUTER_CHAT_ENDPOINT`, `LIVE_OPENROUTER_NATIVE_ROUTING`, `LIVE_ROUTE_DIGEST_RESTRICTIONS`, `LIVE_ROUTE_FINANCIAL_POLICY`, `WRITER_EXECUTION`, `composeStoryPlayAuthorities`, `ensureReconcileSchedule`, `microusdPerMillionTokensToUsd`, `openRouterProviderRouting`, `requirePolicyForMode`, `scriptedSelectionAllowed`, `startAdmitted`, `storyPlayRuntime`, `writerAdmissionPolicy`, `writerRouteConfigurationSchema`, `writerRoutesConfigurationSchema`. Nothing else is exported.
-- **SP-4** `@offscreen/story-play/activities` exports at runtime exactly `createActivities`, `storyTraceVocabulary`. Nothing else is exported.
-- **SP-5** `@offscreen/story-play/workflows` exports at runtime exactly `attemptWorkflow`, `reconcileWorkflow`. Nothing else is exported.
-- **SP-6** `@offscreen/story-play/db` exports at runtime exactly `ADMISSION_PURPOSES`, `ATTEMPT_START_STATES`, `ATTEMPT_STATUSES`, `COMMAND_KINDS`, `CONTENT_CLASSES`, `CONTENT_ENCODINGS`, `MAX_AT_HAND`, `MAX_CONTENT_DEPTH`, `OPENING_BLOCKS`, `PUBLICATION_DOCUMENT_ROLES`, `PUBLICATION_KINDS`, `PUBLICATION_PROVENANCES`, `STEP_STATUSES`, `TOOL_EFFECT_STATUSES`, `UNRESERVED_STEP_REASONS`, `WORKING_AREAS`, `WORKING_FILE_STATES`, `WORKING_REVISION_STATES`, `WORKING_SET_STATUSES`, `storyDiagnosticAccess`, `storyDiagnosticDesignation`, `storyPlayAdmission`, `storyPlayAttempt`, `storyPlayCommand`, `storyPlayContent`, `storyPlayStep`, `storyPlayToolEffect`, `storyPlayWorkingRevision`, `storyPublication`, `storyPublicationAtHand`, `storyPublicationDocument`, `storyRetainedDraft`, `workingFile`, `workingReceipt`, `workingSet`. Nothing else is exported.
-- **SP-7** `@offscreen/story-play/reads` exports at runtime exactly `StoryReadRefusal`, `listPublications`, `listStories`, `readHome`, `readPublication`, `readStoryView`. Nothing else is exported.
-- **SP-8** `@offscreen/story-play/schemas` exports at runtime exactly `ARCHIVE_HISTORY_PAGE_MAX`, `ATTEMPT_EXPENSE_ROWS_MAX`, `HOME_LAUNCHES_MAX`, `INSPECTION_EVENTS_MAX`, `INSPECTION_PAGE_BYTES`, `OPENING_POLICIES`, `PUBLICATIONS_PAGE_MAX`, `PUBLICATION_CHANGES_MAX`, `WORKBENCH_ATTEMPTS_MAX`, `archiveDocumentQuerySchema`, `archiveDocumentSchema`, `archiveHistoryQuerySchema`, `archiveHistorySchema`, `archivePageSchema`, `archiveQuerySchema`, `attemptEventsPageSchema`, `attemptEventsQuerySchema`, `attemptExpensePageSchema`, `attemptExpenseQuerySchema`, `attemptExpenseRowSchema`, `catalogueExperiencesSchema`, `catalogueProfilesSchema`, `catalogueTemplatesSchema`, `commandQuoteResponseSchema`, `commandQuoteSchema`, `commandReceiptSchema`, `creativeOptionsSchema`, `decisionRequestSchema`, `devCursorPattern`, `devEventSchema`, `effectiveSelectionSchema`, `executionModeSchema`, `homeLaunchSchema`, `homeViewSchema`, `inspectionAttemptStatusSchema`, `inspectionCoverageSchema`, `inspectionEffectSchema`, `inspectionEffectStatusSchema`, `inspectionPurposeSchema`, `inspectionStepSchema`, `inspectionStepStatusSchema`, `launchPhaseSchema`, `launchQuoteRequestSchema`, `launchQuoteResponseSchema`, `launchReceiptSchema`, `launchRequestSchema`, `launchSelectionSchema`, `launchViewSchema`, `microusdSchema`, `openingStartRequestSchema`, `operationStateSchema`, `operationViewSchema`, `phaseCapsSchema`, `playerEventSchema`, `playerPhaseSchema`, `problemSchema`, `publicationChangeSchema`, `publicationChangesPageSchema`, `publicationChangesQuerySchema`, `publicationPageSchema`, `publicationSchema`, `publicationSequenceSchema`, `publicationsQuerySchema`, `quoteTokenSchema`, `retryOfferSchema`, `retryRequestSchema`, `starterPinSchema`, `storyPageSchema`, `storySummarySchema`, `storyViewSchema`, `workbenchAttemptSchema`, `workbenchContextSchema`, `workbenchQuerySchema`, `workbenchSchema`. Nothing else is exported.
-- **SP-9** `@offscreen/story-play/progress` exports at runtime exactly `PLAYER_STREAM_LIMITS`, `PlayerStreamLimitError`, `createHintPublisher`, `createStreamLimits`, `hintChannel`, `openPlayerStream`, `readPlayerPhase`. Nothing else is exported.
-- **SP-10** `@offscreen/story-play/inspection` exports at runtime exactly `AuditUnavailable`, `DEV_STREAM_LIMITS`, `createPreviewDisclosure`, `createPreviewPublisher`, `devCapabilities`, `devChannel`, `inspectionConfigSchema`, `inspectionLaunchDeps`, `installPreviewPublisher`, `listAttemptEvents`, `openDevStream`, `readAttemptExpense`, `readDevEvents`, `readPublicationChanges`, `readWorkbench`. Nothing else is exported.
+## Owned data
+
+The interface specification is the schema in `src/db/` and its migrations ([stack data](../../../.agents/rules/stack-data.md)).
+
+- **SP-160** Story Play is the authority for a story's passages and their options, its steps and attempts, the choice made from each passage, model call and tool call records, workspaces and their revisions, the spoiler class of each published Library document version (Document Collections stores the documents and leaves disclosure classes to Story Play), and inspection opt-ins and audit records. Passages are identified by story and number, steps by story and base, attempts by step and ordinal.
+- **SP-161** A passage, its options, the choice made from it and the record of what it was published with are never changed or removed while the story exists, except by erasure (SP-130) ([history is immutable](../../../docs/product/story/continuity-and-history.md#invariants)).
+- **SP-162** For every passage, the exact state of the story at that passage stays readable for the story's lifetime: the passage, the Library edition, the documents at hand and the configuration it was written under. This is what a future fork starts from ([forks](../../../docs/product/story/continuity-and-history.md#forks)); no time-based expiry removes it.
+- **SP-163** The records of each step (attempts, model inputs and outputs, tool calls and results, workspace revisions, failures and refusals) are kept for the story's lifetime, whether or not anyone inspects them ([operator investigation](../../../docs/product/experience/operator-investigation.md#required-behavior)).
+- **SP-164** Missing, erased, corrupt and empty content are distinct and reported as such; nothing is reconstructed to look complete.
+- **SP-165** The access paths are: the current passage and its continuation state by story; passages by story and number, newest first; a step by story and base; attempts awaiting start, held or with ended executions, for recovery. Each is served by an index, not a scan of history ([work is bounded by construction](../../../docs/system/performance-and-capacity.md#required-behavior)).
 
 ## Invariants
 
-**Authorization.**
-
-- Every command, read and stream authorizes the actor against the current resource before reading or returning protected data. A missing or foreign story is a concealed not-found.
-- Only a current participant with decision authority can spend or progress a story. Reading, ownership or inspection grants neither.
-- Removing participation revokes it immediately and fences unfinished execution under the same serialization as publication; reinvitation never revives a fenced attempt ([story membership](../../../docs/system/identity-and-access.md#story-membership)).
-- Development inspection grants no spend, start, retry, publication, mutation, recovery, cancellation or access to anything other than the designated story.
-
-**Progression and identity.**
-
-- At most one admission per story boundary, one publication per admission and one publication per position.
-- Published passages, publication records, admitted intents, receipts and captured configuration are immutable. A historical identity is never reused or rewritten.
-- A foundation never offers intentions; an opening requires a foundation base; a continuation requires a passage base.
-- An offered intention is executable only from the playable head it was offered on.
-
-**Money and uncertainty.** (Usage owns the financial semantics; Story Play must not weaken them.)
-
-- Unknown provider expense, unknown execution effects and unknown commits are never treated as safely failed, as zero, or as success. They hold the attempt.
-- A fresh funded retry requires a resolved failure, applicable clearance and new consent.
-- A paid result or committed tool effect is never repeated, and a sealed result is never regenerated.
-- Known expense is recorded even when the output is invalid, cancelled or erased.
-- Story Play honors Usage's concurrency restrictions as they are selected and never works around them. The current selected restriction is one open live operation and one authorized, unsettled live attempt at a time (`live_busy`, [USG-50](../../commerce/usage/REQUIREMENTS.md#required-behavior)); it is Usage's, not a Story Play requirement.
-
-**Privacy and custody.**
-
-- Working changes, drafts and execution evidence are never visible to participants or to other stories. Content is never referenced across stories.
-- No private body appears in logs, metrics, traces, broker storage or unencrypted operational history. Hidden model reasoning is never captured. Credentials and provider secrets are never recorded.
-- Observations of documents carry scope, identity and revision, not paths or bodies.
-
-**History and evidence retention.**
-
-- Complete historical story state at every published boundary is kept for the story's lifetime, in production as well as development: enough to read it exactly and to start a future fork from it. No time-based expiry removes it.
-- Meaningful execution evidence (model outputs, tool inputs and results, served document versions, intermediate working revisions, retained and released drafts, failures and refusals) is kept for the story's lifetime, in production as well as development, independently of whether anyone inspects it.
-- Only optional evidence (model inputs not referenced by anything authoritative) may ever fall under a measured capacity limit, and only after it was captured, and its removal leaves a visible marker. Recovery evidence, finance records, sealed results, publications and checkpoint-referenced revisions are never removed by a limit.
-- Operational telemetry (traces, metrics, logs, engine history) is not product evidence and follows operational retention.
-- A content read follows every delta chain Story Play has written: the deepest chain it reads is never less than the deepest any write was permitted, under [Text Versioning's chain policy](../../foundation/text-versioning/CONTRACT.md#bounds) now or earlier. A longer chain reads as corrupt.
-- Missing, erased, corrupt, truncated and empty are distinct and reported as such; nothing is reconstructed to look complete.
-- Retention grants no access. Production raw evidence access is not authorized.
-
-**Concurrency and durability.**
-
-- Every admission, publication and effect commit is atomic with its records, and an acknowledged commit is durable.
-- Duplicate deliveries, retried activities, competing recovery passes and concurrent commands converge to one outcome.
-- Order of recorded evidence equals visibility order, so a reader resuming after an ordinal never skips a lower one.
+- **SP-170** At most one continuation per passage, one publication per step and one passage per number.
+- **SP-171** Model output is a proposal. Only publication changes what the story has established, and publication rechecks authority and the story's state in its own commit ([the model is not an authority](../../../docs/system/data-integrity.md#invariants)).
+- **SP-172** Unknown expense, an unknown effect or an unknown commit is never treated as failure, zero or success: it holds the attempt until evidence resolves it.
+- **SP-173** A paid model result or a committed tool effect is never repeated, and a sealed proposal is never regenerated.
+- **SP-174** Workspaces, model inputs and outputs and tool records are never visible to participants or to another story. No story content appears in logs, metrics, traces, broker messages or unencrypted execution history ([no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants)).
+- **SP-175** Every admission, effect and publication commits atomically with its records. Duplicate deliveries, retried activities, competing recovery passes and concurrent commands converge on one outcome.
+- **SP-176** Story Play serializes with Stories' membership and configuration changes in the order Stories states ([serialized changes](../../../packages/domain/stories/REQUIREMENTS.md#invariants)) and takes Usage's locks in Usage's order.
 
 ## Bounds
 
-Values marked **policy** are selected to satisfy a requirement and change only through their owner with evidence; they are not requirements in themselves.
+Values marked **Policy** are proposed by the tech lead to satisfy the requirement beside them and are kept in the source of the unit that enforces them; they change with evidence, not by edit here. SP-193 to SP-196 bound what one passage and one step can make the system store and read ([work is bounded by construction](../../../docs/system/performance-and-capacity.md#required-behavior)); their numbers carry no product meaning.
 
-| Bound                                 | Kind                                  | Value and scope                                                                                                                                                               |
-| ------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Story Prompt                          | **limit** (product, owned by Stories) | 24,000 UTF-16 code units, stored without truncation                                                                                                                           |
-| Launch and quote request body         | limit (FSX §4.2)                      | 256 KiB on the two launch routes; every other route keeps the global limit                                                                                                    |
-| Offered intentions per passage        | limit                                 | 0 to 4 (not built: 1 to 4)                                                                                                                                                    |
-| Documents at hand after a publication | policy                                | at most 20                                                                                                                                                                    |
-| Active retained drafts per story      | policy                                | 32 drafts and 8 MiB                                                                                                                                                           |
-| Working sets and files                | policy                                | 8 open sets per story, 512 entries per set, 8 MiB per file, 8 MiB live candidate bytes per set                                                                                |
-| Writer turn                           | policy                                | 60 steps, 120 tool attempts, 4 calls per step, per-tool input and output byte bounds, cumulative result bytes, final-output reserve and submission attempts (`WRITER_POLICY`) |
-| Spend per phase and per dispatch      | policy (route configuration)          | caps carried by the quote and refused above (`live_cap_exceeded`, `live_dispatch_cap_exceeded`)                                                                               |
-| Quote lifetime                        | policy                                | default and maximum 10 minutes                                                                                                                                                |
-| Execution run                         | policy                                | 24-hour run timeout                                                                                                                                                           |
-| Recovery pass                         | policy                                | every 60 s, at most 50 rows per class, rows older than 30 s, 10-minute run timeout                                                                                            |
-| Participant progress stream           | policy                                | 2 per user per story, 20 per process, 64 queued events, 15 s heartbeat                                                                                                        |
-| Developer stream                      | policy                                | 64 queued batches or 256 KiB, preview at most 5 batches/s of 4 KiB each, 15 s heartbeat, re-authorization at least every 15 s                                                 |
-| Writer step (`WRITER_EXECUTION`)      | policy                                | 1 MiB step input, 8 MiB execution-history cutoff, 65,536 output tokens per step, 5-minute step deadline, at most 2 physical tries per step                                    |
-| Funded throughput                     | policy (Usage)                        | one open live operation and one authorized, unsettled live attempt at a time; scripted unrestricted                                                                           |
+- **SP-191** **Limit:** the Story Prompt is Stories' 24,000 UTF-16 code units, never truncated ([bounds](../../../docs/product/story/configuration.md#bounds)).
+- **SP-192** **Limit:** a passage offers 2 to 5 options ([first increment](../../../ROADMAP.md#current-direction--first-increment-of-storyhand)); fewer options, reading on and an ending are held (Not required).
+- **SP-193** **Limit:** an option label is at most 120 characters and its known cost and risk at most 500. **Policy.**
+- **SP-194** **Limit:** a passage is at most 100,000 UTF-16 code units. **Policy.**
+- **SP-195** **Limit:** at most 20 documents at hand after a passage. **Policy.**
+- **SP-196** **Limit:** a workspace holds at most 512 files and 8 MiB per file. **Policy.**
+- **SP-197** **Limit:** the Storyteller's work per attempt (steps, tool calls, tokens, deadline) and the cap per step come from the execution policy carried with the admission. **Policy:** writer and route configuration.
+- **SP-198** **Limit:** progress subscriptions per user and story, and per process; queued notices per subscription; heartbeat interval. **Policy.**
+- **SP-199** **Limit:** the recovery pass's interval, rows per pass and run timeout. **Policy.**
 
-No capacity or latency objective is selected yet: no admission latency, publication latency, concurrent stories per worker or evidence growth target. Measurement in scripted mode comes before any limit on optional evidence.
+> **Needs clarification:** how long the first passage and an ordinary next passage may take, and when a wait is shown as taking longer than expected ([responsiveness](../../../docs/product/policies/responsiveness.md#required-behavior)). No latency or capacity objective is selected.
 
 ## Best effort
 
-- **Live preview** of model output to a designated developer is attempted. Its loss, throttling or failure never blocks, retries, settles or cancels paid work, and it is never evidence.
-- **Progress hints** to an open browser are attempted. A missed hint is recovered by the next read; the hint never carries content.
-- **Activity diagnostics** (start and end records, metadata-only traces) are reported to host callbacks. A failing callback is ignored and never changes an Activity result. A record's absence does not mean nothing happened.
-- **The Storyteller trace vocabulary** (`storyTraceVocabulary`) is Story Play's: every span name, attribute key and string value an Activity trace may carry. Every trace it reports is in that vocabulary, so the [metadata tracer](../../foundation/observability/REQUIREMENTS.md#required-behavior) exports it rather than dropping it.
+- **SP-180** A change notice to an open browser is attempted after every commit that changes what the story view shows. A lost notice is recovered by the next read.
+- **SP-181** Live preview of model output to a designated developer (SP-140) is attempted ([the model work it ran](../../../docs/product/experience/operator-investigation.md#required-behavior)). Its loss never blocks, retries, settles or cancels paid work, and it is never evidence.
+- **SP-182** Activity diagnostics (start and end of each durable activity, metadata only) are reported to the host ([diagnosability](../../../docs/system/observability-and-operability.md#required-behavior)). A failing report never changes an activity's result.
 
 ## Not required
 
-- **Forking** a story from a historical publication is a future capability. Story Play must retain its prerequisites (above), but fork execution, the Collections copy operation it needs, and fork UI are outside this package's current requirements.
-- Mechanics, clocks, autonomy, free-text intentions, multiplayer, spoiler disclosure and recaps are outside the current narrative-only scope; the broader product intent in [vision](../../../docs/product/foundations/vision.md) is not revoked.
-- **Terminal abandonment** of an attempt (permanently refusing its seal) and the alternative retry under a held reservation are held decisions, not requirements.
-- **Production investigation** of evidence belongs to a future, separately owned administration capability.
-- Money semantics (accounts, limits, operations, reservations, settlement and flags) belong to Usage; provider transport, guards and preview caps to Models; turn execution to Agents; document and edition semantics, and withdrawal of adopted sources, to Document Collections; story identity and configuration to Stories; profiles and skills to Storyteller.
-- Physical layout, table shapes, lock identifiers, schedules and helper modules are realization, not requirements. Public imports and persisted relations that consumers rely on are contracts and change only with their consumers.
+- **Held for later increments, intended and not rejected** (their prerequisites above are kept):
+  - forks ([continuity and history](../../../docs/product/story/continuity-and-history.md#forks)); SP-162 retains what a fork needs;
+  - several participants in one story ([participation](../../../docs/product/story/participation.md#participants)); every statement above is per participant;
+  - rules families and mechanics ([mechanics](../../../docs/product/story/mechanics.md));
+  - adjustments during a story: switching profile, adopting a newer revision, a guidance note ([adjusting a story](../../../docs/product/storyteller/profiles-and-settings.md#adjusting-a-story));
+  - research assistants ([writing skills and research assistants](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants));
+  - reading on, an ending the Storyteller decides, and a passage with fewer than two options (held by the first increment's scope) ([continuing a story](../../../docs/product/story/options-and-choices.md#continuing-a-story));
+  - revealing spoiler-sensitive documents in the story archive (SP-96 withholds them until then), recaps, history search, contextual details, media;
+  - the participant's own export and deletion of their stories ([own data is never restricted](../../../docs/product/policies/access-and-entitlements.md#invariants)): SP-130 is the mechanism; the invoking authority is the open question above, owned by the participant data lifecycle.
+- Steering in a participant's own words ([options and choices](../../../docs/product/story/options-and-choices.md#not-required)).
+- Semantic search, a fixed set of Library documents, or storing the Storyteller's private reasoning.
+- Production investigation of step records: a later operator capability with its own grants.
+- What the other owners in the opening line do. Table shapes, lock identifiers, schedules and internal modules are realization.

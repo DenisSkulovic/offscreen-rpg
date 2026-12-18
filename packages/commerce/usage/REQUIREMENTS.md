@@ -73,6 +73,11 @@ Usage is the one authority over money spent on external providers. It answers "m
 - **USG-33** `closeOperation(operationId, execution, outcome)` closes an open operation as `delivered` or `failed`, releasing every reserved attempt and the unreserved remainder; authorized attempts stay held. Closing again with the same outcome returns `closed`; with the other, `conflict`.
 - **USG-34** `clearance(operationId)` returns `clear` only when the operation is closed, none of its attempts is reserved or authorized, and none of its flags is unacknowledged. Otherwise it returns `blocked` with every reason.
 
+**Step result clearance.** Selected by the [generation-step design](../../../work/open/story-play-generation-step/PROPOSAL.md); its consumer is Story Play's [SP-66](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step).
+
+- **USG-56** Inside `financeTransaction`, a trusted composer can read one exact physical attempt by its operation, attempt key and binding: its state, its settlement and whether a flag is open on it. It reports `clear` only when the attempt is settled with no unacknowledged flag. It does not consult current spending eligibility, does not require the operation to be closed and never stands in for `clearance` (USG-34). `(not built)`
+- **USG-57** A reservation call that names an expected existing attempt only verifies that attempt against its original facts. If the attempt is missing, differs or is no longer reserved, the call refuses and allocates nothing. `(not built)`
+
 **Reads.**
 
 - **USG-35** `readOperation` returns one operation, found by id or by task key, with its attempts, their costs, measurements, flags and who booked each cost (the runtime or the operator), and its totals: the exact settled USD, and settled, reserved for attempts, unreserved and held micro-USD. It writes nothing.

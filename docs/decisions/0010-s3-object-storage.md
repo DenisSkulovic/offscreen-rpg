@@ -15,7 +15,7 @@ Object storage was not new to the project. The 2026-09-17 architecture listed S3
 
 ## Decision drivers
 
-- **Bounded execution history.** A step whose input exceeds its bound, or an attempt whose history reaches its cutoff, sends no further step ([writing execution](../../packages/domain/story-play/REQUIREMENTS.md#writing-execution)).
+- **Bounded execution history.** A step whose input exceeds its bound, or an attempt whose history reaches its cutoff, sends no further step ([writing execution](../../packages/domain/story-play/REQUIREMENTS.md#the-storytellers-step)).
 - **Erasure with a stated bound.** Encrypted, access-restricted claim copies held for the execution engine expire under their lifecycle bound ([erasure](../../packages/domain/story-play/REQUIREMENTS.md#erasure)).
 - **Write-once bytes, owned keys.** The storage package does conditional immutable writes and exact bounded reads; callers own keys, authorization and reconciliation ([object storage requirements](../../packages/foundation/object-storage/REQUIREMENTS.md#required-behavior)).
 - **Portability.** The same code runs against a local provider and a hosted one.

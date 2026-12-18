@@ -15,11 +15,11 @@ The [durable writer design (DUR-D01)](https://github.com/DenisSkulovic/offscreen
 
 ## Decision drivers
 
-- **Durable start and exact executor.** Admitted work starts after its transaction commits, a missed start is found by recovery, and every step verifies the one execution bound to the attempt ([writing execution](../../packages/domain/story-play/REQUIREMENTS.md#writing-execution)).
+- **Durable start and exact executor.** Admitted work starts after its transaction commits, a missed start is found by recovery, and every step verifies the one execution bound to the attempt ([writing execution](../../packages/domain/story-play/REQUIREMENTS.md#the-storytellers-step)).
 - **A paid step is sent at most once.** No automatic retry of a potentially sent attempt; an unknown outcome is reconciled ([durability and recovery](../system/durability-and-recovery.md#required-behavior)).
 - **Bounded recovery.** A periodic pass starts pending attempts and resolves ended ones; an execution counts as ended only on the engine's report or after its run timeout ([recovery](../../packages/domain/story-play/REQUIREMENTS.md#recovery)).
 - **Convergence.** Duplicate deliveries, retried activities and competing recovery passes converge to one outcome ([Story Play invariants](../../packages/domain/story-play/REQUIREMENTS.md#invariants)).
-- **Cancellation.** Checked before every step, tool call and dispatch ([writing execution](../../packages/domain/story-play/REQUIREMENTS.md#writing-execution)).
+- **Cancellation.** Checked before every step, tool call and dispatch ([writing execution](../../packages/domain/story-play/REQUIREMENTS.md#the-storytellers-step)).
 - **Maintainability.** Prefer a maintained engine over writing durable continuation, timers and step history by hand.
 
 ## Considered options
@@ -72,6 +72,6 @@ The workflows and activities live in the story-play package. The Worker applicat
 - [Building blocks](../architecture/building-blocks.md)
 - [Continuing a story](../architecture/runtime/continuing-a-story.md)
 - [Solution strategy: durable work is admitted before it runs](../architecture/solution-strategy.md#p7-durable-work-is-admitted-before-it-runs)
-- [Writing execution](../../packages/domain/story-play/REQUIREMENTS.md#writing-execution)
+- [Writing execution](../../packages/domain/story-play/REQUIREMENTS.md#the-storytellers-step)
 - [Temporal platform](../../infra/kubernetes/platform/temporal/REQUIREMENTS.md#required-behavior)
 - [Compatibility and delivery: durable execution](../system/compatibility-and-delivery.md#durable-execution)

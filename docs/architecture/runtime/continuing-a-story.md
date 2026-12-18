@@ -2,8 +2,10 @@
 
 **Type:** runtime flow view. **Concern:** how does a participant's choice become the next published passage, and what happens when part of it fails? Starting a story reuses the same execution ([starting a story](starting-a-story.md)).
 
+> _Target_ ([Story Play renewal](../../../work/open/story-play-renewal/PROPOSAL.md), owner-approved 2026-12-18). This view describes the current source. In the target there is no quote step and no command key. The choice names its passage and option and echoes the maximum the story view showed. A repeated choice is recognised from that identity before any admission check. A retry names the failed attempt and continues in the same workspace.
+
 **Requirements this flow keeps:**
-- [Continuing a story](../../../packages/domain/story-play/REQUIREMENTS.md#continuing-a-story), [commands, quotes and consent](../../../packages/domain/story-play/REQUIREMENTS.md#commands-quotes-and-consent), [writing execution](../../../packages/domain/story-play/REQUIREMENTS.md#writing-execution) and [publication](../../../packages/domain/story-play/REQUIREMENTS.md#publication) (Story Play).
+- [Continuing a story](../../../packages/domain/story-play/REQUIREMENTS.md#continuing-a-story), [commands, quotes and consent](../../../packages/domain/story-play/REQUIREMENTS.md#admitting-a-step), [writing execution](../../../packages/domain/story-play/REQUIREMENTS.md#the-storytellers-step) and [publication](../../../packages/domain/story-play/REQUIREMENTS.md#publication) (Story Play).
 - [Financial integrity: required behavior](../../system/financial-integrity.md#required-behavior) and [invariants](../../system/financial-integrity.md#invariants) (spending).
 - [Data integrity: required behavior](../../system/data-integrity.md#required-behavior) (command identity, reads and progress hints) and [invariants](../../system/data-integrity.md#invariants) (an acknowledgement is not a committed result).
 

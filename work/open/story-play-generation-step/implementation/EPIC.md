@@ -6,10 +6,10 @@
 
 **Repository anchors (2026-12-09 refresh):** integration `main` `d451115475a97449c3948ff8f68ba9356891cf6d`; design branch `design/story-play-generation-step` (pre-ratification persistence `8361020946ddacb0e009f250798dc06f0d2830d5`); defended candidate merge `8b7208fd99d44caf1ff12c040bba083968975122`.
 
-| Change                                                          | Status                                                                          | Gate                                                                                                                        |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| [2026-12-09 ratification record](spg-d01-ratification/ISSUE.md) | Done (documentation)                                                            | Owner direction 2026-12-09                                                                                                  |
-| [SPG-01](spg-01-generation-step-replacement/ISSUE.md)           | PLANNER-BLOCKED (focused review closed all eight original findings; G0 remains) | Cross-package canonical contract convergence, actual counterpart availability, focused G0 confirmation and named commission |
+| Change                                                          | Status                                                                         | Gate                                                                                                                        |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| [2026-12-09 ratification record](spg-d01-ratification/ISSUE.md) | Done (documentation)                                                           | Owner direction 2026-12-09                                                                                                  |
+| [SPG-01](spg-01-generation-step-replacement/ISSUE.md)           | CANCELLED 2026-12-18 (renewal D6; semantics carried into the requirement sets) | Cross-package canonical contract convergence, actual counterpart availability, focused G0 confirmation and named commission |
 
 ## TEMPORAL-OPS-01 supersession
 

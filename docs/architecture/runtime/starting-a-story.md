@@ -2,7 +2,9 @@
 
 **Type:** runtime flow view. **Concern:** how does a new story reach its first passage, from a prepared experience or from a Story Prompt, and what happens when the opening cannot run? Each generated mission runs like a continuation ([continuing a story](continuing-a-story.md)).
 
-**Requirements this flow keeps:** [starting a story](../../../packages/domain/story-play/REQUIREMENTS.md#starting-a-story) and [commands, quotes and consent](../../../packages/domain/story-play/REQUIREMENTS.md#commands-quotes-and-consent) (Story Play); [financial integrity](../../system/financial-integrity.md#required-behavior) (spending).
+> _Target_ ([Story Play renewal](../../../work/open/story-play-renewal/PROPOSAL.md), owner-approved 2026-12-18). This view describes the current source. In the target, a Story Prompt start creates the story and admits one opening step in one transaction. That step writes the Library's foundation and passage 1, which publish together; a failure is retried in the same workspace. There is no foundation publication, automatic opening admission, blocked opening, quote or consent. A prepared start is unchanged.
+
+**Requirements this flow keeps:** [starting a story](../../../packages/domain/story-play/REQUIREMENTS.md#starting-a-story) and [commands, quotes and consent](../../../packages/domain/story-play/REQUIREMENTS.md#admitting-a-step) (Story Play); [financial integrity](../../system/financial-integrity.md#required-behavior) (spending).
 
 ## Prepared experience
 
