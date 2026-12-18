@@ -7,9 +7,8 @@ import {
   requireModeOffered,
   type Funded,
 } from './admit.js';
-import { modeOf } from './read-start.js';
 import { afterCommit, runFunded } from './run.js';
-import { lockAndAuthorize } from './story.js';
+import { lockAndAuthorize, storyMode } from './story.js';
 import {
   Refused,
   refuse,
@@ -65,7 +64,7 @@ async function admitRetry(funded: Funded, input: RetryInput): Promise<Retried> {
   }
   const { config, tx, actor } = funded;
   const kind = found.step.kind === 'opening' ? 'opening' : 'continuation';
-  const mode = modeOf(found.step.mode);
+  const mode = await storyMode(tx, input.storyId);
   requireModeOffered(config, mode);
   const cap = await requireAdmissible(tx, config, actor, {
     kind,

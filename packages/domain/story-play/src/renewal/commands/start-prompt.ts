@@ -6,7 +6,7 @@ import {
 } from '@offscreen/stories';
 import { UNTITLED_STORY_TITLE } from '@offscreen/stories/schemas';
 import { defaultProfile, type ProfilePin } from '@offscreen/storyteller';
-import { storyStep } from '../db/tables/progression.js';
+import { storySetting, storyStep } from '../db/tables/progression.js';
 import type { StartInput } from '../schemas/shapes.js';
 import {
   admitAttempt,
@@ -96,14 +96,17 @@ async function admitOpening(
   });
   await lockStoryRoot(tx, storyId);
   const capture = await readCaptureForAdmission(tx, storyId, 1);
+  await tx.insert(storySetting).values({
+    storyId,
+    mode: input.mode,
+    inspect: input.inspect === true,
+  });
   const stepId = randomUUID();
   await tx.insert(storyStep).values({
     id: stepId,
     storyId,
     base: 0,
     kind: 'opening',
-    mode: input.mode,
-    inspect: input.inspect === true,
     configurationRevision: capture.configurationRevision,
     capture: captureOf(capture),
   });

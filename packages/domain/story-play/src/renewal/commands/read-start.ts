@@ -3,14 +3,12 @@ import {
   latestAttempt,
   mayPlay,
   openingStep,
+  storyMode,
   type StoryAttemptRow,
 } from './story.js';
 import { activityOf } from '../schemas/proposal.js';
 import { FAILURE_REASONS, type StepState } from '../schemas/shapes.js';
 import type { Actor, Mode, StepKind, StoryPlayConfig, Tx } from './shared.js';
-
-export const modeOf = (mode: string): Mode =>
-  mode === 'live' ? 'live' : 'scripted';
 
 export type StartState =
   | { readonly state: 'not_found' }
@@ -69,7 +67,7 @@ async function stateIn(
       ? undefined
       : stepStateOf(
           config,
-          { kind: 'opening', mode: modeOf(step.mode) },
+          { kind: 'opening', mode: await storyMode(tx, storyId) },
           attempt,
         );
   if (shown === undefined) {

@@ -8,7 +8,9 @@ import {
 import { resolveBuiltinRelease, type ProfilePin } from '@offscreen/storyteller';
 import { z } from 'zod';
 import { publishPrepared } from '../publication/publish-prepared.js';
+import { storySetting } from '../db/tables/progression.js';
 import type { Customization, StartInput } from '../schemas/shapes.js';
+import { requireModeOffered } from './admit.js';
 import { afterCommit, runPlain } from './run.js';
 import {
   earlierCreation,
@@ -18,6 +20,7 @@ import {
   type Started,
 } from './start-shared.js';
 import {
+  Refused,
   refuse,
   type Actor,
   type Result,
@@ -102,6 +105,15 @@ async function create(
     return await replayOf(tx, input, created.storyId);
   }
   await lockStoryRoot(tx, created.storyId);
+  requireModeOffered(config, input.mode);
+  if (input.inspect === true && config.deployment !== 'development') {
+    throw new Refused(refuse('inspection_unavailable'));
+  }
+  await tx.insert(storySetting).values({
+    storyId: created.storyId,
+    mode: input.mode,
+    inspect: input.inspect === true,
+  });
   await publishPrepared(tx, {
     storyId: created.storyId,
     experience,

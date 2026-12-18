@@ -1,5 +1,5 @@
 {
-  "id": "b6482188-500c-4b5c-afe2-e20824b2d1e3",
+  "id": "eaa72762-f749-4e4c-bda8-25f314c97687",
   "prevId": "9449d2f3-ce43-482d-adb3-0e030aa40f5d",
   "version": "7",
   "dialect": "postgresql",
@@ -6925,6 +6925,64 @@
       },
       "isRLSEnabled": false
     },
+    "public.story_setting": {
+      "name": "story_setting",
+      "schema": "",
+      "columns": {
+        "story_id": {
+          "name": "story_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inspect": {
+          "name": "inspect",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "story_setting_story_id_fkey": {
+          "name": "story_setting_story_id_fkey",
+          "tableFrom": "story_setting",
+          "tableTo": "story",
+          "columnsFrom": [
+            "story_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "story_setting_mode_check": {
+          "name": "story_setting_mode_check",
+          "value": "mode in ('live', 'scripted')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.story_step": {
       "name": "story_step",
       "schema": "",
@@ -6952,19 +7010,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "mode": {
-          "name": "mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "inspect": {
-          "name": "inspect",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "configuration_revision": {
           "name": "configuration_revision",
@@ -7048,10 +7093,6 @@
           "name": "story_step_kind_check",
           "value": "kind in ('opening', 'continuation')"
         },
-        "story_step_mode_check": {
-          "name": "story_step_mode_check",
-          "value": "mode in ('live', 'scripted')"
-        },
         "story_step_base_check": {
           "name": "story_step_base_check",
           "value": "base >= 0"
@@ -7059,10 +7100,6 @@
         "story_step_opening_base_check": {
           "name": "story_step_opening_base_check",
           "value": "(kind = 'opening') = (base = 0)"
-        },
-        "story_step_inspect_check": {
-          "name": "story_step_inspect_check",
-          "value": "kind = 'opening' or inspect = false"
         }
       },
       "isRLSEnabled": false

@@ -8,7 +8,7 @@ import {
 import type { ProfilePin } from '@offscreen/storyteller';
 import { storytellerProfileRevision } from '@offscreen/storyteller/db';
 import type { StartInput } from '../schemas/shapes.js';
-import { mayPlay, openingStep } from './story.js';
+import { mayPlay, openingStep, storySetting } from './story.js';
 import {
   refuse,
   type Actor,
@@ -107,12 +107,14 @@ export async function replayOf(
   input: StartInput,
   storyId: string,
 ): Promise<Result<Started>> {
-  const step = await openingStep(tx, storyId);
+  const setting = await storySetting(tx, storyId);
   if (
-    step !== undefined &&
-    (step.mode !== input.mode || step.inspect !== (input.inspect === true))
+    setting === undefined ||
+    setting.mode !== input.mode ||
+    setting.inspect !== (input.inspect === true)
   ) {
     return refuse('start_conflict');
   }
+  const step = await openingStep(tx, storyId);
   return { storyId, stepId: step?.id ?? null, replayed: true };
 }

@@ -134,6 +134,25 @@ export const storyChoice = pgTable(
   ],
 );
 
+/** The story's mode (SP-120) and inspection opt-in (SP-140), written once by either start. */
+export const storySetting = pgTable(
+  'story_setting',
+  {
+    storyId: uuid('story_id').primaryKey(),
+    mode: text('mode').notNull(),
+    inspect: boolean('inspect').notNull().default(false),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'story_setting_story_id_fkey',
+      columns: [t.storyId],
+      foreignColumns: [story.id],
+    }).onDelete('restrict'),
+    check('story_setting_mode_check', inList('mode', STEP_MODES)),
+  ],
+);
+
 export const storyStep = pgTable(
   'story_step',
   {
@@ -141,8 +160,6 @@ export const storyStep = pgTable(
     storyId: uuid('story_id').notNull(),
     base: integer('base').notNull(),
     kind: text('kind').notNull(),
-    mode: text('mode').notNull(),
-    inspect: boolean('inspect').notNull().default(false),
     configurationRevision: integer('configuration_revision').notNull(),
     capture: jsonb('capture').notNull(),
     publishedPassage: integer('published_passage'),
@@ -165,13 +182,11 @@ export const storyStep = pgTable(
       t.publishedPassage,
     ),
     check('story_step_kind_check', inList('kind', STEP_KINDS)),
-    check('story_step_mode_check', inList('mode', STEP_MODES)),
     check('story_step_base_check', sql`base >= 0`),
     check(
       'story_step_opening_base_check',
       sql`(kind = 'opening') = (base = 0)`,
     ),
-    check('story_step_inspect_check', sql`kind = 'opening' or inspect = false`),
   ],
 );
 

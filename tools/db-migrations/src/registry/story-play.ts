@@ -17,6 +17,7 @@ export {
   storyRetainedDraft,
   storyPassage,
   storyChoice,
+  storySetting,
   storyStep,
   storyAttempt,
   storyModelCall,

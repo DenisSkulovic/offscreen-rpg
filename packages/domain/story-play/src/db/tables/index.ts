@@ -71,6 +71,7 @@ export {
   storyAttempt,
   storyChoice,
   storyPassage,
+  storySetting,
   storyStep,
 } from '../../renewal/db/tables/progression.js';
 export {

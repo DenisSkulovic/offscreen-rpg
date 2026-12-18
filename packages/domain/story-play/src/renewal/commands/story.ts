@@ -7,6 +7,7 @@ import {
 import {
   storyAttempt,
   storyPassage,
+  storySetting as storySettingTable,
   storyStep,
 } from '../db/tables/progression.js';
 import {
@@ -14,7 +15,6 @@ import {
   refuse,
   type Actor,
   type Mode,
-  type StoryPlayConfig,
   type Tx,
 } from './shared.js';
 
@@ -83,19 +83,22 @@ export async function latestAttempt(tx: Tx, stepId: string) {
 
 export type StoryAttemptRow = typeof storyAttempt.$inferSelect;
 
-/**
- * The story's fixed mode (SP-120) is the mode of its first step. A prepared story has no step
- * and records no mode, so its mode is the deployment's default: a gap held with the owner of
- * the tables (SP-14 and SP-120 together).
- */
-export async function storyMode(
+/** The story's mode (SP-120) and inspection opt-in (SP-140), written once by its start. */
+export async function storySetting(
   tx: Tx,
-  config: StoryPlayConfig,
   storyId: string,
-): Promise<Mode> {
-  const step = await openingStep(tx, storyId);
-  if (step !== undefined) {
-    return step.mode === 'live' ? 'live' : 'scripted';
+): Promise<{ mode: Mode; inspect: boolean } | undefined> {
+  const [row] = await tx
+    .select({ mode: storySettingTable.mode, inspect: storySettingTable.inspect })
+    .from(storySettingTable)
+    .where(eq(storySettingTable.storyId, storyId));
+  return row && { mode: row.mode === 'live' ? 'live' : 'scripted', inspect: row.inspect };
+}
+
+export async function storyMode(tx: Tx, storyId: string): Promise<Mode> {
+  const setting = await storySetting(tx, storyId);
+  if (setting === undefined) {
+    throw new Error(`story ${storyId} has no setting`);
   }
-  return config.deployment === 'release' ? 'live' : 'scripted';
+  return setting.mode;
 }

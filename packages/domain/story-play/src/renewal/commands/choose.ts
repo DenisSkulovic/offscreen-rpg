@@ -67,7 +67,7 @@ async function admitContinuation(
 ): Promise<Admitted> {
   const { tx, config, actor } = funded;
   const { storyId } = input;
-  const mode = await storyMode(tx, config, storyId);
+  const mode = await storyMode(tx, storyId);
   requireModeOffered(config, mode);
   const cap = await requireAdmissible(tx, config, actor, {
     kind: 'continuation',
@@ -81,7 +81,6 @@ async function admitContinuation(
     storyId,
     base: input.passage,
     kind: 'continuation',
-    mode,
     configurationRevision: capture.configurationRevision,
     capture: captureOf(capture),
   });

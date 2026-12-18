@@ -89,13 +89,19 @@ CREATE TABLE "story_passage" (
 	CONSTRAINT "story_passage_authored_step_check" CHECK ((provenance = 'authored') = (step_id is null))
 );
 --> statement-breakpoint
+CREATE TABLE "story_setting" (
+	"story_id" uuid PRIMARY KEY NOT NULL,
+	"mode" text NOT NULL,
+	"inspect" boolean DEFAULT false NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "story_setting_mode_check" CHECK (mode in ('live', 'scripted'))
+);
+--> statement-breakpoint
 CREATE TABLE "story_step" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"story_id" uuid NOT NULL,
 	"base" integer NOT NULL,
 	"kind" text NOT NULL,
-	"mode" text NOT NULL,
-	"inspect" boolean DEFAULT false NOT NULL,
 	"configuration_revision" integer NOT NULL,
 	"capture" jsonb NOT NULL,
 	"published_passage" integer,
@@ -103,10 +109,8 @@ CREATE TABLE "story_step" (
 	CONSTRAINT "story_step_story_id_base_key" UNIQUE("story_id","base"),
 	CONSTRAINT "story_step_story_id_published_passage_key" UNIQUE("story_id","published_passage"),
 	CONSTRAINT "story_step_kind_check" CHECK (kind in ('opening', 'continuation')),
-	CONSTRAINT "story_step_mode_check" CHECK (mode in ('live', 'scripted')),
 	CONSTRAINT "story_step_base_check" CHECK (base >= 0),
-	CONSTRAINT "story_step_opening_base_check" CHECK ((kind = 'opening') = (base = 0)),
-	CONSTRAINT "story_step_inspect_check" CHECK (kind = 'opening' or inspect = false)
+	CONSTRAINT "story_step_opening_base_check" CHECK ((kind = 'opening') = (base = 0))
 );
 --> statement-breakpoint
 CREATE TABLE "story_text" (
@@ -170,6 +174,7 @@ ALTER TABLE "story_model_call" ADD CONSTRAINT "story_model_call_result_text_id_f
 ALTER TABLE "story_passage" ADD CONSTRAINT "story_passage_story_id_fkey" FOREIGN KEY ("story_id") REFERENCES "public"."story"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "story_passage" ADD CONSTRAINT "story_passage_text_id_fkey" FOREIGN KEY ("text_id") REFERENCES "public"."story_text"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "story_passage" ADD CONSTRAINT "story_passage_step_id_fkey" FOREIGN KEY ("step_id") REFERENCES "public"."story_step"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "story_setting" ADD CONSTRAINT "story_setting_story_id_fkey" FOREIGN KEY ("story_id") REFERENCES "public"."story"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "story_step" ADD CONSTRAINT "story_step_story_id_fkey" FOREIGN KEY ("story_id") REFERENCES "public"."story"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "story_step" ADD CONSTRAINT "story_step_configuration_fkey" FOREIGN KEY ("story_id","configuration_revision") REFERENCES "public"."story_configuration"("story_id","revision") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "story_text" ADD CONSTRAINT "story_text_story_id_fkey" FOREIGN KEY ("story_id") REFERENCES "public"."story"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -190,8 +195,8 @@ CREATE INDEX "story_text_base_id_idx" ON "story_text" USING btree ("base_id");--
 CREATE INDEX "story_workspace_revision_step_id_revision_idx" ON "story_workspace_revision" USING btree ("step_id","revision");--> statement-breakpoint
 ALTER TABLE "story_text" ALTER COLUMN "payload" SET STORAGE EXTERNAL;--> statement-breakpoint
 -- Nothing the renewal stores is deleted by the runtime role. Passages, choices, workspace revisions,
--- inspection audit rows and document classes are insert-only (SP-161); text changes only by erasure.
-REVOKE DELETE ON TABLE "public"."story_passage", "public"."story_choice", "public"."story_step", "public"."story_attempt", "public"."story_model_call", "public"."story_tool_call", "public"."story_workspace_revision", "public"."story_document_class", "public"."story_inspection_audit", "public"."story_text" FROM "game_runtime";--> statement-breakpoint
-REVOKE UPDATE ON TABLE "public"."story_passage", "public"."story_choice", "public"."story_workspace_revision", "public"."story_document_class", "public"."story_inspection_audit" FROM "game_runtime";--> statement-breakpoint
+-- inspection audit rows and document classes and the story setting are insert-only (SP-161); text changes only by erasure.
+REVOKE DELETE ON TABLE "public"."story_passage", "public"."story_choice", "public"."story_setting", "public"."story_step", "public"."story_attempt", "public"."story_model_call", "public"."story_tool_call", "public"."story_workspace_revision", "public"."story_document_class", "public"."story_inspection_audit", "public"."story_text" FROM "game_runtime";--> statement-breakpoint
+REVOKE UPDATE ON TABLE "public"."story_passage", "public"."story_choice", "public"."story_setting", "public"."story_workspace_revision", "public"."story_document_class", "public"."story_inspection_audit" FROM "game_runtime";--> statement-breakpoint
 REVOKE UPDATE ON TABLE "public"."story_text" FROM "game_runtime";--> statement-breakpoint
 GRANT UPDATE ("base_id", "payload", "erased_at") ON TABLE "public"."story_text" TO "game_runtime";
