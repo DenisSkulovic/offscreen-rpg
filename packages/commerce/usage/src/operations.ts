@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, getTableColumns, sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/db';
+import type { Executor, Tx } from '@offscreen/db';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { usageAccount, usageAttempt, usageOperation } from './db/tables.js';
 import {
@@ -122,7 +122,7 @@ export async function updateOperationMoney(
  * concurrent live spending is qualified and authorized.
  */
 export async function liveBusy(
-  tx: Tx,
+  tx: Executor,
   what: 'operation' | 'call',
 ): Promise<boolean> {
   const { rows } = await tx.execute(
