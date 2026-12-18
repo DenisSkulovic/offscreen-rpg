@@ -77,6 +77,8 @@ Tests: the files above with `DB_TEST_ADMIN_URL`: `pnpm --filter @offscreen/story
 Gate: pnpm check:structure
 Stop: a Stories, Entitlements or Usage call that cannot run with `financeTransaction`'s `tx`.
 
+**T02 record:** `23e0c6475`, harness bodies; first database run under T03 found and fixed its defects. **T03 record:** `9405f4675` (Stories STY-4, STY-5: `invalid-input` for malformed settings, `invalid-settings` for a prepared origin's ceiling, locks or preset), `c23ffb654`, `4d5aa90f7`, `967023b8a`, `ae0df4976`, `9473a43e2`, `105fe8fd6`. Stories unit 51 and PostgreSQL 34 PASS; legacy Story Play unit 437/437; typecheck, eslint and `pnpm check:structure` PASS. Story Play integration on a throwaway PostgreSQL 18.7: `starting` 4/25, `admitting` 5/18, `continuing` 0/14, `retrying` 0/18; every failure waits on T04 (reads, `publishPrepared`) or SPR-04 harness members, and open live operations left by earlier cases (`writer_busy`, `live_busy`) wait on SPR-04's `runAttempt`. SP-13's test was corrected to the real customization model (Stories' creative settings under the experience's ceiling and locks), not a requirement change. Every legacy command file was rewritten, not reused: it depends on quotes, receipts and the command table the target removes. Found on main: the checked-in novelist `profile.json` skill digests no longer match the skill files, so `publishBuiltinProfile` refuses it (`skill-mismatch`); the harness patches the digests; a separate fix is owed.
+
 ### T04 | publication and reads | Ready after T02
 
 Mechanism: `publishStep`, `publishPrepared`, the story view, lists, passages, the Library as of a passage, and spoiler classes.
@@ -92,7 +94,7 @@ Algorithm. `publishStep(attemptId, execution)` runs one `financeTransaction`, in
 5. `closeOperation(delivered)` with the attempt's execution. `closed` continues. `conflict` (the operation was already closed as failed, for example by a cancellation) throws, so nothing publishes, and returns `cancelled`. `execution_mismatch`, `operation_missing` and `invalid_input` are defects and throw. Then `clearance(tx, operationId)`. If it is `blocked`, throw `NotYetClear`, so the whole transaction rolls back, and return `pending`: the caller (SPR-04) publishes again later, and nothing is regenerated (SP-80, SP-82).
 6. After commit: `notify`.
 
-`publishPrepared` runs inside the start's body: `commitManagedEdition` with the experience's documents, then `story_passage` 1 with `authored` provenance and no step.
+`publishPrepared` runs inside the start's body: `commitManagedEdition` with the experience's documents, then `story_passage` 1 with `authored` provenance and no step. Also yours: the `story_setting` table in migration 0022 (unapplied, so edited in place) with the mode and opt-in columns removed from `story_step`; both starts write it, and `storyMode` reads it (no deployment-default fallback). `publishPrepared` keeps the signature T03's stub declares.
 Tests: reading, owned-data and the publication cases a prepared story drives. The rest are accepted at SPR-04.
 Gate: pnpm check:structure
 Stop: a Document Collections publication that cannot join the transaction (DC-34 says it can).
