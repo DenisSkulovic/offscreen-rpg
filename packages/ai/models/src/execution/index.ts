@@ -1,6 +1,7 @@
 // Public `@offscreen/models/execution` entry (CONTRACT): the transport and the step invoker.
 export { createTransport, TransportRefused } from './transport.js';
 export type {
+  GenerationScript,
   LiveTransportConfig,
   ScriptedTransportConfig,
   Transport,

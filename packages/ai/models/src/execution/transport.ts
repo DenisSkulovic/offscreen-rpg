@@ -3,6 +3,12 @@
 // sends nothing when refused. It never follows a redirect, bounds the response and reports the provider effect id off
 // the consumer path. `readGeneration` reads the provider's record of one generation, for the supplier's charge.
 
+/** A scripted provider's record of one generation, answered in place of the provider's `GET`. */
+export type GenerationScript = (
+  generationId: string,
+  signal: AbortSignal,
+) => Response | Promise<Response>;
+
 /** A scripted provider: answers the exact permitted request bytes, never reaching a network. */
 export type WireScript = (wire: Uint8Array) => Response | Promise<Response>;
 
@@ -21,6 +27,8 @@ export type LiveTransportConfig = TransportBounds & {
 export type ScriptedTransportConfig = TransportBounds & {
   readonly kind: 'scripted';
   readonly script: WireScript;
+  /** The scripted provider's generation record for an effect id; without it a scripted step's charge is unresolved. */
+  readonly generation?: GenerationScript;
 };
 export type TransportConfig = LiveTransportConfig | ScriptedTransportConfig;
 
@@ -125,7 +133,9 @@ function buildTransport(config: TransportConfig): Transport {
       }
       return response;
     };
-    readGeneration = () => undefined;
+    const { generation } = config;
+    readGeneration = (id, signal) =>
+      generation && Promise.resolve(generation(id, signal));
   } else {
     apiKey = config.apiKey;
     send = (wire, request, signal) =>
