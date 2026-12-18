@@ -129,6 +129,7 @@ const COMPOSER_REFUSALS = {
   execution_mismatch: 'forbidden',
   envelope_exceeded: 'forbidden',
   attempts_exhausted: 'forbidden',
+  reservation_mismatch: 'forbidden',
   attempt_missing: 'forbidden',
   not_authorized: 'forbidden',
   evidence_required: 'forbidden',

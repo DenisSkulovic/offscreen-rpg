@@ -27,6 +27,6 @@ Tests: write USG-56 and USG-57 specification tests first (unit and the PostgreSQ
 Gate: pnpm check:structure
 Stop: if an existing caller depends on `reserveAttempt` allocating on a replay, stop and report it.
 
-**T01 record:** `6db8deab8`; unit suite PASS (18), `pnpm check:structure` PASS; the PostgreSQL suite (`attempt-clearance.integration.ts`) NOT RUN: no disposable database in the session. One line outside Usage, forced by the type check: `reservation_mismatch` in `apps/api/src/http/refusal-codes.ts`, replaced by SPR-05's table. Joins the integration branch after the PostgreSQL suite passes.
+**T01 record:** `6db8deab8`; unit suite PASS (18), `pnpm check:structure` PASS; the Usage PostgreSQL suite PASS 53/53 on a throwaway PostgreSQL 18.7 (2026-12-18). One line outside Usage, forced by the type check: `reservation_mismatch` in `apps/api/src/http/refusal-codes.ts`, replaced by SPR-05's table. Joined the integration branch as `c9dcfe626`; API and Usage typecheck and `pnpm check:structure` PASS on the merged tree.
 
 **Closure:** joins the integration branch with its suites passing; the Usage README source map names the two functions.

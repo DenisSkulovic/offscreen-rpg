@@ -17,7 +17,7 @@ Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined. **State:
 | `packages/web/stories` (start, launch status, quotes)                                                           | **Modify:** start with the echoed maximum and client key; start state by client key; quote and launch code goes     |
 | `packages/web/story-play` (now screen, history, commands, progress)                                             | **Modify:** the echoed-maximum command record, the opening state, the new states                                    |
 | `packages/web/story-workbench`, `packages/web/library`                                                          | **Modify:** read the new inspection and Library reads                                                               |
-| `src/legacy/`, `test/legacy/`, the old tables, legacy exports and the old Models paths only legacy used         | **Remove**                                                                                                          |
+| the old source and tests, the old tables, legacy exports and the old Models paths only legacy used              | **Remove**                                                                                                          |
 | `test/spec/target.ts`                                                                                           | **Modify:** re-exports of the package's own types and entries                                                       |
 | `tools/db-migrations` registry, `infra/development` provisioning test                                           | **Modify:** the new tables only                                                                                     |
 
@@ -56,10 +56,11 @@ Stop: a workbench view that needs data inspection does not expose (report; do no
 ### T04 | retirement | Ready after T02, T03
 
 Mechanism: the deletion of everything legacy and the second migration.
-Outcome: `src/legacy/`, `test/legacy/`, the legacy exports and the Models paths only legacy used are deleted; migration `0023_story_play_legacy_drop.sql` drops the old tables; the export map is exactly the six target entries; `target.ts` re-exports; `pnpm repo:footprint` reported.
+Outcome: the old source and tests (everything in `src/` and `test/` outside `src/renewal/`, `test/spec/` and `test/fixtures/`), the legacy exports and the Models paths only legacy used are deleted; migration `0023_story_play_legacy_drop.sql` drops the old tables; the export map is exactly the six target entries; `target.ts` re-exports; `pnpm repo:footprint` reported.
 Algorithm: before the drop runs against any existing development database, D5's condition: every Usage operation referencing a legacy attempt is settled or accounted, else that database is reset whole.
 Tests: `test:spec` (SP-150 now passes); every Story Play spec suite; Knip clean.
 Gate: pnpm check:structure
+Then `src/renewal/*` moves to `src/`, and the entries and the spec loaders follow it.
 Stop: any remaining importer of a legacy path.
 
 ### T05 | scripted acceptance and documentation | Ready after T04

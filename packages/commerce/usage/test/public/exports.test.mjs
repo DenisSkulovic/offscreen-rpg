@@ -28,8 +28,9 @@ test('USG-53 the administration entry exposes exactly the eight runtime names', 
   ]);
 });
 
-test('USG-54 the composition entry exposes exactly the twelve runtime names', () => {
+test('USG-54 the composition entry exposes exactly the thirteen runtime names', () => {
   assert.deepEqual(names('@offscreen/usage/composition'), [
+    'attemptClearance',
     'authorizeAttempt',
     'bindExecution',
     'checkHeadroom',
