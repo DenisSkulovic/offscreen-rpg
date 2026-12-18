@@ -4,20 +4,20 @@ The public surface the [baseline](../../../packages/domain/story-play/REQUIREMEN
 
 ## Entries
 
-| Entry          | Runtime names                                       | Consumer                         |
-| -------------- | --------------------------------------------------- | -------------------------------- |
-| `.`            | `createStoryPlay`, `STORY_PLAY_REFUSALS`            | API                              |
-| `./worker`     | `createStoryPlayWorker`, `STORY_PLAY_TASK_QUEUE`    | Worker                           |
-| `./workflows`  | `stepAttemptWorkflow`, `recoveryWorkflow`           | Worker (bundled by path)         |
-| `./inspection` | `createInspection`                                  | API and Worker, development only |
-| `./schemas`    | the browser-safe request and response schemas below | web packages, API                |
-| `./db`         | the tables                                          | migration registry               |
+| Entry          | Runtime names                                                                                                                  | Consumer                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| `.`            | `createStoryPlay`, `STORY_PLAY_REFUSALS`                                                                                       | API                              |
+| `./worker`     | `createStoryPlayWorker`, `STORY_PLAY_TASK_QUEUE`                                                                               | Worker                           |
+| `./workflows`  | `stepAttemptWorkflow`, `recoveryWorkflow`                                                                                      | Worker (bundled by path)         |
+| `./inspection` | `createInspection`                                                                                                             | API and Worker, development only |
+| `./schemas`    | the browser-safe request and response schemas below, `checkProposal` (SP-61, SP-62, SP-192 to SP-195) and `activityOf` (SP-92) | web packages, API, tests         |
+| `./db`         | the tables                                                                                                                     | migration registry               |
 
 Nothing else is exported.
 
 ## `createStoryPlay(config): StoryPlay`
 
-`config`: `db`; `release` (the starter release); `policy` (the execution policy: per mode, per step kind, the cap and the work limits, SP-31 and SP-197); `modes` (which modes this deployment offers, SP-122); `startAttempt(attemptId)` (starts durable execution after commit, SP-50; may fail); `notify(storyId)` (best effort, SP-180); `clock`.
+`config`: `db`; `release` (the starter release); `deployment` (`development` or `release`, SP-122 and SP-142); `policy` (the execution policy: per mode, per step kind, the cap and the work limits, SP-31 and SP-197); `modes` (which modes this deployment offers, SP-122); `startAttempt(attemptId)` (starts durable execution after commit, SP-50; may fail); `notify(storyId)` (best effort, SP-180); `clock`.
 
 Every method takes the authenticated `actor` (`{ userId }`) first. A method resolves to a result value; it throws only for an infrastructure failure, never for a refusal.
 
@@ -31,15 +31,17 @@ Every method takes the authenticated `actor` (`{ userId }`) first. A method reso
 | `listStories(actor, cursor?)`                                       |                                                                                                                                                                               | `{ items: StorySummary[], next? }`                                                                                        | SP-97                          |
 | `listPassages(actor, storyId, before?)`                             |                                                                                                                                                                               | `{ items: PassageSummary[], next? }` newest first                                                                         | SP-94                          |
 | `readPassage(actor, storyId, number)`                               |                                                                                                                                                                               | `Passage`                                                                                                                 | SP-95                          |
-| `readLibrary(actor, storyId, number, cursor?)`                      |                                                                                                                                                                               | ordinary documents live at that passage's edition                                                                         | SP-96                          |
-| `readLibraryDocument(actor, storyId, number, documentId, version?)` |                                                                                                                                                                               | the exact version, or its history up to the passage                                                                       | SP-96                          |
+| `readLibrary(actor, storyId, number, cursor?)`                      |                                                                                                                                                                               | ordinary documents live at that passage's edition, each marked whether it is at hand                                      | SP-96                          |
+| `readLibraryDocument(actor, storyId, number, documentId, version?)` |                                                                                                                                                                               | the exact version as of that passage                                                                                      | SP-96                          |
+| `readLibraryHistory(actor, storyId, number, documentId)`            |                                                                                                                                                                               | its versions up to that passage, oldest first                                                                             | SP-96                          |
+| `eraseStory(storyId)`                                               | trusted, no actor: called by the story's erasure                                                                                                                              | resolves when Story Play's content is erased                                                                              | SP-130, SP-131                 |
 | `subscribe(actor, storyId, signal)`                                 |                                                                                                                                                                               | an async iterable of `{ storyId }`                                                                                        | SP-100, SP-101                 |
 
 A refusal is `{ refused: <code> }`, with `until` for `daily_steps_used_up` and `maximum` for `maximum_changed`.
 
 ## Refusal codes (`STORY_PLAY_REFUSALS`)
 
-`invalid_input`, `not_found`, `profile_unavailable`, `experience_unavailable`, `customization_not_offered`, `start_conflict`, `mode_unavailable`, `inspection_unavailable`, `already_chosen`, `out_of_date`, `not_offered`, `maximum_changed`, `live_writing_unavailable`, `daily_steps_used_up`, `allowance_used_up`, `writing_unavailable`, `step_in_progress`, `writer_busy`, `not_retryable`, `outcome_uncertain`.
+`invalid_input`, `not_found`, `profile_unavailable`, `experience_unavailable`, `customization_not_offered`, `start_conflict`, `mode_unavailable`, `inspection_unavailable`, `already_chosen`, `out_of_date`, `not_offered`, `maximum_changed`, `live_writing_unavailable`, `daily_steps_used_up`, `allowance_used_up`, `writing_unavailable`, `writer_busy`, `not_retryable`, `outcome_uncertain`.
 
 `not_found` covers a missing story, a story the actor cannot read, and a play command by a reader without play capability (SP-33, SP-39, SP-99).
 
@@ -54,17 +56,37 @@ StoryView     = { storyId; title; mode;
                   passage: Passage | null;                          // null before passage 1 (SP-89)
                   continuation: StepState | null;                   // the step from the current passage, or the opening
                   next: { maximum: Microusd; blocked?: 'live_writing_unavailable' | { code: 'daily_steps_used_up'; until: string } } | null }
-Passage       = { number; title?: string; text: string; options: Option[]; chosen?: number;
-                  provenance: 'authored' | 'storyteller'; profile: { id; revision } | null; edition: number; publishedAt }
+Passage       = { number; title?: string; text: string; content: 'present' | 'erased' | 'corrupt'; options: Option[]; chosen?: number;
+                  provenance: 'authored' | 'storyteller'; profile: { id; revision } | null; settings: Record<string, string>; edition: number; publishedAt }
 PassageSummary = { number; title?; preview: string; publishedAt }
 StorySummary  = { storyId; title; profileName?; state: 'being_started' | 'opening_failed' | 'playable' }
 ```
 
-`Microusd` is a decimal integer string. `risk` is the option's known cost and risk.
+`Microusd` is a decimal integer string. `content` keeps erased and corrupt content distinct from empty text (SP-164); a library document carries the same field. `risk` is the option's known cost and risk.
 
 ## The Storyteller's tools (SP-54)
 
 `library_list`, `library_search`, `library_read`, `library_history`, `passage_read`, `workspace_list`, `workspace_read`, `workspace_write`, `workspace_edit`, `workspace_move`, `workspace_delete`, `skill`, `skill_read`, `submit`.
+
+Inputs. `library` names a reference Library; absent, the story's own. Every path is relative to its Library or the workspace.
+
+| Tool               | Input                                                      | Result                                                                              |
+| ------------------ | ---------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `library_list`     | `{ library?, prefix?, cursor? }`                           | entries `{ path, version }`, next cursor                                            |
+| `library_search`   | `{ query, library? }`                                      | matches `{ path, version, line, excerpt }`; `{ matches: [] }` when nothing is found |
+| `library_read`     | `{ path, library?, version? }`                             | the exact text and version                                                          |
+| `library_history`  | `{ path, library? }`                                       | versions up to the base                                                             |
+| `passage_read`     | `{ number }`                                               | the passage as published                                                            |
+| `workspace_list`   | `{}`                                                       | files `{ path, revision }`                                                          |
+| `workspace_read`   | `{ path, revision? }`                                      | text                                                                                |
+| `workspace_write`  | `{ path, text }`                                           | the new revision                                                                    |
+| `workspace_edit`   | `{ path, find, replace }` (`find` must occur exactly once) | the new revision                                                                    |
+| `workspace_move`   | `{ from, to }`                                             | the new revision                                                                    |
+| `workspace_delete` | `{ path }`                                                 | the new revision                                                                    |
+| `skill`            | `{ name }`                                                 | the skill's instructions                                                            |
+| `skill_read`       | `{ name, file }`                                           | a file of that skill                                                                |
+
+A tool refusal (a missing path, a bound reached, an ambiguous `find`) is a result the Storyteller sees, not an attempt failure.
 
 `submit` input:
 
@@ -76,6 +98,10 @@ StorySummary  = { storyId; title; profileName?; state: 'being_started' | 'openin
   remove: string[];                                // Library paths
   atHand: string[] }                               // Library paths, at most 20
 ```
+
+## Inspection (`./inspection`)
+
+`createInspection({ db, deployment, allowlist, audit })` returns `null` outside development (SP-142). Otherwise it returns `listSteps(developer, storyId)` (each step's attempts, model calls with input and output, tool calls with their state, and workspace revisions, with what each attempt publishes and has spent) and `preview(developer, attemptId, signal)` (the live model output stream, SP-181). Every read and stream checks the allowlist, the story's opt-in and current read access, and is audited; a failed audit withholds (SP-141). Every denial is `not_found`, identical whatever the reason.
 
 ## Worker (`./worker`)
 

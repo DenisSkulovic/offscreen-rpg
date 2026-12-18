@@ -2,7 +2,7 @@
 
 **Standing:** **owner-approved 2026-12-18** ("proceed" on the decision briefing): D1 to D6 as recommended, with D2 option A, the roadmap's scope. [Design review 01](reviews/design-review-01.md) was REVISE, and every finding is answered here ([disposition](#review-01-disposition)). The revision was not re-reviewed before approval. The baseline is promoted into the [Story Play set](../../../packages/domain/story-play/REQUIREMENTS.md) and its dependents. Next: the specification tests, then a construction epic. Approval authorizes neither live spending nor merging into `main`. Nothing here authorizes source changes. Rigor level 3 ([rigor levels](../../../WORKFLOW.md#rigor-levels)): a redesign of the package that composes money, durable execution and the story's authoritative history.
 
-**Candidate requirement set:** [E1-REQUIREMENTS.md](E1-REQUIREMENTS.md). Reviews go in `reviews/`.
+**Requirement set:** baselined as [Story Play requirements](../../../packages/domain/story-play/REQUIREMENTS.md). Target interface: [E1-INTERFACE.md](E1-INTERFACE.md); verification plan: [VERIFICATION.md](VERIFICATION.md). Reviews go in `reviews/`.
 
 ## Problem
 

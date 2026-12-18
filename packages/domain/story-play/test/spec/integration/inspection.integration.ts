@@ -1,0 +1,426 @@
+// Specification: development inspection, SP-140 to SP-143, and the best-effort preview,
+// SP-181 and SP-182 (VERIFICATION.md, Integration).
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, describe, it } from 'node:test';
+import {
+  call,
+  MODEL_FAILURE,
+  provision,
+  submitting,
+  tools,
+  type Harness,
+  type Participant,
+} from '../harness.js';
+import { isRefusal, type Inspection, type Result } from '../target.js';
+
+const PROMPT = 'A harbor town where the bells ring backwards.';
+
+function granted<T>(result: Result<T>): T {
+  if (isRefusal(result)) {
+    assert.fail(`refused: ${result.refused}`);
+  }
+  return result;
+}
+
+function inspectionOf(h: Harness, developer: Participant): Inspection {
+  const inspection = h.inspection(developer);
+  assert.ok(inspection !== null, 'no inspection in this deployment');
+  return inspection;
+}
+
+/** Starts a story that opts into inspection and returns it with its opening attempt, not yet run. */
+async function inspectedOpening(
+  h: Harness,
+  owner: Participant,
+  inspect = true,
+) {
+  const started = granted(
+    await h.play.start(owner, {
+      clientKey: randomUUID(),
+      mode: 'scripted',
+      maximum: h.policy.opening.scripted.cap,
+      source: { kind: 'prompt', prompt: PROMPT },
+      ...(inspect ? { inspect: true as const } : {}),
+    }),
+  );
+  const attemptId = h.started.at(-1);
+  assert.ok(attemptId !== undefined, 'no attempt was started');
+  return { storyId: started.storyId, attemptId };
+}
+
+describe('development inspection', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ deployment: 'development' });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  it('SP-140 shows an opted-in story’s steps with attempts, calls, tool calls and workspace revisions, audited as granted', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await inspectedOpening(h, owner);
+    const steps = [
+      tools(
+        call('workspace_write', { path: 'passage.md', text: 'First draft.' }),
+      ),
+      tools(
+        call('workspace_write', { path: 'passage.md', text: 'Second draft.' }),
+      ),
+      tools(
+        call('submit', {
+          passage: { file: 'passage.md' },
+          options: [{ label: 'Wait' }, { label: 'Go' }],
+          publish: [],
+          remove: [],
+          atHand: [],
+        }),
+      ),
+    ];
+    assert.deepEqual(await h.runAttempt(attemptId, h.storyteller(steps)), {
+      state: 'published',
+      passage: 1,
+    });
+
+    const audits = h.audits.length;
+    const listed = granted(
+      await inspectionOf(h, owner).listSteps(owner, storyId),
+    );
+    assert.deepEqual(h.audits.slice(audits), [
+      { developer: owner.userId, storyId, granted: true },
+    ]);
+
+    assert.equal(listed.length, 1);
+    const [step] = listed;
+    assert.ok(step !== undefined);
+    assert.deepEqual(
+      step.attempts.map((a) => a.attemptId),
+      [attemptId],
+    );
+    const [attempt] = step.attempts;
+    assert.ok(attempt !== undefined);
+    assert.equal(attempt.calls.length, 3);
+    assert.ok(
+      attempt.calls[0]?.input.includes(PROMPT),
+      'the first model input is not shown',
+    );
+    assert.ok(attempt.calls.every((c) => c.output !== null));
+    assert.deepEqual(
+      attempt.toolCalls.map((t) => [t.name, t.state]),
+      [
+        ['workspace_write', 'applied'],
+        ['workspace_write', 'applied'],
+        ['submit', 'applied'],
+      ],
+    );
+    const drafts = step.workspace.filter((f) => f.path === 'passage.md');
+    assert.deepEqual(
+      drafts.map((f) => f.text),
+      ['First draft.', 'Second draft.'],
+    );
+    assert.ok((drafts[1]?.revision ?? 0) > (drafts[0]?.revision ?? 0));
+  });
+
+  it('SP-140 shows what each attempt publishes and what it spent', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await inspectedOpening(h, owner);
+    const steps = [
+      tools(
+        call('workspace_write', { path: 'passage.md', text: 'Lamps.' }),
+        call('workspace_write', { path: 'draft.md', text: 'The lamp ledger.' }),
+      ),
+      tools(
+        call('submit', {
+          passage: { file: 'passage.md' },
+          options: [{ label: 'Wait' }, { label: 'Go' }],
+          publish: [
+            { file: 'draft.md', path: 'notes/ledger.md', spoiler: false },
+          ],
+          remove: [],
+          atHand: [],
+        }),
+      ),
+    ];
+    await h.runAttempt(attemptId, h.storyteller(steps));
+
+    const listed = granted(
+      await inspectionOf(h, owner).listSteps(owner, storyId),
+    );
+    const attempt = listed[0]?.attempts[0];
+    assert.ok(attempt !== undefined);
+    assert.deepEqual(
+      attempt.published.map((d) => d.path),
+      ['notes/ledger.md'],
+    );
+    assert.match(attempt.expense, /^\d+$/);
+    assert.equal(attempt.expense, (await h.operationOf(attemptId))?.charged);
+  });
+  it(
+    'SP-140 the differences between workspace revisions (needs target: InspectionStep.workspace entries carrying their difference from the previous revision, or a diff method)',
+    { todo: true },
+  );
+
+  it('SP-140 SP-141 shows nothing, audited as denied, when the developer is not allowlisted, the story did not opt in or the developer cannot read it', async () => {
+    const owner = await h.participant();
+    const optedIn = await inspectedOpening(h, owner);
+    const plain = await inspectedOpening(h, owner, false);
+    const listed = await h.participant();
+    const notAllowlisted = await h.addMember(optedIn.storyId, owner, ['read']);
+    const notOptedIn = await h.addMember(plain.storyId, owner, ['read']);
+    const outsider = await h.participant();
+
+    const cases = [
+      {
+        name: 'not allowlisted',
+        developer: notAllowlisted,
+        storyId: optedIn.storyId,
+        read: () =>
+          inspectionOf(h, listed).listSteps(notAllowlisted, optedIn.storyId),
+      },
+      {
+        name: 'not opted in',
+        developer: notOptedIn,
+        storyId: plain.storyId,
+        read: () =>
+          inspectionOf(h, notOptedIn).listSteps(notOptedIn, plain.storyId),
+      },
+      {
+        name: 'no read access',
+        developer: outsider,
+        storyId: optedIn.storyId,
+        read: () =>
+          inspectionOf(h, outsider).listSteps(outsider, optedIn.storyId),
+      },
+    ];
+    const answers: unknown[] = [];
+    for (const denied of cases) {
+      const audits = h.audits.length;
+      const answer = await denied.read();
+      assert.deepEqual(answer, { refused: 'not_found' }, denied.name);
+      answers.push(answer);
+      assert.deepEqual(
+        h.audits.slice(audits),
+        [
+          {
+            developer: denied.developer.userId,
+            storyId: denied.storyId,
+            granted: false,
+          },
+        ],
+        denied.name,
+      );
+    }
+    // The three denials do not reveal which condition failed.
+    assert.deepEqual(answers[1], answers[0]);
+    assert.deepEqual(answers[2], answers[0]);
+  });
+
+  it('SP-141 refuses the developer after read access is removed, on the next read', async () => {
+    const owner = await h.participant();
+    const { storyId } = await inspectedOpening(h, owner);
+    const developer = await h.addMember(storyId, owner, ['read']);
+    const inspection = inspectionOf(h, developer);
+    granted(await inspection.listSteps(developer, storyId));
+
+    await h.removeMember(storyId, owner, developer);
+    const audits = h.audits.length;
+    assert.deepEqual(await inspection.listSteps(developer, storyId), {
+      refused: 'not_found',
+    });
+    assert.deepEqual(h.audits.slice(audits), [
+      { developer: developer.userId, storyId, granted: false },
+    ]);
+  });
+
+  it('SP-143 grants the developer no starting, retrying, spending, publication, recovery or cancellation', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await inspectedOpening(h, owner);
+    await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
+    const developer = await h.addMember(storyId, owner, ['read']);
+    const inspection = inspectionOf(h, developer);
+    assert.deepEqual(Object.keys(inspection).sort(), ['listSteps', 'preview']);
+
+    const view = granted(await h.play.readStory(owner, storyId));
+    assert.ok(view.continuation?.state === 'failed');
+    const retry = view.continuation.retry;
+    granted(await inspection.listSteps(developer, storyId));
+    const started = h.started.length;
+    const operation = await h.operationOf(attemptId);
+
+    assert.deepEqual(
+      await h.play.retry(developer, {
+        storyId,
+        attemptId: retry.attemptId,
+        maximum: retry.maximum,
+      }),
+      { refused: 'not_found' },
+    );
+    await h.recover({ executionEnded: true });
+
+    assert.equal(h.started.length, started);
+    assert.deepEqual(await h.operationOf(attemptId), operation);
+    assert.deepEqual(granted(await h.play.readStory(owner, storyId)), view);
+  });
+});
+
+describe('the preview of model output', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ deployment: 'development' });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  it('SP-181 SP-143 a lost preview never blocks or changes the paid work', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await inspectedOpening(h, owner);
+    const controller = new AbortController();
+    granted(
+      await inspectionOf(h, owner).preview(owner, attemptId, controller.signal),
+    );
+    controller.abort();
+
+    const end = await h.runAttempt(
+      attemptId,
+      h.storyteller(submitting({ text: 'Bells.' })),
+    );
+
+    assert.deepEqual(end, { state: 'published', passage: 1 });
+    assert.equal((await h.operationOf(attemptId))?.state, 'delivered');
+    assert.equal(
+      granted(await h.play.readStory(owner, storyId)).passage?.text,
+      'Bells.',
+    );
+  });
+
+  it('SP-141 SP-181 refuses a preview of a story that did not opt in, audited as denied', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await inspectedOpening(h, owner, false);
+    const audits = h.audits.length;
+    const answer = await inspectionOf(h, owner).preview(
+      owner,
+      attemptId,
+      new AbortController().signal,
+    );
+    assert.deepEqual(answer, { refused: 'not_found' });
+    assert.deepEqual(h.audits.slice(audits), [
+      { developer: owner.userId, storyId, granted: false },
+    ]);
+  });
+
+  it('SP-182 reports the start and end of each activity of the attempt, metadata only', async () => {
+    const owner = await h.participant();
+    const { attemptId } = await inspectedOpening(h, owner);
+    await h.runAttempt(
+      attemptId,
+      h.storyteller(submitting({ text: 'Bells ring.' })),
+    );
+
+    const reported = h.diagnostics.filter((d) => d.attemptId === attemptId);
+    assert.ok(reported.some((d) => d.phase === 'start'));
+    assert.ok(reported.some((d) => d.phase === 'end'));
+    for (const diagnostic of reported) {
+      assert.deepEqual(Object.keys(diagnostic).sort(), [
+        'activity',
+        'attemptId',
+        'phase',
+      ]);
+    }
+    assert.ok(!JSON.stringify(h.diagnostics).includes('Bells ring.'));
+  });
+});
+
+for (const [sink, options] of [
+  ['SP-181 preview', { previewFails: true }],
+  ['SP-182 diagnostics', { diagnosticsFail: true }],
+] as const) {
+  describe(`a failing ${sink} sink`, () => {
+    let h: Harness;
+    before(async () => {
+      h = await provision({ deployment: 'development', ...options });
+    });
+    after(async () => {
+      await h.cleanup();
+    });
+
+    it(`${sink} failing never changes an attempt’s result`, async () => {
+      const owner = await h.participant();
+      const { storyId, attemptId } = await inspectedOpening(h, owner);
+      await inspectionOf(h, owner).preview(
+        owner,
+        attemptId,
+        new AbortController().signal,
+      );
+
+      const end = await h.runAttempt(
+        attemptId,
+        h.storyteller(submitting({ text: 'Fog.' })),
+      );
+
+      assert.deepEqual(end, { state: 'published', passage: 1 });
+      assert.equal((await h.operationOf(attemptId))?.state, 'delivered');
+      assert.equal(
+        granted(await h.play.readStory(owner, storyId)).passage?.text,
+        'Fog.',
+      );
+    });
+  });
+}
+
+describe('an audit that fails', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ deployment: 'development', auditFails: true });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  it('SP-141 withholds the disclosure and never affects the story', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await inspectedOpening(h, owner);
+    await h.runAttempt(
+      attemptId,
+      h.storyteller(submitting({ text: 'Quiet.' })),
+    );
+    const view = granted(await h.play.readStory(owner, storyId));
+
+    const answer = await inspectionOf(h, owner).listSteps(owner, storyId);
+
+    assert.ok(isRefusal(answer), 'a disclosure was returned without its audit');
+    assert.deepEqual(granted(await h.play.readStory(owner, storyId)), view);
+    const maximum = await h.maximumFor(owner, storyId);
+    granted(
+      await h.play.choose(owner, { storyId, passage: 1, option: 0, maximum }),
+    );
+  });
+});
+
+describe('the release deployment', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ deployment: 'release', modes: ['live'] });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  it('SP-142 has no inspection, and refuses an opt-in at start as inspection_unavailable with nothing created', async () => {
+    const owner = await h.participant({ liveWriting: true });
+    assert.equal(h.inspection(owner), null);
+
+    const answer = await h.play.start(owner, {
+      clientKey: randomUUID(),
+      mode: 'live',
+      maximum: h.policy.opening.live.cap,
+      source: { kind: 'prompt', prompt: PROMPT },
+      inspect: true,
+    });
+
+    assert.deepEqual(answer, { refused: 'inspection_unavailable' });
+    assert.deepEqual((await h.play.listStories(owner)).items, []);
+    assert.equal(h.started.length, 0);
+  });
+});

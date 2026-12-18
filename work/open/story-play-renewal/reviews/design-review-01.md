@@ -1,6 +1,6 @@
 # Design review 01 | Story Play renewal E1
 
-**Reviewer:** independent design reviewer (read-only agent), 2026-12-18. **Reviewed:** the first E1 drafts of [PROPOSAL.md](../PROPOSAL.md) and [E1-REQUIREMENTS.md](../E1-REQUIREMENTS.md) in the uncommitted worktree `design/story-play-renewal` at base `9037f4803`. **Verdict:** REVISE. The direction is sound; one opening step, natural identities and an explicit D2 scope are defensible.
+**Reviewer:** independent design reviewer (read-only agent), 2026-12-18. **Reviewed:** the first E1 drafts of [PROPOSAL.md](../PROPOSAL.md) and E1-REQUIREMENTS.md (since promoted into [Story Play requirements](../../../../packages/domain/story-play/REQUIREMENTS.md)) in the uncommitted worktree `design/story-play-renewal` at base `9037f4803`. **Verdict:** REVISE. The direction is sound; one opening step, natural identities and an explicit D2 scope are defensible.
 
 ## Findings
 
