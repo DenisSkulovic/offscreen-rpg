@@ -1,0 +1,47 @@
+# SPR-06 | dependency fit
+
+**Standing:** planned 2026-12-18 from [dependency fit review 01](../../reviews/dependency-fit-01.md); before SPR-04. [Plan review 03](../../reviews/plan-review-03.md) asked for the revisions below.
+
+**Outcome:** each need Story Play has of another unit is met by that unit's own requirement and interface, so Story Play carries no workaround for it: replay identity in Stories, deliverability and database-failure classification in Usage, a stated cross-unit lock order, trusted managed-collection reads and listing exclusion in Document Collections, a valid checked-in novelist, a workspace move in Agents, and one owner of the task queue. Story Play's side drops the workarounds each change removes.
+
+**Kind:** requirements change in Stories, Usage, Document Collections, Storyteller and Agents (each subtask writes the statement in the owner's set and its specification test first), plus maintenance in Story Play against unchanged SP statements.
+
+Each subtask works in its own package, writes the owner's statement and its failing specification test, builds it, and lists what Story Play can delete. T08 then removes Story Play's workarounds.
+
+## T01 | Stories: creation intent is the caller's request (A1)
+
+Stories' idempotency statement names the request fields that form a creation's intent: the title, the profile as the caller chose it (a named pin or the literal `default`), the reference collection ids, the origin pin and the creative settings. Resolved pins and editions are stored results of the creation, not part of its equality, so a later change to what `default` resolves to, or a stale experience, still replays the same story, and a different customization under the same key is `operation-conflict`. The current-membership check stays before any replay answer (STY: a removed member learns nothing). Stored receipts: no deployed environment holds a receipt, so this change is made before production and adds no intent versioning; Stories' invariant that stored receipts keep their answer applies to every later change. The API's creation route and the Stories web package keep sending what they send. A separate step adds the story's Library id to the admission capture read (A6). Tests first: default changed then replay is replayed; stale pin then replay is replayed; different customization is `operation-conflict`; removed member's replay is `not-available` with no story. Runs after SPR-03 T03's STY-4/STY-5 edits are joined (same section).
+
+## T02a | Usage: deliverability of an open operation (A2)
+
+A new statement and function: inside `financeTransaction`, with the operation still open, whether it is deliverable: no reserved or authorized attempt and no unacknowledged flag on any of its attempts (USG-56 answers one attempt; publication needs the operation). For a closed operation it answers as USG-34 `clearance` does; a missing operation is `absent`. The two never disagree on the same state; a test asserts that for every attempt state. Consumers: Story Play publication (SP-80, SP-82).
+
+## T02b | Usage: what a database failure is (A3)
+
+USG-44 gains the sentence that a database failure is an error carrying a PostgreSQL SQLSTATE (a five-character `code` on an error that also has the driver's `severity`), found on the error or its `cause` chain; every other thrown error propagates unchanged. No `instanceof` on the driver class (duplicate copies). Tests against the disposable PostgreSQL: a lock timeout (`55P03`) and a unique violation (`23505`) are `transaction_failed`; a thrown `{ code: 'invalid_input' }` and a Node `ERR_*` error propagate. Consumers to recheck: the API and Worker call sites of `financeTransaction`, listed in the handoff.
+
+## T03 | the cross-unit lock order (A5)
+
+One system statement in `docs/system/` states the order across units: Usage's advisory lock (only for a finance transaction), Stories' story root, Stories' member and profile rows, Story Play's rows, Document Collections' managed-collection rows, then Usage's rows; source (reference) collections are read, never locked, by Story Play. Stories' and Usage's sets and SP-176 cite it instead of each stating a partial order. A requirements change in a system document: it is approved with this plan.
+
+## T04 | Document Collections: trusted managed reads and listing exclusion (A6, A7)
+
+A trusted read, for the trusted composer only and inside the caller's transaction, of a managed collection's current edition (DC-35's refusal of ordinary operations stays unchanged), and document history in the caller's transaction like the other as-of reads; DC-40 listing takes the exclusion set DC-88's search already takes, so a withheld document is neither listed nor counted in any count the listing returns (SP-96); the history read returns DC-45 document and version ids. A story's withheld set beyond DC-88's 5,000-id cap is refused, not truncated. Requirements: DC-35, DC-40, DC-88, new statements.
+
+## T05 | Storyteller: profile pin and a valid novelist (A6, A8)
+
+Regenerate the novelist manifest's skill digests; add a check that every checked-in manifest matches its skill tree, run by the profile package's tests; add a read that resolves (profile, revision) to a pin. Requirements: the Storyteller set's built-in profile statements.
+
+## T06 | Agents: workspace move (A10)
+
+AGT-58 binds a move tool beside write, edit and delete (SP-54 requires move): first confirm whether Mastra's workspace exposes one; if it has only the filesystem's `moveFile`, Agents builds the thin tool on it. A move is one mutating call with one AGT-44 effect key.
+
+## T07 | one owner of the task queue (A11)
+
+The Worker's configuration owns the queue name; Story Play's `STORY_PLAY_TASK_QUEUE` leaves E1-INTERFACE.
+
+## T08 | Story Play drops the workarounds (after T01 to T07)
+
+In order, one developer: (a) start and replay: delete the earlier-request rebuild and the stale-pin decision (A1); (b) publication: check deliverability before writing and delete the write-close-roll-back loop, remove the no-`code` constraint, encode texts before the transaction (A2, A3, A4); (c) Library reads: use Document Collections' and Storyteller's reads instead of their tables, pass the spoiler ids to listing and build the cursor from the last returned item (H2 of the SPR-03 result review: a withheld document's path must never be a cursor), and take DC-45 version identities (A6, A7, B3); (d) harness: delete the digest patches and use Entitlements' and Usage's operations instead of raw writes (A8, A9). Story Play's tool names follow Agents' bindings, with the turn id equal to the attempt id (A10). Requirement edits in Story Play: SP-176 cites T03's statement; SP-37 and SP-91 say that one held or sealed live attempt keeps every other live step `writer_busy` until it ends (B1, USG-50); the Library-read call shapes change with B3. The spec tests change only for those statements and shapes.
+
+**Order:** round 1 T02a, T02b, T04, T05, T06, T07 (two heavy at a time); T03 then T01 (both touch the Stories set; T01 after SPR-03 joins); then T08.

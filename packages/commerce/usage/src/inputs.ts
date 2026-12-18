@@ -107,6 +107,9 @@ export const attemptClearanceInput = z.strictObject({
 });
 export type AttemptClearanceInput = z.input<typeof attemptClearanceInput>;
 
+export const deliverabilityInput = z.strictObject({ operationId: uuid });
+export type DeliverabilityInput = z.input<typeof deliverabilityInput>;
+
 export const attemptInput = z.strictObject({
   attemptId: uuid,
   execution: text(),

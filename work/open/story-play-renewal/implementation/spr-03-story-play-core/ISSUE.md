@@ -109,4 +109,10 @@ Tests: `progress.integration.ts`, `erasure.integration.ts`.
 Gate: pnpm check:structure
 Stop: none beyond the epic's.
 
+**T04 record:** `81db6a837` (`story_setting`), `741a915a4`, `ff09b46f6`, `0bfadf27b`, `161b40cea`, `1eaf97100` (structure split, one-locator Library reads), `84512849c` (SP-84: an authored opening has no profile). **T05 record:** `dbbb825b3` (subscriptions, erasure). Acceptance run at `84512849c` on a throwaway PostgreSQL 18.7: 38 of 204 spec integration cases pass; 160 fail only on SPR-04 harness members; 3 fail on open live operations left by earlier cases (B1, SPR-06 T08).
+
+### T06 | built-result review corrections | Ready
+
+From [the SPR-03 built-result review](../../reviews/spr-03-result-review-01.md): M1 a fenced attempt reads and retries as a failure with reason `cancelled` (fencing is a cancellation; SP-85 forbids reviving the attempt, not a new one), so `read-start` and `retry` agree and SP-85 says so; M2 a notice arriving during a recheck is delivered after it; M3 `publishStep` notifies on `fenced` too; M4 the story list's `opening_failed` carries its retry, the mode comes from `story_setting`, and a prepared story is recognised explicitly; M5 a passage given as a workspace file is checked against SP-194's length at publication; L1 delete the dead authored-profile lookup and treat an unparsable capture as an integrity failure; L2 the prepared start's database failures become `StoryPlayUnavailable`; L4 migration 0022 grants `game_runtime` UPDATE only on the columns that change (`story_step.published_passage`, the attempt's state columns) and adds the `story_step` to `story_passage` foreign key; L6 the EPIC lock order says what the code does. Then the README source map for `src/renewal/`, and the list of spec cases accepted at SPR-04 by title. Moved: H2 (the Library cursor exposes a withheld path) to SPR-06 T04 and T08 with A7; L3 and L5 to SPR-05 and SPR-04.
+
 **Closure:** joins the integration branch with the SPR-03 acceptance passing; the handoff lists the cases accepted at SPR-04 by title; the README source map describes the old modules and `src/renewal/`.
