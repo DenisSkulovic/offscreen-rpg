@@ -225,6 +225,11 @@ export interface Harness {
   setPlatformLimit(mode: Mode, remaining: Microusd | null): Promise<void>;
   /** Holds an authorized live operation of another story under USG-50 until released (SP-37). */
   holdLiveWriter(): Promise<{ release(): Promise<void> }>;
+  /**
+   * Closes every live operation a case left open, through Usage's `closeOperation`, so the next
+   * case does not meet `writer_busy` (SP-37, USG-50). Each file calls it before every case.
+   */
+  endOpenLiveOperations(): Promise<void>;
   /** Delivers the supplier's late evidence for one model call (1-based) of a held attempt (SP-110, SP-115). */
   deliverEvidence(
     attemptId: string,
@@ -948,6 +953,22 @@ export async function provision(
         const amount = remaining === null ? PLATFORM_LIMIT : BigInt(remaining);
         for (const window of ['lifetime', 'day'] as const) {
           await setUsageLimit(money, mode, window, null, amount);
+        }
+      },
+      async endOpenLiveOperations() {
+        const open = await sql<{ id: string; execution: string | null }>(
+          `select id, execution from usage_operation where mode = 'live' and closed_at is null`,
+        );
+        for (const { id: operationId, execution: bound } of open) {
+          const execution = bound ?? operationId;
+          await run(money.runtime, async (tx, fin) => {
+            await bindExecution(tx, fin, { operationId, execution });
+            return closeOperation(tx, fin, {
+              operationId,
+              execution,
+              outcome: 'failed',
+            });
+          });
         }
       },
       async holdLiveWriter() {

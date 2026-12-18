@@ -2,7 +2,7 @@
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { after, before, beforeEach, describe, it } from 'node:test';
 import {
   call,
   MODEL_FAILURE,
@@ -110,6 +110,9 @@ describe('starting a story', () => {
   let h: Harness;
   before(async () => {
     h = await provision();
+  });
+  beforeEach(async () => {
+    await h.endOpenLiveOperations();
   });
   after(async () => {
     await h.cleanup();
