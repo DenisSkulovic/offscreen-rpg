@@ -14,11 +14,14 @@ export interface StoryPlay {
   retry(actor: Actor, input: unknown): Promise<Result<Retried>>;
 }
 
+/** Only the user id of an actor is used; anything else on the object is not Story Play's. */
+const who = (actor: Actor): Actor => ({ userId: actor.userId });
+
 export function createStoryPlay(config: StoryPlayConfig): StoryPlay {
   return {
-    start: (actor, input) => start(config, actor, input),
-    readStart: (actor, clientKey) => readStart(config, actor, clientKey),
-    choose: (actor, input) => choose(config, actor, input),
-    retry: (actor, input) => retry(config, actor, input),
+    start: (actor, input) => start(config, who(actor), input),
+    readStart: (actor, clientKey) => readStart(config, who(actor), clientKey),
+    choose: (actor, input) => choose(config, who(actor), input),
+    retry: (actor, input) => retry(config, who(actor), input),
   };
 }

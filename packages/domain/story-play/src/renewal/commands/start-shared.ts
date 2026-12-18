@@ -75,7 +75,10 @@ export async function earlierCreation(tx: Tx, actor: Actor, key: string) {
   return {
     removed: false as const,
     storyId: existing.storyId,
-    profile: first.profile,
+    profile: {
+      profileId: first.profile.profileId,
+      revisionId: first.profile.revisionId,
+    },
     origin: first.origin,
     references: first.references,
   };

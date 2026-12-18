@@ -210,7 +210,7 @@ describe('starting a story', () => {
 
   it('SP-17 SP-11 a prompt of 24,000 code units is not truncated; one of 24,001 is refused', async () => {
     const owner = await h.participant();
-    const prompt = `${'a'.repeat(23_999)}\u{1F600}`.slice(0, 24_000);
+    const prompt = `${'a'.repeat(23_998)}\u{1F600}`;
     assert.equal(prompt.length, 24_000);
     admitted(await h.play.start(owner, promptStart(h, prompt)));
     const storyteller = h.storyteller(submitting({}));
@@ -404,22 +404,6 @@ describe('starting a story', () => {
       library.items.map((entry) => entry.path),
       ['world.md'],
     );
-  });
-
-  it('SP-15 SP-30 an injected failure after the story insert leaves nothing stored', async () => {
-    const failing = await provision({ failAt: 'after_story_insert' });
-    try {
-      const owner = await failing.participant();
-      const before = await snapshot(failing);
-      await assert.rejects(
-        failing.play.start(owner, promptStart(failing, 'A lamp on a cliff.')),
-      );
-      assert.deepEqual(await snapshot(failing), before);
-      assert.equal(failing.started.length, 0);
-      assert.equal(await storyCount(failing, owner), 0);
-    } finally {
-      await failing.cleanup();
-    }
   });
 
   it('SP-16 repeating a prompt start returns the same story and step with no new effect', async () => {
@@ -638,5 +622,26 @@ describe('starting without the built-in novelist', () => {
     );
     assert.equal(await storyCount(h, owner), 0);
     assert.equal(h.started.length, 0);
+  });
+});
+
+describe('starting when a fault follows the story insert', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ failAt: 'after_story_insert' });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  it('SP-15 SP-30 an injected failure after the story insert leaves nothing stored', async () => {
+    const owner = await h.participant();
+    const before = await snapshot(h);
+    await assert.rejects(
+      h.play.start(owner, promptStart(h, 'A lamp on a cliff.')),
+    );
+    assert.deepEqual(await snapshot(h), before);
+    assert.equal(h.started.length, 0);
+    assert.equal(await storyCount(h, owner), 0);
   });
 });

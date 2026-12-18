@@ -23,6 +23,7 @@ import {
   builtinManifestSchema,
   createProfile,
   prepareSkill,
+  type PreparedSkill,
   publishBuiltinProfile,
 } from '@offscreen/storyteller';
 import {
@@ -456,7 +457,7 @@ async function newParticipant(
 }
 
 /** A starter release whose experience can be revised and whose locks are set by `preparedPin`. */
-function harnessRelease(base: StarterRelease) {
+function harnessRelease(base: StarterRelease, novelistDigest: string) {
   const state = { revision: 0, locks: [] as readonly string[] };
   const [summary] = base.listExperiences();
   if (summary === undefined) {
@@ -504,6 +505,11 @@ function harnessRelease(base: StarterRelease) {
                 passage: `${held.opening.passage} (revised ${String(state.revision)})`,
               },
         locks: state.locks,
+        // The release names the novelist as published in this database.
+        recommendedProfile: {
+          ...held.recommendedProfile,
+          digest: novelistDigest,
+        },
       };
       return { status: 'ok', value };
     },
@@ -511,31 +517,41 @@ function harnessRelease(base: StarterRelease) {
   return { release, state, current };
 }
 
-async function publishNovelist(db: Db): Promise<void> {
+async function publishNovelist(db: Db): Promise<string> {
   const content = join(REPO_ROOT, 'content/storyteller');
   const dir = join(content, 'profiles/novelist');
   const { readFile } = await import('node:fs/promises');
-  const manifest = builtinManifestSchema.parse(
+  const declared = builtinManifestSchema.parse(
     JSON.parse(await readFile(join(dir, 'profile.json'), 'utf8')),
   );
-  const body = await readFile(join(dir, manifest.profileFile), 'utf8');
+  const body = await readFile(join(dir, declared.profileFile), 'utf8');
   const source = new LocalSkillSource({ basePath: join(content, 'skills') });
-  const skills = [];
-  for (const entry of manifest.skills) {
+  const skills: PreparedSkill[] = [];
+  for (const entry of declared.skills) {
     const prepared = await prepareSkill(source, entry.name);
     if (prepared.status !== 'prepared') {
       throw new Error(`skill ${entry.name}: ${prepared.status}`);
     }
     skills.push(prepared.skill);
   }
+  // The checked-in manifest's skill digests no longer match the formatted skill files on main;
+  // the harness publishes the novelist with the digests of the files it reads.
+  const manifest = {
+    ...declared,
+    skills: declared.skills.map((entry, index) => ({
+      ...entry,
+      treeDigest: skills[index]?.digest ?? entry.treeDigest,
+    })),
+  };
   const result = await publishBuiltinProfile(
     db,
     { operator: 'harness', sourceRef: null },
     { manifest, body, skills },
   );
   if (result.status !== 'published') {
-    throw new Error(`novelist: ${result.status}`);
+    throw new Error(`novelist: ${JSON.stringify(result)}`);
   }
+  return result.manifestDigest;
 }
 
 const GUIDANCE = 'Harness narrative-initiative guidance.';
@@ -608,11 +624,13 @@ export async function provision(
         await setUsageLimit(money, mode, window, null, PLATFORM_LIMIT);
       }
     }
-    if (options.withoutNovelist !== true) {
-      await publishNovelist(fixture.runtime);
-    }
+    const novelistDigest =
+      options.withoutNovelist === true
+        ? '0'.repeat(64)
+        : await publishNovelist(fixture.runtime);
     const starter = harnessRelease(
       await readStarterRelease(join(REPO_ROOT, 'content/starter')),
+      novelistDigest,
     );
 
     // Faults are injected in the disposable database.

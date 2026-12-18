@@ -47,7 +47,7 @@ type Earlier = Awaited<ReturnType<typeof earlierCreation>>;
 /** A named revision, else the story's own on a repeat, else the current novelist (SP-11, SP-12). */
 async function profileOf(
   tx: Tx,
-  config: StoryPlayConfig,
+  fallback: ProfilePin | undefined,
   source: Prompt,
   earlier: Earlier,
 ): Promise<ProfilePin | undefined> {
@@ -57,8 +57,7 @@ async function profileOf(
   if (earlier !== undefined && !earlier.removed) {
     return earlier.profile;
   }
-  const fallback = await defaultProfile(config.db);
-  return fallback.status === 'available' ? fallback.pin : undefined;
+  return fallback;
 }
 
 /** A repeat names the Libraries at the editions it first adopted, not their latest. */
@@ -123,13 +122,14 @@ async function body(
   funded: Funded,
   input: StartInput,
   source: Prompt,
+  novelist: ProfilePin | undefined,
 ): Promise<Result<Started | (Started & { attemptId: string })>> {
   const { tx, config, actor } = funded;
   const earlier = await earlierCreation(tx, actor, input.clientKey);
   if (earlier?.removed) {
     return refuse('not_found');
   }
-  const profilePin = await profileOf(tx, config, source, earlier);
+  const profilePin = await profileOf(tx, novelist, source, earlier);
   const references = await referencesOf(tx, source, earlier);
   if (profilePin === undefined) {
     return refuse('profile_unavailable');
@@ -167,8 +167,11 @@ export async function promptStart(
   input: StartInput,
   source: Prompt,
 ): Promise<Result<Started>> {
+  // Read before the transaction takes a connection and Usage's lock, so a busy pool cannot starve it.
+  const current = await defaultProfile(config.db);
+  const novelist = current.status === 'available' ? current.pin : undefined;
   const outcome = await runFunded(config, (tx, fin) =>
-    body({ tx, fin, config, actor }, input, source),
+    body({ tx, fin, config, actor }, input, source, novelist),
   );
   if ('attemptId' in outcome) {
     const { attemptId, ...started } = outcome;
