@@ -111,7 +111,7 @@ const storedIntent = JSON.stringify({
     direction: 'D',
     references: [],
     creativeSettings: settings,
-    origin: { kind: 'prepared', pin, customized: true },
+    origin: { kind: 'prepared', pin },
   },
 });
 

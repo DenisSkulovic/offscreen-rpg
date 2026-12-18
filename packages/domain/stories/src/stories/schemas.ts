@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   CREATIVE_SETTINGS_LIMITS,
   creativeSettingsInputSchema,
+  INVENTION_PRESETS,
   inventionSchema,
   STORY_LIMITS,
 } from '../schemas.js';
@@ -72,7 +73,8 @@ export const createStorySchema = z.strictObject({
   profile: profileChoiceSchema,
   direction: directionSchema,
   references: referenceIdsSchema,
-  creativeSettings: creativeSettingsInputSchema,
+  /** Absent only for a prepared origin, whose own recommended settings apply. */
+  creativeSettings: creativeSettingsInputSchema.optional(),
 });
 
 export const saveConfigurationSchema = z.strictObject({
@@ -103,8 +105,8 @@ export const creationOriginSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('prepared'),
     pin: originPinSchema,
-    /** Whether the caller named creative settings; otherwise they are the origin's own. */
-    customized: z.boolean().optional(),
+    /** The release's own preset; with `releaseInvention` it is the default when the caller names no settings. */
+    releasePreset: z.enum(INVENTION_PRESETS),
     inventionCeiling: inventionSchema,
     releaseInvention: inventionSchema,
     locks: z

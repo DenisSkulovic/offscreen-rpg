@@ -279,6 +279,7 @@ const prepared = {
   pin: originPin,
   inventionCeiling: everywhere('broad' as const),
   releaseInvention: everywhere('broad' as const),
+  releasePreset: 'custom' as const,
   locks: [] as string[],
 };
 

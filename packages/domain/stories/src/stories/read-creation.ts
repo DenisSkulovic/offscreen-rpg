@@ -39,10 +39,8 @@ const storedIntentSchema = z.object({
     profile: z.unknown(),
     direction: z.unknown(),
     references: z.unknown(),
-    creativeSettings: z.unknown(),
-    origin: z
-      .object({ pin: z.unknown(), customized: z.boolean().optional() })
-      .nullable(),
+    creativeSettings: z.unknown().optional(),
+    origin: z.object({ pin: z.unknown() }).nullable(),
   }),
 });
 
@@ -51,8 +49,11 @@ const NONE: CreationRead = { kind: 'none' };
 const same = (given: unknown, kept: unknown): boolean =>
   canonicalJson(given) === canonicalJson(kept);
 
-/** Settings are read as a creation reads them, so defaults cannot make equal settings differ. */
+/** The caller's settings are compared as sent: absent only equals absent. Read as a creation reads them. */
 function sameSettings(given: unknown, kept: unknown): boolean {
+  if (given === undefined || kept === undefined) {
+    return given === kept;
+  }
   const parsed = creativeSettingsInputSchema.safeParse(given);
   return parsed.success && same(parsed.data, kept);
 }
@@ -81,12 +82,7 @@ function agreesPrepared(
   if (origin === null || !same(request.pin, origin.pin)) {
     return false;
   }
-  const customized = request.creativeSettings !== undefined;
-  return (
-    (origin.customized ?? false) === customized &&
-    (!customized ||
-      sameSettings(request.creativeSettings, stored.creativeSettings))
-  );
+  return sameSettings(request.creativeSettings, stored.creativeSettings);
 }
 
 function agrees(request: CreationRequest, intent: string): boolean {

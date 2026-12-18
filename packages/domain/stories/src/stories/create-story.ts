@@ -4,7 +4,10 @@ import {
   type Actor,
 } from '@offscreen/document-collections';
 import type { Db, Tx } from '@offscreen/db';
-import { initialSettings } from '../configuration/creative-settings.js';
+import {
+  initialSettings,
+  settingsOrReleaseDefaults,
+} from '../configuration/creative-settings.js';
 import { writeConfiguration } from '../configuration/write-configuration.js';
 import { story, storyMember } from '../db/tables.js';
 import {
@@ -100,10 +103,12 @@ export async function createStoryInTransaction(
     references,
     creativeSettings,
   } = parsed.data;
-  const initial = initialSettings(
-    creativeSettings,
-    source?.kind === 'prepared' ? source : undefined,
-  );
+  const prepared = source?.kind === 'prepared' ? source : undefined;
+  const given = settingsOrReleaseDefaults(creativeSettings, prepared);
+  if (!given) {
+    return { kind: 'invalid-input', issues: ['creativeSettings: required'] };
+  }
+  const initial = initialSettings(given, prepared);
   if (initial.kind !== 'ok') {
     return initial;
   }

@@ -10,7 +10,7 @@ import { resolveBuiltinRelease, type ProfilePin } from '@offscreen/storyteller';
 import { z } from 'zod';
 import { publishPrepared } from '../publication/publish-prepared.js';
 import { storySetting } from '../db/tables/progression.js';
-import type { Customization, StartInput } from '../schemas/shapes.js';
+import type { StartInput } from '../schemas/shapes.js';
 import { requireModeOffered } from './admit.js';
 import { afterCommit, runPlain } from './run.js';
 import {
@@ -42,13 +42,10 @@ function safeJson(text: string): unknown {
   }
 }
 
-function originOf(
-  experience: PreparedNarrativeStart,
-  source: Prepared,
-): CreationOrigin {
+function originOf(experience: PreparedNarrativeStart): CreationOrigin {
   return {
     kind: 'prepared',
-    customized: source.customization !== undefined,
+    releasePreset: experience.inventionPreset,
     pin: {
       key: experience.key,
       version: experience.version,
@@ -58,20 +55,6 @@ function originOf(
     releaseInvention: experience.recommendedInvention,
     locks: [...experience.locks].sort(),
   };
-}
-
-/** Without a customization the story takes the experience's own recommended settings. */
-function settingsOf(
-  source: Prepared,
-  experience: PreparedNarrativeStart,
-): Customization {
-  return (
-    source.customization ?? {
-      overrides: {},
-      invention: experience.recommendedInvention,
-      inventionPreset: experience.inventionPreset,
-    }
-  );
 }
 
 interface Created {
@@ -98,9 +81,11 @@ async function create(
       profile: profilePin,
       direction: experience.start.text,
       references: [],
-      creativeSettings: settingsOf(source, experience),
+      ...(source.customization === undefined
+        ? {}
+        : { creativeSettings: source.customization }),
     },
-    originOf(experience, source),
+    originOf(experience),
   );
   if (created.kind !== 'created') {
     return valueRefusal(created.kind, true);

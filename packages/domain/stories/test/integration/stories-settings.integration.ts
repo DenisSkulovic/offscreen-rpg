@@ -128,6 +128,7 @@ const bell = (locks: string[] = []): CreationOrigin => ({
   pin: originPin,
   inventionCeiling: bellCeiling,
   releaseInvention: bellCeiling,
+  releasePreset: 'custom',
   locks,
 });
 const bellSettings = {
