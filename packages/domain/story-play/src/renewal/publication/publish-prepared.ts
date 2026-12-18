@@ -106,7 +106,7 @@ export async function publishPrepared(
       label: o.label,
     })),
     provenance: 'authored',
-    profileRevision: capture.profile.revision,
+    profileRevision: null,
     settings: capture.effectiveSettings,
     libraryEdition: edition,
     atHand: experience.documents
