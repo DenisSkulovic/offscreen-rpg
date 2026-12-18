@@ -58,4 +58,8 @@ In order, one developer: (a) start and replay: delete the earlier-request rebuil
 
 **Verification at `6f166d72b`:** Stories unit 53, PostgreSQL 38; Usage unit 19, PostgreSQL 58; Document Collections unit 198, PostgreSQL 137; Storyteller unit 40, PostgreSQL 49; Agents 104; Story Play typecheck, legacy unit 437/437, spec integration 44 pass, 164 waiting on SPR-04's harness members (none for another cause), 2 todo; API typecheck PASS; Web typecheck fails only on Next's generated `PageProps` (same 6 errors on the integration branch); `pnpm check:structure` PASS.
 
+**Review 01 fixes:** H2 and M2 `b8c62d055`, `e8431b719` (Document Collections DC-101 `adoptCurrentEdition`; Stories compares creation with one rule, the prepared intent carries the `recommended` profile choice); H1 `ae5a1b9f0`, `0c9a5c11e` (Usage USG-59 `liveHeld`; the story view shows `writer_busy`); M1 `62b08734e` (lifetime spoiler mask through DC-100, at most 5,000 per Library, `spoiler-limit`); L1 in M1's rule; L2 `839479548` (`deliverability` answers `closed`). L3 is open (a plain Library-id read).
+
+**Verification at the join (`5a9fb57e5`):** Stories unit 53, PostgreSQL 39; Usage 20, 58; Document Collections 198, 138; Storyteller 40, 49; Story Play typecheck, legacy unit 437/437, spec integration 44 pass with all 167 failures the harness's not-built members (SPR-04); `pnpm check:structure` PASS.
+
 **Order:** round 1 T02a, T02b, T04, T05, T06, T07 (two heavy at a time); T03 then T01 (both touch the Stories set; T01 after SPR-03 joins); then T08.
