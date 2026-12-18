@@ -1163,12 +1163,12 @@ describe('authorize first, nonexistent and future editions', () => {
   });
   test('DC-42 documentHistory lists versions up to the scope edition, newest first, keyset paged', async () => {
     const Hh = await newCollection(db, 'history');
-    const e1 = await commit(db, lexHiddenCollectionIdh, [
+    const e1 = await commit(db, lexHiddenCollectionId, [
       create('h.md', 'v1'),
       create('other.md', 'o1'),
     ]);
     const d = e1.changed.find((c) => c.path === 'h.md')!;
-    const e2 = await commit(db, lexHiddenCollectionIdh, [
+    const e2 = await commit(db, lexHiddenCollectionId, [
       {
         kind: 'update',
         documentId: d.documentId,
@@ -1176,7 +1176,7 @@ describe('authorize first, nonexistent and future editions', () => {
         body: 'v2',
       },
     ]);
-    const e3 = await commit(db, lexHiddenCollectionIdh, [
+    const e3 = await commit(db, lexHiddenCollectionId, [
       {
         kind: 'rename',
         documentId: d.documentId,
@@ -1184,7 +1184,7 @@ describe('authorize first, nonexistent and future editions', () => {
         path: 'h2.md',
       },
     ]);
-    const e4 = await commit(db, lexHiddenCollectionIdh, [
+    const e4 = await commit(db, lexHiddenCollectionId, [
       {
         kind: 'update',
         documentId: d.documentId,
@@ -1198,7 +1198,7 @@ describe('authorize first, nonexistent and future editions', () => {
     ) => {
       const r = await documentHistory(
         db,
-        refOf(lexHiddenCollectionIdh, edition),
+        refOf(lexHiddenCollectionId, edition),
         d.documentId,
         {
           authorize: ok,
@@ -1239,7 +1239,7 @@ describe('authorize first, nonexistent and future editions', () => {
     assert.deepEqual(
       await documentHistory(
         db,
-        refOf(lexHiddenCollectionIdh, 5),
+        refOf(lexHiddenCollectionId, 5),
         d.documentId,
         { authorize: ok },
       ),
@@ -1248,7 +1248,7 @@ describe('authorize first, nonexistent and future editions', () => {
     assert.deepEqual(
       await documentHistory(
         db,
-        refOf(lexHiddenCollectionIdh, 4),
+        refOf(lexHiddenCollectionId, 4),
         'not-a-uuid',
         { authorize: ok },
       ),
@@ -1257,7 +1257,7 @@ describe('authorize first, nonexistent and future editions', () => {
     assert.deepEqual(
       await documentHistory(
         db,
-        refOf(lexHiddenCollectionIdh, 4),
+        refOf(lexHiddenCollectionId, 4),
         d.documentId,
         {
           authorize: ok,
