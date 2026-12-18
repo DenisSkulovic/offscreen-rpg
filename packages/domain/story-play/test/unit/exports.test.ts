@@ -10,6 +10,7 @@ import * as api7 from '@offscreen/story-play/reads';
 import * as api8 from '@offscreen/story-play/schemas';
 import * as api9 from '@offscreen/story-play/progress';
 import * as api10 from '@offscreen/story-play/inspection';
+import * as api11 from '@offscreen/story-play/worker';
 
 // The compiled CommonJS interop adds `default`; it is not a declared export.
 const names = (api: object): string[] =>
@@ -257,5 +258,14 @@ test('SP-10 @offscreen/story-play/inspection exports exactly its declared runtim
     'readDevEvents',
     'readPublicationChanges',
     'readWorkbench',
+  ]);
+});
+
+test('SP-11 @offscreen/story-play/worker exports exactly its declared runtime names', () => {
+  assert.deepEqual(names(api11), [
+    'attemptWorkflowsPath',
+    'createAttemptActivities',
+    'startAttemptWith',
+    'storyAttemptWorkflowId',
   ]);
 });

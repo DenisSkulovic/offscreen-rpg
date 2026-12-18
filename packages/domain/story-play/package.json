@@ -23,6 +23,10 @@
       "types": "./dist/src/workflows/index.d.ts",
       "default": "./dist/src/workflows/index.js"
     },
+    "./worker": {
+      "types": "./dist/src/renewal/worker/index.d.ts",
+      "default": "./dist/src/renewal/worker/index.js"
+    },
     "./db": {
       "types": "./dist/src/db/tables/index.d.ts",
       "default": "./dist/src/db/tables/index.js"

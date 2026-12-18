@@ -1,0 +1,68 @@
+// The attempt's Workflow (SP-50, SP-80). It holds no state of its own: the database says what
+// happened, so every end other than a cancellation simply returns and leaves the rest to
+// recovery. This file is bundled for the Workflow sandbox: it imports Temporal and types only.
+import {
+  ActivityCancellationType,
+  isCancellation,
+  proxyActivities,
+  sleep,
+} from '@temporalio/workflow';
+import type { AttemptActivities } from './activities.js';
+
+/** The ceiling of one paid activity; the turn stops itself at its own deadline well before. */
+const RUN_TIMEOUT = '30 minutes';
+const HEARTBEAT_TIMEOUT = '30 seconds';
+
+/** SP-80: a pending publication is tried again with backoff until this run timeout. */
+const PUBLISH_FIRST_DELAY_MS = 1_000;
+const PUBLISH_MAX_DELAY_MS = 30_000;
+const PUBLISH_RUN_TIMEOUT_MS = 10 * 60_000;
+
+// One try: a rerun replays from the recorded calls and tool rows, and recovery decides what
+// an unknown outcome was. Cancelling the Workflow reaches the activity's signal.
+const paid = proxyActivities<AttemptActivities>({
+  startToCloseTimeout: RUN_TIMEOUT,
+  heartbeatTimeout: HEARTBEAT_TIMEOUT,
+  retry: { maximumAttempts: 1 },
+  cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
+});
+const publication = proxyActivities<AttemptActivities>({
+  startToCloseTimeout: '2 minutes',
+  retry: { maximumAttempts: 1 },
+});
+
+/** Runs one attempt: begin, the turn and a first publication, then publication with backoff. */
+export async function storyAttemptWorkflow({
+  attemptId,
+}: {
+  readonly attemptId: string;
+}): Promise<void> {
+  try {
+    const end = await paid.attemptRun({ attemptId });
+    if (end.state !== 'left') {
+      return;
+    }
+    const until = Date.now() + PUBLISH_RUN_TIMEOUT_MS;
+    let delay = PUBLISH_FIRST_DELAY_MS;
+    while (Date.now() < until) {
+      await sleep(delay);
+      delay = Math.min(delay * 2, PUBLISH_MAX_DELAY_MS);
+      const outcome = await publication
+        .attemptPublish({ attemptId })
+        .catch((error: unknown) => {
+          if (isCancellation(error)) {
+            throw error;
+          }
+          return { state: 'pending' } as const;
+        });
+      if (outcome.state !== 'pending') {
+        return;
+      }
+    }
+  } catch (error) {
+    // Any other end is left to recovery, which reads the database.
+    if (isCancellation(error)) {
+      throw error;
+    }
+  }
+}
