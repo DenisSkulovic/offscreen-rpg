@@ -11,12 +11,6 @@ export interface InspectionConfig {
   readonly deployment: 'development' | 'release';
   /** The developers (user ids) who may inspect. */
   readonly allowlist: readonly string[];
-  /** The host's audit of a disclosure decision; its failure withholds the disclosure. */
-  audit(event: {
-    readonly developer: string;
-    readonly storyId: string;
-    readonly granted: boolean;
-  }): Promise<void>;
   /** Where attempts report previews. */
   readonly previews: PreviewHub;
 }

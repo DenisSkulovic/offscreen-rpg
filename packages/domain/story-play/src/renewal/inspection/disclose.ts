@@ -5,8 +5,7 @@ import { storyInspectionAudit } from '../db/tables/records.js';
 import type { InspectionConfig } from './inspection.js';
 
 /**
- * Decides whether the developer may see the story now, audits the decision (the host's audit,
- * then Story Play's record) and answers whether the disclosure may proceed. A failure anywhere
+ * Decides whether the developer may see the story now, audits the decision (`story_inspection_audit`) and answers whether the disclosure may proceed. A failure anywhere
  * is a refusal.
  */
 export function discloser(config: InspectionConfig) {
@@ -25,7 +24,6 @@ export function discloser(config: InspectionConfig) {
             setting?.inspect === true && (await mayRead(tx, developer, storyId))
           );
         }));
-      await config.audit({ developer: developer.userId, storyId, granted });
       await db.insert(storyInspectionAudit).values({
         id: randomUUID(),
         developerId: developer.userId,

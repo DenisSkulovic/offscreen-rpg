@@ -202,12 +202,14 @@ export interface Harness {
   reviseProfile(storyId: string): Promise<void>;
   /** The development inspection surface with `developer` allowlisted, or null outside development. */
   inspection(developer: Actor): Inspection | null;
-  /** Inspection audit events, in order. */
-  readonly audits: readonly {
-    readonly developer: string;
-    readonly storyId: string;
-    readonly granted: boolean;
-  }[];
+  /** The inspection audit records (`story_inspection_audit`), in order. */
+  audits(): Promise<
+    readonly {
+      readonly developer: string;
+      readonly storyId: string;
+      readonly granted: boolean;
+    }[]
+  >;
   /** Usage's record of the attempt's operation: state, cap, the amount charged to the participant (zero for a failed operation, SP-45), releases and send permissions. */
   operationOf(attemptId: string): Promise<{
     readonly state: 'open' | 'delivered' | 'failed';
@@ -792,8 +794,16 @@ export async function provision(
       return { userId: row.user_id };
     };
 
-    const audits: { developer: string; storyId: string; granted: boolean }[] =
-      [];
+    if (options.auditFails === true) {
+      await sql(
+        `create function harness_audit_fails() returns trigger language plpgsql as
+           $$ begin raise exception 'injected audit failure'; end $$`,
+      );
+      await sql(
+        `create trigger harness_audit before insert on story_inspection_audit
+           for each row execute function harness_audit_fails()`,
+      );
+    }
     const inspectionEntry = await loadInspection().catch(() => undefined);
     const previews = inspectionEntry?.createPreviewHub();
     const diagnostics: {
@@ -1138,16 +1148,22 @@ export async function provision(
           deployment: options.deployment ?? 'development',
           allowlist: [developer.userId],
           previews,
-          audit(event) {
-            if (options.auditFails === true) {
-              return Promise.reject(new Error('injected audit failure'));
-            }
-            audits.push(event);
-            return Promise.resolve();
-          },
         });
       },
-      audits,
+      audits: async () =>
+        (
+          await sql<{
+            developer_id: string;
+            story_id: string;
+            granted: boolean;
+          }>(
+            'select developer_id, story_id, granted from story_inspection_audit order by occurred_at, id',
+          )
+        ).map((row) => ({
+          developer: row.developer_id,
+          storyId: row.story_id,
+          granted: row.granted,
+        })),
       deliverEvidence: (attemptId, callNumber, outcome) =>
         deliverEvidence(money.owner, sql, attemptId, callNumber, outcome),
       holdClearance: (attemptId) => holdClearance(sql, attemptId),

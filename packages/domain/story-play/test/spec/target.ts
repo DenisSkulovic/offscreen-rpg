@@ -359,11 +359,6 @@ export interface InspectionConfig {
   readonly db: Db;
   readonly deployment: 'development' | 'release';
   readonly allowlist: readonly string[];
-  audit(event: {
-    readonly developer: string;
-    readonly storyId: string;
-    readonly granted: boolean;
-  }): Promise<void>;
   /** Where attempts report previews (the hub of `createPreviewHub`). */
   readonly previews: PreviewHub;
 }

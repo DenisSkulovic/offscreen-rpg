@@ -83,11 +83,11 @@ describe('development inspection', () => {
       passage: 1,
     });
 
-    const audits = h.audits.length;
+    const audits = (await h.audits()).length;
     const listed = granted(
       await inspectionOf(h, owner).listSteps(owner, storyId),
     );
-    assert.deepEqual(h.audits.slice(audits), [
+    assert.deepEqual((await h.audits()).slice(audits), [
       { developer: owner.userId, storyId, granted: true },
     ]);
 
@@ -195,12 +195,12 @@ describe('development inspection', () => {
     ];
     const answers: unknown[] = [];
     for (const denied of cases) {
-      const audits = h.audits.length;
+      const audits = (await h.audits()).length;
       const answer = await denied.read();
       assert.deepEqual(answer, { refused: 'not_found' }, denied.name);
       answers.push(answer);
       assert.deepEqual(
-        h.audits.slice(audits),
+        (await h.audits()).slice(audits),
         [
           {
             developer: denied.developer.userId,
@@ -224,11 +224,11 @@ describe('development inspection', () => {
     granted(await inspection.listSteps(developer, storyId));
 
     await h.removeMember(storyId, owner, developer);
-    const audits = h.audits.length;
+    const audits = (await h.audits()).length;
     assert.deepEqual(await inspection.listSteps(developer, storyId), {
       refused: 'not_found',
     });
-    assert.deepEqual(h.audits.slice(audits), [
+    assert.deepEqual((await h.audits()).slice(audits), [
       { developer: developer.userId, storyId, granted: false },
     ]);
   });
@@ -298,14 +298,14 @@ describe('the preview of model output', () => {
   it('SP-141 SP-181 refuses a preview of a story that did not opt in, audited as denied', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await inspectedOpening(h, owner, false);
-    const audits = h.audits.length;
+    const audits = (await h.audits()).length;
     const answer = await inspectionOf(h, owner).preview(
       owner,
       attemptId,
       new AbortController().signal,
     );
     assert.deepEqual(answer, { refused: 'not_found' });
-    assert.deepEqual(h.audits.slice(audits), [
+    assert.deepEqual((await h.audits()).slice(audits), [
       { developer: owner.userId, storyId, granted: false },
     ]);
   });
