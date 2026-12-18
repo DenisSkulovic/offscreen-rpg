@@ -426,7 +426,7 @@ describe('reading the Library as of a passage', () => {
 
     const ordinary2 = entryAt(at2, ordinary.path);
     const ordinary3 = entryAt(at3, ordinary.path);
-    assert.equal(ordinary3.version, ordinary2.version + 1);
+    assert.notEqual(ordinary3.versionId, ordinary2.versionId);
     assert.equal(ordinary3.documentId, ordinary2.documentId);
 
     const id = ordinary2.documentId;
@@ -456,7 +456,7 @@ describe('reading the Library as of a passage', () => {
           storyId,
           passage: 3,
           documentId: id,
-          version: ordinary2.version,
+          versionId: ordinary2.versionId,
         }),
       ).text,
       'Version one.',
@@ -467,7 +467,7 @@ describe('reading the Library as of a passage', () => {
         storyId,
         passage: 2,
         documentId: id,
-        version: ordinary3.version,
+        versionId: ordinary3.versionId,
       }),
       {
         refused: 'not_found',
@@ -521,6 +521,29 @@ describe('reading the Library as of a passage', () => {
       );
     }
   });
+  it('SP-96 a listing page never ends at, or counts, a withheld document', async () => {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 1);
+    const documents = Array.from({ length: 52 }, (_, i) => ({
+      path: `shelf/d${String(i).padStart(2, '0')}.md`,
+      text: `Document ${String(i)}.`,
+      spoiler: i === 49,
+    }));
+    await advance(owner, storyId, 1, publishing('Two.', documents));
+
+    const first = granted(
+      await h.play.readLibrary(owner, { storyId, passage: 2 }),
+    );
+    assert.equal(first.items.length, 50);
+    assert.notEqual(first.next, 'shelf/d49.md');
+    assert.equal(first.next, first.items.at(-1)?.path);
+    const all = await libraryAt(owner, storyId, 2);
+    assert.deepEqual(
+      all.map((e) => e.path),
+      documents.filter((d) => !d.spoiler).map((d) => d.path),
+    );
+  });
+
   it('SP-96 reads a document’s version history up to the passage, oldest first', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
@@ -550,7 +573,7 @@ describe('reading the Library as of a passage', () => {
       at3.map((v) => v.passage),
       [2, 3],
     );
-    assert.equal(at3[1]?.version, (at3[0]?.version ?? 0) + 1);
+    assert.notEqual(at3[1]?.versionId, at3[0]?.versionId);
     const at2 = granted(
       await h.play.readLibraryHistory(owner, {
         storyId,

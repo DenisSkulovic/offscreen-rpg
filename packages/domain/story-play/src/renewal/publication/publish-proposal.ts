@@ -1,11 +1,11 @@
-import { and, desc, eq, max } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import {
   commitManagedEdition,
+  getManagedEdition,
   listDocumentsAt,
   prepareManagedEdition,
 } from '@offscreen/document-collections';
-import { collectionEdition } from '@offscreen/document-collections/db';
-import { story } from '@offscreen/stories/db';
+import { readCaptureForAdmission } from '@offscreen/stories';
 import type { Executor } from '@offscreen/db';
 import type { StoryPlayConfig, Tx } from '../commands/shared.js';
 import { prepareText, putText, type PreparedText } from '../content/write.js';
@@ -79,19 +79,17 @@ async function liveDocuments(
   return live;
 }
 
-async function currentEdition(tx: Tx, storyId: string) {
-  const [root] = await tx
-    .select({ library: story.managedCollectionId })
-    .from(story)
-    .where(eq(story.id, storyId));
-  if (root === undefined) {
-    throw new Error(`story ${storyId} is missing`);
+async function currentEdition(tx: Tx, storyId: string, actorId: string) {
+  const { libraryId } = await readCaptureForAdmission(tx, storyId);
+  const current = await getManagedEdition(
+    tx,
+    managerOf(storyId, actorId),
+    libraryId,
+  );
+  if (current.kind !== 'ok') {
+    throw new Error('the story Library edition is missing');
   }
-  const [row] = await tx
-    .select({ edition: max(collectionEdition.edition) })
-    .from(collectionEdition)
-    .where(eq(collectionEdition.collectionId, root.library));
-  return { library: root.library, edition: row?.edition ?? 0 };
+  return { library: libraryId, edition: current.edition };
 }
 
 export interface StepRow {
@@ -222,7 +220,11 @@ export async function publish(
   const { proposal, texts } = sealed;
   const { attempt, step } = row;
   const { storyId } = step;
-  const { library, edition: base } = await currentEdition(tx, storyId);
+  const { library, edition: base } = await currentEdition(
+    tx,
+    storyId,
+    attempt.actorId,
+  );
   const live = await liveDocuments(tx, library, base);
   const edition = await commitLibrary(tx, row, proposal, {
     library,

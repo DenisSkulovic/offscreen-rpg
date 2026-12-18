@@ -4,9 +4,7 @@ import {
 } from '@offscreen/document-collections';
 import type { PreparedNarrativeStart } from '@offscreen/content-packages';
 import type { Tx } from '@offscreen/db';
-import { eq } from 'drizzle-orm';
 import type { ConfigurationCapture } from '@offscreen/stories';
-import { story } from '@offscreen/stories/db';
 import { putText, prepareText } from '../content/write.js';
 import {
   MAX_DOCUMENTS_AT_HAND,
@@ -84,14 +82,7 @@ export async function publishPrepared(
   },
 ): Promise<void> {
   const { storyId, experience, capture } = input;
-  const [root] = await tx
-    .select({ library: story.managedCollectionId })
-    .from(story)
-    .where(eq(story.id, storyId));
-  if (root === undefined) {
-    throw new Error(`story ${storyId} is missing`);
-  }
-  const edition = await commitLibrary(tx, input, root.library);
+  const edition = await commitLibrary(tx, input, capture.libraryId);
   const text = await putText(
     tx,
     storyId,

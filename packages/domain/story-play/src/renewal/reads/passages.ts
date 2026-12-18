@@ -144,16 +144,17 @@ export async function listPassages(
   if (!(await readable(tx, actor, storyId))) {
     return notFound();
   }
-  const limit = Number(before);
+  const limit = before === undefined ? undefined : Number(before);
+  if (limit !== undefined && !Number.isInteger(limit)) {
+    return refuse('invalid_input');
+  }
   const rows = await tx
     .select()
     .from(storyPassage)
     .where(
       and(
         eq(storyPassage.storyId, storyId),
-        before !== undefined && Number.isInteger(limit)
-          ? lt(storyPassage.number, limit)
-          : undefined,
+        limit === undefined ? undefined : lt(storyPassage.number, limit),
       ),
     )
     .orderBy(desc(storyPassage.number))

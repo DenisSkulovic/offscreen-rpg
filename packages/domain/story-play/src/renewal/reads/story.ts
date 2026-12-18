@@ -10,7 +10,12 @@ import {
   type StoryPlayConfig,
   type Tx,
 } from '../commands/shared.js';
-import { latestAttempt, openingStep, storyMode } from '../commands/story.js';
+import {
+  latestAttempt,
+  mayPlay,
+  openingStep,
+  storyMode,
+} from '../commands/story.js';
 import { storyPassage, storyStep } from '../db/tables/progression.js';
 import type { StepState } from '../schemas/shapes.js';
 import {
@@ -49,8 +54,9 @@ async function blockedReason(
     });
     return undefined;
   } catch (error) {
+    // A dependency that cannot answer leaves the reason unknown; the view is still readable (SP-90, SP-91).
     if (!(error instanceof Refused)) {
-      throw error;
+      return undefined;
     }
     const { refusal } = error;
     if (refusal.refused === 'live_writing_unavailable') {
@@ -110,20 +116,22 @@ export async function readStory(
     .limit(1);
   const continuation = await continuationOf(tx, config, storyId, mode);
   const maximum = config.policy.continuation[mode].cap;
-  const blocked =
-    latest !== undefined && continuation === null
-      ? await blockedReason(tx, config, actor, { mode, maximum })
-      : undefined;
+  const offersNext =
+    latest !== undefined &&
+    continuation === null &&
+    (await mayPlay(tx, actor, storyId));
+  const blocked = offersNext
+    ? await blockedReason(tx, config, actor, { mode, maximum })
+    : undefined;
   return {
     storyId,
     title: root?.title ?? '',
     mode,
     passage: latest === undefined ? null : await passageOf(tx, latest),
     continuation,
-    next:
-      latest !== undefined && continuation === null
-        ? { maximum, ...(blocked === undefined ? {} : { blocked }) }
-        : null,
+    next: offersNext
+      ? { maximum, ...(blocked === undefined ? {} : { blocked }) }
+      : null,
   };
 }
 
