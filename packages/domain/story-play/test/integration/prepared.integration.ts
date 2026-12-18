@@ -217,7 +217,7 @@ test('the Bell opening publishes into a prepared-origin story with no attempt or
       {
         operationId: randomUUID(),
         title: held.title,
-        profilePin: await newProfile(fx.runtime, alice.userId),
+        profile: await newProfile(fx.runtime, alice.userId),
         direction: held.start.text,
         references: [],
         creativeSettings: {

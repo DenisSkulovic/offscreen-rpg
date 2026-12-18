@@ -141,7 +141,7 @@ const creativeSettings = {
 /** The Stories creation input without its operation id. */
 export const storyInput = (pin: Pin, title = 'A story') => ({
   title,
-  profilePin: pin,
+  profile: pin,
   direction: 'Begin at dawn.',
   references: [],
   creativeSettings,
@@ -198,7 +198,7 @@ export async function seedStory(
   const { storyId, admissionId } = await fx.runtime.transaction(async (tx) => {
     const created = await createStoryInTransaction(tx, owner, {
       ...storyInput(pin),
-      references: options.references ?? [],
+      references: (options.references ?? []).map((r) => r.collectionId),
       operationId: key(),
     });
     assert.equal(created.kind, 'created', JSON.stringify(created));

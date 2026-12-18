@@ -40,6 +40,7 @@ const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const pin = { profileId: uuid(1), revisionId: uuid(2) };
 const ref = (n: number) => ({ collectionId: uuid(10 + n), edition: 0 });
+const refId = (n: number) => uuid(10 + n);
 const savedSettings = {
   overrides: {},
   invention: everywhere('broad'),
@@ -48,7 +49,7 @@ const savedSettings = {
 const base = {
   operationId: 'key-1',
   title: 'A story',
-  profilePin: pin,
+  profile: pin,
   direction: 'go',
   references: [] as unknown[],
   creativeSettings: {
@@ -58,15 +59,15 @@ const base = {
 };
 
 test('create input: at most four references', () => {
-  const four = { ...base, references: [1, 2, 3, 4].map(ref) };
+  const four = { ...base, references: [1, 2, 3, 4].map(refId) };
   assert.equal(createStorySchema.safeParse(four).success, true);
-  const five = { ...base, references: [1, 2, 3, 4, 5].map(ref) };
+  const five = { ...base, references: [1, 2, 3, 4, 5].map(refId) };
   assert.equal(createStorySchema.safeParse(five).success, false);
 });
 
 test('duplicate collection in references is rejected', () => {
   assert.equal(
-    createStorySchema.safeParse({ ...base, references: [ref(1), ref(1)] })
+    createStorySchema.safeParse({ ...base, references: [refId(1), refId(1)] })
       .success,
     false,
   );

@@ -3,10 +3,8 @@ import {
   createManagedCollection,
   type Actor,
 } from '@offscreen/document-collections';
-import { requireSelectableProfileInTransaction } from '@offscreen/storyteller';
 import type { Db, Tx } from '@offscreen/db';
 import { initialSettings } from '../configuration/creative-settings.js';
-import { resolveReferences } from '../configuration/references.js';
 import { writeConfiguration } from '../configuration/write-configuration.js';
 import { story, storyMember } from '../db/tables.js';
 import {
@@ -16,6 +14,7 @@ import {
   requestIntent,
 } from './identity.js';
 import { lockMember, lockStory } from './locks.js';
+import { resolveChoices } from './resolve-choices.js';
 import {
   findReceipt,
   insertReceipt,
@@ -23,12 +22,9 @@ import {
   type ReceiptIntent,
 } from './receipts.js';
 import {
-  COPY_FIRST,
   NOT_AVAILABLE,
   OPERATION_CONFLICT,
   StoryCreationRefused,
-  PROFILE_NOT_AVAILABLE,
-  refUnavailable,
   type CreateStoryResult,
 } from './results.js';
 import {
@@ -100,7 +96,7 @@ export async function createStoryInTransaction(
   const {
     operationId: key,
     title,
-    profilePin,
+    profile,
     direction,
     references,
     creativeSettings,
@@ -114,7 +110,7 @@ export async function createStoryInTransaction(
   }
   const intent = requestIntent('create-story', actor, {
     title,
-    profilePin,
+    profile,
     direction,
     references,
     creativeSettings,
@@ -171,30 +167,20 @@ export async function createStoryInTransaction(
       canPlay: true,
     });
 
-    const selection = await requireSelectableProfileInTransaction(
+    const { pin, references: pinned } = await resolveChoices(
       sp,
-      actor.userId,
-      profilePin,
+      actor,
+      profile,
+      references,
     );
-    if (selection.status === 'copy-first') {
-      throw new StoryCreationRefused(COPY_FIRST);
-    }
-    if (selection.status === 'not-available') {
-      throw new StoryCreationRefused(PROFILE_NOT_AVAILABLE);
-    }
-
-    const resolved = await resolveReferences(sp, actor, references, new Map());
-    if ('unavailableAt' in resolved) {
-      throw new StoryCreationRefused(refUnavailable(resolved.unavailableAt));
-    }
 
     await writeConfiguration(sp, {
       storyId,
       revision: 1,
-      profileId: selection.pin.profileId,
-      profileRevisionId: selection.pin.revisionId,
+      profileId: pin.profileId,
+      profileRevisionId: pin.revisionId,
       direction,
-      references: resolved,
+      references: pinned,
       creativeSettings: initial.settings,
       origin: source,
     });

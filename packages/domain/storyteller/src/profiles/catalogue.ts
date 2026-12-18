@@ -1,5 +1,5 @@
 import { and, asc, eq, or, sql, type SQL } from 'drizzle-orm';
-import type { Db } from '@offscreen/db';
+import type { Db, Executor } from '@offscreen/db';
 import {
   storytellerProfile,
   storytellerProfileMember,
@@ -246,7 +246,9 @@ export type DefaultProfileResult =
  * Default selection is the active `novelist` head only; never another profile.
  * Advisory: selecting the returned pin authorizes again.
  */
-export async function defaultProfile(db: Db): Promise<DefaultProfileResult> {
+export async function defaultProfile(
+  db: Executor,
+): Promise<DefaultProfileResult> {
   const profileId = builtinRootId(DEFAULT_BUILTIN_KEY);
   const p = storytellerProfile;
   const r = storytellerProfileRevision;

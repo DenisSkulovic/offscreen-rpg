@@ -55,12 +55,23 @@ const referencesSchema = z
     { error: 'a collection may be referenced once' },
   );
 
+/** A creation names its sources by collection; Stories resolves each to its current edition. */
+const referenceIdsSchema = z
+  .array(z.uuid())
+  .max(STORY_LIMITS.maxReferences)
+  .refine((ids) => new Set(ids).size === ids.length, {
+    error: 'a collection may be referenced once',
+  });
+
+/** The profile as the caller chose it: a named exact revision or the literal `default`. */
+const profileChoiceSchema = z.union([z.literal('default'), profilePinSchema]);
+
 export const createStorySchema = z.strictObject({
   operationId: keySchema,
   title: titleSchema,
-  profilePin: profilePinSchema,
+  profile: profileChoiceSchema,
   direction: directionSchema,
-  references: referencesSchema,
+  references: referenceIdsSchema,
   creativeSettings: creativeSettingsInputSchema,
 });
 

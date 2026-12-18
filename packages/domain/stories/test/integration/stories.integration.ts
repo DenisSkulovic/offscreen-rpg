@@ -14,6 +14,7 @@ import {
 import {
   createProfile,
   publishSkill,
+  saveProfile,
   setProfileMember,
   type ProfileContent,
 } from '@offscreen/storyteller';
@@ -125,18 +126,25 @@ interface Pin {
   profileId: string;
   revisionId: string;
 }
+/** A creation names its sources by collection id (a fixture source stands for its collection). */
 const input = (
-  pin: Pin,
-  extra: Record<string, unknown> = {},
-): Record<string, unknown> => ({
-  operationId: key(),
-  title: 'A story',
-  profilePin: pin,
-  direction: 'Begin at dawn.',
-  references: [],
-  creativeSettings,
-  ...extra,
-});
+  pin: Pin | 'default',
+  extra: { references?: readonly { collectionId: string }[] } & Record<
+    string,
+    unknown
+  > = {},
+): Record<string, unknown> => {
+  const { references = [], ...rest } = extra;
+  return {
+    operationId: key(),
+    title: 'A story',
+    profile: pin,
+    direction: 'Begin at dawn.',
+    references: references.map((r) => r.collectionId),
+    creativeSettings,
+    ...rest,
+  };
+};
 async function made(actor: { userId: string }, i: Record<string, unknown>) {
   const r = await createStory(db, actor, i);
   assert.equal(r.kind, 'created', JSON.stringify(r));
@@ -935,4 +943,96 @@ test('e premise text round-trips exactly, including NUL; 24000 units pass and 24
       .direction,
     'v\0 2',
   );
+});
+
+test('9 a repeat replays after the chosen profile moved on or a source gained an edition; another customization under the key conflicts', async () => {
+  const owner = await newProfile('alice');
+  const src = await newSource(alice, 'Lore');
+  const i = input(owner, { references: [src] });
+  const first = await made(alice, i);
+  // The profile's head moves: the pin named in the request is no longer its head.
+  const saved = await saveProfile(db, {
+    actorId: 'alice',
+    profileId: owner.profileId,
+    requestKey: key(),
+    expectedRevisionId: owner.revisionId,
+    content: content('Narrate differently.'),
+  });
+  assert.equal(saved.status, 'applied', JSON.stringify(saved));
+  // The source gains an edition: its current edition is no longer the one stored.
+  const batch = await applyBatch(db, alice, {
+    collectionId: src.collectionId,
+    operationId: randomUUID(),
+    baseEdition: src.edition,
+    changes: [
+      {
+        kind: 'create',
+        path: 'lore.md',
+        title: 'Lore',
+        mediaType: 'text/markdown',
+        body: 'The river remembers every name.',
+      },
+    ],
+  });
+  assert.equal(batch.kind, 'committed', JSON.stringify(batch));
+  const before = await counts();
+  assert.deepEqual(await createStory(db, alice, i), {
+    ...first,
+    replayed: true,
+  });
+  assert.deepEqual(await counts(), before);
+  for (const other of [
+    { title: 'Other title' },
+    { direction: 'Elsewhere.' },
+    { references: [] },
+    { profile: await newProfile('alice') },
+    { creativeSettings: { ...creativeSettings, inventionPreset: 'custom' } },
+  ]) {
+    assert.deepEqual(await createStory(db, alice, { ...i, ...other }), {
+      kind: 'operation-conflict',
+    });
+  }
+  assert.deepEqual(await counts(), before);
+});
+
+test('9 a removed member replays as not-available with no subject and no story, even for a changed request', async () => {
+  const pin = await newProfile('alice');
+  const i = input(pin);
+  const first = await made(alice, i);
+  await addMember(first.storyId, 'dana', [true, true, true]);
+  await removeMember(
+    db,
+    { userId: 'dana' },
+    { storyId: first.storyId, userId: 'alice' },
+  );
+  for (const request of [i, { ...i, title: 'Different' }]) {
+    const r = await createStory(db, alice, request);
+    assert.deepEqual(r, { kind: 'not-available' });
+  }
+});
+
+test('9 the admission capture names the story Library', async () => {
+  const pin = await newProfile('alice');
+  const s = await made(alice, input(pin));
+  const capture = await db.transaction((tx) =>
+    readCaptureForAdmission(tx, s.storyId),
+  );
+  const [row] = await rows<{ managed_collection_id: string }>(
+    'select managed_collection_id from story where id = $1',
+    [s.storyId],
+  );
+  assert.equal(capture.libraryId, must(row).managed_collection_id);
+});
+
+test('9 a reference without an edition and an unavailable default are not-available with a subject', async () => {
+  const pin = await newProfile('alice');
+  const bare = '00000000-0000-4000-8000-0000000000aa';
+  assert.deepEqual(
+    await createStory(db, alice, { ...input(pin), references: [bare] }),
+    { kind: 'not-available', subject: { kind: 'reference', position: 0 } },
+  );
+  assert.deepEqual(await createStory(db, alice, input('default')), {
+    kind: 'not-available',
+    subject: { kind: 'profile' },
+  });
 });
