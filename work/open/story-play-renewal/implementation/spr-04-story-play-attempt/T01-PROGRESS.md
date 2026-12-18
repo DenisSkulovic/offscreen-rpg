@@ -4,15 +4,15 @@ Built: `805fc14a5` (spec tool names and inputs follow Agents': `list_files`, `re
 
 Built also: `src/renewal/workspace/filesystem.ts` (`workspaceFilesystem(options)` per call: revisions, SP-196, SP-73, call row + revisions in one transaction, `known-applied`; `workspaceRefusalOf` for `refusalOf`). Not run against a database.
 
-Not built (item 1 is done):
+Built also: `src/renewal/workspace/tool-runtime.ts` (`createToolRuntime({db, storyId, attemptId, bindings, signal}).invokeTool(call)`: redelivery answers the recorded result or a synthesized success; lost acknowledgement re-reads the row, else `unknown` row; reads record `applied`, refused writes `not_invoked`; the result is stored as a text), and `src/renewal/workspace/bindings.ts` (`workspaceBindings({db, storyId, stepId, attemptId, skillSource?})`: Agents' file tools over a per-call Workspace plus `skill`/`skill_read`; in-memory read tracker per call of the function, so a restart makes the model re-read before writing). Items 1, 2 and the skills binding of 5 are built; none run against a database.
 
-1. A Mastra `WorkspaceFilesystem` over `story_workspace_revision`: revisions per `(step, path)`; SP-196 (512 files, 8 MiB a file); a write refused once the step has published (SP-73); texts through `prepareText`/`putText`. The per-write transaction fits in its `writeFile`, `deleteFile`, `moveFile`, which report `known-applied` through `observe`.
-2. The tool runtime, one per attempt: effect key from the Agents turn id (equal to the attempt id; Agents' keys are `<turnId>:e<n>`); a redelivery returns the recorded result (SP-57); a write inserts `story_tool_call` and the revision in one transaction; a commit whose result was not stored answers a synthesized success on redelivery; a lost acknowledgement is `unknown` until recovery reads the row. Every call, reads included, has a `story_tool_call` row (inspection lists reads as `applied`).
-3. Library tools (`library_list`, `library_search`, `library_read`, `library_history`) as of the step's edition, including reference Libraries from the capture's `references`. Document Collections has `editionFilesystem` and `grepEdition`; `searchDocumentsAt` needs REPEATABLE READ; `listDocumentsAt` has no lookup by path (add one in Document Collections if needed).
+Not built:
+
+3. Library tools (`library_list`, `library_search`, `library_read`, `library_history`) as of the step's edition, including reference Libraries from the capture's `references` (`{collectionId, edition, alias}`). Document Collections has `editionFilesystem` and `grepEdition`; `searchDocumentsAt` needs REPEATABLE READ; `listDocumentsAt` has no lookup by path (add one in Document Collections if needed). Bind each as a `LocalToolBinding` (`bindLocalTool` from `@offscreen/agents/composition`) and add it to `createToolRuntime`'s bindings.
 4. `passage_read`.
-5. `skill` and `skill_read` through `skillToolBindings` over a skills workspace.
-6. The `workspace.integration.ts` and `step.integration.ts` SP-54 to SP-57 cases driven through the tools.
+5. Wiring `skillSourceFor(db, capture.profile.skillVersionIds)` (from `@offscreen/storyteller`) into `workspaceBindings` at the step run.
+6. The `workspace.integration.ts` and `step.integration.ts` SP-54 to SP-57 cases driven through the tools (spec harness wiring); the model call (T02) must call `createToolRuntime(...).invokeTool` as its `TurnPorts.invokeTool`.
 
-Agents' `workspaceToolBindings` (`resolveWorkspace`, `observe`) needs no change.
+Concerns for the next developer: `WorkspaceRefusal` 'workspace-closed' maps to `failed`; `story_tool_call` inserted by a write's transaction uses the Agents intent digest; the runtime then only adds the result.
 
-Owed: legacy unit 437 (not run), eslint on the spec files, the database suites above.
+Owed: legacy unit 437 (not run), spec tsconfig check, the database suites.
