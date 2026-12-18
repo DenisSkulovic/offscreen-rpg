@@ -39,6 +39,8 @@ export {
   readDocumentAt,
   readVersionMetadata,
 } from './editions/read.js';
+export { listDocumentsByPathAt } from './editions/list-by-path.js';
+export type { PathListing } from './editions/list-by-path.js';
 export { readEditionChanges } from './editions/changes.js';
 export type { EditionChange } from './editions/changes.js';
 export type { ExactAuthorize } from './editions/read.js';

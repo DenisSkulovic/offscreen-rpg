@@ -11,6 +11,10 @@ import {
 } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
 import { workspaceFilesystem, workspaceRefusalOf } from './filesystem.js';
+import {
+  libraryToolBindings,
+  type LibraryToolsOptions,
+} from './library-tools.js';
 
 /** The read records of one attempt; a write needs the file read since its last change. */
 interface FileReadRecord {
@@ -61,16 +65,18 @@ export interface StorytellerWorkspaceOptions {
   readonly attemptId: string;
   /** The skills of the captured profile revision, from Storyteller's `skillSourceFor`. */
   readonly skillSource?: SkillSource;
+  /** The Libraries the step reads: the story's own at the base, and the capture's references. */
+  readonly libraries: Pick<LibraryToolsOptions, 'own' | 'references'>;
 }
 
 /**
- * The step workspace's file tools and the profile's skill tools as Agents' bindings (SP-54).
+ * The step's Library tools, workspace file tools and the profile's skill tools as Agents' bindings (SP-54).
  * Each file call gets its own workspace whose filesystem records that call with its revisions.
  */
 export async function workspaceBindings(
   options: StorytellerWorkspaceOptions,
 ): Promise<LocalToolBinding[]> {
-  const { db, storyId, stepId, attemptId, skillSource } = options;
+  const { db, storyId, stepId, attemptId, skillSource, libraries } = options;
   const workspaceFor = (call: {
     effectKey: string;
     toolName: string;
@@ -105,6 +111,7 @@ export async function workspaceBindings(
     resolveWorkspace: workspaceFor,
   });
   return [
+    ...libraryToolBindings({ db, ...libraries }),
     ...files,
     ...(base.skills === undefined ? [] : skillToolBindings(base)),
   ];

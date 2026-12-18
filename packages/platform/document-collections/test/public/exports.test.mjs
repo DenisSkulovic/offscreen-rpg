@@ -29,6 +29,7 @@ test('DC-95 the root exposes exactly the declared runtime names', () => {
     'listDocumentHistory',
     'listDocuments',
     'listDocumentsAt',
+    'listDocumentsByPathAt',
     'pathSetCollision',
     'prepareManagedEdition',
     'previewDocument',
