@@ -40,6 +40,8 @@ Tests: the stored-data cases of `owned-data.integration.ts` that need only table
 Gate: pnpm check:structure
 Stop: a table name collision; a migration that cannot apply on a database holding the old tables; a registry test that cannot hold two table sets.
 
+**T01 record:** `c435d3401` + `ca3f01dcf` on `change/spr-03-story-play-core` (the earlier move commits `77b5e2b4a`, `815e8e9de`, `3f90545b5` are superseded in history). Old code unchanged apart from the `./db` re-exports and its export-list test. Tables in `src/renewal/db/tables/`, text storage in `src/renewal/content/` (legacy content: policy, errors and locks dropped; read and write rewritten keeping the chain read and the prepare-then-recheck write; erase rewritten for whole-story erasure), migration 0022 with a CHECK on SP-46's failure reasons, registry entries. Typecheck, legacy unit 437/437, `check:history`, `check:schema` and `pnpm check:structure` PASS; `content.integration.ts`, migration 0022 applied and all legacy integration suites NOT RUN (no database). For SPR-05: the new tables import the shared column helpers from the old `src/db/tables/columns.ts`; `story_model_call.state` has no stated vocabulary.
+
 ### T02 | harness bodies | Ready after T01
 
 Mechanism: `test/spec/harness.ts` and `test/spec/integration/stored-data.ts`.
