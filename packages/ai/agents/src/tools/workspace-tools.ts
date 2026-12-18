@@ -4,7 +4,6 @@
 // effect-fact sink and classification.
 import { createHash } from 'node:crypto';
 import type { AnyWorkspace } from '@mastra/core/workspace';
-import type { z } from 'zod';
 import { createSkillTools, createWorkspaceTools } from '@mastra/core/workspace';
 import {
   byteLength,
@@ -20,6 +19,8 @@ import {
   type ObserveEffect,
 } from './invocation.js';
 import { canonicalJson, jsonCopyOf } from '../canonical-json.js';
+import { isMastraTool, type MastraTool } from './mastra-tool.js';
+import { moveFileTool } from './move-file-tool.js';
 import {
   FILE_TOOLS,
   isPinnedWorkspace,
@@ -44,6 +45,8 @@ type ReadTracker = NonNullable<
   NonNullable<Parameters<typeof createWorkspaceTools>[1]>['readTracker']
 >;
 
+type BoundFileToolName = WorkspaceFileToolName | 'move_file';
+
 export interface WorkspaceToolOptions {
   readTracker: ReadTracker;
   /** Per-invocation workspace; `observe` reports the provider's effect facts for this call. */
@@ -53,29 +56,8 @@ export interface WorkspaceToolOptions {
     intentSha256: string;
     observe: ObserveEffect;
   }) => AnyWorkspace | Promise<AnyWorkspace>;
-  tools?: Partial<Record<WorkspaceFileToolName, WorkspaceToolPolicy>>;
+  tools?: Partial<Record<BoundFileToolName, WorkspaceToolPolicy>>;
   refusalOf?: RefusalOf;
-}
-
-interface MastraTool {
-  description?: string;
-  inputSchema: z.ZodObject;
-  execute(input: unknown, context: unknown): Promise<unknown>;
-}
-
-/** Mastra's published tool types disagree with each other, so the shape this binding relies on is checked. */
-function isMastraTool(value: unknown): value is MastraTool {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  const schema: unknown = Reflect.get(value, 'inputSchema');
-  return (
-    typeof schema === 'object' &&
-    schema !== null &&
-    typeof Reflect.get(schema, 'shape') === 'object' &&
-    typeof Reflect.get(schema, 'safeParse') === 'function' &&
-    typeof Reflect.get(value, 'execute') === 'function'
-  );
 }
 
 const isFileToolName = (name: string): name is WorkspaceFileToolName =>
@@ -217,7 +199,7 @@ function bindMastraTool(spec: BindingSpec): LocalToolBinding {
   });
 }
 
-/** The six Mastra file tools under plain names (read_file, write_file, edit_file, list_files, delete, grep). */
+/** The six Mastra file tools under plain names and `move_file`. */
 export async function workspaceToolBindings(
   baseWorkspace: AnyWorkspace,
   options: WorkspaceToolOptions,
@@ -243,33 +225,43 @@ export async function workspaceToolBindings(
     workspace: baseWorkspace,
     readTracker: options.readTracker,
   });
-  return Object.keys(FILE_TOOLS)
-    .filter(isFileToolName)
-    .map((name) => {
-      const mastra = created[name];
-      if (!isMastraTool(mastra)) {
-        throw new Error(`Mastra workspace tool unavailable: ${name}`);
-      }
-      const policy = options.tools?.[name];
-      return bindMastraTool({
-        name,
-        kind: FILE_TOOLS[name].kind,
-        tool: mastra,
-        maxInputBytes: policy?.maxInputBytes ?? DEFAULT_MAX_INPUT_BYTES,
-        maxOutputBytes: policy?.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES,
-        refusalOf: options.refusalOf,
-        workspaceFor: async (call, calls) => {
-          const workspace = await options.resolveWorkspace({
-            ...call,
-            toolName: name,
-          });
-          if (!isPinnedWorkspace(workspace)) {
-            throw new LocalToolRefusal('failed', 'workspace-config-mismatch');
-          }
-          return calls.track(workspace);
-        },
-      });
+  const bind = (
+    name: BoundFileToolName,
+    kind: 'read' | 'write',
+    tool: MastraTool,
+  ) => {
+    const policy = options.tools?.[name];
+    return bindMastraTool({
+      name,
+      kind,
+      tool,
+      maxInputBytes: policy?.maxInputBytes ?? DEFAULT_MAX_INPUT_BYTES,
+      maxOutputBytes: policy?.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES,
+      refusalOf: options.refusalOf,
+      workspaceFor: async (call, calls) => {
+        const workspace = await options.resolveWorkspace({
+          ...call,
+          toolName: name,
+        });
+        if (!isPinnedWorkspace(workspace)) {
+          throw new LocalToolRefusal('failed', 'workspace-config-mismatch');
+        }
+        return calls.track(workspace);
+      },
     });
+  };
+  return [
+    ...Object.keys(FILE_TOOLS)
+      .filter(isFileToolName)
+      .map((name) => {
+        const mastra = created[name];
+        if (!isMastraTool(mastra)) {
+          throw new Error(`Mastra workspace tool unavailable: ${name}`);
+        }
+        return bind(name, FILE_TOOLS[name].kind, mastra);
+      }),
+    bind('move_file', 'write', moveFileTool),
+  ];
 }
 
 /** `skill` and `skill_read` over the workspace's pinned skills; `skill_search` is not offered. */

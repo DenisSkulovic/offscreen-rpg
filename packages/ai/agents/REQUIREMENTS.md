@@ -107,7 +107,7 @@ Let a domain package give a model a bounded task: alternate model steps with cal
 
 **Mastra workspace and skill tools.** Constrained by [writing skills](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants).
 
-- **AGT-58** `workspaceToolBindings` binds Mastra's file tools as `read_file`, `list_files` and `grep` (reads) and `write_file`, `edit_file` and `delete` (writes). No other Mastra workspace tool is bound.
+- **AGT-58** `workspaceToolBindings` binds Mastra's file tools as `read_file`, `list_files` and `grep` (reads) and `write_file`, `edit_file` and `delete` (writes), and `move_file` (a write; Mastra has no move tool, so Agents builds it on the filesystem's `moveFile`). `move_file` takes `source` and `destination` paths in the workspace and makes one `moveFile` call that overwrites nothing: an existing destination is refused as `recoverable` `file-exists`, a missing source as `recoverable` `file-not-found`, each with effect `none`. One call is one mutation under one AGT-44 effect key. No other Mastra workspace tool is bound.
 - **AGT-59** `skillToolBindings` binds `skill` and `skill_read` as reads over the workspace's skills; `skill_search` is not bound. Reading a skill runs nothing.
 - **AGT-60** A workspace whose tool configuration differs from `WORKSPACE_TOOLS_CONFIG` (another tool enabled, hooks or background execution, read-before-write off), or that has no static filesystem, is refused: binding throws, and a call given such a workspace returns `failed` `workspace-config-mismatch` with effect `none`.
 - **AGT-61** An input key the Mastra tool does not declare is refused as `recoverable` `invalid-input` before the tool runs. A valid input runs with Mastra's own schema defaults applied.
