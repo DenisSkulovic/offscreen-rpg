@@ -19,6 +19,7 @@ export {
 export {
   attemptClearance,
   clearance,
+  deliverability,
   type AttemptClearance,
   type ClearanceBlock,
 } from '../clearance.js';
@@ -36,6 +37,7 @@ export {
 export type {
   AttemptClearanceInput,
   CloseInput,
+  DeliverabilityInput,
   Mode,
   OpenInput,
   Outcome,

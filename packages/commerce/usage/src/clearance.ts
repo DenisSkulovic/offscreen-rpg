@@ -1,7 +1,12 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
 import { usageAttempt, usageFlag, usageOperation } from './db/tables.js';
-import { attemptClearanceInput, type AttemptClearanceInput } from './inputs.js';
+import {
+  attemptClearanceInput,
+  deliverabilityInput,
+  type AttemptClearanceInput,
+  type DeliverabilityInput,
+} from './inputs.js';
 import {
   assertActive,
   denied,
@@ -16,20 +21,21 @@ export type ClearanceBlock =
   | 'attempt_authorized'
   | 'flag_unresolved';
 
-/** USG-34: whether the operation's result may be delivered. */
-export async function clearance(
+type OperationClearance =
+  | { readonly status: 'clear' }
+  | { readonly status: 'blocked'; readonly reasons: readonly ClearanceBlock[] };
+
+/** The reasons that hold an operation's result back, in one read; null if it is missing. */
+async function readBlocks(
   db: Executor,
   operationId: string,
-): Promise<
-  | { readonly status: 'clear' }
-  | { readonly status: 'blocked'; readonly reasons: readonly ClearanceBlock[] }
-> {
+): Promise<{ closed: boolean; blocks: ClearanceBlock[] } | null> {
   const [op] = await db
     .select({ closedAt: usageOperation.closedAt })
     .from(usageOperation)
     .where(eq(usageOperation.id, operationId));
   if (op === undefined) {
-    return { status: 'blocked', reasons: ['operation_missing'] };
+    return null;
   }
   const states = await db
     .selectDistinct({ state: usageAttempt.state })
@@ -46,22 +52,50 @@ export async function clearance(
       ),
     )
     .limit(1);
-  const reasons: ClearanceBlock[] = [];
-  if (op.closedAt === null) {
-    reasons.push('operation_open');
-  }
+  const blocks: ClearanceBlock[] = [];
   if (states.some(({ state }) => state === 'reserved')) {
-    reasons.push('attempt_reserved');
+    blocks.push('attempt_reserved');
   }
   if (states.some(({ state }) => state === 'authorized')) {
-    reasons.push('attempt_authorized');
+    blocks.push('attempt_authorized');
   }
   if (flag !== undefined) {
-    reasons.push('flag_unresolved');
+    blocks.push('flag_unresolved');
   }
-  return reasons.length === 0
-    ? { status: 'clear' }
-    : { status: 'blocked', reasons };
+  return { closed: op.closedAt !== null, blocks };
+}
+
+const answer = (reasons: ClearanceBlock[]): OperationClearance =>
+  reasons.length === 0 ? { status: 'clear' } : { status: 'blocked', reasons };
+
+/** USG-34: whether the operation's result may be delivered. */
+export async function clearance(
+  db: Executor,
+  operationId: string,
+): Promise<OperationClearance> {
+  const read = await readBlocks(db, operationId);
+  if (read === null) {
+    return { status: 'blocked', reasons: ['operation_missing'] };
+  }
+  return answer(read.closed ? read.blocks : ['operation_open', ...read.blocks]);
+}
+
+/**
+ * USG-58: `clearance` for an operation that may still be open; it does not block on
+ * `operation_open`, and a missing operation is `absent`.
+ */
+export async function deliverability(
+  tx: Tx,
+  fin: FinanceLock,
+  input: DeliverabilityInput,
+): Promise<OperationClearance | { readonly status: 'absent' } | Refusal> {
+  assertActive(fin, tx);
+  const parsed = deliverabilityInput.safeParse(input);
+  if (!parsed.success) {
+    return denied('invalid_input');
+  }
+  const read = await readBlocks(tx, parsed.data.operationId);
+  return read === null ? { status: 'absent' } : answer(read.blocks);
 }
 
 export type AttemptClearance =
