@@ -68,7 +68,7 @@ type Pin = Awaited<ReturnType<typeof newProfile>>;
 const input = (pin: Pin, extra: Record<string, unknown> = {}) => ({
   operationId: randomUUID() as string,
   title: 'A story',
-  profilePin: pin,
+  profile: pin,
   direction: 'Begin.',
   references: [],
   creativeSettings,

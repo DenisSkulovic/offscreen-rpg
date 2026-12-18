@@ -12,12 +12,12 @@ Stories owns a story's persistent identity, who may administer, read or play it,
 
 **Story creation.**
 
-- An authenticated actor creates a story with one request: a client key, a title, an exact profile revision, a direction (the Story Prompt or the prepared start text), a bounded number of exact collection editions and creative settings.
+- An authenticated actor creates a story with one request: a client key, a title, the profile (a named exact revision, or the literal `default`), a direction (the Story Prompt or the prepared start text), a bounded number of reference collection ids and creative settings.
 - The trusted server may add an **origin** after verifying the release: a template, or a prepared release with its invention ceiling, its recommended invention and its locks. A client body never carries an origin, a prepared ceiling or a lock.
 - On success the story (lifecycle `active`), its first member (the actor, with administer, read and play), its first configuration, its own managed collection (owned by Document Collections, one per story) and the creation receipt exist together, or none of them does.
 - Creation composes into a caller-owned transaction; Story Play's launch uses it that way. Outcomes decided before any write are returned as values. A refusal after a provisional write leaves none of the creation's writes committable, even if the caller catches it, and reaches the caller as the exported `StoryCreationRefused`.
 - The profile revision must be selectable by the actor now. Another user's custom profile is refused as `copy-first`; an unavailable one as `not-available`.
-- Each new source edition must pass Document Collections' current adoption check for the actor. A refusal is `not-available` and creates nothing.
+- Stories resolves `default` to the current default profile revision and each reference collection to its current edition when the story is created, and stores both as the configuration's pins. Each new source edition must pass Document Collections' current adoption check for the actor. A refusal, or a collection with no edition, is `not-available` and creates nothing.
 - The story's identity is stable for the actor's client key: a retried request, including after an uncertain acknowledgement, names the same story and never creates a second one.
 - **STY-4** `readCreation(tx, actor, key)` returns, inside a caller-owned transaction, the story the actor's creation under that client key named, or none when no creation used the key; it writes nothing. Its consumer is Story Play's start state ([SP-18](../story-play/REQUIREMENTS.md#starting-a-story)).
 - **STY-5** A creation refused as `not-available` names what was not available: the `profile`, or a `reference` with its position in the request. A removed member's replay names neither. Its consumer is Story Play's refusal mapping ([SP-12, SP-39](../story-play/REQUIREMENTS.md#starting-a-story)).
@@ -44,6 +44,7 @@ Stories owns a story's persistent identity, who may administer, read or play it,
 - the profile revision with exactly its skill versions and creative defaults;
 - the stored settings and the resolved effective writer-facing settings (an explicit override replaces its whole top-level field; story permissions are never overridden by a profile);
 - the story's origin;
+- the story's Library id, the managed collection that holds its documents;
 - each reference with its edition, alias and adoption identity.
 
 Inconsistent stored data is an integrity failure, never a client outcome.
@@ -59,9 +60,9 @@ Inconsistent stored data is an integrity failure, never a client outcome.
 
 **Idempotency.**
 
-- Each creation and each save is identified by actor, action and client key. A repeat with an equal complete request intent replays the original result (story and revision), marked as replayed. A different intent under the same key is `operation-conflict`, including when the two requests run concurrently. The same key under the other action is an independent operation.
+- Each creation and each save is identified by actor, action and client key. A repeat with an equal complete request intent replays the original result (story and revision), marked as replayed. A different intent under the same key is `operation-conflict`, including when the two requests run concurrently. A creation's intent is the request as the caller made it: the title, the profile as chosen (a named pin or `default`), the reference collection ids in order, the origin, the direction and the creative settings. The pins and editions Stories resolved are stored results, not part of the intent, so a later change to the default profile or to a source's current edition never turns a repeat into a conflict, and a different customization under the same key always does. The same key under the other action is an independent operation.
 - Replay equality is decided on the complete intent. A shortcut such as a digest may only speed up a comparison, never decide it.
-- A replay comes only after current authority: a creation replay needs current membership, a save replay current administration. A removed member learns nothing, not even a conflict.
+- A replay comes only after current authority: a creation replay needs current membership, a save replay current administration. A removed member learns nothing, not even a conflict. The membership check precedes the replay answer and the replay precedes every resolution of `default`, edition and eligibility.
 - Concurrent identical creations produce one story. Concurrent saves on one story produce at most one new revision per base revision.
 
 **Drafts.** (not built) Constrained by [drafts](../../../docs/product/experience/story-creation.md#drafts) and [stories home](../../../docs/product/experience/stories-home.md#my-stories).

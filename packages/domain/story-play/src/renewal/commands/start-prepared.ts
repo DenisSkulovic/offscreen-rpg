@@ -91,7 +91,7 @@ async function create(
     {
       operationId: input.clientKey,
       title: experience.title,
-      profilePin,
+      profile: profilePin,
       direction: experience.start.text,
       references: [],
       creativeSettings: settingsOf(source, experience),

@@ -143,9 +143,9 @@ async function body(
   const created = await createStoryInTransaction(tx, actor, {
     operationId: input.clientKey,
     title: UNTITLED_STORY_TITLE,
-    profilePin,
+    profile: profilePin,
     direction: source.prompt,
-    references,
+    references: references.map((r) => r.collectionId),
     creativeSettings: {
       overrides: {},
       invention: broad,

@@ -347,9 +347,9 @@ async function generatedLaunch(
     launch,
     {
       title: UNTITLED,
-      profilePin: selection.profilePin,
+      profile: selection.profilePin,
       direction: selection.premise,
-      references: selection.references,
+      references: selection.references.map((r) => r.collectionId),
       creativeSettings: selection.creativeSettings,
     },
     templatePin && { kind: 'template', pin: templatePin },
@@ -438,9 +438,9 @@ async function preparedLaunch(
     launch,
     {
       title: experience.title,
-      profilePin,
+      profile: profilePin,
       direction: verified.start,
-      references,
+      references: references.map((r) => r.collectionId),
       creativeSettings,
     },
     {
