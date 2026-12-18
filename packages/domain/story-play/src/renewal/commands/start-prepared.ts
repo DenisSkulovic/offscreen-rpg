@@ -3,6 +3,7 @@ import {
   createStoryInTransaction,
   lockStoryRoot,
   readCaptureForAdmission,
+  readCreation,
   type CreationOrigin,
 } from '@offscreen/stories';
 import { resolveBuiltinRelease, type ProfilePin } from '@offscreen/storyteller';
@@ -133,6 +134,17 @@ interface Request {
 
 async function body(tx: Tx, request: Request): Promise<Result<Started>> {
   const { config, actor, input, source, pin } = request;
+  // SP-22: the earlier start answers before the experience is resolved, so a revised one still replays.
+  const earlier = await readCreation(tx, actor, input.clientKey, {
+    origin: pin,
+    creativeSettings: source.customization,
+  });
+  if (earlier.kind === 'conflict') {
+    return refuse('start_conflict');
+  }
+  if (earlier.kind === 'replayed') {
+    return await replayOf(tx, input, actor, earlier.storyId);
+  }
   const found = config.release.resolveExperience(pin);
   if (found.status !== 'ok') {
     return refuse('experience_unavailable');
