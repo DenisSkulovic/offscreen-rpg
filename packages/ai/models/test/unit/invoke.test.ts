@@ -12,6 +12,7 @@ import {
   GENERATION_ID,
   KEY,
   MODEL,
+  must,
   posts,
   reads,
   record,
@@ -403,7 +404,7 @@ test('MOD-20: the header effect id reaches the port once, before any text, and i
     {},
     {
       onEffectId: (id) => void events.push(`id:${id}`),
-      preview: async (text) => void events.push(`text:${text}`),
+      preview: (text) => Promise.resolve(events.push(`text:${text}`)),
     },
   );
   await sleep(10);
@@ -438,7 +439,10 @@ test('MOD-21 MOD-26: a known charge is the exact supplier text and counts, read 
   });
   assert.equal(posts().length, 1);
   assert.equal(reads().length, 1);
-  assert.equal(new URL(reads()[0]!.url).searchParams.get('id'), GENERATION_ID);
+  assert.equal(
+    new URL(must(reads()[0], 'the generation read').url).searchParams.get('id'),
+    GENERATION_ID,
+  );
 });
 
 test('MOD-22 MOD-24: a record that does not qualify is unresolved and read once', async () => {
@@ -625,17 +629,15 @@ test('MOD-32: preview gets the text, never reasoning, and a stalled or failing p
   const seen: string[] = [];
   const reference = await invoke(
     {},
-    { preview: async (t) => void seen.push(t) },
+    { preview: (t) => Promise.resolve(seen.push(t)) },
   );
   await sleep(10);
   assert.deepEqual(seen, ['hel', 'lo']);
 
   for (const preview of [
     () => new Promise<void>(() => undefined),
-    async () => {
-      throw new Error('broker down');
-    },
-    async () => false,
+    () => Promise.reject(new Error('broker down')),
+    () => Promise.resolve(false),
   ]) {
     answer(reasoningThenText);
     assert.deepEqual(await invoke({}, { preview }), reference);

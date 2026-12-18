@@ -200,14 +200,14 @@ const utf8 = new TextDecoder('utf-8', { fatal: true });
 /** The response text, or why it is not read: an HTTP failure, an empty or oversized body, or invalid UTF-8. */
 async function boundedText(response: Response): Promise<string | Receipt> {
   if (!response.ok) {
-    return unresolved(`http-${response.status}`);
+    return unresolved(`http-${String(response.status)}`);
   }
   if (response.body === null) {
     return unresolved('empty-body');
   }
   const parts: Uint8Array[] = [];
   let received = 0;
-  for await (const chunk of response.body) {
+  for await (const chunk of response.body as AsyncIterable<Uint8Array>) {
     received += chunk.byteLength;
     if (received > RECORD_BYTES) {
       return unresolved('response-size');

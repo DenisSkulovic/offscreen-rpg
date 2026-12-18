@@ -1,6 +1,14 @@
 // A synthetic OpenRouter installed as the global `fetch`, so the specification tests run the real live transport and
 // the real AI SDK adapter without any network. A request the fixture does not recognize fails the test run.
-import { streamedCompletion } from './sse.ts';
+import { streamedCompletion, type Json } from './sse.ts';
+
+/** The value, or a failure naming what was missing. */
+export function must<T>(value: T | null | undefined, what = 'value'): T {
+  if (value === null || value === undefined) {
+    throw new Error(`expected ${what} to be present`);
+  }
+  return value;
+}
 
 export const BASE = 'https://openrouter.invalid/api/v1';
 export const CHAT = `${BASE}/chat/completions`;
@@ -83,8 +91,6 @@ globalThis.fetch = async (
   throw new Error(`UNEXPECTED_NETWORK ${request.method} ${request.url}`);
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- synthetic OpenRouter JSON fixture shape
-type Json = Record<string, any>;
 export const USAGE = {
   prompt_tokens: 4,
   completion_tokens: 3,

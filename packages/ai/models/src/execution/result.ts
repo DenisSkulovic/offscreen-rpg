@@ -105,10 +105,7 @@ export function isLaneJson(value: unknown, depth = 0): value is LaneJson {
     return true;
   }
   const children = jsonChildren(value);
-  return (
-    children !== undefined &&
-    children.every((child) => isLaneJson(child, depth + 1))
-  );
+  return children?.every((child) => isLaneJson(child, depth + 1)) === true;
 }
 
 function jsonChildren(value: unknown): readonly unknown[] | undefined {

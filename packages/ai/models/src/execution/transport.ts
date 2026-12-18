@@ -66,7 +66,12 @@ export interface Transport {
 const isBound = (n: unknown): n is number =>
   typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
 
-function validate(config: TransportBounds): void {
+/** Callers outside the type system (plain JavaScript) may pass any endpoint path. */
+function validate(
+  config: Omit<TransportBounds, 'endpointPath'> & {
+    readonly endpointPath: string;
+  },
+): void {
   if (
     !isBound(config.maxRequestBytes) ||
     !isBound(config.maxResponseBytes) ||
@@ -81,9 +86,14 @@ function validate(config: TransportBounds): void {
   }
 }
 
-export async function createTransport(
-  config: TransportConfig,
-): Promise<Transport> {
+/** A refused config rejects the returned promise. */
+export function createTransport(config: TransportConfig): Promise<Transport> {
+  return new Promise((resolve) => {
+    resolve(buildTransport(config));
+  });
+}
+
+function buildTransport(config: TransportConfig): Transport {
   const kind = (config as { kind?: unknown }).kind;
   if (kind !== 'live' && kind !== 'scripted') {
     throw new TypeError('unknown transport kind');

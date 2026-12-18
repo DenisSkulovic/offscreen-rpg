@@ -194,12 +194,8 @@ function measurementsMatch(
     return false;
   }
   return expected.every((left, index) => {
-    const right = actual[index]!;
-    return (
-      left.state === right.state &&
-      left.name === right.name &&
-      left.value === right.value
-    );
+    const right = actual[index];
+    return right?.name === left.name && right.value === left.value;
   });
 }
 
@@ -299,10 +295,7 @@ export function createLiveExchangeReceipt(
         providerEffectId: metadata.generationId,
         amountLexeme: metadata.totalCostLexeme,
         measurements,
-        finality:
-          metadata.operationalFinality === 'qualified'
-            ? 'qualified'
-            : 'unqualified',
+        finality: metadata.operationalFinality,
         ...(diagnostic === undefined ? {} : { diagnostic }),
       };
       return api;

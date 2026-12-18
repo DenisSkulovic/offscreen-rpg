@@ -71,10 +71,8 @@ test('qualified supplier metadata marks the receipt operationally final', () => 
     .withMetadata(QUALIFIED)
     .build();
   assert.equal(receipt.classification.stage, 'metadata');
-  if (receipt.classification.stage === 'metadata') {
-    assert.equal(receipt.classification.finality, 'qualified');
-    assert.equal(receipt.classification.amountLexeme, '0.00046365');
-  }
+  assert.equal(receipt.classification.finality, 'qualified');
+  assert.equal(receipt.classification.amountLexeme, '0.00046365');
 });
 
 test('runtime authentication rejects a digest of a different qualified charge', () => {

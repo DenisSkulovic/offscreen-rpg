@@ -51,7 +51,7 @@ const CLEANUP_MS = 10_000;
 export type SettlementResult =
   FinancialDisposition | { readonly kind: 'ack-unknown' };
 
-async function settled<R>(work: () => Promise<R>, fallback: R): Promise<R> {
+async function settled<R>(work: () => R | Promise<R>, fallback: R): Promise<R> {
   try {
     return await work();
   } catch {
@@ -186,7 +186,7 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
   }
   const tools = request.finalOnly
     ? undefined
-    : await settled(async () => ports.selectTools(request.exposure), undefined);
+    : await settled(() => ports.selectTools(request.exposure), undefined);
   const refusal = localRefusal(request, ports, tools);
   if (refusal !== undefined) {
     return stepFailure('refused', refusal);

@@ -103,7 +103,7 @@ export function laneToolCalls(
   return calls.map((call) => ({
     toolCallId: call.toolCallId,
     toolName: call.toolName,
-    input: call.input,
+    input: call.input as unknown,
     ...(call.dynamic === true ? { dynamic: true } : {}),
     ...(call.invalid === true ? { invalid: true } : {}),
   }));

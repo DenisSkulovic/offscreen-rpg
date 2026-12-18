@@ -71,9 +71,6 @@
     }
   },
   "packages/ai/models/src/execution/live-receipt.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "max-lines": {
       "count": 1
     },

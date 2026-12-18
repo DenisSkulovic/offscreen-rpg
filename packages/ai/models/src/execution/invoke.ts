@@ -24,7 +24,7 @@ export interface InvokeContext {
   /** Called once with the provider effect id, as soon as it is seen. Never awaited. */
   readonly onEffectId?: (id: string) => void | Promise<void>;
   /** Best-effort preview of the text. Never awaited; `false` or a rejection turns preview off. */
-  readonly preview?: (text: string) => Promise<void | boolean>;
+  readonly preview?: (text: string) => Promise<unknown>;
 }
 
 export interface StepTokens {
@@ -105,7 +105,7 @@ export async function invokeStep(
     );
   } finally {
     clock.clear();
-    void preview?.drain();
+    preview?.drain().catch(() => undefined);
   }
   const cause = clock.causeNow();
   if (!exchange.asked || exchange.refused) {
@@ -196,7 +196,8 @@ async function sentOutcome(
     },
     sent,
   );
-  const tokens = (sent !== 'hung' && !sent.threw && sent.native.tokens) || {};
+  const tokens =
+    sent !== 'hung' && !sent.threw ? (sent.native.tokens ?? {}) : {};
   return {
     result: outcomeOf(read, step.cause),
     possiblySent: true,

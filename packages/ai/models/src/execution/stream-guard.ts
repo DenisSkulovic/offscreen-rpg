@@ -114,9 +114,10 @@ const encoder = new TextEncoder();
 
 function measure(value: unknown): number {
   try {
+    // `JSON.stringify` returns undefined for undefined, functions and symbols.
     const json = JSON.stringify(value, (_key, item: unknown) =>
       item instanceof Error ? { name: item.name, message: item.message } : item,
-    );
+    ) as string | undefined;
     return encoder.encode(json ?? '').byteLength;
   } catch {
     throw new StreamGuardError('unmeasurable');
@@ -132,6 +133,8 @@ export function createStreamGuard(
   const limits = { ...caps };
 
   let stopReason: StreamGuardReason | undefined;
+  // Read after an await, where a stop may have been set that narrowing cannot see.
+  const currentStop = (): StreamGuardReason | undefined => stopReason;
   let doStreamCalls = 0;
   let sourceCancels = 0;
   let events = 0;
@@ -231,9 +234,10 @@ export function createStreamGuard(
       doStreamCalls += 1;
       const result = await doStream();
       reader = result.stream.getReader();
-      if (stopReason !== undefined) {
+      const lateStop = currentStop();
+      if (lateStop !== undefined) {
         // A stop arrived while setup was pending: cancel the late source before any read.
-        const error = halt(stopReason);
+        const error = halt(lateStop);
         await cancellation?.catch(() => undefined);
         throw error;
       }

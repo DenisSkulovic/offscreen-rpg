@@ -177,7 +177,7 @@ async function runStep(
     },
     onError: ({ error }) => void errors.push(error),
   });
-  const reader = result.fullStream.getReader();
+  const reader = result.stream.getReader();
   let cancelled: Promise<void> | undefined;
   const stop = (): void => {
     guard.stop('stopped');
@@ -238,7 +238,7 @@ async function runStep(
     return { ...nativeFailure(failure), cleanup };
   }
   try {
-    const object =
+    const object: unknown =
       request.output !== undefined && step.finishReason === 'stop'
         ? await request.output.parseCompleteOutput(
             { text: step.text },
@@ -355,7 +355,7 @@ export function createStepInvoker(config: StepInvokerConfig): StepInvoker {
           model,
           onError: ({ error }) => void errors.push(error),
         });
-        const reader = result.fullStream.getReader();
+        const reader = result.stream.getReader();
         try {
           for (;;) {
             if ((await reader.read()).done) {

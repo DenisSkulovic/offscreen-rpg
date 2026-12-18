@@ -70,8 +70,21 @@ const withoutTools = (): StepRequest => {
   const { tools: _omitted, ...rest } = request({ toolChoice: 'none' });
   return rest;
 };
+interface WireBody {
+  readonly model: string;
+  readonly provider: unknown;
+  readonly max_tokens: number;
+  readonly tool_choice: unknown;
+  readonly tools: readonly {
+    readonly type: string;
+    readonly function: {
+      readonly name: string;
+      readonly parameters: { readonly type: string };
+    };
+  }[];
+}
 const json = (bytes: Uint8Array) =>
-  JSON.parse(Buffer.from(bytes).toString('utf8'));
+  JSON.parse(Buffer.from(bytes).toString('utf8')) as WireBody;
 
 test('MOD-7: prepareWire returns the exact bytes invoke sends, asks no permit, sends nothing and records no span', async () => {
   answer(() => completion('hello'));
@@ -152,13 +165,10 @@ test('MOD-10: tools go as schemas with tool_choice auto; a step without tools se
   const withTools = json((await invoker.prepareWire(request())).bytes);
   assert.equal(withTools.tool_choice, 'auto');
   assert.deepEqual(
-    withTools.tools.map((t: { type: string; function: { name: string } }) => [
-      t.type,
-      t.function.name,
-    ]),
+    withTools.tools.map((t) => [t.type, t.function.name]),
     [['function', 'read_record']],
   );
-  assert.equal(withTools.tools[0].function.parameters.type, 'object');
+  assert.equal(withTools.tools[0]?.function.parameters.type, 'object');
 
   const without = json((await invoker.prepareWire(withoutTools())).bytes);
   assert.equal('tool_choice' in without, false);

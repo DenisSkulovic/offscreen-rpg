@@ -17,7 +17,6 @@ const bounds = {
   maxResponseBytes: 16,
   effectIdHeaders: ['x-generation-id', 'x-request-id'],
 };
-const bytesOf = (text) => new TextEncoder().encode(text);
 const post = (body = '{"a":1}', init = {}) => ({
   method: 'POST',
   body,

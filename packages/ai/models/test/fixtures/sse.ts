@@ -1,10 +1,31 @@
 // Test-only: re-frames a synthetic OpenRouter `chat.completion` JSON response as the SSE chunk stream the production
 // step path (streaming) requests. Error and non-JSON responses pass through unchanged. Erasable TypeScript only.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- SSE chunk JSON uses dynamic provider fields
-type Json = Record<string, any>;
+export type Json = Record<string, unknown>;
+interface Message {
+  readonly reasoning_details?: unknown;
+  readonly content?: unknown;
+  readonly tool_calls?: readonly Json[];
+}
+interface Choice {
+  readonly message?: Message;
+  readonly finish_reason?: string | null;
+}
+interface Completion {
+  readonly object?: unknown;
+  readonly id?: unknown;
+  readonly created?: unknown;
+  readonly model?: unknown;
+  readonly provider?: unknown;
+  readonly choices: readonly Choice[];
+  readonly usage?: unknown;
+}
 const encoder = new TextEncoder();
 
-const frame = (completion: Json, delta: Json, finish: string | null): string =>
+const frame = (
+  completion: Completion,
+  delta: Json,
+  finish: string | null,
+): string =>
   `data: ${JSON.stringify({
     id: completion.id,
     object: 'chat.completion.chunk',
@@ -21,12 +42,12 @@ export async function streamedCompletion(
   if (!response.ok || !type.includes('application/json')) {
     return response;
   }
-  const completion = (await response.json()) as Json;
+  const completion = (await response.json()) as Completion;
   if (completion.object !== 'chat.completion') {
     return new Response(JSON.stringify(completion), response);
   }
-  const choice = (completion.choices as Json[])[0] ?? {};
-  const message = (choice.message ?? {}) as Json;
+  const choice = completion.choices[0] ?? {};
+  const message = choice.message ?? {};
   const frames: string[] = [
     frame(completion, { role: 'assistant', content: '' }, null),
   ];
@@ -41,7 +62,7 @@ export async function streamedCompletion(
   if (typeof message.content === 'string' && message.content !== '') {
     frames.push(frame(completion, { content: message.content }, null));
   }
-  const calls = (message.tool_calls ?? []) as Json[];
+  const calls = message.tool_calls ?? [];
   calls.forEach((call, index) =>
     frames.push(
       frame(
@@ -60,9 +81,7 @@ export async function streamedCompletion(
       ),
     ),
   );
-  frames.push(
-    frame(completion, {}, (choice.finish_reason as string | null) ?? 'stop'),
-  );
+  frames.push(frame(completion, {}, choice.finish_reason ?? 'stop'));
   if (completion.usage !== undefined) {
     frames.push(
       `data: ${JSON.stringify({

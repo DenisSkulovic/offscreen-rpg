@@ -9,7 +9,7 @@ export interface PreviewHandoffOptions<C> {
   /** Maximum bytes waiting for the publisher; more turns preview off. */
   readonly maxBytes: number;
   /** Delivers one chunk. A rejection or a resolved `false` (refusal) turns preview off. */
-  readonly publish: (chunk: C) => Promise<void | boolean>;
+  readonly publish: (chunk: C) => Promise<unknown>;
   /** Upper bound for `drain()`; the remainder is dropped. */
   readonly drainMs: number;
   /** Abortable timer that resolves true when elapsed; defaults to `setTimeout`. */
