@@ -30,13 +30,15 @@ import {
 import { chunkBounds } from '../../src/bodies.js';
 import { canonicalDigest } from '../../src/operations.js';
 import { prepareBatch } from '../../src/documents/changes.js';
+import { must } from '../fixtures/must.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 
-let fx: CollectionsFixture;
+let fx: CollectionsFixture | undefined;
 let db: Db;
 before(async () => {
-  fx = await provision();
-  db = fx.runtime;
+  const provisioned = await provision();
+  fx = provisioned;
+  db = provisioned.runtime;
 });
 after(async () => {
   await fx?.cleanup();
@@ -54,9 +56,6 @@ async function newCollection(actor = alice, title = 'Story') {
     title,
   });
   assert.equal(result.kind, 'created');
-  if (result.kind !== 'created') {
-    throw new Error('unreachable');
-  }
   return result.collectionId;
 }
 
@@ -87,15 +86,12 @@ async function batch(
 
 function committed(result: EditResult) {
   assert.equal(result.kind, 'committed', JSON.stringify(result));
-  if (result.kind !== 'committed') {
-    throw new Error('unreachable');
-  }
   return result;
 }
 
 /** Runs one statement as the fixture superuser, for state no operation can set yet. */
 async function asSuperuser(text: string, values: unknown[]): Promise<void> {
-  const admin = new Client({ connectionString: fx.superUrl });
+  const admin = new Client({ connectionString: must(fx).superUrl });
   await admin.connect();
   try {
     await admin.query(text, values);
@@ -425,7 +421,8 @@ test('DC-18 DC-20 DC-25 DC-26 DC-69 swaps, path conflicts, remove and restore ke
   const one = committed(
     await batch(id, [create('a.md', 'one'), create('b.md', 'two')]),
   );
-  const byPath = (path: string) => one.changed.find((c) => c.path === path)!;
+  const byPath = (path: string) =>
+    must(one.changed.find((c) => c.path === path));
   const a = byPath('a.md');
   const b = byPath('b.md');
   // Rename swap in one edition.
@@ -467,7 +464,7 @@ test('DC-18 DC-20 DC-25 DC-26 DC-69 swaps, path conflicts, remove and restore ke
     documentId: a.documentId,
   });
   assert.ok(history.kind === 'ok');
-  const open = history.versions.find((v) => v.toEdition === null)!;
+  const open = must(history.versions.find((v) => v.toEdition === null));
   const removed = committed(
     await batch(
       id,
@@ -499,7 +496,7 @@ test('DC-18 DC-20 DC-25 DC-26 DC-69 swaps, path conflicts, remove and restore ke
     ),
   );
   assert.equal(restored.changed[0]?.documentId, a.documentId);
-  assert.notEqual(restored.changed[0]?.versionId, open.versionId);
+  assert.notEqual(restored.changed[0].versionId, open.versionId);
 
   // Structural invariants by SQL: one open interval per document and per path, no overlap, no gap-free reuse.
   assert.equal(
@@ -521,7 +518,7 @@ test('DC-18 DC-20 DC-25 DC-26 DC-69 swaps, path conflicts, remove and restore ke
     }),
     { kind: 'conflict', reason: 'not-removed', documentId: b.documentId },
   );
-  const bNow = swapped.changed.find((c) => c.documentId === b.documentId)!;
+  const bNow = must(swapped.changed.find((c) => c.documentId === b.documentId));
   committed(
     await batch(
       id,
@@ -565,25 +562,31 @@ test('DC-18 DC-20 DC-25 DC-26 DC-69 swaps, path conflicts, remove and restore ke
 
 test('DC-21 DC-24 DC-28 A to B to A makes a third version, the first expectation fails, and the same body is a recorded no-op', async () => {
   const id = await newCollection();
-  const first = committed(await batch(id, [create('n.md', 'A')])).changed[0]!;
-  const toB = committed(
-    await editDocument(db, alice, {
-      collectionId: id,
-      operationId: op(),
-      documentId: first.documentId,
-      expectedVersionId: first.versionId,
-      body: 'B',
-    }),
-  ).changed[0]!;
-  const backToA = committed(
-    await editDocument(db, alice, {
-      collectionId: id,
-      operationId: op(),
-      documentId: first.documentId,
-      expectedVersionId: toB.versionId,
-      body: 'A',
-    }),
-  ).changed[0]!;
+  const first = must(
+    committed(await batch(id, [create('n.md', 'A')])).changed[0],
+  );
+  const toB = must(
+    committed(
+      await editDocument(db, alice, {
+        collectionId: id,
+        operationId: op(),
+        documentId: first.documentId,
+        expectedVersionId: first.versionId,
+        body: 'B',
+      }),
+    ).changed[0],
+  );
+  const backToA = must(
+    committed(
+      await editDocument(db, alice, {
+        collectionId: id,
+        operationId: op(),
+        documentId: first.documentId,
+        expectedVersionId: toB.versionId,
+        body: 'A',
+      }),
+    ).changed[0],
+  );
   assert.notEqual(backToA.versionId, first.versionId);
   const stale = await editDocument(db, alice, {
     collectionId: id,
@@ -639,8 +642,8 @@ test('DC-21 DC-23 DC-75 concurrent edits of one version: exactly one wins; an ed
   const made = committed(
     await batch(id, [create('x.md', 'x0'), create('y.md', 'y0')]),
   );
-  const x = made.changed.find((c) => c.path === 'x.md')!;
-  const y = made.changed.find((c) => c.path === 'y.md')!;
+  const x = must(made.changed.find((c) => c.path === 'x.md'));
+  const y = must(made.changed.find((c) => c.path === 'y.md'));
   const edits = await Promise.all(
     ['x1', 'x2'].map((body) =>
       editDocument(db, alice, {
@@ -698,9 +701,11 @@ test('DC-30 DC-80 a repeated operation returns the stored edition and a differen
 
 test('DC-22 DC-23 DC-30 a batch needs its exact base unless it edits one existing document; a committed batch replays after its base moved', async () => {
   const id = await newCollection();
-  const [a, b] = committed(
+  const [aRaw, bRaw] = committed(
     await batch(id, [create('a.md', 'a0'), create('b.md', 'b0')]),
   ).changed;
+  const a = must(aRaw);
+  const b = must(bRaw);
   const effects = async () => ({
     editions: await count(
       sql`select count(*) n from collection_edition where collection_id = ${id}`,
@@ -718,8 +723,8 @@ test('DC-22 DC-23 DC-30 a batch needs its exact base unless it edits one existin
   const before = await effects();
   const update = (doc: typeof a, body: string) => ({
     kind: 'update',
-    documentId: doc!.documentId,
-    expectedVersionId: doc!.versionId,
+    documentId: doc.documentId,
+    expectedVersionId: doc.versionId,
     body,
   });
   const baseless = (changes: unknown[], extra: object = {}) =>
@@ -751,19 +756,17 @@ test('DC-22 DC-23 DC-30 a batch needs its exact base unless it edits one existin
     await batch(id, [create('d.md', 'd0')], { baseEdition: 1 }),
     { kind: 'conflict', reason: 'base-edition' },
   );
-  const [a1, b1] = [
-    both.changed.find((c) => c.documentId === a!.documentId),
-    both.changed.find((c) => c.documentId === b!.documentId),
-  ];
+  const a1 = must(both.changed.find((c) => c.documentId === a.documentId));
+  const b1 = must(both.changed.find((c) => c.documentId === b.documentId));
 
   // A single existing-document edit needs no base: update, rename and remove are independent.
-  const a2 = committed(await baseless([update(a1, 'a2')])).changed[0];
+  const a2 = must(committed(await baseless([update(a1, 'a2')])).changed[0]);
   committed(
     await baseless([
       {
         kind: 'rename',
-        documentId: b1!.documentId,
-        expectedVersionId: b1!.versionId,
+        documentId: b1.documentId,
+        expectedVersionId: b1.versionId,
         path: 'b2.md',
       },
     ]),
@@ -772,14 +775,14 @@ test('DC-22 DC-23 DC-30 a batch needs its exact base unless it edits one existin
     await baseless([
       {
         kind: 'remove',
-        documentId: a!.documentId,
-        expectedVersionId: a2!.versionId,
+        documentId: a.documentId,
+        expectedVersionId: a2.versionId,
       },
     ]),
   );
-  refused(await baseless([{ kind: 'restore', documentId: a!.documentId }]));
+  refused(await baseless([{ kind: 'restore', documentId: a.documentId }]));
   committed(
-    await batch(id, [{ kind: 'restore', documentId: a!.documentId }], {
+    await batch(id, [{ kind: 'restore', documentId: a.documentId }], {
       baseEdition: removed.edition,
     }),
   );
@@ -1003,8 +1006,9 @@ test('DC-63 DC-64 adoption admission needs a current role on an active ordinary 
 
 test('DC-68 the application runtime cannot rewrite or delete committed rows; only a version end may be set', async () => {
   const id = await newCollection();
-  const made = committed(await batch(id, [create('i.md', 'immutable')]))
-    .changed[0]!;
+  const made = must(
+    committed(await batch(id, [create('i.md', 'immutable')])).changed[0],
+  );
   const denied = [
     sql`update collection_content set depth = 1`,
     sql`delete from collection_content`,
@@ -1042,7 +1046,7 @@ test('DC-39 DC-40 DC-41 exact edition reads, listing and a UTF-16 range over a 2
   const made = committed(
     await batch(id, [create('big.md', body), create('small.md', 's0')]),
   ).changed;
-  const big = made.find((c) => c.path === 'big.md')!;
+  const big = must(made.find((c) => c.path === 'big.md'));
   committed(
     await editDocument(db, alice, {
       collectionId: id,
@@ -1130,12 +1134,12 @@ test('DC-47 DC-60 DC-61 DC-62 DC-77 the filesystem view reads after authorize in
         sql`select current_setting('transaction_read_only') as transaction_read_only, current_setting('transaction_isolation') as transaction_isolation`,
       );
       seen.push(
-        `${mode.rows[0]?.transaction_read_only}/${mode.rows[0]?.transaction_isolation}`,
+        `${String(mode.rows[0]?.transaction_read_only)}/${String(mode.rows[0]?.transaction_isolation)}`,
       );
     },
   });
   assert.equal(await fs.readFile('/dir/a.md'), 'aa');
-  const a = made.find((c) => c.path === 'dir/a.md')!;
+  const a = must(made.find((c) => c.path === 'dir/a.md'));
   assert.deepEqual(reads, [{ documentId: a.documentId, path: 'dir/a.md' }]);
   assert.equal(await fs.exists('/dir'), true);
   assert.equal(await fs.exists('/nope'), false);
@@ -1179,9 +1183,7 @@ test('DC-47 DC-60 DC-61 DC-62 DC-77 the filesystem view reads after authorize in
   const refusing = editionFilesystem({
     db,
     edition: { collectionId: id, edition: 1 },
-    authorize: async () => {
-      throw new Error('not authorized');
-    },
+    authorize: () => Promise.reject(new Error('not authorized')),
   });
   await assert.rejects(refusing.readFile('/top.md'), /not authorized/);
   await assert.rejects(refusing.readdir('/'), /not authorized/);
@@ -1243,7 +1245,7 @@ test('DC-74 a revocation waits for an admitted filesystem read and refuses every
   });
   assert.equal(await fs.readFile('/a.md'), 'first');
   assert.equal(blockedDuringRead, true, 'revoke must wait for the read');
-  assert.equal((await revoke!).kind, 'grant-revoked');
+  assert.equal((await must(revoke)).kind, 'grant-revoked');
 
   // The revoke committed first: the same provider now refuses, locking authorize included.
   const lockingRefusal = editionFilesystem({
@@ -1265,7 +1267,7 @@ test('DC-74 a revocation waits for an admitted filesystem read and refuses every
 test('DC-74 an ordinary read racing a revocation never returns content committed after the revocation', async () => {
   const id = await sharedReader();
   const first = committed(await batch(id, [create('b.md', 'before')])).changed;
-  const doc = first[0]!;
+  const doc = must(first[0]);
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
   let deleted!: () => void;
@@ -1309,11 +1311,13 @@ async function chunkCase(label: string, text: string) {
   const started = Date.now();
   const made = committed(await batch(id, [create('c.md', text)]));
   const bounds = chunkBounds(text);
-  const sha = (
-    await db.execute<{ body_sha256: string }>(
-      sql`select body_sha256 from collection_document_version where document_id = ${made.changed[0]!.documentId}`,
-    )
-  ).rows[0]!.body_sha256;
+  const sha = must(
+    (
+      await db.execute<{ body_sha256: string }>(
+        sql`select body_sha256 from collection_document_version where document_id = ${must(made.changed[0]).documentId}`,
+      )
+    ).rows[0],
+  ).body_sha256;
   const stored = (
     await db.execute<{
       chunk_ordinal: number;
@@ -1328,18 +1332,18 @@ async function chunkCase(label: string, text: string) {
   stored.forEach((row, index) => {
     assert.deepEqual(
       [row.chunk_ordinal, row.start_cp, row.end_cp, row.has_tsv],
-      [index, bounds[index]!.startCp, bounds[index]!.endCp, true],
-      `${label} chunk ${index}`,
+      [index, must(bounds[index]).startCp, must(bounds[index]).endCp, true],
+      `${label} chunk ${String(index)}`,
     );
   });
   const read = await readDocument(db, alice, {
     ref: { collectionId: id, edition: 1 },
-    documentId: made.changed[0]!.documentId,
+    documentId: must(made.changed[0]).documentId,
   });
   assert.ok(read.kind === 'ok');
   assert.equal(read.text, text);
   console.log(
-    `chunk case ${label}: ${Buffer.byteLength(text)} bytes, ${stored.length} chunks, ${Date.now() - started} ms`,
+    `chunk case ${label}: ${String(Buffer.byteLength(text))} bytes, ${String(stored.length)} chunks, ${String(Date.now() - started)} ms`,
   );
   return { id, sha };
 }
@@ -1359,7 +1363,11 @@ test('chunk storage: an 8 MiB body of unique tokens is stored, every chunk prese
   );
   assert.equal(distinct, tokens.length);
   // Boundary spot checks plus a phrase inside one chunk.
-  for (const probe of [tokens[0]!, tokens[4095]!, tokens[tokens.length - 1]!]) {
+  for (const probe of [
+    must(tokens[0]),
+    must(tokens[4095]),
+    must(tokens[tokens.length - 1]),
+  ]) {
     assert.equal(
       await count(
         sql`select count(*) n from collection_search_chunk where collection_id = ${id} and digest = ${sha} and tsv @@ to_tsquery('simple', ${probe})`,
@@ -1370,14 +1378,14 @@ test('chunk storage: an 8 MiB body of unique tokens is stored, every chunk prese
   }
   assert.equal(
     await count(
-      sql`select count(*) n from collection_search_chunk where collection_id = ${id} and digest = ${sha} and tsv @@ phraseto_tsquery('simple', ${`${tokens[10]} ${tokens[11]}`})`,
+      sql`select count(*) n from collection_search_chunk where collection_id = ${id} and digest = ${sha} and tsv @@ phraseto_tsquery('simple', ${`${must(tokens[10])} ${must(tokens[11])}`})`,
     ),
     1,
   );
   // The trigram index serves substring search on the body text.
   assert.equal(
     await count(
-      sql`select count(*) n from collection_search_text where collection_id = ${id} and digest = ${sha} and text like ${`%${tokens[500_000]}%`}`,
+      sql`select count(*) n from collection_search_text where collection_id = ${id} and digest = ${sha} and text like ${`%${must(tokens[500_000])}%`}`,
     ),
     1,
   );
@@ -1391,8 +1399,8 @@ test('chunk storage: one repeated token and one very long line are stored with n
   }>(sql`
     select max(p) as max_pos, max(array_length(u.positions, 1)) as max_per_lexeme
     from collection_search_chunk c, unnest(c.tsv) u, unnest(u.positions) p where c.collection_id = ${repeated.id} and c.digest = ${repeated.sha}`);
-  assert.ok(Number(overflow.rows[0]!.max_pos) <= 16_383);
-  assert.ok(Number(overflow.rows[0]!.max_per_lexeme) <= 256);
+  assert.ok(must(overflow.rows[0]).max_pos <= 16_383);
+  assert.ok(must(overflow.rows[0]).max_per_lexeme <= 256);
   assert.equal(
     (await count(
       sql`select count(*) n from collection_search_chunk where collection_id = ${repeated.id} and digest = ${repeated.sha} and tsv @@ phraseto_tsquery('simple', 'foo foo')`,
@@ -1426,7 +1434,7 @@ test('DC-43 edition changes list added, removed, changed and moved documents in 
       create('c.md', 'c0'),
     ]),
   ).changed;
-  const v = (path: string) => made.find((c) => c.path === path)!;
+  const v = (path: string) => must(made.find((c) => c.path === path));
   const next = committed(
     await batch(id, [
       {
@@ -1449,7 +1457,8 @@ test('DC-43 edition changes list added, removed, changed and moved documents in 
       create('d.md', 'd0'),
     ]),
   );
-  const after = (path: string) => next.changed.find((c) => c.path === path)!;
+  const after = (path: string) =>
+    must(next.changed.find((c) => c.path === path));
   const d = after('d.md');
   const expected = [
     {
@@ -1497,7 +1506,7 @@ test('DC-43 edition changes list added, removed, changed and moved documents in 
   assert.ok(one.kind === 'ok');
   assert.deepEqual(one.changes, expected.slice(0, 3));
   const two = await at(next.edition, {
-    afterDocumentId: one.changes[2]!.documentId,
+    afterDocumentId: must(one.changes[2]).documentId,
     limit: 3,
   });
   assert.deepEqual(two, { kind: 'ok', changes: expected.slice(3) });
@@ -1555,26 +1564,30 @@ test('DC-43 edition changes list added, removed, changed and moved documents in 
 
 test('DC-44 version metadata resolves only exact pairs live at the named edition of that collection', async () => {
   const id = await newCollection();
-  const [a, b] = committed(
+  const [aRaw, bRaw] = committed(
     await batch(id, [
       { ...create('a.md', 'a0'), title: 'Alpha', labels: ['lore'] },
       { ...create('b.md', 'b0'), title: 'Bravo' },
     ]),
   ).changed;
-  const [a1] = committed(
+  const a = must(aRaw);
+  const b = must(bRaw);
+  const [a1Raw] = committed(
     await batch(id, [
       {
         kind: 'update',
-        documentId: a!.documentId,
-        expectedVersionId: a!.versionId,
+        documentId: a.documentId,
+        expectedVersionId: a.versionId,
         title: 'Alpha two',
       },
     ]),
   ).changed;
+  const a1 = must(a1Raw);
   const other = await newCollection();
-  const [foreign] = committed(
+  const [foreignRaw] = committed(
     await batch(other, [create('x.md', 'x')]),
   ).changed;
+  const foreign = must(foreignRaw);
   const pair = (
     doc: { documentId: string },
     version: { versionId: string },
@@ -1594,38 +1607,38 @@ test('DC-44 version metadata resolves only exact pairs live at the named edition
   // document or no version at all does not, and discloses nothing.
   assert.deepEqual(
     await lookup(1, [
-      pair(a!, a!),
-      pair(a!, a1!),
-      pair(foreign!, foreign!),
-      pair(b!, a!),
-      { documentId: a!.documentId, versionId: randomUUID() },
+      pair(a, a),
+      pair(a, a1),
+      pair(foreign, foreign),
+      pair(b, a),
+      { documentId: a.documentId, versionId: randomUUID() },
     ]),
     new Map([
       [
-        a!.documentId,
-        { versionId: a!.versionId, title: 'Alpha', labels: ['lore'] },
+        a.documentId,
+        { versionId: a.versionId, title: 'Alpha', labels: ['lore'] },
       ],
     ]),
   );
   // A valid and an invalid pair sharing one version id: only the valid pair resolves.
   assert.deepEqual(
-    await lookup(1, [pair(b!, a!), pair(a!, a!)]),
+    await lookup(1, [pair(b, a), pair(a, a)]),
     new Map([
       [
-        a!.documentId,
-        { versionId: a!.versionId, title: 'Alpha', labels: ['lore'] },
+        a.documentId,
+        { versionId: a.versionId, title: 'Alpha', labels: ['lore'] },
       ],
     ]),
   );
-  assert.deepEqual(await lookup(1, [pair(b!, a!)]), new Map());
+  assert.deepEqual(await lookup(1, [pair(b, a)]), new Map());
   assert.deepEqual(
-    await lookup(2, [pair(a!, a!), pair(a!, a1!), pair(b!, b!)]),
+    await lookup(2, [pair(a, a), pair(a, a1), pair(b, b)]),
     new Map([
       [
-        a!.documentId,
-        { versionId: a1!.versionId, title: 'Alpha two', labels: ['lore'] },
+        a.documentId,
+        { versionId: a1.versionId, title: 'Alpha two', labels: ['lore'] },
       ],
-      [b!.documentId, { versionId: b!.versionId, title: 'Bravo', labels: [] }],
+      [b.documentId, { versionId: b.versionId, title: 'Bravo', labels: [] }],
     ]),
   );
   assert.deepEqual(await lookup(2, []), new Map());
@@ -1633,7 +1646,8 @@ test('DC-44 version metadata resolves only exact pairs live at the named edition
 
 test('DC-28 DC-30 a title change alone commits an edition; the same title again is a no-op', async () => {
   const id = await newCollection();
-  const [a] = committed(await batch(id, [create('a.md', 'a0')])).changed;
+  const [aRaw] = committed(await batch(id, [create('a.md', 'a0')])).changed;
+  const a = must(aRaw);
   const head = async () => {
     const current = await getCurrentEdition(db, alice, id);
     assert.ok(current.kind === 'ok');
@@ -1649,8 +1663,8 @@ test('DC-28 DC-30 a title change alone commits an edition; the same title again 
   });
   const sameBody = {
     kind: 'update',
-    documentId: a!.documentId,
-    expectedVersionId: a!.versionId,
+    documentId: a.documentId,
+    expectedVersionId: a.versionId,
     body: 'a0',
   };
   const before = await rows();

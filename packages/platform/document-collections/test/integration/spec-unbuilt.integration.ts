@@ -29,13 +29,15 @@ import {
   type EditResult,
   type ManagerContext,
 } from '../../src/index.js';
+import { must } from '../fixtures/must.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 
-let fx: CollectionsFixture;
+let fx: CollectionsFixture | undefined;
 let db: Db;
 before(async () => {
-  fx = await provision();
-  db = fx.runtime;
+  const provisioned = await provision();
+  fx = provisioned;
+  db = provisioned.runtime;
 });
 after(async () => {
   await fx?.cleanup();
@@ -62,7 +64,7 @@ const user = (name: string): Actor => ({
   userId: `${name}-${randomUUID().slice(0, 8)}`,
 });
 const NOT_AVAILABLE = { kind: 'not-available' };
-const allow = async (): Promise<void> => undefined;
+const allow = (): Promise<void> => Promise.resolve();
 
 const create = (path: string, body: string, extra: object = {}) => ({
   kind: 'create',
@@ -222,7 +224,7 @@ test(
     ]);
     const read = await readDocument(db, stranger, {
       ref: { collectionId: id, edition: second.edition },
-      documentId: second.changed[0]!.documentId,
+      documentId: must(second.changed[0]).documentId,
     });
     assert.ok(read.kind === 'ok' && read.text === 'b');
     assert.deepEqual(await readAs(stranger, id, 1), NOT_AVAILABLE);
@@ -342,12 +344,12 @@ test(
     });
     assert.ok(listed.kind === 'ok');
     assert.equal(listed.documents.length, 1);
-    const doc = listed.documents[0]!;
+    const doc = must(listed.documents[0]);
     assert.deepEqual(
       [doc.path, doc.title, doc.mediaType, doc.labels],
       ['notes/a.md', 'A', 'text/plain', ['lore']],
     );
-    assert.notEqual(doc.documentId, source.changed[0]!.documentId);
+    assert.notEqual(doc.documentId, must(source.changed[0]).documentId);
     const read = await readDocument(db, reader, {
       ref: { collectionId: copyId, edition: head },
       documentId: doc.documentId,
@@ -366,7 +368,7 @@ test(
     const id = await newCollection(owner);
     await grant(owner, id, reader, 'reader');
     const first = committed(await commitAs(owner, id, [create('a.md', 'v1')]));
-    const doc = first.changed[0]!;
+    const doc = must(first.changed[0]);
     const second = committed(
       await applyBatch(db, owner, {
         collectionId: id,
@@ -390,7 +392,7 @@ test(
     assert.ok(listed.kind === 'ok');
     const history = await listDocumentHistory(db, reader, {
       collectionId: copyId,
-      documentId: listed.documents[0]!.documentId,
+      documentId: must(listed.documents[0]).documentId,
     });
     assert.ok(history.kind === 'ok' && history.versions.length === 1);
     assert.deepEqual(await members(copyId), [[reader.userId, 'owner']]);
@@ -460,7 +462,10 @@ test(
           owner,
           id,
           Array.from({ length: 251 }, (_, n) =>
-            create(`b${batch}/d${n}.md`, `${batch}-${n}`),
+            create(
+              `b${String(batch)}/d${String(n)}.md`,
+              `${String(batch)}-${String(n)}`,
+            ),
           ),
         ),
       );
@@ -644,7 +649,7 @@ test(
     const marker = `erasable-${op()}`;
     const made = committed(await commitAs(owner, id, [create('a.md', marker)]));
     committed(await commitAs(owner, id, [create('b.md', 'b')]));
-    const doc = made.changed[0]!;
+    const doc = must(made.changed[0]);
     const erased = await operation('eraseVersion')(db, {
       collectionId: id,
       documentId: doc.documentId,

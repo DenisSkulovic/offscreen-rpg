@@ -32,13 +32,15 @@ import {
   type EditResult,
 } from '../../src/index.js';
 import { MAX_BODY_BYTES } from '../../src/db/tables.js';
+import { must } from '../fixtures/must.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 
-let fx: CollectionsFixture;
+let fx: CollectionsFixture | undefined;
 let db: Db;
 before(async () => {
-  fx = await provision();
-  db = fx.runtime;
+  const provisioned = await provision();
+  fx = provisioned;
+  db = provisioned.runtime;
 });
 after(async () => {
   await fx?.cleanup();
@@ -53,7 +55,7 @@ const user = (name: string): Actor => ({
   userId: `${name}-${randomUUID().slice(0, 8)}`,
 });
 const NOT_AVAILABLE = { kind: 'not-available' };
-const allow = async (): Promise<void> => undefined;
+const allow = (): Promise<void> => Promise.resolve();
 
 async function newCollection(owner: Actor, title = 'Story'): Promise<string> {
   const result = await createCollection(db, owner, {
@@ -203,7 +205,7 @@ test('DC-5 DC-29 DC-46 Readers and Editors read every retained edition; an Edito
   await grant(owner, id, editor, 'editor');
   await grant(owner, id, reader, 'reader');
   const one = committed(await commitAs(owner, id, [create('a.md', 'one')]));
-  const doc = one.changed[0]!;
+  const doc = must(one.changed[0]);
   committed(
     await editDocument(db, editor, {
       collectionId: id,
@@ -360,8 +362,9 @@ test('DC-9 a retired collection: Owners read, other members get not-available, w
   const id = await newCollection(owner, 'Retiring');
   await grant(owner, id, editor, 'editor');
   await grant(owner, id, reader, 'reader');
-  const doc = committed(await commitAs(owner, id, [create('a.md', 'kept')]))
-    .changed[0]!;
+  const doc = must(
+    committed(await commitAs(owner, id, [create('a.md', 'kept')])).changed[0],
+  );
   await retire(owner, id);
   const before = await footprint(id);
   const ref = { collectionId: id, edition: 1 };
@@ -433,8 +436,9 @@ test('DC-9 a retired collection: Owners read, other members get not-available, w
 test('DC-16 a document keeps its identity across a rename; a reused path gets a new one; no document crosses collections', async () => {
   const owner = user('owner');
   const id = await newCollection(owner);
-  const first = committed(await commitAs(owner, id, [create('a.md', 'one')]))
-    .changed[0]!;
+  const first = must(
+    committed(await commitAs(owner, id, [create('a.md', 'one')])).changed[0],
+  );
   committed(
     await commitAs(owner, id, [
       {
@@ -444,19 +448,22 @@ test('DC-16 a document keeps its identity across a rename; a reused path gets a 
       },
     ]),
   );
-  const second = committed(await commitAs(owner, id, [create('a.md', 'two')]))
-    .changed[0]!;
+  const second = must(
+    committed(await commitAs(owner, id, [create('a.md', 'two')])).changed[0],
+  );
   assert.notEqual(second.documentId, first.documentId);
-  const renamed = committed(
-    await commitAs(owner, id, [
-      {
-        kind: 'rename',
-        documentId: second.documentId,
-        expectedVersionId: second.versionId,
-        path: 'b.md',
-      },
-    ]),
-  ).changed[0]!;
+  const renamed = must(
+    committed(
+      await commitAs(owner, id, [
+        {
+          kind: 'rename',
+          documentId: second.documentId,
+          expectedVersionId: second.versionId,
+          path: 'b.md',
+        },
+      ]),
+    ).changed[0],
+  );
   assert.equal(renamed.documentId, second.documentId);
   assert.notEqual(renamed.versionId, second.versionId);
 
@@ -486,8 +493,9 @@ test('DC-16 a document keeps its identity across a rename; a reused path gets a 
 test('DC-17 DC-27 DC-83 DC-84 DC-85 DC-86 a refused batch is invalid-input, names no document text and commits nothing', async () => {
   const owner = user('owner');
   const id = await newCollection(owner);
-  const doc = committed(await commitAs(owner, id, [create('a.md', 'one')]))
-    .changed[0]!;
+  const doc = must(
+    committed(await commitAs(owner, id, [create('a.md', 'one')])).changed[0],
+  );
   const before = await footprint(id);
   const update = (extra: object) => ({
     kind: 'update',
@@ -534,7 +542,7 @@ test('DC-17 DC-27 DC-83 DC-84 DC-85 DC-86 a refused batch is invalid-input, name
     [
       'changes over MAX_BATCH_CHANGES',
       Array.from({ length: MAX_BATCH_CHANGES + 1 }, (_, i) =>
-        create(`n${i}.md`, 'x'),
+        create(`n${String(i)}.md`, 'x'),
       ),
     ],
     // DC-86: metadata bounds.
@@ -548,7 +556,7 @@ test('DC-17 DC-27 DC-83 DC-84 DC-85 DC-86 a refused batch is invalid-input, name
       [
         {
           ...create('l.md', 'x'),
-          labels: Array.from({ length: 33 }, (_, i) => `l${i}`),
+          labels: Array.from({ length: 33 }, (_, i) => `l${String(i)}`),
         },
       ],
     ],
@@ -569,7 +577,7 @@ test('DC-17 DC-27 DC-83 DC-84 DC-85 DC-86 a refused batch is invalid-input, name
   for (const changes of [
     [create('h1.md', half), create('h2.md', half)],
     Array.from({ length: MAX_BATCH_CHANGES + 1 }, (_, i) =>
-      create(`n${i}.md`, 'x'),
+      create(`n${String(i)}.md`, 'x'),
     ),
   ]) {
     const prepared = prepareManagedEdition(manager, {
@@ -589,7 +597,7 @@ test('DC-19 a body reads back exactly, with its byte order mark, CRLF line ends 
   const made = committed(await commitAs(owner, id, [create('crlf.md', body)]));
   const read = await readDocument(db, owner, {
     ref: { collectionId: id, edition: made.edition },
-    documentId: made.changed[0]!.documentId,
+    documentId: must(made.changed[0]).documentId,
   });
   assert.ok(read.kind === 'ok');
   assert.equal(read.text, body);
@@ -599,9 +607,11 @@ test('DC-19 a body reads back exactly, with its byte order mark, CRLF line ends 
 test('DC-24 a change of media type, labels or title alone gives the document a new version', async () => {
   const owner = user('owner');
   const id = await newCollection(owner);
-  let current = committed(
-    await commitAs(owner, id, [{ ...create('a.md', 'same'), labels: ['x'] }]),
-  ).changed[0]!;
+  let current = must(
+    committed(
+      await commitAs(owner, id, [{ ...create('a.md', 'same'), labels: ['x'] }]),
+    ).changed[0],
+  );
   const seen = new Set([current.versionId]);
   // Each change alone, with the metadata the new version then carries.
   for (const [change, expected] of [
@@ -619,7 +629,7 @@ test('DC-24 a change of media type, labels or title alone gives the document a n
         },
       ]),
     );
-    current = next.changed[0]!;
+    current = must(next.changed[0]);
     assert.ok(!seen.has(current.versionId), JSON.stringify(change));
     seen.add(current.versionId);
     const read = await readDocument(db, owner, {
@@ -637,8 +647,9 @@ test('DC-24 a change of media type, labels or title alone gives the document a n
 test('DC-42 the history of a document that is not in the collection is not available', async () => {
   const owner = user('owner');
   const home = await newCollection(owner);
-  const doc = committed(await commitAs(owner, home, [create('a.md', 'a')]))
-    .changed[0]!;
+  const doc = must(
+    committed(await commitAs(owner, home, [create('a.md', 'a')])).changed[0],
+  );
   const other = await newCollection(owner);
   const otherHead = committed(
     await commitAs(owner, other, [create('b.md', 'b')]),
@@ -739,8 +750,9 @@ test('DC-79 a committed adoption keeps reading its exact edition after a later e
   const reader = user('reader');
   const id = await newCollection(owner);
   await grant(owner, id, reader, 'reader');
-  const doc = committed(await commitAs(owner, id, [create('a.md', 'v1')]))
-    .changed[0]!;
+  const doc = must(
+    committed(await commitAs(owner, id, [create('a.md', 'v1')])).changed[0],
+  );
   const pin = { collectionId: id, edition: 1 };
   committed(
     await editDocument(db, owner, {
@@ -766,7 +778,7 @@ test('DC-79 a committed adoption keeps reading its exact edition after a later e
     return result;
   });
   assert.deepEqual(admitted, { kind: 'ok', pin });
-  assert.equal((await revocation!).kind, 'grant-revoked');
+  assert.equal((await must(revocation)).kind, 'grant-revoked');
   await retire(owner, id);
 
   // The consumer's own authorization still reads the adopted edition exactly.
@@ -818,7 +830,7 @@ test('DC-40 DC-41 DC-45 DC-87 DC-92 pages hold at most 100 items with a bound co
   assert.equal(page.nextAfterPath, names[pageSize - 1]);
   const rest = await listDocuments(db, owner, {
     ref,
-    afterPath: names[pageSize - 1]!,
+    afterPath: must(names[pageSize - 1]),
   });
   assert.ok(rest.kind === 'ok');
   assert.deepEqual(
@@ -848,7 +860,7 @@ test('DC-40 DC-41 DC-45 DC-87 DC-92 pages hold at most 100 items with a bound co
   assert.equal(changes.changes.length, pageSize);
 
   // DC-41: a range without an end runs to the end of the document.
-  const longDoc = made.changed.find((c) => c.path === 'long.md')!;
+  const longDoc = must(made.changed.find((c) => c.path === 'long.md'));
   const tail = await readDocument(db, owner, {
     ref,
     documentId: longDoc.documentId,
@@ -878,17 +890,19 @@ test('DC-40 DC-41 DC-45 DC-87 DC-92 pages hold at most 100 items with a bound co
   );
 
   // History: a bounded page of one document's versions.
-  let current = made.changed.find((c) => c.path === names[0])!;
+  let current = must(made.changed.find((c) => c.path === names[0]));
   for (let i = 0; i < pageSize; i += 1) {
-    current = committed(
-      await editDocument(db, owner, {
-        collectionId: id,
-        operationId: op(),
-        documentId: current.documentId,
-        expectedVersionId: current.versionId,
-        body: `edit ${i}`,
-      }),
-    ).changed[0]!;
+    current = must(
+      committed(
+        await editDocument(db, owner, {
+          collectionId: id,
+          operationId: op(),
+          documentId: current.documentId,
+          expectedVersionId: current.versionId,
+          body: `edit ${String(i)}`,
+        }),
+      ).changed[0],
+    );
   }
   const history = await listDocumentHistory(db, owner, {
     collectionId: id,

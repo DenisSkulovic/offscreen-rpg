@@ -18,20 +18,24 @@ import {
 import { writeContents } from '../../src/content/content.js';
 import { lockRoot } from '../../src/operations.js';
 import { editTrace } from '../fixtures/edit-trace.js';
+import { must } from '../fixtures/must.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 
-let fx: CollectionsFixture;
+let fx: CollectionsFixture | undefined;
 let db: Db;
 let admin: Client;
 before(async () => {
-  fx = await provision();
-  db = fx.runtime;
-  admin = new Client({ connectionString: fx.superUrl });
+  const provisioned = await provision();
+  fx = provisioned;
+  db = provisioned.runtime;
+  admin = new Client({ connectionString: provisioned.superUrl });
   await admin.connect();
 });
 after(async () => {
-  await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  if (fx) {
+    await admin.end().catch(() => undefined);
+    await fx.cleanup();
+  }
 });
 
 const alice = { userId: 'alice' };
@@ -45,17 +49,11 @@ async function newCollection(): Promise<string> {
     title: 'Storage',
   });
   assert.equal(result.kind, 'created');
-  if (result.kind !== 'created') {
-    throw new Error('unreachable');
-  }
   return result.collectionId;
 }
 
 function committed(result: EditResult) {
   assert.equal(result.kind, 'committed', JSON.stringify(result));
-  if (result.kind !== 'committed') {
-    throw new Error('unreachable');
-  }
   return result;
 }
 
@@ -66,6 +64,16 @@ const createDoc = (path: string, body: string) => ({
   mediaType: 'text/markdown',
   body,
 });
+
+/** Aggregate columns of the content-table queries below; pg returns counts and sums as strings. */
+interface ContentTotals {
+  readonly n: string;
+  readonly deltas: string;
+  readonly payload_bytes: string;
+  readonly row_bytes: string;
+  readonly max_delta: string;
+  readonly max_len: string;
+}
 
 interface Version {
   readonly edition: number;
@@ -93,7 +101,7 @@ async function createAndEdit(
           changes: [createDoc(path, text)],
         }),
       );
-      const c = made.changed[0]!;
+      const c = must(made.changed[0]);
       current = { documentId: c.documentId, versionId: c.versionId, text };
       versions.push({ edition: made.edition, ...current });
       continue;
@@ -110,7 +118,7 @@ async function createAndEdit(
         body: text,
       }),
     );
-    const c = result.changed[0]!;
+    const c = must(result.changed[0]);
     current = { documentId: current.documentId, versionId: c.versionId, text };
     versions.push({ edition: result.edition, ...current });
   }
@@ -140,25 +148,32 @@ async function assertAllExact(
   for (const v of versions) {
     assert.ok(
       (await readAt(collectionId, v)) === v.text,
-      `edition ${v.edition} is not byte-exact`,
+      `edition ${String(v.edition)} is not byte-exact`,
     );
   }
 }
 
 const relationSize = async () =>
   Number(
-    (await admin.query(`select pg_total_relation_size('collection_content') n`))
-      .rows[0].n,
+    must(
+      (
+        await admin.query<{ n: string }>(
+          `select pg_total_relation_size('collection_content') n`,
+        )
+      ).rows[0],
+    ).n,
   );
 
 const contentCount = async (collectionId: string) =>
   Number(
-    (
-      await admin.query(
-        'select count(*) n from collection_content where collection_id = $1',
-        [collectionId],
-      )
-    ).rows[0].n,
+    must(
+      (
+        await admin.query<{ n: string }>(
+          'select count(*) n from collection_content where collection_id = $1',
+          [collectionId],
+        )
+      ).rows[0],
+    ).n,
   );
 
 // ---------------------------------------------------------------- storage
@@ -176,21 +191,26 @@ test('storage: the 1,000-revision trace stores in at most 1/20 of its logical by
     versions.map((v) => [sha(v.text), Buffer.byteLength(v.text)]),
   );
   const logical = [...distinct.values()].reduce((a, b) => a + b, 0);
-  const rows = (
-    await admin.query(
-      `select count(*) n, count(*) filter (where encoding = 'zstd-delta') deltas,
+  const rows = must(
+    (
+      await admin.query<ContentTotals>(
+        `select count(*) n, count(*) filter (where encoding = 'zstd-delta') deltas,
               sum(pg_column_size(payload)) payload_bytes, sum(pg_column_size(c.*)) row_bytes
        from collection_content c where collection_id = $1`,
-      [collectionId],
-    )
-  ).rows[0];
+        [collectionId],
+      )
+    ).rows[0],
+  );
   console.log(
-    `STORAGE proposed: revisions=${versions.length} logical=${logical} relation_delta=${proposedSize} ` +
+    `STORAGE proposed: revisions=${String(versions.length)} logical=${String(logical)} relation_delta=${String(proposedSize)} ` +
       `ratio=${(logical / proposedSize).toFixed(2)}x rows=${rows.n} deltas=${rows.deltas} ` +
       `payload_bytes=${rows.payload_bytes} row_bytes=${rows.row_bytes}`,
   );
   assert.ok(Number(rows.deltas) > 0);
-  assert.ok(proposedSize <= logical / 20, `${proposedSize} > ${logical / 20}`);
+  assert.ok(
+    proposedSize <= logical / 20,
+    `${String(proposedSize)} > ${String(logical / 20)}`,
+  );
   await assertAllExact(collectionId, versions);
 
   // Negative: the same trace as full frames only (maxDependents 0), one transaction per revision.
@@ -217,22 +237,24 @@ test('storage: the 1,000-revision trace stores in at most 1/20 of its logical by
     previous = digest;
   }
   const fullSize = (await relationSize()) - before2;
-  const fullRows = (
-    await admin.query(
-      `select count(*) filter (where encoding = 'zstd-delta') deltas, sum(pg_column_size(payload)) payload_bytes
+  const fullRows = must(
+    (
+      await admin.query<ContentTotals>(
+        `select count(*) filter (where encoding = 'zstd-delta') deltas, sum(pg_column_size(payload)) payload_bytes
        from collection_content where collection_id = $1`,
-      [fullId],
-    )
-  ).rows[0];
+        [fullId],
+      )
+    ).rows[0],
+  );
   console.log(
-    `STORAGE full-frame: relation_delta=${fullSize} ratio_vs_logical=${(logical / fullSize).toFixed(2)}x ` +
+    `STORAGE full-frame: relation_delta=${String(fullSize)} ratio_vs_logical=${(logical / fullSize).toFixed(2)}x ` +
       `full_over_proposed=${(fullSize / proposedSize).toFixed(1)}x payload_bytes=${fullRows.payload_bytes} ` +
       `payload_full_over_proposed=${(Number(fullRows.payload_bytes) / Number(rows.payload_bytes)).toFixed(1)}x`,
   );
   assert.equal(Number(fullRows.deltas), 0);
   assert.ok(
     fullSize >= 8 * proposedSize,
-    `full ${fullSize} < 8 x ${proposedSize}`,
+    `full ${String(fullSize)} < 8 x ${String(proposedSize)}`,
   );
 });
 
@@ -244,7 +266,7 @@ test('storage: the 1,000-revision trace stores in at most 1/20 of its logical by
  * at the codec's level, which is a codec observation recorded in the receipt, not this gate.)
  */
 function bigText(bytes: number): string {
-  const words = [...editTrace(1)][0]!.text.split(/\s+/);
+  const words = must([...editTrace(1)][0]).text.split(/\s+/);
   let state = 0x9e3779b9;
   const next = () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -270,22 +292,24 @@ test('8 MiB: a 20-edit history reads back exact and the largest delta row stays 
   let text = base;
   for (let i = 1; i <= 20; i += 1) {
     const at = Math.floor((text.length / 21) * i);
-    text = `${text.slice(0, at)}edit-${i}-${'x'.repeat(40)}${text.slice(at + 30)}`;
+    text = `${text.slice(0, at)}edit-${String(i)}-${'x'.repeat(40)}${text.slice(at + 30)}`;
     texts.push(text);
   }
   const collectionId = await newCollection();
   const versions = await createAndEdit(collectionId, 'big.md', texts);
   assert.equal(versions.length, 21);
   await assertAllExact(collectionId, versions);
-  const stats = (
-    await admin.query(
-      `select count(*) filter (where encoding = 'zstd-delta') deltas,
+  const stats = must(
+    (
+      await admin.query<ContentTotals>(
+        `select count(*) filter (where encoding = 'zstd-delta') deltas,
               max(pg_column_size(payload)) filter (where encoding = 'zstd-delta') max_delta,
               max(byte_length) max_len
        from collection_content where collection_id = $1`,
-      [collectionId],
-    )
-  ).rows[0];
+        [collectionId],
+      )
+    ).rows[0],
+  );
   console.log(
     `8MiB: deltas=${stats.deltas} max_delta_payload=${stats.max_delta} max_byte_length=${stats.max_len}`,
   );
@@ -298,7 +322,8 @@ test('8 MiB: a 20-edit history reads back exact and the largest delta row stays 
 const prose = (seed: string) =>
   Array.from(
     { length: 400 },
-    (_, i) => `${seed} line ${i} ${sha(`${seed}${i}`).slice(0, 40)}`,
+    (_, i) =>
+      `${seed} line ${String(i)} ${sha(`${seed}${String(i)}`).slice(0, 40)}`,
   ).join('\n');
 
 test('DC-76 a flipped base byte fails that version and its dependents with CorruptContentError; other chains still read', async () => {
@@ -313,12 +338,16 @@ test('DC-76 a flipped base byte fails that version and its dependents with Corru
   ]);
   const other = await createAndEdit(collectionId, 'b.md', [prose('beta')]);
   const rows = (
-    await admin.query(
+    await admin.query<{
+      digest: string;
+      encoding: string;
+      base_digest: string | null;
+    }>(
       'select digest, encoding, base_digest from collection_content where collection_id = $1',
       [collectionId],
     )
   ).rows;
-  const root = sha(chain[0]!.text);
+  const root = sha(must(chain[0]).text);
   assert.equal(
     rows.find((r) => r.digest === root)?.encoding !== 'zstd-delta',
     true,
@@ -331,7 +360,7 @@ test('DC-76 a flipped base byte fails that version and its dependents with Corru
   // Dependents are read through their chains, not the derived search text.
   await admin.query(
     'delete from collection_search_text where collection_id = $1 and digest = $2',
-    [collectionId, sha(chain[2]!.text)],
+    [collectionId, sha(must(chain[2]).text)],
   );
   const flipped = await admin.query(
     `update collection_content set payload = set_byte(payload, 3, get_byte(payload, 3) # 255)
@@ -343,8 +372,12 @@ test('DC-76 a flipped base byte fails that version and its dependents with Corru
   for (const v of chain.slice(0, 2)) {
     await assert.rejects(readAt(collectionId, v), CorruptContentError);
   }
-  await assert.rejects(readAt(collectionId, chain[2]!), CorruptContentError);
-  assert.equal(await readAt(collectionId, other[0]!), other[0]!.text);
+  await assert.rejects(
+    readAt(collectionId, must(chain[2])),
+    CorruptContentError,
+  );
+  const otherFirst = must(other[0]);
+  assert.equal(await readAt(collectionId, otherFirst), otherFirst.text);
 });
 
 test('a delta row with a missing base is refused by the foreign key', async () => {
@@ -372,13 +405,16 @@ test('a delta row with a missing base is refused by the foreign key', async () =
 
 test('DC-30 repeating an edit returns the stored outcome and adds no content rows', async () => {
   const collectionId = await newCollection();
-  const [first] = await createAndEdit(collectionId, 'r.md', [prose('replay')]);
+  const [firstEdit] = await createAndEdit(collectionId, 'r.md', [
+    prose('replay'),
+  ]);
+  const first = must(firstEdit);
   const input = {
     collectionId,
     operationId: op(),
-    documentId: first!.documentId,
-    expectedVersionId: first!.versionId,
-    body: `${first!.text}\nappended`,
+    documentId: first.documentId,
+    expectedVersionId: first.versionId,
+    body: `${first.text}\nappended`,
   };
   const one = committed(await editDocument(db, alice, input));
   const rowsAfter = await contentCount(collectionId);
@@ -408,7 +444,7 @@ test('DC-23 DC-75 concurrent edits of two documents sharing one stored body both
     'the shared body is one content row',
   );
   const edited = (c: (typeof made.changed)[number], n: number) =>
-    `${shared}\nconcurrent edit ${n}`;
+    `${shared}\nconcurrent edit ${String(n)}`;
   const results = await Promise.all(
     made.changed.map((c, i) =>
       editDocument(db, alice, {
@@ -422,21 +458,26 @@ test('DC-23 DC-75 concurrent edits of two documents sharing one stored body both
   );
   const done = results.map(committed);
   for (const [i, result] of done.entries()) {
-    const text = edited(made.changed[i]!, i);
+    const change = must(made.changed[i]);
+    const text = edited(change, i);
     const read = await readDocument(db, alice, {
       ref: { collectionId, edition: result.edition },
-      documentId: made.changed[i]!.documentId,
+      documentId: change.documentId,
     });
     assert.ok(read.kind === 'ok' && read.text === text);
   }
   const dependents = Number(
-    (
-      await admin.query(
-        'select count(*) n from collection_content where collection_id = $1 and base_digest = $2',
-        [collectionId, sha(shared)],
-      )
-    ).rows[0].n,
+    must(
+      (
+        await admin.query<{ n: string }>(
+          'select count(*) n from collection_content where collection_id = $1 and base_digest = $2',
+          [collectionId, sha(shared)],
+        )
+      ).rows[0],
+    ).n,
   );
-  console.log(`concurrent: dependents of the shared base=${dependents}`);
+  console.log(
+    `concurrent: dependents of the shared base=${String(dependents)}`,
+  );
   assert.equal(await contentCount(collectionId), 3);
 });
