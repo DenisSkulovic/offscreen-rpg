@@ -420,6 +420,21 @@ describe('starting a story', () => {
     assert.equal(await storyCount(h, owner), 1);
   });
 
+  it('SP-16 SP-22 a prompt start with the default profile replays after the default changes', async () => {
+    const owner = await h.participant();
+    const input = promptStart(h, 'A road with no end.');
+    const first = admitted(await h.play.start(owner, input));
+    const before = await h.novelist();
+    await h.reviseNovelist();
+    assert.notEqual((await h.novelist()).revision, before.revision);
+    const attempts = h.started.length;
+    const again = admitted(await h.play.start(owner, input));
+    assert.equal(again.storyId, first.storyId);
+    assert.equal(again.stepId, first.stepId);
+    assert.equal(again.replayed, true);
+    assert.equal(h.started.length, attempts);
+  });
+
   it('SP-16 repeating a prepared start returns the same story with no step', async () => {
     const owner = await h.participant();
     const input = preparedStart(h, h.preparedPin());

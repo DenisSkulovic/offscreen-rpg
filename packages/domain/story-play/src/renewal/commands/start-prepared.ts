@@ -13,7 +13,6 @@ import type { Customization, StartInput } from '../schemas/shapes.js';
 import { requireModeOffered } from './admit.js';
 import { afterCommit, runPlain } from './run.js';
 import {
-  earlierCreation,
   replayOf,
   valueRefusal,
   type Prepared,
@@ -102,7 +101,7 @@ async function create(
     return valueRefusal(created.kind, true);
   }
   if (created.replayed) {
-    return await replayOf(tx, input, created.storyId);
+    return await replayOf(tx, input, actor, created.storyId);
   }
   await lockStoryRoot(tx, created.storyId);
   requireModeOffered(config, input.mode);
@@ -132,40 +131,17 @@ interface Request {
   readonly pin: z.infer<typeof pinSchema>;
 }
 
-/** A pin that went stale after the story was made still names that story. */
-async function staleOutcome(
-  tx: Tx,
-  request: Request,
-  earlier: Awaited<ReturnType<typeof earlierCreation>>,
-): Promise<Result<Started>> {
-  const { pin, input } = request;
-  if (earlier === undefined || earlier.removed) {
-    return refuse('experience_unavailable');
-  }
-  const was = earlier.origin.prepared;
-  const same =
-    was?.key === pin.key &&
-    was.version === pin.version &&
-    was.digest === pin.digest;
-  return same
-    ? await replayOf(tx, input, earlier.storyId)
-    : refuse('experience_unavailable');
-}
-
 async function body(tx: Tx, request: Request): Promise<Result<Started>> {
   const { config, actor, input, source, pin } = request;
-  const earlier = await earlierCreation(tx, actor, input.clientKey);
-  if (earlier?.removed) {
-    return refuse('not_found');
-  }
   const found = config.release.resolveExperience(pin);
   if (found.status !== 'ok') {
-    return await staleOutcome(tx, request, earlier);
+    return refuse('experience_unavailable');
   }
   const experience = found.value;
-  const profilePin =
-    earlier?.profile ??
-    (await resolveBuiltinRelease(tx, experience.recommendedProfile));
+  const profilePin = await resolveBuiltinRelease(
+    tx,
+    experience.recommendedProfile,
+  );
   if (profilePin === undefined) {
     return refuse('profile_unavailable');
   }

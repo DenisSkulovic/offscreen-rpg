@@ -5,7 +5,7 @@ import {
   readCaptureForAdmission,
 } from '@offscreen/stories';
 import { UNTITLED_STORY_TITLE } from '@offscreen/stories/schemas';
-import { defaultProfile, type ProfilePin } from '@offscreen/storyteller';
+import { readRevisionPin, type ProfilePin } from '@offscreen/storyteller';
 import { storySetting, storyStep } from '../db/tables/progression.js';
 import type { StartInput } from '../schemas/shapes.js';
 import {
@@ -16,9 +16,6 @@ import {
 } from './admit.js';
 import { afterCommit, runFunded } from './run.js';
 import {
-  currentEditions,
-  earlierCreation,
-  namedProfile,
   replayOf,
   valueRefusal,
   type Prompt,
@@ -42,40 +39,17 @@ const broad = {
   history: 'broad',
 } as const;
 
-type Earlier = Awaited<ReturnType<typeof earlierCreation>>;
-
-/** A named revision, else the story's own on a repeat, else the current novelist (SP-11, SP-12). */
+/** The profile as the caller chose it: a named revision's pin, or `default` for Stories to resolve (SP-11, SP-12). */
 async function profileOf(
   tx: Tx,
-  fallback: ProfilePin | undefined,
   source: Prompt,
-  earlier: Earlier,
-): Promise<ProfilePin | undefined> {
-  if (source.profile !== undefined) {
-    return await namedProfile(tx, source.profile);
-  }
-  if (earlier !== undefined && !earlier.removed) {
-    return earlier.profile;
-  }
-  return fallback;
-}
-
-/** A repeat names the Libraries at the editions it first adopted, not their latest. */
-async function referencesOf(tx: Tx, source: Prompt, earlier: Earlier) {
-  const wanted = source.references ?? [];
-  if (earlier !== undefined && !earlier.removed) {
-    const kept = earlier.references.map((r) => r.collectionId);
-    if (
-      wanted.length === kept.length &&
-      wanted.every((id) => kept.includes(id))
-    ) {
-      return earlier.references.map(({ collectionId, edition }) => ({
-        collectionId,
-        edition,
-      }));
-    }
-  }
-  return await currentEditions(tx, wanted);
+): Promise<ProfilePin | 'default' | undefined> {
+  return source.profile === undefined
+    ? 'default'
+    : await readRevisionPin(tx, {
+        profileId: source.profile.id,
+        revision: source.profile.revision,
+      });
 }
 
 /** Steps 3 to 6 once the story is new: every refusal here is thrown and rolls the story back. */
@@ -125,27 +99,18 @@ async function body(
   funded: Funded,
   input: StartInput,
   source: Prompt,
-  novelist: ProfilePin | undefined,
 ): Promise<Result<Started | (Started & { attemptId: string })>> {
   const { tx, actor } = funded;
-  const earlier = await earlierCreation(tx, actor, input.clientKey);
-  if (earlier?.removed) {
-    return refuse('not_found');
-  }
-  const profilePin = await profileOf(tx, novelist, source, earlier);
-  const references = await referencesOf(tx, source, earlier);
-  if (profilePin === undefined) {
+  const profile = await profileOf(tx, source);
+  if (profile === undefined) {
     return refuse('profile_unavailable');
-  }
-  if (references === undefined) {
-    return refuse('not_found');
   }
   const created = await createStoryInTransaction(tx, actor, {
     operationId: input.clientKey,
     title: UNTITLED_STORY_TITLE,
-    profile: profilePin,
+    profile,
     direction: source.prompt,
-    references: references.map((r) => r.collectionId),
+    references: source.references ?? [],
     creativeSettings: {
       overrides: {},
       invention: broad,
@@ -157,7 +122,7 @@ async function body(
     return valueRefusal(created.kind, false);
   }
   if (created.replayed) {
-    return await replayOf(tx, input, created.storyId);
+    return await replayOf(tx, input, actor, created.storyId);
   }
   const opened = await admitOpening(funded, input, created.storyId);
   return { storyId: created.storyId, replayed: false, ...opened };
@@ -170,11 +135,8 @@ export async function promptStart(
   input: StartInput,
   source: Prompt,
 ): Promise<Result<Started>> {
-  // Read before the transaction takes a connection and Usage's lock, so a busy pool cannot starve it.
-  const current = await defaultProfile(config.db);
-  const novelist = current.status === 'available' ? current.pin : undefined;
   const outcome = await runFunded(config, (tx, fin) =>
-    body({ tx, fin, config, actor }, input, source, novelist),
+    body({ tx, fin, config, actor }, input, source),
   );
   if ('attemptId' in outcome) {
     const { attemptId, ...started } = outcome;

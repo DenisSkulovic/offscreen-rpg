@@ -207,6 +207,8 @@ export interface Harness {
     readonly releases: number;
     readonly sendPermits: number;
   } | null>;
+  /** Publishes a new `novelist` revision, which becomes the default. */
+  reviseNovelist(): Promise<void>;
   /** The current `novelist` revision, or a selectable profile revision owned by `actor`. */
   novelist(): Promise<ProfileRevision>;
   profile(actor: Actor): Promise<ProfileRevision>;
@@ -517,14 +519,16 @@ function harnessRelease(base: StarterRelease, novelistDigest: string) {
   return { release, state, current };
 }
 
-async function publishNovelist(db: Db): Promise<string> {
+async function publishNovelist(db: Db, revised = false): Promise<string> {
   const content = join(REPO_ROOT, 'content/storyteller');
   const dir = join(content, 'profiles/novelist');
   const { readFile } = await import('node:fs/promises');
   const declared = builtinManifestSchema.parse(
     JSON.parse(await readFile(join(dir, 'profile.json'), 'utf8')),
   );
-  const body = await readFile(join(dir, declared.profileFile), 'utf8');
+  const body =
+    (await readFile(join(dir, declared.profileFile), 'utf8')) +
+    (revised ? '\nA later revision of the default.\n' : '');
   const source = new LocalSkillSource({ basePath: join(content, 'skills') });
   const skills: PreparedSkill[] = [];
   for (const entry of declared.skills) {
@@ -538,6 +542,13 @@ async function publishNovelist(db: Db): Promise<string> {
   // the harness publishes the novelist with the digests of the files it reads.
   const manifest = {
     ...declared,
+    ...(revised
+      ? {
+          sourceSequence: declared.sourceSequence + 1,
+          profileByteLength: Buffer.byteLength(body, 'utf8'),
+          profileBodySha256: createHash('sha256').update(body).digest('hex'),
+        }
+      : {}),
     skills: declared.skills.map((entry, index) => ({
       ...entry,
       treeDigest: skills[index]?.digest ?? entry.treeDigest,
@@ -875,6 +886,9 @@ export async function provision(
           releases: counts?.releases ?? 0,
           sendPermits: counts?.permits ?? 0,
         };
+      },
+      async reviseNovelist() {
+        await publishNovelist(fixture.runtime, true);
       },
       async novelist() {
         const [row] = await sql<{ profile_id: string; id: string }>(
