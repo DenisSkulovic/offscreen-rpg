@@ -1,0 +1,121 @@
+import { and, eq, isNull } from 'drizzle-orm';
+import type { ToolInvocation, ToolOutcome } from '@offscreen/agents/turn';
+import type { Db } from '@offscreen/db';
+import { lockStoryRoot } from '@offscreen/stories';
+import { prepareText, putText } from '../content/write.js';
+import { readTexts } from '../content/read.js';
+import { storyToolCall } from '../db/tables/records.js';
+import { recordedToolCall } from './tool-calls.js';
+
+type CallRow = NonNullable<Awaited<ReturnType<typeof recordedToolCall>>>;
+
+/** What a stored result holds: only a success or a refusal the model sees is kept. */
+interface StoredOutcome {
+  kind: 'ok' | 'recoverable';
+  output: Extract<ToolOutcome, { kind: 'ok' }>['output'];
+  code: string;
+}
+
+const isStoredOutcome = (value: unknown): value is StoredOutcome =>
+  typeof value === 'object' &&
+  value !== null &&
+  'kind' in value &&
+  (value.kind === 'ok' || value.kind === 'recoverable');
+
+const SYNTHESIZED: ToolOutcome = { kind: 'ok', output: 'done' };
+
+/** The recorded answer of a call that has a row. */
+export async function answerOf(
+  db: Db,
+  storyId: string,
+  row: CallRow,
+): Promise<ToolOutcome> {
+  if (row.state === 'unknown') {
+    return { kind: 'unknown', recoveryRef: row.effectKey };
+  }
+  if (row.state === 'not_invoked') {
+    return { kind: 'cancelled', effect: 'none' };
+  }
+  if (row.resultTextId === null) {
+    return SYNTHESIZED;
+  }
+  const stored = (await readTexts(db, storyId, [row.resultTextId])).get(
+    row.resultTextId,
+  );
+  if (stored?.state !== 'present') {
+    return SYNTHESIZED;
+  }
+  const kept: unknown = JSON.parse(stored.text);
+  if (!isStoredOutcome(kept)) {
+    return SYNTHESIZED;
+  }
+  return kept.kind === 'ok'
+    ? { kind: 'ok', output: kept.output }
+    : { kind: 'recoverable', code: kept.code };
+}
+
+/** Stores the call's row and result; a row a write's own transaction made only gains its result. */
+export async function recordCall(
+  db: Db,
+  scope: { storyId: string; attemptId: string },
+  call: ToolInvocation,
+  result: {
+    state: 'applied' | 'not_invoked' | 'unknown';
+    inputDigest: string;
+    outcome: ToolOutcome | undefined;
+  },
+): Promise<void> {
+  const { storyId, attemptId } = scope;
+  const { state, inputDigest, outcome } = result;
+  const prepared =
+    outcome === undefined
+      ? undefined
+      : await prepareText(JSON.stringify(outcome));
+  await db.transaction(async (tx) => {
+    await lockStoryRoot(tx, storyId);
+    const resultTextId =
+      prepared === undefined ? null : await putText(tx, storyId, prepared);
+    await tx
+      .insert(storyToolCall)
+      .values({
+        attemptId,
+        effectKey: call.effectKey,
+        tool: call.toolName,
+        inputDigest,
+        state,
+        resultTextId,
+      })
+      .onConflictDoNothing();
+    if (resultTextId !== null) {
+      await tx
+        .update(storyToolCall)
+        .set({ resultTextId })
+        .where(
+          and(
+            eq(storyToolCall.attemptId, attemptId),
+            eq(storyToolCall.effectKey, call.effectKey),
+            isNull(storyToolCall.resultTextId),
+          ),
+        );
+    }
+  });
+}
+
+/** A commit whose acknowledgement was lost left its row: that is a success, not an unknown. */
+export async function settleUnknown(
+  db: Db,
+  scope: { storyId: string; attemptId: string },
+  call: ToolInvocation,
+  lost: { outcome: ToolOutcome; inputDigest: string },
+): Promise<ToolOutcome> {
+  const row = await recordedToolCall(db, scope.attemptId, call.effectKey);
+  if (row !== undefined) {
+    return answerOf(db, scope.storyId, row);
+  }
+  await recordCall(db, scope, call, {
+    state: 'unknown',
+    inputDigest: lost.inputDigest,
+    outcome: undefined,
+  });
+  return lost.outcome;
+}
