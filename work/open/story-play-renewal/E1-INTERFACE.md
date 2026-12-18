@@ -104,7 +104,7 @@ A tool refusal (a missing path, a bound reached, an ambiguous `find`) is a resul
 
 ## Inspection (`./inspection`)
 
-`createInspection({ db, deployment, allowlist, audit })` returns `null` outside development (SP-142). Otherwise it returns `listSteps(developer, storyId)` (each step's attempts, model calls with input and output, tool calls with their state, and workspace revisions, with what each attempt publishes and has spent) and `preview(developer, attemptId, signal)` (the live model output stream, SP-181). Every read and stream checks the allowlist, the story's opt-in and current read access, and is audited; a failed audit withholds (SP-141). Every denial is `not_found`, identical whatever the reason.
+`createInspection({ db, deployment, allowlist, audit, previews })` returns `null` outside development (SP-142). Otherwise it returns `listSteps(developer, storyId)` (each step's attempts, model calls with input and output, tool calls with their state, and workspace revisions, with what each attempt publishes and has spent) and `preview(developer, attemptId, signal)` (the live model output stream, SP-181). Every read and stream checks the allowlist, the story's opt-in and current read access, and is audited; a failed audit withholds (SP-141). Every denial is `not_found`, identical whatever the reason. `createPreviewHub()` is the in-process delivery: its `sink` is what the attempt reports model output to and `previews` hands the hub to the inspection. `bestEffort(report)` is how an attempt calls the preview sink and the activity diagnostics sink (SP-182): a failing or absent report changes nothing.
 
 ## Worker (`./worker`)
 

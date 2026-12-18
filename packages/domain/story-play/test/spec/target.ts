@@ -364,6 +364,17 @@ export interface InspectionConfig {
     readonly storyId: string;
     readonly granted: boolean;
   }): Promise<void>;
+  /** Where attempts report previews (the hub of `createPreviewHub`). */
+  readonly previews: PreviewHub;
+}
+/** The in-process delivery of live previews to inspectors. */
+export interface PreviewHub {
+  sink(attemptId: string, text: string): void | Promise<void>;
+  subscribe(
+    attemptId: string,
+    signal: AbortSignal,
+    permit: () => Promise<boolean>,
+  ): AsyncIterable<string>;
 }
 
 interface RootEntry {
@@ -387,6 +398,7 @@ const NOT_BUILT =
 
 interface InspectionEntry {
   readonly createInspection: (config: InspectionConfig) => Inspection | null;
+  readonly createPreviewHub: () => PreviewHub;
 }
 
 function provides<T extends object>(
@@ -410,7 +422,9 @@ export async function loadStoryPlay(): Promise<RootEntry> {
 /** Loads the `./inspection` entry. */
 export async function loadInspection(): Promise<InspectionEntry> {
   const entry: object = await import('../../src/renewal/inspection/index.js');
-  if (!provides<InspectionEntry>(entry, ['createInspection'])) {
+  if (
+    !provides<InspectionEntry>(entry, ['createInspection', 'createPreviewHub'])
+  ) {
     throw new Error(NOT_BUILT);
   }
   return entry;

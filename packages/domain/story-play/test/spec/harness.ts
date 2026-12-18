@@ -41,7 +41,9 @@ import {
 } from '@offscreen/usage/composition';
 import { provision as provisionDatabase } from '../fixtures/postgres.js';
 import { REPO_ROOT } from '../fixtures/starter.js';
-import { loadStoryPlay } from './target.js';
+import { createDriver } from './attempt-driver.js';
+import { deliverEvidence, holdClearance } from './usage-evidence.js';
+import { loadInspection, loadStoryPlay } from './target.js';
 import type {
   Actor,
   ExecutionPolicy,
@@ -789,6 +791,46 @@ export async function provision(
       return { userId: row.user_id };
     };
 
+    const audits: { developer: string; storyId: string; granted: boolean }[] =
+      [];
+    const inspectionEntry = await loadInspection().catch(() => undefined);
+    const previews = inspectionEntry?.createPreviewHub();
+    const diagnostics: {
+      activity: string;
+      phase: 'start' | 'end';
+      attemptId: string;
+    }[] = [];
+    const driver = createDriver({
+      db: fixture.runtime,
+      play,
+      started,
+      clock,
+      maximumCap: (mode) => policy.opening[mode].cap,
+      maximumFor: async (actor, storyId) => {
+        const view = await play.readStory(actor, storyId);
+        if ('refused' in view || view.next === null) {
+          throw new Error('the story view shows no next maximum');
+        }
+        return view.next.maximum;
+      },
+      startAttempt: (attemptId) => {
+        started.push(attemptId);
+        return Promise.resolve();
+      },
+      diagnostics(diagnostic) {
+        if (options.diagnosticsFail === true) {
+          throw new Error('injected diagnostics failure');
+        }
+        diagnostics.push(diagnostic);
+      },
+      preview(attemptId, text) {
+        if (options.previewFails === true) {
+          throw new Error('injected preview failure');
+        }
+        return previews?.sink(attemptId, text);
+      },
+      sql,
+    });
     const harness: Harness = {
       play,
       db: fixture.runtime,
@@ -1076,20 +1118,38 @@ export async function provision(
         );
       },
       cleanup,
-      // Built with SPR-04.
-      storyteller: notBuilt,
-      runAttempt: notBuilt,
-      recover: notBuilt,
-      startedStory: notBuilt,
-      inspection: notBuilt,
-      deliverEvidence: notBuilt,
-      holdClearance: notBuilt,
-      get audits(): never {
-        return notBuilt();
+      storyteller: (steps) => driver.storyteller(steps),
+      runAttempt: (attemptId, storyteller, fault, runOptions) =>
+        driver.runAttempt(attemptId, storyteller, fault, runOptions),
+      recover: (engine) => driver.recover(engine),
+      startedStory: (owner, passages, mode) =>
+        driver.startedStory(owner, passages, mode),
+      inspection(developer) {
+        if (options.deployment === 'release') {
+          return null;
+        }
+        if (inspectionEntry === undefined || previews === undefined) {
+          return notBuilt();
+        }
+        return inspectionEntry.createInspection({
+          db: fixture.runtime,
+          deployment: options.deployment ?? 'development',
+          allowlist: [developer.userId],
+          previews,
+          audit(event) {
+            if (options.auditFails === true) {
+              return Promise.reject(new Error('injected audit failure'));
+            }
+            audits.push(event);
+            return Promise.resolve();
+          },
+        });
       },
-      get diagnostics(): never {
-        return notBuilt();
-      },
+      audits,
+      deliverEvidence: (attemptId, callNumber, outcome) =>
+        deliverEvidence(money.owner, sql, attemptId, callNumber, outcome),
+      holdClearance: (attemptId) => holdClearance(sql, attemptId),
+      diagnostics,
     };
     return harness;
   } catch (error) {
