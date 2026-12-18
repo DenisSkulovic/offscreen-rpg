@@ -33,7 +33,6 @@ export interface LibraryDocument {
 }
 
 const LIBRARY_PAGE = 50;
-const SOURCE_PAGE = 100;
 const allow = (): Promise<void> => Promise.resolve();
 
 interface Scope {
@@ -120,47 +119,36 @@ export async function readLibrary(
   if (scope === undefined) {
     return notFound();
   }
-  // Page through the edition's documents and keep the ordinary ones, so a withheld document
-  // is never returned, counted or made the cursor, and no set of withheld ids is ever built.
-  const ref = { collectionId: scope.libraryId, edition: scope.edition };
-  const items: LibraryEntry[] = [];
-  let afterPath = cursor;
-  while (items.length < LIBRARY_PAGE) {
-    const page = await listDocumentsAt(tx, {
-      ref,
-      ...(afterPath === undefined ? {} : { afterPath }),
-      limit: SOURCE_PAGE,
-      authorize: allow,
-    });
-    if (page.kind !== 'ok') {
-      return notFound();
-    }
-    const ordinary = await ordinaryAmong(
-      tx,
-      scope.libraryId,
-      page.documents.map((d) => d.documentId),
+  // Every spoiler-sensitive document the Library has had is masked, at every edition (SP-96,
+  // DC-100); a publication keeps their count within the bound DC-100 accepts.
+  const masked = await tx
+    .select({ id: storyDocumentClass.documentId })
+    .from(storyDocumentClass)
+    .where(
+      and(
+        eq(storyDocumentClass.libraryId, scope.libraryId),
+        eq(storyDocumentClass.class, 'spoiler_sensitive'),
+      ),
     );
-    const shown = page.documents
-      .filter((d) => ordinary.has(d.documentId))
-      .map((d) => ({
-        documentId: d.documentId,
-        path: d.path,
-        versionId: d.versionId,
-        atHand: scope.atHand.includes(d.path),
-      }));
-    const room = LIBRARY_PAGE - items.length;
-    items.push(...shown.slice(0, room));
-    const last = items[items.length - 1];
-    const more = shown.length > room || page.nextAfterPath !== undefined;
-    if (items.length === LIBRARY_PAGE && last !== undefined && more) {
-      return { items, next: last.path };
-    }
-    if (page.nextAfterPath === undefined) {
-      return { items };
-    }
-    afterPath = page.nextAfterPath;
+  const page = await listDocumentsAt(tx, {
+    ref: { collectionId: scope.libraryId, edition: scope.edition },
+    ...(cursor === undefined ? {} : { afterPath: cursor }),
+    limit: LIBRARY_PAGE,
+    maskedDocumentIds: new Set(masked.map((r) => r.id)),
+    authorize: allow,
+  });
+  if (page.kind !== 'ok') {
+    return notFound();
   }
-  return { items };
+  const items = page.documents.map((d) => ({
+    documentId: d.documentId,
+    path: d.path,
+    versionId: d.versionId,
+    atHand: scope.atHand.includes(d.path),
+  }));
+  return page.nextAfterPath === undefined
+    ? { items }
+    : { items, next: page.nextAfterPath };
 }
 
 export async function readLibraryDocument(

@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq } from 'drizzle-orm';
 import {
   commitManagedEdition,
   getManagedEdition,
@@ -20,7 +20,11 @@ import {
   storyWorkspaceRevision,
 } from '../db/tables/records.js';
 import { captureSchema } from '../reads/stored.js';
-import { PASSAGE_UNITS, type Proposal } from '../schemas/proposal.js';
+import {
+  PASSAGE_UNITS,
+  SPOILER_DOCUMENT_LIMIT,
+  type Proposal,
+} from '../schemas/proposal.js';
 import { MEDIA_TYPE, managerOf } from './publish-prepared.js';
 
 async function workspaceText(
@@ -138,6 +142,30 @@ function proposalChanges(
   return changes;
 }
 
+/** SP-96: a publication that would take the Library past its lifetime spoiler bound is an invalid proposal. */
+async function refuseBeyondSpoilerLimit(
+  tx: Tx,
+  library: string,
+  proposal: Proposal,
+  live: Map<string, Live>,
+): Promise<void> {
+  const added = proposal.publish.filter(
+    (p) => p.spoiler && !live.has(p.path),
+  ).length;
+  const [held] = await tx
+    .select({ n: count() })
+    .from(storyDocumentClass)
+    .where(
+      and(
+        eq(storyDocumentClass.libraryId, library),
+        eq(storyDocumentClass.class, 'spoiler_sensitive'),
+      ),
+    );
+  if ((held?.n ?? 0) + added > SPOILER_DOCUMENT_LIMIT) {
+    throw new Error('invalid proposal: spoiler-limit');
+  }
+}
+
 /** Commits the proposal's Library edition and classes the documents it created; returns the edition. */
 async function commitLibrary(
   tx: Tx,
@@ -226,6 +254,7 @@ export async function publish(
     attempt.actorId,
   );
   const live = await liveDocuments(tx, library, base);
+  await refuseBeyondSpoilerLimit(tx, library, proposal, live);
   const edition = await commitLibrary(tx, row, proposal, {
     library,
     base,

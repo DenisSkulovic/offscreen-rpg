@@ -93,6 +93,7 @@ async function advance(
 function publishing(
   text: string,
   documents: readonly { path: string; text: string; spoiler?: boolean }[],
+  remove: readonly string[] = [],
 ): ScriptedStep[] {
   return [
     tools(
@@ -113,7 +114,7 @@ function publishing(
           path: d.path,
           ...(d.spoiler === undefined ? {} : { spoiler: d.spoiler }),
         })),
-        remove: [],
+        remove,
         atHand: [],
       }),
     ),
@@ -544,6 +545,42 @@ describe('reading the Library as of a passage', () => {
       );
     }
   });
+  it('SP-96 a document removed at a later edition is still withheld at an earlier passage', async () => {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 1);
+    const secret = { path: 'notes/secret.md', text: 'The keeper is the heir.' };
+    await advance(owner, storyId, 1, publishing('Two.', [secret]));
+    await advance(owner, storyId, 2, publishing('Three.', [], [secret.path]));
+
+    const at2 = await libraryAt(owner, storyId, 2);
+    assert.ok(!at2.some((e) => e.path === secret.path));
+  });
+
+  it('SP-96 a publication past 5,000 spoiler-sensitive documents over the Library lifetime is an invalid proposal', async () => {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 1);
+    const batch = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        path: `vault/d${String(from + i)}.md`,
+        text: `Secret ${String(from + i)}.`,
+      }));
+    let passage = 1;
+    for (let from = 0; from < 5000; from += 200) {
+      await advance(
+        owner,
+        storyId,
+        passage,
+        publishing('Next.', batch(from, 200)),
+      );
+      passage += 1;
+    }
+    // The 5,001st spoiler-sensitive document is refused and writes nothing.
+    await assert.rejects(
+      advance(owner, storyId, passage, publishing('More.', batch(5000, 1))),
+      /spoiler-limit/,
+    );
+  });
+
   it('SP-96 a listing page never ends at, or counts, a withheld document', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
