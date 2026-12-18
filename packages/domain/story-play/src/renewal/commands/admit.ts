@@ -16,6 +16,14 @@ import {
   type Tx,
 } from './shared.js';
 
+/** What a funded command body runs with. */
+export interface Funded {
+  readonly tx: Tx;
+  readonly fin: FinanceLock;
+  readonly config: StoryPlayConfig;
+  readonly actor: Actor;
+}
+
 /** SP-36, SP-37: Usage's refusals that a participant meets; any other reason is a defect. */
 const USAGE_REFUSALS = new Map<
   string,
@@ -83,10 +91,7 @@ export async function requireAdmissible(
  * first because the attempt references it; both are in the one finance transaction.
  */
 export async function admitAttempt(
-  tx: Tx,
-  fin: FinanceLock,
-  config: StoryPlayConfig,
-  actor: Actor,
+  funded: Funded,
   input: {
     readonly stepId: string;
     readonly storyId: string;
@@ -96,6 +101,7 @@ export async function admitAttempt(
     readonly cap: bigint;
   },
 ): Promise<string> {
+  const { tx, fin, config, actor } = funded;
   const policy = config.policy[input.kind][input.mode];
   const attemptId = randomUUID();
   const deadline = new Date(config.clock().getTime() + policy.deadlineMs);

@@ -142,6 +142,19 @@ export interface LibraryDocument {
   readonly content: ContentState;
 }
 
+/** The creative settings a prepared start may change: within the experience's invention ceiling and not its locks. */
+export interface Customization {
+  readonly overrides: Readonly<Record<string, unknown>>;
+  readonly invention: Readonly<
+    Record<
+      'characters' | 'places' | 'groups' | 'worldElements' | 'history',
+      'reference-only' | 'compatible-additions' | 'broad'
+    >
+  >;
+  readonly inventionPreset:
+    'canon-bound' | 'grounded-expansion' | 'open-world' | 'custom';
+}
+
 export type StartSource =
   | {
       readonly kind: 'prompt';
@@ -152,7 +165,7 @@ export type StartSource =
   | {
       readonly kind: 'prepared';
       readonly pin: string;
-      readonly customization?: Readonly<Record<string, string>>;
+      readonly customization?: Customization;
     };
 
 export interface StartInput {

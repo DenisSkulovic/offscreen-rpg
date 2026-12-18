@@ -16,6 +16,7 @@ import {
 import { snapshot } from './stored-data.js';
 import {
   isRefusal,
+  type Customization,
   type Mode,
   type Result,
   type StartInput,
@@ -63,7 +64,7 @@ function promptStart(
 function preparedStart(
   h: Harness,
   pin: string,
-  customization?: Record<string, string>,
+  customization?: Customization,
 ): StartInput {
   return {
     clientKey: randomUUID(),
@@ -280,20 +281,40 @@ describe('starting a story', () => {
     );
   });
 
-  it('SP-13 a customization the experience exposes is accepted; one it does not expose is refused with nothing created', async () => {
-    const pin = h.preparedPin({ customizable: ['tone'] });
+  it('SP-13 a customization within the invention ceiling and the locks is accepted; one over the ceiling or against a lock is refused with nothing created', async () => {
+    // The Bell experience: ceiling places 'compatible-additions', recommended history 'compatible-additions'.
+    const pin = h.preparedPin({ locks: ['invention.history'] });
+    const recommended = {
+      characters: 'compatible-additions',
+      places: 'reference-only',
+      groups: 'reference-only',
+      worldElements: 'reference-only',
+      history: 'compatible-additions',
+    } as const;
+    const custom = (invention: Customization['invention']): Customization => ({
+      overrides: {},
+      invention,
+      inventionPreset: 'custom',
+    });
     const owner = await h.participant();
     admitted(
-      await h.play.start(owner, preparedStart(h, pin, { tone: 'grim' })),
+      await h.play.start(
+        owner,
+        preparedStart(h, pin, custom({ ...recommended, characters: 'broad' })),
+      ),
     );
 
     const other = await h.participant();
-    assert.deepEqual(
-      await keepsNothing(h, () =>
-        h.play.start(other, preparedStart(h, pin, { colour: 'red' })),
-      ),
-      { refused: 'customization_not_offered' },
-    );
+    const overCeiling = custom({ ...recommended, places: 'broad' });
+    const againstLock = custom({ ...recommended, history: 'broad' });
+    for (const refused of [overCeiling, againstLock]) {
+      assert.deepEqual(
+        await keepsNothing(h, () =>
+          h.play.start(other, preparedStart(h, pin, refused)),
+        ),
+        { refused: 'customization_not_offered' },
+      );
+    }
     assert.equal(await storyCount(h, other), 0);
   });
 

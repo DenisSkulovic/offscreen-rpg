@@ -30,9 +30,13 @@ interface StaleRevision {
 }
 
 export const NOT_AVAILABLE: NotAvailable = { kind: 'not-available' };
-export const unavailable = (subject: NotAvailableSubject): NotAvailable => ({
+export const PROFILE_NOT_AVAILABLE: NotAvailable = {
   kind: 'not-available',
-  subject,
+  subject: { kind: 'profile' },
+};
+export const refUnavailable = (position: number): NotAvailable => ({
+  kind: 'not-available',
+  subject: { kind: 'reference', position },
 });
 export const COPY_FIRST: CopyFirst = { kind: 'copy-first' };
 export const OPERATION_CONFLICT: OperationConflict = {

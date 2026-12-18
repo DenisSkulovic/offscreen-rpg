@@ -185,7 +185,8 @@ export interface Harness {
   /** An exact prepared-experience pin from the harness release; `stale` names a superseded one. */
   preparedPin(options?: {
     readonly stale?: boolean;
-    readonly customizable?: readonly string[];
+    /** Invention locks of the experience (`invention.<domain>`); the customization may not change them (SP-13). */
+    readonly locks?: readonly string[];
   }): string;
   /** Publishes a new revision of the story's profile instructions or route after admission (SP-52). */
   reviseProfile(storyId: string): Promise<void>;
@@ -454,9 +455,9 @@ async function newParticipant(
   };
 }
 
-/** A starter release whose experience can be revised and whose customization is set by `preparedPin`. */
+/** A starter release whose experience can be revised and whose locks are set by `preparedPin`. */
 function harnessRelease(base: StarterRelease) {
-  const state = { revision: 0, customizable: [] as readonly string[] };
+  const state = { revision: 0, locks: [] as readonly string[] };
   const [summary] = base.listExperiences();
   if (summary === undefined) {
     throw new Error('the starter release lists no experience');
@@ -502,7 +503,7 @@ function harnessRelease(base: StarterRelease) {
                 ...held.opening,
                 passage: `${held.opening.passage} (revised ${String(state.revision)})`,
               },
-        customizable: state.customizable,
+        locks: state.locks,
       };
       return { status: 'ok', value };
     },
@@ -763,7 +764,7 @@ export async function provision(
         return view.next.maximum;
       },
       preparedPin(pinOptions) {
-        starter.state.customizable = pinOptions?.customizable ?? [];
+        starter.state.locks = pinOptions?.locks ?? [];
         const pin = starter.current();
         return JSON.stringify(
           pinOptions?.stale === true ? { ...pin, digest: '0'.repeat(64) } : pin,
