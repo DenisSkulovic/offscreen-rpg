@@ -4,7 +4,7 @@ Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined. **State:
 
 **Outcome:** an admitted attempt runs as durable background work: the Storyteller orients, uses its tools on the Library and its workspace, makes guarded paid model calls, submits one proposal, seals, and the step publishes through SPR-03's `publishStep`; failures, holds, cancellation and recovery behave as required; development inspection shows it.
 
-**Requires:** SPR-01 (USG-56, USG-57), SPR-02 (MOD-35, MOD-36), SPR-03 (tables, commands, `publishStep`, harness bodies).
+**Requires:** SPR-01 (USG-56, USG-57), SPR-02 (MOD-35, MOD-36, and MOD-25 for scripted settlement), SPR-03 (tables, commands, `publishStep`, harness bodies).
 
 **Requirements:** [Story Play](../../../../../packages/domain/story-play/REQUIREMENTS.md): The Storyteller's step (SP-50 to SP-69), The workspace (SP-70 to SP-74), Retrying (SP-43 to SP-46, execution side), Recovery (SP-110 to SP-115), Execution modes (SP-120 to SP-122), Erasure (SP-131), Development inspection (SP-140 to SP-143), Best effort (SP-181, SP-182), Invariants (SP-172, SP-173), Bounds (SP-196, SP-197, SP-199). Binding design for the model-call lifecycle: [generation-step design](../../../story-play-generation-step/PROPOSAL.md) sections I1/H05, I2/H02, I3–I4/H03, I3/H04, H01 and I7. Specification tests: `test/spec/integration/{step,model-calls,workspace,publication,recovery,modes,inspection}.integration.ts`, the execution-side cases of `retrying`, `reading` and `erasure`, and `test/spec/durable/*`.
 
@@ -21,7 +21,7 @@ Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined. **State:
 ## Subtasks
 
 Base: the integration branch after SPR-01, SPR-02 and SPR-03 joined; recheck before dispatch.
-Shared resources: `test/spec/harness.ts` → T03 (T04 adds the durable part after T03); the `./worker` entry → T03; no migration (the tables are SPR-03's; a missing column is reported to the coordinator, who adds a migration under SPR-03's ownership rules).
+Shared resources: `test/spec/harness.ts` → T03 (`storyteller`, `runAttempt`, `startedStory`, `holdClearance`, the `Fault` and `ScriptedStep` kinds), then T04 (`recover`, `deliverEvidence`, `provisionDurable`) and T05 (`inspection`, `audits`, `diagnostics`, `previewFails`, `diagnosticsFail`); the `./worker` entry → T03; no migration (the tables are SPR-03's; a missing column is reported to the coordinator, who adds a migration under SPR-03's ownership rules).
 Order: T01 and T02 in parallel → T03 → T04 and T05 in parallel.
 
 ### T01 | workspace and the Storyteller's tools | Ready
@@ -53,7 +53,7 @@ Stop: any step of the design that Usage or Models cannot express as built in SPR
 Mechanism: the attempt workflow and activities, orientation, the Agents turn, `submit` and seal, failure reasons and operation closure, cancellation, modes, the publish trigger, the `./worker` entry, and the harness `storyteller` and `runAttempt`.
 Outcome: the step, publication, modes and the execution-side retrying, reading and erasure tests pass.
 Requirements: SP-50 to SP-53, SP-60 to SP-64, SP-43 to SP-46, SP-120 to SP-122, SP-131, SP-197.
-Algorithm: the workflow takes the attempt id; `begin` sets `running` with the execution reference if the attempt is `admitted` (otherwise returns its state); each model step is T02's call; tool calls are T01's; `submit` runs `checkProposal`, returns problems as a correctable result, and on success stores the proposal and sets `sealed` in one transaction; then `publishStep`. A known failure (limit, deadline, model failure, invalid proposal per SP-46, cancellation with every outcome known) sets `failed` with its reason and closes the operation as failed; an unknown outcome sets `held`.
+Algorithm: the workflow takes the attempt id; `begin`, in one `financeTransaction`, locks the attempt and, if it is `admitted`, calls `bindExecution(operationId, executionRef)` and sets `running` with that reference (otherwise returns its state); each model step is T02's call; tool calls are T01's; `submit` runs `checkProposal`, returns problems as a correctable result, and on success stores the proposal and sets `sealed` in one transaction; then `publishStep`. A known failure (limit, deadline, model failure, invalid proposal per SP-46) sets `failed` with its reason and `closeOperation(failed)` with the attempt's execution, in one finance transaction; an unknown outcome sets `held`. Cancellation (revocation, erasure, SP-64, SP-131) stops new calls, lets in-flight calls settle or release, then fails the attempt with `cancelled` and closes the operation as failed; while an outcome is unknown it is `held`. `publishStep` returning `pending` is retried by the workflow with backoff until its run timeout, then left to recovery.
 Tests: the files above, plus `test:spec` unit.
 Gate: pnpm check:structure
 Stop: a configuration captured at admission (SP-52) that Storyteller or Stories cannot pin.
@@ -63,7 +63,7 @@ Stop: a configuration captured at admission (SP-52) that Storyteller or Stories 
 Mechanism: the periodic bounded pass, the engine lookup, `provisionDurable` and the durable tests.
 Outcome: `recovery.integration.ts` and `test/spec/durable/*` pass.
 Requirements: SP-50, SP-110 to SP-114, SP-199.
-Algorithm: per pass, up to the row limit, oldest first: start `admitted` attempts whose start is overdue; publish `sealed` attempts whose execution ended; fail an ended, unsealed attempt only when every call is settled or released and every tool effect known (SP-112), else hold it; fail an attempt never started by its deadline only when the engine reports no execution (SP-113). An execution counts as ended only on the engine's answer or after its run timeout with the engine not knowing (SP-111). The pass ends at its run timeout (SP-114).
+Algorithm: per pass, up to the row limit, oldest first: start `admitted` attempts whose start is overdue; publish `sealed` attempts whose execution ended; fail an ended, unsealed attempt only when every call is settled or released and every tool effect known (SP-112), else hold it; fail an attempt never started by its deadline only when the engine reports no execution (SP-113), closing its never-bound operation with `closeOperation(failed)` and a null execution. An execution counts as ended only on the engine's answer or after its run timeout with the engine not knowing (SP-111). The pass ends at its run timeout (SP-114).
 Tests: the files above (`test:spec:durable` runs the Temporal test server; one heavy suite at a time).
 Gate: pnpm check:structure
 Stop: none beyond the epic's.

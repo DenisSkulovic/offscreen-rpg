@@ -19,6 +19,7 @@ Stories owns a story's persistent identity, who may administer, read or play it,
 - The profile revision must be selectable by the actor now. Another user's custom profile is refused as `copy-first`; an unavailable one as `not-available`.
 - Each new source edition must pass Document Collections' current adoption check for the actor. A refusal is `not-available` and creates nothing.
 - The story's identity is stable for the actor's client key: a retried request, including after an uncertain acknowledgement, names the same story and never creates a second one.
+- **STY-4** `readCreation(tx, actor, key)` returns, inside a caller-owned transaction, the story the actor's creation under that client key named, or none when no creation used the key; it writes nothing. Its consumer is Story Play's start state ([SP-18](../story-play/REQUIREMENTS.md#starting-a-story)). (not built)
 
 **Configuration revisions.**
 
@@ -73,7 +74,7 @@ Inconsistent stored data is an integrity failure, never a client outcome.
 
 **Public surface.**
 
-- **STY-1** `@offscreen/stories` exports at runtime exactly `AuthorityDenied`, `StoryCreationRefused`, `createStory`, `createStoryInTransaction`, `listMemberStories`, `lockStoryRoot`, `readCaptureForAdmission`, `readCurrentParticipant`, `removeMember`, `requireCurrentParticipant`, `saveConfiguration` and `setCapabilities`. Nothing else is exported.
+- **STY-1** `@offscreen/stories` exports at runtime exactly `AuthorityDenied`, `StoryCreationRefused`, `createStory`, `createStoryInTransaction`, `listMemberStories`, `lockStoryRoot`, `readCaptureForAdmission`, `readCreation`, `readCurrentParticipant`, `removeMember`, `requireCurrentParticipant`, `saveConfiguration` and `setCapabilities`. Nothing else is exported. (not built: `readCreation`, STY-4)
 - **STY-2** `@offscreen/stories/db` exports at runtime exactly the tables `story`, `storyConfiguration`, `storyConfigurationReference`, `storyMember` and `storyReceipt`, and the constants `MAX_DIRECTION_UNITS`, `MAX_ENCODED_DIRECTION_CHARS`, `RECEIPT_ACTIONS` and `STORY_LIFECYCLES`. Nothing else is exported.
 - **STY-3** `@offscreen/stories/schemas` exports at runtime exactly `CREATIVE_SETTINGS_LIMITS`, `INVENTION_DOMAINS`, `INVENTION_LEVELS`, `INVENTION_PRESETS`, `STORY_LIMITS`, `STORY_LIST_LIMITS`, `UNTITLED_STORY_TITLE`, `creativeSettingsInputSchema`, `expandPreset`, `inventionSchema`, `listStoriesQuerySchema`, `memberStoryPageSchema`, `memberStorySchema` and `rank`. Nothing else is exported.
 

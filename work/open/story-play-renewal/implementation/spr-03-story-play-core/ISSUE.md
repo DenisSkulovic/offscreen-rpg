@@ -4,92 +4,105 @@ Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined. **State:
 
 **Outcome:** a participant can start a story (prompt or prepared), read its start by client key, choose, retry a failed attempt and read everything they may read, through `createStoryPlay`, on the new tables. Attempts are admitted and their Usage operations opened, but nothing runs them yet (SPR-04). A prepared start publishes passage 1 at once.
 
-**Requirements:** [Story Play](../../../../../packages/domain/story-play/REQUIREMENTS.md): Starting (SP-11 to SP-19), Continuing (SP-20 to SP-24), Admitting (SP-30 to SP-39), Retrying (SP-40 to SP-45, admission and closure), Publication (SP-80 to SP-85, the publication function), Reading (SP-89 to SP-99), Progress (SP-100, SP-101, SP-180), Erasure (SP-130 for stories with no running attempt), Owned data (SP-160 to SP-165), Invariants (SP-170, SP-171, SP-174 to SP-176), Bounds (SP-191 to SP-195, SP-198). Specification tests: `test/spec/unit/*`, `test/spec/integration/{starting,continuing,admitting,retrying,reading,progress,erasure,owned-data}.integration.ts`. Retrying and reading cases that need a running attempt pass at SPR-04.
+**Requirements:** [Story Play](../../../../../packages/domain/story-play/REQUIREMENTS.md): Starting (SP-11 to SP-19), Continuing (SP-20 to SP-24), Admitting (SP-30 to SP-39), Retrying (SP-40 to SP-42 and SP-44, admission), Publication (SP-80 to SP-85, the publication function), Reading (SP-89 to SP-99), Progress (SP-100, SP-101, SP-180), Erasure (SP-130 for stories with no running attempt), Owned data (SP-160 to SP-165), Invariants (SP-170, SP-171, SP-174 to SP-176), Bounds (SP-191 to SP-195, SP-198); [Stories STY-4](../../../../../packages/domain/stories/REQUIREMENTS.md#required-behavior).
+
+**Accepted at SPR-03:** `test/spec/unit/proposal.test.ts`; the cases of `starting`, `continuing`, `admitting`, `reading`, `progress`, `owned-data` and `erasure` that need no running attempt (a prompt start up to admission, a prepared story, choices on a prepared story's passage 1, refusals, reads of a prepared story). **Accepted at SPR-04:** every case that calls `startedStory`, `runAttempt` or `recover`, because a prompt story reaches a passage only by a run. The coordinator records the split by test title in the handoff; no fixture writes passages around the public commands.
 
 **Mechanism map:**
 
-| Mechanism                                                         | Disposition                                                                                                                                                         |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Old source and tests                                              | moved to `src/legacy/`, `test/legacy/` (T01); deleted in SPR-05                                                                                                     |
-| Text storage (`legacy/content/`: Text Versioning chains, erasure) | **Modify into `src/content/`:** judged against SP-130, SP-164 and the tests; the new module keeps what they need. A source review records keep or rewrite per file. |
-| Tables                                                            | **Add** the [data model](../EPIC.md#data-model) (T01)                                                                                                               |
-| Commands (quotes, receipts, launches, opening start)              | **Remove** with the legacy folder; **Add** `src/commands/` (T03)                                                                                                    |
-| Publication (foundation, passage, prepared)                       | **Add** `src/publication/` (T04): one `publishStep` and one `publishPrepared`                                                                                       |
-| Reads, progress                                                   | **Add** `src/reads/`, `src/progress/` (T04, T05); the legacy SSE stream is judged and reused if it meets SP-100, SP-101, SP-198                                     |
-| The spec harness                                                  | **Add** bodies for everything except `storyteller`, `runAttempt`, `recover`, `inspection` and the durable harness (T02); SPR-04 adds those                          |
+| Mechanism                                                           | Disposition                                                                                                                                               |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Old source and tests                                                | moved to `src/legacy/`, `test/legacy/` (T01); deleted in SPR-05                                                                                           |
+| Text storage (`legacy/content/`)                                    | **Add `src/content/`** on the new `story_text` table, judged against SP-130 and SP-164; the handoff records, per legacy file, reused or rewritten and why |
+| Tables                                                              | **Add** the [data model](../EPIC.md#data-model) (T01)                                                                                                     |
+| Stories creation read                                               | **Add** `readCreation` (STY-4) in Stories (T03)                                                                                                           |
+| Commands (quotes, receipts, launches, opening start)                | **Remove** with the legacy folder; **Add** `src/commands/` (T03)                                                                                          |
+| Browser-safe shapes, `checkProposal`, `activityOf`, the refusal set | **Add** `src/schemas/` (T03)                                                                                                                              |
+| Publication (foundation, passage, prepared)                         | **Add** `src/publication/` (T04): `publishStep` and `publishPrepared`                                                                                     |
+| Reads, progress                                                     | **Add** `src/reads/`, `src/progress/` (T04, T05); the handoff records whether the legacy event stream was reused and why                                  |
 
 ## Subtasks
 
 Base: the integration branch at its cut; recheck before dispatch.
-Shared resources: the migration and `src/db` → T01; `test/spec/harness.ts` → T02 (then SPR-04); the root entry and `createStoryPlay` → T03; `src/content/` → T01; package `exports` → T01.
+Shared resources: the migration, `src/db`, `src/content`, package `exports`, scripts and `tsconfig.json` → T01; `test/spec/harness.ts` → T02 (later SPR-04); the root entry, `createStoryPlay`, `src/schemas` and Stories' `readCreation` → T03.
 Order: T01 → T02 → T03 and T04 in parallel → T05.
 
 ### T01 | legacy move, data model and text storage | Ready
 
 Mechanism: the source layout, the new tables and their migration, text storage.
-Outcome: the old code builds and passes its own suites from `src/legacy/` and `test/legacy/`; the new tables exist through migration `0022_story_play_renewal.sql`; `src/content/` stores and reads text by content id with the four distinct states of SP-164; the migration registry (`tools/db-migrations/src/registry/story-play.ts`) registers both table sets.
-Start from: `src/db/tables/*`, `legacy` content (`content/*.ts`), `packages/foundation/db/migrations`, `tools/db-migrations`.
-Requirements: SP-160 to SP-165, SP-130 (content erasure), the EPIC data model and lock order.
-Boundaries: no command, read or publication logic. Owns the migration, `src/db`, `src/content`, package `exports`.
-Algorithm: the move is `git mv` plus import-path rewrites, nothing else; the export map points the legacy entries at `src/legacy/…`.
-Disappears: nothing yet (the legacy content module stays for legacy code).
-Tests: SP-160 to SP-165 stored-data cases (`owned-data.integration.ts`) that need only tables and content; the legacy suites still pass (`pnpm --filter @offscreen/story-play test`).
+Outcome: the old code builds and its suites pass from `src/legacy/` and `test/legacy/`; migration `0022_story_play_renewal.sql` creates the [data model](../EPIC.md#data-model) with its keys and indexes; `src/content/` stores and reads text by content id with the four distinct states of SP-164; the migration registry registers both table sets.
+Start from: `src/db/tables/*`, `src/content/*`, `packages/foundation/db/migrations`, `tools/db-migrations/src/registry/story-play.ts` and its `schema-registry-identity` test, the package scripts and tsconfigs.
+Requirements: SP-160 to SP-165, SP-130 (content erasure), the epic's data model and coexistence rules.
+Boundaries: no command, read or publication logic.
+Algorithm: the move is `git mv` plus import-path rewrites, plus exactly the script, tsconfig and export-map edits the [coexistence rules](../EPIC.md#coexistence-until-spr-05) list. A duplicate runtime export name stops the subtask.
+Disappears: nothing yet.
+Tests: the stored-data cases of `owned-data.integration.ts` that need only tables and content; the legacy suites (`pnpm --filter @offscreen/story-play test`, and `test:integration` where a database is available); the registry identity test.
 Gate: pnpm check:structure
-Stop: a table name collision with Stories, Collections or Usage; a migration that cannot be applied on a database holding the old tables.
+Stop: a table name collision; a migration that cannot apply on a database holding the old tables; a registry test that cannot hold two table sets.
 
 ### T02 | harness bodies | Ready after T01
 
 Mechanism: `test/spec/harness.ts` and `test/spec/integration/stored-data.ts`.
-Outcome: `provision()` creates a disposable database (existing `test/fixtures/postgres.ts`), real Stories, Collections, Storyteller (with the `novelist` revision), Content Packages release, Usage and Entitlements, a controllable clock, recording `startAttempt` and `notify`, and a `StoryPlay` from `createStoryPlay`; `participant`, `addMember`, `removeMember`, `rows`, `operationOf`, `maximumFor`, `preparedPin`, `reviseExperience`, `novelist`, `profile`, `referenceLibrary`, `setCap`, `setPlatformLimit`, `holdLiveWriter`, `documentId`, `corrupt` and every `ProvisionOptions` entry except those of SPR-04 have bodies. The SPR-04 members still throw "not built".
+Outcome: bodies for `provision` and these members: `play`, `db`, `started`, `notices`, `logs`, `clock`, `policy`, `participant`, `addMember`, `removeMember`, `rows`, `maximumFor`, `preparedPin`, `reviseExperience`, `reviseProfile`, `novelist`, `profile`, `referenceLibrary`, `setCap`, `setPlatformLimit`, `holdLiveWriter`, `operationOf`, `documentId`, `corrupt`, `cleanup`; and these `ProvisionOptions`: `modes`, `deployment`, `policy`, `startFails`, `notifyFails`, `withoutNovelist`, `entitlementsFail`, `failAt`. Every other member keeps throwing "not built" and is SPR-04's.
 Start from: `test/spec/harness.ts`, `test/fixtures/postgres.ts`, Usage and Entitlements test fixtures in their packages.
-Boundaries: no production code. Signatures change only by adding; a changed signature is reported to the coordinator, who updates the tests in the same change.
-Tests: harness self-checks are not written (no tests for test tooling); the integration suites exercise it.
+Boundaries: no production code. A signature changes only by addition; a change is reported to the coordinator, who updates the tests in the same change. `failAt` is injected through the database (a trigger in the disposable database) or a wrapped `Db`, never through a production hook.
+Tests: none of its own (no tests for test tooling); the integration suites exercise it.
 Gate: pnpm check:structure
-Stop: a fault (`failAt`) that cannot be injected without a production test hook; report it instead of adding one.
+Stop: a fault that cannot be injected without a production hook.
 
-### T03 | commands and admission | Ready after T02
+### T03 | commands, admission and shapes | Ready after T02
 
-Mechanism: `start`, `readStart`, `choose`, `retry`, the refusal set, `createStoryPlay` and the root entry.
-Outcome: the starting, continuing, admitting and retrying specification tests pass, except those that run an attempt.
-Start from: Stories' creation (`@offscreen/stories`), Content Packages' release reads, Storyteller profile reads, Entitlements `checkFeature` and `checkQuota`, Usage `financeTransaction`, `openOperation`, `liveBusy`.
-Requirements: SP-11 to SP-24, SP-30 to SP-45, SP-176, SP-191.
+Mechanism: `start`, `readStart`, `choose`, `retry`, `src/schemas`, `createStoryPlay`, the root entry, and Stories' `readCreation`.
+Outcome: the starting, continuing, admitting and unit tests pass within the SPR-03 acceptance above.
+Start from: `@offscreen/stories` (`createStoryInTransaction`, `lockStoryRoot`, `readCurrentParticipant`, `readCaptureForAdmission`), Content Packages' release reads, Entitlements `checkFeature` and `checkQuota`, Usage `financeTransaction`, `openOperation` and the account lookup for a user.
+Requirements: SP-11 to SP-24, SP-30 to SP-42, SP-44, SP-176, SP-191; STY-4.
 Boundaries: publication is T04's `publishPrepared`, called inside the prepared start's transaction.
-Algorithm:
+Algorithm. Each command parses its input (failure: `invalid_input`) and then runs one `financeTransaction`. Inside it, in this order:
 
-1. Parse the input; failure → `invalid_input`.
-2. **Start:** look up `story_start (user_id, client_key)`. Found: equal request digest → the stored result with `replayed: true`; otherwise `start_conflict`. This runs before every check below (SP-22).
-3. **Choose, retry:** authorize read on the story (SP-99, else `not_found`); lock the story row (Stories' order), then `story_choice (story_id, passage)` or the step. Choose: an existing choice with the same option → replay; a passage other than the current one → `out_of_date`; an option index outside the passage's options → `not_offered`; an existing choice with a different option → `already_chosen`. Retry: an attempt numbered one after the named failed attempt exists → replay; the named attempt `held` → `outcome_uncertain`; not the step's latest, or not `failed` → `not_retryable`.
-4. Play capability (SP-33, else `not_found`); mode offered and scripted only in development (SP-122, `mode_unavailable`); `inspect` outside development → `inspection_unavailable`; profile, experience and customization checks for a start.
-5. Cap `c` from `policy[kind][mode].cap`. An echoed maximum below `c` → `maximum_changed` with `c`; at or above, admit at `c` (SP-32).
-6. Live mode only: `checkFeature(live_writing)` not held → `live_writing_unavailable`. Then, inside `financeTransaction`: `checkQuota(daily_steps)` not within → `daily_steps_used_up` with its end (ENT-5). A check that cannot answer throws, and nothing commits (SP-38).
-7. In the same transaction: create the story through Stories (start only), insert `story_start` or `story_choice`, the step (start or choose), the attempt (`admitted`, cap `c`, start deadline from the policy), and `openOperation`. Usage's account-limit refusal → `allowance_used_up`, platform → `writing_unavailable`, `liveBusy` → `writer_busy`. A unique violation on `story_start` or `story_choice` aborts the transaction and restarts at step 2 or 3 once.
-8. After commit: `startAttempt(attemptId)`, whose failure is logged and left to recovery (SP-50); then `notify(storyId)`, best effort.
-9. A prepared start skips 5 to 7's step and operation: it creates the story, inserts `story_start` and calls `publishPrepared` in one transaction (SP-13, SP-14).
+1. **Start.** `createStoryInTransaction(tx, actor, {operationId: clientKey, …}, origin?)`. A replay returns the story: load its opening step; a different mode or inspection opt-in is `start_conflict`; otherwise the stored result with `replayed: true`. `operation-conflict` is `start_conflict`. A new creation continues at 3. Any refusal from here on is thrown out of the body, so Stories' creation rolls back with it (SP-19).
+2. **Choose, retry.** Lock the story root. Read authorization (SP-99) and play capability (SP-33): either missing is `not_found`. Then the identity: choose finds `story_choice (story, passage)`. The same option is a replay; a different passage from the current one is `out_of_date`; an option outside the passage's options is `not_offered`; a different offered option is `already_chosen`. Retry finds the attempt numbered one after the named one: if it exists, replay. Otherwise the named attempt `held` is `outcome_uncertain`, and one that is not the step's latest `failed` attempt is `not_retryable`.
+3. **Pure checks.** The mode is offered and scripted only in development, else `mode_unavailable` (SP-122). `inspect` outside development is `inspection_unavailable`. The prompt start's profile: Stories' `copy-first` or the profile's `not-available` is `profile_unavailable`. A reference's `not-available` is `not_found`. The prepared start's pin and customization are `experience_unavailable` and `customization_not_offered`.
+4. **Cap.** `c = policy[kind][mode].cap`. An echoed maximum below `c` is `maximum_changed` with `c`; otherwise admit at `c`.
+5. **Live checks.** In live mode only: `checkFeature(live_writing)` not `held` is `live_writing_unavailable`; then `checkQuota(daily_steps)`: `quota_exhausted` is `daily_steps_used_up` with `until` = its day end, and `feature_not_held` is `live_writing_unavailable`.
+6. **Writes.** `story_choice` for a choice, then the step (for a start or choice), then the attempt (`admitted`, cap `c`, start deadline from the policy), then `openOperation({ taskKey: 'story-play:attempt:<attemptId>', mode, accountId: the actor's account, capMicrousd: c, maxAttempts: the policy's model-call limit, deadline: the attempt's, actorId, purpose: 'story-step', storyId })`. Its results: `opened` continues. `account_limit_exceeded` is `allowance_used_up`. `platform_limit_exceeded`, `payer_missing` and `payer_disabled` are `writing_unavailable`. `live_busy` is `writer_busy`. `existing`, `conflict` and `invalid_input` are defects and throw.
+7. **Prepared start.** Instead of 4 to 6: `publishPrepared` in the same body (SP-13, SP-14); no step and no operation.
+8. **The transaction's result.** `busy` and `transaction_failed` throw `StoryPlayUnavailable`. `commitUnknown` throws `StoryPlayOutcomeUnknown`; the client repeats the command and the natural identity answers it (SP-22). A thrown refusal returns as the refusal value. A check that cannot answer throws, and nothing commits (SP-38).
+9. **After commit.** `startAttempt(attemptId)`; its failure is logged and left to recovery (SP-50). Then `notify(storyId)`, best effort.
 
+`readStart(actor, clientKey)`: `readCreation` (STY-4), then the opening step's state; no creation is `not_found` state.
 Disappears: none outside the legacy folder.
-Tests: the files above; command `pnpm --filter @offscreen/story-play test:spec:integration` with `DB_TEST_ADMIN_URL`; negative: a replay after `live_writing` is revoked returns the step, and a fresh choice by the same participant is refused.
+Tests: the files above with `DB_TEST_ADMIN_URL`: `pnpm --filter @offscreen/story-play test:spec:integration`, and `test:spec`. Negative: a replay after `live_writing` is revoked returns the step, and a fresh choice by the same participant is refused.
 Gate: pnpm check:structure
-Stop: a Stories or Usage call that cannot run inside one transaction with the inserts (report; never split the transaction).
+Stop: a Stories, Entitlements or Usage call that cannot run with `financeTransaction`'s `tx`; Stories results that cannot tell a profile's `not-available` from a reference's.
 
 ### T04 | publication and reads | Ready after T02
 
 Mechanism: `publishStep`, `publishPrepared`, the story view, lists, passages, the Library as of a passage, and spoiler classes.
-Outcome: the reading and owned-data tests pass for published stories; `publishStep` is ready for SPR-04.
+Outcome: the reading and owned-data tests pass within the SPR-03 acceptance; `publishStep` is ready for SPR-04.
 Requirements: SP-63, SP-80 to SP-85, SP-89 to SP-99, SP-160 to SP-165, SP-171.
-Boundaries: no attempt execution; the attempt's activity (SP-92) is read from records SPR-04 writes, through `activityOf` (unit-specified), and reads as `orienting` until they exist.
-Algorithm: `publishStep(attemptId, execution)`: one transaction in the lock order. If the step has a published passage → return it (SP-82). Refuse unless the execution is the attempt's, the attempt is `sealed`, and Usage `clearance` reports the operation clear (SP-80); if the admitting actor lost play capability, mark the attempt `fenced` and return (SP-85). Apply the proposal's Library changes through Document Collections' managed publication as one edition; write `story_document_class` for new documents (spoiler-sensitive unless ordinary; a revision keeps its class); insert `story_passage` numbered base + 1 with its options, provenance, profile revision, settings and edition; set the step's `published_passage` and the attempt `published`; `closeOperation(delivered)`; commit; then `notify`.
-Tests: reading, owned-data and the publication-side cases of `publication.integration.ts` that a sealed attempt fixture can drive; the rest at SPR-04.
+Boundaries: no attempt execution. The attempt's activity (SP-92) comes from records SPR-04 writes, through `activityOf`, and reads `orienting` until they exist.
+Algorithm. `publishStep(attemptId, execution)` runs one `financeTransaction`, in the epic's lock order:
+
+1. If the step already has a published passage, return it (SP-82).
+2. Refuse unless the attempt is `sealed` and `execution` is its execution reference.
+3. If the admitting actor lost play capability (SP-85), mark the attempt `fenced`, `closeOperation(failed)` with its execution, and return `fenced`.
+4. Apply the proposal's Library changes with `commitManagedEdition` as one edition. Write `story_document_class` for new documents (spoiler-sensitive unless ordinary; a revision keeps its class). Insert `story_passage` numbered base + 1 with its options, provenance, profile revision, settings, edition and documents at hand. Set the step's `published_passage` and the attempt `published`.
+5. `closeOperation(delivered)` with the attempt's execution, then `clearance(tx, operationId)`. If it is `blocked`, throw `NotYetClear`, so the whole transaction rolls back, and return `pending`: the caller (SPR-04) publishes again later, and nothing is regenerated (SP-80, SP-82).
+6. After commit: `notify`.
+
+`publishPrepared` runs inside the start's body: `commitManagedEdition` with the experience's documents, then `story_passage` 1 with `authored` provenance and no step.
+Tests: reading, owned-data and the publication cases a prepared story drives. The rest are accepted at SPR-04.
 Gate: pnpm check:structure
-Stop: a Document Collections publication that cannot join Story Play's transaction.
+Stop: a Document Collections publication that cannot join the transaction (DC-34 says it can).
 
 ### T05 | progress and erasure | Ready after T03, T04
 
 Mechanism: `subscribe`, change notices, `eraseStory`.
-Outcome: progress and erasure tests pass for stories without a running attempt.
+Outcome: the progress and erasure tests pass within the SPR-03 acceptance.
 Requirements: SP-100, SP-101, SP-130, SP-180, SP-198.
-Algorithm: `eraseStory` erases, in one transaction under the story lock, every passage, workspace revision, model input and output and tool result content of the story through `src/content`, keeps Usage records, and marks any non-final attempt for cancellation (SPR-04 honors it, SP-131).
+Algorithm: `eraseStory` runs one transaction under the story lock. It erases every passage, workspace revision, model input and output, and tool result of the story through `src/content`, keeps the Usage records, and marks any non-final attempt for cancellation (SPR-04 honors it, SP-131).
 Tests: `progress.integration.ts`, `erasure.integration.ts`.
 Gate: pnpm check:structure
 Stop: none beyond the epic's.
 
-**Closure:** joins the integration branch with the suites named above passing at their stated scope; the README source map describes `src/` and `src/legacy/`.
+**Closure:** joins the integration branch with the SPR-03 acceptance passing; the handoff lists the cases accepted at SPR-04 by title; the README source map describes `src/` and `src/legacy/`.

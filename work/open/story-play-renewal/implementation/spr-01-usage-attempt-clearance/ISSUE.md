@@ -9,7 +9,7 @@ Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined (USG-56, 
 **Mechanism map:**
 
 - **Add:** `attemptClearance(tx, fin, { operationId, attemptKey, binding })` in `src/clearance.ts`, exported from `@offscreen/usage/composition`: reads the one attempt row under the finance lock and answers `clear`, `pending`, `flagged` or `absent`. It never reads spending eligibility, never requires a closed operation and is not `clearance` (USG-34 stays as it is).
-- **Modify:** `reserveAttempt` in `src/attempts.ts` takes an optional `expect: 'existing'`. With it, the call only compares the stored attempt's original facts (operation, key, binding, amount, deadline) and refuses with `reservation_mismatch` when the attempt is missing, differs or is no longer reserved; it allocates nothing on any path.
+- **Modify:** `reserveAttempt` in `src/attempts.ts` takes an optional `expect: 'existing'`. With it, the call only compares the stored attempt's original facts (operation, key, binding, source, provider, item, amount; Usage stores no per-attempt deadline) and refuses with `reservation_mismatch` when the attempt is missing, differs or is no longer reserved; it allocates nothing on any path.
 - **Retain:** every other Usage mechanism.
 - **Remove:** nothing.
 
@@ -21,10 +21,12 @@ Requires: none. Base: the integration branch at its cut.
 Start from: `packages/commerce/usage/src/{clearance,attempts,settlement,transaction}.ts`, `src/composition/index.ts`, the attempt and flag tables in `src/db`, existing tests under `packages/commerce/usage/test`.
 Requirements: USG-56, USG-57; USG-34 unchanged; one owner per fact (the attempt row is the authority).
 Boundaries: Usage only; no Story Play file. Shared resources: none (no migration: both read existing rows).
-Algorithm: `attemptClearance`: `assertActive(fin, tx)`; select the attempt by `(operation_id, attempt_key)`; `absent` if none; if its binding differs, `absent`; `clear` when state is settled and no unacknowledged flag references it; `flagged` when such a flag exists; else `pending`. Replay-only `reserveAttempt`: lock the attempt row (`lockAttempt`), compare every original fact, and return the stored reservation unchanged or refuse; never call `moveTotals`.
+Algorithm: `attemptClearance`: `assertActive(fin, tx)`; select the attempt by `(operation_id, attempt_key)`; `absent` if none; if its binding differs, `absent`; `clear` when state is settled and no unacknowledged flag references it; `flagged` when such a flag exists; else `pending`. Replay-only `reserveAttempt`: lock the attempt row (`lockAttempt`), compare every original fact (as above), and return the stored reservation unchanged or refuse; never call `moveTotals`.
 Disappears: nothing.
 Tests: write USG-56 and USG-57 specification tests first (unit and the PostgreSQL suite), each with a discriminating negative: a settled attempt with an open flag is `flagged`; an expected-existing reservation whose amount differs refuses and leaves totals unchanged. `pnpm --filter @offscreen/usage test` and `test:integration` (needs `DB_TEST_ADMIN_URL`), in the issue worktree.
 Gate: pnpm check:structure
 Stop: if an existing caller depends on `reserveAttempt` allocating on a replay, stop and report it.
+
+**T01 record:** `6db8deab8`; unit suite PASS (18), `pnpm check:structure` PASS; the PostgreSQL suite (`attempt-clearance.integration.ts`) NOT RUN: no disposable database in the session. One line outside Usage, forced by the type check: `reservation_mismatch` in `apps/api/src/http/refusal-codes.ts`, replaced by SPR-05's table. Joins the integration branch after the PostgreSQL suite passes.
 
 **Closure:** joins the integration branch with its suites passing; the Usage README source map names the two functions.

@@ -26,4 +26,20 @@ Tests: MOD-35 and MOD-36 specification tests first, against the scripted transpo
 Gate: pnpm check:structure
 Stop: if a terminal or evidence field cannot be supported by the transport's provider format, stop and report it with the response sample.
 
+## T02 | scripted charge through the transport | Ready
+
+Mechanism: the charge read of a step and the scripted transport's generation record.
+Outcome: MOD-25 passes: a scripted step's supplier evidence qualifies from its script, never from the provider, so scripted stories settle through the same guarded path as live ones (SP-121). Required before SPR-04 T02 can pass in scripted mode.
+Requires: T01 (`90b7b4d0a`: evidence as its own field).
+Start from: `src/execution/{invoke,supplier-charge,openrouter-generation,transport}.ts`, the scripted transport's script users (about ten), `CONTRACT.md` MOD-25.
+Requirements: MOD-25, MOD-20, MOD-21, SP-121.
+Boundaries: Models only; no Story Play file.
+Algorithm: none beyond the contract: the generation record is read through the step's own transport; a scripted transport answers it from the script.
+Disappears: any provider-only charge read path the scripted case used to bypass.
+Tests: MOD-25 specification test first: a scripted step's evidence qualifies with the script's amount and makes no provider request. `pnpm --filter @offscreen/models test`.
+Gate: pnpm check:structure
+Stop: a script user outside Models that the change would break.
+
+**T01 record:** `90b7b4d0a`; `pnpm --filter @offscreen/models test` PASS 168/168, typecheck, eslint and `pnpm check:structure` PASS. The step outcome is `{ result, possiblySent, evidence?, cleanup }` (no separate `terminal`: `result` carries it). For SPR-05 to delete, used only by legacy Story Play: in `execute-generation.ts`, `stepOperation` and its lane types (the file goes except the `LaneNativeRequest` and `LaneNativeResult` re-exports); `live-receipt.ts` and its tests; the public exports `createPreviewHandoff`, `lookupOpenRouterGeneration` and `usdDecimalLexemesEqual` (their internal uses stay); `invokeNative` and `StepContext` from the public `StepInvoker`; `proposal-lane.test.mjs` and the legacy parts of the export tests; MOD-33's export list.
+
 **Closure:** joins the integration branch with its suite passing; CONTRACT and README updated in place.
