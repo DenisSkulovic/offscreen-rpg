@@ -54,7 +54,7 @@ async function run(
           execution: { workflowId },
         })
       ).pendingActivities;
-      assert.ok(pending?.length === 1, 'activity pending with heartbeat');
+      assert.ok(pending.length === 1, 'activity pending with heartbeat');
       const during = await observableSurfaces(env, cli, workflowId);
       activities.gate.release?.();
       await handle.result();

@@ -3,8 +3,8 @@ import { ApplicationFailure } from '@temporalio/common';
 
 export const gate: { release?: () => void; parked?: () => void } = {};
 
-export async function echo(value: string): Promise<string> {
-  return value;
+export function echo(value: string): Promise<string> {
+  return Promise.resolve(value);
 }
 
 export async function parkWithHeartbeat(canary: string): Promise<void> {
@@ -15,9 +15,11 @@ export async function parkWithHeartbeat(canary: string): Promise<void> {
   });
 }
 
-export async function failWith(canary: string): Promise<void> {
-  throw ApplicationFailure.nonRetryable(
-    `failure carries ${canary}`,
-    'CanaryFailure',
+export function failWith(canary: string): Promise<void> {
+  return Promise.reject(
+    ApplicationFailure.nonRetryable(
+      `failure carries ${canary}`,
+      'CanaryFailure',
+    ),
   );
 }

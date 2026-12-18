@@ -22,7 +22,7 @@ export class KeyRing {
         throw new Error('Key id must be 1-64 characters of [A-Za-z0-9._-]');
       }
       if (entry.key.length !== keyBytes) {
-        throw new Error(`Key ${entry.id} must be ${keyBytes} bytes`);
+        throw new Error(`Key ${entry.id} must be ${String(keyBytes)} bytes`);
       }
       if (this.byId.has(entry.id)) {
         throw new Error(`Duplicate key id ${entry.id}`);

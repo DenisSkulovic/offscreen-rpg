@@ -49,53 +49,58 @@ export function metadataString(
 export class EncryptionCodec implements PayloadCodec {
   constructor(private readonly keyRing: KeyRing) {}
 
-  async encode(payloads: Payload[]): Promise<Payload[]> {
+  encode(payloads: Payload[]): Promise<Payload[]> {
     const { id, key } = this.keyRing.current;
-    return payloads.map((payload) => {
-      const iv = randomBytes(ivBytes);
-      const cipher = createCipheriv('aes-256-gcm', key, iv);
-      cipher.setAAD(Buffer.from(id, 'utf8'));
-      const sealed = Buffer.concat([
-        cipher.update(encodePayload(payload)),
-        cipher.final(),
-      ]);
-      return {
-        metadata: {
-          [encodingKey]: text.encode(encryptedEncoding),
-          [keyIdKey]: text.encode(id),
-        },
-        data: Buffer.concat([iv, sealed, cipher.getAuthTag()]),
-      };
-    });
+    return Promise.resolve(payloads).then((items) =>
+      items.map((payload) => {
+        const iv = randomBytes(ivBytes);
+        const cipher = createCipheriv('aes-256-gcm', key, iv);
+        cipher.setAAD(Buffer.from(id, 'utf8'));
+        const sealed = Buffer.concat([
+          cipher.update(encodePayload(payload)),
+          cipher.final(),
+        ]);
+        return {
+          metadata: {
+            [encodingKey]: text.encode(encryptedEncoding),
+            [keyIdKey]: text.encode(id),
+          },
+          data: Buffer.concat([iv, sealed, cipher.getAuthTag()]),
+        };
+      }),
+    );
   }
 
-  async decode(payloads: Payload[]): Promise<Payload[]> {
-    return payloads.map((payload) => {
-      if (metadataString(payload, encodingKey) !== encryptedEncoding) {
-        return payload;
-      }
-      const keyId = metadataString(payload, keyIdKey);
-      const entry = keyId === undefined ? undefined : this.keyRing.find(keyId);
-      const data = payload.data;
-      if (!entry || !data || data.length < ivBytes + tagBytes) {
-        throw new PayloadDecodeError('unknown key or malformed payload');
-      }
-      try {
-        const decipher = createDecipheriv(
-          'aes-256-gcm',
-          entry.key,
-          data.subarray(0, ivBytes),
-        );
-        decipher.setAAD(Buffer.from(entry.id, 'utf8'));
-        decipher.setAuthTag(data.subarray(data.length - tagBytes));
-        const plain = Buffer.concat([
-          decipher.update(data.subarray(ivBytes, data.length - tagBytes)),
-          decipher.final(),
-        ]);
-        return decodePayload(plain);
-      } catch (error) {
-        throw new PayloadDecodeError('authentication failed', error);
-      }
-    });
+  decode(payloads: Payload[]): Promise<Payload[]> {
+    return Promise.resolve(payloads).then((items) =>
+      items.map((payload) => {
+        if (metadataString(payload, encodingKey) !== encryptedEncoding) {
+          return payload;
+        }
+        const keyId = metadataString(payload, keyIdKey);
+        const entry =
+          keyId === undefined ? undefined : this.keyRing.find(keyId);
+        const data = payload.data;
+        if (!entry || !data || data.length < ivBytes + tagBytes) {
+          throw new PayloadDecodeError('unknown key or malformed payload');
+        }
+        try {
+          const decipher = createDecipheriv(
+            'aes-256-gcm',
+            entry.key,
+            data.subarray(0, ivBytes),
+          );
+          decipher.setAAD(Buffer.from(entry.id, 'utf8'));
+          decipher.setAuthTag(data.subarray(data.length - tagBytes));
+          const plain = Buffer.concat([
+            decipher.update(data.subarray(ivBytes, data.length - tagBytes)),
+            decipher.final(),
+          ]);
+          return decodePayload(plain);
+        } catch (error) {
+          throw new PayloadDecodeError('authentication failed', error);
+        }
+      }),
+    );
   }
 }

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import proto from '@temporalio/proto';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
+import { must } from '../../fixtures/must.ts';
 
 /** SHA-256 of the pinned Temporal CLI 1.10.1 (same pin as the durable agent proof). */
 const pinnedCliSha256 =
@@ -80,7 +81,9 @@ export async function observableSurfaces(
     );
   return [
     Buffer.from(
-      proto.temporal.api.history.v1.History.encode(raw.history!).finish(),
+      proto.temporal.api.history.v1.History.encode(
+        must(raw.history, 'workflow history'),
+      ).finish(),
     ),
     Buffer.from(JSON.stringify(raw.history)),
     Buffer.from(
