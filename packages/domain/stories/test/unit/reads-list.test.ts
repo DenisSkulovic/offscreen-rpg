@@ -88,6 +88,18 @@ test('limit is bounded and unknown input keys are refused', async () => {
   }
 });
 
+const level = 'reference-only';
+const settings = {
+  overrides: {},
+  invention: {
+    characters: level,
+    places: level,
+    groups: level,
+    worldElements: level,
+    history: level,
+  },
+  inventionPreset: 'custom',
+};
 const pin = { key: 'k', version: 1, digest: 'a'.repeat(64) };
 const storedIntent = JSON.stringify({
   v: 2,
@@ -98,8 +110,8 @@ const storedIntent = JSON.stringify({
     profile: 'default',
     direction: 'D',
     references: [],
-    creativeSettings: { overrides: {} },
-    origin: { kind: 'prepared', pin },
+    creativeSettings: settings,
+    origin: { kind: 'prepared', pin, customized: true },
   },
 });
 
@@ -122,7 +134,10 @@ function creationDb(member: boolean) {
 
 test('STY-4 readCreation replays a request that agrees on the fields it names, and writes nothing', async () => {
   const { db, statements } = creationDb(true);
-  for (const request of [{}, { origin: pin }, { origin: pin, title: 'T' }]) {
+  for (const request of [
+    undefined,
+    { kind: 'prepared' as const, pin, creativeSettings: settings },
+  ]) {
     assert.deepEqual(
       await db.transaction((tx) =>
         readCreation(tx, { userId: 'u' }, 'key-1', request),
@@ -138,9 +153,17 @@ test('STY-4 readCreation replays a request that agrees on the fields it names, a
 test('STY-4 readCreation reports a conflict when a named field differs', async () => {
   const { db } = creationDb(true);
   for (const request of [
-    { origin: { ...pin, version: 2 } },
-    { title: 'Other' },
-    { creativeSettings: { overrides: { a: 1 } } },
+    {
+      kind: 'prepared' as const,
+      pin: { ...pin, version: 2 },
+      creativeSettings: settings,
+    },
+    { kind: 'prepared' as const, pin },
+    {
+      kind: 'prepared' as const,
+      pin,
+      creativeSettings: { ...settings, inventionPreset: 'open-world' },
+    },
   ]) {
     assert.deepEqual(
       await db.transaction((tx) =>
@@ -155,7 +178,10 @@ test('STY-4 readCreation is none for a removed member, an unused key and an inva
   const removed = creationDb(false);
   assert.deepEqual(
     await removed.db.transaction((tx) =>
-      readCreation(tx, { userId: 'u' }, 'key-1', { title: 'Other' }),
+      readCreation(tx, { userId: 'u' }, 'key-1', {
+        kind: 'prepared',
+        pin,
+      }),
     ),
     { kind: 'none' },
   );

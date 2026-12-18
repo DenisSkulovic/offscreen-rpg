@@ -8,15 +8,25 @@ import { canonicalJson } from './identity.js';
 import { findReceipt } from './receipts.js';
 import { actorSchema, keySchema, type OriginPin } from './schemas.js';
 
-/** What a caller knows of a creation request without resolving anything; a field it omits is not compared. */
-export interface CreationRequest {
-  readonly title?: string;
-  readonly profile?: unknown;
-  readonly direction?: string;
-  readonly references?: readonly string[];
-  readonly creativeSettings?: unknown;
-  readonly origin?: OriginPin;
-}
+/**
+ * A creation request in one of its two complete shapes. A prepared start's title, direction and
+ * profile are functions of its pin, so the pin and the customization (absent stays absent) are all
+ * it has. Omitting the request asks only whether the key was used.
+ */
+export type CreationRequest =
+  | {
+      readonly kind: 'prompt';
+      readonly title: string;
+      readonly profile: unknown;
+      readonly direction: string;
+      readonly references: readonly string[];
+      readonly creativeSettings: unknown;
+    }
+  | {
+      readonly kind: 'prepared';
+      readonly pin: OriginPin;
+      readonly creativeSettings?: unknown;
+    };
 
 export type CreationRead =
   | { readonly kind: 'replayed'; readonly storyId: string }
@@ -30,33 +40,60 @@ const storedIntentSchema = z.object({
     direction: z.unknown(),
     references: z.unknown(),
     creativeSettings: z.unknown(),
-    origin: z.object({ pin: z.unknown() }).nullable(),
+    origin: z
+      .object({ pin: z.unknown(), customized: z.boolean().optional() })
+      .nullable(),
   }),
 });
 
 const NONE: CreationRead = { kind: 'none' };
 
-const sameField = (given: unknown, kept: unknown): boolean =>
-  given === undefined || canonicalJson(given) === canonicalJson(kept);
+const same = (given: unknown, kept: unknown): boolean =>
+  canonicalJson(given) === canonicalJson(kept);
 
 /** Settings are read as a creation reads them, so defaults cannot make equal settings differ. */
-function agrees(request: CreationRequest, intent: string): boolean {
-  const stored = storedIntentSchema.parse(JSON.parse(intent)).input;
-  const settings =
-    request.creativeSettings === undefined
-      ? undefined
-      : creativeSettingsInputSchema.safeParse(request.creativeSettings);
-  if (settings && !settings.success) {
+function sameSettings(given: unknown, kept: unknown): boolean {
+  const parsed = creativeSettingsInputSchema.safeParse(given);
+  return parsed.success && same(parsed.data, kept);
+}
+
+type Stored = z.infer<typeof storedIntentSchema>['input'];
+
+function agreesPrompt(
+  request: Extract<CreationRequest, { kind: 'prompt' }>,
+  stored: Stored,
+): boolean {
+  return (
+    stored.origin === null &&
+    same(request.title, stored.title) &&
+    same(request.profile, stored.profile) &&
+    same(request.direction, stored.direction) &&
+    same(request.references, stored.references) &&
+    sameSettings(request.creativeSettings, stored.creativeSettings)
+  );
+}
+
+function agreesPrepared(
+  request: Extract<CreationRequest, { kind: 'prepared' }>,
+  stored: Stored,
+): boolean {
+  const { origin } = stored;
+  if (origin === null || !same(request.pin, origin.pin)) {
     return false;
   }
-  return [
-    [request.title, stored.title],
-    [request.profile, stored.profile],
-    [request.direction, stored.direction],
-    [request.references, stored.references],
-    [settings?.data, stored.creativeSettings],
-    [request.origin, stored.origin?.pin],
-  ].every(([given, kept]) => sameField(given, kept));
+  const customized = request.creativeSettings !== undefined;
+  return (
+    (origin.customized ?? false) === customized &&
+    (!customized ||
+      sameSettings(request.creativeSettings, stored.creativeSettings))
+  );
+}
+
+function agrees(request: CreationRequest, intent: string): boolean {
+  const stored = storedIntentSchema.parse(JSON.parse(intent)).input;
+  return request.kind === 'prompt'
+    ? agreesPrompt(request, stored)
+    : agreesPrepared(request, stored);
 }
 
 /**
@@ -67,7 +104,7 @@ export async function readCreation(
   tx: Tx,
   actor: Actor,
   key: string,
-  request: CreationRequest = {},
+  request?: CreationRequest,
 ): Promise<CreationRead> {
   if (
     !actorSchema.safeParse(actor).success ||
@@ -91,7 +128,7 @@ export async function readCreation(
   if (!member) {
     return NONE;
   }
-  return agrees(request, receipt.intent)
+  return request === undefined || agrees(request, receipt.intent)
     ? { kind: 'replayed', storyId: receipt.storyId }
     : { kind: 'conflict' };
 }

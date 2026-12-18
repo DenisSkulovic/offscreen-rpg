@@ -382,6 +382,37 @@ describe('starting a story', () => {
     );
   });
 
+  it('SP-16 a prepared start retried without the customization it was created with is start_conflict', async () => {
+    const pin = h.preparedPin();
+    const owner = await h.participant();
+    const customization: Customization = {
+      overrides: {},
+      invention: {
+        characters: 'broad',
+        places: 'reference-only',
+        groups: 'reference-only',
+        worldElements: 'reference-only',
+        history: 'compatible-additions',
+      },
+      inventionPreset: 'custom',
+    };
+    const input = preparedStart(h, pin, customization);
+    const started = admitted(await h.play.start(owner, input));
+    assert.deepEqual(await keepsNothing(h, () => h.play.start(owner, input)), {
+      ...started,
+      replayed: true,
+    });
+    assert.deepEqual(
+      await keepsNothing(h, () =>
+        h.play.start(owner, {
+          ...input,
+          source: { kind: 'prepared', pin },
+        }),
+      ),
+      { refused: 'start_conflict' },
+    );
+  });
+
   it('SP-15 a prompt start creates the story and its opening step with its operation together', async () => {
     const owner = await h.participant();
     const attemptsBefore = h.started.length;

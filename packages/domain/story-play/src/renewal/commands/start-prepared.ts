@@ -42,9 +42,13 @@ function safeJson(text: string): unknown {
   }
 }
 
-function originOf(experience: PreparedNarrativeStart): CreationOrigin {
+function originOf(
+  experience: PreparedNarrativeStart,
+  source: Prepared,
+): CreationOrigin {
   return {
     kind: 'prepared',
+    customized: source.customization !== undefined,
     pin: {
       key: experience.key,
       version: experience.version,
@@ -96,7 +100,7 @@ async function create(
       references: [],
       creativeSettings: settingsOf(source, experience),
     },
-    originOf(experience),
+    originOf(experience, source),
   );
   if (created.kind !== 'created') {
     return valueRefusal(created.kind, true);
@@ -136,7 +140,8 @@ async function body(tx: Tx, request: Request): Promise<Result<Started>> {
   const { config, actor, input, source, pin } = request;
   // SP-22: the earlier start answers before the experience is resolved, so a revised one still replays.
   const earlier = await readCreation(tx, actor, input.clientKey, {
-    origin: pin,
+    kind: 'prepared',
+    pin,
     creativeSettings: source.customization,
   });
   if (earlier.kind === 'conflict') {

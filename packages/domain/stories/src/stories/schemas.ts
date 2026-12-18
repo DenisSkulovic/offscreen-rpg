@@ -103,6 +103,8 @@ export const creationOriginSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('prepared'),
     pin: originPinSchema,
+    /** Whether the caller named creative settings; otherwise they are the origin's own. */
+    customized: z.boolean().optional(),
     inventionCeiling: inventionSchema,
     releaseInvention: inventionSchema,
     locks: z
