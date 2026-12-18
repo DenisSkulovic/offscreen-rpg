@@ -69,7 +69,7 @@ describe('host surface', () => {
   it('WEB-31 the root document is in English', () => {
     const html = rootLayout.default({ children: null });
     expect(html.type).toBe('html');
-    expect(html.props.lang).toBe('en');
+    expect((html.props as { lang?: string }).lang).toBe('en');
   });
 
   it('WEB-33 the viewport does not restrict zooming', () => {

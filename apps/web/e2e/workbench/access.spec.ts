@@ -13,6 +13,7 @@ import {
 } from '../fixtures/first-story';
 import { expect, guardContext, test } from '../fixtures/test';
 import type { StackState } from '../support/state';
+import { must } from '../support/workspace';
 import {
   FAILING_PREMISE,
   SLOW_PREMISE,
@@ -90,7 +91,7 @@ async function signInInspector(
   stack: StackState,
   index: 0 | 1,
 ): Promise<void> {
-  const user = stack.inspectors[index]!;
+  const user = must(stack.inspectors[index], 'inspector user');
   await sessions.signInKnown(page, user);
   expect((await me(page)).id).toBe(user.userId);
 }
@@ -113,7 +114,10 @@ async function startInspected(
   await showCost(page);
   await beginButton(page).click();
   await page.waitForURL(/\/stories\/launches\//);
-  const launchId = new URL(page.url()).pathname.split('/').at(-1)!;
+  const launchId = must(
+    new URL(page.url()).pathname.split('/').at(-1),
+    'story id in the URL',
+  );
   const { ownerTag } = await me(page);
   const launch = await page.request.get(`/api/stories/launches/${launchId}`, {
     headers: { 'x-offscreen-owner': ownerTag },
@@ -139,7 +143,9 @@ async function beginInspected(
 /** The agent panel shows exactly what the authorized manifest reports. */
 async function expectAgentShows(page: Page, manifest: Manifest) {
   const agent = panel(page, 'Agent execution');
-  await expect(agent).toContainText(`Status: ${manifest.selected?.status}`);
+  await expect(agent).toContainText(
+    `Status: ${String(manifest.selected?.status)}`,
+  );
   expect(manifest.sections.steps.state).toBe('available');
   for (const [name, section] of [
     ['Steps', manifest.sections.steps],
@@ -217,7 +223,9 @@ test('the stream sends typed heartbeats that keep the panel live', async ({
         const received: string[] = [];
         const timer = setTimeout(() => {
           source.close();
-          fail(new Error(`${received.length} typed heartbeats in 45 s`));
+          fail(
+            new Error(`${String(received.length)} typed heartbeats in 45 s`),
+          );
         }, 45_000);
         source.addEventListener('heartbeat', (event) => {
           received.push((event as MessageEvent<string>).data);
@@ -272,16 +280,18 @@ test('an older attempt stays selected, and the panels never remount the player s
 
   const { attempts } = await readManifest(page, storyId);
   const older = attempts.find((entry) => entry.purpose === 'initialization');
+  const olderId = must(older?.attemptId, 'initialization attempt id');
   const picker = panel(page, 'Agent execution').getByRole('combobox');
   await openPanel(page, 'Agent execution');
-  await picker.selectOption(older?.attemptId!);
+  await picker.selectOption(olderId);
 
   await openPanel(page, 'Documents');
   const separator = page.getByRole('separator').first();
   const size = await separator.getAttribute('aria-valuenow');
+  const sizeValue = must(size, 'separator size');
   await separator.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(separator).not.toHaveAttribute('aria-valuenow', size!);
+  await expect(separator).not.toHaveAttribute('aria-valuenow', sizeValue);
   await toggle(page, 'Documents').press('Enter');
   await expect(panel(page, 'Documents')).toHaveCount(0);
 
@@ -296,18 +306,18 @@ test('an older attempt stays selected, and the panels never remount the player s
   await toggle(page, 'Agent execution').press('Enter');
   await expect(panel(page, 'Documents')).toHaveCount(0);
   await page.setViewportSize(wide);
-  await expect(picker).toHaveValue(older?.attemptId!);
+  await expect(picker).toHaveValue(olderId);
 
-  expect(await passage?.evaluate((node) => node.isConnected)).toBe(true);
+  expect(await passage.evaluate((node) => node.isConnected)).toBe(true);
   expect(sent).toEqual([]);
   expect(modelCalls(stack.modelLog)).toBe(calls);
 
   // A new attempt arrives; the picked one stays until "Follow latest".
   await choices.first().click();
   await expect(picker.getByRole('option')).toHaveCount(attempts.length + 1);
-  await expect(picker).toHaveValue(older?.attemptId!);
+  await expect(picker).toHaveValue(olderId);
   await page.getByRole('button', { name: 'Follow latest' }).click();
-  await expect(picker).not.toHaveValue(older?.attemptId!);
+  await expect(picker).not.toHaveValue(olderId);
 });
 
 test('a running attempt is shown as running, then as published', async ({
@@ -402,7 +412,10 @@ test('an ordinary owner gets no capability and no inspection data', async ({
   await beginButton(page).click();
   await page.getByRole('link', { name: 'Open first scene' }).click();
   await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
-  const storyId = new URL(page.url()).pathname.split('/').at(-1)!;
+  const storyId = must(
+    new URL(page.url()).pathname.split('/').at(-1),
+    'story id in the URL',
+  );
 
   const capabilities = await devGet(page, 'capabilities');
   expect(await capabilities.json()).toMatchObject({ inspect: false });
@@ -429,7 +442,10 @@ test('an inspector gets nothing on their own story that was not designated', asy
   await beginButton(page).click();
   await page.getByRole('link', { name: 'Open first scene' }).click();
   await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
-  const storyId = new URL(page.url()).pathname.split('/').at(-1)!;
+  const storyId = must(
+    new URL(page.url()).pathname.split('/').at(-1),
+    'story id in the URL',
+  );
   expect((await devGet(page, `stories/${storyId}/workbench`)).status()).toBe(
     404,
   );
@@ -455,8 +471,8 @@ test("a second inspector cannot read the first one's story, even by its ids", as
   const { ownerTag } = await me(other);
   for (const path of [
     `stories/${storyId}/workbench`,
-    `stories/${storyId}/workbench?attempt=${attemptId}`,
-    `stories/${storyId}/attempts/${attemptId}/events`,
+    `stories/${storyId}/workbench?attempt=${String(attemptId)}`,
+    `stories/${storyId}/attempts/${String(attemptId)}/events`,
     `stories/${storyId}/events?owner=${encodeURIComponent(ownerTag)}`,
   ]) {
     expect((await devGet(other, path)).status(), path).toBe(404);
@@ -544,12 +560,12 @@ test('a launch that asks for inspection without permission creates no story', as
   await expect(page.getByText('No stories yet')).toBeVisible();
 });
 
-test.fixme('[HELD: W6-10 detail reads] expense of a step shows', async () => {
+test.fixme('[HELD: W6-10 detail reads] expense of a step shows', () => {
   void 0;
 });
-test.fixme('[HELD: W6-10 detail reads] exact revision, body and publication change show', async () => {
+test.fixme('[HELD: W6-10 detail reads] exact revision, body and publication change show', () => {
   void 0;
 });
-test.fixme('[HELD: W6-10 G02, no designation revoke producer] revoking during a preview closes the stream', async () => {
+test.fixme('[HELD: W6-10 G02, no designation revoke producer] revoking during a preview closes the stream', () => {
   void 0;
 });

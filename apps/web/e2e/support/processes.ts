@@ -52,11 +52,15 @@ export function run(
     });
     child.on('error', fail);
     child.on('close', (code) => {
-      code === 0
-        ? done()
-        : fail(
-            new Error(`${spec.command} ${spec.args.join(' ')} exited ${code}`),
-          );
+      if (code === 0) {
+        done();
+      } else {
+        fail(
+          new Error(
+            `${spec.command} ${spec.args.join(' ')} exited ${String(code)}`,
+          ),
+        );
+      }
     });
   });
 }
@@ -70,11 +74,7 @@ export class ManagedProcess {
   ) {}
 
   private get exited(): boolean {
-    return (
-      !this.child ||
-      this.child.exitCode !== null ||
-      this.child.signalCode !== null
-    );
+    return this.child?.exitCode !== null || this.child.signalCode !== null;
   }
 
   async start(): Promise<void> {

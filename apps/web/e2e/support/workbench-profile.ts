@@ -65,7 +65,7 @@ export function toWorkbenchEnvs(
     ...envs.web,
     ...input.webTrust,
     // `--use-openssl-ca` joins the egress preload; it must not replace it.
-    NODE_OPTIONS: `${input.webTrust.NODE_OPTIONS} ${envs.web.NODE_OPTIONS}`,
+    NODE_OPTIONS: `${input.webTrust.NODE_OPTIONS ?? ''} ${envs.web.NODE_OPTIONS ?? ''}`,
     NODE_ENV: 'development',
     API_INTERNAL_URL: input.apiOrigin,
     OFFSCREEN_DEV_WORKBENCH: '1',

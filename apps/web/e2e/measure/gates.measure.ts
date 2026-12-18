@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FUNDING } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
-import { loadFrom, openDatabase, REPO_ROOT } from '../support/workspace';
+import { loadFrom, must, openDatabase, REPO_ROOT } from '../support/workspace';
 
 const OUTPUT = join(REPO_ROOT, 'apps/web/test-results/measure');
 const SECONDS = 60;
@@ -15,10 +15,12 @@ const percentile = (sorted: number[], p: number) =>
 
 /** Hold time from the first sample of a granted advisory lock to the last sample of its transaction. */
 async function sampleAdvisoryHolds(until: () => boolean): Promise<number[]> {
-  const { sql } = loadFrom<{
-    sql(strings: TemplateStringsArray): unknown;
-  }>('packages/foundation/db', 'drizzle-orm');
-  const database = openDatabase(process.env.DB_TEST_ADMIN_URL!);
+  const { sql } = loadFrom('packages/foundation/db', 'drizzle-orm') as {
+    sql: (strings: TemplateStringsArray) => unknown;
+  };
+  const database = openDatabase(
+    must(process.env.DB_TEST_ADMIN_URL, 'DB_TEST_ADMIN_URL'),
+  );
   const db = database.db as {
     execute(query: unknown): Promise<{ rows: { hold: string }[] }>;
   };
@@ -102,7 +104,7 @@ test.fixme(`${FUNDING} T0 launch lock-hold at concurrency 1, 8 and 32`, async ({
           } else if ((await response.text()).includes('lock_timeout')) {
             refused += 1;
           } else {
-            throw new Error(`launch refused: ${response.status()}`);
+            throw new Error(`launch refused: ${String(response.status())}`);
           }
         }
       }),
@@ -134,24 +136,24 @@ test.fixme(`${FUNDING} T0 launch lock-hold at concurrency 1, 8 and 32`, async ({
     [
       '# T0 launch lock hold',
       '',
-      `Sampled every ${SAMPLE_MS} ms; holds shorter than one sample read as 0. Run-to-run spread: state after two runs.`,
+      `Sampled every ${String(SAMPLE_MS)} ms; holds shorter than one sample read as 0. Run-to-run spread: state after two runs.`,
       '',
       ...results.map(
         (r) =>
-          `- concurrency ${r.concurrency}: p99 ${r.holdMs.p99} ms, ${r.throughputPerSecond}/s, ${r.lockTimeoutRefusals} lock_timeout`,
+          `- concurrency ${String(r.concurrency)}: p99 ${String(r.holdMs.p99)} ms, ${String(r.throughputPerSecond)}/s, ${String(r.lockTimeoutRefusals)} lock_timeout`,
       ),
       '',
     ].join('\n'),
   );
 });
 
-test.fixme(`${FUNDING} T0 of a continuation and T1/T2/B per step`, async () => {
+test.fixme(`${FUNDING} T0 of a continuation and T1/T2/B per step`, () => {
   void 0;
 });
-test.fixme(`${FUNDING} evidence rows, bytes and history size for 20 stories of 10 steps`, async () => {
+test.fixme(`${FUNDING} evidence rows, bytes and history size for 20 stories of 10 steps`, () => {
   void 0;
 });
 // Story editions come only from publications; collection seeding cannot make them.
-test.fixme(`${FUNDING} P-07: archive list, history and range read plans on a 1,000-edition story`, async () => {
+test.fixme(`${FUNDING} P-07: archive list, history and range read plans on a 1,000-edition story`, () => {
   void 0;
 });

@@ -7,10 +7,16 @@ import { join, resolve } from 'node:path';
 
 export const REPO_ROOT = resolve(__dirname, '../../../..');
 
-export function loadFrom<T>(packageDir: string, specifier: string): T {
-  return createRequire(join(REPO_ROOT, packageDir, 'package.json'))(
-    specifier,
-  ) as T;
+/** Narrows a value the harness knows is present; throws a named error instead of continuing on `undefined`. */
+export function must<T>(value: T | null | undefined, what: string): T {
+  if (value === undefined || value === null) {
+    throw new Error(`E2E harness: missing ${what}`);
+  }
+  return value;
+}
+
+export function loadFrom(packageDir: string, specifier: string): unknown {
+  return createRequire(join(REPO_ROOT, packageDir, 'package.json'))(specifier);
 }
 
 /** The structural slice of `@offscreen/db` the harness uses. */
@@ -20,10 +26,10 @@ export interface DatabaseHandle {
 }
 
 export function openDatabase(url: string, max = 1): DatabaseHandle {
-  const db = loadFrom<{
+  const db = loadFrom('packages/foundation/db', './dist/src/index.js') as {
     createDatabase(config: unknown, onError: () => void): DatabaseHandle;
     readDatabaseConfig(env: Record<string, string>): unknown;
-  }>('packages/foundation/db', './dist/src/index.js');
+  };
   return db.createDatabase(
     db.readDatabaseConfig({ DATABASE_URL: url, DB_POOL_MAX: String(max) }),
     () => undefined,

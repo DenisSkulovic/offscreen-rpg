@@ -11,6 +11,14 @@ const EXPECTED = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
 };
 
+function firstRule<T>(rules: T[]): T {
+  const rule = rules[0];
+  if (rule === undefined) {
+    throw new Error('no header rule');
+  }
+  return rule;
+}
+
 async function headerRules(phase: string) {
   vi.stubEnv('API_INTERNAL_URL', 'https://127.0.0.1:3101');
   return (await nextConfig(phase).headers?.()) ?? [];
@@ -25,14 +33,16 @@ describe('host security headers', () => {
       const rules = await headerRules(phase);
       expect(rules).toHaveLength(1);
       expect(
-        Object.fromEntries(rules[0]!.headers.map((h) => [h.key, h.value])),
+        Object.fromEntries(
+          firstRule(rules).headers.map((h) => [h.key, h.value]),
+        ),
       ).toEqual(EXPECTED);
     },
   );
 
   it('WEB-24 excludes segment-bounded API paths', async () => {
     const rules = await headerRules('phase-development-server');
-    const matcher = new RegExp(`^${rules[0]!.source}$`);
+    const matcher = new RegExp(`^${firstRule(rules).source}$`);
     expect(matcher.test('/')).toBe(true);
     expect(matcher.test('/sign-in')).toBe(true);
     expect(matcher.test('/apiary')).toBe(true);
@@ -47,7 +57,7 @@ describe('host security headers', () => {
 
   it('WEB-26 disables camera, microphone, geolocation and payment', async () => {
     const rules = await headerRules('phase-production-build');
-    const policy = rules[0]!.headers.find(
+    const policy = firstRule(rules).headers.find(
       (h) => h.key === 'Permissions-Policy',
     )?.value;
     for (const feature of ['camera', 'microphone', 'geolocation', 'payment']) {

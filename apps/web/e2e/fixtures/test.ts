@@ -23,7 +23,7 @@ export async function guardContext(
     (url) => !isLoopbackUrl(url.href),
     (socket) => {
       refused.push(socket.url());
-      void socket.close();
+      socket.close().catch(() => undefined);
     },
   );
 }

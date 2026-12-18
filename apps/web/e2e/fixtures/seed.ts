@@ -1,7 +1,7 @@
 // W6-11 T01 step 6. Real package APIs only; no SQL inserts into product tables.
 // Workbench designation has no producer on this branch (W6-10) and is deliberately not provided here.
 import { randomUUID } from 'node:crypto';
-import { loadFrom } from '../support/workspace';
+import { loadFrom, must } from '../support/workspace';
 
 interface Result {
   readonly kind: string;
@@ -26,10 +26,10 @@ interface Collections {
 }
 
 const collections = () =>
-  loadFrom<Collections>(
+  loadFrom(
     'packages/platform/document-collections',
     './dist/src/index.js',
-  );
+  ) as Collections;
 
 function expectKind<T extends Result>(result: T, ...kinds: string[]): T {
   if (!kinds.includes(result.kind)) {
@@ -56,7 +56,7 @@ export async function seedCollection(
     }),
     'created',
   );
-  const collectionId = created.collectionId!;
+  const collectionId = must(created.collectionId, 'collection id');
   let edition = 0;
   for (let index = 1; index <= (options.editions ?? 1); index += 1) {
     const committed = expectKind(
@@ -67,16 +67,16 @@ export async function seedCollection(
         changes: [
           {
             kind: 'create',
-            path: `entry-${index}.md`,
-            title: `Entry ${index}`,
+            path: `entry-${String(index)}.md`,
+            title: `Entry ${String(index)}`,
             mediaType: 'text/markdown',
-            body: `# Entry ${index}\n`,
+            body: `# Entry ${String(index)}\n`,
           },
         ],
       }),
       'committed',
     );
-    edition = committed.edition!;
+    edition = must(committed.edition, 'committed edition');
   }
   return { collectionId, edition };
 }

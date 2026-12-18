@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionBackendError, fetchSessionUser, requireUser } from './session';
 
-vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve(new Headers()),
+}));
 vi.mock('next/navigation', () => ({
   redirect: (url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`);
@@ -23,7 +25,7 @@ describe('fetchSessionUser', () => {
   });
 
   it('WEB-10 WEB-48 returns the validated user and sends only the cookie, uncached, without redirects, under a deadline', async () => {
-    const fetchMock = vi.fn(async () => json(user));
+    const fetchMock = vi.fn(() => Promise.resolve(json(user)));
     vi.stubGlobal('fetch', fetchMock);
     expect(await fetchSessionUser('session=1')).toEqual(user);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [
@@ -40,7 +42,7 @@ describe('fetchSessionUser', () => {
   it('WEB-11 returns null only for an exact 401', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response(null, { status: 401 })),
+      vi.fn(() => Promise.resolve(new Response(null, { status: 401 }))),
     );
     expect(await fetchSessionUser('session=1')).toBeNull();
   });
@@ -62,7 +64,7 @@ describe('fetchSessionUser', () => {
     async (_name, respond) => {
       vi.stubGlobal(
         'fetch',
-        vi.fn(async () => respond()),
+        vi.fn(() => Promise.resolve(respond())),
       );
       await expect(fetchSessionUser('session=1')).rejects.toBeInstanceOf(
         SessionBackendError,
@@ -83,7 +85,7 @@ describe('fetchSessionUser', () => {
   it('WEB-6 WEB-10 uses the explicit development HTTPS origin, cookie only, with no fallback', async () => {
     vi.stubEnv('NODE_ENV', 'development');
     vi.stubEnv('API_INTERNAL_URL', 'https://127.0.0.1:3101');
-    const fetchMock = vi.fn(async () => json(user));
+    const fetchMock = vi.fn(() => Promise.resolve(json(user)));
     vi.stubGlobal('fetch', fetchMock);
     expect(await fetchSessionUser('session=1')).toEqual(user);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [
@@ -130,13 +132,15 @@ describe('fetchSessionUser', () => {
   it('WEB-13 distinct cookies never share a payload', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (_url: string, init: RequestInit) => {
+      vi.fn((_url: string, init: RequestInit) => {
         const id = String(
           (init.headers as Record<string, string>).cookie,
         ).includes('first')
           ? 'first'
           : 'second';
-        return json({ id, name: id, email: `${id}@example.com`, ownerTag });
+        return Promise.resolve(
+          json({ id, name: id, email: `${id}@example.com`, ownerTag }),
+        );
       }),
     );
     expect((await fetchSessionUser('session=first'))?.id).toBe('first');
@@ -146,7 +150,7 @@ describe('fetchSessionUser', () => {
   it('WEB-11 a private page redirects to sign-in when the API answers 401', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response(null, { status: 401 })),
+      vi.fn(() => Promise.resolve(new Response(null, { status: 401 }))),
     );
     await expect(requireUser()).rejects.toThrow('NEXT_REDIRECT /sign-in');
   });

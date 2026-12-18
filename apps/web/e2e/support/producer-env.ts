@@ -115,7 +115,7 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
     const result = { ...env };
     for (const [name, value] of Object.entries(input.overrides ?? {})) {
       if (value === undefined) {
-        delete result[name];
+        Reflect.deleteProperty(result, name);
       } else {
         result[name] = value;
       }
@@ -162,7 +162,7 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
     ...guarded(input.egressLog),
     NODE_ENV: 'production',
     API_INTERNAL_URL: 'http://game-api:3001',
-    OFFSCREEN_E2E_HOST_ALIAS: `game-api:3001=127.0.0.1:${input.apiPort}`,
+    OFFSCREEN_E2E_HOST_ALIAS: `game-api:3001=127.0.0.1:${String(input.apiPort)}`,
     APP_ORIGIN: input.origin,
   });
   const envs = { api, worker, web };

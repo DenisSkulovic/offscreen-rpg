@@ -19,7 +19,7 @@ async function player(
   browser: Browser,
   fault: FaultStack,
   refused: string[],
-): Promise<{ page: Page; close(): Promise<void> }> {
+): Promise<{ page: Page; close: () => Promise<void> }> {
   const context = await browser.newContext({ baseURL: fault.stack.origin });
   await guardContext(context, refused);
   const page = await context.newPage();
@@ -27,7 +27,7 @@ async function player(
   await sessions.signIn(page);
   return {
     page,
-    async close() {
+    close: async () => {
       await context.close();
       await sessions.close();
     },
@@ -43,12 +43,14 @@ test.describe('on a spec-owned stack', () => {
     `NOT RUN: unset ${FAULT_DATABASE} (a second disposable PostgreSQL)`,
   );
   let fault: FaultStack;
+  let started: FaultStack | undefined;
   test.beforeAll(async () => {
     test.setTimeout(240_000);
     fault = await startFaultStack();
+    started = fault;
   });
   test.afterAll(async () => {
-    await fault?.stop();
+    await started?.stop();
   });
 
   test('API SIGKILL between the launch commit and its acknowledgement', async ({
@@ -121,27 +123,27 @@ test.describe('on a spec-owned stack', () => {
 });
 
 // Usage-row readbacks of the cases above are not authored: a prepared launch books nothing.
-test.fixme(`${FUNDING} case 1: Worker SIGKILL during a send holds without resend; SIGTERM drains and publishes once`, async () => {
+test.fixme(`${FUNDING} case 1: Worker SIGKILL during a send holds without resend; SIGTERM drains and publishes once`, () => {
   void 0;
 });
-test.fixme(`${FUNDING} case 2: a restarted Worker resumes the open Run`, async () => {
+test.fixme(`${FUNDING} case 2: a restarted Worker resumes the open Run`, () => {
   void 0;
 });
-test.fixme(`${FUNDING} case 3: start reconciliation admits once after the API kill`, async () => {
+test.fixme(`${FUNDING} case 3: start reconciliation admits once after the API kill`, () => {
   void 0;
 });
-test.fixme(`${FUNDING} case 4: terminated runtime connections during publication replay to one publication`, async () => {
+test.fixme(`${FUNDING} case 4: terminated runtime connections during publication replay to one publication`, () => {
   void 0;
 });
-test.fixme(`${FUNDING} case 5: progress continues by polling and dispatch is unchanged`, async () => {
+test.fixme(`${FUNDING} case 5: progress continues by polling and dispatch is unchanged`, () => {
   void 0;
 });
-test.fixme(`${FUNDING} [BLOCKED: no erasure command reachable from the stack] case 6: story erasure during a send`, async () => {
+test.fixme(`${FUNDING} [BLOCKED: no erasure command reachable from the stack] case 6: story erasure during a send`, () => {
   void 0;
 });
-test.fixme(`${FUNDING} [BLOCKED: no story membership revoke producer] case 7: revoke during a send`, async () => {
+test.fixme(`${FUNDING} [BLOCKED: no story membership revoke producer] case 7: revoke during a send`, () => {
   void 0;
 });
-test.fixme(`${FUNDING} case 8: a new build takes new Runs while an attempt is held`, async () => {
+test.fixme(`${FUNDING} case 8: a new build takes new Runs while an attempt is held`, () => {
   void 0;
 });

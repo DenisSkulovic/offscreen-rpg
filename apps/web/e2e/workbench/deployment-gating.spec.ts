@@ -9,7 +9,7 @@ import { expect, test } from '../fixtures/test';
 import { freePort, httpOk, ManagedProcess } from '../support/processes';
 import { serviceEnvs } from '../support/producer-env';
 import type { StackState } from '../support/state';
-import { REPO_ROOT } from '../support/workspace';
+import { must, REPO_ROOT } from '../support/workspace';
 
 // The API cases change only the gate under test in the running API's own environment, because the API
 // also exits on unreachable dependencies. The funding source refuses these deployments too, so it is
@@ -111,7 +111,7 @@ test('control: the same environment serves on the local API in development-poc',
         API_PORT: String(port),
         DEV_INSPECTORS: randomUUID(),
       }),
-      ready: () => httpOk(`http://127.0.0.1:${port}/healthz/ready`),
+      ready: () => httpOk(`http://127.0.0.1:${String(port)}/healthz/ready`),
     },
     info.outputDir,
   );
@@ -195,7 +195,10 @@ test('the release stack has no inspection routes or panels, and the story still 
     page.getByRole('group', { name: 'Developer panels' }),
   ).toHaveCount(0);
 
-  const storyId = new URL(page.url()).pathname.split('/').at(-1)!;
+  const storyId = must(
+    new URL(page.url()).pathname.split('/').at(-1),
+    'story id in the URL',
+  );
   const { ownerTag } = (await (await page.request.get('/api/me')).json()) as {
     ownerTag: string;
   };
@@ -213,9 +216,9 @@ test('the release stack has no inspection routes or panels, and the story still 
 });
 
 // One stack per PostgreSQL instance: these need a second instance and a boot without the settings.
-test.fixme('[BLOCKED: second stack] /dev routes return 404 outside development-poc', async () => {
+test.fixme('[BLOCKED: second stack] /dev routes return 404 outside development-poc', () => {
   void 0;
 });
-test.fixme('[BLOCKED: second stack] archive routes return 404 with OFFSCREEN_STORY_ARCHIVE unset', async () => {
+test.fixme('[BLOCKED: second stack] archive routes return 404 with OFFSCREEN_STORY_ARCHIVE unset', () => {
   void 0;
 });

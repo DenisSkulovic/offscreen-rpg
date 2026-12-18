@@ -4,7 +4,7 @@ import ControlLayout from '@/app/(control)/control/layout';
 import ControlPage from '@/app/(control)/control/page';
 
 vi.mock('next/headers', () => ({
-  headers: async () => new Headers({ cookie: 'session=1' }),
+  headers: () => Promise.resolve(new Headers({ cookie: 'session=1' })),
 }));
 vi.mock('next/navigation', () => ({
   redirect: (url: string) => {
@@ -24,11 +24,13 @@ let requested: string[];
 function adminAnswers(status: number, body: unknown) {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string) => {
+    vi.fn((url: string) => {
       requested.push(new URL(url).pathname);
-      return url.endsWith('/api/admin/me')
-        ? new Response(JSON.stringify(body), { status })
-        : new Response(JSON.stringify(user), { status: 200 });
+      return Promise.resolve(
+        url.endsWith('/api/admin/me')
+          ? new Response(JSON.stringify(body), { status })
+          : new Response(JSON.stringify(user), { status: 200 }),
+      );
     }),
   );
 }

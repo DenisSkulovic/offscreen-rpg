@@ -47,7 +47,7 @@ export async function startWebServer(
       mkdtempSync(path.join(tmpdir(), 'web-server-')),
       'egress.log',
     ),
-    OFFSCREEN_E2E_HOST_ALIAS: `game-api:3001=127.0.0.1:${apiPort}`,
+    OFFSCREEN_E2E_HOST_ALIAS: `game-api:3001=127.0.0.1:${String(apiPort)}`,
     ...env,
   };
   const child = spawn(
@@ -62,14 +62,14 @@ export async function startWebServer(
     },
   );
   let output = '';
-  child.stdout?.on('data', (chunk: Buffer) => (output += chunk.toString()));
-  child.stderr?.on('data', (chunk: Buffer) => (output += chunk.toString()));
+  child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
+  child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()));
   const exited = new Promise<number | string>((resolve) =>
     child.on('exit', (code, signal) => {
       resolve(code ?? signal ?? 'unknown');
     }),
   );
-  const origin = `http://127.0.0.1:${port}`;
+  const origin = `http://127.0.0.1:${String(port)}`;
   const server: WebServer = {
     origin,
     process: child,

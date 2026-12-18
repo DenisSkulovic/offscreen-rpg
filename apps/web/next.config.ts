@@ -46,7 +46,8 @@ export default function nextConfig(phase: string): NextConfig {
       '@offscreen/story-workbench-web',
       '@offscreen/web-http',
     ],
-    headers: async () => [{ source: NON_API_PATHS, headers: SECURITY_HEADERS }],
+    headers: () =>
+      Promise.resolve([{ source: NON_API_PATHS, headers: SECURITY_HEADERS }]),
   };
 
   // Host development forwards the single /api prefix to the API. Every other phase
@@ -58,11 +59,12 @@ export default function nextConfig(phase: string): NextConfig {
         'API_INTERNAL_URL must be https://127.0.0.1:<port> for next dev',
       );
     }
-    config.rewrites = async () => ({
-      afterFiles: [
-        { source: '/api/:path*', destination: `${apiOrigin}/api/:path*` },
-      ],
-    });
+    config.rewrites = () =>
+      Promise.resolve({
+        afterFiles: [
+          { source: '/api/:path*', destination: `${apiOrigin}/api/:path*` },
+        ],
+      });
 
     // The developer panels exist only here. A build ignores the variable, so it has no
     // `page.dev.tsx` route and `@story-host` stays the tsconfig default (ordinary.tsx).

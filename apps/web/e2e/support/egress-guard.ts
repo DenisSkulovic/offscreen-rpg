@@ -26,12 +26,9 @@ export function parseAlias(value: string | undefined): HostAlias | undefined {
     value === undefined
       ? null
       : /^([a-z0-9-]+:\d+)=(127\.0\.0\.1):(\d+)$/.exec(value);
-  return match
-    ? {
-        from: match[1]!,
-        host: match[2]!,
-        port: Number(match[3]),
-      }
+  const [, from, host, port] = match ?? [];
+  return from !== undefined && host !== undefined && port !== undefined
+    ? { from, host, port: Number(port) }
     : undefined;
 }
 
@@ -43,7 +40,7 @@ interface ConnectOptions {
 
 /** Mutates `net.Socket.prototype.connect`, which `net`, `tls`, `fetch`, `pg` and Redis clients all reach. */
 export function installEgressGuard(logPath: string, alias?: HostAlias): void {
-  const original = net.Socket.prototype.connect as (
+  const original = Reflect.get(net.Socket.prototype, 'connect') as (
     this: net.Socket,
     ...args: unknown[]
   ) => net.Socket;
@@ -64,12 +61,13 @@ export function installEgressGuard(logPath: string, alias?: HostAlias): void {
 
     if (!options.path) {
       const host = options.host ?? 'localhost';
-      if (alias && `${host}:${options.port}` === alias.from) {
+      const target = `${host}:${String(options.port)}`;
+      if (target === alias?.from) {
         options.host = alias.host;
         options.port = alias.port;
       } else if (!isLoopbackHost(host)) {
-        appendFileSync(logPath, `${process.pid} ${host}:${options.port}\n`);
-        throw new Error(`E2E egress refused: ${host}:${options.port}`);
+        appendFileSync(logPath, `${String(process.pid)} ${target}\n`);
+        throw new Error(`E2E egress refused: ${target}`);
       }
     }
     return original.apply(this, args);
@@ -89,7 +87,7 @@ export function answerNextVersionCheck(installed: string): void {
   const send = globalThis.fetch;
   globalThis.fetch = (input, init) => {
     const request = input instanceof Request ? input : undefined;
-    const url = request ? request.url : String(input);
+    const url = input instanceof Request ? input.url : String(input);
     const method = init?.method ?? request?.method ?? 'GET';
     if (method === 'GET' && url === NEXT_VERSION_CHECK) {
       return Promise.resolve(

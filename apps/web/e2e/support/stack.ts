@@ -146,10 +146,10 @@ interface HostIdentity {
 
 /** A throwaway loopback certificate inside the run's own directory, as host development makes one. */
 function createApiCertificate(workDir: string, namespace: string) {
-  const identity = loadFrom<HostIdentity>(
+  const identity = loadFrom(
     '.',
     './infra/development/host-identity.mjs',
-  );
+  ) as HostIdentity;
   identity.setupIdentity(workDir, namespace);
   const { certPem } = identity.validateIdentity(workDir, namespace, {
     key: true,
@@ -214,9 +214,9 @@ export async function startStack(
       freePort(),
       freePort(),
     ]);
-  const origin = `http://127.0.0.1:${workbench ? webPort : originPort}`;
-  const apiOrigin = `${workbench ? 'https' : 'http'}://127.0.0.1:${apiPort}`;
-  const temporalAddress = `127.0.0.1:${temporalPort}`;
+  const origin = `http://127.0.0.1:${String(workbench ? webPort : originPort)}`;
+  const apiOrigin = `${workbench ? 'https' : 'http'}://127.0.0.1:${String(apiPort)}`;
+  const temporalAddress = `127.0.0.1:${String(temporalPort)}`;
   const namespace = `e2e-${newSecret().slice(0, 12)}`;
   const authSecret = newSecret();
 
@@ -341,7 +341,8 @@ export async function startStack(
       args: ['dist/main.js'],
       cwd: join(REPO_ROOT, 'apps/worker'),
       env: env.worker,
-      ready: () => httpOk(`http://127.0.0.1:${workerHealthPort}/readyz`),
+      ready: () =>
+        httpOk(`http://127.0.0.1:${String(workerHealthPort)}/readyz`),
     });
     // PINNED versioning: new Runs need a current deployment version (operator step). The deployment
     // exists only once the Worker's pollers registered, so the step is retried for a bounded time.
@@ -378,7 +379,7 @@ export async function startStack(
       ],
       cwd: join(REPO_ROOT, 'apps/web'),
       env: env.web,
-      ready: () => httpOk(`http://127.0.0.1:${webPort}/healthz/ready`),
+      ready: () => httpOk(`http://127.0.0.1:${String(webPort)}/healthz/ready`),
     });
     // `next dev` rewrites `/api` itself and needs its own origin for reloading.
     if (!workbench) {

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { register } from '../../instrumentation';
 
-const startTelemetry = vi.fn();
+const startTelemetry = vi.fn<(options: unknown) => unknown>();
 const fatal = vi.fn();
 const config = { enabled: false, endpoint: undefined, deployment: undefined };
 let configError: Error | undefined;

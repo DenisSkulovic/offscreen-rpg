@@ -8,6 +8,7 @@ import {
   quotePrepared,
 } from '../fixtures/first-story';
 import { expect, guardContext, test } from '../fixtures/test';
+import { must } from '../support/workspace';
 
 const LOST = 'Live updates are unavailable. Progress may be out of date.';
 const EVENTS = '**/api/stories/*/events*';
@@ -17,7 +18,10 @@ async function preparedStory(page: Page): Promise<string> {
   await beginButton(page).click();
   await page.getByRole('link', { name: 'Open first scene' }).click();
   await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
-  return new URL(page.url()).pathname.split('/').at(-1)!;
+  return must(
+    new URL(page.url()).pathname.split('/').at(-1),
+    'story id in the URL',
+  );
 }
 
 test('a lost stream is stated, keeps the passage and does not poll a settled story', async ({
@@ -90,16 +94,16 @@ test('viewing a settled story makes no model call', async ({
   expect(modelCalls(stack.modelLog)).toBe(before);
 });
 
-test.fixme(`${FUNDING} a delayed step shows progress from one stream, polls on a drop and reconciles after a gap`, async () => {
+test.fixme(`${FUNDING} a delayed step shows progress from one stream, polls on a drop and reconciles after a gap`, () => {
   void 0;
 });
-test.fixme(`${FUNDING} provisional text is never rendered as published`, async () => {
+test.fixme(`${FUNDING} provisional text is never rendered as published`, () => {
   void 0;
 });
 // No product path revokes a story membership, and the player cursor needs admitted events.
-test.fixme('[BLOCKED: no story membership revoke producer] revoking a member cuts the open stream', async () => {
+test.fixme('[BLOCKED: no story membership revoke producer] revoking a member cuts the open stream', () => {
   void 0;
 });
-test.fixme(`${FUNDING} a stale stream cursor resets and no cross-scope data survives`, async () => {
+test.fixme(`${FUNDING} a stale stream cursor resets and no cross-scope data survives`, () => {
   void 0;
 });

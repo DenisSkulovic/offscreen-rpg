@@ -8,7 +8,7 @@ import { loadFrom, openDatabase, REPO_ROOT } from './workspace';
 const OWNER = 'packages/domain/storyteller';
 
 export async function publishBuiltinStorytellers(url: string): Promise<void> {
-  const api = loadFrom<{
+  const api = loadFrom(OWNER, './dist/src/index.js') as {
     builtinManifestSchema: {
       parse(value: unknown): {
         profileFile: string;
@@ -24,7 +24,7 @@ export async function publishBuiltinStorytellers(url: string): Promise<void> {
       context: { operator: string; sourceRef: string | null },
       prepared: unknown,
     ): Promise<{ status: string }>;
-  }>(OWNER, './dist/src/index.js');
+  };
   // The skill source is resolved from the owning package's installed tree.
   const { LocalSkillSource } = createRequire(
     join(REPO_ROOT, OWNER, 'package.json'),

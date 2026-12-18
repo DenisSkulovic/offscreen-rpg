@@ -5,6 +5,13 @@ import { startWebServer, type WebServer } from './support/web-server';
 
 let api: StubApi;
 
+function defined<T>(value: T | undefined, what: string): T {
+  if (value === undefined) {
+    throw new Error(`${what} is undefined`);
+  }
+  return value;
+}
+
 test.beforeAll(async () => {
   api = await startStubApi();
 });
@@ -18,8 +25,9 @@ function directives(policy: string): Map<string, string[]> {
     policy
       .split(';')
       .map((part) => part.trim().split(/\s+/))
-      .filter((words) => words[0])
-      .map(([name, ...values]) => [name!, values]),
+      .flatMap(([name, ...values]): [string, string[]][] =>
+        name ? [[name, values]] : [],
+      ),
   );
 }
 
@@ -68,9 +76,11 @@ test.describe('a running server', () => {
         .headersArray()
         .filter((h) => h.name.toLowerCase() === 'content-security-policy')
         .map((h) => directives(h.value));
-      const page = policies.find((p) => p.has('script-src'));
-      expect(page, 'a policy with script-src').toBeDefined();
-      const script = page!.get('script-src')!;
+      const page = defined(
+        policies.find((p) => p.has('script-src')),
+        'a policy with script-src',
+      );
+      const script = defined(page.get('script-src'), 'script-src');
       const nonce = script.find((v) => v.startsWith("'nonce-"));
       expect(nonce).toBeDefined();
       expect(script).toContain("'strict-dynamic'");
@@ -82,13 +92,13 @@ test.describe('a running server', () => {
         'img-src',
         'font-src',
       ]) {
-        expect(page!.get(name)?.[0], name).toBe("'self'");
+        expect(page.get(name)?.[0], name).toBe("'self'");
       }
-      expect(page!.get('style-src')).toEqual(["'self'", "'unsafe-inline'"]);
-      expect(page!.get('object-src')).toEqual(["'none'"]);
-      expect(page!.get('base-uri')).toEqual(["'self'"]);
-      expect(page!.get('frame-ancestors')).toEqual(["'none'"]);
-      const value = nonce!.slice("'nonce-".length, -1);
+      expect(page.get('style-src')).toEqual(["'self'", "'unsafe-inline'"]);
+      expect(page.get('object-src')).toEqual(["'none'"]);
+      expect(page.get('base-uri')).toEqual(["'self'"]);
+      expect(page.get('frame-ancestors')).toEqual(["'none'"]);
+      const value = defined(nonce, 'nonce').slice("'nonce-".length, -1);
       const scripts = (await response.text()).match(/<script\b[^>]*>/g) ?? [];
       expect(scripts.length).toBeGreaterThan(0);
       for (const tag of scripts) {
