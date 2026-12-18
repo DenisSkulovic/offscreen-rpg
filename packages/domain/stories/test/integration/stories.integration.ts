@@ -30,6 +30,7 @@ import {
   setCapabilities,
 } from '../../src/index.js';
 import { provision, type StoriesFixture } from '../fixtures/postgres.js';
+import { must } from '../fixtures/must.js';
 import {
   SETTINGS_COLUMNS,
   SETTINGS_VALUES,
@@ -41,7 +42,8 @@ let fx: StoriesFixture;
 let db: Db;
 let admin: Client;
 let n = 0;
-const key = () => `key-${++n}-${Math.random().toString(16).slice(2, 8)}`;
+const key = () =>
+  `key-${String(++n)}-${Math.random().toString(16).slice(2, 8)}`;
 const alice = { userId: 'alice' };
 const bob = { userId: 'bob' };
 const carol = { userId: 'carol' };
@@ -53,8 +55,10 @@ before(async () => {
   await admin.connect();
 });
 after(async () => {
-  await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  // `before` may have failed part-way: whatever it did not assign is not there to close.
+  const made: { admin?: Client; fx?: StoriesFixture } = { admin, fx };
+  await made.admin?.end().catch(() => undefined);
+  await made.fx?.cleanup();
 });
 
 const TABLES = [
@@ -65,16 +69,22 @@ const TABLES = [
   'story_configuration_reference',
   'story_receipt',
 ] as const;
-async function counts(): Promise<Record<string, number>> {
-  const out: Record<string, number> = {};
+async function counts(): Promise<Record<(typeof TABLES)[number], number>> {
+  const out = {} as Record<(typeof TABLES)[number], number>;
   for (const t of TABLES) {
-    const r = await admin.query(`select count(*)::int as c from ${t}`);
-    out[t] = r.rows[0].c;
+    const r = await admin.query<{ c: number }>(
+      `select count(*)::int as c from ${t}`,
+    );
+    out[t] = must(r.rows[0]).c;
   }
   return out;
 }
-const rows = async (text: string, params: unknown[] = []) =>
-  (await admin.query(text, params)).rows;
+const rows = async <
+  R extends Record<string, unknown> = Record<string, unknown>,
+>(
+  text: string,
+  params: unknown[] = [],
+) => (await admin.query<R>(text, params)).rows;
 
 const content = (body = 'Narrate plainly.'): ProfileContent => ({
   name: 'Dry wit',
@@ -90,7 +100,7 @@ async function newProfile(owner: string, skillVersionIds: string[] = []) {
     content: { ...content(), skillVersionIds },
   });
   assert.equal(r.status, 'applied', JSON.stringify(r));
-  if (r.status !== 'applied' || !r.revisionId) {
+  if (!r.revisionId) {
     throw new Error('unreachable');
   }
   return { profileId: r.profileId, revisionId: r.revisionId };
@@ -101,9 +111,6 @@ async function newSource(owner = alice, title = 'Lore') {
     title,
   });
   assert.equal(r.kind, 'created');
-  if (r.kind !== 'created') {
-    throw new Error('unreachable');
-  }
   return { collectionId: r.collectionId, edition: 0 };
 }
 const retire = (collectionId: string) =>
@@ -131,9 +138,6 @@ const input = (
 async function made(actor: { userId: string }, i: Record<string, unknown>) {
   const r = await createStory(db, actor, i);
   assert.equal(r.kind, 'created', JSON.stringify(r));
-  if (r.kind !== 'created') {
-    throw new Error('unreachable');
-  }
   return r;
 }
 const save = (
@@ -164,7 +168,7 @@ async function bounded<T>(p: Promise<T>, ms = 15000): Promise<T> {
   return Promise.race([
     p,
     sleep(ms).then(() => {
-      throw new Error(`timed out after ${ms} ms (deadlock?)`);
+      throw new Error(`timed out after ${String(ms)} ms (deadlock?)`);
     }),
   ]);
 }
@@ -237,11 +241,11 @@ test('2 two concurrent identical creations converge on one story', async () => {
   assert.equal(a.storyId, b.storyId);
   assert.deepEqual([a.replayed, b.replayed].sort(), [false, true]);
   const after = await counts();
-  assert.equal(after.story, before.story! + 1);
-  assert.equal(after.document_collection, before.document_collection! + 1);
-  assert.equal(after.story_member, before.story_member! + 1);
-  assert.equal(after.story_configuration, before.story_configuration! + 1);
-  assert.equal(after.story_receipt, before.story_receipt! + 1);
+  assert.equal(after.story, before.story + 1);
+  assert.equal(after.document_collection, before.document_collection + 1);
+  assert.equal(after.story_member, before.story_member + 1);
+  assert.equal(after.story_configuration, before.story_configuration + 1);
+  assert.equal(after.story_receipt, before.story_receipt + 1);
 });
 
 test('2 a conflicting digest under the same actor and key is operation-conflict, sequential and concurrent, with no orphan collection', async () => {
@@ -263,8 +267,8 @@ test('2 a conflicting digest under the same actor and key is operation-conflict,
   );
   assert.deepEqual([x.kind, y.kind].sort(), ['created', 'operation-conflict']);
   const after = await counts();
-  assert.equal(after.document_collection, mid.document_collection! + 1);
-  assert.equal(after.story, mid.story! + 1);
+  assert.equal(after.document_collection, mid.document_collection + 1);
+  assert.equal(after.story, mid.story + 1);
 });
 
 test('3 replay after the source was retired or revoked succeeds without re-adopting; a removed owner is not-available', async () => {
@@ -340,7 +344,7 @@ test('4 adoption racing a source retire and revoke resolves cleanly without dead
   const pin = await newProfile('alice');
   for (let round = 0; round < 4; round++) {
     const s = await made(alice, input(pin));
-    const src = await newSource(alice, `Racy ${round}`);
+    const src = await newSource(alice, `Racy ${String(round)}`);
     const racer =
       round % 2 === 0
         ? retire(src.collectionId).then(() => 'retired')
@@ -375,7 +379,7 @@ async function waitForWaiters(n: number): Promise<void> {
     }
     await sleep(25);
   }
-  throw new Error(`expected ${n} waiting lock requests`);
+  throw new Error(`expected ${String(n)} waiting lock requests`);
 }
 
 /** Revision, pointer and reference count of one story. */
@@ -447,16 +451,18 @@ test('4 concurrent saves of one actor and key on two stories: one saved, one ope
 test("4 a save whose second source is unavailable rolls back the first source's pin and index writes", async () => {
   const pin = await newProfile('alice');
   const s = await made(alice, input(pin));
-  const [first, second] = [
+  const sorted = [
     await newSource(alice, 'Pinned first'),
     await newSource(alice, 'Retired second'),
   ].sort((a, b) => (a.collectionId < b.collectionId ? -1 : 1));
+  const first = must(sorted[0]);
+  const second = must(sorted[1]);
   // Adoption admits references in collection-id order: `first` is pinned and indexed before
   // `second` is refused.
   const edit = await applyBatch(db, alice, {
-    collectionId: first!.collectionId,
+    collectionId: first.collectionId,
     operationId: randomUUID(),
-    baseEdition: first!.edition,
+    baseEdition: first.edition,
     changes: [
       {
         kind: 'create',
@@ -468,28 +474,28 @@ test("4 a save whose second source is unavailable rolls back the first source's 
     ],
   });
   assert.equal(edit.kind, 'committed', JSON.stringify(edit));
-  const edition = edit.kind === 'committed' ? edit.edition : -1;
-  await retire(second!.collectionId);
+  const edition = edit.edition;
+  await retire(second.collectionId);
   // The edit indexed its text; drop it so the edition is not yet indexed and adoption would
   // pin it `eager` and index it, as for an edition whose index was pruned.
   await admin.query(
     'delete from collection_search_text where collection_id = $1',
-    [first!.collectionId],
+    [first.collectionId],
   );
   const indexWrites = async () =>
     (
-      await rows(
+      await rows<{ pins: number; texts: number; chunks: number }>(
         `select (select count(*)::int from collection_indexed_edition where collection_id = $1) as pins,
                 (select count(*)::int from collection_search_text where collection_id = $1) as texts,
                 (select count(*)::int from collection_search_chunk where collection_id = $1) as chunks`,
-        [first!.collectionId],
+        [first.collectionId],
       )
     )[0];
   assert.deepEqual(await indexWrites(), { pins: 0, texts: 0, chunks: 0 });
   const before = await counts();
 
   const refused = await save(alice, s.storyId, 1, {
-    references: [{ collectionId: first!.collectionId, edition }, second!],
+    references: [{ collectionId: first.collectionId, edition }, second],
   });
 
   assert.deepEqual(refused, { kind: 'not-available' });
@@ -523,7 +529,7 @@ test('5 a carried-forward reference survives a source retire and keeps its alias
     ).map((r) => r.alias);
   assert.deepEqual(await aliasOf(1), ['lore', 'lore-2', 'lore-3']);
 
-  await retire(sources[0]!.collectionId);
+  await retire(must(sources[0]).collectionId);
   const next = await save(alice, s.storyId, 1, {
     direction: 'Second.',
     references: sources.slice(0, 3),
@@ -554,7 +560,7 @@ test('5 a carried-forward reference survives a source retire and keeps its alias
         'select direction from story_configuration where story_id=$1 and revision=1',
         [s.storyId],
       )
-    )[0].direction,
+    )[0]?.direction,
     JSON.stringify('Begin at dawn.'),
   );
 });
@@ -699,23 +705,25 @@ test('8 readCaptureForAdmission returns skill ids and collection@edition after s
       '---\nname: craft\ndescription: Craft guidance.\n---\nWrite with restraint.\n',
   };
   const source = {
-    exists: async (p: string) =>
-      p in files || Object.keys(files).some((f) => f.startsWith(`${p}/`)),
-    stat: async (p: string) => ({
-      name: p.split('/').at(-1) ?? '',
-      type: p in files ? 'file' : 'directory',
-      size: 0,
-      createdAt: new Date(0),
-      modifiedAt: new Date(0),
-    }),
-    readFile: async (p: string) => {
+    exists: (p: string) =>
+      Promise.resolve(
+        p in files || Object.keys(files).some((f) => f.startsWith(`${p}/`)),
+      ),
+    stat: (p: string) =>
+      Promise.resolve({
+        name: p.split('/').at(-1) ?? '',
+        type: p in files ? 'file' : 'directory',
+        size: 0,
+        createdAt: new Date(0),
+        modifiedAt: new Date(0),
+      }),
+    readFile: (p: string) => {
       const c = files[p];
-      if (c === undefined) {
-        throw new Error(`ENOENT ${p}`);
-      }
-      return c;
+      return c === undefined
+        ? Promise.reject(new Error(`ENOENT ${p}`))
+        : Promise.resolve(c);
     },
-    readdir: async (p: string) => {
+    readdir: (p: string) => {
       const names = new Map<string, string>();
       for (const f of Object.keys(files)) {
         if (!f.startsWith(`${p}/`)) {
@@ -723,19 +731,18 @@ test('8 readCaptureForAdmission returns skill ids and collection@edition after s
         }
         const rest = f.slice(p.length + 1);
         names.set(
-          rest.split('/')[0]!,
+          must(rest.split('/')[0]),
           rest.includes('/') ? 'directory' : 'file',
         );
       }
-      return [...names].map(([name, type]) => ({ name, type }));
+      return Promise.resolve(
+        [...names].map(([name, type]) => ({ name, type })),
+      );
     },
-    realpath: async (p: string) => p,
+    realpath: (p: string) => Promise.resolve(p),
   };
   const published = await publishSkill(db, source as never, 'craft');
   assert.equal(published.status, 'published');
-  if (published.status !== 'published') {
-    return;
-  }
   const pin = await newProfile('alice', [published.skillVersionId]);
   const src = await newSource(alice, 'Atlas');
   const s = await made(alice, input(pin));
@@ -743,7 +750,7 @@ test('8 readCaptureForAdmission returns skill ids and collection@edition after s
     assert.equal(
       (
         await save(alice, s.storyId, rev, {
-          direction: `d${rev}`,
+          direction: `d${String(rev)}`,
           references: rev >= 2 ? [src] : [],
         })
       ).kind,
@@ -760,7 +767,7 @@ test('8 readCaptureForAdmission returns skill ids and collection@edition after s
     capture.references.map((r) => r.adoptionId),
     [`${src.collectionId}@0`],
   );
-  assert.equal(capture.references[0]!.alias, 'atlas');
+  assert.equal(must(capture.references[0]).alias, 'atlas');
 });
 
 test('8 the same key under another action is an independent operation', async () => {
@@ -816,11 +823,11 @@ test('a createStoryInTransaction composes in a caller-owned transaction and comm
     }),
     await createStoryInTransaction(tx, alice, input(pin, { title: 'Second' })),
   ]);
-  assert.ok(a?.kind === 'created' && b?.kind === 'created');
+  assert.ok(a.kind === 'created' && b.kind === 'created');
   const after = await counts();
-  assert.equal(after.story, before.story! + 2);
-  assert.equal(after.document_collection, before.document_collection! + 2);
-  assert.equal(after.story_receipt, before.story_receipt! + 2);
+  assert.equal(after.story, before.story + 2);
+  assert.equal(after.document_collection, before.document_collection + 2);
+  assert.equal(after.story_receipt, before.story_receipt + 2);
 });
 
 test('b a caller rollback after a successful creation leaves no rows', async () => {

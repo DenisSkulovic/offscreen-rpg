@@ -19,6 +19,7 @@ import {
 } from '../../src/index.js';
 import { intentDigest, requestIntent } from '../../src/stories/identity.js';
 import { provision, type StoriesFixture } from '../fixtures/postgres.js';
+import { must } from '../fixtures/must.js';
 import {
   SETTINGS_COLUMNS,
   SETTINGS_VALUES,
@@ -39,8 +40,10 @@ before(async () => {
   await admin.connect();
 });
 after(async () => {
-  await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  // `before` may have failed part-way: whatever it did not assign is not there to close.
+  const made: { admin?: Client; fx?: StoriesFixture } = { admin, fx };
+  await made.admin?.end().catch(() => undefined);
+  await made.fx?.cleanup();
 });
 
 async function newProfile(
@@ -93,17 +96,17 @@ const saveInput = (
 const capture = (storyId: string) =>
   db.transaction((tx) => readCaptureForAdmission(tx, storyId));
 async function counts() {
-  const r = await admin.query(
+  const r = await admin.query<Record<string, number>>(
     `select (select count(*)::int from story) as stories,
             (select count(*)::int from story_configuration) as configurations,
             (select count(*)::int from story_receipt) as receipts,
             (select count(*)::int from document_collection) as collections`,
   );
-  return r.rows[0] as Record<string, number>;
+  return must(r.rows[0]);
 }
 const revisions = async (storyId: string) =>
   (
-    await admin.query(
+    await admin.query<Record<string, unknown>>(
       `select revision, template_key, template_version, template_digest,
               prepared_key, prepared_version, prepared_digest
        from story_configuration where story_id = $1 order by revision`,
@@ -186,7 +189,7 @@ test('provenance: named checks refuse partial, double, later-revision and malfor
     const names = Object.keys(columns);
     return admin.query(
       `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction, ${SETTINGS_COLUMNS}, ${names.join(', ')})
-       values ($1, ${revision}, $2, $3, '""', ${SETTINGS_VALUES}, ${names.map((_, i) => `$${i + 4}`).join(', ')})`,
+       values ($1, ${String(revision)}, $2, $3, '""', ${SETTINGS_VALUES}, ${names.map((_, i) => `$${String(i + 4)}`).join(', ')})`,
       [s.storyId, pin.profileId, pin.revisionId, ...Object.values(columns)],
     );
   };

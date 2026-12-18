@@ -239,10 +239,10 @@ test('the published limits are the bounds the Storyteller schema enforces', () =
   const accepts = (value: unknown) =>
     writerFacingSettingsSchema.safeParse(value).success;
   const tags = (count: number, units: number) =>
-    Array.from({ length: count }, (_, i) => `${i}`.padEnd(units, 'x'));
+    Array.from({ length: count }, (_, i) => String(i).padEnd(units, 'x'));
   const atAndOver = (limit: number, build: (n: number) => unknown) => {
     assert.equal(accepts(build(limit)), true, JSON.stringify(build(limit)));
-    assert.equal(accepts(build(limit + 1)), false, `over ${limit}`);
+    assert.equal(accepts(build(limit + 1)), false, `over ${String(limit)}`);
   };
 
   atAndOver(limits.tone.tags, (n) => ({ tone: { tags: tags(n, 2) } }));

@@ -94,7 +94,7 @@ test('composite keys and restrict-only foreign keys', () => {
     ['profile_id', 'profile_revision_id'],
   );
   assert.deepEqual(
-    profile?.reference().foreignColumns.map((c) => c.name),
+    profile.reference().foreignColumns.map((c) => c.name),
     ['profile_id', 'id'],
   );
   for (const table of [

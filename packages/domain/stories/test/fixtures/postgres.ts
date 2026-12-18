@@ -73,12 +73,12 @@ export async function provision(
 
   try {
     const who = (
-      await admin.query(
+      await admin.query<{ recovery: boolean; super: boolean }>(
         `SELECT pg_is_in_recovery() AS recovery,
                 (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) AS super`,
       )
     ).rows[0];
-    assert.deepEqual([who.recovery, who.super], [false, true]);
+    assert.deepEqual([who?.recovery, who?.super], [false, true]);
     const taken = await admin.query(
       'SELECT rolname FROM pg_roles WHERE rolname = ANY($1)',
       [[MIGRATOR, RUNTIME]],

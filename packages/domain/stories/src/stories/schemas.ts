@@ -17,16 +17,16 @@ export const keySchema = z
   .string()
   .min(1)
   .max(STORY_LIMITS.keyChars)
-  .refine(wellFormed, { message: 'key must be well formed, without NUL' });
+  .refine(wellFormed, { error: 'key must be well formed, without NUL' });
 
 const titleSchema = z.string().refine(
   (title) => {
-    const length = [...title].length;
+    const length = Array.from(title).length;
     return (
       length >= 1 && length <= STORY_LIMITS.titleCodePoints && wellFormed(title)
     );
   },
-  { message: 'title must be 1..200 characters, well formed, without NUL' },
+  { error: 'title must be 1..200 characters, well formed, without NUL' },
 );
 
 const directionSchema = z
@@ -35,7 +35,7 @@ const directionSchema = z
     (value) =>
       value.length <= STORY_LIMITS.directionUnits && wellFormedScalar(value),
     {
-      message:
+      error:
         'direction must be at most 24000 UTF-16 units of well-formed scalar text',
     },
   );
@@ -52,7 +52,7 @@ const referencesSchema = z
   .max(STORY_LIMITS.maxReferences)
   .refine(
     (refs) => new Set(refs.map((r) => r.collectionId)).size === refs.length,
-    { message: 'a collection may be referenced once' },
+    { error: 'a collection may be referenced once' },
   );
 
 export const createStorySchema = z.strictObject({
@@ -108,7 +108,7 @@ export const actorSchema = z.strictObject({
     .string()
     .min(1)
     .max(256)
-    .refine(wellFormed, { message: 'userId must be well formed, without NUL' }),
+    .refine(wellFormed, { error: 'userId must be well formed, without NUL' }),
 });
 
 export function issuesOf(error: z.ZodError): string[] {

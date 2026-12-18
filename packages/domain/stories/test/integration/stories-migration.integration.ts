@@ -23,7 +23,15 @@ import {
   provision,
   type StoriesFixture,
 } from '../fixtures/postgres.js';
+import { must } from '../fixtures/must.js';
 import { everywhere } from '../fixtures/settings.js';
+
+interface ConfigurationRow extends Record<string, unknown> {
+  creative_settings: unknown;
+  settings_schema_version: number;
+  template_key: string | null;
+  prepared_key: string | null;
+}
 
 const PREVIOUS_HEAD = 9;
 let fx: StoriesFixture;
@@ -44,8 +52,10 @@ before(async () => {
   await admin.connect();
 });
 after(async () => {
-  await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  // `before` may have failed part-way: whatever it did not assign is not there to close.
+  const made: { admin?: Client; fx?: StoriesFixture } = { admin, fx };
+  await made.admin?.end().catch(() => undefined);
+  await made.fx?.cleanup();
   if (history) {
     rmSync(history, { recursive: true, force: true });
   }
@@ -100,7 +110,7 @@ test('0010 backfills existing revisions with the custom-world default and keeps 
   );
 
   const rows = (
-    await admin.query(
+    await admin.query<ConfigurationRow>(
       `select creative_settings, settings_schema_version, template_key, prepared_key
        from story_configuration where story_id = any($1)`,
       [stories],
@@ -141,7 +151,7 @@ test('0010 backfills existing revisions with the custom-world default and keeps 
     },
   ]);
   await assert.rejects(
-    insertRevision(stories[0]!, 3),
+    insertRevision(must(stories[0]), 3),
     (e: { code?: string; column?: string }) =>
       e.code === '23502' && e.column === 'creative_settings',
   );

@@ -74,7 +74,7 @@ export async function resolveReferences(
       resolved.push(existing);
       continue;
     }
-    const alias = deriveAlias(titles.get(ref.collectionId) as string, taken);
+    const alias = deriveAlias(titles.get(ref.collectionId) ?? '', taken);
     taken.add(alias);
     resolved.push({
       collectionId: ref.collectionId,

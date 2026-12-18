@@ -8,6 +8,7 @@ import { createCollection } from '@offscreen/document-collections';
 import { createProfile } from '@offscreen/storyteller';
 import type { Db } from '@offscreen/db';
 import { createStory } from '../../src/index.js';
+import { must } from '../fixtures/must.js';
 import { provision, type StoriesFixture } from '../fixtures/postgres.js';
 import {
   SETTINGS_COLUMNS,
@@ -29,9 +30,15 @@ before(async () => {
   await admin.connect();
 });
 after(async () => {
-  await rt?.end().catch(() => undefined);
-  await admin?.end().catch(() => undefined);
-  await fx?.cleanup();
+  // `before` may have failed part-way: whatever it did not assign is not there to close.
+  const made: { rt?: Client; admin?: Client; fx?: StoriesFixture } = {
+    rt,
+    admin,
+    fx,
+  };
+  await made.rt?.end().catch(() => undefined);
+  await made.admin?.end().catch(() => undefined);
+  await made.fx?.cleanup();
 });
 
 type Priv = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
@@ -64,13 +71,15 @@ async function attempt(text: string, params: unknown[] = []) {
 }
 
 test('game_runtime is an ordinary role with no inherited or PUBLIC bypass', async () => {
-  const me = await rt.query('select current_user as u');
-  assert.equal(me.rows[0].u, 'game_runtime');
-  const role = (
-    await admin.query(
-      `select rolsuper, rolbypassrls, rolcreaterole, rolinherit from pg_roles where rolname = 'game_runtime'`,
-    )
-  ).rows[0];
+  const me = await rt.query<{ u: string }>('select current_user as u');
+  assert.equal(must(me.rows[0]).u, 'game_runtime');
+  const role = must(
+    (
+      await admin.query<{ rolsuper: boolean; rolbypassrls: boolean }>(
+        `select rolsuper, rolbypassrls, rolcreaterole, rolinherit from pg_roles where rolname = 'game_runtime'`,
+      )
+    ).rows[0],
+  );
   assert.equal(role.rolsuper, false);
   assert.equal(role.rolbypassrls, false);
   const memberOf = await admin.query(
@@ -82,7 +91,11 @@ test('game_runtime is an ordinary role with no inherited or PUBLIC bypass', asyn
     [],
     'game_runtime must have no role memberships',
   );
-  const grants = await admin.query(
+  const grants = await admin.query<{
+    table_name: string;
+    grantee: string;
+    privilege_type: Priv;
+  }>(
     `select table_name, grantee, privilege_type from information_schema.role_table_grants
      where table_schema = 'public' and table_name = any($1) and grantee in ('PUBLIC', 'game_runtime')`,
     [Object.keys(MATRIX)],
@@ -105,11 +118,11 @@ test('game_runtime is an ordinary role with no inherited or PUBLIC bypass', asyn
 test('has_table_privilege matches the intended matrix', async () => {
   for (const [table, expected] of Object.entries(MATRIX)) {
     for (const p of PRIVS) {
-      const r = await admin.query(
+      const r = await admin.query<{ h: boolean }>(
         `select has_table_privilege('game_runtime', $1, $2) as h`,
         [`public.${table}`, p],
       );
-      assert.equal(r.rows[0].h, expected[p], `${table} ${p}`);
+      assert.equal(must(r.rows[0]).h, expected[p], `${table} ${p}`);
     }
   }
 });
@@ -128,7 +141,7 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
     },
   });
   assert.equal(prof.status, 'applied');
-  if (prof.status !== 'applied' || !prof.revisionId) {
+  if (!prof.revisionId) {
     throw new Error('profile');
   }
   const mk = async (title: string) => {
@@ -141,9 +154,6 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
       },
     );
     assert.equal(c.kind, 'created');
-    if (c.kind !== 'created') {
-      throw new Error('collection');
-    }
     return c.collectionId;
   };
   const refSource = await mk('Lore');
@@ -161,9 +171,6 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
     },
   );
   assert.equal(s.kind, 'created', JSON.stringify(s));
-  if (s.kind !== 'created') {
-    throw new Error('story');
-  }
   const storyId = s.storyId;
   const observed: Record<string, Record<Priv, string>> = {};
   const note = (
@@ -173,8 +180,8 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
   ) => {
     (observed[t] ??= {} as Record<Priv, string>)[p] = r.ok
       ? 'allowed'
-      : `denied ${r.code}`;
-    const expectOk = MATRIX[t]![p];
+      : `denied ${String(r.code)}`;
+    const expectOk = must(MATRIX[t])[p];
     assert.equal(r.ok, expectOk, `${t} ${p}: ${JSON.stringify(r)}`);
     if (!expectOk) {
       assert.equal(r.code, '42501', `${t} ${p} sqlstate`);
@@ -368,10 +375,10 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
 });
 
 test('storyteller_profile_revision keeps its new unique constraint, untouched', async () => {
-  const r = await admin.query(
+  const r = await admin.query<{ def: string }>(
     `select pg_get_constraintdef(oid) as def from pg_constraint
      where conname = 'storyteller_profile_revision_profile_id_id_key' and contype = 'u'`,
   );
   assert.equal(r.rowCount, 1);
-  assert.match(r.rows[0].def, /UNIQUE \(profile_id, id\)/);
+  assert.match(must(r.rows[0]).def, /UNIQUE \(profile_id, id\)/);
 });

@@ -20,7 +20,7 @@ const locksSchema = z
   .array(z.string().regex(LOCK))
   .max(CREATIVE_SETTINGS_LIMITS.locks)
   .refine((locks) => new Set(locks).size === locks.length, {
-    message: 'a lock may appear once',
+    error: 'a lock may appear once',
   });
 
 /** What a revision stores: the client's settings with a required ceiling and the release locks. */

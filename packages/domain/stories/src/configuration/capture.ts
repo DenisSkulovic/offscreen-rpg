@@ -186,7 +186,7 @@ export async function readCaptureForAdmission(
     origin: capturedOrigin(first),
     references: refs.map((r) => ({
       ...r,
-      adoptionId: `${r.collectionId}@${r.edition}`,
+      adoptionId: `${r.collectionId}@${String(r.edition)}`,
     })),
   };
 }

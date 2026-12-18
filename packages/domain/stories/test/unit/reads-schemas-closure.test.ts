@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { must } from '../fixtures/must.js';
 
 const SPECIFIER =
   /\b(?:import|export)\s+(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]|\b(?:import|require)\s*\(\s*['"]([^'"]+)['"]/g;
@@ -14,12 +15,12 @@ test('the built ./schemas closure reaches zod and its own pure modules only', ()
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
     exports: Record<string, { default: string }>;
   };
-  const entry = path.resolve(pkg.exports['./schemas']!.default);
+  const entry = path.resolve(must(pkg.exports['./schemas']).default);
   assert.ok(existsSync(entry), 'build the package first');
   const seen = new Set<string>();
   const queue = [entry];
   while (queue.length > 0) {
-    const file = queue.pop()!;
+    const file = must(queue.pop());
     if (seen.has(file)) {
       continue;
     }
@@ -31,7 +32,7 @@ test('the built ./schemas closure reaches zod and its own pure modules only', ()
       '',
     );
     for (const match of source.matchAll(SPECIFIER)) {
-      const specifier = (match[1] ?? match[2])!;
+      const specifier = must(match[1] ?? match[2]);
       // An allow list: drizzle, pg, node:* and every workspace server entry fail here.
       if (specifier.startsWith('.')) {
         queue.push(path.resolve(path.dirname(file), specifier));

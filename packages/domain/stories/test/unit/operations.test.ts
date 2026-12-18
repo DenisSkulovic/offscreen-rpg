@@ -331,9 +331,7 @@ test('create refuses settings before any query', async () => {
   const codes = async (input: unknown, origin?: typeof prepared) => {
     const result = await createStoryInTransaction(tx, actor, input, origin);
     assert.equal(result.kind, 'invalid-settings');
-    return result.kind === 'invalid-settings'
-      ? result.issues.map((issue) => issue.code)
-      : [];
+    return result.issues.map((issue) => issue.code);
   };
   assert.deepEqual(await codes(base, prepared), ['ceiling-not-allowed']);
   assert.deepEqual(await codes({ ...base, creativeSettings: savedSettings }), [
