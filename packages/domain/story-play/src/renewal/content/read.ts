@@ -88,25 +88,28 @@ export async function readTexts(
   }
   const found = await chains(db, storyId, wanted);
   for (const id of wanted) {
-    const chain = found.get(id) ?? [];
-    const target = chain.at(-1);
-    if (target?.id !== id) {
-      result.set(id, { state: 'corrupt' });
-    } else if (target.erased_at !== null) {
-      result.set(id, { state: 'erased' });
-    } else {
-      try {
-        result.set(id, {
-          state: 'present',
-          text: await decodeChain(frames(chain), target.digest),
-        });
-      } catch (error) {
-        if (!(error instanceof CorruptContentError)) {
-          throw error;
-        }
-        result.set(id, { state: 'corrupt' });
-      }
-    }
+    result.set(id, await textOf(id, found.get(id) ?? []));
   }
   return result;
+}
+
+async function textOf(id: string, chain: ChainRow[]): Promise<StoredText> {
+  const target = chain.at(-1);
+  if (target?.id !== id) {
+    return { state: 'corrupt' };
+  }
+  if (target.erased_at !== null) {
+    return { state: 'erased' };
+  }
+  try {
+    return {
+      state: 'present',
+      text: await decodeChain(frames(chain), target.digest),
+    };
+  } catch (error) {
+    if (!(error instanceof CorruptContentError)) {
+      throw error;
+    }
+    return { state: 'corrupt' };
+  }
 }
