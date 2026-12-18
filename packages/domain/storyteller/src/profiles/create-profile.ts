@@ -24,7 +24,7 @@ import {
   type ProfileContent,
 } from './schemas.js';
 
-export interface CreateProfileInput {
+interface CreateProfileInput {
   actorId: string;
   requestKey: string;
   content: ProfileContent;

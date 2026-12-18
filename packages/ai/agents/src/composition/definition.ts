@@ -23,7 +23,7 @@ export type ExecutionDefinition = Readonly<{
   limits: AgentLimits;
 }>;
 
-export const DEFINITION_CAPS = Object.freeze({
+const DEFINITION_CAPS = Object.freeze({
   tools: 128,
   descriptorBytes: 64 * 1024,
   limitValue: 10_000,

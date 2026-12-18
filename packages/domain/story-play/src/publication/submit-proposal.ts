@@ -51,7 +51,7 @@ const SEAL_WAIT_LIMIT_MS = 10_000;
 /** Kept even past the deadline, so that an earlier receipt can still be read. */
 const SEAL_WAIT_FLOOR_MS = 1_000;
 
-export type SealRefusalCode =
+type SealRefusalCode =
   | 'passage-not-allowed'
   | 'passage-required'
   | 'intentions-not-allowed'

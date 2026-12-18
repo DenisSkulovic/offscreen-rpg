@@ -8,7 +8,7 @@ import { headRevision } from '../db/queries.js';
 import type { MutationResult } from './results.js';
 import { requestDigest, uuidSchema } from './schemas.js';
 
-export interface SetProfileAvailabilityInput {
+interface SetProfileAvailabilityInput {
   actorId: string;
   profileId: string;
   requestKey: string;
@@ -38,7 +38,7 @@ export async function setProfileAvailability(
   );
 }
 
-export type SetProfileVisibilityInput = {
+type SetProfileVisibilityInput = {
   actorId: string;
   profileId: string;
   requestKey: string;

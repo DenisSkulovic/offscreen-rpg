@@ -10,7 +10,7 @@ import type { Db, Tx } from '@offscreen/db';
 /** Usage's advisory lock key; one lock for all of Usage's changes. */
 const LOCK_KEY = 714092631;
 /** How long to wait for the lock before refusing with `busy`. */
-export const LOCK_WAIT = '1s';
+const LOCK_WAIT = '1s';
 
 /** Every reason a Usage call refuses with. */
 export const DENY_REASONS = [

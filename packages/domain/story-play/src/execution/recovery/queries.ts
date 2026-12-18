@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { ErasurePending } from './erasure.js';
 
-export const RECONCILE_BATCH = 50;
+const RECONCILE_BATCH = 50;
 
 export interface IdRow extends Record<string, unknown> {
   id: string;

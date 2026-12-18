@@ -66,7 +66,7 @@ export const quotePayloadSchema = z
   );
 export type QuotePayload = z.infer<typeof quotePayloadSchema>;
 
-export interface QuoteKey {
+interface QuoteKey {
   readonly kid: string;
   /** At least 32 bytes. */
   readonly key: Buffer;

@@ -61,14 +61,14 @@ export function writerTurnLimits(deadlineAt: number): TurnLimits {
   return Object.freeze({ deadlineAt, ...WRITER_POLICY.turn });
 }
 
-export interface WriterAdmissionInput {
+interface WriterAdmissionInput {
   readonly tools: readonly ToolDescriptor[];
   readonly instructions: string;
   readonly mission: string;
   readonly direction: string;
 }
 
-export type WriterAdmission =
+type WriterAdmission =
   | { readonly ok: true; readonly context: ModelContext }
   | { readonly ok: false; readonly code: string };
 

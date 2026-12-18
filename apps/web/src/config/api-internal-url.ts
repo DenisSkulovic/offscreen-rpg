@@ -3,7 +3,7 @@
  * for deployments and, in development, the canonical native HTTPS loopback origin with an
  * explicit port. No header, hostname or environment fallback decides the upstream.
  */
-export const SERVICE_API_ORIGIN = 'http://game-api:3001';
+const SERVICE_API_ORIGIN = 'http://game-api:3001';
 
 const DEV_API_ORIGIN_PATTERN = /^https:\/\/127\.0\.0\.1:([1-9][0-9]{3,4})$/;
 

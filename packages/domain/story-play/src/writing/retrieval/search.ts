@@ -100,7 +100,7 @@ export function mergeOverlaySearch(
   };
 }
 
-export interface OverlaySearchParts {
+interface OverlaySearchParts {
   readonly query: {
     readonly query: string;
     readonly mode: 'content' | 'metadata';
@@ -159,7 +159,7 @@ const hasCode = (error: unknown, code: string): boolean => {
 };
 const isCanceled = (error: unknown): boolean => hasCode(error, QUERY_CANCELED);
 
-export interface RankLiveWorkingOptions {
+interface RankLiveWorkingOptions {
   /** The caller's authorized snapshot transaction. */
   readonly tx: Tx;
   readonly storyId: string;
@@ -258,7 +258,7 @@ async function decodeBodies(
  * statement: one cancelled at the deadline loses only this part, and the snapshot transaction
  * stays usable.
  */
-export async function rankLiveWorking(
+async function rankLiveWorking(
   o: RankLiveWorkingOptions,
 ): Promise<WorkingRank> {
   const none: WorkingRank = { items: [], incomplete: true };
@@ -427,7 +427,7 @@ async function requireOpenSet(
 }
 
 /** One search's result with what it discloses, from one snapshot; nothing is recorded. */
-export interface OverlaySearchRead {
+interface OverlaySearchRead {
   readonly result: SearchResult;
   readonly served: readonly ServedObservation[];
   readonly sources: readonly string[];

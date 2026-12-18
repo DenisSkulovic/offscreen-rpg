@@ -45,13 +45,13 @@ export class PublicationRefusal extends Error {
   }
 }
 
-export interface OfferedIntention {
+interface OfferedIntention {
   readonly label: string;
   readonly intent: string;
 }
 
 /** The passage of a publication: a new document created from text, or an existing working document. */
-export type PreparedPassage =
+type PreparedPassage =
   | { readonly kind: 'created'; readonly path: string }
   | { readonly kind: 'document'; readonly documentId: string };
 

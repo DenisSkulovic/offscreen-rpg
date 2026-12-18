@@ -5,8 +5,8 @@ import {
 } from '@temporalio/client';
 import type { Duration } from '@temporalio/common';
 
-export const RECONCILE_SCHEDULE_ID = 'story-play-reconcile';
-export const RECONCILE_WORKFLOW_TYPE = 'reconcileWorkflow';
+const RECONCILE_SCHEDULE_ID = 'story-play-reconcile';
+const RECONCILE_WORKFLOW_TYPE = 'reconcileWorkflow';
 const EVERY_MS = 60_000;
 // A pass that cannot finish, as when its Workflow task keeps failing, ends so the next can start.
 const RUN_TIMEOUT_MS = 10 * 60_000;

@@ -308,7 +308,7 @@ export function editionFilesystem(
  * Maps a mount-relative path to a logical path: '' is the root, `undefined` is a path no
  * document can have (traversal, backslash, control characters, non-NFC...).
  */
-export function toLogicalPath(path: string): string | undefined {
+function toLogicalPath(path: string): string | undefined {
   const trimmed = path.replace(/^\/+/, '').replace(/\/+$/, '');
   if (trimmed === '' || trimmed === '.') {
     return '';

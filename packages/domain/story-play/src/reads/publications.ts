@@ -104,7 +104,7 @@ export function encodePublicationCursor(
 }
 
 /** `undefined` for any malformed cursor and for a cursor of another story. */
-export function decodePublicationCursor(
+function decodePublicationCursor(
   storyId: string,
   cursor: string,
 ): number | undefined {

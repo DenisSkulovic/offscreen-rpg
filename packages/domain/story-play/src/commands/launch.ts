@@ -179,7 +179,7 @@ const quoteOf = (
  * that continues; every other one is the launch's result. A refusal after a provisional write
  * is thrown by Stories as `StoryCreationRefused`.
  */
-export async function createLaunchStory(
+async function createLaunchStory(
   tx: Tx,
   input: {
     readonly userId: string;

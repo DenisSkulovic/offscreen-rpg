@@ -33,7 +33,7 @@ import {
 import { ensureIndexed, pruneIndexed } from '../search/indexed-text.js';
 import { pathSetCollision, type PathCollision } from './path.js';
 
-export interface ChangedVersion {
+interface ChangedVersion {
   readonly documentId: string;
   readonly versionId: string;
   readonly path: string;

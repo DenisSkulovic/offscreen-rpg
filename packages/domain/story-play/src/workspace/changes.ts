@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 
-export type ChangeKind = 'added' | 'modified' | 'moved' | 'removed' | 'scratch';
+type ChangeKind = 'added' | 'modified' | 'moved' | 'removed' | 'scratch';
 
 /** One entry of the change list: `effective_documents` compared with the base edition (R1-1). */
 export interface Change {

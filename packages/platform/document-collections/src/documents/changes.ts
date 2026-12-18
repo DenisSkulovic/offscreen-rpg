@@ -57,7 +57,7 @@ const restore = z.strictObject({
   fromVersionId: z.uuid().optional(),
 });
 
-export const batchSchema = z.strictObject({
+const batchSchema = z.strictObject({
   collectionId: z.uuid(),
   operationId: z.uuid(),
   // Optional here, required at commit for every batch except one existing-document edit;

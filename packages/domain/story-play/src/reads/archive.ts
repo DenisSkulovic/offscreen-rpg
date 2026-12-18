@@ -27,7 +27,7 @@ import { storyPublication } from '../db/tables/index.js';
  * no latest-version fallback and no spoiler parameter.
  */
 
-export const ARCHIVE_PAGE = 20;
+const ARCHIVE_PAGE = 20;
 
 const NOT_AVAILABLE = { kind: 'not-available' } as const;
 export type NotAvailable = typeof NOT_AVAILABLE;

@@ -1,7 +1,7 @@
 import { type HeadingLevel, MarkdownBody } from './markdown-mode';
 import { Preformatted } from './preformatted';
 
-export interface DocumentViewerRange {
+interface DocumentViewerRange {
   start: number;
   end: number;
   nextStart?: number;

@@ -17,7 +17,7 @@ import {
   type ProfileContent,
 } from './schemas.js';
 
-export interface SaveProfileInput {
+interface SaveProfileInput {
   actorId: string;
   profileId: string;
   requestKey: string;
@@ -68,7 +68,7 @@ export async function saveProfile(
   );
 }
 
-export interface RestoreProfileInput {
+interface RestoreProfileInput {
   actorId: string;
   profileId: string;
   requestKey: string;

@@ -7,7 +7,7 @@ import type { Tx } from '@offscreen/db';
 import type { WorkingArea } from './views.js';
 
 /** Writer mission mounts of the working areas (WSP E2 §4). */
-export const MOUNT_AREAS = Object.freeze({
+const MOUNT_AREAS = Object.freeze({
   story: 'candidate',
   scratch: 'scratch',
 } as const satisfies Record<string, WorkingArea>);

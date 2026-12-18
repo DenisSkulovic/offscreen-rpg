@@ -131,13 +131,13 @@ interface WriterPurposePolicyCommon {
   readonly priceDigest: string;
 }
 
-export type ScriptedWriterPurposePolicy = Omit<
+type ScriptedWriterPurposePolicy = Omit<
   ScriptedWriterRouteConfiguration,
   'capMicrousd'
 > &
   WriterPurposePolicyCommon;
 
-export type LiveWriterPurposePolicy = Omit<
+type LiveWriterPurposePolicy = Omit<
   LiveWriterRouteConfiguration,
   'capMicrousd'
 > &

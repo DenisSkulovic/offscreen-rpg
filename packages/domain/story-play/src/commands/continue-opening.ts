@@ -27,7 +27,7 @@ import { AdmissionRefused } from './refusals.js';
 /** The Begin consent lasts as long as the initialization attempt's deadline. */
 const CONSENT_HOURS = 24;
 
-export type OpeningBlock = (typeof OPENING_BLOCKS)[number];
+type OpeningBlock = (typeof OPENING_BLOCKS)[number];
 
 export type OpeningAdvanceResult =
   | {
@@ -50,7 +50,7 @@ export type OpeningAdvanceResult =
   | { readonly status: 'refused'; readonly code: 'not_available' };
 
 /** The current opening terms are no worse than what the player consented to at Begin. */
-export function consentCoversOpening(
+function consentCoversOpening(
   consent: QuotedConsent,
   current: QuotedConsent,
 ): boolean {

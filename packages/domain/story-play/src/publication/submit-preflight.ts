@@ -76,7 +76,7 @@ export function sealedPassageOf(
   };
 }
 
-export type EditionRefusalCode =
+type EditionRefusalCode =
   'invalid-passage' | 'batch-too-large' | 'invalid-edition' | 'path-collision';
 
 export type Preflight =

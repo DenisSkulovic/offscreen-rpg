@@ -3,13 +3,13 @@ import type { Tx } from '@offscreen/db';
 import { MAX_AT_HAND } from '../db/tables/index.js';
 
 /** One served observation of the attempt with the ordinal of the effect that carried it. */
-export interface AtHandObservation {
+interface AtHandObservation {
   readonly scope: string;
   readonly documentId: string;
   readonly ordinal: number;
 }
 
-export interface AtHandCandidate {
+interface AtHandCandidate {
   /** `managed` or `adoption:<collection_id>@<edition>`. */
   readonly scope: string;
   readonly documentId: string;
@@ -113,7 +113,7 @@ export function parseAdoptionScope(
 }
 
 /** Versions open at `edition` for the documents of one collection. */
-export async function versionsAt(
+async function versionsAt(
   tx: Tx,
   collectionId: string,
   edition: number,
@@ -137,7 +137,7 @@ export async function versionsAt(
  * The bodies the writer read with `read_file`, with the effect ordinal as recency. Search and
  * grep hits are discoveries, not reads (CAM-E2-D5/Q5); failed effects serve nothing.
  */
-export async function loadObservations(
+async function loadObservations(
   tx: Tx,
   attemptId: string,
 ): Promise<AtHandObservation[]> {
@@ -171,7 +171,7 @@ export async function loadObservations(
 }
 
 /** Adoption scopes of the configuration revision captured for the admission. */
-export async function loadAdoptionScopes(
+async function loadAdoptionScopes(
   tx: Tx,
   storyId: string,
   configurationRevision: number,

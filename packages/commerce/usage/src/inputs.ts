@@ -7,7 +7,7 @@ import { MAX_BIGINT, MoneyFormatError, parseDecimal } from './money.js';
  * with `invalid_input` and writes nothing.
  */
 
-export const MAX_MEASUREMENTS = 20;
+const MAX_MEASUREMENTS = 20;
 
 const text = (maxBytes = 256) =>
   z

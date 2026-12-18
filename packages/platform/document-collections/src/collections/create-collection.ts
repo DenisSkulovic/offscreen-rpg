@@ -18,7 +18,7 @@ import {
   type InvalidInput,
 } from './validation.js';
 
-export type CreateCollectionResult =
+type CreateCollectionResult =
   | {
       readonly kind: 'created';
       readonly collectionId: string;

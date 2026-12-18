@@ -40,7 +40,7 @@ const PROBLEMS = new Map([
 ]);
 
 /** What the running API already knows; the file must agree with all of it. */
-export type ExpectedLocalAdmin = Readonly<{
+type ExpectedLocalAdmin = Readonly<{
   environment: string;
   cookiePrefix: string;
   /** The API's ordinary `DATABASE_URL`. */

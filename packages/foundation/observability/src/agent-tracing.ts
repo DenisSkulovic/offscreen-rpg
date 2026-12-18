@@ -12,28 +12,28 @@ import {
 } from '@opentelemetry/sdk-trace-base';
 import { boundedShutdown } from './shutdown.js';
 
-export type AgentTracingDiagnostic =
+type AgentTracingDiagnostic =
   | 'agent_tracing_config_invalid'
   | 'agent_tracing_span_rejected'
   | 'agent_tracing_shutdown_failed';
 
 /** The value an attribute may take. There is no free-text rule. */
-export type AttributeRule =
+type AttributeRule =
   | { readonly type: 'enum'; readonly values: readonly string[] }
   | { readonly type: 'integer'; readonly min: number; readonly max: number }
   | { readonly type: 'uuid' }
   | { readonly type: 'decimal' };
 
-export interface SpanDeclaration {
+interface SpanDeclaration {
   /** The OpenInference span kind, for example `LLM`, `TOOL` or `CHAIN`. */
   readonly kind: string;
   readonly attributes: Readonly<Record<string, AttributeRule>>;
 }
 
 /** Every span name the caller may record, with its declaration. */
-export type TraceVocabulary = Readonly<Record<string, SpanDeclaration>>;
+type TraceVocabulary = Readonly<Record<string, SpanDeclaration>>;
 
-export interface MetadataRecord {
+interface MetadataRecord {
   readonly name: string;
   readonly startedAtMs: number;
   readonly endedAtMs: number;

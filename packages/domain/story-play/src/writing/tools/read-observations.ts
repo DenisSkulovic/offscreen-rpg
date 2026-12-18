@@ -18,7 +18,7 @@ export interface ReadObservation {
 }
 
 /** What the view says a path currently is; `undefined` when no document has that path. */
-export interface ResolvedDocument {
+interface ResolvedDocument {
   readonly scope: string;
   readonly documentId: string;
   /** The compare-and-swap token the view currently reports. */

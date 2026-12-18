@@ -1,4 +1,4 @@
-export const ALIAS_MAX = 48;
+const ALIAS_MAX = 48;
 const FALLBACK = 'reference';
 
 /** Lowercase `[a-z0-9-]`, no leading/trailing/double hyphen, at most 48 characters. */

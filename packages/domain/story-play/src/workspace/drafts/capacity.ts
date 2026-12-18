@@ -2,8 +2,8 @@ import { sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 
 /** Active retained drafts of one story: at most 32 and 8 MiB (CHANGE item 2, step 5). */
-export const MAX_ACTIVE_DRAFTS = 32;
-export const MAX_ACTIVE_DRAFT_BYTES = 8 * 1024 * 1024;
+const MAX_ACTIVE_DRAFTS = 32;
+const MAX_ACTIVE_DRAFT_BYTES = 8 * 1024 * 1024;
 
 export interface ActiveDraft {
   readonly id: string;

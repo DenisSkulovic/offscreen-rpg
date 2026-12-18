@@ -51,7 +51,7 @@ const historyOutputSchema = z.object({
   ),
   nextBeforeEdition: z.number().optional(),
 });
-export type HistoryOutput = z.infer<typeof historyOutputSchema>;
+type HistoryOutput = z.infer<typeof historyOutputSchema>;
 
 /** The `document_history` read over the base edition, settled as one effect. It serves no body. */
 export function createSettledHistory(o: {

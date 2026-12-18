@@ -9,7 +9,7 @@ export type Refusal =
   | { status: 'ambiguous-skill' }
   | { status: 'revision-not-found' };
 
-export interface Applied {
+interface Applied {
   status: 'applied';
   profileId: string;
   /** The revision the operation produced or returned; null for member and archive operations. */

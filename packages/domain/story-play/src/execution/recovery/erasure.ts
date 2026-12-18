@@ -151,7 +151,7 @@ export async function advanceErasure(
   return 'deleted';
 }
 
-export interface DeletedExecutions {
+interface DeletedExecutions {
   readonly deleted: number;
   /** Still marked: open, still running, or a failed call. The reconciler finishes them. */
   readonly pending: number;

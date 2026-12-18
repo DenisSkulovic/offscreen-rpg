@@ -19,7 +19,7 @@ import {
  */
 
 /** The request a quote covers: the exact wire, for the operation it is sent under. */
-export interface ExecutionBinding {
+interface ExecutionBinding {
   /** The Usage operation id. */
   readonly executionInvocationId: string;
   readonly method: string;
@@ -28,7 +28,7 @@ export interface ExecutionBinding {
   readonly bytesDigest: string;
 }
 
-export type NativeUnitMaximum =
+type NativeUnitMaximum =
   | { readonly state: 'known'; readonly unit: string; readonly maximum: string }
   | { readonly state: 'unavailable'; readonly unit: string };
 
@@ -75,7 +75,7 @@ export interface Correlation {
   readonly billingNamespace: string;
 }
 
-export type EvidenceMeasurement =
+type EvidenceMeasurement =
   | { readonly state: 'known'; readonly name: string; readonly value: string }
   | { readonly state: 'unavailable'; readonly name: string };
 
@@ -191,7 +191,7 @@ export function buildAttemptBinding(
   };
 }
 
-export const correlationOf = (binding: AttemptBinding): Correlation => ({
+const correlationOf = (binding: AttemptBinding): Correlation => ({
   operationId: binding.operationId,
   physicalDispatchKey: binding.physicalDispatchKey,
   logicalAttemptId: binding.logicalAttemptId,

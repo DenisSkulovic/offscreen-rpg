@@ -1,7 +1,7 @@
 /** Logical-path envelope (LIB E1 §3): case-sensitive NFC, bounded, no ancestor/file collision. */
-export const MAX_PATH_UTF16 = 320;
-export const MAX_PATH_BYTES = 1024;
-export const MAX_PATH_SEGMENTS = 16;
+const MAX_PATH_UTF16 = 320;
+const MAX_PATH_BYTES = 1024;
+const MAX_PATH_SEGMENTS = 16;
 
 export type PathReason =
   | 'not-string'

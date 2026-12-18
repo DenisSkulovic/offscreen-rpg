@@ -44,7 +44,7 @@ export const OPERATION_CONFLICT: OperationConflict = {
 };
 
 /** PostgreSQL `serialization_failure`. Drizzle wraps the driver error as `cause`. */
-export function isSerializationFailure(error: unknown): boolean {
+function isSerializationFailure(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) {
     return false;
   }

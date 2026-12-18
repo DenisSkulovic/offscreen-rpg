@@ -17,7 +17,7 @@ export const previewMessageSchema = z.strictObject({
   seq: z.number().int().nonnegative(),
   text: z.string().min(1),
 });
-export type PreviewMessage = z.infer<typeof previewMessageSchema>;
+type PreviewMessage = z.infer<typeof previewMessageSchema>;
 
 /** Splits on code points so each piece is at most `PREVIEW_BATCH_BYTES` of UTF-8. */
 function pieces(text: string): string[] {

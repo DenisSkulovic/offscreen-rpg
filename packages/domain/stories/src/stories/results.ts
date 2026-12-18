@@ -18,7 +18,7 @@ export interface InvalidSettings {
   readonly kind: 'invalid-settings';
   readonly issues: readonly SettingsIssue[];
 }
-export interface StaleRevision {
+interface StaleRevision {
   readonly kind: 'stale-revision';
   readonly currentRevision: number;
 }

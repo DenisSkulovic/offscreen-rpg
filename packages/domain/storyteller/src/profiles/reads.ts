@@ -31,7 +31,7 @@ import {
 import { PROFILE_LIMITS, uuidSchema } from './schemas.js';
 
 /** Outward projection: no provenance, receipts or collaborator data. */
-export interface RevisionView {
+interface RevisionView {
   id: string;
   revision: number;
   name: string;
@@ -43,7 +43,7 @@ export interface RevisionView {
   createdAt: string;
 }
 
-export interface ProfileView {
+interface ProfileView {
   id: string;
   kind: ProfileKind;
   isPublic: boolean;
@@ -126,7 +126,7 @@ export function getProfile(
   });
 }
 
-export interface RevisionHistoryPage {
+interface RevisionHistoryPage {
   status: 'ok';
   /** Newest first. */
   items: RevisionView[];

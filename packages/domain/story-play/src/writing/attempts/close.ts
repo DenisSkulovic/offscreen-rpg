@@ -17,7 +17,7 @@ export type HeldReason =
   | 'finance_not_cleared'
   | 'unresolved_tool_effect';
 
-export type CloseVerdict =
+type CloseVerdict =
   | { readonly status: 'failed_known' }
   | { readonly status: 'held'; readonly reason: HeldReason };
 

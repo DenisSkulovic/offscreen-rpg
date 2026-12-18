@@ -10,7 +10,7 @@ import type { LaunchResult } from '../commands/launch.js';
  * `bind` records that it started. Workflows are named by type, so nothing here loads them.
  */
 
-export const ATTEMPT_WORKFLOW_TYPE = 'attemptWorkflow';
+const ATTEMPT_WORKFLOW_TYPE = 'attemptWorkflow';
 export const attemptWorkflowId = (attemptId: string): string =>
   `story-play-attempt-${attemptId}`;
 

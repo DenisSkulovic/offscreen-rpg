@@ -57,7 +57,7 @@ export const needsFullForComparison = (
   textBytes: number,
 ): boolean => deltaBytes * 4 >= textBytes;
 
-export interface ErasureDependent {
+interface ErasureDependent {
   readonly class: ContentClass;
   readonly depth: number;
   readonly chainBytes: number;

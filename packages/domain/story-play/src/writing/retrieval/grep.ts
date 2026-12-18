@@ -35,10 +35,10 @@ export const GREP_TOOL_OUTPUT_BYTES = 64 * 1024;
 const QUERY_CANCELED = '57014';
 const SERIALIZATION_FAILURE = '40001';
 
-export type GrepIncomplete =
+type GrepIncomplete =
   null | 'deadline' | 'aborted' | 'resource' | 'scan-limit' | 'result-limit';
 
-export interface GrepMatch {
+interface GrepMatch {
   readonly path: string;
   readonly line: number;
   readonly column: number;
@@ -81,7 +81,7 @@ type Stop = BoundedMatchStop | 'scan-limit';
 type LineMatch = Omit<GrepMatch, 'path'>;
 
 /** One document's candidate matches with the exact source they were read from. */
-export interface GrepHit {
+interface GrepHit {
   /** Mount-relative. */
   readonly path: string;
   readonly source: ServedObservation;

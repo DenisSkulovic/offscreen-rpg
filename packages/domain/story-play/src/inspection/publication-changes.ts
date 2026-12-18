@@ -74,7 +74,7 @@ interface DeltaRow extends Record<string, unknown> {
  * edition. `undefined` when the row is not a change (no side) or an added or replaced
  * version has no recorded publication role.
  */
-export function changeOf(row: DeltaRow): PublicationChange | undefined {
+function changeOf(row: DeltaRow): PublicationChange | undefined {
   const before =
     row.beforeVersionId !== null && row.beforePath !== null
       ? { versionId: row.beforeVersionId, path: row.beforePath }

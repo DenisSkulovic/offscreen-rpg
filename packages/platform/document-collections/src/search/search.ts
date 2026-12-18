@@ -32,7 +32,7 @@ const QUERY_CANCELED = '57014';
 export const MAX_QUERY_LENGTH = 1000;
 export { MAX_MASKED_DOCUMENTS };
 export const MAX_CURSOR_LENGTH = 4096;
-export const DEFAULT_SEARCH_TIMEOUT_MS = 10_000;
+const DEFAULT_SEARCH_TIMEOUT_MS = 10_000;
 /** Bounds of ranking text outside the index (on demand and working): bodies and UTF-8 bytes. */
 export const MAX_WORKING_BODIES = 500;
 export const MAX_WORKING_TOTAL_BYTES = 64 * 1024 * 1024;
@@ -61,7 +61,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type SearchMode = 'content' | 'metadata';
 
-export type InvalidQueryReason =
+type InvalidQueryReason =
   | 'empty'
   | 'too-long'
   | 'nul'
@@ -69,11 +69,11 @@ export type InvalidQueryReason =
   | 'too-many-masked'
   | 'invalid-masked-id';
 
-export interface InvalidQuery {
+interface InvalidQuery {
   readonly kind: 'invalid-query';
   readonly reason: InvalidQueryReason;
 }
-export interface InvalidCursor {
+interface InvalidCursor {
   readonly kind: 'invalid-cursor';
 }
 
@@ -169,7 +169,7 @@ export function positiveTerms(query: string): string[] {
 }
 
 /** Validates a content/metadata query before any SQL. */
-export function validateQuery(
+function validateQuery(
   query: string,
   mode: SearchMode,
 ): InvalidQuery | undefined {
@@ -852,7 +852,7 @@ export function workingChunkRows(bodies: readonly WorkingBody[]):
 }
 
 /** Same per-chunk expression as `searchDocuments`, over text not in the index. */
-export function buildWorkingStatement(
+function buildWorkingStatement(
   rows: readonly { id: string; ord: number; chunk: string }[],
   query: string,
 ): SQL {

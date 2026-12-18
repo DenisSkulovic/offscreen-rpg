@@ -10,7 +10,7 @@ import { roleOf } from '../db/queries.js';
 import type { MutationResult } from './results.js';
 import { requestDigest } from './schemas.js';
 
-export interface SetProfileMemberInput {
+interface SetProfileMemberInput {
   actorId: string;
   profileId: string;
   requestKey: string;
@@ -60,7 +60,7 @@ export async function setProfileMember(
   );
 }
 
-export interface RemoveProfileMemberInput {
+interface RemoveProfileMemberInput {
   actorId: string;
   profileId: string;
   requestKey: string;

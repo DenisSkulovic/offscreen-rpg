@@ -50,7 +50,7 @@ export interface WorkingToolHost {
   ) => Promise<GrepOutput>;
 }
 
-export const grepInputSchema = z.strictObject({
+const grepInputSchema = z.strictObject({
   pattern: z.string().min(1).max(1000),
   path: z.string().max(1024).optional(),
   caseSensitive: z.boolean().optional(),

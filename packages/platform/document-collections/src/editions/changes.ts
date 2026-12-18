@@ -5,7 +5,7 @@ import { NOT_AVAILABLE, type NotAvailable } from '../operations.js';
 import { MAX_PAGE, type EditionRef } from './read.js';
 
 /** One document version on either side of an edition boundary. */
-export interface VersionAt {
+interface VersionAt {
   readonly versionId: string;
   readonly path: string;
 }

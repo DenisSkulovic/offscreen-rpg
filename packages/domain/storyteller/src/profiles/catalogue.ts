@@ -70,7 +70,7 @@ const actorMembership = (actorId: string) =>
     eq(storytellerProfileMember.userId, actorId),
   );
 
-export interface ProfileListItem {
+interface ProfileListItem {
   id: string;
   kind: ProfileKind;
   /** The caller's own current role; null for a built-in or public entry. */
@@ -83,7 +83,7 @@ export interface ProfileListItem {
   description: string;
 }
 
-export interface ProfilePage {
+interface ProfilePage {
   items: ProfileListItem[];
   /** Opaque keyset cursor; undefined on the last page. */
   nextCursor?: string;

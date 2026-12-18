@@ -15,9 +15,9 @@ import type { Actor, NotAvailable } from '../operations.js';
 import { NOT_AVAILABLE } from '../operations.js';
 import { likeContains } from '../search/search.js';
 
-export const DEFAULT_LIMIT = 50;
-export const MAX_LIMIT = 100;
-export const MAX_NAME_QUERY_LENGTH = 200;
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 100;
+const MAX_NAME_QUERY_LENGTH = 200;
 export const MAX_CURSOR_LENGTH = 4096;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -54,18 +54,18 @@ interface CursorKey {
 }
 
 /** UTF-16 code unit count (JavaScript string length). */
-export function utf16UnitLength(value: string): number {
+function utf16UnitLength(value: string): number {
   return value.length;
 }
 
-export type NameQueryValidation =
+type NameQueryValidation =
   | { readonly ok: true; readonly q: string }
   | {
       readonly ok: false;
       readonly result: Exclude<ListCollectionsResult, { readonly kind: 'ok' }>;
     };
 
-export function validateNameQuery(q: string | undefined): NameQueryValidation {
+function validateNameQuery(q: string | undefined): NameQueryValidation {
   if (q === undefined || q === '') {
     return { ok: true, q: '' };
   }
@@ -79,7 +79,7 @@ export function validateNameQuery(q: string | undefined): NameQueryValidation {
 }
 
 /** Binds a cursor to the actor, scope and name filter so it cannot be replayed elsewhere. */
-export function listCursorBinding(
+function listCursorBinding(
   actor: Actor,
   scope: CatalogueScope,
   q: string,
@@ -90,7 +90,7 @@ export function listCursorBinding(
     .slice(0, 16);
 }
 
-export function encodeListCursor(binding: string, key: CursorKey): string {
+function encodeListCursor(binding: string, key: CursorKey): string {
   return Buffer.from(
     JSON.stringify({ h: binding, t: key.title, c: key.collectionId }),
     'utf8',
@@ -98,7 +98,7 @@ export function encodeListCursor(binding: string, key: CursorKey): string {
 }
 
 /** Returns the key, or undefined for any malformed, foreign or oversized cursor. */
-export function decodeListCursor(
+function decodeListCursor(
   cursor: string,
   binding: string,
 ): CursorKey | undefined {

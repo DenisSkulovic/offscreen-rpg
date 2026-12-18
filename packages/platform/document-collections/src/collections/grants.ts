@@ -20,7 +20,7 @@ import {
 type GrantKind =
   'grant-added' | 'grant-role-changed' | 'grant-unchanged' | 'grant-revoked';
 
-export type GrantResult =
+type GrantResult =
   | OwnerWriteResult<GrantKind>
   | { readonly kind: 'last-owner' }
   | Retired

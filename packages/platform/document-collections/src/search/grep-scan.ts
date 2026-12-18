@@ -10,14 +10,14 @@ import {
 import type { ExtractedLines, GrepLineMatch } from './lines.js';
 
 /** Why a scan stopped before the whole scope was examined. */
-export type IncompleteReason =
+type IncompleteReason =
   'scan-bytes' | 'statement-timeout' | 'aborted' | 'resource';
 
 /** The worker matcher of one grep operation, shared by every scan of that operation. */
 export type BodyMatcher = Pick<BoundedMatcher, 'matchBody'>;
 
 /** One matching document, identified by the row that was read. */
-export interface GrepEditionMatch {
+interface GrepEditionMatch {
   readonly documentId: string;
   readonly versionId: string;
   /** Logical path in the edition. */

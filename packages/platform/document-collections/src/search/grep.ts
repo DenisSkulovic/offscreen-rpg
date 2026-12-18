@@ -19,13 +19,13 @@ import { NOT_AVAILABLE, type NotAvailable } from '../operations.js';
 import { isIndexedEdition } from './search.js';
 
 /** The longest accepted pattern (the dialect bound). */
-export const MAX_GREP_PATTERN_LENGTH = 1000;
+const MAX_GREP_PATTERN_LENGTH = 1000;
 /** UTF-8 bytes of candidate bodies one grep examines (STOR-INV-1 §7.1). */
-export const MAX_SCAN_BYTES = 64 * 1024 * 1024;
+const MAX_SCAN_BYTES = 64 * 1024 * 1024;
 /** Large pages in rows (one statement execution per page), bounded in bytes below. */
-export const DEFAULT_PAGE_SIZE = 500;
+const DEFAULT_PAGE_SIZE = 500;
 /** UTF-8 bytes of bodies one page may carry (at least its first row, whatever its size). */
-export const DEFAULT_PAGE_MAX_BYTES = 32 * 1024 * 1024;
+const DEFAULT_PAGE_MAX_BYTES = 32 * 1024 * 1024;
 
 export interface GrepEditionOptions {
   readonly pattern: string;

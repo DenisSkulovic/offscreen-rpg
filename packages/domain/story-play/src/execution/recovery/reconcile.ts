@@ -33,9 +33,9 @@ import {
  */
 
 /** `held` keeps no failure code, so a hold that clears gets this one. */
-export const HELD_RESOLVED_CODE = 'held_resolved';
+const HELD_RESOLVED_CODE = 'held_resolved';
 /** The Workflow ended without closing its attempt. */
-export const EXECUTION_ENDED_CODE = 'execution_ended';
+const EXECUTION_ENDED_CODE = 'execution_ended';
 
 export interface ReconcileDeps extends StartAdmittedDeps {
   readonly authority: StoryPlayAuthorityByTransport;
