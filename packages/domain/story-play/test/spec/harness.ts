@@ -181,8 +181,8 @@ export interface Harness {
   ): Promise<{ readonly storyId: string }>;
   /** The actor's first page of stories; a refusal is a failure of the case. */
   storiesOf(actor: Actor): Promise<Page<StorySummary>>;
-  /** From now on Entitlements' state cannot be read by the runtime, as a failed dependency. */
-  failEntitlements(): Promise<void>;
+  /** Entitlements' state cannot be read by the runtime, as a failed dependency, until the returned restore runs. */
+  failEntitlements(): Promise<() => Promise<void>>;
   /** Read-only SQL for statements about stored data. */
   rows<T extends Record<string, unknown> = Record<string, unknown>>(
     sql: string,
@@ -822,6 +822,9 @@ export async function provision(
       },
       async failEntitlements() {
         await sql('revoke select on entitlement_feature from game_runtime');
+        return async () => {
+          await sql('grant select on entitlement_feature to game_runtime');
+        };
       },
       async removeMember(storyId, owner, member) {
         const result = await removeMember(fixture.runtime, owner, {

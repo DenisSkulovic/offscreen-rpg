@@ -294,14 +294,13 @@ describe('what the next step needs', () => {
 
 describe('a failed dependency read in the story view', () => {
   it('SP-91 fails the view instead of showing no reason when Entitlements cannot be read', async () => {
-    const own = await provision({ modes: ['live'] });
+    const owner = await h.participant({ liveWriting: true });
+    const { storyId } = await h.startedStory(owner, 1, 'live');
+    const restore = await h.failEntitlements();
     try {
-      const owner = await own.participant({ liveWriting: true });
-      const { storyId } = await own.startedStory(owner, 1, 'live');
-      await own.failEntitlements();
-      await assert.rejects(own.play.readStory(owner, storyId));
+      await assert.rejects(h.play.readStory(owner, storyId));
     } finally {
-      await own.cleanup();
+      await restore();
     }
   });
 });
