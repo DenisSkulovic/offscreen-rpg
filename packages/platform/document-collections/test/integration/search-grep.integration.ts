@@ -25,11 +25,12 @@ import {
   grepOutcome,
   runGrep,
 } from '../fixtures/search.js';
+import { must } from '../fixtures/must.js';
 
 let ids: Map<string, string>;
 let collectionId: string;
 let edition: number;
-let fx: CollectionsFixture;
+let fx: CollectionsFixture | undefined;
 let db: Db;
 before(async () => {
   fx = await provision();
@@ -61,7 +62,9 @@ const grepResults = async (
 
 // A corpus of awkward text: BOM, CRLF, astral characters, empty, blank lines, many matches,
 // anchors on later lines, case folding of non-ASCII letters.
-const MANY = Array.from({ length: 30 }, (_, i) => `foo ${i}`).join('\n');
+const MANY = Array.from({ length: 30 }, (_, i) => `foo ${String(i)}`).join(
+  '\n',
+);
 const CORPUS = new Map<string, string>([
   [
     'a/one.md',
@@ -122,7 +125,7 @@ test('DC-54 identical line, UTF-16 column, text, context and per-file maximum to
       for (const caseSensitive of [true, false]) {
         for (const contextLines of [0, 2]) {
           for (const maxCount of [undefined, 2]) {
-            const label = `/${pattern}/ ci=${!caseSensitive} ctx=${contextLines} max=${maxCount}`;
+            const label = `/${pattern}/ ci=${String(!caseSensitive)} ctx=${String(contextLines)} max=${String(maxCount)}`;
             const expected = await mastra.grep({
               pattern,
               caseSensitive,
@@ -222,7 +225,7 @@ test('DC-54 astral and non-ASCII case-insensitive patterns find every match the 
   );
   // non-ASCII case-insensitive: JS decides; the provider must not narrow it away.
   const e = await grep('é', false);
-  const want = extractLines(CORPUS.get('c/unicode.md')!, /é/gi).matches;
+  const want = extractLines(must(CORPUS.get('c/unicode.md')), /é/gi).matches;
   assert.ok(want.length >= 1);
   assert.deepEqual(
     e.map((r) => [r.path, r.matches.map((m) => [m.line, m.column])]),
@@ -232,7 +235,10 @@ test('DC-54 astral and non-ASCII case-insensitive patterns find every match the 
 
 test('DC-54 DC-78 total maximum equals Mastra at its 1000-match cap; a caller cap is not incomplete', async () => {
   const id = await newCollection(db, 'q1-cap');
-  const lines = Array.from({ length: 1500 }, (_, i) => `line ${i}`).join('\n');
+  const lines = Array.from(
+    { length: 1500 },
+    (_, i) => `line ${String(i)}`,
+  ).join('\n');
   const e = (await commit(db, id, [create('cap.md', lines)])).edition;
   const mastra = await mastraWorkspace(new Map([['cap.md', lines]]));
   try {
@@ -289,7 +295,7 @@ test('DC-54 total maximum across files is the path-order prefix and per-file max
     assert.deepEqual(
       direct.results.map((r) => [r.path, r.matches.map((m) => m.line)]),
       expected,
-      `total ${total}`,
+      `total ${String(total)}`,
     );
     assert.equal(direct.incomplete, undefined);
   }
@@ -333,7 +339,7 @@ test('DC-54 path-scoped grep (directory and file root) agrees with Mastra and ne
 
 test('DC-58 masked documents are absent from results and counts', async () => {
   const ref = refOf(collectionId, edition);
-  const masked = new Set([ids.get('a/one.md')!, ids.get('top.md')!]);
+  const masked = new Set([must(ids.get('a/one.md')), must(ids.get('top.md'))]);
   const visible = new Map(
     [...CORPUS].filter(([p]) => p !== 'a/one.md' && p !== 'top.md'),
   );
@@ -373,7 +379,7 @@ test('DC-58 masked documents are absent from results and counts', async () => {
       pattern: '^..$',
       path: '',
       caseSensitive: true,
-      maskedDocumentIds: new Set([ids.get('c/astral.md')!]),
+      maskedDocumentIds: new Set([must(ids.get('c/astral.md'))]),
     });
     assert.deepEqual(dot.results, []);
   } finally {
@@ -383,7 +389,7 @@ test('DC-58 masked documents are absent from results and counts', async () => {
 
 test('DC-58 DC-55 an upper-case masked UUID is excluded from grep; a non-UUID mask and a NUL pattern are refused', async () => {
   const ref = refOf(collectionId, edition);
-  const id = ids.get('a/one.md')!;
+  const id = must(ids.get('a/one.md'));
   const base = { pattern: 'foo', path: '', caseSensitive: true } as const;
   const all = await runGrep(db, ref, base);
   assert.ok(all.results.some((r) => r.path === 'a/one.md'));
@@ -503,7 +509,7 @@ test('DC-78 DC-90 scan-byte bound: deterministic identical prefix and an explici
   const id = await newCollection(db, 'q1-bound');
   const docs = Array.from({ length: 12 }, (_, i) => ({
     path: `d/${String(i).padStart(2, '0')}.md`,
-    body: `foo ${'x'.repeat(90)} ${i}`,
+    body: `foo ${'x'.repeat(90)} ${String(i)}`,
   }));
   const e = (
     await commit(
@@ -513,7 +519,7 @@ test('DC-78 DC-90 scan-byte bound: deterministic identical prefix and an explici
     )
   ).edition;
   const ref = refOf(id, e);
-  const bytes = Buffer.byteLength(docs[0]!.body);
+  const bytes = Buffer.byteLength(must(docs[0]).body);
   const limit = bytes * 5 + 3;
   const runs = [];
   for (let i = 0; i < 4; i++) {
@@ -551,7 +557,7 @@ test('DC-56 DC-78 DC-90 deadline bound: deterministic empty prefix and incomplet
   // A first-ordered ~6 MiB body that an un-narrowable pattern must detoast and ship.
   const big = Array.from(
     { length: 60_000 },
-    (_, i) => `row ${i} ${'y'.repeat(80)}`,
+    (_, i) => `row ${String(i)} ${'y'.repeat(80)}`,
   ).join('\n');
   const e = (
     await commit(db, id, [create('a-big.md', big), create('b-small.md', 'foo')])
@@ -637,7 +643,7 @@ function generateBody(random: () => number): string {
     const len = Math.floor(random() * 9);
     let line = '';
     for (let i = 0; i < len; i++) {
-      line += ALPHABET[Math.floor(random() * ALPHABET.length)];
+      line += String(ALPHABET[Math.floor(random() * ALPHABET.length)]);
     }
     out.push(line);
   }
@@ -774,7 +780,7 @@ test('property: PostgreSQL narrowing never misses a JavaScript match over the ac
   for (let n = 0; n < 700; n++) {
     const pattern = generatePattern(random);
     for (const caseSensitive of [true, false]) {
-      const key = `${caseSensitive}:${pattern}`;
+      const key = `${String(caseSensitive)}:${pattern}`;
       if (seen.has(key)) {
         continue;
       }
@@ -788,7 +794,7 @@ test('property: PostgreSQL narrowing never misses a JavaScript match over the ac
           continue;
         }
         assert.fail(
-          `pattern /${pattern}/ ci=${!caseSensitive} raised ${String(error)}`,
+          `pattern /${pattern}/ ci=${String(!caseSensitive)} raised ${String(error)}`,
         );
       }
       accepted += 1;
@@ -802,7 +808,7 @@ test('property: PostgreSQL narrowing never misses a JavaScript match over the ac
       assert.deepEqual(
         withoutIdentity(actual.results),
         expected,
-        `pattern /${pattern}/ ci=${!caseSensitive}`,
+        `pattern /${pattern}/ ci=${String(!caseSensitive)}`,
       );
       assert.equal(actual.incomplete, undefined);
       for (const feature of [
@@ -828,9 +834,9 @@ test('property: PostgreSQL narrowing never misses a JavaScript match over the ac
     }
   }
   console.log(
-    `RET-Q1 property: ${accepted} accepted pattern runs, ${refused} refused; documents ${docs.length}; feature coverage ${JSON.stringify(Object.fromEntries(classes))}`,
+    `RET-Q1 property: ${String(accepted)} accepted pattern runs, ${String(refused)} refused; documents ${String(docs.length)}; feature coverage ${JSON.stringify(Object.fromEntries(classes))}`,
   );
-  assert.ok(accepted > 600, `only ${accepted} accepted`);
+  assert.ok(accepted > 600, `only ${String(accepted)} accepted`);
   assert.ok((classes.get('with-matches') ?? 0) > 150);
 });
 
@@ -877,7 +883,7 @@ test('each dialect feature, hand-written, against pure JavaScript over every doc
       assert.deepEqual(
         withoutIdentity(actual.results),
         expected,
-        `/${pattern}/ ci=${!caseSensitive}`,
+        `/${pattern}/ ci=${String(!caseSensitive)}`,
       );
     }
   }
@@ -906,7 +912,7 @@ test('DC-54 DC-58 bulk equivalence with Mastra on a generated multi-directory co
       ).join(' '),
     );
     docs.set(
-      `g${i % 5}/s${i % 3}/doc-${String(i).padStart(3, '0')}.md`,
+      `g${String(i % 5)}/s${String(i % 3)}/doc-${String(i).padStart(3, '0')}.md`,
       lines.join(random() < 0.2 ? '\r\n' : '\n'),
     );
   }
@@ -919,10 +925,12 @@ test('DC-54 DC-58 bulk equivalence with Mastra on a generated multi-directory co
   const e = Math.ceil(docs.size / 200);
   const ref = refOf(id, e);
   const masked = new Set(
-    [...docs.keys()].filter((_, i) => i % 7 === 0).map((p) => idMap.get(p)!),
+    [...docs.keys()]
+      .filter((_, i) => i % 7 === 0)
+      .map((p) => must(idMap.get(p))),
   );
   const visible = new Map(
-    [...docs].filter(([p]) => !masked.has(idMap.get(p)!)),
+    [...docs].filter(([p]) => !masked.has(must(idMap.get(p)))),
   );
   const mastra = await mastraWorkspace(visible);
   try {

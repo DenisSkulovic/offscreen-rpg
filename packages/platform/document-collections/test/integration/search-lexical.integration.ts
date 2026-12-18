@@ -30,9 +30,10 @@ import {
   refusingAuthorize,
   runGrep,
 } from '../fixtures/search.js';
+import { must } from '../fixtures/must.js';
 import { chunkBounds } from '../../src/bodies.js';
 
-let fx: CollectionsFixture;
+let fx: CollectionsFixture | undefined;
 let db: Db;
 before(async () => {
   fx = await provision();
@@ -43,7 +44,7 @@ after(async () => {
   await fx?.cleanup();
 });
 
-const ok = async () => undefined;
+const ok = () => Promise.resolve();
 async function search(
   ref: EditionRef,
   query: string,
@@ -70,9 +71,6 @@ async function items(
 ): Promise<SearchItem[]> {
   const result = await search(ref, query, { masked });
   assert.equal(result.kind, 'ok', JSON.stringify(result));
-  if (result.kind !== 'ok') {
-    throw new Error('unreachable');
-  }
   assert.equal(result.incomplete, undefined);
   assert.equal(result.nextCursor, undefined);
   return [...result.items];
@@ -187,8 +185,8 @@ const TEMPLATES = [
 ];
 const generated = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
-    path: `generated/doc-${i}.md`,
-    body: `Record ${i} ${Array.from({ length: 12 }, (_, j) => `${TEMPLATES[(i * 13 + j * 7 + j * j) % 8]}folio ${(i * 17 + j * 11) % 257}`).join(' ')}`,
+    path: `generated/doc-${String(i)}.md`,
+    body: `Record ${String(i)} ${Array.from({ length: 12 }, (_, j) => `${String(TEMPLATES[(i * 13 + j * 7 + j * j) % 8])}folio ${String((i * 17 + j * 11) % 257)}`).join(' ')}`,
   }));
 
 let lexWriterCollectionId: string;
@@ -223,8 +221,8 @@ async function setupLexical() {
     create(SPEC.removed.path, SPEC.removed.body),
   ]);
   reg('W', 1, w1);
-  const mara = w1.changed.find((c) => c.path === SPEC.w1.path)!;
-  const removed = w1.changed.find((c) => c.path === SPEC.removed.path)!;
+  const mara = must(w1.changed.find((c) => c.path === SPEC.w1.path));
+  const removed = must(w1.changed.find((c) => c.path === SPEC.removed.path));
   const w2 = await commit(db, lexWriterCollectionId, [
     {
       kind: 'update',
@@ -259,7 +257,7 @@ async function setupLexical() {
     create(SPEC.long.path, SPEC.long.body),
   ]);
   reg('B', 1, b1);
-  const chart = b1.changed.find((c) => c.path === SPEC.chart1.path)!;
+  const chart = must(b1.changed.find((c) => c.path === SPEC.chart1.path));
   const b2 = await commit(db, lexBookCollectionId, [
     {
       kind: 'update',
@@ -290,7 +288,7 @@ const keysOf = (list: readonly SearchItem[]) =>
   [
     ...new Set(list.map((i) => keyOfId.get(i.documentId) ?? `?${i.path}`)),
   ].sort();
-const sc = (scope: string) => refs[scope]!;
+const sc = (scope: string) => must(refs[scope]);
 async function grepKeys(
   scope: string,
   query: string,
@@ -332,7 +330,9 @@ describe('lexical specimen cases', () => {
   ];
   // The player scope is the writer scope with the private document masked.
   const maskFor = (scope: string) =>
-    scope === 'player' ? new Set([idOfKey.get('plan')!]) : new Set<string>();
+    scope === 'player'
+      ? new Set([must(idOfKey.get('plan'))])
+      : new Set<string>();
   for (const [scope, query, want] of exact) {
     let ids = 'DC-54';
     if (scope === 'player') {
@@ -352,7 +352,7 @@ describe('lexical specimen cases', () => {
     // a rename-only edit points at the same stored body: no new body row.
     const id = await newCollection(db, 'shared');
     const c1 = await commit(db, id, [create('s/one.md', 'shared body text')]);
-    const v = c1.changed[0]!;
+    const v = must(c1.changed[0]);
     await commit(db, id, [
       {
         kind: 'rename',
@@ -473,8 +473,8 @@ describe('lexical specimen cases', () => {
     assert.equal(await coverage(lexWriterCollectionId), 0);
   });
   test('DC-58 DC-59 overlay: masked documents leave results and working texts rank on their own', async () => {
-    const captain = idOfKey.get('captain')!;
-    const deleted = idOfKey.get('deleted')!;
+    const captain = must(idOfKey.get('captain'));
+    const deleted = must(idOfKey.get('deleted'));
     const base = keysOf(
       await items(refOf(lexWriterCollectionId, 2), 'captain'),
     );
@@ -520,7 +520,7 @@ describe('lexical specimen cases', () => {
       await grepKeys(
         'writer',
         'The existing file will be deleted.',
-        new Set([idOfKey.get('deleted')!]),
+        new Set([must(idOfKey.get('deleted'))]),
       ),
       [],
     );
@@ -567,7 +567,7 @@ describe('lexical specimen cases', () => {
         live.add(d.path);
       }
       const expected = [...live]
-        .filter((p) => bodies.get(p)!.includes(q))
+        .filter((p) => must(bodies.get(p)).includes(q))
         .sort(byPathC);
       assert.deepEqual(
         r.results.map((x) => x.path),
@@ -615,7 +615,10 @@ describe('specimen quality questions under passage-level semantics', () => {
         }
       }
       for (const k of expected) {
-        assert.ok(got.has(k), `${query}: expected ${k}, got ${[...got]}`);
+        assert.ok(
+          got.has(k),
+          `${query}: expected ${k}, got ${String([...got])}`,
+        );
       }
       for (const k of documentedMiss) {
         assert.equal(got.has(k), false, `${query}: documented miss ${k}`);
@@ -646,15 +649,14 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
   before(async () => {
     websearchCollectionId = await newCollection(db, 'websearch');
     const total = 1_048_000;
-    const words = Array.from(
-      { length: total },
-      (_, i) => vocabulary[(i * 7919 + (i >> 5)) % vocabulary.length]!,
+    const words = Array.from({ length: total }, (_, i) =>
+      must(vocabulary[(i * 7919 + (i >> 5)) % vocabulary.length]),
     );
     assert.ok(words.every((w) => w.length === wordChunkSize));
     const cut = (text: string) => chunkBounds(text);
     const filler = words.join(' ');
     const bounds = cut(filler);
-    assert.ok(bounds.length > 1500, `${bounds.length} chunks`);
+    assert.ok(bounds.length > 1500, `${String(bounds.length)} chunks`);
     const startWord = (k: number) =>
       (bounds[k] as { startCp: number }).startCp / (wordChunkSize + 1);
     const put = (index: number, probe: string) => {
@@ -684,7 +686,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
     ]);
     big = {
       ref: refOf(websearchCollectionId, c.edition),
-      id: c.changed.find((x) => x.path === 'big.md')!.documentId,
+      id: must(c.changed.find((x) => x.path === 'big.md')).documentId,
       text,
     };
   });
@@ -806,7 +808,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
     }
   });
   test('DC-59 rankWorkingBodies equals the stored ranking on small bodies, in one call', async () => {
-    const texts = small.map(([, b], i) => ({ id: `t${i}`, text: b }));
+    const texts = small.map(([, b], i) => ({ id: `t${String(i)}`, text: b }));
     for (const query of [
       'alpha',
       'alpha beta',
@@ -825,7 +827,10 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
           and c.tsv @@ websearch_to_tsquery('simple', ${query}) group by v.path`);
       const byText = new Map(stored.rows.map((r) => [r.id, Number(r.score)]));
       const expected = new Map(
-        working.ranked.map((r) => [small[Number(r.id.slice(1))]![0], r.score]),
+        working.ranked.map((r) => [
+          must(small[Number(r.id.slice(1))])[0],
+          r.score,
+        ]),
       );
       assert.deepEqual(
         [...expected].sort(),
@@ -938,7 +943,7 @@ describe('ranking order and keyset cursor', () => {
         }
         assert.equal(page.items.length, limit);
       }
-      assert.deepEqual(seen, want, `limit ${limit}`);
+      assert.deepEqual(seen, want, `limit ${String(limit)}`);
     }
     assert.deepEqual(await search(ref, 'beacon', { cursor: 'garbage' }), {
       kind: 'invalid-cursor',
@@ -1034,7 +1039,7 @@ describe('metadata mode over path, title and labels', () => {
     assert.ok(first.kind === 'ok');
     const masked = await search(ref, 'notes/', {
       mode: 'metadata',
-      masked: new Set([first.items[0]!.documentId]),
+      masked: new Set([must(first.items[0]).documentId]),
       limit: 100,
     });
     assert.ok(masked.kind === 'ok');
@@ -1047,26 +1052,24 @@ describe('metadata mode over path, title and labels', () => {
 describe('masked ids are case-insensitive UUIDs', () => {
   test('DC-58 an upper-case masked UUID is excluded from search and history; a non-UUID id is refused', async () => {
     const ref = refOf(lexWriterCollectionId, 2);
-    const id = idOfKey.get('m')!;
+    const id = must(idOfKey.get('m'));
     const all = await items(ref, 'Mara');
     assert.ok(all.some((i) => i.documentId === id));
     for (const mode of ['content', 'metadata'] as const) {
       const query =
         mode === 'content'
           ? 'Mara'
-          : all.find((i) => i.documentId === id)!.path;
+          : must(all.find((i) => i.documentId === id)).path;
       const r = await search(ref, query, {
         mode,
         masked: new Set([id.toUpperCase()]),
       });
       assert.equal(r.kind, 'ok');
-      if (r.kind === 'ok') {
-        assert.equal(
-          r.items.some((i) => i.documentId === id),
-          false,
-          mode,
-        );
-      }
+      assert.equal(
+        r.items.some((i) => i.documentId === id),
+        false,
+        mode,
+      );
     }
     assert.deepEqual(await search(ref, 'Mara', { masked: new Set(['nope']) }), {
       kind: 'invalid-query',
@@ -1098,7 +1101,7 @@ describe('authorize first, nonexistent and future editions', () => {
       limit: 5,
       authorize: probe.authorize,
     });
-    await documentHistory(db, ref, idOfKey.get('m')!, {
+    await documentHistory(db, ref, must(idOfKey.get('m')), {
       authorize: probe.authorize,
     });
     assert.equal(probe.calls, 3);
@@ -1125,7 +1128,7 @@ describe('authorize first, nonexistent and future editions', () => {
           authorize: refusingAuthorize,
         }),
       () =>
-        documentHistory(db, ref, idOfKey.get('m')!, {
+        documentHistory(db, ref, must(idOfKey.get('m')), {
           authorize: refusingAuthorize,
         }),
     ]) {
@@ -1136,17 +1139,19 @@ describe('authorize first, nonexistent and future editions', () => {
     const head = await commit(db, await newCollection(db, 'future'), [
       create('f.md', 'futureword'),
     ]);
-    const id = head.changed[0]!.documentId;
-    const coll = (
-      await db.execute<{ c: string }>(
-        sql`select collection_id::text as c from collection_document_version where document_id = ${id}::uuid`,
-      )
-    ).rows[0]!.c;
+    const id = must(head.changed[0]).documentId;
+    const coll = must(
+      (
+        await db.execute<{ c: string }>(
+          sql`select collection_id::text as c from collection_document_version where document_id = ${id}::uuid`,
+        )
+      ).rows[0],
+    ).c;
     for (const edition of [head.edition + 1, 1000]) {
       assert.deepEqual(
         await search(refOf(coll, edition), 'futureword'),
         { kind: 'not-available' },
-        `content @${edition}`,
+        `content @${String(edition)}`,
       );
       assert.deepEqual(
         await search(refOf(coll, edition), 'f.md', { mode: 'metadata' }),
@@ -1162,12 +1167,12 @@ describe('authorize first, nonexistent and future editions', () => {
     });
   });
   test('DC-42 documentHistory lists versions up to the scope edition, newest first, keyset paged', async () => {
-    const Hh = await newCollection(db, 'history');
+    await newCollection(db, 'history');
     const e1 = await commit(db, lexHiddenCollectionId, [
       create('h.md', 'v1'),
       create('other.md', 'o1'),
     ]);
-    const d = e1.changed.find((c) => c.path === 'h.md')!;
+    const d = must(e1.changed.find((c) => c.path === 'h.md'));
     const e2 = await commit(db, lexHiddenCollectionId, [
       {
         kind: 'update',
@@ -1180,7 +1185,7 @@ describe('authorize first, nonexistent and future editions', () => {
       {
         kind: 'rename',
         documentId: d.documentId,
-        expectedVersionId: e2.changed[0]!.versionId,
+        expectedVersionId: must(e2.changed[0]).versionId,
         path: 'h2.md',
       },
     ]);
@@ -1188,7 +1193,7 @@ describe('authorize first, nonexistent and future editions', () => {
       {
         kind: 'update',
         documentId: d.documentId,
-        expectedVersionId: e3.changed[0]!.versionId,
+        expectedVersionId: must(e3.changed[0]).versionId,
         body: 'v4',
       },
     ]);
@@ -1237,33 +1242,22 @@ describe('authorize first, nonexistent and future editions', () => {
     );
     assert.equal(p2.nextBeforeEdition, undefined);
     assert.deepEqual(
-      await documentHistory(
-        db,
-        refOf(lexHiddenCollectionId, 5),
-        d.documentId,
-        { authorize: ok },
-      ),
+      await documentHistory(db, refOf(lexHiddenCollectionId, 5), d.documentId, {
+        authorize: ok,
+      }),
       { kind: 'not-available' },
     );
     assert.deepEqual(
-      await documentHistory(
-        db,
-        refOf(lexHiddenCollectionId, 4),
-        'not-a-uuid',
-        { authorize: ok },
-      ),
+      await documentHistory(db, refOf(lexHiddenCollectionId, 4), 'not-a-uuid', {
+        authorize: ok,
+      }),
       { kind: 'not-available' },
     );
     assert.deepEqual(
-      await documentHistory(
-        db,
-        refOf(lexHiddenCollectionId, 4),
-        d.documentId,
-        {
-          authorize: ok,
-          beforeEdition: 0,
-        },
-      ),
+      await documentHistory(db, refOf(lexHiddenCollectionId, 4), d.documentId, {
+        authorize: ok,
+        beforeEdition: 0,
+      }),
       { kind: 'invalid-cursor' },
     );
   });
@@ -1272,7 +1266,7 @@ describe('authorize first, nonexistent and future editions', () => {
       await documentHistory(
         db,
         refOf(lexWriterCollectionId, 2),
-        idOfKey.get('hidden')!,
+        must(idOfKey.get('hidden')),
         {
           authorize: ok,
         },
@@ -1291,7 +1285,7 @@ describe('line correctness', () => {
     Array.from(
       { length: n },
       (_, i) =>
-        `${tag} filler line ${i} with 🚀 text and some padding words here`,
+        `${tag} filler line ${String(i)} with 🚀 text and some padding words here`,
     ).join('\r\n');
   const multi = [
     para('p1', 40),

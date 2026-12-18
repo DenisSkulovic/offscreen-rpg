@@ -23,6 +23,7 @@ import {
   newCollection,
   refOf,
 } from '../fixtures/search.js';
+import { must } from '../fixtures/must.js';
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -35,7 +36,7 @@ async function main(): Promise<Db> {
   db = fx.runtime;
   return db;
 }
-const allow = async (): Promise<void> => undefined;
+const allow = (): Promise<void> => Promise.resolve();
 const manager = { scopeId: 'story-1', actorId: 'play' };
 
 async function managed(files: Record<string, string>) {
@@ -68,7 +69,7 @@ test('DC-35 DC-47 a consumer reads a managed edition exactly; the ordinary reads
     listDocumentsAt(tx, { ref, authorize: allow }),
   );
   assert.ok(page.kind === 'ok');
-  const doc = page.documents[0]!;
+  const doc = must(page.documents[0]);
   const read = await db.transaction((tx) =>
     readDocumentAt(tx, { ref, documentId: doc.documentId, authorize: allow }),
   );
@@ -87,7 +88,7 @@ test('DC-39 a version not live at the named edition is not available, with no fa
   await main();
   const id = await newCollection(db);
   const first = await commit(db, id, [create('a.md', 'one')]);
-  const { documentId, versionId } = first.changed[0]!;
+  const { documentId, versionId } = must(first.changed[0]);
   const second = await commit(db, id, [
     { kind: 'update', documentId, expectedVersionId: versionId, body: 'two' },
   ]);
@@ -107,7 +108,7 @@ test('DC-39 a version not live at the named edition is not available, with no fa
     kind: 'not-available',
   });
   const created = await commit(db, id, [create('b.md', 'late')]);
-  const lateId = created.changed[0]!.documentId;
+  const lateId = must(created.changed[0]).documentId;
   assert.deepEqual(
     await db.transaction((tx) =>
       readDocumentAt(tx, {
@@ -122,7 +123,7 @@ test('DC-39 a version not live at the named edition is not available, with no fa
 
 /** Overwrites stored rows of one collection as the fixture superuser. */
 async function tamper(statements: [string, unknown[]][]): Promise<void> {
-  const admin = new Client({ connectionString: fx!.superUrl });
+  const admin = new Client({ connectionString: must(fx).superUrl });
   await admin.connect();
   try {
     for (const [text, values] of statements) {
@@ -153,7 +154,7 @@ test('DC-76 a corrupt body fails the read with an integrity error, never not-ava
     ['delete from collection_search_text where collection_id = $1', [id]],
   ]);
   await assert.rejects(
-    readExact(refOf(id, edition), changed[0]!.documentId),
+    readExact(refOf(id, edition), must(changed[0]).documentId),
     CorruptContentError,
   );
 });
@@ -170,7 +171,7 @@ test('DC-67 DC-76 a read returns the verified committed body, never the derived 
       [id],
     ],
   ]);
-  const read = await readExact(refOf(id, edition), changed[0]!.documentId);
+  const read = await readExact(refOf(id, edition), must(changed[0]).documentId);
   assert.ok(read.kind === 'ok');
   assert.equal(read.text, 'committed text');
 });

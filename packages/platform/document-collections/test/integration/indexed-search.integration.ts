@@ -32,6 +32,7 @@ import {
   refOf,
   runGrep,
 } from '../fixtures/search.js';
+import { must } from '../fixtures/must.js';
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -47,7 +48,7 @@ after(async () => {
   await fx?.cleanup();
 });
 
-const allow = async (): Promise<void> => undefined;
+const allow = (): Promise<void> => Promise.resolve();
 const sha = (text: string) =>
   createHash('sha256').update(text, 'utf8').digest('hex');
 const op = () => randomUUID();
@@ -349,7 +350,7 @@ test('an edit indexes the new digest and prunes the old one', async () => {
     [...(await indexedDigests(id))],
     [digestOf('edit one text')],
   );
-  const { documentId, versionId } = first.changed[0]!;
+  const { documentId, versionId } = must(first.changed[0]);
   await commit(db, id, [update(versionId, documentId, 'edit two text')]);
   assert.deepEqual(
     [...(await indexedDigests(id))],
@@ -370,8 +371,8 @@ test('adopting an older edition indexes its digests and a later edit does not pr
   const first = await commit(db, id, [create('a.md', 'adopt one text')]);
   const second = await commit(db, id, [
     update(
-      first.changed[0]!.versionId,
-      first.changed[0]!.documentId,
+      must(first.changed[0]).versionId,
+      must(first.changed[0]).documentId,
       'adopt two text',
     ),
   ]);
@@ -394,8 +395,8 @@ test('adopting an older edition indexes its digests and a later edit does not pr
 
   await commit(db, id, [
     update(
-      second.changed[0]!.versionId,
-      second.changed[0]!.documentId,
+      must(second.changed[0]).versionId,
+      must(second.changed[0]).documentId,
       'adopt three text',
     ),
   ]);
@@ -441,7 +442,7 @@ test('restoring an unindexed version indexes it', async () => {
   await main();
   const id = await newCollection(db, 'idx-restore');
   const made = await commit(db, id, [create('r.md', 'restore me text')]);
-  const { documentId, versionId } = made.changed[0]!;
+  const { documentId, versionId } = must(made.changed[0]);
   await commit(db, id, [
     { kind: 'remove', documentId, expectedVersionId: versionId },
   ]);
@@ -505,19 +506,21 @@ test('DC-81 a CodecBusyError while indexing an adopted edition rolls back the ca
   const made = await commit(db, id, [create('big.md', big)]);
   await commit(db, id, [
     update(
-      made.changed[0]!.versionId,
-      made.changed[0]!.documentId,
+      must(made.changed[0]).versionId,
+      must(made.changed[0]).documentId,
       'tiny head',
     ),
   ]);
-  const frame = (
-    await rowsOf<{ encoding: string; payload_bytes: number }>(
-      sql`select encoding, octet_length(payload) payload_bytes from collection_content where collection_id = ${id} and digest = ${digestOf(big)}`,
-    )
-  )[0]!;
+  const frame = must(
+    (
+      await rowsOf<{ encoding: string; payload_bytes: number }>(
+        sql`select encoding, octet_length(payload) payload_bytes from collection_content where collection_id = ${id} and digest = ${digestOf(big)}`,
+      )
+    )[0],
+  );
   assert.equal(frame.encoding, 'zstd');
   assert.ok(
-    Number(frame.payload_bytes) > 1_048_576,
+    frame.payload_bytes > 1_048_576,
     'the decode of the historical body needs a codec permit',
   );
   assert.equal((await indexedDigests(id)).has(digestOf(big)), false);
@@ -544,7 +547,7 @@ test('DC-81 a CodecBusyError while indexing an adopted edition rolls back the ca
     await assert.rejects(
       readDocument(db, alice, {
         ref: refOf(id, 1),
-        documentId: made.changed[0]!.documentId,
+        documentId: must(made.changed[0]).documentId,
       }),
       CodecBusyError,
     );
@@ -588,20 +591,24 @@ test('DC-52 DC-78 DC-89 DC-90 an edition over 64 MiB of unindexed text is search
   const created: { documentId: string; versionId: string }[] = [];
   for (let i = 1; i <= 9; i += 1) {
     const body = bulkBody(
-      `doc${i}`,
+      `doc${String(i)}`,
       7.5 * MIB,
       i === 1 ? '\nzyxhistorical\n' : '',
     );
     bodies.push(body);
     created.push(
-      (await commit(db, id, [create(`d${i}.md`, body)])).changed[0]!,
+      must(
+        (await commit(db, id, [create(`d${String(i)}.md`, body)])).changed[0],
+      ),
     );
   }
   assert.equal(created.length, 9);
   await commit(
     db,
     id,
-    created.map((c, i) => update(c.versionId, c.documentId, `tiny ${i + 1}`)),
+    created.map((c, i) =>
+      update(c.versionId, c.documentId, `tiny ${String(i + 1)}`),
+    ),
   );
   const before = await indexedDigests(id);
   for (const body of bodies) {
@@ -726,14 +733,17 @@ test('DC-77 a concurrent edit that commits and prunes does not change the old he
     db,
     id,
     [1, 2, 3, 4, 5].map((i) =>
-      create(`c${i}.md`, `oldmatch line ${i}\nfiller ${i}\n`),
+      create(
+        `c${String(i)}.md`,
+        `oldmatch line ${String(i)}\nfiller ${String(i)}\n`,
+      ),
     ),
   );
   const head = made.edition;
   const oldDigests = [1, 2, 3, 4, 5].map((i) =>
-    digestOf(`oldmatch line ${i}\nfiller ${i}\n`),
+    digestOf(`oldmatch line ${String(i)}\nfiller ${String(i)}\n`),
   );
-  const expectedPaths = [1, 2, 3, 4, 5].map((i) => `c${i}.md`);
+  const expectedPaths = [1, 2, 3, 4, 5].map((i) => `c${String(i)}.md`);
 
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
@@ -760,7 +770,7 @@ test('DC-77 a concurrent edit that commits and prunes does not change the old he
     db,
     id,
     made.changed.map((c, i) =>
-      update(c.versionId, c.documentId, `newmatch line ${i + 1}\n`),
+      update(c.versionId, c.documentId, `newmatch line ${String(i + 1)}\n`),
     ),
   );
   assert.equal(next.edition, head + 1);
@@ -788,9 +798,9 @@ test('DC-52 DC-78 DC-90 grep and ranked search over a non-indexed historical edi
     id,
     [1, 2, 3, 4, 5, 6].map((i) =>
       create(
-        `p${i}.md`,
+        `p${String(i)}.md`,
         bulkBody(
-          `p${i}`,
+          `p${String(i)}`,
           400_000,
           i === 1 || i === 5 ? '\nhistonlyterm\n' : '',
         ),
@@ -883,11 +893,11 @@ test('DC-52 DC-59 DC-76 indexed, on-demand and working ranking give the same sco
   assert.ok(working.kind === 'ok');
   assert.deepEqual(
     working.ranked.map((r) => [r.score, r.line]),
-    [[indexed.items[0]!.score, 1001]],
+    [[must(indexed.items[0]).score, 1001]],
   );
 
   // A corrupt historical body fails the on-demand search; it is never a complete miss.
-  const admin = new Client({ connectionString: fx!.superUrl });
+  const admin = new Client({ connectionString: must(fx).superUrl });
   await admin.connect();
   try {
     await admin.query(
@@ -909,14 +919,16 @@ test('DC-78 DC-89 ranked search over a historical edition of more than 500 docum
   const id = await newCollection(db, 'ondemand-many');
   const docsOf = Array.from({ length: 501 }, (_, i) => ({
     path: `m${String(i).padStart(3, '0')}.md`,
-    body: `needleword document ${i}`,
+    body: `needleword document ${String(i)}`,
   }));
   await commitMany(db, id, docsOf);
-  const edition = (
-    await rowsOf<{ n: number }>(
-      sql`select max(edition) n from collection_edition where collection_id = ${id}`,
-    )
-  )[0]!.n;
+  const edition = must(
+    (
+      await rowsOf<{ n: number }>(
+        sql`select max(edition) n from collection_edition where collection_id = ${id}`,
+      )
+    )[0],
+  ).n;
   await commit(db, id, [create('later.md', 'moves the head')]);
   assert.equal(await indexedMode(id, edition), undefined);
   const result = await search(id, edition, 'needleword', { limit: 100 });

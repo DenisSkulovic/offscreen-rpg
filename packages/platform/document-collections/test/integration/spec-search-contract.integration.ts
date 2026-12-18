@@ -15,8 +15,9 @@ import {
   refOf,
   runGrep,
 } from '../fixtures/search.js';
+import { must } from '../fixtures/must.js';
 
-let fx: CollectionsFixture;
+let fx: CollectionsFixture | undefined;
 let db: Db;
 before(async () => {
   fx = await provision();
@@ -26,7 +27,7 @@ after(async () => {
   await fx?.cleanup();
 });
 
-const allow = async (): Promise<void> => undefined;
+const allow = (): Promise<void> => Promise.resolve();
 
 /** The document and version ids live at an exact edition, keyed by path. */
 async function liveAt(collectionId: string, edition: number) {
@@ -45,7 +46,7 @@ test('DC-45 DC-50 DC-51 every search hit carries the document id and version id 
     create('a.md', 'the dragon sleeps'),
     create('b.md', 'a dragon wakes'),
   ]);
-  const a = first.changed.find((c) => c.path === 'a.md')!;
+  const a = must(first.changed.find((c) => c.path === 'a.md'));
   await commit(db, id, [
     {
       kind: 'update',
@@ -72,7 +73,7 @@ test('DC-45 DC-50 DC-51 every search hit carries the document id and version id 
         assert.deepEqual(
           [item.documentId, item.versionId],
           live.get(item.path),
-          `${mode} ${item.path} at edition ${edition}`,
+          `${mode} ${item.path} at edition ${String(edition)}`,
         );
       }
     }
@@ -101,7 +102,7 @@ test('DC-67 DC-76 grep over indexed text that does not match its digest matches 
   const body = 'the dragon sleeps\nsecret line';
   const made = await commit(db, id, [create('a.md', body)]);
   // Same byte length, different text: only a digest check can tell.
-  const admin = new Client({ connectionString: fx.superUrl });
+  const admin = new Client({ connectionString: must(fx).superUrl });
   await admin.connect();
   try {
     const { rowCount } = await admin.query(
