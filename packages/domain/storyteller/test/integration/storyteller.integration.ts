@@ -18,6 +18,7 @@ import {
   publishSkill,
   readProfileRevision,
   readRelease,
+  readRevisionPin,
   removeProfileMember,
   requireSelectableProfileInTransaction,
   resolveBuiltinRelease,
@@ -1996,6 +1997,26 @@ test('G02 selection and default: an archived novelist is unavailable and unliste
   assert.deepEqual(
     (await selectable('stranger')).items.map((item) => item.builtinKey).sort(),
     ['chronicler', 'earnest-absurdist', 'observer'],
+  );
+});
+
+test('STL-5 a revision number resolves to its pin, even for an archived profile; an unknown number is undefined', async () => {
+  await emptyStoryteller();
+  const [novelist] = await loadBuiltinContent();
+  const first = await publish(must(novelist, 'novelist'));
+  const pin = pinOf(first);
+  assert.deepEqual(
+    await readRevisionPin(db, { profileId: pin.profileId, revision: 1 }),
+    pin,
+  );
+  assert.equal(
+    await readRevisionPin(db, { profileId: pin.profileId, revision: 2 }),
+    undefined,
+  );
+  await setBuiltinAvailability(db, 'novelist', true);
+  assert.deepEqual(
+    await readRevisionPin(db, { profileId: pin.profileId, revision: 1 }),
+    pin,
   );
 });
 

@@ -1,4 +1,6 @@
 import type { Executor, Tx } from '@offscreen/db';
+import { and, eq } from 'drizzle-orm';
+import { storytellerProfileRevision } from '../db/tables/index.js';
 import { exactRevision, lockRoot, roleOf, skillIdsOf } from '../db/queries.js';
 import { accessOf, decideSelection } from './sharing.js';
 import type { WriterFacingSettingsV1 } from '../settings/writer-facing.js';
@@ -88,4 +90,25 @@ export async function readProfileRevision(
     skillVersionIds: await skillIdsOf(db, row.id),
     creativeDefaults: creativeDefaultsOf(row.creativeDefaults),
   };
+}
+
+/**
+ * The pin of one profile's revision number. Like `readProfileRevision` it
+ * checks no ownership, visibility or archive state; `undefined` when the
+ * profile has no such revision.
+ */
+export async function readRevisionPin(
+  db: Executor,
+  input: { profileId: string; revision: number },
+): Promise<ProfilePin | undefined> {
+  const [row] = await db
+    .select({ id: storytellerProfileRevision.id })
+    .from(storytellerProfileRevision)
+    .where(
+      and(
+        eq(storytellerProfileRevision.profileId, input.profileId),
+        eq(storytellerProfileRevision.revision, input.revision),
+      ),
+    );
+  return row && { profileId: input.profileId, revisionId: row.id };
 }

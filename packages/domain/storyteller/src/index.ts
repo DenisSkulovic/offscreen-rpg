@@ -45,6 +45,7 @@ export type { ProfileContent } from './profiles/schemas.js';
 export {
   profilePinSchema,
   readProfileRevision,
+  readRevisionPin,
   requireSelectableProfileInTransaction,
 } from './profiles/selection.js';
 export type {
