@@ -19,6 +19,17 @@ export type WorkingArea = 'candidate' | 'scratch';
 const LONE_SURROGATE =
   /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 
+/** A backslash, an ASCII control character or DEL: none can appear in a path. */
+function hasBackslashOrControl(path: string): boolean {
+  for (const character of path) {
+    const code = character.codePointAt(0) ?? 0;
+    if (character === '\\' || code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Logical path of a mount-relative path: '' is the root, `undefined` a path no document
  * can have (empty or dot segments, backslash, control characters, non-NFC, over 1024 bytes).
@@ -35,8 +46,7 @@ export function toWorkingPath(path: string): string | undefined {
   if (LONE_SURROGATE.test(trimmed) || trimmed !== trimmed.normalize('NFC')) {
     return undefined;
   }
-  // eslint-disable-next-line no-control-regex -- reject ASCII control characters in paths
-  if (/[\\\u0000-\u001f\u007f]/.test(trimmed)) {
+  if (hasBackslashOrControl(trimmed)) {
     return undefined;
   }
   const segments = trimmed.split('/');

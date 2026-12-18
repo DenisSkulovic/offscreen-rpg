@@ -13,9 +13,21 @@ export type PathReason =
   | 'dot-segment'
   | 'forbidden-character';
 
-// C0, DEL, C1 controls, backslash and colon.
-// eslint-disable-next-line no-control-regex -- control characters are exactly what is refused
-const FORBIDDEN = /[\u0000-\u001f\u007f-\u009f\\:]/u;
+/** C0, DEL and C1 controls, backslash and colon are refused. */
+function hasForbiddenCharacter(path: string): boolean {
+  for (const character of path) {
+    const code = character.codePointAt(0) ?? 0;
+    if (
+      code <= 0x1f ||
+      (code >= 0x7f && code <= 0x9f) ||
+      character === '\\' ||
+      character === ':'
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /** Returns the first violated rule, or `undefined` for a valid path. Never normalizes. */
 export function pathViolation(path: string): PathReason | undefined {
@@ -34,7 +46,7 @@ export function pathViolation(path: string): PathReason | undefined {
   if (Buffer.byteLength(path, 'utf8') > MAX_PATH_BYTES) {
     return 'too-long';
   }
-  if (FORBIDDEN.test(path)) {
+  if (hasForbiddenCharacter(path)) {
     return 'forbidden-character';
   }
   const segments = path.split('/');

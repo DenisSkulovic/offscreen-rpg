@@ -10,6 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import { parse, parseAllDocuments, stringify } from 'yaml';
 import { execPath } from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
@@ -967,8 +968,11 @@ test('default and explicit --json stdout stay equivalent', () => {
   assert.equal(baseline.exitCode, 0);
   assert.equal(explicit.exitCode, 0);
   assert.equal(defaultOut.join(''), jsonOut.join(''));
-  // eslint-disable-next-line no-control-regex -- assert CLI default output is not colorized
-  assert.doesNotMatch(defaultOut.join(''), /\x1b\[[0-9;]*m/);
+  assert.equal(
+    stripVTControlCharacters(defaultOut.join('')),
+    defaultOut.join(''),
+    'default output is not colorized',
+  );
 });
 
 test('--help exits zero without runner', () => {
@@ -1013,8 +1017,7 @@ test('human status avoids ANSI on stdout', () => {
   const releaseText = out.join('');
   assert.match(releaseText, /env: release/);
   assert.match(releaseText, /cluster: ABSENT/);
-  // eslint-disable-next-line no-control-regex -- assert human status output is not colorized
-  assert.equal(/\x1b\[[0-9;]*m/.test(releaseText), false);
+  assert.equal(stripVTControlCharacters(releaseText), releaseText);
 });
 
 test('human refusal uses formatter stdout without dispatch stderr', () => {
