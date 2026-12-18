@@ -16,7 +16,8 @@ CREATE TABLE "story_attempt" (
 	CONSTRAINT "story_attempt_state_check" CHECK (state in ('admitted', 'running', 'sealed', 'published', 'failed', 'held', 'fenced')),
 	CONSTRAINT "story_attempt_number_check" CHECK (number >= 1),
 	CONSTRAINT "story_attempt_cap_check" CHECK (cap_microusd > 0),
-	CONSTRAINT "story_attempt_failure_reason_check" CHECK ((state = 'failed') = (failure_reason is not null))
+	CONSTRAINT "story_attempt_failure_reason_check" CHECK ((state = 'failed') = (failure_reason is not null)),
+	CONSTRAINT "story_attempt_failure_reason_value_check" CHECK (failure_reason is null or failure_reason in ('work_limit', 'deadline', 'invalid_proposal', 'model_failure', 'cancelled'))
 );
 --> statement-breakpoint
 CREATE TABLE "story_choice" (

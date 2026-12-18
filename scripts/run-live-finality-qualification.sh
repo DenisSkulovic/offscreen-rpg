@@ -26,6 +26,6 @@ pnpm --filter @offscreen/models exec node --test test/integration/openrouter-gen
 echo "=== Story Play live-finality qualification ==="
 pnpm --filter @offscreen/story-play exec sh -c \
   'rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 \
-    build/test/legacy/integration/live-finality-qualification.integration.js'
+    build/test/integration/live-finality-qualification.integration.js'
 
 echo "LIVE-FINALITY-01 qualification PASS"

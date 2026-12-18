@@ -2,7 +2,7 @@ import type {
   Disclosure,
   Invocation,
   Observation,
-} from '../../src/legacy/writing/tool-effects/records.js';
+} from '../../src/writing/tool-effects/records.js';
 // Reusable row helpers for the Story Play native suites. Stories are created through the real
 // Stories operation; the Story Play rows are then seeded directly (`seed*`): no quote, money,
 // command receipt or eligibility check. A test of a command itself uses the funded operations
@@ -26,25 +26,25 @@ import {
   continuationAfter,
   openingAfter,
   persistAdmission,
-} from '../../src/legacy/commands/records.js';
-import { readHead } from '../../src/legacy/commands/eligibility.js';
-import { canonicalIntentJson } from '../../src/legacy/commands/intent.js';
+} from '../../src/commands/records.js';
+import { readHead } from '../../src/commands/eligibility.js';
+import { canonicalIntentJson } from '../../src/commands/intent.js';
 import {
   createFence,
   type FenceIdentity,
-} from '../../src/legacy/writing/attempts/fence.js';
-import { createReadFence } from '../../src/legacy/writing/attempts/read-fence.js';
-import type { Selection } from '../../src/legacy/workspace/capture.js';
-import { discardChange } from '../../src/legacy/workspace/discard.js';
-import { workingFilesystem } from '../../src/legacy/workspace/filesystem.js';
-import type { WorkingArea } from '../../src/legacy/workspace/views.js';
+} from '../../src/writing/attempts/fence.js';
+import { createReadFence } from '../../src/writing/attempts/read-fence.js';
+import type { Selection } from '../../src/workspace/capture.js';
+import { discardChange } from '../../src/workspace/discard.js';
+import { workingFilesystem } from '../../src/workspace/filesystem.js';
+import type { WorkingArea } from '../../src/workspace/views.js';
 import type { Database, Db, Tx } from '@offscreen/db';
 import {
   grepSnapshot,
   workingGrepMount,
   type GrepHost,
   type GrepOutput,
-} from '../../src/legacy/writing/retrieval/grep.js';
+} from '../../src/writing/retrieval/grep.js';
 import type { StoryPlayFixture } from './postgres.js';
 
 let n = 0;

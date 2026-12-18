@@ -1,4 +1,4 @@
-import type { AttemptBinding } from '../../src/legacy/writing/steps/binding.js';
+import type { AttemptBinding } from '../../src/writing/steps/binding.js';
 import { USAGE_OPERATION } from './usage-rows.js';
 
 /** A complete binding; each test names only the fields its step reads. */

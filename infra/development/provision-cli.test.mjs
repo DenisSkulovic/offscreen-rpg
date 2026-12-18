@@ -22,7 +22,7 @@ import {
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const STORY_PLAY_EXEC = join(
   REPO,
-  'packages/domain/story-play/dist/src/legacy/execution/index.js',
+  'packages/domain/story-play/dist/src/execution/index.js',
 );
 const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 const FAKE_MODELS_API_KEY = 'sk-or-v1-' + 'a'.repeat(48);

@@ -1,5 +1,5 @@
 // The provider-free sender (local development and e2e) of `MODELS_SCRIPT_MODULE`: one `submit_proposal` call framed as the provider's
-// completion stream, as in `story-play/test/legacy/integration/durable/attempt.integration.ts`. Every call is
+// completion stream, as in `story-play/test/integration/durable/attempt.integration.ts`. Every call is
 // recorded. A request that does not offer `submit_proposal` is refused.
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';

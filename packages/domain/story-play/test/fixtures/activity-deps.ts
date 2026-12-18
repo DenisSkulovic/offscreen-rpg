@@ -2,9 +2,9 @@
 // does not name fails loudly when an Activity reaches it.
 import { Client, Connection } from '@temporalio/client';
 import type { StepInvoker } from '@offscreen/models/execution';
-import type { RunRef } from '../../src/legacy/writing/attempts/bind.js';
-import type { ActivityRuntime } from '../../src/legacy/activities/runtime.js';
-import type { StoryPlayActivityDeps } from '../../src/legacy/activities/create-activities.js';
+import type { RunRef } from '../../src/writing/attempts/bind.js';
+import type { ActivityRuntime } from '../../src/activities/runtime.js';
+import type { StoryPlayActivityDeps } from '../../src/activities/create-activities.js';
 import { scriptedWorld } from './scripted-world.js';
 
 /** A database every statement of which fails: for tests whose Activity must not reach it. */

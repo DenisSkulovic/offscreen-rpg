@@ -25,32 +25,29 @@ import { createProfile } from '@offscreen/storyteller';
 import {
   composeWriterMission,
   type WriterAttemptIdentity,
-} from '../../src/legacy/writing/compose-mission.js';
-import type {
-  WriterContext,
-  AtHandEntry,
-} from '../../src/legacy/writing/context.js';
-import type { WriterMission } from '../../src/legacy/writing/compose.js';
-import { runWriterTurn } from '../../src/legacy/writing/run.js';
+} from '../../src/writing/compose-mission.js';
+import type { WriterContext, AtHandEntry } from '../../src/writing/context.js';
+import type { WriterMission } from '../../src/writing/compose.js';
+import { runWriterTurn } from '../../src/writing/run.js';
 import type { Db, Tx } from '@offscreen/db';
-import { createFence } from '../../src/legacy/writing/attempts/fence.js';
-import { createReadFence } from '../../src/legacy/writing/attempts/read-fence.js';
-import { workingFilesystem } from '../../src/legacy/workspace/filesystem.js';
+import { createFence } from '../../src/writing/attempts/fence.js';
+import { createReadFence } from '../../src/writing/attempts/read-fence.js';
+import { workingFilesystem } from '../../src/workspace/filesystem.js';
 import type { StoryPlayFixture } from './postgres.js';
 import { withMigrator, type SeededStory } from './rows.js';
 
-import { submitProposalOperation } from '../../src/legacy/writing/tools/submit.js';
+import { submitProposalOperation } from '../../src/writing/tools/submit.js';
 import {
   preparePublication,
   type PreparedPublication,
-} from '../../src/legacy/publication/prepare.js';
-import { publishGenerated } from '../../src/legacy/publication/publish-attempt.js';
-import { commitPreparedOpening } from '../../src/legacy/publication/prepared-opening.js';
+} from '../../src/publication/prepare.js';
+import { publishGenerated } from '../../src/publication/publish-attempt.js';
+import { commitPreparedOpening } from '../../src/publication/prepared-opening.js';
 import {
   readArchiveDocument,
   readArchiveDocuments,
   readDocumentHistory,
-} from '../../src/legacy/reads/archive.js';
+} from '../../src/reads/archive.js';
 
 export {
   preparePublication,

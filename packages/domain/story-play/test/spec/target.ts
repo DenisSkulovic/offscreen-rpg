@@ -392,7 +392,7 @@ export async function loadStoryPlay(): Promise<RootEntry> {
 
 /** Loads the `./inspection` entry. */
 export async function loadInspection(): Promise<InspectionEntry> {
-  const entry: object = await import('../../src/inspection/index.js');
+  const entry: object = await import('../../src/renewal/inspection/index.js');
   if (!provides<InspectionEntry>(entry, ['createInspection'])) {
     throw new Error(NOT_BUILT);
   }
@@ -401,7 +401,7 @@ export async function loadInspection(): Promise<InspectionEntry> {
 
 /** Loads the proposal rules from the `./schemas` entry. */
 export async function loadProposalRules(): Promise<ProposalEntry> {
-  const entry: object = await import('../../src/schemas/index.js');
+  const entry: object = await import('../../src/renewal/schemas/index.js');
   if (!provides<ProposalEntry>(entry, ['checkProposal', 'activityOf'])) {
     throw new Error(NOT_BUILT);
   }

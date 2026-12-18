@@ -1,5 +1,5 @@
 {
-  "id": "960d362d-0b55-4eae-95ca-cd4ad44f4ef8",
+  "id": "b6482188-500c-4b5c-afe2-e20824b2d1e3",
   "prevId": "9449d2f3-ce43-482d-adb3-0e030aa40f5d",
   "version": "7",
   "dialect": "postgresql",
@@ -4303,6 +4303,10 @@
         "story_attempt_failure_reason_check": {
           "name": "story_attempt_failure_reason_check",
           "value": "(state = 'failed') = (failure_reason is not null)"
+        },
+        "story_attempt_failure_reason_value_check": {
+          "name": "story_attempt_failure_reason_value_check",
+          "value": "failure_reason is null or failure_reason in ('work_limit', 'deadline', 'invalid_proposal', 'model_failure', 'cancelled')"
         }
       },
       "isRLSEnabled": false

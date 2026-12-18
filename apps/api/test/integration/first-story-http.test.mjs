@@ -41,7 +41,7 @@ const { createStepInvoker, createTransport } = storyPlay(
   '@offscreen/models/execution',
 );
 const { createActivities } = storyPlay(
-  `${ROOT}packages/domain/story-play/dist/src/legacy/activities/index.js`,
+  `${ROOT}packages/domain/story-play/dist/src/activities/index.js`,
 );
 const { Worker } = from('apps/worker')('@temporalio/worker');
 const { TestWorkflowEnvironment } = from(

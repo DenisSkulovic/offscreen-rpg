@@ -539,7 +539,7 @@ export async function validateLivePlayRoute(root) {
   const route = readLiveRoute(root);
   const storyPlay = join(
     root,
-    'packages/domain/story-play/dist/src/legacy/execution/index.js',
+    'packages/domain/story-play/dist/src/execution/index.js',
   );
   const { writerRouteConfigurationSchema, writerAdmissionPolicy } =
     await import(pathToFileURL(storyPlay).href);
@@ -1005,7 +1005,7 @@ function validateObservabilityRole(values, compose) {
 
 /**
  * The opt-in lines of the API and Web roles. `DEV_INSPECTORS` is a comma-separated list of user IDs,
- * checked as packages/domain/story-play/src/legacy/inspection/config.ts reads it.
+ * checked as packages/domain/story-play/src/inspection/config.ts reads it.
  */
 function validateOptIn(root, role, values) {
   const name = ROLE_FILES[role];

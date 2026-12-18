@@ -10,24 +10,24 @@ import {
   readDocumentAt,
 } from '@offscreen/document-collections';
 import type { Tx } from '@offscreen/db';
-import type { PreparedPublication } from '../../src/legacy/publication/prepare.js';
-import { preparePublication } from '../../src/legacy/publication/prepare.js';
-import { publishGenerated } from '../../src/legacy/publication/publish-attempt.js';
-import type { PublicationResult } from '../../src/legacy/publication/commit.js';
+import type { PreparedPublication } from '../../src/publication/prepare.js';
+import { preparePublication } from '../../src/publication/prepare.js';
+import { publishGenerated } from '../../src/publication/publish-attempt.js';
+import type { PublicationResult } from '../../src/publication/commit.js';
 import {
   createFence,
   type FenceIdentity,
-} from '../../src/legacy/writing/attempts/fence.js';
-import { discardChange } from '../../src/legacy/workspace/discard.js';
-import { workingFilesystem } from '../../src/legacy/workspace/filesystem.js';
-import { createReadFence } from '../../src/legacy/writing/attempts/read-fence.js';
+} from '../../src/writing/attempts/fence.js';
+import { discardChange } from '../../src/workspace/discard.js';
+import { workingFilesystem } from '../../src/workspace/filesystem.js';
+import { createReadFence } from '../../src/writing/attempts/read-fence.js';
 import {
   recordEffect,
   type Invocation,
   type Observation,
-} from '../../src/legacy/writing/tool-effects/records.js';
-import { sealProposal } from '../../src/legacy/publication/submit-proposal.js';
-import type { WorkingArea } from '../../src/legacy/workspace/views.js';
+} from '../../src/writing/tool-effects/records.js';
+import { sealProposal } from '../../src/publication/submit-proposal.js';
+import type { WorkingArea } from '../../src/workspace/views.js';
 import type { StoryPlayFixture } from './postgres.js';
 import {
   alice,
