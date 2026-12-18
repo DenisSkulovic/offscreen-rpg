@@ -18,10 +18,15 @@ import {
   type StoryView,
 } from './reads/story.js';
 import { start, type Started } from './commands/start.js';
+import { eraseStory } from './progress/erase-story.js';
+import {
+  createSubscriptions,
+  type ChangeNotice,
+} from './progress/subscribe.js';
 
 export type { StoryPlayConfig } from './commands/shared.js';
 
-/** The commands of the renewed Story Play; the reads and progress join it with their issues. */
+/** The renewed Story Play: commands, reads, progress and erasure. */
 export interface StoryPlay {
   start(actor: Actor, input: unknown): Promise<Result<Started>>;
   readStart(actor: Actor, clientKey: string): Promise<StartState>;
@@ -56,13 +61,32 @@ export interface StoryPlay {
     actor: Actor,
     at: { storyId: string; passage: number; documentId: string },
   ): Promise<Result<readonly { version: number; passage: number }[]>>;
+  /** Trusted operation, called by the story's erasure (SP-130, SP-131). */
+  eraseStory(storyId: string): Promise<void>;
+  subscribe(
+    actor: Actor,
+    storyId: string,
+    signal: AbortSignal,
+  ): Promise<Result<AsyncIterable<ChangeNotice>>>;
 }
 
 /** Only the user id of an actor is used; anything else on the object is not Story Play's. */
 const who = (actor: Actor): Actor => ({ userId: actor.userId });
 
-export function createStoryPlay(config: StoryPlayConfig): StoryPlay {
+export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
+  const subscriptions = createSubscriptions(given.db);
+  // Every notice reaches this process's subscribers first, then the configured sink (SP-180).
+  const config: StoryPlayConfig = {
+    ...given,
+    notify: (storyId) => {
+      subscriptions.announce(storyId);
+      return given.notify(storyId);
+    },
+  };
   return {
+    subscribe: (actor, storyId, signal) =>
+      subscriptions.subscribe(who(actor), storyId, signal),
+    eraseStory: (storyId) => eraseStory(config, storyId),
     start: (actor, input) => start(config, who(actor), input),
     readStart: (actor, clientKey) => readStart(config, who(actor), clientKey),
     choose: (actor, input) => choose(config, who(actor), input),
