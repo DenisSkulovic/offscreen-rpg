@@ -12,8 +12,9 @@ const ENDABLE = new Set(['running', 'sealed', 'failed']);
 
 /**
  * A known failure (SP-46, SP-172): the attempt is `failed` with its reason and the operation is
- * closed as failed under this execution, in one finance transaction. An attempt that erasure
- * already marked `cancelled` keeps that reason and only has its operation closed.
+ * closed as failed under this execution, in one finance transaction. An attempt with a
+ * cancellation request (SP-131) fails as `cancelled`; one already failed only has its operation
+ * closed.
  */
 export async function failAttempt(
   config: Pick<StoryPlayConfig, 'db' | 'clock'>,
@@ -34,7 +35,7 @@ export async function failAttempt(
         .update(storyAttempt)
         .set({
           state: 'failed',
-          failureReason: reason,
+          failureReason: row.cancelRequestedAt === null ? reason : 'cancelled',
           updatedAt: config.clock().toISOString(),
         })
         .where(eq(storyAttempt.id, context.attemptId));

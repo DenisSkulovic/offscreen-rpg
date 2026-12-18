@@ -4,7 +4,8 @@ import {
 } from '../publication/publish-step.js';
 import { begin } from './begin.js';
 import { failAttempt, holdAttempt } from './close.js';
-import { runStoryteller, type AttemptDeps } from './turn.js';
+import type { AttemptDeps } from './deps.js';
+import { runStoryteller } from './turn.js';
 
 /** SP-80: how a `pending` publication is retried before it is left to recovery. */
 export interface PublishRetry {
@@ -40,6 +41,14 @@ export async function publishSealed(
   }
 }
 
+/** One run of an attempt: who runs it, how publication is retried and the caller's cancellation. */
+export interface AttemptRun {
+  readonly attemptId: string;
+  readonly executionRef: string;
+  readonly retry: PublishRetry;
+  readonly signal: AbortSignal;
+}
+
 export type AttemptEnd =
   | { readonly state: 'published'; readonly passage: number }
   | { readonly state: 'failed' }
@@ -49,15 +58,15 @@ export type AttemptEnd =
 
 /**
  * One attempt (SP-50): begin, the Storyteller's turn, then publication or a recorded end. A known
- * failure closes the operation as failed; an unknown outcome holds the attempt (SP-172).
+ * failure closes the operation as failed; an unknown outcome holds the attempt (SP-172). The
+ * signal is the caller's cancellation (a Temporal cancellation reaches the attempt through it).
  */
 export async function runAttempt(
   deps: AttemptDeps,
-  attemptId: string,
-  executionRef: string,
-  retry: PublishRetry,
+  options: AttemptRun,
 ): Promise<AttemptEnd> {
   const { config } = deps;
+  const { attemptId, executionRef } = options;
   const begun = await begin(config, attemptId, executionRef);
   if (begun.kind === 'other') {
     return { state: 'left', reason: begun.state };
@@ -65,7 +74,7 @@ export async function runAttempt(
   const { context } = begun;
   const policy = config.policy[context.kind][context.mode];
   const deadlineAt = context.startDeadline.getTime() + policy.deadlineMs;
-  const turn = await runStoryteller(deps, context, deadlineAt);
+  const turn = await runStoryteller(deps, context, deadlineAt, options.signal);
   if (turn.kind === 'held') {
     await holdAttempt(config, attemptId);
     return { state: 'held' };
@@ -76,7 +85,14 @@ export async function runAttempt(
       ? { state: 'failed' }
       : { state: 'left', reason: 'ended elsewhere' };
   }
-  const published = await publishSealed(deps, attemptId, executionRef, retry);
+  deps.diagnostics?.({ activity: 'publication', phase: 'start', attemptId });
+  const published = await publishSealed(
+    deps,
+    attemptId,
+    executionRef,
+    options.retry,
+  );
+  deps.diagnostics?.({ activity: 'publication', phase: 'end', attemptId });
   return published.state === 'published'
     ? { state: 'published', passage: published.passage }
     : { state: 'left', reason: `publication ${published.state}` };

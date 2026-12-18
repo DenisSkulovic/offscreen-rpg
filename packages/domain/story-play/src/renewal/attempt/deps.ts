@@ -1,0 +1,26 @@
+import type { StepInvoker } from '@offscreen/models/execution';
+import type { ModelCallInput } from '../model-call/call.js';
+import type { StoryPlayConfig } from '../commands/shared.js';
+import type { AttemptContext } from './context.js';
+
+/** SP-181: one activity of an attempt began or ended; sinks are best effort, wired by the root. */
+export interface DiagnosticEvent {
+  readonly activity: 'model_call' | 'tool_call' | 'publication';
+  readonly phase: 'start' | 'end';
+  readonly attemptId: string;
+}
+
+/** What the composition root provides to run an attempt: money, route and the Storyteller's words. */
+export interface AttemptDeps {
+  readonly config: StoryPlayConfig;
+  readonly invoker: Pick<StepInvoker, 'prepareWire' | 'invoke'>;
+  readonly route: ModelCallInput['route'];
+  readonly quote: ModelCallInput['quote'];
+  readonly diagnostics?: (event: DiagnosticEvent) => void;
+  /** SP-182: streamed model output for the preview (not yet fed: the model call returns whole). */
+  readonly preview?: (attemptId: string, text: string) => void;
+  /** The Storyteller's instructions and the first message, from the step's captured configuration. */
+  readonly orientation: (
+    context: AttemptContext,
+  ) => Promise<{ readonly instructions: string; readonly userInput: string }>;
+}

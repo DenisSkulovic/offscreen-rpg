@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   bindLocalTool,
@@ -14,10 +14,74 @@ import type { AttemptContext } from './context.js';
 
 const MAX_SUBMIT_BYTES = 256 * 1024;
 
+type Proposal = Extract<
+  ReturnType<typeof checkProposal>,
+  { ok: true }
+>['proposal'];
+
+/** What is wrong with a proposal that passed its own rules: the workspace and the Library's state. */
+async function problemsOf(
+  db: Db,
+  context: AttemptContext,
+  proposal: Proposal,
+): Promise<string[]> {
+  const files = new Set(
+    (await liveFiles(db, context.stepId)).map((f) => f.path),
+  );
+  const named = [
+    ...('file' in proposal.passage ? [proposal.passage.file] : []),
+    ...proposal.publish.map((p) => p.file),
+  ];
+  const problems = named
+    .filter((file) => !files.has(normalize(file)))
+    .map((file) => `${file}: the workspace has no such file`);
+  if (
+    problems.length === 0 &&
+    (await proposalBeyondSpoilerLimit(
+      db,
+      context.storyId,
+      context.actorId,
+      proposal,
+    ))
+  ) {
+    problems.push(
+      'spoiler-limit: the Library holds too many spoiler documents',
+    );
+  }
+  return problems;
+}
+
+/** Stores the proposal and seals a running attempt that nobody asked to cancel; false if it ended. */
+async function seal(
+  db: Db,
+  context: AttemptContext,
+  proposal: Proposal,
+): Promise<boolean> {
+  const [sealed] = await db
+    .update(storyAttempt)
+    .set({ state: 'sealed', proposal, updatedAt: new Date().toISOString() })
+    .where(
+      and(
+        eq(storyAttempt.id, context.attemptId),
+        eq(storyAttempt.state, 'running'),
+        isNull(storyAttempt.cancelRequestedAt),
+      ),
+    )
+    .returning({ id: storyAttempt.id });
+  if (sealed !== undefined) {
+    return true;
+  }
+  const [now] = await db
+    .select({ state: storyAttempt.state })
+    .from(storyAttempt)
+    .where(eq(storyAttempt.id, context.attemptId));
+  return now?.state === 'sealed';
+}
+
 /**
  * The Storyteller's `submit` (SP-61, SP-62): the proposal is checked against its rules, the
  * workspace and the Library's state, so every problem is correctable before the seal; a
- * proposal that passes is stored and the attempt is `sealed`, in one transaction.
+ * proposal that passes is stored and the attempt is `sealed`, in one statement.
  */
 export function submitBinding(
   db: Db,
@@ -42,30 +106,7 @@ export function submitBinding(
           checked.problems.join('; '),
         );
       }
-      const { proposal } = checked;
-      const files = new Set(
-        (await liveFiles(db, context.stepId)).map((f) => f.path),
-      );
-      const named = [
-        ...('file' in proposal.passage ? [proposal.passage.file] : []),
-        ...proposal.publish.map((p) => p.file),
-      ];
-      const problems = named
-        .filter((file) => !files.has(normalize(file)))
-        .map((file) => `${file}: the workspace has no such file`);
-      if (
-        problems.length === 0 &&
-        (await proposalBeyondSpoilerLimit(
-          db,
-          context.storyId,
-          context.actorId,
-          proposal,
-        ))
-      ) {
-        problems.push(
-          'spoiler-limit: the Library holds too many spoiler documents',
-        );
-      }
+      const problems = await problemsOf(db, context, checked.proposal);
       if (problems.length > 0) {
         throw new LocalToolRefusal(
           'recoverable',
@@ -73,24 +114,8 @@ export function submitBinding(
           problems.join('; '),
         );
       }
-      const [sealed] = await db
-        .update(storyAttempt)
-        .set({ state: 'sealed', proposal, updatedAt: new Date().toISOString() })
-        .where(
-          and(
-            eq(storyAttempt.id, context.attemptId),
-            eq(storyAttempt.state, 'running'),
-          ),
-        )
-        .returning({ id: storyAttempt.id });
-      if (sealed === undefined) {
-        const [now] = await db
-          .select({ state: storyAttempt.state })
-          .from(storyAttempt)
-          .where(eq(storyAttempt.id, context.attemptId));
-        if (now?.state !== 'sealed') {
-          throw new LocalToolRefusal('failed', 'attempt-ended');
-        }
+      if (!(await seal(db, context, checked.proposal))) {
+        throw new LocalToolRefusal('failed', 'attempt-ended');
       }
       return { sealed: true } as const;
     },

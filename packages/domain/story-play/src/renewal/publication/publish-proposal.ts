@@ -260,11 +260,8 @@ export async function publish(
   const { proposal, texts } = sealed;
   const { attempt, step } = row;
   const { storyId } = step;
-  const { library, edition: base } = await currentEdition(
-    tx,
-    storyId,
-    attempt.actorId,
-  );
+  const current = await currentEdition(tx, storyId, attempt.actorId);
+  const { library, edition: base } = current;
   const live = await liveDocuments(tx, library, base);
   if (await beyondSpoilerLimit(tx, library, proposal, live)) {
     throw new Error('invalid proposal: spoiler-limit');
@@ -276,7 +273,7 @@ export async function publish(
     files: texts.files,
   });
   const number = step.base + 1;
-  const capture = captureSchema.parse(step.capture);
+  const { profile, effectiveSettings } = captureSchema.parse(step.capture);
   await tx.insert(storyPassage).values({
     storyId,
     number,
@@ -284,8 +281,8 @@ export async function publish(
     textId: await putText(tx, storyId, texts.passage),
     options: proposal.options,
     provenance: 'generated',
-    profileRevision: capture.profile.revision,
-    settings: capture.effectiveSettings,
+    profileRevision: profile.revision,
+    settings: effectiveSettings,
     libraryEdition: edition,
     atHand: proposal.atHand,
     stepId: step.id,

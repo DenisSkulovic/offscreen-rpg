@@ -209,6 +209,8 @@ export const storyAttempt = pgTable(
     operationId: uuid('operation_id').notNull(),
     capMicrousd: bigint('cap_microusd', { mode: 'number' }).notNull(),
     executionRef: text('execution_ref'),
+    /** Erasure's request that a running attempt stop and fail as cancelled (SP-131). */
+    cancelRequestedAt: ts('cancel_requested_at'),
     startDeadline: ts('start_deadline').notNull(),
     proposal: jsonb('proposal'),
     createdAt: ts('created_at').notNull().defaultNow(),

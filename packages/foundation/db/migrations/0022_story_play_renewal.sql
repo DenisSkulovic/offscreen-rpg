@@ -8,6 +8,7 @@ CREATE TABLE "story_attempt" (
 	"operation_id" uuid NOT NULL,
 	"cap_microusd" bigint NOT NULL,
 	"execution_ref" text,
+	"cancel_requested_at" timestamp with time zone,
 	"start_deadline" timestamp with time zone NOT NULL,
 	"proposal" jsonb,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,

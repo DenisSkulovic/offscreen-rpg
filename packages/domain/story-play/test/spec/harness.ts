@@ -714,7 +714,7 @@ export async function provision(
       await sql('revoke select on entitlement_feature from game_runtime');
     }
 
-    const play = createStoryPlay({
+    const config: Parameters<typeof createStoryPlay>[0] = {
       db: fixture.runtime,
       release: starter.release,
       policy,
@@ -733,7 +733,8 @@ export async function provision(
         }
       },
       clock: () => clock.now(),
-    });
+    };
+    const play = createStoryPlay(config);
 
     const revisionOf = async (profileId: string, revisionId: string) => {
       const [row] = await sql<{
@@ -796,6 +797,7 @@ export async function provision(
     const inspectionEntry = await loadInspection().catch(() => undefined);
     const driver = createDriver({
       db: fixture.runtime,
+      config: { ...config, release: starter.release },
       play,
       started,
       clock,
