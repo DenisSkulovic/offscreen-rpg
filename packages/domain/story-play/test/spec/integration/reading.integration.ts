@@ -576,12 +576,22 @@ describe('reading the Library as of a passage', () => {
     // The Library already holds 5,000 spoiler-sensitive documents; publishing them through
     // attempts would exceed the per-step work limits, which this case does not test.
     await h.seedLibrary(owner, storyId, batch(0, 5000));
-    const passage = 1;
-    // The 5,001st spoiler-sensitive document is refused and writes nothing.
-    await assert.rejects(
-      advance(owner, storyId, passage, publishing('More.', batch(5000, 1))),
-      /spoiler-limit/,
-    );
+    // The 5,001st spoiler-sensitive document is refused (SP-62) each time it is proposed, so the
+    // work runs out after a refused submission: an invalid proposal (SP-46) that writes nothing.
+    const { attemptId } = await choose(owner, storyId, 1);
+    const [writes, submit] = publishing('More.', batch(5000, 1));
+    assert.ok(writes !== undefined && submit !== undefined);
+    const limit = h.policy.continuation.scripted.steps;
+    const stubborn = h.storyteller([
+      writes,
+      ...Array.from({ length: limit + 2 }, () => submit),
+    ]);
+    assert.deepEqual(await h.runAttempt(attemptId, stubborn), {
+      state: 'failed',
+      reason: 'invalid_proposal',
+    });
+    const view = await viewOf(owner, storyId);
+    assert.equal(view.passage?.number, 1, 'no passage was published');
   });
 
   it('SP-96 a listing page never ends at, or counts, a withheld document', async () => {
