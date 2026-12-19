@@ -338,7 +338,12 @@ describe('serialization with Stories and Usage', () => {
             lastAttempt(),
             h.storyteller(submitting({})),
           );
-          assert.equal(end.state, 'fenced');
+          // Revocation cancels the run (SP-64); one revoked after its last check is fenced at publication.
+          assert.ok(
+            end.state === 'fenced' ||
+              (end.state === 'failed' && end.reason === 'cancelled'),
+            JSON.stringify(end),
+          );
         }
         assert.deepEqual(await h.play.readStory(member, storyId), {
           refused: 'not_found',
