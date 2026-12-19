@@ -1,4 +1,8 @@
-import { createSubscriber, type RedisClient } from '@offscreen/cache';
+import {
+  createRedisClient,
+  createSubscriber,
+  type RedisClient,
+} from '@offscreen/cache';
 import { readStarterRelease } from '@offscreen/content-packages';
 import type { Db } from '@offscreen/db';
 import { createObjectStorage } from '@offscreen/object-storage';
@@ -9,11 +13,17 @@ import {
   createChangeHub,
   createInspection,
   createPreviewHub,
+  receivePreviews,
+  type PreviewSink,
 } from '@offscreen/story-play/inspection';
 import { startAttemptWith } from '@offscreen/story-play/worker';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
-import { readInspectionConfig, readStoryConfig } from '../config/env.schema.js';
+import {
+  readInspectionConfig,
+  readPreviewSubscriberUrl,
+  readStoryConfig,
+} from '../config/env.schema.js';
 import { traceIntoExecutions } from './execution-trace.js';
 import type { StoryRuntimeDependencies } from '../modules/story-play/story-play.providers.js';
 
@@ -60,11 +70,12 @@ export async function createStoryRuntime(
     .parse(env.OFFSCREEN_DEPLOYMENT);
   const start = startAttemptWith(client, taskQueue);
   const changes = createChangeHub();
+  const previews = createPreviewHub();
   const inspection = createInspection({
     db,
     deployment: deployment === 'development-poc' ? 'development' : 'release',
     allowlist: inspectionConfig.DEV_INSPECTORS ?? [],
-    previews: createPreviewHub(),
+    previews,
     changes,
   });
   const storyPlay = createStoryPlay(
@@ -94,6 +105,10 @@ export async function createStoryRuntime(
       logger.warn('story notices unavailable');
       return undefined;
     });
+  // The Worker's previews, on the dedicated user: only with inspection and its own setting.
+  const stopPreviews = inspection
+    ? openPreviews(env, logger, previews.sink)
+    : Promise.resolve(undefined);
   let closed: Promise<void> | undefined;
   return {
     release,
@@ -104,6 +119,7 @@ export async function createStoryRuntime(
     close: () =>
       (closed ??= (async () => {
         await (await stopNotices)?.().catch(() => undefined);
+        await (await stopPreviews)?.().catch(() => undefined);
         subscriber.close();
         objects.destroy();
         await connection.close();
@@ -120,4 +136,34 @@ function openHintSubscribers(redis: RedisClient, logger: Logger) {
   const connected = subscriber.connect();
   connected.catch(report);
   return { subscriber, connected };
+}
+
+/** Receives the Worker's previews on their own connection; any failure leaves the API running. */
+async function openPreviews(
+  env: Record<string, string | undefined>,
+  logger: Logger,
+  sink: PreviewSink,
+): Promise<(() => Promise<void>) | undefined> {
+  const url = readPreviewSubscriberUrl(env);
+  if (url === undefined) {
+    return undefined;
+  }
+  const report = (): undefined => {
+    logger.warn('preview connection error');
+  };
+  const client = createRedisClient(url, report);
+  try {
+    const subscriber = createSubscriber(client, report);
+    await subscriber.connect();
+    const stop = await receivePreviews(subscriber, sink);
+    return async () => {
+      await stop();
+      subscriber.close();
+      client.destroy();
+    };
+  } catch {
+    report();
+    client.destroy();
+    return undefined;
+  }
 }

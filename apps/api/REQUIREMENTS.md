@@ -47,6 +47,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 - **API-24** An event stream carries the tag as the `owner` query field instead, because a browser event source cannot send headers; the same refusals apply.
 - **API-25** Work that outlives the guard, such as an event stream or a staff disclosure, looks the session up again before it releases a response or a batch, and stops when that session is no longer the one that opened it.
 - **API-26** Developer inspection and staff routes run their additional server-side checks (allow-list, grant, the story's opt-in) before the operation, and a subject the caller is not granted answers the same `404` as a missing one. The rules are owned by [operator and developer access](../../docs/system/identity-and-access.md#operator-and-developer-access) and the owning packages.
+- **API-74** In `development-poc`, with `PREVIEW_SUBSCRIBER_REDIS_URL` naming a Redis user other than the cache's, the API receives the Worker's live previews and offers them to developer inspection ([SP-181](../../packages/domain/story-play/REQUIREMENTS.md#best-effort)); a failing or unavailable preview connection never stops the API or any route. Without the setting no preview exists.
 
 **Rate limits.** Constrained by [performance and capacity](../../docs/system/performance-and-capacity.md#required-behavior).
 

@@ -11,10 +11,9 @@ import {
 } from '@offscreen/models/execution';
 import { createObjectStorage } from '@offscreen/object-storage';
 import { composeStoryPlayConfig, type Mode } from '@offscreen/story-play';
+import { publishPreviewsTo } from '@offscreen/story-play/inspection';
 import {
-  attemptWorkflowsPath,
   composeAttemptDeps,
-  createAttemptActivities,
   providerRouting,
   startAttemptWith,
 } from '@offscreen/story-play/worker';
@@ -22,6 +21,7 @@ import { readStarterRelease } from '@offscreen/content-packages';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
 import { ConfigurationError, type WorkerConfig } from '../config/env.schema.js';
+import { storyPlayWorkload } from './story-play-workload.js';
 
 /** Bounds of one provider exchange; the request bound exceeds the step input bound. */
 const EXCHANGE = {
@@ -185,6 +185,16 @@ export async function createStoryPlayRole(
   cache?.connect().catch(() => {
     log('redis connection error');
   });
+  // Development previews travel on their own Redis user, never on the cache's (WRK-52).
+  const previews =
+    config.PREVIEW_REDIS_URL === undefined
+      ? undefined
+      : createRedisClient(config.PREVIEW_REDIS_URL, () => {
+          log('redis error');
+        });
+  previews?.connect().catch(() => {
+    log('redis connection error');
+  });
   const start = startAttemptWith(client, config.TEMPORAL_TASK_QUEUE);
   const storyPlay = composeStoryPlayConfig({
     db: database.db,
@@ -206,19 +216,21 @@ export async function createStoryPlayRole(
     config: storyPlay,
     routes: config.writerRoutes,
     invokers,
+    ...(previews && { preview: publishPreviewsTo(previews) }),
   });
 
   return {
     dataConverter,
-    workflowsPath: attemptWorkflowsPath,
-    activities: createAttemptActivities({ config: storyPlay, depsFor }),
-    // The recovery schedule is registered here once Story Play's recovery lands (SPR-04 T04).
-    start(): Promise<void> {
-      return Promise.resolve();
-    },
+    ...storyPlayWorkload({
+      client,
+      taskQueue: config.TEMPORAL_TASK_QUEUE,
+      config: storyPlay,
+      depsFor,
+    }),
     checkReady: () => database.checkConnection(),
     async close(): Promise<void> {
       cache?.destroy();
+      previews?.destroy();
       await connection.close();
       await database.close();
       objects.destroy();

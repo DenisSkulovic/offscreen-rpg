@@ -30,6 +30,7 @@ import type { WriterRoute, WriterRoutes } from './schemas/writer-routes.js';
 /** The deadline of one step: the Worker's shutdown grace time exceeds it. */
 export const STEP_DEADLINE_MS = 5 * 60_000;
 
+/** SP-197: the MVP work limits of one attempt, the same for every mode and step kind. */
 const STEP_LIMITS = {
   steps: 40,
   toolCalls: 80,
