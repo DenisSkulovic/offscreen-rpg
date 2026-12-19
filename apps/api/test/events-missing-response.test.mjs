@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { StoryPlayController } from '../dist/src/modules/story-play/story-play.controller.js';
+import { StoryEventsController } from '../dist/src/modules/story-play/story-events.controller.js';
 import { RefusalError } from '../dist/src/http/refusal-codes.js';
 
 const STORY = '11111111-1111-4111-8111-111111111111';
 
 test('API-39 SSE refuses before subscribing when the response object is missing', async () => {
   let subscribeCalls = 0;
-  const controller = new StoryPlayController(
+  const controller = new StoryEventsController(
     {
       subscribe: async () => {
         subscribeCalls += 1;

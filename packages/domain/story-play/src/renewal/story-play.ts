@@ -88,16 +88,24 @@ const who = (actor: Actor): Actor => ({ userId: actor.userId });
 export function createStoryPlay(given: StoryPlayConfig): StoryPlay {
   const subscriptions = createSubscriptions(given.db);
   // Every notice reaches this process's subscribers first, then the configured sink (SP-180).
+  const announce = (storyId: string): void => {
+    subscriptions.announce(storyId);
+    given.changes?.announce(storyId);
+  };
+  const announceAll = (): void => {
+    subscriptions.announceAll();
+    given.changes?.announceAll();
+  };
   const config: StoryPlayConfig = {
     ...given,
     notify: (storyId) => {
-      subscriptions.announce(storyId);
+      announce(storyId);
       return given.notify(storyId);
     },
   };
   return {
     receiveNotices: (source) =>
-      receiveNotices(source, subscriptions.announce, subscriptions.announceAll),
+      receiveNotices(source, announce, announceAll),
     subscribe: (actor, storyId, signal) =>
       subscriptions.subscribe(who(actor), storyId, signal),
     eraseStory: (storyId) => eraseStory(config, storyId),
