@@ -2,7 +2,7 @@
 
 **State:** Proposed
 
-**Standing:** planned 2026-12-20 from the [baselined design](../PROPOSAL.md) (revision 5, `3ff501f83`). [Plan review 01](../reviews/plan-review-01.md) found three High findings, which are closed below; its confirmation is [plan review 01 confirmation](../reviews/plan-review-01-confirmation.md). Not selected.
+**Standing:** planned 2026-12-20 from the [baselined design](../PROPOSAL.md) (revision 5, `3ff501f83`). [Plan review 01](../reviews/plan-review-01.md) found three High findings, all closed; its [confirmation](../reviews/plan-review-01-confirmation.md) approved the plan at `7a38d6464`. Not selected; awaiting the owner's selection.
 
 **Outcome:** Document Collections and Story Play store, read and erase text only through [Text Versioning's store](../../../../packages/foundation/text-versioning/CONTRACT.md#stored-texts); `collection_content`, `story_text` and both content modules are gone; existing rows migrate exactly, in one atomic cutover, or the migration stops.
 

@@ -67,7 +67,7 @@ Order: T01 → T02 ∥ T03.
   - DC bodies shared by several versions, and searchable texts with chunks;
   - an erased story, and a story erased while its opening attempt ran, before any text.
 
-  The seed also covers an erased story that had texts and one that had none (the guard-order cases).
+  The seed also covers an erased story that had texts and one that had none (the guard-order cases). One abort test raises after step 9, while the new composite keys and the old `story_text` keys both exist, and checks that everything rolls back.
 
   It migrates, then checks that every id reads back exactly through the store, that each `created_at` is kept, every reference resolves in its own scope, and every erased story's scope and texts are erased. One abort test per stop case and per assertion family seeds the violation, then checks that the migration raised and that the old tables are unchanged.
 
