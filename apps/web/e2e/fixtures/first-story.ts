@@ -1,6 +1,6 @@
 // Shared browser steps of the T02 specs. Names are the accessible names of the package screens.
 import { readFileSync } from 'node:fs';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect } from './test';
 
 /**
@@ -49,6 +49,19 @@ export async function choosePrepared(
 }
 
 /** The prepared experience's opening passage carries its title (SPW-1, SP-61). */
+/** A passage as read: its heading and its paragraphs, without options or links (SPW-1, SPW-28). */
+export async function passageText(passage: Locator): Promise<string> {
+  const heading = await passage.getByRole('heading').first().innerText();
+  const paragraphs = await passage.getByRole('paragraph').allInnerTexts();
+  return [heading, ...paragraphs].join('\n');
+}
+
+/** One Journal entry: the list item headed by that passage's heading (SPW-28). */
+export const journalEntry = (page: Page, heading: string) =>
+  page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { level: 2, name: heading }) });
+
 export const PREPARED_OPENING_TITLE = 'The Bell Beneath the Tide';
 
 /** Starts the prepared story the form describes and waits for its titled opening passage. */

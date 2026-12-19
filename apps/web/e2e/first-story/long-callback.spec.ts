@@ -4,6 +4,8 @@
 // earlier passage exactly as published. The recall by research is checked by the Story Play suites.
 import {
   choosePrepared,
+  journalEntry,
+  passageText,
   PREPARED_OPENING_TITLE,
   startAndOpen,
 } from '../fixtures/first-story';
@@ -20,7 +22,7 @@ test('the Journal shows an earlier passage exactly as it was published', async (
   await fundUser(stack.funding, user.userId);
   await choosePrepared(page);
   await startAndOpen(page);
-  const first = await page.getByRole('article').innerText();
+  const first = await passageText(page.getByRole('article'));
   const choices = page
     .getByRole('list', { name: 'What you can do' })
     .getByRole('button');
@@ -29,7 +31,9 @@ test('the Journal shows an earlier passage exactly as it was published', async (
     timeout: 60_000,
   });
   await page.getByRole('link', { name: 'Journal' }).click();
-  await expect(
-    page.getByRole('article').filter({ hasText: PREPARED_OPENING_TITLE }),
-  ).toHaveText(first, { useInnerText: true });
+  // The list shows previews; each passage opens on its own page in its exact original text (SPW-29).
+  await journalEntry(page, PREPARED_OPENING_TITLE)
+    .getByRole('link', { name: 'Open passage 1' })
+    .click();
+  expect(await passageText(page.getByRole('article'))).toBe(first);
 });

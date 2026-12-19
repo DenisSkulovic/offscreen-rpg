@@ -1,7 +1,9 @@
 // Acceptance scenario docs/product/scenarios/one-word-story.md, scripted mode, no live model.
 // Beyond the scenario: the start status, one choice, the next passage and the Journal.
 import {
+  journalEntry,
   openLink,
+  passageText,
   startButton,
   startPosts,
   writePrompt,
@@ -26,12 +28,13 @@ test('a one-word prompt begins a story: status, passage, choice, next passage, J
 
   await startButton(page).click();
   await page.waitForURL(/\/stories\/starts\/[^/]+$/);
-  await expect(openLink(page)).toBeVisible();
+  // The status is read at backing-off intervals up to 15 s (STW-26), so the link may appear one read later.
+  await expect(openLink(page)).toBeVisible({ timeout: 30_000 });
   expect(posts).toHaveLength(1);
   await openLink(page).click();
 
   await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
-  const opening = await page.getByRole('article').innerText();
+  const opening = await passageText(page.getByRole('article'));
   const choices = page
     .getByRole('list', { name: 'What you can do' })
     .getByRole('button');
@@ -42,8 +45,6 @@ test('a one-word prompt begins a story: status, passage, choice, next passage, J
   });
 
   await page.getByRole('link', { name: 'Journal' }).click();
-  await expect(page.getByRole('article')).toHaveCount(2);
-  await expect(
-    page.getByRole('article').filter({ hasText: 'Passage 1' }),
-  ).toHaveText(opening, { useInnerText: true });
+  await expect(journalEntry(page, 'Passage 2')).toHaveCount(1);
+  expect(await passageText(journalEntry(page, 'Passage 1'))).toBe(opening);
 });
