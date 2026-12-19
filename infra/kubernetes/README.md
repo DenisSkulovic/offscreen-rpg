@@ -34,6 +34,7 @@ helmfile --environment <env> --selector name=postgres test
 
 ## Known gaps
 
+- No runner collects the KUB-29 acceptance journey yet. Its judge exists: `assessBrowserProof` in [`scripts/repo-tools/stack-browser-proof.mjs`](../../scripts/repo-tools/stack-browser-proof.mjs) refuses health-only evidence and names each missing step; the runner would drive the journeys in `apps/web/e2e` against the environment's route and hand it the result.
 - Temporal, Redis, RabbitMQ, object storage and the telemetry collector are not part of the definition yet (`TMP`, `RDS`, `MQ`, `OS`, `OBR` are expected failures), so the Worker runs only against external Temporal and object storage, and PostgreSQL backups have no destination in the Kind environment.
 - The superseded release source under [`infra/platform/`](../platform/), [`infra/clusters/`](../clusters/README.md), [`infra/environments/`](../environments/README.md) and [`infra/verification/`](../verification/README.md) is not retired yet ([INFRA-REQ-01](../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
 

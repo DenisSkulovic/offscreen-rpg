@@ -35,6 +35,7 @@ Describe the release environment once, as Kubernetes desired state that any conf
 - **KUB-17** If the migration Job fails, the applications are not upgraded and the running version keeps serving ([schema changes](../../docs/system/compatibility-and-delivery.md#schema-changes)). (demonstration)
 - **KUB-18** No command reads or changes the kubeconfig's current context. (inspection)
 - **KUB-19** After apply, one end-to-end smoke check confirms that the route reaches Web, that the API reports ready, and that the database schema is at the expected migration; each platform release also carries its own `helm test` check, named in its set. (demonstration)
+- **KUB-29** An environment is accepted only on a demonstrated participant journey through its route, never on health or smoke results alone: a participant signs in, starts a story, acts, continues, reads it back and forks it; a staff member reads `/control`; another participant is refused that story (401 or 403); and after the API Pod is replaced, the story continues. (not built) (demonstration)
 
 **Data.** Constrained by [durability and recovery](../../docs/system/durability-and-recovery.md#required-behavior).
 

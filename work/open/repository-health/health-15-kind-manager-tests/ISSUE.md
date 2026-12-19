@@ -14,7 +14,7 @@
 ## Requirements
 
 - **Kind of change:** maintenance against the baseline.
-- **Requirements built to:** [KND-8](../../../../infra/kind/REQUIREMENTS.md): creating or deleting the cluster leaves other kubeconfig contexts unchanged; [KUB-18](../../../../infra/kubernetes/REQUIREMENTS.md): no command changes the current context. Neither requires a release create to refuse because a foreign context is current; the create restores the previous context. The [clusters README](../../../../infra/clusters/README.md) describes `up.sh` the same way. Refusing a foreign context applies once the owned cluster exists (commit 578855a3f, owner-reported, made absent-release creation beside a development context legitimate).
+- **Requirements built to:** [KND-8](../../../../infra/kind/REQUIREMENTS.md): deleting the cluster leaves other kubeconfig contexts unchanged; [KUB-18](../../../../infra/kubernetes/REQUIREMENTS.md): no release command reads or changes the current context. Neither requires a release create to refuse because a foreign context is current; the superseded manager restores the previous context, which `infra/kind` does not require (its Not required list). There is no development cluster any more; the allowance goes with the manager when INFRA-REQ-01 retires it. The [clusters README](../../../../infra/clusters/README.md) describes `up.sh` the same way. Refusing a foreign context applies once the owned cluster exists (commit 578855a3f, owner-reported, made absent-release creation beside a development context legitimate).
 - **Verdict:** the test was stale; the code is right. No code changed.
 - **Open questions:** none.
 

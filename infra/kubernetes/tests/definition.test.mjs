@@ -160,6 +160,17 @@ test('KUB-10 the Gateway exposure is a value', () => {
   }
 });
 
+test(
+  'KUB-29 an environment is accepted only on a demonstrated participant journey',
+  { todo: 'KUB-29 (not built)' },
+  () => {
+    const scripts = JSON.parse(
+      readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'),
+    ).scripts;
+    assert.ok(scripts['release:accept'], 'no release acceptance command');
+  },
+);
+
 test('KUB-20 volume claims and database clusters are kept when their release is removed', () => {
   for (const environment of environments()) {
     const durable = render(environment).filter(
