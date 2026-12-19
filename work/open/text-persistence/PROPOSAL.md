@@ -1,6 +1,6 @@
 # Versioned text persistence | design proposal
 
-**State:** Draft (E1, revision 2). **Standing:** [design review 01](reviews/design-review-01.md) of revision 1 (`c46a630dc`) was Changes requested (H1–H4); revision 2 (`20afb5712`) answers every finding ([disposition](#review-01-disposition)), and [design review 02](reviews/design-review-02.md) **approved** it with no blocking finding. Its deferred M1–M4 and L1–L3 go to the plan; M1's two unread call sites were checked by the integrator (`publish-proposal` runs under `publish-step`'s `lockStoryRoot`; `publish-prepared` runs in the transaction that creates the story). Awaiting the owner's baseline decision on D1, D3 and D4. Baseline: `main` a8bd45047 (2026-12-19).
+**State:** Draft (E1, revision 3). **Standing:** review 01 asked for changes to revision 1 (`c46a630dc`); [review 02](reviews/design-review-02.md) approved revision 2 (`20afb5712`). The owner accepted the direction on 2026-12-20, decided D1 and D3, modified D4, and asked for five corrections before final baseline approval. Revision 3 applies them ([owner corrections](#owner-corrections-2026-12-20)); review 03 covers the materially changed safeguards. Baseline: `main` a8bd45047; rechecked against `origin/main` 9f7214fca, which has no change in scope.
 
 **Kind of change:** a requirements change at component level. No product behavior changes, but contract boundaries move: storing, reading and erasing versioned text moves from Document Collections and Story Play into one owner, and SP-130 is made to hold for late writes.
 
@@ -57,7 +57,7 @@ Document Collections                 Story Play
 
 **One owner.** `@offscreen/text-versioning` owns the frame format **and** its persistence: scoped stored texts, delta relationships, bounded reconstruction, integrity states and whole-scope erasure. Consumers own what a text means, who may read it, which texts they reuse, how they serialize writers, and when erasure may happen.
 
-**Logical identity is a stored text id**, a uuid, never a digest. A digest is a content check, not a key and not a credential. A stored text's text, digest and frame never change; erasure removes the frame.
+**Logical identity is a stored text id**, a uuid, never a digest. A digest is a content check, not a key and not a credential. A stored text's text and digest never change, and its frame changes only as the database guard admits: erasure removes it.
 
 **Every text belongs to one scope**, the isolation and erasure boundary, named by its consumer: a story id for Story Play, a collection id for Document Collections. The store knows nothing of stories or collections. Every read, write and erasure names the scope, and a delta base is confined to its scope by a foreign key.
 
@@ -92,34 +92,63 @@ stored_text
   - DC: `collection_document_version (collection_id, body_text_id)` and `collection_search_text (collection_id, text_id)`.
   - SP: `story_passage (story_id, text_id)`. `story_model_call`, `story_tool_call` and `story_workspace_revision` have no story column; they keep a single-column key to `stored_text(id)`, as they have to `story_text(id)` today. Story Play mints every id it stores, in the same transaction and scope, so no caller supplies one. Erasure's reach for these records rests on that, as it does today; a test proves a text of another scope is never stored for them (review M5).
 - **Scope rows are created on first write or first erasure**, so neither consumer changes how it creates stories or collections. The migration backfills the existing ones.
-- **Grants, no trigger.** The runtime gets `SELECT, INSERT` and `UPDATE (base_id, payload, erased_at)` on `stored_text` (exactly Story Play's grant on `story_text` today) and `SELECT, INSERT, UPDATE (erased_at)` on `text_scope`; no `DELETE`. Identity, digest, size, encoding, depth and chain bytes are immutable to the runtime by grant. The check `(payload is null) = (erased_at is not null)` keeps a tombstone without a frame. What grants cannot express, that `erased_at` is never cleared, is the store's own rule, as it is Story Play's rule today (D4).
+- **Immutability is enforced by PostgreSQL (D4).** Two kinds of protection apply:
+  - _Grants._ The runtime gets `SELECT, INSERT` and `UPDATE (base_id, payload, erased_at)` on `stored_text` (exactly Story Play's grant on `story_text` today), and `SELECT, INSERT, UPDATE (erased_at)` on `text_scope`. It gets no `DELETE` or `TRUNCATE` on either. Identity, scope, digest, size, encoding, depth and chain bytes are immutable to the runtime.
+  - _Guard triggers_ (`BEFORE UPDATE` on both tables, `BEFORE INSERT` on `stored_text`) admit only one-way transitions and raise on anything else, whatever role issues the statement:
+    - **`stored_text` update:** the only admitted update is live → erased (`erased_at` set, `payload` and `base_id` null, every other column unchanged). An erased row admits no update, so revival is impossible. A live row's frame can be neither replaced nor rebased.
+    - **`text_scope` update:** only `erased_at` from null to a value. It can never be cleared, and `id` never changes.
+    - **`stored_text` insert:** into a scope whose `erased_at` is set, only an erased row is admitted. A live text can never be added to an erased scope, even by a path that forgot to check.
+  - The triggers are hand-written SQL in the migration, as data sections are. Drizzle does not model them, so a migration test asserts that they exist and that each forbidden transition raises.
+  - **The extension DC-66 will need** is one further admitted update, specified [below](#how-dc-66-is-met-later) and not built now: a live row may become a raw root frame whose `sha256(payload)` equals its unchanged digest, only when its base is erased. PostgreSQL verifies the bytes against the digest, so even that transition cannot replace content.
 
 ## Operations
 
 **Caller contract.** The caller holds, in its transaction, a lock that serializes every write and erasure of the scope. Both consumers already do: Story Play's `lockStoryRoot` and Document Collections' `lockRoot`, taken before any content write. The store takes no row locks of its own. Every statement below is issued after that lock, so in READ COMMITTED each one sees every write and erasure committed before the lock was granted.
 
-| Operation                                       | Runs                                          | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ----------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `prepareText(text, base?)`                      | outside any transaction                       | Digest, full frame, and a delta when a base text is given (today's Story Play `prepareText`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `putTexts(tx, scopeId, prepared[])`             | caller's transaction, under the caller's lock | `insert into text_scope (id) … on conflict do nothing`, then reads `erased_at` in a new statement. In an erased scope each text is stored already erased: id, digest and size, no frame. Otherwise it reads each base's depth, chain bytes, digest, live state and live dependents, keeps a delta only when the base is live, has the prepared digest and `deltaAllowed`/`acceptDelta` admit it (counting dependents added earlier in the same batch), and stores the full frame otherwise, so a write never fails for physical reasons. Returns the new ids in input order. |
-| `liveTextsByDigest(executor, scopeId, digests)` | any executor                                  | The live text id of each digest in the scope, if any. Document Collections' reuse uses it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `readTexts(executor, scopeId, ids)`             | any executor                                  | One recursive statement for all ids, bounded at 33 rows per chain, then a root-first decode with a shared-ancestor memo (64 MiB per call, from DC). Each id is `present` (with its text, possibly empty), `erased`, `missing` or `corrupt`; an id of another scope is `missing`. `CodecBusyError` propagates.                                                                                                                                                                                                                                                                |
-| `eraseScope(tx, scopeId)`                       | caller's transaction, under the caller's lock | `insert into text_scope (id, erased_at) values (…, now()) on conflict (id) do update set erased_at = coalesce(text_scope.erased_at, excluded.erased_at)`. This covers a scope with no texts yet. Then, in a new statement, it tombstones every live text of the scope (frame and base removed). It does no codec work.                                                                                                                                                                                                                                                       |
+| Operation                                       | Runs                                          | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ----------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prepareText(text, base?)`                      | outside any transaction                       | Digest, full frame, and a delta when a base text is given (today's Story Play `prepareText`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `putTexts(tx, scopeId, prepared[])`             | caller's transaction, under the caller's lock | `insert into text_scope (id) … on conflict do nothing`, then reads `erased_at` in a new statement. In an erased scope each text is stored already erased (id, digest, size and the prepared frame's encoding name, depth 0, no frame), and the call reports the scope as erased, so the caller never treats the write as a live result (review 02 M2, L1). Otherwise it reads each base's depth, chain bytes, digest, live state and live dependents, keeps a delta only when the base is live, has the prepared digest and `deltaAllowed`/`acceptDelta` admit it (counting dependents added earlier in the same batch), and stores the full frame otherwise, so a write never fails for physical reasons. Returns `{ erased, ids }`, the new ids in input order. |
+| `liveTextsByDigest(executor, scopeId, digests)` | any executor                                  | The live text id of each digest in the scope, if any; when several live texts share a digest, the earliest by `created_at`, then `id` (review 02 L2). Document Collections' reuse uses it, under `lockRoot`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `readTexts(executor, scopeId, ids)`             | any executor                                  | One recursive statement for all ids, bounded at 33 rows per chain, then a root-first decode with a shared-ancestor memo (64 MiB per call, from DC). Each id is `present` (with its text, possibly empty), `erased`, `missing` or `corrupt`; an id of another scope is `missing`. `CodecBusyError` propagates.                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `eraseScope(tx, scopeId)`                       | caller's transaction, under the caller's lock | `insert into text_scope (id, erased_at) values (…, now()) on conflict (id) do update set erased_at = coalesce(text_scope.erased_at, excluded.erased_at)`. This covers a scope with no texts yet. Then, in a new statement, it tombstones every live text of the scope (frame and base removed). It does no codec work.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
-The `./db` subpath exports `textScope` and `storedText` for the migration registry and for consumers' foreign keys.
+**Entry points (D1).** `@offscreen/text-versioning` stays the codec alone, storage-independent and with its current exports. `@offscreen/text-versioning/store` exports the operations above, for server code. `@offscreen/text-versioning/db` exports `textScope` and `storedText` for the migration registry and consumers' foreign keys. Only the two subpaths import `@offscreen/db` and `drizzle-orm`, so a codec-only importer (the API's error mapping) loads no database code.
 
 **Not in the store:** what a text means, authorization, which earlier text a consumer reuses or uses as a delta base, the search projection and its use as a decode shortcut, when erasure may happen, and how writers are serialized.
 
-**Per-text erasure is not built** (review H2). DC-66 has no caller and its authority and semantics are open, so `eraseTexts` is not designed here. When DC-66 is decided, its design must answer:
+### How DC-66 is met later
 
-- Does erasing a version's body reach every identical body in the collection, or one occurrence only?
-- How do surviving delta dependents of the erased text stay readable? Rewriting them as full frames is the candidate.
-- What happens on `CodecBusyError` during erasure, and what bounds the time spent under the lock?
+DC-66 (erasure of one document version's content) stays a protected requirement. Its operation and authority are not built in this increment, but the storage contract already supports it, so building it later needs **no change of identity, schema or reuse model**. It needs one store operation, one further trigger transition and Document Collections' own operation:
+
+- **Reach follows from DC-66 itself.** DC-66 requires that afterwards "no search or grep returns its text". A byte-identical body in another version or document of the same collection would return that text, so erasure must reach every live occurrence of the content within the collection. Document Collections' digest reuse already gives all those occurrences one text id, so the erasure is one tombstone. Every version and edition holding it then reads `erased`, which is what DC-66 asks. Copies in other collections (copies, forks, adoptions) are other scopes. Whether a withdrawal reaches them is the open question DC-66 already records.
+- **Surviving delta dependents stay readable.**
+  - `eraseTexts(tx, scopeId, ids)`, under `lockRoot`, decodes each live dependent of an erased text (at most 16 direct dependents per text, one at a time) before the tombstone. It then rewrites each one as a **raw** root frame.
+  - The trigger extension admits that rewrite only when the base is erased, the digest and size are unchanged, and `sha256(payload)` equals the digest. PostgreSQL therefore proves that the surviving content is byte-identical.
+  - Dependents further down the chain keep their recorded depth and chain bytes as upper bounds.
+- **Failure is atomic.** A `CodecBusyError` (TV-14) or any other error rolls the whole erasure back: nothing is half-erased, the operation reports a transient failure, and it can be retried. Time under `lockRoot` is bounded by 16 decodes and raw writes per erased text, each at most 8 MiB, plus a batch limit the DC-66 design sets.
+- **Derived data.** Document Collections deletes the erased text's search rows in the same transaction. Reads already join live rows only, so a missed row returns nothing.
+
+What waits for the DC-66 decision: who may invoke it, and whether withdrawal reaches other collections. The store and schema do not.
 
 ### Concurrency and lock order
 
 - The store adds no lock and no serialization. Writes and erasure of one scope are serialized by the consumer's existing root lock, so the dependents bound, base liveness and the erased check hold without row locks. Independent stories and collections never wait on each other.
-- **The late write is fixed by the erased marker, not by a lock.** `eraseStory` and `settle` already serialize on the story root. After this change the erasure leaves `text_scope.erased_at` set, and the late `putTexts` (after the lock, in a new statement) reads it and stores the text already erased.
+- **Every write, scope creation, reuse lookup and erasure runs under the consumer's root lock.** Verified at a8bd45047:
+
+  | Path                                                                                                            | Unit | Lock taken before the text write                                   |
+  | --------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------ |
+  | Model input (`model-call/store.ts`)                                                                             | SP   | `lockStoryRoot`                                                    |
+  | Settlement of a model result (`model-call/settle.ts`)                                                           | SP   | finance transaction, then `lockStoryRoot`                          |
+  | Tool result (`workspace/tool-results.ts`)                                                                       | SP   | `lockStoryRoot`                                                    |
+  | Workspace revision (`workspace/file-commit.ts`)                                                                 | SP   | `lockStoryRoot`                                                    |
+  | Passage publication (`publication/publish-proposal.ts`, via `publish-step.ts`)                                  | SP   | `lockStoryRoot`                                                    |
+  | Prepared opening (`publication/publish-prepared.ts`, via `commands/start-prepared.ts`)                          | SP   | the story is created in the same transaction, then `lockStoryRoot` |
+  | Story erasure (`progress/erase-story.ts`)                                                                       | SP   | `lockStoryRoot`                                                    |
+  | Ordinary and managed edits, including reuse lookup (`documents/edit.ts` `commitEdit`, via `managed/managed.ts`) | DC   | `lockRoot`                                                         |
+
+  Scope creation happens inside `putTexts` and `eraseScope`, so it is covered by the same locks. On its own it is also race-free, because it is a primary-key upsert. There is no new lock, global or otherwise, and no change to who owns a transaction.
+
 - **Lock order:** the [lock order](../../../docs/system/data-integrity.md#invariants) gains one sentence: "The stored-text store takes no locks; its writes run under the owning unit's lock, in that unit's group." Story Play's settlement writes its text after Usage rows (group 6). That order is safe today only because the Usage advisory lock (group 1) serializes every finance transaction; the sentence says so (review M3).
 
 ### Erasure and deduplication
@@ -131,6 +160,23 @@ The `./db` subpath exports `textScope` and `storedText` for the migration regist
 - **Replay and recovery** return committed records whose text reads `erased`; no path reads text from anywhere but `stored_text`.
 - **Authority unchanged.** Story Play's `eraseStory` calls `eraseScope` in place of `eraseStoryTexts`. Document Collections calls no erasure, so DC-66 stays `not built` with no caller.
 
+### Late work after a story is erased
+
+A Story Play attempt notices cancellation by polling between steps (`attempt/cancellation.ts`), outside any lock, so work can be in flight when `eraseStory` commits. The required outcome (SP-130, SP-131, SP-64 and privacy "erasure is not undone"):
+
+- **Money settles regardless of content.** The settlement transaction still reports the provider attempt to Usage and records clearance exactly as now. Settlement never reads or needs the output.
+- **Erased output is never stored readable, returned or copied.** Inside its transaction, after `lockStoryRoot`, settlement re-reads the attempt's `cancel_requested_at`, which erasure sets in the same transaction. Today `settle` reads its `cancelled` flag before the transaction; that is the defect. When the flag is set, settlement:
+  - records the call as `settled`, with no result text, no result digest and its evidence;
+  - writes no text;
+  - returns `failed / cancelled`.
+
+  `model-step` then emits no live preview and returns no observation to the agent, so the output never reaches the continuation, the preview channel or publication.
+
+- **Other in-flight writers** (model input, tool result, workspace revision, publication) recheck the same flag under the story lock. A cancelled attempt writes no content, and the agent receives `cancelled`. Publication already refuses a cancelled attempt (`publish-step`, `Cancelled`), and the plan confirms that this check runs under the lock.
+- **Backstop.** If a path misses its check, the store stores the text erased and reports it, and the `BEFORE INSERT` guard refuses a live text in an erased scope. No missed check can leave readable text.
+- **Inspection** reads stored texts and therefore shows `erased`. Output that was previewed or observed before the erasure committed is a derived copy, which privacy already requires to be disposed of before erasure is reported complete. That obligation is unchanged here.
+- **Erasure before any text exists.** `eraseScope` creates the scope row already erased, so a later first write lands erased.
+
 ## How each consumer changes
 
 **Document Collections.**
@@ -139,7 +185,7 @@ The `./db` subpath exports `textScope` and `storedText` for the migration regist
 - `collection_document_version.body_sha256` becomes `body_text_id`; the digest is read from `stored_text`, which owns it. That join is by primary key, one probe per version row, on paths that already join content by `(collection_id, digest)` today, so the access cost does not grow (review M2). Because reuse is kept, search text and chunks stay one per distinct body, as today.
 - `collection_search_text` and `collection_search_chunk` are keyed by `text_id` in place of digest.
 - Reads map `missing` and `corrupt` to the integrity error (DC-76). `erased` also maps to the integrity error until DC-66 defines its erased read; nothing in DC can erase, so no read sees it.
-- DC writes content under `lockRoot`, as today. The runtime gains `UPDATE (base_id, payload, erased_at)` on content, which `collection_content` does not have. DC never issues such an update (D4).
+- DC writes content under `lockRoot`, as today. The runtime's column grant on stored text now covers Collections content too. The guard trigger admits only live → erased, so arbitrary replacement, rebasing and revival stay impossible at the database, as DC-70 requires today (D4).
 - `collection_content` leaves the `./db` exports (DC-97).
 
 **Story Play.**
@@ -152,26 +198,37 @@ The `./db` subpath exports `textScope` and `storedText` for the migration regist
 
 **Data status (review H4).** No deployment holds data worth preserving outside developer machines. The release definition runs on a local Kind cluster ([deployment](../../../docs/architecture/deployment.md)). Story writing cannot run there yet ([deployment](../../../docs/architecture/deployment.md), "Temporal … not part of it yet"). Public hosting and real customer data need their own authority, which has not been given ([roadmap](../../../ROADMAP.md)). The data that exists is developer data in local Compose and Kind databases. The expand, backfill and contract sequence of `stack-data.md` exists for production-affecting changes and is not needed here (D3).
 
-One forward migration, `0024`, generated by `drizzle-kit`, with a reviewed hand-written data section as migration 0005 has:
+One forward migration, numbered after the Entitlements retirement's `0024` (see [Delivery](#delivery)), generated by `drizzle-kit`, with a reviewed hand-written data section as migration 0005 has:
 
-1. Create `text_scope` and `stored_text` with the grants.
+1. Create `text_scope` and `stored_text`, the grants and the guard triggers.
 2. Scopes: every `story_id` of `story_text` and every `collection_id` of `collection_content`.
-3. Copy `story_text` → `stored_text` with the **same ids**, payloads, encodings, bases, depths, chain bytes and erased states. Stories whose texts are all erased get `text_scope.erased_at`, since `eraseStoryTexts` erased every text at once.
-4. Copy `collection_content` → `stored_text` with a new id per `(collection_id, digest)`, kept in a temporary map; bases are remapped through it. Versions and search rows get their text id through the same map, so a body shared by several versions stays shared exactly.
-5. **Assertions in the same transaction**, each aborting the migration on mismatch:
+3. Copy `story_text` → `stored_text` with the **same ids**, payloads, encodings, bases, depths, chain bytes and erased states.
+4. **Erased stories, from authoritative lifecycle evidence** (review 02 M4). There is no story-level erasure record today, so the migration reads the two facts only `eraseStory` writes:
+   - `story_text.erased_at`: only `eraseStoryTexts` sets it, and it sets it on every text of the story at once.
+   - `story_attempt.cancel_requested_at`: only `eraseStory` sets it.
+
+   Neither revocation nor any other path writes either column. A story with either fact gets `text_scope.erased_at` (the earliest such time), **including a story that had no texts when it was erased**. This applies only to stories with an attempt record; an erasure of a story with no running attempt and no texts leaves no fact in any table. `eraseStory` is exposed to no application caller (only to Story Play's own tests), so no developer database is expected to hold an erased story at all. The migration **stops**, naming counts only, on any genuinely ambiguous case:
+   - a story with both erased and live texts (a leaked late write, or corruption);
+   - a story whose attempt carries `cancel_requested_at` but which still has a live text (a leaked late write).
+
+   It never erases, revives or discards a text to resolve one of these cases.
+
+5. Copy `collection_content` → `stored_text` with a new id per `(collection_id, digest)`, kept in a temporary map; bases are remapped through it. Versions and search rows get their text id through the same map, so a body shared by several versions stays shared exactly.
+6. **Assertions in the same transaction**, each aborting the migration on mismatch:
    - Text rows: counts per scope, and for every source row a target with the same digest, byte length, encoding, payload bytes, erased state and base digest.
    - References: every `collection_document_version` row's `body_text_id` resolves in its collection to a text whose digest equals its old `body_sha256`.
    - Derived rows: the `collection_search_text` count per collection is unchanged, and each row's `text_id` has the digest of its old key. The `collection_search_chunk` count per collection is unchanged.
    - Story Play: every passage, model call, tool call and workspace revision still names an existing text of the same id. Its foreign key is validated on retargeting.
-6. Retarget Story Play's foreign keys, drop `body_sha256` and the digest keys, then drop `story_text` and `collection_content`.
+   - Erasure: every story with erasure evidence has an erased scope, and every text in an erased scope is erased.
+7. Retarget Story Play's foreign keys, drop `body_sha256` and the digest keys, then drop `story_text` and `collection_content`.
 
-**Proof by reconstruction:** a real-PostgreSQL migration test builds the 0023 schema and seeds both old tables with codec-produced raw, zstd and delta chains. The seed includes a 32-deep chain, DC bodies shared by several versions and searchable texts with chunks, an erased Story Play story and an empty text. The test migrates, then checks that every id reads back to the exact original text and digest through the new store, and that every reference-level assertion above holds. A second case seeds a mismatch and checks that the migration aborts and leaves the old tables in place. A read-only reconciliation command decodes and digest-checks every stored text of a database. It is run here only on disposable test databases. Applying the migration to any developer database is the owner's own step; applying it to a shared database is not authorized and not planned.
+**Proof by reconstruction:** a real-PostgreSQL migration test builds the 0023 schema and seeds both old tables with codec-produced raw, zstd and delta chains. The seed includes a 32-deep chain, DC bodies shared by several versions and searchable texts with chunks, an erased Story Play story, a story erased while its opening attempt ran and before any text existed, and an empty text. The test migrates, then checks that every id reads back to the exact original text and digest through the new store, and that every reference-level assertion above holds. Further cases seed a payload mismatch and both ambiguous erasure states, and check that the migration aborts and leaves the old tables in place. A read-only reconciliation command decodes and digest-checks every stored text of a database. It is run here only on disposable test databases. Design approval authorizes neither inspecting nor migrating nor resetting any existing database. Applying the migration to a developer database is the owner's own decision and step. Applying it to a shared database is not authorized and not planned. Whether only developer data exists is for the owner to confirm before any such step.
 
 ## Requirements changes (written before construction)
 
-- **Text Versioning contract:** gains the store's requirements: scoped identity, the four read states, the caller-serialization contract, write admission and fallback, writes into an erased scope, whole-scope erasure and no revival, the 33-row read bound (moved from DC-94), and the exports. TV-18 narrows to the codec. "Not required: storing frames" and the storage exclusions are removed. TV-16 stays: the package remains ESM without top-level `await`, and its new dependencies (`drizzle-orm`, `@offscreen/db`) are already loaded by both CommonJS consumers.
-- **Document Collections:** DC-67, DC-68, DC-70, DC-76, DC-94 and DC-97 are restated against the store. DC-66 stays `not built` and gains the three questions above.
-- **Story Play:** SP-130 names `eraseScope` and covers texts written after the erasure. SP-164 maps the store's states.
+- **Text Versioning contract:** gains the store's requirements: scoped identity, the four read states, the caller-serialization contract, write admission and fallback, writes into an erased scope, whole-scope erasure, the database-enforced transitions and no revival, the 33-row read bound (moved from DC-94), and the exports. TV-18 narrows to the codec. "Not required: storing frames" and the storage exclusions are removed. TV-16 stays: the package remains ESM without top-level `await`, and its new dependencies (`drizzle-orm`, `@offscreen/db`) are already loaded by both CommonJS consumers.
+- **Document Collections:** DC-67, DC-68, DC-70, DC-76, DC-94 and DC-97 are restated against the store. DC-66 stays `not built` and protected; it records the reach, dependent and failure rules [above](#how-dc-66-is-met-later) as its mechanism. DC-70 keeps its database-level meaning, now through the guard trigger.
+- **Story Play:** SP-130 names `eraseScope` and states the complete late-work outcome ([above](#late-work-after-a-story-is-erased)): settlement completes without content, cancelled work stores no readable text and returns none to the continuation, preview or publication. SP-164 maps the store's states, `missing` included.
 - **System:** the lock-order sentence above. `information.md` and `building-blocks.md` show the new owner of stored text.
 
 ## Alternatives considered
@@ -180,28 +237,38 @@ One forward migration, `0024`, generated by `drizzle-kit`, with a reviewed hand-
 - **Store all text in Document Collections** (one-document collections for Story Play). Rejected by the brief and on merit: it would give Story Play's private workspace collection semantics, membership and search it must not have.
 - **A content-addressed store keyed by `(scope, digest)`.** The smallest change for DC, but the digest becomes the identity, Story Play's identities merge, and erasing one occurrence erases every occurrence. Rejected.
 - **A separate physical-payload table with reference counts.** Rejected as unneeded machinery: scope-local reuse plus deltas covers duplicates.
-- **Store-owned row locks and per-text erasure with materialization** (revision 1). Rejected after review 01. No consumer in this increment needs them; both consumers already serialize writers, and per-text erasure has no caller.
+- **Store-owned row locks** (revision 1). Rejected after review 01: both consumers already serialize writers.
+- **Immutability by application convention** (revision 2). Rejected by the owner (D4): grants alone cannot prevent revival or frame replacement.
+- **Per-text erasure built now.** Deferred: DC-66 has no caller. Its mechanism is fixed [above](#how-dc-66-is-met-later), so building it later is no redesign.
 - **A new foundation package** beside the codec, instead of evolving it (D1).
 
 ## Repository footprint (proposed, estimated)
 
 Basis: the line counts of the deleted files are measured (`wc -l` at a8bd45047). The new and adapted lines are estimated from the operations above, where `readTexts` and the admission logic move nearly as they are. The count of DC re-keying sites comes from a grep of `bodySha256`, `body_sha256`, `collection_search_text` and `collection_content` in DC `src/`: 81 references in 9 files, outside the two deleted or rewritten files.
 
-| Unit                                     | Change                                                                                                                                                   | Estimate                                                                            |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `packages/foundation/text-versioning`    | new `src/store/` (tables, put, read, erase scope, digest lookup), `./db` export, CONTRACT, README; unit and real-PostgreSQL tests                        | +260 source, +450 tests, +60 docs                                                   |
-| `packages/platform/document-collections` | delete `content/content.ts` (−401); re-key versions and search in edit, reads, list-by-path, filesystem, adoption, search, grep (81 references, 9 files) | −401, +~170 source; content unit tests move to the store                            |
-| `packages/domain/story-play`             | delete `content/*` (−264) and `db/tables/text.ts` (−69); about 10 callers retargeted                                                                     | −333, +~50 source; content integration tests move to the store; new late-write test |
-| `packages/foundation/db/migrations`      | `0024` SQL and snapshot                                                                                                                                  | generated, plus ~150 hand-written SQL                                               |
-| `tools/db-migrations`                    | registry, schema baseline fixture, migration reconstruction test                                                                                         | +~250 tests; fixture regenerated                                                    |
-| `apps/api`                               | none (already maps `CodecBusyError`)                                                                                                                     | 0                                                                                   |
-| docs                                     | lock order, information view, building blocks                                                                                                            | small edits                                                                         |
+| Unit                                     | Change                                                                                                                                                   | Estimate                                                                                                                |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `packages/foundation/text-versioning`    | new `src/store/` (tables, put, read, erase scope, digest lookup), `./db` export, CONTRACT, README; unit and real-PostgreSQL tests                        | +260 source, +450 tests, +60 docs                                                                                       |
+| `packages/platform/document-collections` | delete `content/content.ts` (−401); re-key versions and search in edit, reads, list-by-path, filesystem, adoption, search, grep (81 references, 9 files) | −401, +~170 source; content unit tests move to the store                                                                |
+| `packages/domain/story-play`             | delete `content/*` (−264) and `db/tables/text.ts` (−69); about 10 callers retargeted                                                                     | −333, +~90 source (in-transaction cancellation rechecks); content integration tests move to the store; race tests R1–R5 |
+| `packages/foundation/db/migrations`      | next-numbered SQL and snapshot, with the guard triggers                                                                                                  | generated, plus ~220 hand-written SQL (data, assertions, triggers)                                                      |
+| `tools/db-migrations`                    | registry, schema baseline fixture, migration reconstruction test                                                                                         | +~250 tests; fixture regenerated                                                                                        |
+| `apps/api`                               | none (already maps `CodecBusyError`)                                                                                                                     | 0                                                                                                                       |
+| docs                                     | lock order, information view, building blocks                                                                                                            | small edits                                                                                                             |
 
-Net hand-written source: about −250 lines (−734 deleted, about +480 added), with one implementation in place of two and erasure that holds for late writes. These are estimates; the plan replaces them with a file map.
+Net hand-written TypeScript source: about −210 lines (−734 deleted, about +520 added), with one implementation in place of two and erasure that holds for late writes. These are estimates; the plan replaces them with a file map.
 
 ## Delivery
 
-Concurrent work: `change/ent-retire-daily-steps` and `design/usg-metering` touch none of these files, and Story Play renewal is already on `main`. The only shared files are the migration stream and its snapshot, so this initiative takes the next migration number at merge time and regenerates if another migration lands first.
+**Concurrent work** (rechecked 2026-12-20 against `origin/main` 9f7214fca, which has no change in this scope since a8bd45047):
+
+| Branch (worktree)                                                               | Shared with TP                                                                                                                                                                                             | Coordination                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `change/ent-retire-daily-steps` (Entitlements retirement)                       | Migration `0024`, its snapshot and journal; `tools/db-migrations` schema baseline fixture and registry identity test; Story Play `test/spec/harness.ts` and `REQUIREMENTS.md` (SP-34, 35, 38, 45, 91, 200) | Its migration goes first. TP rebases on it, generates the next number, and regenerates the snapshot and fixture after the rebase, never by hand-merging them. The harness is merged textually. Its SP edits are different statements. |
+| `change/usg-d02-01-specification-tests`, `design/usg-metering` (Usage metering) | Story Play `REQUIREMENTS.md` (adds SP-202, SP-203); route-allocation tests                                                                                                                                 | Different statements and tests; textual merge only. If Usage takes a migration first, TP takes the number after it.                                                                                                                   |
+| `implementation/story-play-renewal`, `design/story-play-renewal`                | None: nothing ahead of `main`                                                                                                                                                                              | None.                                                                                                                                                                                                                                 |
+
+TP edits Story Play's SP-130 and SP-164, and touches no Usage, Entitlements or Story Play renewal statement. The merge lock and rebase-before-join of the [Git lifecycle](../../../.agents/rules/git-lifecycle.md) cover the migration stream.
 
 Planned issues after baseline (sizes indicative):
 
@@ -209,7 +276,7 @@ Planned issues after baseline (sizes indicative):
 - TP-02: store implementation.
 - TP-03: Story Play cutover.
 - TP-04: Document Collections cutover.
-- TP-05: migration 0024 with the reconstruction test.
+- TP-05: the cutover migration (next free number) with the reconstruction, erasure-evidence and abort tests.
 - TP-06: requirements and documentation reconciliation.
 
 TP-03, TP-04 and TP-05 are one schema change: separate issues for review, one merge.
@@ -229,7 +296,13 @@ Everything below runs on real PostgreSQL except the codec; the codec and consume
   - Erasing an empty scope, then writing, stores the write erased.
   - A write after erasure is stored erased.
   - Rewriting an erased text gets a new id; the old one stays erased and digest reuse does not return it.
-  - **Story Play:** a settlement whose cancellation flag predates an erasure stores its output erased (the late-write test, failing today).
+- **Late work, as real-PostgreSQL race tests with two connections and controlled interleaving:**
+  - R1: erasure commits after settlement read its flag and before its transaction. Usage is settled, the call is `settled` with no result text, no text row exists, `model-step` returns `failed / cancelled`, and the preview sink is never called. This test fails today.
+  - R2: erasure commits after settlement commits. The result text reads `erased`, the next model call is not sent, publication returns `cancelled`, and inspection shows `erased`.
+  - R3: a tool result and a workspace revision each race an erasure. No live text exists afterwards, and the agent receives `cancelled`.
+  - R4: a model input write races an erasure. No live input text exists.
+  - R5: erasure of a story with no texts, then a first write. The write lands erased, and the scope row is erased.
+- **Database guards:** an update of an erased row, a rebase or frame replacement of a live row, clearing a scope's `erased_at`, a live insert into an erased scope, and `DELETE` or `TRUNCATE` by the runtime role are each refused by PostgreSQL.
 - **Derived data:** search and grep never return the text of an erased body, even when its projection row exists (store-level erasure in a test fixture).
 - **Rollback:** a publication transaction that fails after writing texts leaves no texts and no references.
 - **Retained suites:** DC edition, search and grep; Story Play recovery, settlement and publication.
@@ -237,25 +310,33 @@ Everything below runs on real PostgreSQL except the codec; the codec and consume
 
 ## Decisions for the owner
 
-- **D1 Placement.**
-  - _Recommended:_ evolve `@offscreen/text-versioning` to own the store as well as the codec. That is one cohesive package for one frame format and its persistence, which is the architecture law's default ("start as one cohesive package; split only for a concrete reason"). The 33-row read bound stays beside the chain policy it must match.
-  - _Cost:_ TV-18 ("no I/O") narrows to the codec, and the package gains a database dependency.
-  - _Alternative:_ a new foundation package (`@offscreen/text-store`) beside a storage-free codec. It keeps TV-18 whole, at the cost of one more package and a policy split.
-  - The reviewer leans toward the alternative (M1, non-blocking).
-- **D3 Cutover.**
-  - _Recommended:_ one migration that copies, asserts and drops the old tables, with no coexistence period. Only developer data exists (evidence above); the in-migration assertions abort on any mismatch, and the reconstruction test proves the text.
-  - _Alternative:_ expand and contract. The new tables are written and read while the old ones stay read-only for one release, then a later migration drops them. That means two migrations and a release of dual schema, for data that does not need protecting.
-- **D4 Runtime update on Collections content.**
-  - _Recommended:_ accept that the runtime role holds `UPDATE (base_id, payload, erased_at)` on all stored text, Collections' included. This is Story Play's existing grant on `story_text`, and the shared table cannot grant per consumer. DC-70 becomes "the runtime changes content only to erase it, and never revives it". DC issues no update.
-  - _Alternative:_ keep DC-70's grant-level wording by splitting stored text into two physical tables, which reintroduces two copies of the schema. A trigger restricting updates was considered and rejected: a new mechanism class this schema does not use, for a rule grants and one check already nearly express.
+The owner's decisions of 2026-12-20, as applied in revision 3:
 
-D2 of revision 1 is withdrawn. Document Collections keeps today's digest reuse within a collection, so its behavior is unchanged, and erasure reach is left to the DC-66 design. Not asked: who may invoke erasure (unchanged, open), retention periods, any user-facing deletion.
+- **D1 accepted:** evolve `@offscreen/text-versioning`. The codec entry stays storage-independent; persistence is exposed only through the explicit `./store` and `./db` entry points ([Operations](#operations)). Nothing found so far warrants a separate package: no different runtime, trust boundary or dependency closure for the codec importer, which loads no database code.
+- **D3 accepted:** an atomic cutover migration with reconstruction, reference, integrity and erasure verification. Design approval authorizes no migration, inspection or reset of an existing database.
+- **D4 modified:** immutability stays database-enforced. Grants cover no `DELETE`, and the guard triggers admit only one-way transitions ([Schema](#schema)). Neither duplicate tables nor an application-code convention is used.
+
+Still the owner's: confirming that only developer data exists, before any migration step on a database. Not asked: who may invoke erasure, retention periods, any user-facing deletion.
 
 ## Risks
 
 - **Migration of developer databases.** The migration rewrites both content tables. Mitigation: in-migration assertions at row and reference level abort on any mismatch; the reconstruction and abort tests; and a read-only reconciliation command for the owner's own databases.
 - **DC re-keying churn** (81 references) across search and grep is the largest change by lines and the likeliest place for a regression. Mitigation: the existing DC search, grep and exact-read suites stay unchanged as the judge.
+- **Guard triggers are a new mechanism in this schema.** Mitigation: they are small, hand-written and tested transition by transition, and the migration test asserts that they exist after every regeneration.
 - **Caller contract violation.** A future consumer that writes without serializing its scope could exceed the dependents bound or write live text after erasure. The contract is a stated requirement of the store, the store's tests cover both consumers' paths, and a new consumer is reviewed against it.
+
+## Owner corrections (2026-12-20)
+
+| Owner point                       | Where it is answered                                                                                                             |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Late settlement after erasure  | [Late work after a story is erased](#late-work-after-a-story-is-erased); race tests R1–R5 ([Verification](#verification-design)) |
+| 2. Erased scopes in the migration | [Migration](#migration) step 4: authoritative evidence, the story with no texts, and the stop cases                              |
+| 3. DC-66 stays supportable        | [How DC-66 is met later](#how-dc-66-is-met-later): no identity, schema or reuse change needed                                    |
+| 4. Caller-owned locking           | The lock map in [Concurrency and lock order](#concurrency-and-lock-order)                                                        |
+| 5. Concurrent worktrees           | [Delivery](#delivery)                                                                                                            |
+| D4 modified                       | [Schema](#schema): guard triggers; [Decisions](#decisions-for-the-owner)                                                         |
+
+Review 02's deferred findings: M2 and L1 are answered in `putTexts`, L2 in `liveTextsByDigest`, M3 by the guard triggers, M4 by migration step 4 and M1 by the lock map. L3, the TV-16 check, is verified before TP-02.
 
 ## Review 01 disposition
 
