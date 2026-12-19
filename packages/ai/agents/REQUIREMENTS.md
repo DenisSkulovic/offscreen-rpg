@@ -121,7 +121,7 @@ Let a domain package give a model a bounded task: alternate model steps with cal
 **Public surface.** The entries of the package's export map are the contract consumers import.
 
 - **AGT-77** `@offscreen/agents/turn` exports at runtime exactly `CONTEXT_CAPS`, `assembleModelContext` and `runTurn`. Nothing else is exported.
-- **AGT-78** `@offscreen/agents/composition` exports at runtime exactly `LocalToolRefusal`, `MASTRA_TOOL_VERSION`, `WORKSPACE_TOOLS_CONFIG`, `bindLocalTool`, `composeAgent`, `settleInvocation`, `skillToolBindings` and `workspaceToolBindings`. Nothing else is exported.
+- **AGT-78** `@offscreen/agents/composition` exports at runtime exactly `FileExistsError`, `FileNotFoundError`, `IsDirectoryError`, `LocalToolRefusal`, `MASTRA_TOOL_VERSION`, `WORKSPACE_TOOLS_CONFIG`, `Workspace`, `bindLocalTool`, `composeAgent`, `settleInvocation`, `skillToolBindings` and `workspaceToolBindings` (the Mastra names per AGT-79). Nothing else is exported.
 
 ## Invariants
 
