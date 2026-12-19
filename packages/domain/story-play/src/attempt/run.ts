@@ -70,12 +70,18 @@ export async function runAttempt(
   const { attemptId, executionRef } = options;
   const begun = await begin(config, attemptId, executionRef);
   if (begun.kind === 'other') {
-    if (begun.state === 'published') {
-      // SP-82, SP-170: a repeated run of a published attempt returns its passage.
-      const again = await publishStep(config, attemptId, executionRef);
-      if (again.state === 'published') {
-        return again;
-      }
+    if (begun.state === 'published' || begun.state === 'sealed') {
+      // SP-82, SP-175: a repeated run of a sealed or published attempt publishes once or returns its
+      // passage; publication itself refuses an execution that does not own the attempt.
+      const again = await publishSealed(
+        deps,
+        attemptId,
+        executionRef,
+        options.retry,
+      );
+      return again.state === 'published'
+        ? { state: 'published', passage: again.passage }
+        : { state: 'left', reason: `publication ${again.state}` };
     }
     return { state: 'left', reason: begun.state };
   }

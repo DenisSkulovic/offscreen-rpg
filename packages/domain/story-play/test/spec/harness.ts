@@ -160,6 +160,8 @@ export interface Harness {
     storyId: string,
     owner: Actor,
     capabilities: readonly ('read' | 'play')[],
+    /** A participant removed earlier, restored with these capabilities; otherwise a new one. */
+    restored?: Participant,
   ): Promise<Participant>;
   removeMember(storyId: string, owner: Actor, member: Actor): Promise<void>;
   /**
@@ -882,8 +884,8 @@ export async function provision(
       policy,
       participant: (participantOptions) =>
         newParticipant(money, participantOptions),
-      async addMember(storyId, _owner, capabilities) {
-        const member = await newParticipant(money);
+      async addMember(storyId, _owner, capabilities, restored) {
+        const member = restored ?? (await newParticipant(money));
         await sql(
           'insert into story_member (id, story_id, user_id, can_admin, can_read, can_play) values ($1, $2, $3, false, $4, $5)',
           [

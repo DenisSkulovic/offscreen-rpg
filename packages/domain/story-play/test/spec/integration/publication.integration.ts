@@ -491,7 +491,7 @@ describe('publication', () => {
       state: 'fenced',
     });
     assert.equal(await passageCount(h, owner, storyId), 1);
-    await h.addMember(storyId, owner, ['read', 'play']);
+    await h.addMember(storyId, owner, ['read', 'play'], member);
     await h.recover({ executionEnded: true });
     assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
       state: 'fenced',
