@@ -12,8 +12,8 @@ import {
   documentOptions,
   documentsOptions,
   historyOptions,
-  latestPublicationOptions,
-  publicationsOptions,
+  latestPassageOptions,
+  passagesOptions,
   type StoryArchive,
 } from '../queries';
 
@@ -36,7 +36,7 @@ export interface LoadArchiveInput {
   searchParams: Record<string, string | string[] | undefined>;
 }
 
-/** Either the address of the latest publication, or the reads that render the first view. */
+/** Either the address of the latest passage, or the reads that render the first view. */
 export type ArchiveFirstView =
   | { kind: 'redirect'; href: string }
   | { kind: 'render'; initial: DehydratedState };
@@ -76,36 +76,31 @@ export async function loadArchive(
 
   if (address.kind === 'latest') {
     const latest = await client
-      .query(once(latestPublicationOptions(archive)))
+      .query(once(latestPassageOptions(archive)))
       .catch(() => undefined);
-    if (latest) {
+    const newest = latest?.items[0];
+    if (newest) {
       return {
         kind: 'redirect',
-        href: archiveHref(input.storyId, {
-          publicationId: latest.publicationId,
-        }),
+        href: archiveHref(input.storyId, { passage: newest.number }),
       };
     }
   }
-  if (address.kind === 'publication') {
-    const { publicationId, open } = address;
+  if (address.kind === 'passage') {
+    const { passage, open } = address;
     const ignoreFailure = () => undefined;
     await Promise.all([
+      client.infiniteQuery(once(passagesOptions(archive))).catch(ignoreFailure),
       client
-        .infiniteQuery(once(publicationsOptions(archive)))
-        .catch(ignoreFailure),
-      client
-        .infiniteQuery(once(documentsOptions(archive, publicationId)))
+        .infiniteQuery(once(documentsOptions(archive, passage)))
         .catch(ignoreFailure),
       open &&
         client
-          .query(once(documentOptions(archive, publicationId, open)))
+          .query(once(documentOptions(archive, passage, open)))
           .catch(ignoreFailure),
       open &&
         client
-          .infiniteQuery(
-            once(historyOptions(archive, publicationId, open.documentId)),
-          )
+          .query(once(historyOptions(archive, passage, open.documentId)))
           .catch(ignoreFailure),
     ]);
   }

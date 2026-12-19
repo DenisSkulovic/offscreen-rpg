@@ -25,3 +25,17 @@ export type {
   StartInput,
   StepState,
 } from './shapes.js';
+export {
+  inspectionStepsSchema,
+  libraryDocumentSchema,
+  libraryHistorySchema,
+  libraryPageSchema,
+  passageSummaryPageSchema,
+} from './reads.js';
+export type {
+  InspectionSteps,
+  LibraryDocument,
+  LibraryHistory,
+  LibraryPage,
+  PassageSummaryPage,
+} from './reads.js';

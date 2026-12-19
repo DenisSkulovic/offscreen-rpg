@@ -23,7 +23,7 @@ export function NotAvailable({
       </EmptyHeader>
       {offersLatest ? (
         <Link href={archiveHref(storyId)} className={TEXT_LINK}>
-          Go to the latest publication
+          Go to the latest passage
         </Link>
       ) : null}
     </Empty>
