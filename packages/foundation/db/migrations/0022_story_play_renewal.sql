@@ -203,4 +203,4 @@ REVOKE DELETE ON TABLE "public"."story_passage", "public"."story_choice", "publi
 REVOKE UPDATE ON TABLE "public"."story_passage", "public"."story_choice", "public"."story_setting", "public"."story_workspace_revision", "public"."story_document_class", "public"."story_inspection_audit", "public"."story_text", "public"."story_step", "public"."story_attempt" FROM "game_runtime";--> statement-breakpoint
 GRANT UPDATE ("base_id", "payload", "erased_at") ON TABLE "public"."story_text" TO "game_runtime";--> statement-breakpoint
 GRANT UPDATE ("published_passage") ON TABLE "public"."story_step" TO "game_runtime";--> statement-breakpoint
-GRANT UPDATE ("state", "failure_reason", "execution_ref", "started_at", "proposal", "updated_at") ON TABLE "public"."story_attempt" TO "game_runtime";
+GRANT UPDATE ("state", "failure_reason", "execution_ref", "started_at", "proposal", "cancel_requested_at", "updated_at") ON TABLE "public"."story_attempt" TO "game_runtime";
