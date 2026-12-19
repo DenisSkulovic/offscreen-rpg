@@ -279,8 +279,16 @@ function answer(
 ): Response {
   const step = state.steps[position];
   const effect = `gen-${String(index + 1)}-${Math.random().toString(36).slice(2, 10)}`;
-  if (step === undefined || step.kind === 'failure') {
+  if (step === undefined) {
     return new Response('upstream error', { status: 500 });
+  }
+  if (step.kind === 'failure') {
+    // A known failure: the supplier names the generation and its own record says nothing was charged.
+    KIND_OF_EFFECT.set(effect, { kind: step.kind, cost: '0' });
+    return new Response('upstream error', {
+      status: 500,
+      headers: { 'x-generation-id': effect },
+    });
   }
   switch (step.kind) {
     case 'tools':
