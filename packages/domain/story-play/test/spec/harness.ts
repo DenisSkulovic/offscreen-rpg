@@ -42,6 +42,7 @@ import {
 import { provision as provisionDatabase } from '../fixtures/postgres.js';
 import { REPO_ROOT } from '../fixtures/starter.js';
 import { createDriver } from './attempt-driver.js';
+import { seedLibrary, type SeededDocument } from './seed-library.js';
 import type { AttemptDeps } from '../../src/attempt/index.js';
 import type { StoryPlayConfig } from '../../src/commands/shared.js';
 import { deliverEvidence, holdClearance } from './usage-evidence.js';
@@ -242,6 +243,12 @@ export interface Harness {
     readonly libraryId: string;
     publish(path: string, text: string): Promise<void>;
   }>;
+  /** Adds documents to a story's Library as a publication would, without running attempts. */
+  seedLibrary(
+    owner: Participant,
+    storyId: string,
+    documents: readonly SeededDocument[],
+  ): Promise<void>;
   /** Publishes a new release of the experience behind `pin` (SP-14). */
   reviseExperience(pin: string): Promise<void>;
   /** Changes the policy cap for future admissions (SP-16, SP-22, SP-31). */
@@ -1104,6 +1111,8 @@ export async function provision(
           },
         };
       },
+      seedLibrary: (owner, storyId, documents) =>
+        seedLibrary(fixture.runtime, owner, storyId, documents),
       setCap(kind, mode, cap) {
         (policy[kind][mode] as { cap: Microusd }).cap = cap;
       },

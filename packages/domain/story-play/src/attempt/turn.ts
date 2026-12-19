@@ -100,8 +100,13 @@ export async function runStoryteller(
   if (!composed.ok) {
     throw new Error(`the Storyteller does not compose: ${composed.code}`);
   }
-  const { instructions, userInput } = await deps.orientation(context);
   const cancel = cancellation(deps, context, signal);
+  // SP-64, SP-131: a cancelled attempt reads nothing and sends nothing; erased content cannot be read.
+  await cancel.refresh();
+  if (cancel.isCancelled()) {
+    return { kind: 'failed', reason: 'cancelled' };
+  }
+  const { instructions, userInput } = await deps.orientation(context);
   const runtime = createToolRuntime({
     db,
     storyId: context.storyId,

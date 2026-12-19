@@ -573,16 +573,10 @@ describe('reading the Library as of a passage', () => {
         path: `vault/d${String(from + i)}.md`,
         text: `Secret ${String(from + i)}.`,
       }));
-    let passage = 1;
-    for (let from = 0; from < 5000; from += 200) {
-      await advance(
-        owner,
-        storyId,
-        passage,
-        publishing('Next.', batch(from, 200)),
-      );
-      passage += 1;
-    }
+    // The Library already holds 5,000 spoiler-sensitive documents; publishing them through
+    // attempts would exceed the per-step work limits, which this case does not test.
+    await h.seedLibrary(owner, storyId, batch(0, 5000));
+    const passage = 1;
     // The 5,001st spoiler-sensitive document is refused and writes nothing.
     await assert.rejects(
       advance(owner, storyId, passage, publishing('More.', batch(5000, 1))),
@@ -598,7 +592,8 @@ describe('reading the Library as of a passage', () => {
       text: `Document ${String(i)}.`,
       spoiler: i === 49,
     }));
-    await advance(owner, storyId, 1, publishing('Two.', documents));
+    await h.seedLibrary(owner, storyId, documents);
+    await advance(owner, storyId, 1, publishing('Two.', []));
 
     const first = granted(
       await h.play.readLibrary(owner, { storyId, passage: 2 }),

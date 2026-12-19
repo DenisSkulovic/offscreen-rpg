@@ -235,6 +235,17 @@ describe('development inspection', () => {
       { developer: developer.userId, storyId, granted: false },
     ]);
   });
+});
+
+// Recovery looks at every unfinished attempt of the deployment, so this one runs alone.
+describe('a developer who inspects', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ deployment: 'development' });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
 
   it('SP-143 grants the developer no starting, retrying, spending, publication, recovery or cancellation', async () => {
     const owner = await h.participant();
