@@ -50,12 +50,20 @@ function stub(name, body) {
   chmodSync(join(bin, name), 0o755);
 }
 
+// The kernel may hand a closed ephemeral port out again, so one run never reuses a port: a repeat
+// would collide with the port files an earlier test left in the shared tree.
+const issuedPorts = new Set();
+
 function freePort() {
   return new Promise((resolve) => {
     const probe = createTcp();
     probe.listen(0, '127.0.0.1', () => {
       const { port } = probe.address();
-      probe.close(() => resolve(String(port)));
+      probe.close(() => {
+        if (issuedPorts.has(port)) return resolve(freePort());
+        issuedPorts.add(port);
+        resolve(String(port));
+      });
     });
   });
 }

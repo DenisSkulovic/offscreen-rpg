@@ -29,6 +29,7 @@ The 2026-12-19 audit at `e6c836bb8` ([evidence](evidence/)) found the rules most
 | [HEALTH-07](health-07-real-time-checks/ISSUE.md)        | **Done** (`9f0267a1b`). Real time weighed in every check; atomic while building, affected at handoff, CI runs only reached jobs (docs-only 55 s)    | HEALTH-06                                     |
 | [HEALTH-08](health-08-coverage-floors/ISSUE.md)         | Coverage floors per unit kind (D4); `pnpm coverage` reports the 9 units below them. Open: CI admission and protecting the floors                    | HEALTH-06                                     |
 | [HEALTH-09](health-09-structure-outside-src/ISSUE.md)   | Structure rules for `tools/`, `scripts/`, `infra/**/*.mjs`; cognitive complexity 15; duplication (D5). Existing findings reported, new ones refused | HEALTH-06                                     |
+| [HEALTH-11](health-11-temporal-port-flake/ISSUE.md)     | **Done.** The launcher test's port helper no longer reissues a port, so the Temporal setup test stops colliding with Redis's                        | HEALTH-09                                     |
 
 Order: 06 first, because every landing now waits for CI (owner, 2026-12-19); done. Next 03 and 04. HEALTH-05 (local hooks) was absorbed into 06, which builds the hooks on the shared cache.
 
