@@ -30,6 +30,7 @@
     "history": "compatible-additions"
   },
   "inventionPreset": "custom",
+  "adjustments": ["writer-settings", "invention.places"],
   "locks": [],
   "recommendedProfile": {
     "key": "novelist",

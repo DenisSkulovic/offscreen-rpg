@@ -43,6 +43,7 @@ export interface ExperienceSummary {
   readonly digest: string;
   readonly title: string;
   readonly summary: string;
+  readonly adjustments: readonly string[];
 }
 
 export interface StarterRelease {
@@ -198,6 +199,7 @@ export async function readStarterRelease(
     digest: e.digest,
     title: e.title,
     summary: e.summary,
+    adjustments: e.adjustments,
   }));
   deepFreeze([
     listedTemplates,

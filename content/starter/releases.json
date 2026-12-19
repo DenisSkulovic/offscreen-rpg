@@ -6,6 +6,13 @@
       "key": "bell-beneath-the-tide",
       "version": 1,
       "digest": "f32d828111c5905a966ad626604e779a6016062fa3a271142b13624cebf64c00",
+      "listed": false
+    },
+    {
+      "kind": "experience",
+      "key": "bell-beneath-the-tide",
+      "version": 2,
+      "digest": "b238c8d6820babb2b3d33c8170395526869a42cca293da2ff020008224ff5041",
       "listed": true
     },
     {
