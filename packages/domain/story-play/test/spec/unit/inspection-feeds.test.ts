@@ -2,6 +2,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createChangeHub } from '../../../src/renewal/inspection/change-hub.js';
+import {
+  publishPreviewsTo,
+  receivePreviews,
+} from '../../../src/renewal/inspection/preview-channel.js';
+import { bestEffort } from '../../../src/renewal/inspection/sinks.js';
 import { lineDiff } from '../../../src/renewal/inspection/diff.js';
 import {
   createPreviewHub,
@@ -88,5 +93,75 @@ describe('preview batches', () => {
     assert.ok(batch.from > 1);
     assert.equal(batch.to, PREVIEW_QUEUE_PIECES + 4);
     controller.abort();
+  });
+});
+
+describe('preview across processes', () => {
+  /** A cache with pattern subscription, in memory. */
+  function fakeCache() {
+    const listeners: ((
+      message: string | null,
+      channel: string | null,
+    ) => void)[] = [];
+    return {
+      async publish(channel: string, message: string) {
+        await Promise.resolve();
+        for (const listener of listeners) {
+          listener(message, channel);
+        }
+      },
+      subscribePattern(
+        pattern: string,
+        listener: (message: string | null, channel: string | null) => void,
+      ) {
+        assert.equal(pattern, 'preview:*');
+        listeners.push(listener);
+        return Promise.resolve(() => Promise.resolve());
+      },
+    };
+  }
+
+  it('SP-181 SP-149 a piece published by the Worker reaches the hub, numbered, for its attempt only', async () => {
+    const cache = fakeCache();
+    const hub = createPreviewHub();
+    await receivePreviews(cache, hub.sink);
+    const controller = new AbortController();
+    const batches = iterate(
+      hub.subscribe('a1', controller.signal, () => Promise.resolve(true)),
+    );
+    const publish = publishPreviewsTo(cache);
+    await publish('other', 'x');
+    await publish('a1', 'Hel');
+    await publish('a1', 'lo');
+    assert.deepEqual((await batches.next()).value, {
+      from: 1,
+      to: 2,
+      text: 'Hello',
+    });
+    controller.abort();
+  });
+
+  it('SP-181 a failing publisher and a reconnect change nothing for the attempt', async () => {
+    const hub = createPreviewHub();
+    let listen:
+      ((message: string | null, channel: string | null) => void) | undefined;
+    await receivePreviews(
+      {
+        subscribePattern: (_pattern, listener) => {
+          listen = listener;
+          return Promise.resolve(() => Promise.resolve());
+        },
+      },
+      hub.sink,
+    );
+    listen?.(null, null);
+    listen?.('x', 'not-a-preview-channel');
+    const failing = publishPreviewsTo({
+      publish: () => Promise.reject(new Error('down')),
+    });
+    await assert.rejects(async () => {
+      await failing('a1', 'x');
+    });
+    await bestEffort(() => failing('a1', 'x'));
   });
 });

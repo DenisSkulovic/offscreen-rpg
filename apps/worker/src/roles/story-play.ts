@@ -17,6 +17,7 @@ import {
   type Mode,
 } from '@offscreen/story-play/renewal';
 import { startAttemptWith } from '@offscreen/story-play/worker';
+import { publishPreviewsTo } from '@offscreen/story-play/renewal/inspection';
 import { readStarterRelease } from '@offscreen/content-packages';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
@@ -185,6 +186,16 @@ export async function createStoryPlayRole(
   cache?.connect().catch(() => {
     log('redis connection error');
   });
+  // Development previews travel on their own Redis user, never on the cache's (WRK-52).
+  const previews =
+    config.PREVIEW_REDIS_URL === undefined
+      ? undefined
+      : createRedisClient(config.PREVIEW_REDIS_URL, () => {
+          log('redis error');
+        });
+  previews?.connect().catch(() => {
+    log('redis connection error');
+  });
   const start = startAttemptWith(client, config.TEMPORAL_TASK_QUEUE);
   const storyPlay = composeStoryPlayConfig({
     db: database.db,
@@ -206,6 +217,7 @@ export async function createStoryPlayRole(
     config: storyPlay,
     routes: config.writerRoutes,
     invokers,
+    ...(previews && { preview: publishPreviewsTo(previews) }),
   });
 
   return {
@@ -219,6 +231,7 @@ export async function createStoryPlayRole(
     checkReady: () => database.checkConnection(),
     async close(): Promise<void> {
       cache?.destroy();
+      previews?.destroy();
       await connection.close();
       await database.close();
       objects.destroy();

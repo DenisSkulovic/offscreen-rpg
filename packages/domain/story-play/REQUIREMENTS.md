@@ -217,7 +217,7 @@ Values marked **Policy** are proposed by the tech lead to satisfy the requiremen
 ## Best effort
 
 - **SP-180** A change notice to an open browser is attempted after every commit that changes what the story view shows. A lost notice is recovered by the next read.
-- **SP-181** Live preview of model output to a designated developer (SP-140) is attempted ([the model work it ran](../../../docs/product/experience/operator-investigation.md#required-behavior)). Its loss never blocks, retries, settles or cancels paid work, and it is never evidence.
+- **SP-181** Live preview of model output to a designated developer (SP-140) is attempted ([the model work it ran](../../../docs/product/experience/operator-investigation.md#required-behavior)). Its loss never blocks, retries, settles or cancels paid work, and it is never evidence. The Worker publishes each piece on a per-attempt channel of the dedicated preview user, and the process that serves developer inspection receives the pieces of every attempt and offers them to its hub, so a preview crosses from the Worker to the developer's stream; the hub numbers the pieces (SP-149).
 - **SP-182** Activity diagnostics (start and end of each durable activity, metadata only) are reported to the host ([diagnosability](../../../docs/system/observability-and-operability.md#required-behavior)). A failing report never changes an activity's result.
 
 ## Not required
