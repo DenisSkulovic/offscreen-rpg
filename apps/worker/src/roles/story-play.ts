@@ -16,15 +16,12 @@ import {
   providerRouting,
   type Mode,
 } from '@offscreen/story-play/renewal';
-import {
-  attemptWorkflowsPath,
-  createAttemptActivities,
-  startAttemptWith,
-} from '@offscreen/story-play/worker';
+import { startAttemptWith } from '@offscreen/story-play/worker';
 import { readStarterRelease } from '@offscreen/content-packages';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
 import { ConfigurationError, type WorkerConfig } from '../config/env.schema.js';
+import { storyPlayWorkload } from './story-play-workload.js';
 
 /** Bounds of one provider exchange; the request bound exceeds the step input bound. */
 const EXCHANGE = {
@@ -213,12 +210,12 @@ export async function createStoryPlayRole(
 
   return {
     dataConverter,
-    workflowsPath: attemptWorkflowsPath,
-    activities: createAttemptActivities({ config: storyPlay, depsFor }),
-    // The recovery schedule is registered here once Story Play's recovery lands (SPR-04 T04).
-    start(): Promise<void> {
-      return Promise.resolve();
-    },
+    ...storyPlayWorkload({
+      client,
+      taskQueue: config.TEMPORAL_TASK_QUEUE,
+      config: storyPlay,
+      depsFor,
+    }),
     checkReady: () => database.checkConnection(),
     async close(): Promise<void> {
       cache?.destroy();

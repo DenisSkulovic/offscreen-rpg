@@ -106,6 +106,7 @@ How each hosted transport meets the host statements. A source is written here wi
 - **WRK-53** Development inspectors are accepted only in the `development-poc` deployment ([development inspection](../../packages/domain/story-play/REQUIREMENTS.md#development-inspection)).
 - **WRK-54** Agent tracing starts only in the `development-poc` deployment, after the role has started. Absent settings leave it off; invalid settings or a failed start leave it off with a fixed diagnostic, and the role keeps running.
 - **WRK-55** When tracing is on, each Activity of the role reaches the tracer, and tracing is shut down after the rest of the role's resources are closed.
+- **WRK-60** The role registers the attempt Workflow and Activities and the recovery Workflow and Activity, and at start ensures Story Play's recovery schedule on its task queue ([SP-110](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)); the Workers of a deployment may all do so. A schedule that cannot be ensured fails startup.
 
 ## Invariants
 
