@@ -1,11 +1,11 @@
 # HEALTH-02 | One archive retention rule, applied by a command and checked
 
 **Type:** Improvement
-**State:** Proposed
-**Blocked:** D2 (which rule) is the owner's.
+**State:** Selected
+**Blocked:** no.
 **Parent:** [Repository health](../EPIC.md)
 **Target branch:** `main`
-**Selected by:** not selected
+**Selected by:** owner, 2026-12-19 (whole epic)
 
 ## Outcome
 

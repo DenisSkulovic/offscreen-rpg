@@ -1,11 +1,11 @@
 # HEALTH-04 | Every requirement statement and every test name each other, checked
 
 **Type:** Improvement
-**State:** Proposed
+**State:** Selected
 **Blocked:** waits for HEALTH-01, so it does not land on a red `main`.
 **Parent:** [Repository health](../EPIC.md)
 **Target branch:** `main`
-**Selected by:** not selected
+**Selected by:** owner, 2026-12-19 (whole epic)
 
 ## Outcome
 

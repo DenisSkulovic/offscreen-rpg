@@ -1,11 +1,11 @@
 # HEALTH-01 | `main` is green by definition, and a red change cannot merge
 
 **Type:** Fix
-**State:** Proposed
-**Blocked:** D1 (branch protection) is the owner's. The format, lint and dependency-rule part is MONO-FIX-INV.
+**State:** Selected
+**Blocked:** no. The format, lint and dependency-rule part is MONO-FIX-INV.
 **Parent:** [Repository health](../EPIC.md)
 **Target branch:** `main`
-**Selected by:** not selected
+**Selected by:** owner, 2026-12-19 (whole epic)
 
 ## Outcome
 

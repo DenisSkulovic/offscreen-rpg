@@ -1,11 +1,11 @@
 # HEALTH-03 | Work records are checked, not trusted
 
 **Type:** Improvement
-**State:** Proposed
-**Blocked:** D3 (STATUS and session minutes) is the owner's.
+**State:** Selected
+**Blocked:** no.
 **Parent:** [Repository health](../EPIC.md)
 **Target branch:** `main`
-**Selected by:** not selected
+**Selected by:** owner, 2026-12-19 (whole epic)
 
 ## Outcome
 

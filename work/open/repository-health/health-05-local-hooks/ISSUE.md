@@ -1,11 +1,11 @@
 # HEALTH-05 | A clone checks its own changes before commit and push, fast
 
 **Type:** Improvement
-**State:** Proposed
+**State:** Selected
 **Blocked:** waits for HEALTH-01. It changes quality-control files, so its join needs `--allow-control-change` bound to its reviewed revision.
 **Parent:** [Repository health](../EPIC.md)
 **Target branch:** `main`
-**Selected by:** not selected
+**Selected by:** owner, 2026-12-19 (whole epic)
 
 ## Outcome
 

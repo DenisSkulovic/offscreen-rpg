@@ -1,6 +1,8 @@
 # Repository health | every obligation that drifts has a trigger and a check
 
-**State:** Proposed. The owner asked for the audit and this plan on 2026-12-19 and paused feature development until the repository is clean. No issue is selected yet.
+**State:** In progress
+
+The owner asked for the audit on 2026-12-19 and paused feature development until the repository is clean. On 2026-12-19 the owner selected the whole epic and approved D1 to D5 as recommended ("commit and push and implement all your recommendations").
 
 ## Outcome
 
@@ -39,7 +41,7 @@ Order: 02 and 03 are documentation tooling and can run beside 01. 04 and 05 add 
 | Old infrastructure installers, and `NOT_BUILT` tests with no markers in the platform sets                                                                                                                                                                                                                                             | [INFRA-REQ-01](../component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md). Most old installers are still the only working path ([standing](evidence/infra-standing.md)). |
 | The Story Play renewal's stale records, worktrees and the 8 stale `(not built)` markers in Story Play Web                                                                                                                                                                                                                             | [SPR-E1](../story-play-renewal/implementation/EPIC.md) closure; HEALTH-03 reports them                                                                                                     |
 
-## Owner decisions this epic needs
+## Owner decisions (approved as recommended, 2026-12-19)
 
 - **D1 Merge gate (HEALTH-01).** Turn on branch protection on `main` requiring Code, Documentation and Structure checks. Recommended. Without it, "green" stays a convention.
 - **D2 Retention (HEALTH-02).** Choose one rule. **Recommended:** keep the automatic two-day deletion (owner decision 2026-12-10) and delete the contradicting owner-gated review in `REPOSITORY-STRUCTURE.md`. The deletion of the 156 overdue folders is then authorized by that rule.
