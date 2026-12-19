@@ -38,8 +38,12 @@ export interface CurrentFile {
   readonly createdAt: Date;
 }
 
+/** A path in the workspace's own form: no leading or trailing slash, and `.` (the root) is empty. */
 export const normalize = (path: string): string =>
-  path.replace(/^\/+/, '').replace(/\/+$/, '');
+  path
+    .split('/')
+    .filter((part) => part !== '' && part !== '.')
+    .join('/');
 
 /** The live files of the step: each path's highest revision, unless it is a deletion. */
 export async function liveFiles(
