@@ -1,12 +1,13 @@
 # Versioned text persistence | design proposal
 
-**State:** Draft (E1, revision 5). **Standing:**
+**State:** Baselined (E1, revision 5). **Standing:**
 
 - Review 01 asked for changes to revision 1 (`c46a630dc`), and [review 02](reviews/design-review-02.md) approved revision 2 (`20afb5712`).
 - The owner accepted the direction on 2026-12-20, decided D1 and D3, modified D4, and asked for five corrections ([owner corrections](#owner-corrections-2026-12-20)).
 - Revision 3 (`f1d49ad16`) applied those corrections. [Review 03](reviews/design-review-03.md) approved its changed safeguards with conditions (R3-H1, R3-M1 to M4).
 - Revision 4 (`1540e024e`) closes those conditions in place. The [closure check](reviews/design-review-03-closure.md) confirmed every condition closed, with two Low items for TP-02.
-- The owner approved the direction and decisions at revision 4 (`e4ebf402d`), subject to two focused corrections (2026-12-20). The owner also adopted the future DC-66 semantics: erasure reaches every occurrence sharing the stored body within its collection, and surviving delta dependents are kept byte for byte. Revision 5 makes the two corrections; their review is [review 04](reviews/design-review-04.md).
+- The owner approved the direction and decisions at revision 4 (`e4ebf402d`), subject to two focused corrections (2026-12-20). The owner also adopted the future DC-66 semantics: erasure reaches every occurrence sharing the stored body within its collection, and surviving delta dependents are kept byte for byte. Revision 5 makes the two corrections. [Review 04](reviews/design-review-04.md) approved them with conditions, and its [confirmation](reviews/design-review-04-confirmation.md) approved their closure at `79ac208b6`.
+- **Baselined 2026-12-20.** This revision is the approved baseline. TP-01 writes it into the requirement sets ([epic plan](implementation/EPIC.md)).
 
 Baseline: `main` a8bd45047; rechecked against `origin/main` 9f7214fca, which has no change in scope.
 
@@ -330,7 +331,7 @@ Everything below runs on real PostgreSQL except the codec; the codec and consume
   - R4: a model input write races an erasure. No live input text exists, and the model is not called.
   - R5: erasure of a story with no texts, then a first write. The write lands erased, and the scope row is erased.
 - **Erasure across encodings:** tombstoning a raw, a zstd, and every level of a multi-level delta chain (depth 1 to 32, each with its depth kept) is admitted by the check constraints and the guard. After whole-scope erasure every former text reads `erased` (owner correction 1).
-- **Scope integrity, negative tests directly against PostgreSQL:** a model call, tool call, workspace revision or passage naming a text of another story; a model call or tool call naming an attempt of another story; an attempt naming a step of another story; a document version, search text or search chunk naming a text of another collection; each nullable Story Play reference left null is admitted (`MATCH SIMPLE`); a delta base in another scope. Each is refused by a foreign key.
+- **Scope integrity, negative tests directly against PostgreSQL:** a model call, tool call, workspace revision or passage naming a text of another story; a model call, tool call or workspace revision naming an attempt of another story; a workspace revision naming a step of another story; an attempt naming a step of another story; a document version, search text or search chunk naming a text of another collection; each nullable Story Play reference left null is admitted (`MATCH SIMPLE`); a delta base in another scope. Each is refused by a foreign key.
 - **Database guards:** erasing a scope twice succeeds and changes nothing; a live insert concurrent with `eraseScope`, issued without any caller lock, either commits first and is erased or is refused (two connections). Each of the following is refused by PostgreSQL: an update of an erased row, a rebase or frame replacement of a live row, clearing a scope's `erased_at`, a live insert into an erased scope, and `DELETE` or `TRUNCATE` by the runtime role are each refused by PostgreSQL.
 - **Derived data:** search and grep never return the text of an erased body, even when its projection row exists (store-level erasure in a test fixture).
 - **Rollback:** a publication transaction that fails after writing texts leaves no texts and no references.
