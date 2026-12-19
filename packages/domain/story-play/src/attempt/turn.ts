@@ -49,6 +49,7 @@ function toolPort(
   context: AttemptContext,
   cancel: ReturnType<typeof cancellation>,
   runtime: ReturnType<typeof createToolRuntime>,
+  submission: { refused: boolean },
 ): TurnPorts['invokeTool'] {
   const event = {
     activity: 'tool_call',
@@ -58,7 +59,11 @@ function toolPort(
     await cancel.refresh();
     await reportActivity(deps, { ...event, phase: 'start' });
     try {
-      return await runtime.invokeTool(call);
+      const outcome = await runtime.invokeTool(call);
+      if (call.toolName === 'submit') {
+        submission.refused = outcome.kind === 'recoverable';
+      }
+      return outcome;
     } finally {
       await reportActivity(deps, { ...event, phase: 'end' });
     }
@@ -109,9 +114,10 @@ export async function runStoryteller(
     signal: cancel.signal,
     refresh: () => cancel.refresh(),
   });
+  const submission = { refused: false };
   const ports: TurnPorts = {
     generateStep: generator.generateStep,
-    invokeTool: toolPort(deps, context, cancel, runtime),
+    invokeTool: toolPort(deps, context, cancel, runtime, submission),
     now: () => deps.config.clock().getTime(),
     isCancelled: cancel.isCancelled,
   };
@@ -125,5 +131,11 @@ export async function runStoryteller(
     },
     ports,
   );
-  return generator.stopped() ?? resultOf(outcome.code);
+  const result = generator.stopped() ?? resultOf(outcome.code);
+  // SP-46: a work limit that ends the attempt after its last submission was refused is an invalid proposal.
+  return submission.refused &&
+    result.kind === 'failed' &&
+    result.reason === 'work_limit'
+    ? { kind: 'failed', reason: 'invalid_proposal' }
+    : result;
 }

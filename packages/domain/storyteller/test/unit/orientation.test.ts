@@ -15,7 +15,14 @@ const opening: StepContext = {
   direction: 'A lighthouse keeper who counts ships.',
   effectiveSettings: { invention: { places: 'allowed' }, tone: ['wry'] },
   task: { kind: 'opening' },
-  atHand: [{ path: '/story/notes.md', title: 'Notes', versionId: 'v1' }],
+  atHand: [
+    {
+      path: '/story/notes.md',
+      title: 'Notes',
+      versionId: 'v1',
+      text: 'Notes text.',
+    },
+  ],
   references: ['tides'],
   limits: { toolCalls: 40, modelCalls: 6 },
 };

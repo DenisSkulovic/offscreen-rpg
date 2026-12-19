@@ -10,30 +10,47 @@ const MAX_PATH = 512;
 
 const pathSchema = z.string().min(1).max(MAX_PATH);
 
-export const proposalSchema = z.strictObject({
-  passage: z.union([
-    z.strictObject({ file: pathSchema }),
-    z.strictObject({
-      text: z
-        .string()
-        .min(1)
-        .refine((text) => text.length <= PASSAGE_UNITS, {
-          error: 'a passage is at most 100,000 UTF-16 code units',
-        }),
-    }),
-  ]),
-  title: z.string().min(1).max(200).optional(),
-  options: z.array(optionSchema).min(2).max(5),
-  publish: z.array(
-    z.strictObject({
-      file: pathSchema,
-      path: pathSchema,
-      spoiler: z.boolean().optional(),
-    }),
-  ),
-  remove: z.array(pathSchema),
-  atHand: z.array(pathSchema).max(MAX_AT_HAND),
-});
+/**
+ * The proposal's shape. `bounded` adds the counts and sizes a passage may have (SP-192, SP-194);
+ * the Storyteller's `submit` is offered without them, so a proposal beyond a bound reaches the
+ * check and is refused as a correctable proposal (SP-62), not rejected by the model's tool call.
+ */
+function proposalShape(bounded: boolean) {
+  const text = z.string().min(1);
+  const options = z.array(optionSchema);
+  const atHand = z.array(pathSchema);
+  return z.strictObject({
+    passage: z.union([
+      z.strictObject({ file: pathSchema }),
+      z.strictObject({
+        text: bounded
+          ? text.refine((value) => value.length <= PASSAGE_UNITS, {
+              error: 'a passage is at most 100,000 UTF-16 code units',
+            })
+          : text,
+      }),
+    ]),
+    title: (bounded
+      ? z.string().min(1).max(200)
+      : z.string().min(1)
+    ).optional(),
+    options: bounded ? options.min(2).max(5) : options,
+    publish: z.array(
+      z.strictObject({
+        file: pathSchema,
+        path: pathSchema,
+        spoiler: z.boolean().optional(),
+      }),
+    ),
+    remove: z.array(pathSchema),
+    atHand: bounded ? atHand.max(MAX_AT_HAND) : atHand,
+  });
+}
+
+export const proposalSchema = proposalShape(true);
+
+/** What `submit` accepts from the model; `checkProposal` applies the bounds. */
+export const submitInputSchema = proposalShape(false);
 
 export interface Proposal {
   readonly passage: { readonly file: string } | { readonly text: string };
