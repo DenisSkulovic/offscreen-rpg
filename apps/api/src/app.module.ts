@@ -19,8 +19,6 @@ import { HealthModule } from './health/health.module.js';
 import { AdminModule, type LocalAdmin } from './modules/admin/admin.module.js';
 import { CollectionsModule } from './modules/collections/collections.module.js';
 import type { CollectionOperations } from './modules/collections/collections.providers.js';
-import { StoryArchiveModule } from './modules/story-archive/story-archive.module.js';
-import type { ArchiveOperations } from './modules/story-archive/story-archive.providers.js';
 import { StoriesModule } from './modules/stories/stories.module.js';
 import { StoryPlayModule } from './modules/story-play/story-play.module.js';
 import type { StoryRuntimeDependencies } from './modules/story-play/story-play.providers.js';
@@ -45,9 +43,6 @@ export type BuildAppModuleInput = Readonly<{
   onShutdown?: (() => Promise<void>) | undefined;
   /** Absent in hosts without story routes (auth and health tests). */
   story?: StoryRuntimeDependencies | undefined;
-  /** Present only when the unfiltered archive is configured. */
-  storyArchive?:
-    { operations?: Partial<ArchiveOperations> | undefined } | undefined;
   /** Present only in the local development entry; absent means no Admin routes. */
   admin?: LocalAdmin | undefined;
   /** Present only in the local development entries; absent means no inspection routes. */
@@ -85,21 +80,11 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
         database: input.database,
         operations: input.collectionOperations,
       }),
-      ...(input.storyArchive
-        ? [
-            StoryArchiveModule.register({
-              auth,
-              database: input.database,
-              operations: input.storyArchive.operations,
-            }),
-          ]
-        : []),
       ...(storyRegistration
         ? [
             StoriesModule.register(storyRegistration),
             StoryPlayModule.register({
               ...storyRegistration,
-              logger: input.logger,
             }),
           ]
         : []),

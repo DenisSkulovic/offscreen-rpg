@@ -1,0 +1,25 @@
+# SPR-05 T01 | progress
+
+Branch `change/spr-04-spr05-t01`. Typecheck of Story Play, `apps/api` and `apps/worker`: PASS. Unit tests, integration and `check:structure` for the step below: see the last section.
+
+## Built
+
+- Story Play `src/renewal/compose.ts` (exported by the new temporary `./renewal` entry): `composeStoryPlayConfig` (the apps' settings become `StoryPlayConfig`: policy from the route caps, modes from the routes), `composeAttemptDeps` (per mode: invoker, route `{source: 'llm', provider, item}`, quote from the route's unit prices, `orientation` from Storyteller's `composeOrientation` with `stepContext`), `providerRouting`, `writerRoutesSchema` (the `WRITER_ROUTES` shape the renewed package needs; extra keys of the existing JSON are ignored).
+- `package.json` exports: `./renewal`, `./renewal/inspection` (temporary until T04 moves `src/renewal` up).
+- API: one `StoryPlayController` (all contract routes, SSE events with session recheck), `story-play.providers.ts` carries `storyPlay`; `createStoryRuntime` builds it with the database (server.ts opens the database first). Refusal table replaced by the contract table (`until`, `maximum` in the body, `Retry-After` from `until`, `writer_busy` 5 s); old quote, launch, receipt and composer codes removed. Old controllers, `stories.controller` (home), the whole `story-archive` module and `STORY_QUOTE_*` settings deleted. Operation trace names are `story.start`, `story.choose`, `story.retry`.
+- Worker: role registers `attemptWorkflowsPath` and `createAttemptActivities` with the composed deps; `WRITER_ROUTES` parsed with the renewed schema; authority and policies removed from its config.
+
+## Not built
+
+- API tests rewritten to the contract (`http-contract`, `first-story-http`, `dev-stories`, `events-missing-response`), deletion of old route tests (`story-routes`, `story-archive`, `story-play-providers`, `story-runtime`, `live-admission-refusal`, parts of `operation-trace`, `request-*`), `tools/api-integration` journey: NOT DONE. Existing API and Worker unit tests that touch the old surface fail to compile or run until rewritten.
+- `dev-stories` routes still use the legacy inspection (`readWorkbench`, dev stream); they need `createInspection` (`listSteps`, `preview`).
+- Worker: recovery schedule (waits for the SPR-04 T04 recovery), the generation lookup, agent tracing and the preview sink are not wired; the role ignores the old activity report.
+- `host.ts` still imports the legacy `ActivityReport` type.
+
+## Findings
+
+1. Cross-process notices: `notify` publishes `story:<id>:hint` to Redis, but nothing in Story Play delivers a Worker's notice to the API's subscribers (`createSubscriptions.announce` is not reachable, and the cache subscriber has no pattern subscription). Progress then reaches a reader only through the 15 s recheck. Story Play needs an incoming-notice entry (SP-180/SP-100).
+2. The Worker now needs `STARTER_CONTENT_DIR` (the `StoryPlayConfig.release` is required); infra and WRK requirements must name it, or `release` must become optional for the Worker.
+3. Scripted mode: `modes` are the modes with a route; a scripted route is quoted at wire bytes, a live one at `maxInputTokensPerStep`.
+4. Legacy imports left for T04: `offscreenDeploymentSchema` (`.`), `WRITER_EXECUTION` (`./execution`), `PlayerStreamLimitError`/`AuditUnavailable` (dev routes).
+5. Step policy work limits (40 steps, 80 tool calls, 200000 tokens, 5 min) are placeholders in `compose.ts`; no requirement states them yet.

@@ -4,17 +4,15 @@ import {
   type RedisClient,
 } from '@offscreen/cache';
 import { readStarterRelease } from '@offscreen/content-packages';
+import type { Db } from '@offscreen/db';
 import { createObjectStorage } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
-import { traceIntoExecutions } from './execution-trace.js';
-import {
-  composeStoryPlayAuthorities,
-  storyPlayRuntime,
-  writerAdmissionPolicy,
-} from '@offscreen/story-play/execution';
-import type { ExecutionMode } from '@offscreen/story-play/schemas';
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
-import { createHintPublisher } from '@offscreen/story-play/progress';
+import {
+  composeStoryPlayConfig,
+  createStoryPlay,
+} from '@offscreen/story-play/renewal';
+import { startAttemptWith } from '@offscreen/story-play/worker';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
 import {
@@ -22,19 +20,20 @@ import {
   readPreviewSubscriberUrl,
   readStoryConfig,
 } from '../config/env.schema.js';
+import { traceIntoExecutions } from './execution-trace.js';
 import type { StoryRuntimeDependencies } from '../modules/story-play/story-play.providers.js';
 
 /**
  * The process connections of the story routes; empty without story settings. Redis carries
  * content-free hints and, for development inspection, preview text on its own user, so
- * startup does not wait for it. Without funded authority composition, the package refuses
- * every funded admission.
+ * startup does not wait for it.
  */
 export async function createStoryRuntime(
   env: Record<string, string | undefined>,
   logger: Logger,
   /** The process's client, connected and closed by its owner; required with story settings. */
   redis: RedisClient | undefined,
+  db: Db,
 ): Promise<StoryRuntimeDependencies> {
   // Parsed first: a refused inspection setting stops startup with or without story settings.
   const inspection = readInspectionConfig(env);
@@ -48,30 +47,11 @@ export async function createStoryRuntime(
   }
   const release = await readStarterRelease(config.starterContentDir);
   const { address, namespace, taskQueue, payloadKeys } = config.temporal;
-  const policies: Partial<
-    Record<ExecutionMode, ReturnType<typeof writerAdmissionPolicy>>
-  > = {};
-  if (config.writerRoutes.live) {
-    policies.live = writerAdmissionPolicy(config.writerRoutes.live);
-  }
-  if (config.writerRoutes.scripted) {
-    policies.scripted = writerAdmissionPolicy(config.writerRoutes.scripted);
-  }
-  const authority = composeStoryPlayAuthorities(policies);
-  const storyRuntime = storyPlayRuntime({
-    deployment: offscreenDeploymentSchema
-      .optional()
-      .parse(env.OFFSCREEN_DEPLOYMENT),
-    scriptedRuntimeConfigured: authority.scripted !== undefined,
-  });
-  // The Worker's converter: it must be able to read what this Client starts.
   const objects = createObjectStorage(config.objectStorage);
+  // The Worker's converter: it must be able to read what this Client starts.
   const dataConverter = createDataConverter({
     keyRing: payloadKeys,
-    claimCheck: {
-      storage: objects,
-      namespace,
-    },
+    claimCheck: { storage: objects, namespace },
   });
   // Connected before Redis, so a failure here leaves nothing open.
   const connection = await Connection.connect({ address });
@@ -86,18 +66,36 @@ export async function createStoryRuntime(
     previewUrl,
     logger,
   );
-  const publisher = createHintPublisher(redis);
+  const deployment = offscreenDeploymentSchema
+    .optional()
+    .parse(env.OFFSCREEN_DEPLOYMENT);
+  const start = startAttemptWith(client, taskQueue);
+  const storyPlay = createStoryPlay(
+    composeStoryPlayConfig({
+      db,
+      release,
+      deployment: deployment === 'development-poc' ? 'development' : 'release',
+      routes: config.writerRoutes,
+      // A failed start is left to recovery (API-33); only this fixed text is logged.
+      startAttempt: (attemptId) =>
+        start(attemptId).catch(() => {
+          logger.warn('story play attempt start failed; left to recovery');
+        }),
+      // Content-free and best effort (SP-180).
+      notify: (storyId) =>
+        redis.publish(`story:${storyId}:hint`, '1').then(
+          () => undefined,
+          () => undefined,
+        ),
+    }),
+  );
   let closed: Promise<void> | undefined;
   return {
-    keys: config.quoteKeys,
-    quoteTtlSeconds: config.quoteTtlSeconds,
     release,
+    storyPlay,
     subscriber,
     previewSubscriber,
-    hints: { storyChanged: (storyId) => publisher.publish(storyId) },
-    writer: { authority, storyRuntime },
     inspection,
-    execution: { client, taskQueue },
     close: () =>
       (closed ??= (async () => {
         subscriber.close();

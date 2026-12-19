@@ -16,7 +16,7 @@ import {
 } from './bootstrap/process-redis.js';
 import { createStoryRuntime } from './bootstrap/story-runtime.js';
 import { readHostTlsOptions } from './config/host-tls.js';
-import { readConfig, readStoryArchiveEnabled } from './config/env.schema.js';
+import { readConfig } from './config/env.schema.js';
 import { createAuth, readAuthConfig } from '@offscreen/authn';
 
 export async function run(
@@ -37,16 +37,15 @@ export async function run(
   try {
     const config = readConfig(process.env);
     redis = openProcessRedis(config.redisUrl, logger);
-    const storyArchive = readStoryArchiveEnabled(process.env) ? {} : undefined;
     const httpsOptions = readHostTlsOptions(process.env);
     const authConfig = readAuthConfig(process.env);
-    story = await createStoryRuntime(process.env, logger, redis);
     database = withPoolMetrics(
       createDatabase(readDatabaseConfig(process.env, 'api'), () => {
         logger.error('database connection error outside a request');
       }),
       'runtime',
     );
+    story = await createStoryRuntime(process.env, logger, redis, database.db);
     admin = await openLocalAdmin?.({
       env: process.env,
       runtimeDb: database.db,
@@ -62,7 +61,6 @@ export async function run(
         onShutdown: shutdownTelemetry,
         httpsOptions,
         story,
-        storyArchive,
         admin,
         localInspection,
         trustedProxyHops: config.trustedProxyHops,

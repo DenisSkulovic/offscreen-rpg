@@ -27,6 +27,14 @@
       "types": "./dist/src/renewal/worker/index.d.ts",
       "default": "./dist/src/renewal/worker/index.js"
     },
+    "./renewal": {
+      "types": "./dist/src/renewal/index.d.ts",
+      "default": "./dist/src/renewal/index.js"
+    },
+    "./renewal/inspection": {
+      "types": "./dist/src/renewal/inspection/index.d.ts",
+      "default": "./dist/src/renewal/inspection/index.js"
+    },
     "./db": {
       "types": "./dist/src/db/tables/index.d.ts",
       "default": "./dist/src/db/tables/index.js"
