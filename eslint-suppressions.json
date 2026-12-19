@@ -37,16 +37,6 @@
       "count": 1
     }
   },
-  "apps/api/src/modules/story-archive/story-archive.controller.ts": {
-    "max-params": {
-      "count": 2
-    }
-  },
-  "apps/api/src/modules/story-play/events.controller.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "apps/worker/src/config/env.schema.ts": {
     "complexity": {
       "count": 1
