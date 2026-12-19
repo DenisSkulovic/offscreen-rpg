@@ -1,0 +1,64 @@
+# Repository health | every obligation that drifts has a trigger and a check
+
+**State:** Proposed. The owner asked for the audit and this plan on 2026-12-19 and paused feature development until the repository is clean. No issue is selected yet.
+
+## Outcome
+
+`main` is green by a stated definition, and a change cannot merge red. Work records, archive retention and the link between requirements and tests are each checked mechanically, so drift is reported when it happens instead of in the next audit. Local hooks run the affected checks before a commit and a push.
+
+## Why
+
+The 2026-12-19 audit at `e6c836bb8` ([evidence](evidence/)) found the rules mostly sound and mostly unenforced. Where agents ran the process deliberately (the Story Play baseline `ca7f6148d`, the requirement programmes), they followed it. Every obligation left to manual discipline had decayed:
+
+- Code checks have not passed since at least 2026-12-08, and every merge in that window went in red ([CI state](evidence/ci-and-work-state.md)).
+- All 156 archived folders are past their deletion date.
+- Issue states, `(not built)` markers and the work catalog are stale.
+- Nothing ties test titles to requirement IDs.
+
+## Issues
+
+| Issue                                                   | Outcome                                                                                                 | Depends on                                    |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| [HEALTH-01](health-01-green-main/ISSUE.md)              | "Green" is defined as `main` CI passing at the merge commit; `main` is green; a red change cannot merge | MONO-FIX-INV (format, lint, dependency rules) |
+| [HEALTH-02](health-02-archive-retention/ISSUE.md)       | One archive retention rule; `pnpm work:prune` applies it and writes the ledger; nothing overdue remains | none                                          |
+| [HEALTH-03](health-03-work-record-check/ISSUE.md)       | `pnpm check:work` refuses inconsistent work records; today's drift is reconciled                        | none                                          |
+| [HEALTH-04](health-04-requirement-trace-check/ISSUE.md) | `pnpm check:trace` refuses broken links between requirement IDs and tests                               | HEALTH-01                                     |
+| [HEALTH-05](health-05-local-hooks/ISSUE.md)             | A clone installs hooks; pre-commit checks staged files; pre-push runs the affected checks, cached       | HEALTH-01                                     |
+
+Order: 02 and 03 are documentation tooling and can run beside 01. 04 and 05 add blocking checks, so they wait until `main` is green; otherwise they would block every change on inherited failures.
+
+## Routed elsewhere, not duplicated here
+
+| Finding                                                                                                                                                                                                                                                                                                                               | Owner                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Format, lint and dependency-rule failures on `main`                                                                                                                                                                                                                                                                                   | [MONO-FIX-INV](../strict-enforcement/mono-fix-inventory/ISSUE.md) (selected)                                                                                                               |
+| One task set (`build`, `typecheck`, `test`, `lint`) per workspace, enforced                                                                                                                                                                                                                                                           | MONO-06 in [strict enforcement](../strict-enforcement/EPIC.md). HEALTH-01 adds the two missing `test` scripts because they block green.                                                    |
+| `eslint-suppressions.json` (112 violations) and `knip-inherited.json` (30 workspaces)                                                                                                                                                                                                                                                 | MONO-07                                                                                                                                                                                    |
+| `node:test` to Vitest                                                                                                                                                                                                                                                                                                                 | MONO-08. The rule in `code-quality.md` states that target.                                                                                                                                 |
+| Per-unit requirement defects: old-generation sets numbered only on their surface (admin, stories, storyteller, content-packages); mismatched `(not built)` markers; untraced tests in Models, Document Collections and the e2e suite; placeholder sets for `tools/api-integration`, `tools/storyteller-publish`, `tools/verification` | One conformance issue per unit in [component requirements](../component-requirements/EPIC.md). The unit reports in [evidence](evidence/) list the work.                                    |
+| Old infrastructure installers, and `NOT_BUILT` tests with no markers in the platform sets                                                                                                                                                                                                                                             | [INFRA-REQ-01](../component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md). Most old installers are still the only working path ([standing](evidence/infra-standing.md)). |
+| The Story Play renewal's stale records, worktrees and the 8 stale `(not built)` markers in Story Play Web                                                                                                                                                                                                                             | [SPR-E1](../story-play-renewal/implementation/EPIC.md) closure; HEALTH-03 reports them                                                                                                     |
+
+## Owner decisions this epic needs
+
+- **D1 Merge gate (HEALTH-01).** Turn on branch protection on `main` requiring Code, Documentation and Structure checks. Recommended. Without it, "green" stays a convention.
+- **D2 Retention (HEALTH-02).** Choose one rule. **Recommended:** keep the automatic two-day deletion (owner decision 2026-12-10) and delete the contradicting owner-gated review in `REPOSITORY-STRUCTURE.md`. The deletion of the 156 overdue folders is then authorized by that rule.
+- **D3 STATUS and session minutes (HEALTH-03).** Either a freshness check, or delete the obligation. **Recommended:** STATUS becomes a short page that `check:work` keeps from going stale; session minutes are written only on an unfinished hand-off.
+- **D4 Coverage floors (not yet an issue).** This reverses [MONO-17](../strict-enforcement/mono-17-coverage-run/ISSUE.md) "no threshold". **Recommended:** line and branch floors per unit kind, enforced by c8 `check-coverage` and Vitest `coverage.thresholds`. Generated files, declarations, barrels and pure configuration or content are excluded, and each unit's gate switches on when the unit meets its floor:
+
+  | Unit kind               | Lines | Branches |
+  | ----------------------- | ----- | -------- |
+  | foundation and commerce | 90%   | 85%      |
+  | domain, platform and ai | 85%   | 75%      |
+  | web logic               | 80%   | 70%      |
+  | apps and tools          | 70%   | 60%      |
+
+  Approval makes this a requirements change to the [engineering environment](../../../docs/system/engineering-environment.md). It becomes an issue in strict enforcement.
+
+- **D5 Structure rules outside `src` (not yet an issue).** Extend the structure rules to `tools/`, `scripts/` and `infra/**/*.mjs`, and add cognitive complexity (`sonarjs/cognitive-complexity` 15) and duplication detection. **Recommended,** as a strict enforcement issue.
+
+## Acceptance
+
+- `main` CI passes at the epic's last merge.
+- Each check shows one passing case and one refused case.
+- Re-running the audit counts in [CI and work state](evidence/ci-and-work-state.md) finds no overdue archive folder, no stale record state and no broken requirement-test link.

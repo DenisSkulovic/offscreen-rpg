@@ -1,0 +1,76 @@
+# HEALTH-04 | Every requirement statement and every test name each other, checked
+
+**Type:** Improvement
+**State:** Proposed
+**Blocked:** waits for HEALTH-01, so it does not land on a red `main`.
+**Parent:** [Repository health](../EPIC.md)
+**Target branch:** `main`
+**Selected by:** not selected
+
+## Outcome
+
+`pnpm check:trace`, run in CI, reports for every unit with a requirement set:
+
+1. a statement that is not `(not built)` and has no test whose title begins with its ID, and no `(inspection)`, `(analysis)` or `(demonstration)` method;
+2. a test title citing an ID that does not exist;
+3. a `(not built)` statement with no expected-failure test (`todo` in `node:test`, `it.fails` in Vitest) naming it, and an expected-failure test whose statement is not marked;
+4. a unit (every workspace in `pnpm-workspace.yaml`, and every infrastructure unit with a README) with no requirement set, or whose README does not link its set in its first lines;
+5. a set link (to product, system, source or another set) that does not resolve.
+
+Untraced tests, meaning those with no ID, are reported per unit. They are leads, not errors: implementation tests are legitimate.
+
+## Requirements
+
+- **Kind of change:** requirements change to the process (the trace rules become a tool-enforced check), plus new tooling.
+- **Requirements built to:**
+  - [tests are specification](../../../../.agents/rules/verification.md#tests-are-specification);
+  - [requirement sets](../../../../.agents/rules/documentation.md#requirement-sets);
+  - [component requirements self-audit](../../../../.agents/skills/component-requirements/SKILL.md#self-audit) items 11 to 15;
+  - the strict enforcement decision of 2026-12-11: land at full strength, report existing violations, never baseline them.
+- **Open questions:**
+  - Whether rules 1 to 5 block at landing (consistent with the strict decision) or after the per-unit fixes. Recommended: rules 2, 3 and 5 block at landing, because their fixes are mechanical. Rules 1 and 4 block per unit as each unit's conformance issue closes.
+  - Whether e2e journeys cite product requirement IDs. Product pages carry none today.
+
+## Scope
+
+- **In scope:**
+  - The check script, reusing the ID grammar `- **PFX-n**`.
+  - Its CI step.
+  - Unifying the three set names (`REQUIREMENTS.md`, `CONTRACT.md`, README section) to `REQUIREMENTS.md`, if the owner agrees: the check then knows where to look.
+- **Out of scope:** fixing each unit's findings, which are routed per unit to [component requirements](../../component-requirements/EPIC.md) with the [unit reports](../evidence/) as their lists.
+- **Investigated source:** the three unit reports at `e6c836bb8`.
+- **Removed or replaced:** nothing.
+
+## Specification impact
+
+| Specification | Disposition | Evidence or decision                                                                                    |
+| ------------- | ----------- | ------------------------------------------------------------------------------------------------------- |
+| Product       | Unchanged   | No product behavior changes                                                                             |
+| System        | Changed     | `engineering-environment.md` gains the trace check under the engineering system                         |
+| Component     | Unchanged   | Sets are read, not changed. Their defects go to their owners.                                           |
+| Related pages | Changed     | `verification.md`, the component requirements skill: the self-audit items the check now enforces say so |
+
+## Plan
+
+1. Write the check report-only, and publish its first report as the per-unit fix list.
+2. Land rules 2, 3 and 5 as blocking after their mechanical fixes.
+3. Turn rules 1 and 4 on per unit as each conformance issue closes.
+
+## Verification plan
+
+- **Acceptance criteria:**
+  - On fixtures, each rule refuses its case and passes the corrected one.
+  - On `main`, the blocking rules pass.
+- **Checks:** `pnpm check:trace`; `pnpm check:structure`.
+
+## Footprint
+
+| Lines         | Expected added | Expected removed | Actual added | Actual removed |
+| ------------- | -------------- | ---------------- | ------------ | -------------- |
+| Product code  | 0              | 0                |              |                |
+| Tests         | ~150           | 0                |              |                |
+| Documentation | ~30            | ~10              |              |                |
+
+## Progress
+
+Proposed. Next: owner selection after HEALTH-01.
