@@ -1,6 +1,6 @@
 import { lstat, opendir, realpath } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import type { Invention } from '@offscreen/stories/schemas';
+import type { Invention, InventionPreset } from '@offscreen/stories/schemas';
 import { readSourceFile } from '../shared/source-files.js';
 import { experienceDescriptorSchema } from '../narrative-start/schema.js';
 import {
@@ -47,6 +47,8 @@ export interface ExperienceSummary {
   readonly adjustments: readonly string[];
   readonly recommendedInvention: Readonly<Invention>;
   readonly inventionMaximum: Readonly<Invention>;
+  readonly locks: readonly string[];
+  readonly inventionPreset: InventionPreset;
 }
 
 export interface StarterRelease {
@@ -205,6 +207,8 @@ export async function readStarterRelease(
     adjustments: e.adjustments,
     recommendedInvention: e.recommendedInvention,
     inventionMaximum: e.inventionMaximum,
+    locks: e.locks,
+    inventionPreset: e.inventionPreset,
   }));
   deepFreeze([
     listedTemplates,
