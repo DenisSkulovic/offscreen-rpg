@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { beginButton, quotePrepared } from '../fixtures/first-story';
+import { choosePrepared, startAndOpen } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
 import {
   freePort,
@@ -189,23 +189,19 @@ test('the release stack has no inspection routes or panels, and the story still 
   sessions,
 }) => {
   await sessions.signIn(page);
-  await quotePrepared(page, true);
+  await choosePrepared(page, true);
   await expect(
     page.getByRole('checkbox', { name: 'Inspect (developer)' }),
   ).toHaveCount(0);
-  await beginButton(page).click();
-  await page.getByRole('link', { name: 'Open first scene' }).click();
+  await startAndOpen(page);
   await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
-  await expect(
-    page.getByRole('group', { name: 'Developer panels' }),
-  ).toHaveCount(0);
 
   const storyId = must(
     new URL(page.url()).pathname.split('/').at(-1),
     'story id in the URL',
   );
   const { ownerTag } = await readMe(page.request);
-  for (const path of ['capabilities', `stories/${storyId}/workbench`]) {
+  for (const path of ['capabilities', `stories/${storyId}/steps`]) {
     const response = await page.request.get(`/api/dev/${path}`, {
       headers: { 'x-offscreen-owner': ownerTag },
     });

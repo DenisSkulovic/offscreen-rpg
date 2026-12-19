@@ -1,0 +1,28 @@
+// Acceptance scenario docs/product/scenarios/long-callback.md, scripted mode, no live model.
+// A story of two hundred passages cannot be played through the scripted stack, so the browser checks
+// the part the participant sees: a chosen option leads to the next passage and the Journal shows the
+// earlier passage exactly as published. The recall by research is checked by the Story Play suites.
+import { choosePrepared, startAndOpen } from '../fixtures/first-story';
+import { expect, test } from '../fixtures/test';
+
+test('the Journal shows an earlier passage exactly as it was published', async ({
+  page,
+  sessions,
+}) => {
+  test.setTimeout(90_000);
+  await sessions.signIn(page);
+  await choosePrepared(page);
+  await startAndOpen(page);
+  const first = await page.getByRole('article').innerText();
+  const choices = page
+    .getByRole('list', { name: 'What you can do' })
+    .getByRole('button');
+  await choices.first().click();
+  await expect(page.getByRole('heading', { name: 'Passage 2' })).toBeVisible({
+    timeout: 60_000,
+  });
+  await page.getByRole('link', { name: 'Journal' }).click();
+  await expect(
+    page.getByRole('article').filter({ hasText: 'Passage 1' }),
+  ).toHaveText(first, { useInnerText: true });
+});

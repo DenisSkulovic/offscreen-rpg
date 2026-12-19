@@ -8,7 +8,6 @@ import { authorize, release, reserve, workLimit } from './transitions.js';
 import {
   attemptOf,
   keyOf,
-  ModelCallUnacknowledged,
   type Call,
   type ModelCallDeps,
   type ModelCallInput,
@@ -22,7 +21,7 @@ export * from './types.js';
  * Recovery reads the call's row and Usage's record and sends nothing. A call that may
  * have been sent is never sent again; only a proven release leads to another send.
  */
-export async function recover(
+async function recover(
   deps: ModelCallDeps,
   input: ModelCallInput,
 ): Promise<ModelCallResult> {
@@ -174,5 +173,3 @@ export async function runModelCall(
   }
   return dispatch({ deps, input, row });
 }
-
-export { ModelCallUnacknowledged };

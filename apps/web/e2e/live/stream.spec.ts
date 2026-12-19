@@ -2,10 +2,10 @@
 // case that needs admitted work is blocked.
 import type { Page } from '@playwright/test';
 import {
-  beginButton,
   FUNDING,
   modelCalls,
-  quotePrepared,
+  choosePrepared,
+  startAndOpen,
 } from '../fixtures/first-story';
 import { expect, guardContext, test } from '../fixtures/test';
 import { readMe } from '../support/api';
@@ -15,9 +15,8 @@ const LOST = 'Live updates are unavailable. Progress may be out of date.';
 const EVENTS = '**/api/stories/*/events*';
 
 async function preparedStory(page: Page): Promise<string> {
-  await quotePrepared(page, true);
-  await beginButton(page).click();
-  await page.getByRole('link', { name: 'Open first scene' }).click();
+  await choosePrepared(page, true);
+  await startAndOpen(page);
   await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
   return must(
     new URL(page.url()).pathname.split('/').at(-1),

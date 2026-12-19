@@ -18,7 +18,7 @@ import {
   type LibraryToolsOptions,
 } from './library-scope.js';
 
-export type { LibraryScope, LibraryToolsOptions } from './library-scope.js';
+export type { LibraryToolsOptions } from './library-scope.js';
 
 const LIST_PAGE = 50;
 const MAX_READ_BYTES = 256 * 1024;

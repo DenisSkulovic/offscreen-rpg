@@ -3,10 +3,12 @@
 import type { Browser, Page } from '@playwright/test';
 import { createSessions } from '../fixtures/auth';
 import {
-  beginButton,
+  startButton,
+  openLink,
   FUNDING,
   modelCalls,
-  quotePrepared,
+  choosePrepared,
+  startAndOpen,
 } from '../fixtures/first-story';
 import { expect, guardContext, test } from '../fixtures/test';
 import {
@@ -53,14 +55,14 @@ test.describe('on a spec-owned stack', () => {
     await started?.stop();
   });
 
-  test('API SIGKILL between the launch commit and its acknowledgement', async ({
+  test('API SIGKILL between the start commit and its acknowledgement', async ({
     browser,
     egress,
   }) => {
     const { page, close } = await player(browser, fault, egress);
     let receipt = '';
-    await page.route('**/api/stories/launches/*', async (route) => {
-      if (route.request().method() !== 'PUT') {
+    await page.route('**/api/stories', async (route) => {
+      if (route.request().method() !== 'POST') {
         return route.fallback();
       }
       const response = await route.fetch();
@@ -68,9 +70,9 @@ test.describe('on a spec-owned stack', () => {
       await fault.stack.kill('api', 'SIGKILL');
       await route.abort('connectionreset');
     });
-    await quotePrepared(page, true);
-    const sent = page.waitForRequest((request) => request.method() === 'PUT');
-    await beginButton(page).click();
+    await choosePrepared(page, true);
+    const sent = page.waitForRequest((request) => request.method() === 'POST');
+    await startButton(page).click();
     const put = await sent;
     await expect(
       page.getByText('We do not know yet whether your last story started'),
@@ -79,10 +81,9 @@ test.describe('on a spec-owned stack', () => {
     await fault.stack.restart('api');
     await page.reload();
     await page.getByRole('link', { name: 'Check status' }).click();
-    await expect(
-      page.getByRole('link', { name: 'Open first scene' }),
-    ).toBeVisible();
-    const replay = await page.request.put(put.url(), {
+    await expect(openLink(page)).toBeVisible();
+    // The same client key is answered with the start already made, never a second story.
+    const replay = await page.request.post(put.url(), {
       headers: await put.allHeaders(),
       data: put.postData() ?? '',
     });
@@ -100,9 +101,8 @@ test.describe('on a spec-owned stack', () => {
     egress,
   }) => {
     const { page, close } = await player(browser, fault, egress);
-    await quotePrepared(page, true);
-    await beginButton(page).click();
-    await page.getByRole('link', { name: 'Open first scene' }).click();
+    await choosePrepared(page, true);
+    await startAndOpen(page);
     const passage = page.getByRole('heading', { name: 'Passage 1' });
     await expect(passage).toBeVisible();
     const lost = page.getByText('Live updates are unavailable.');
