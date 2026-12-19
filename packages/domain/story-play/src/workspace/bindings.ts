@@ -2,8 +2,6 @@ import {
   Workspace,
   type AnyWorkspace,
   type SkillSource,
-} from '@mastra/core/workspace';
-import {
   skillToolBindings,
   workspaceToolBindings,
   WORKSPACE_TOOLS_CONFIG,

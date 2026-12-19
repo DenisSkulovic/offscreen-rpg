@@ -1,10 +1,12 @@
 import {
   FileExistsError,
   FileNotFoundError,
-  type FilesystemInfo,
-  type WorkspaceFilesystem,
-} from '@mastra/core/workspace';
-import type { ObserveEffect } from '@offscreen/agents/composition';
+} from '@offscreen/agents/composition';
+import type {
+  ObserveEffect,
+  FilesystemInfo,
+  WorkspaceFilesystem,
+} from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
 import { prepareText } from '../content/write.js';
 import {

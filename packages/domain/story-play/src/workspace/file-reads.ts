@@ -4,7 +4,7 @@ import {
   type FileEntry,
   type FileStat,
   type WorkspaceFilesystem,
-} from '@mastra/core/workspace';
+} from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/db';
 import { readTexts } from '../content/read.js';
 import { liveFiles, normalize, type CurrentFile } from './files.js';

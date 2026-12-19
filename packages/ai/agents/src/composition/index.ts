@@ -26,6 +26,21 @@ export {
   MASTRA_TOOL_VERSION,
 } from '../tools/workspace-tools.js';
 export { WORKSPACE_TOOLS_CONFIG } from '../tools/mastra-provider.js';
+// AGT-79: one module instance of Mastra's workspace for every domain filesystem.
+export {
+  FileExistsError,
+  FileNotFoundError,
+  IsDirectoryError,
+  Workspace,
+} from '@mastra/core/workspace';
+export type {
+  AnyWorkspace,
+  FileEntry,
+  FileStat,
+  FilesystemInfo,
+  SkillSource,
+  WorkspaceFilesystem,
+} from '@mastra/core/workspace';
 export type {
   WorkspaceToolOptions,
   WorkspaceToolPolicy,
