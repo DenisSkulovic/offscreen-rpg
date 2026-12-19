@@ -8,7 +8,7 @@ import {
 import type { Db } from '@offscreen/db';
 import { storyAttempt } from '../db/tables/progression.js';
 import { proposalBeyondSpoilerLimit } from '../publication/publish-proposal.js';
-import { checkProposal, proposalSchema } from '../schemas/proposal.js';
+import { checkProposal, submitInputSchema } from '../schemas/proposal.js';
 import { liveFiles, normalize } from '../workspace/files.js';
 import type { AttemptContext } from './context.js';
 
@@ -93,7 +93,7 @@ export function submitBinding(
       description:
         'Submit the passage, its options and the Library changes for publication. A refused submission names its problems; correct them and submit again.',
       kind: 'write',
-      inputSchema: proposalSchema,
+      inputSchema: submitInputSchema,
       outputSchema: z.strictObject({ sealed: z.literal(true) }),
       maxInputBytes: MAX_SUBMIT_BYTES,
     },
