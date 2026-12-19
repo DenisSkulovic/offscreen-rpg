@@ -60,6 +60,23 @@ export type AttemptEnd =
   /** Not run here: another state or execution owns the attempt, or publication is left to recovery. */
   | { readonly state: 'left'; readonly reason: string };
 
+const publicationEnd = (outcome: PublishOutcome): AttemptEnd =>
+  outcome.state === 'published'
+    ? { state: 'published', passage: outcome.passage }
+    : { state: 'left', reason: `publication ${outcome.state}` };
+
+/** A known failure closes the operation as failed, unless another execution ended the attempt first. */
+async function failedEnd(
+  config: AttemptDeps['config'],
+  context: Parameters<typeof failAttempt>[1],
+  reason: Parameters<typeof failAttempt>[2],
+): Promise<AttemptEnd> {
+  const ended = await failAttempt(config, context, reason);
+  return ended === 'failed'
+    ? { state: 'failed' }
+    : { state: 'left', reason: 'ended elsewhere' };
+}
+
 /**
  * One attempt (SP-50): begin, the Storyteller's turn, then publication or a recorded end. A known
  * failure closes the operation as failed; an unknown outcome holds the attempt (SP-172). The
@@ -82,9 +99,7 @@ export async function runAttempt(
         executionRef,
         options.retry,
       );
-      return again.state === 'published'
-        ? { state: 'published', passage: again.passage }
-        : { state: 'left', reason: `publication ${again.state}` };
+      return publicationEnd(again);
     }
     return { state: 'left', reason: begun.state };
   }
@@ -92,10 +107,7 @@ export async function runAttempt(
   const policy = config.policy[context.kind][context.mode];
   const deadlineAt = context.startedAt.getTime() + policy.deadlineMs;
   if (!(await runsCapturedConfiguration(config.db, context))) {
-    const ended = await failAttempt(config, context, 'model_failure');
-    return ended === 'failed'
-      ? { state: 'failed' }
-      : { state: 'left', reason: 'ended elsewhere' };
+    return failedEnd(config, context, 'model_failure');
   }
   const turn = await runStoryteller(deps, context, deadlineAt, options.signal);
   if (turn.kind === 'held') {
@@ -103,10 +115,7 @@ export async function runAttempt(
     return { state: 'held' };
   }
   if (turn.kind === 'failed') {
-    const ended = await failAttempt(config, context, turn.reason);
-    return ended === 'failed'
-      ? { state: 'failed' }
-      : { state: 'left', reason: 'ended elsewhere' };
+    return failedEnd(config, context, turn.reason);
   }
   await reportActivity(deps, {
     activity: 'publication',
@@ -124,9 +133,7 @@ export async function runAttempt(
     phase: 'end',
     attemptId,
   });
-  return published.state === 'published'
-    ? { state: 'published', passage: published.passage }
-    : { state: 'left', reason: `publication ${published.state}` };
+  return publicationEnd(published);
 }
 
 /** SP-52: the story's configuration is still the one this step was admitted on. */

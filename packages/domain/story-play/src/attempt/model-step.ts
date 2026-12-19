@@ -46,6 +46,26 @@ function callInput(
   };
 }
 
+/** One guarded model call, bracketed by its start and end activity reports. */
+async function reportedCall(
+  deps: AttemptDeps,
+  context: AttemptContext,
+  input: ModelCallInput,
+) {
+  const event = {
+    activity: 'model_call',
+    attemptId: context.attemptId,
+  } as const;
+  await reportActivity(deps, { ...event, phase: 'start' });
+  const { config } = deps;
+  const result = await runModelCall(
+    { db: config.db, invoker: deps.invoker, clock: config.clock },
+    input,
+  );
+  await reportActivity(deps, { ...event, phase: 'end' });
+  return result;
+}
+
 /**
  * The turn's model port (SP-59, SP-60): each step is a guarded call whose outcome is read from the
  * database. A failed or held call ends the turn; `stopped` says how.
@@ -59,7 +79,6 @@ export function stepGenerator(
     readonly refresh: () => Promise<void>;
   },
 ) {
-  const { config } = deps;
   let stopped: TurnResult | undefined;
   let crashed: { readonly error: unknown } | undefined;
 
@@ -71,27 +90,16 @@ export function stepGenerator(
       tools: options.toolsFor(request.exposure),
       signal: options.signal,
     });
-    const callDeps = {
-      db: config.db,
-      invoker: deps.invoker,
-      clock: config.clock,
-    };
     for (let sends = 0; sends <= MAX_UNSENT_RETRIES; sends += 1) {
-      const event = {
-        activity: 'model_call',
-        attemptId: context.attemptId,
-      } as const;
-      await reportActivity(deps, { ...event, phase: 'start' });
       let result;
       try {
-        result = await runModelCall(callDeps, input);
+        result = await reportedCall(deps, context, input);
       } catch (error) {
         // Agents ends a turn whose port throws as a failed generation; an unexpected throw here
         // leaves the call's outcome unknown, so it is rethrown after the turn (`crash`).
         crashed = { error };
         throw error;
       }
-      await reportActivity(deps, { ...event, phase: 'end' });
       if (result.kind === 'accepted') {
         await reportPreview(deps, context.attemptId, result.resultText);
         return observationOf(result.resultText);

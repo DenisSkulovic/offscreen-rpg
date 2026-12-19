@@ -85,6 +85,27 @@ async function recoverSealed(run: RecoveryRun, row: AttemptRow) {
   }
 }
 
+/**
+ * A held attempt whose every model result is committed was held for an effect now resolved: it runs again
+ * under its execution and its replay applies the write once (SP-110, SP-172). True when the attempt was held.
+ */
+async function resumeResolvedHold(run: RecoveryRun, row: AttemptRow) {
+  const { config } = run;
+  if (row.state !== 'held' || !(await everyCallAccepted(config.db, row.id))) {
+    return false;
+  }
+  const resumed = await config.db
+    .update(storyAttempt)
+    .set({ state: 'running', updatedAt: config.clock().toISOString() })
+    .where(and(eq(storyAttempt.id, row.id), eq(storyAttempt.state, 'held')))
+    .returning({ id: storyAttempt.id });
+  // Only the pass that moved it out of held starts it.
+  if (resumed.length > 0) {
+    await run.startAttempt(row.id);
+  }
+  return true;
+}
+
 /** SP-112: an ended, unsealed attempt fails only when every call and tool effect is known; else it is held. */
 async function recoverUnsealed(run: RecoveryRun, row: AttemptRow) {
   const { config } = run;
@@ -105,18 +126,7 @@ async function recoverUnsealed(run: RecoveryRun, row: AttemptRow) {
     await holdAttempt(config, row.id);
     return;
   }
-  if (row.state === 'held' && (await everyCallAccepted(config.db, row.id))) {
-    // Every model result is committed, so the hold was an effect now resolved: the attempt runs
-    // again under its execution and its replay applies the write once (SP-110, SP-172).
-    const resumed = await config.db
-      .update(storyAttempt)
-      .set({ state: 'running', updatedAt: config.clock().toISOString() })
-      .where(and(eq(storyAttempt.id, row.id), eq(storyAttempt.state, 'held')))
-      .returning({ id: storyAttempt.id });
-    // Only the pass that moved it out of held starts it.
-    if (resumed.length > 0) {
-      await run.startAttempt(row.id);
-    }
+  if (await resumeResolvedHold(run, row)) {
     return;
   }
   const policy =
