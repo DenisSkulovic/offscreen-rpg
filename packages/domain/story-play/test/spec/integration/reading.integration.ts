@@ -216,6 +216,8 @@ describe('the Storyteller activity', () => {
   const draft = tools(
     call('write_file', { path: 'passage.md', content: 'A first draft.' }),
   );
+  // The workspace refuses to overwrite a file the attempt has not read since writing it.
+  const reread = tools(call('read_file', { path: 'passage.md' }));
   const redraft = tools(
     call('write_file', { path: 'passage.md', content: 'A better draft.' }),
   );
@@ -238,7 +240,7 @@ describe('the Storyteller activity', () => {
     },
     {
       name: 'a later workspace write shows revising',
-      done: [draft, redraft],
+      done: [draft, reread, redraft],
       activity: 'revising',
     },
   ];

@@ -415,8 +415,9 @@ describe('the workspace', () => {
       'write, edit, move and delete each left a revision',
     );
     assert.deepEqual(
+      // The write, read, edit, move and delete, and the submission, which is a tool call too.
       step.attempts[0]?.toolCalls.map((c) => c.state),
-      ['applied', 'applied', 'applied', 'applied', 'applied'],
+      ['applied', 'applied', 'applied', 'applied', 'applied', 'applied'],
     );
   });
 
