@@ -60,9 +60,9 @@ function toolPort(
     await reportActivity(deps, { ...event, phase: 'start' });
     try {
       const outcome = await runtime.invokeTool(call);
-      if (call.toolName === 'submit') {
-        submission.refused = outcome.kind === 'recoverable';
-      }
+      // SP-46: only a refused submission that was the last work makes the run-out an invalid proposal.
+      submission.refused =
+        call.toolName === 'submit' && outcome.kind === 'recoverable';
       return outcome;
     } finally {
       await reportActivity(deps, { ...event, phase: 'end' });
