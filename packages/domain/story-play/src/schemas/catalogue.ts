@@ -60,6 +60,8 @@ export type CatalogueTemplates = z.infer<typeof catalogueTemplatesSchema>;
 
 /** `200` of `GET /starter/experiences`. */
 export const catalogueExperiencesSchema = z.strictObject({
-  items: z.array(z.strictObject(starterSummary)),
+  items: z.array(
+    z.strictObject({ ...starterSummary, adjustments: z.array(z.string()) }),
+  ),
 });
 export type CatalogueExperiences = z.infer<typeof catalogueExperiencesSchema>;
