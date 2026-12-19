@@ -23,7 +23,7 @@
   - CI wall time of about 3 minutes for a change touching one or two units;
   - under 1.5 minutes for a documentation-only change;
   - a cold full run may be slower.
-- **Open decision:** a remote cache shared between the workstation and CI (Vercel Remote Cache, free, needs an account and a token as a GitHub secret). Not built until the owner decides and the task inputs are proven complete.
+- **Remote cache** (Vercel Remote Cache, shared between the workstation and CI): not built; see the decisions under Progress.
 
 ## Scope
 
@@ -40,7 +40,7 @@
     - pre-commit formats and lints the staged files;
     - pre-push runs `turbo run lint typecheck test --affected` on the shared cache, plus the structure gate it runs today.
 - **Out of scope:**
-  - The remote cache (open decision).
+  - A remote cache (decided against for now, under Progress).
   - Tasks with live effects (database, Temporal, Docker), which stay uncached by the invariant.
 - **Removed or replaced:**
   - the `cache: false` entries that have no live effect;
@@ -102,4 +102,4 @@ Cold runs happen once per branch until `main`'s runs have saved a cache. `infras
 
 **Reviews:** 01 REVISE (watch loop, hook suppressions, undeclared test inputs, unowned route types, unrequired jobs), all fixed; confirmation ACCEPT WITH FIXES (shared staging folder), fixed; two staging confirmations; three control confirmations, the last at `b9918b9e5`. CFG-5 to CFG-9 were written after the build command, when the pre-push run failed CFG-5; their tests pass but were not seen failing first.
 
-**Open, owner:** the CI objective in [Bounds](../../../../docs/system/engineering-environment.md) (proposed); the remote cache.
+**Decisions** (owner delegated them, 2026-12-19): the CI objective in [Bounds](../../../../docs/system/engineering-environment.md) stands as written; both targets are met (docs-only 55 s after HEALTH-07). No remote cache for now: the slowest job is `infrastructure` (about 165 s, not a Turbo task), so sharing the local cache would save only the `code` job's first cold run of a change, at the cost of an external service and a secret. Revisit when `code` becomes the slowest job.
