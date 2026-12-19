@@ -8,6 +8,7 @@ import {
   buildVerificationPlan,
   resolveSubject,
 } from './catalog.mjs';
+import { parseCliArgs } from './args.mjs';
 import { runVerification } from './execute.mjs';
 import { buildInfraVerificationDeps } from '../suites/infra/adapter.mjs';
 
@@ -17,155 +18,6 @@ import { buildInfraVerificationDeps } from '../suites/infra/adapter.mjs';
  */
 export function buildVerificationExecutionDeps(plan, deps) {
   return buildInfraVerificationDeps(plan, deps);
-}
-
-/** @typedef {{ ok: true, command: 'list' } | { ok: true, kind: 'infra' | 'package' | 'app', name?: string, profile?: string, section?: string, plan: boolean, live: boolean, json: boolean } | { ok: false, exitCode: number, message: string }} ParsedArgs */
-
-const KNOWN_SUBJECTS = new Set(['infra', 'package', 'app']);
-const VALUE_FLAGS = new Set(['--profile', '--section']);
-
-/**
- * @param {string[]} argv
- * @returns {ParsedArgs}
- */
-export function parseCliArgs(argv) {
-  if (argv.length === 0) {
-    return { ok: false, exitCode: 2, message: 'missing command' };
-  }
-
-  if (argv[0] === 'list') {
-    const seen = new Set();
-    for (let index = 1; index < argv.length; index += 1) {
-      const token = argv[index];
-      if (token === '--json') continue;
-      if (token.startsWith('--')) {
-        return { ok: false, exitCode: 2, message: `unknown option: ${token}` };
-      }
-      return {
-        ok: false,
-        exitCode: 2,
-        message: 'unexpected positional arguments',
-      };
-    }
-    for (const token of argv) {
-      if (token === '--json') {
-        if (seen.has(token)) {
-          return {
-            ok: false,
-            exitCode: 2,
-            message: `duplicate option: ${token}`,
-          };
-        }
-        seen.add(token);
-        continue;
-      }
-      if (token.startsWith('--') && !seen.has(token)) {
-        seen.add(token);
-      }
-    }
-    return {
-      ok: true,
-      command: 'list',
-      json: argv.includes('--json'),
-    };
-  }
-
-  const kind = argv[0];
-  if (!KNOWN_SUBJECTS.has(kind)) {
-    return { ok: false, exitCode: 2, message: `unknown command: ${kind}` };
-  }
-
-  /** @type {Record<string, boolean | string | undefined>} */
-  const flags = {
-    profile: undefined,
-    section: undefined,
-    plan: false,
-    live: false,
-    json: false,
-  };
-  const flagCounts = new Map();
-  let name;
-  let index = 1;
-
-  for (; index < argv.length; index += 1) {
-    const token = argv[index];
-    if (!token.startsWith('--')) {
-      if (kind === 'infra') {
-        return {
-          ok: false,
-          exitCode: 2,
-          message: 'unexpected positional arguments',
-        };
-      }
-      if (name) {
-        return {
-          ok: false,
-          exitCode: 2,
-          message: 'unexpected positional arguments',
-        };
-      }
-      name = token;
-      continue;
-    }
-
-    if (VALUE_FLAGS.has(token)) {
-      flagCounts.set(token, (flagCounts.get(token) ?? 0) + 1);
-      if (flagCounts.get(token) > 1) {
-        return {
-          ok: false,
-          exitCode: 2,
-          message: `duplicate option: ${token}`,
-        };
-      }
-      if (index + 1 >= argv.length) {
-        return { ok: false, exitCode: 2, message: `${token} requires a value` };
-      }
-      index += 1;
-      const value = argv[index];
-      if (value.startsWith('--')) {
-        return { ok: false, exitCode: 2, message: `${token} requires a value` };
-      }
-      if (token === '--profile') flags.profile = value;
-      if (token === '--section') flags.section = value;
-      continue;
-    }
-
-    if (token === '--plan' || token === '--live' || token === '--json') {
-      flagCounts.set(token, (flagCounts.get(token) ?? 0) + 1);
-      if (flagCounts.get(token) > 1) {
-        return {
-          ok: false,
-          exitCode: 2,
-          message: `duplicate option: ${token}`,
-        };
-      }
-      if (token === '--plan') flags.plan = true;
-      if (token === '--live') flags.live = true;
-      if (token === '--json') flags.json = true;
-      continue;
-    }
-
-    return { ok: false, exitCode: 2, message: `unknown option: ${token}` };
-  }
-
-  if (flags.plan && flags.live) {
-    return {
-      ok: false,
-      exitCode: 2,
-      message: '--plan and --live are mutually exclusive',
-    };
-  }
-
-  return {
-    ok: true,
-    kind,
-    name,
-    profile: typeof flags.profile === 'string' ? flags.profile : undefined,
-    section: typeof flags.section === 'string' ? flags.section : undefined,
-    plan: Boolean(flags.plan),
-    live: Boolean(flags.live),
-    json: Boolean(flags.json),
-  };
 }
 
 /**
@@ -221,73 +73,43 @@ export function formatExecutionReport(report, options = {}) {
 }
 
 /**
- * @param {string[]} argv
- * @param {{
+ * @typedef {{
  *   repoRoot?: string,
  *   write?: (chunk: string) => void,
  *   writeErr?: (chunk: string) => void,
- *   adapters?: Record<string, import('./execute.mjs').LiveResourceAdapter>,
- * }} [io]
+ *   adapters?: Record<string, import('./section.mjs').LiveResourceAdapter>,
+ * }} CliIo
  */
-export async function runVerifyCliAsync(argv, io = {}) {
-  const repoRoot = io.repoRoot ?? REPO_ROOT;
-  const write = io.write ?? ((chunk) => process.stdout.write(chunk));
-  const writeErr = io.writeErr ?? ((chunk) => process.stderr.write(chunk));
 
-  const parsed = parseCliArgs(argv);
-  if (!parsed.ok) {
-    writeErr(`${parsed.message}\n`);
-    return parsed.exitCode;
-  }
+/** @param {CliIo} io */
+function ioOf(io) {
+  return {
+    repoRoot: io.repoRoot ?? REPO_ROOT,
+    write: io.write ?? ((chunk) => process.stdout.write(chunk)),
+    writeErr: io.writeErr ?? ((chunk) => process.stderr.write(chunk)),
+  };
+}
 
-  if ('command' in parsed && parsed.command === 'list') {
-    const catalog = buildVerificationCatalog(repoRoot);
-    write(formatCatalog(catalog, { json: parsed.json }));
-    return 0;
-  }
-
-  const subjectResolved = resolveSubject(parsed.kind, parsed.name, repoRoot);
-  if (!subjectResolved.ok) {
-    writeErr(`${subjectResolved.message}\n`);
-    return subjectResolved.message.startsWith('ambiguous') ||
-      subjectResolved.message.startsWith('unknown')
-      ? 2
-      : 2;
-  }
-
-  if (parsed.plan) {
-    const planBuilt = buildVerificationPlan({
-      subject: subjectResolved.subject,
-      profile: parsed.profile,
-      section: parsed.section,
-      live: parsed.live,
-    });
-    if (!planBuilt.ok) {
-      writeErr(`${planBuilt.message}\n`);
-      return 2;
-    }
-    write(formatPlan(planBuilt.plan, { json: parsed.json }));
-    return 0;
-  }
-
-  if (subjectResolved.subject.implementationStatus === 'not-implemented') {
-    writeErr(
-      `suite not implemented: ${subjectResolved.subject.manifestName}\n`,
-    );
-    return 1;
-  }
-
-  const planBuilt = buildVerificationPlan({
-    subject: subjectResolved.subject,
+function planFor(parsed, subject) {
+  return buildVerificationPlan({
+    subject,
     profile: parsed.profile,
     section: parsed.section,
     live: parsed.live,
   });
+}
+
+async function executeSubject(parsed, subject, io) {
+  const { repoRoot, write, writeErr } = ioOf(io);
+  if (subject.implementationStatus === 'not-implemented') {
+    writeErr(`suite not implemented: ${subject.manifestName}\n`);
+    return 1;
+  }
+  const planBuilt = planFor(parsed, subject);
   if (!planBuilt.ok) {
     writeErr(`${planBuilt.message}\n`);
     return planBuilt.exitCode === 1 ? 1 : 2;
   }
-
   const executionDeps = buildVerificationExecutionDeps(planBuilt.plan, {
     repoRoot,
     adapters: io.adapters,
@@ -303,68 +125,41 @@ export async function runVerifyCliAsync(argv, io = {}) {
 }
 
 /**
- * Sync entry for list/plan paths used in unit tests.
+ * @param {string[]} argv
+ * @param {CliIo} [io]
  */
-export function runVerifyCli(argv, io = {}) {
+export async function runVerifyCliAsync(argv, io = {}) {
+  const { repoRoot, writeErr } = ioOf(io);
   const parsed = parseCliArgs(argv);
   if (!parsed.ok) {
-    const writeErr = io.writeErr ?? ((chunk) => process.stderr.write(chunk));
     writeErr(`${parsed.message}\n`);
     return parsed.exitCode;
   }
-  if ('command' in parsed && parsed.command === 'list') {
-    return runVerifyCliSyncList(argv, io);
+  if ('command' in parsed) {
+    return printCatalog(parsed, io);
   }
-  if (parsed.plan) {
-    return runVerifyCliSyncPlan(argv, io);
-  }
-  if (parsed.kind === 'infra') {
-    return runVerifyCliSyncInfra(argv, io);
-  }
-  const subjectResolved = resolveSubject(
-    parsed.kind,
-    parsed.name,
-    io.repoRoot ?? REPO_ROOT,
-  );
-  if (
-    subjectResolved.ok &&
-    subjectResolved.subject.implementationStatus === 'not-implemented'
-  ) {
-    const writeErr = io.writeErr ?? ((chunk) => process.stderr.write(chunk));
-    writeErr(
-      `suite not implemented: ${subjectResolved.subject.manifestName}\n`,
-    );
-    return 1;
-  }
-  throw new Error('use runVerifyCliAsync for execution');
-}
-
-function runVerifyCliSyncList(argv, io) {
-  const repoRoot = io.repoRoot ?? REPO_ROOT;
-  const write = io.write ?? ((chunk) => process.stdout.write(chunk));
-  const parsed = parseCliArgs(argv);
-  const catalog = buildVerificationCatalog(repoRoot);
-  write(formatCatalog(catalog, { json: parsed.ok && parsed.json }));
-  return 0;
-}
-
-function runVerifyCliSyncPlan(argv, io) {
-  const repoRoot = io.repoRoot ?? REPO_ROOT;
-  const write = io.write ?? ((chunk) => process.stdout.write(chunk));
-  const writeErr = io.writeErr ?? ((chunk) => process.stderr.write(chunk));
-  const parsed = parseCliArgs(argv);
-  if (!parsed.ok) return parsed.exitCode;
   const subjectResolved = resolveSubject(parsed.kind, parsed.name, repoRoot);
   if (!subjectResolved.ok) {
     writeErr(`${subjectResolved.message}\n`);
     return 2;
   }
-  const planBuilt = buildVerificationPlan({
-    subject: subjectResolved.subject,
-    profile: parsed.profile,
-    section: parsed.section,
-    live: parsed.live,
-  });
+  if (parsed.plan) {
+    return printPlan(parsed, subjectResolved.subject, io);
+  }
+  return executeSubject(parsed, subjectResolved.subject, io);
+}
+
+function printCatalog(parsed, io) {
+  const { repoRoot, write } = ioOf(io);
+  write(
+    formatCatalog(buildVerificationCatalog(repoRoot), { json: parsed.json }),
+  );
+  return 0;
+}
+
+function printPlan(parsed, subject, io) {
+  const { write, writeErr } = ioOf(io);
+  const planBuilt = planFor(parsed, subject);
   if (!planBuilt.ok) {
     writeErr(`${planBuilt.message}\n`);
     return 2;
@@ -373,10 +168,46 @@ function runVerifyCliSyncPlan(argv, io) {
   return 0;
 }
 
-function runVerifyCliSyncInfra(argv, io) {
+const executionRefusal = (kind) =>
+  kind === 'infra'
+    ? 'use runVerifyCliAsync for infra execution'
+    : 'use runVerifyCliAsync for execution';
+
+/**
+ * Sync entry for list/plan paths used in unit tests.
+ * @param {string[]} argv
+ * @param {CliIo} [io]
+ */
+export function runVerifyCli(argv, io = {}) {
+  const { repoRoot, writeErr } = ioOf(io);
   const parsed = parseCliArgs(argv);
-  if (parsed.plan) return runVerifyCliSyncPlan(argv, io);
-  throw new Error('use runVerifyCliAsync for infra execution');
+  if (!parsed.ok) {
+    writeErr(`${parsed.message}\n`);
+    return parsed.exitCode;
+  }
+  if ('command' in parsed) {
+    return printCatalog(parsed, io);
+  }
+  if (parsed.plan) {
+    const subjectResolved = resolveSubject(parsed.kind, parsed.name, repoRoot);
+    if (!subjectResolved.ok) {
+      writeErr(`${subjectResolved.message}\n`);
+      return 2;
+    }
+    return printPlan(parsed, subjectResolved.subject, io);
+  }
+  const subjectResolved =
+    parsed.kind === 'infra'
+      ? undefined
+      : resolveSubject(parsed.kind, parsed.name, repoRoot);
+  if (subjectResolved?.ok) {
+    const { subject } = subjectResolved;
+    if (subject.implementationStatus === 'not-implemented') {
+      writeErr(`suite not implemented: ${subject.manifestName}\n`);
+      return 1;
+    }
+  }
+  throw new Error(executionRefusal(parsed.kind));
 }
 
 const IS_CLI_MAIN =

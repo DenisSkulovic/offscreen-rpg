@@ -115,6 +115,12 @@ export function normalizeEngineStatus(raw) {
   };
 }
 
+function durationOf(raw) {
+  return typeof raw?.durationMs === 'number' && Number.isFinite(raw.durationMs)
+    ? Math.max(0, Math.round(raw.durationMs))
+    : 0;
+}
+
 /**
  * Schema-validate and sanitize a child scenario row before it influences dependencies.
  * Strips raw error blobs and non-allowlisted evidence.
@@ -137,10 +143,7 @@ export function sanitizeChildScenarioResult(raw, context) {
     sectionId: context.sectionId,
     tier: context.tier,
     status: normalized.publicStatus,
-    durationMs:
-      typeof raw?.durationMs === 'number' && Number.isFinite(raw.durationMs)
-        ? Math.max(0, Math.round(raw.durationMs))
-        : 0,
+    durationMs: durationOf(raw),
     reason,
     reasonCode: normalized.reasonCode ?? reason,
     measurements,

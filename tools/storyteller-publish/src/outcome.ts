@@ -49,13 +49,12 @@ export async function publishAll(
   db: Db,
   context: { operator: string; sourceRef: string | null },
   profiles: ValidatedProfile[],
-  report: (outcome: Outcome) => void,
-  steps = publicationSteps,
+  run: { report: (outcome: Outcome) => void; steps?: typeof publicationSteps },
 ): Promise<boolean> {
   let ok = true;
   for (const profile of profiles) {
-    const outcome = await publishProfile(db, context, profile, steps);
-    report(outcome);
+    const outcome = await publishProfile(db, context, profile, run.steps);
+    run.report(outcome);
     ok &&= outcome.ok;
   }
   return ok;
@@ -63,6 +62,28 @@ export async function publishAll(
 
 /** The steps a publication uses; tests replace them to reach the recovery path. */
 export const publicationSteps = { publishBuiltinProfile, readRelease };
+
+async function readbackOf(
+  db: Db,
+  profile: ValidatedProfile,
+  steps: typeof publicationSteps,
+): Promise<'match' | 'absent' | 'mismatch' | 'failed'> {
+  try {
+    const release = await steps.readRelease(
+      db,
+      profile.manifest.key,
+      profile.manifest.sourceSequence,
+    );
+    if (release === undefined) {
+      return 'absent';
+    }
+    return release.manifestDigest === profile.manifestDigest
+      ? 'match'
+      : 'mismatch';
+  } catch {
+    return 'failed';
+  }
+}
 
 /**
  * Publish one validated profile. An unknown outcome is resolved only by an
@@ -100,23 +121,7 @@ export async function publishProfile(
       break;
   }
   const failure = failureFields(outcome.failure);
-  let readback: 'match' | 'absent' | 'mismatch' | 'failed';
-  try {
-    const release = await steps.readRelease(
-      db,
-      key,
-      profile.manifest.sourceSequence,
-    );
-    if (release === undefined) {
-      readback = 'absent';
-    } else if (release.manifestDigest === profile.manifestDigest) {
-      readback = 'match';
-    } else {
-      readback = 'mismatch';
-    }
-  } catch {
-    readback = 'failed';
-  }
+  const readback = await readbackOf(db, profile, steps);
   return readback === 'match'
     ? { line: `${key} replayed${fields({ ...failure, readback })}`, ok: true }
     : { line: `${key} unknown${fields({ ...failure, readback })}`, ok: false };

@@ -13,12 +13,8 @@ import {
   buildVerificationPlan,
   REPO_ROOT,
 } from './catalog.mjs';
-import {
-  acquireLiveResource,
-  executeSectionWithCleanup,
-  runChildCommand,
-  runVerification,
-} from './execute.mjs';
+import { runChildCommand, runVerification } from './execute.mjs';
+import { acquireLiveResource, executeSectionWithCleanup } from './section.mjs';
 import {
   appendCleanupEntry,
   appendScenarioRow,

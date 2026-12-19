@@ -69,37 +69,40 @@ const git = (...a) => {
 
 const open = join(root, 'work/open');
 const items = []; // { rel, dir, record, state, parent }
-const walk = (dir, rel, parent) => {
-  const found = Object.keys(RECORDS).filter((r) => existsSync(join(dir, r)));
-  if (found.length !== 1) {
+const recordProblem = (rel, found) => {
+  const detail =
+    found.length === 0
+      ? 'no record'
+      : `${found.length} records (${found.join(', ')})`;
+  refuse(
+    'WK-9',
+    `${rel} holds ${detail}; it needs exactly one of ${Object.keys(RECORDS).join(', ')}`,
+  );
+};
+const readItem = (rel, dir, parent, record) => {
+  const item = { rel, dir, parent, record, state: undefined };
+  const text = readFileSync(join(dir, record), 'utf8');
+  item.text = text;
+  const line = /^\*\*State:\*\*(.*)$/m.exec(text);
+  const value = line?.[1].trim();
+  if (value !== undefined && RECORDS[record].includes(value)) {
+    item.state = value;
+  } else {
     refuse(
-      'WK-9',
-      `${rel} holds ${found.length === 0 ? 'no record' : `${found.length} records (${found.join(', ')})`}; it needs exactly one of ${Object.keys(RECORDS).join(', ')}`,
+      'WK-10',
+      `${rel}/${record} first State line is ${line ? `"${value}"` : 'missing'}; it must be exactly one of: ${RECORDS[record].join(', ')}`,
     );
   }
-  const item = { rel, dir, parent, record: found[0], state: undefined };
-  if (found.length === 1) {
-    const text = readFileSync(join(dir, found[0]), 'utf8');
-    item.text = text;
-    const line = /^\*\*State:\*\*(.*)$/m.exec(text);
-    const value = line?.[1].trim();
-    if (value !== undefined && RECORDS[found[0]].includes(value)) {
-      item.state = value;
-    } else {
-      refuse(
-        'WK-10',
-        `${rel}/${found[0]} first State line is ${line ? `"${value}"` : 'missing'}; it must be exactly one of: ${RECORDS[found[0]].join(', ')}`,
-      );
-    }
-    items.push(item);
-  }
+  items.push(item);
+  return item;
+};
+const walk = (dir, rel, parent) => {
+  const found = Object.keys(RECORDS).filter((r) => existsSync(join(dir, r)));
+  if (found.length !== 1) recordProblem(rel, found);
+  const item = found.length === 1 ? readItem(rel, dir, parent, found[0]) : null;
   for (const name of subfolders(dir)) {
     if (!SUPPORT.includes(name)) {
-      walk(
-        join(dir, name),
-        `${rel}/${name}`,
-        found.length === 1 ? item : parent,
-      );
+      walk(join(dir, name), `${rel}/${name}`, item ?? parent);
     }
   }
 };

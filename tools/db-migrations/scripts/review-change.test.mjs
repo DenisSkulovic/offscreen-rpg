@@ -2,15 +2,14 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
 
+import { defaultRunGit } from './git-history.mjs';
 import {
   buildManualChecklist,
   collectLexicalHintCategories,
-  defaultRunGit,
-  printReviewResult,
-  reviewMigrationChange,
   reviewNewMigrationSql,
-  runCli,
-} from './review-change.mjs';
+} from './migration-hints.mjs';
+import { printReviewResult } from './review-output.mjs';
+import { reviewMigrationChange, runCli } from './review-change.mjs';
 
 /**
  * @param {Record<string, string>} blobs sha:path -> content

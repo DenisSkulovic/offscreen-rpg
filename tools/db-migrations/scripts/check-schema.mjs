@@ -71,6 +71,41 @@ export function writeConfig(file, out, schema) {
   );
 }
 
+function copyHistory(folder, history, before) {
+  cpSync(folder, history, {
+    recursive: true,
+    errorOnExist: true,
+    force: false,
+  });
+  deepStrictEqual(inventory(history), before, 'scratch history copy mismatch');
+}
+
+function checkFreshGeneration({ fresh, terminal, canonicalSnapshotDigest }) {
+  const { journal, terminal: generated, terminalName } = validateHistory(fresh);
+  strictEqual(
+    journal.entries.length,
+    1,
+    'fresh generation did not create exactly one migration',
+  );
+  strictEqual(journal.entries[0].tag, '0000_rolling_schema_check');
+  strictEqual(terminalName, '0000_snapshot.json');
+  deepStrictEqual(
+    Object.keys(inventory(fresh)).sort(),
+    [
+      '0000_rolling_schema_check.sql',
+      'meta/',
+      'meta/0000_snapshot.json',
+      'meta/_journal.json',
+    ].sort(),
+    'unexpected fresh-generation inventory',
+  );
+  strictEqual(
+    canonicalSnapshotDigest(generated),
+    canonicalSnapshotDigest(terminal),
+    'fresh declaration digest differs from terminal snapshot',
+  );
+}
+
 export async function checkSchema({
   folder = migrationsDir,
   schema = path.join(toolRoot, 'src/registry/index.ts'),
@@ -85,16 +120,7 @@ export async function checkSchema({
     const history = path.join(scratch, 'history');
     const fresh = path.join(scratch, 'fresh');
     const config = path.join(scratch, 'drizzle.config.ts');
-    cpSync(folder, history, {
-      recursive: true,
-      errorOnExist: true,
-      force: false,
-    });
-    deepStrictEqual(
-      inventory(history),
-      before,
-      'scratch history copy mismatch',
-    );
+    copyHistory(folder, history, before);
     writeConfig(config, history, schema);
     kit('check', config);
     deepStrictEqual(inventory(history), before, 'Kit check modified history');
@@ -106,33 +132,7 @@ export async function checkSchema({
     );
     writeConfig(config, fresh, schema);
     kit('generate', config, ['--name=rolling_schema_check']);
-    const {
-      journal,
-      terminal: generated,
-      terminalName,
-    } = validateHistory(fresh);
-    strictEqual(
-      journal.entries.length,
-      1,
-      'fresh generation did not create exactly one migration',
-    );
-    strictEqual(journal.entries[0].tag, '0000_rolling_schema_check');
-    strictEqual(terminalName, '0000_snapshot.json');
-    deepStrictEqual(
-      Object.keys(inventory(fresh)).sort(),
-      [
-        '0000_rolling_schema_check.sql',
-        'meta/',
-        'meta/0000_snapshot.json',
-        'meta/_journal.json',
-      ].sort(),
-      'unexpected fresh-generation inventory',
-    );
-    strictEqual(
-      canonicalSnapshotDigest(generated),
-      canonicalSnapshotDigest(terminal),
-      'fresh declaration digest differs from terminal snapshot',
-    );
+    checkFreshGeneration({ fresh, terminal, canonicalSnapshotDigest });
   } finally {
     // No prefix-wide cleanup; only remove the directory allocated by this call.
     try {

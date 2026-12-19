@@ -22,77 +22,65 @@ const AUTO_GIT_MESSAGES =
   /^(?:Merge\b|Revert "|(?:fixup|squash|amend|reword)! )/;
 const HEADER = /^([a-z]+)\(([A-Za-z0-9][A-Za-z0-9._/-]*)\): (.+)$/;
 
-/** Validate NEW human-authored commits. Historical commits are never rewritten. */
-export function validateCommitMessage(raw) {
-  const text = raw.replace(/\r\n?/g, '\n');
-  const lines = text.split('\n').filter((line) => !line.startsWith('#'));
-  while (lines.at(-1) === '') lines.pop();
-  const subject = lines[0] ?? '';
-  const errors = [];
+const CATCH_ALL_OUTCOME =
+  /^(?:update|changes|misc|stuff|wip|work|fixes|improvements)(?:\b|$)/i;
+const EMPTY_VALUE = /^(?:n\/?a|none|tbd|todo|unknown)$/i;
 
-  if (AUTO_GIT_MESSAGES.test(subject)) return errors;
+/** Errors in the parts of a well-formed `type(scope): outcome` header. */
+function headerErrors({ type, scope, outcome }) {
+  const errors = [];
+  if (!ALLOWED_TYPES.has(type))
+    errors.push(
+      'Unknown type "' +
+        type +
+        '". Allowed: ' +
+        [...ALLOWED_TYPES].join(', ') +
+        '.',
+    );
+  if (/[/.]{2}|\/\//.test(scope) || /[./-]$/.test(scope))
+    errors.push(
+      'Scope must name a meaningful subsystem or Change code, without empty path segments.',
+    );
+  if (outcome.trim().length < 12)
+    errors.push(
+      'Subject outcome is too vague; describe the actual result in at least 12 characters.',
+    );
+  if (/[.]$/.test(outcome))
+    errors.push('Do not end the subject with a period.');
+  if (CATCH_ALL_OUTCOME.test(outcome.trim())) {
+    errors.push(
+      'Do not start the outcome with a catch-all word; state what changed.',
+    );
+  }
+  return errors;
+}
+
+function subjectErrors(subject) {
   const match = HEADER.exec(subject);
   if (!match) {
-    errors.push(
+    return [
       'Subject must be type(scope): achieved outcome (for example fix(STORY03/control): publish saved results through GA).',
-    );
-  } else {
-    const [, type, scope, outcome] = match;
-    if (!ALLOWED_TYPES.has(type))
-      errors.push(
-        'Unknown type "' +
-          type +
-          '". Allowed: ' +
-          [...ALLOWED_TYPES].join(', ') +
-          '.',
-      );
-    if (/[/.]{2}|\/\//.test(scope) || /[./-]$/.test(scope))
-      errors.push(
-        'Scope must name a meaningful subsystem or Change code, without empty path segments.',
-      );
-    if (outcome.trim().length < 12)
-      errors.push(
-        'Subject outcome is too vague; describe the actual result in at least 12 characters.',
-      );
-    if (/[.]$/.test(outcome))
-      errors.push('Do not end the subject with a period.');
-    if (
-      /^(?:update|changes|misc|stuff|wip|work|fixes|improvements)(?:\b|$)/i.test(
-        outcome.trim(),
-      )
-    ) {
-      errors.push(
-        'Do not start the outcome with a catch-all word; state what changed.',
-      );
-    }
+    ];
   }
-  if (subject.length > 100)
-    errors.push(
-      'Subject is ' + subject.length + ' characters; maximum is 100.',
-    );
-  if (lines[1] !== '')
-    errors.push('Put exactly one blank line between subject and body.');
-  const body = lines.slice(2);
-  const why = body
-    .find((line) => line.startsWith('Why:'))
-    ?.slice(4)
-    .trim();
-  const evidence = body
-    .find((line) => line.startsWith('Evidence:'))
-    ?.slice(9)
-    .trim();
-  if (
-    !why ||
-    why.length < 10 ||
-    /^(?:n\/?a|none|tbd|todo|unknown)$/i.test(why)
-  ) {
+  const [, type, scope, outcome] = match;
+  return headerErrors({ type, scope, outcome });
+}
+
+const isMissing = (value) =>
+  !value || value.length < 10 || EMPTY_VALUE.test(value);
+
+function bodyErrors(body) {
+  const errors = [];
+  const field = (name) =>
+    body
+      .find((line) => line.startsWith(name))
+      ?.slice(name.length)
+      .trim();
+  if (isMissing(field('Why:'))) {
     errors.push('Add Why: with a concrete reason (at least 10 characters).');
   }
-  if (
-    !evidence ||
-    evidence.length < 10 ||
-    /^(?:n\/?a|none|tbd|todo|unknown)$/i.test(evidence)
-  ) {
+  const evidence = field('Evidence:');
+  if (isMissing(evidence)) {
     errors.push(
       'Add Evidence: with an actual check/result or NOT RUN (reason).',
     );
@@ -102,6 +90,44 @@ export function validateCommitMessage(raw) {
     );
   }
   return errors;
+}
+
+/** Validate NEW human-authored commits. Historical commits are never rewritten. */
+export function validateCommitMessage(raw) {
+  const text = raw.replace(/\r\n?/g, '\n');
+  const lines = text.split('\n').filter((line) => !line.startsWith('#'));
+  while (lines.at(-1) === '') lines.pop();
+  const subject = lines[0] ?? '';
+
+  if (AUTO_GIT_MESSAGES.test(subject)) return [];
+  const errors = subjectErrors(subject);
+  if (subject.length > 100)
+    errors.push(
+      'Subject is ' + subject.length + ' characters; maximum is 100.',
+    );
+  if (lines[1] !== '')
+    errors.push('Put exactly one blank line between subject and body.');
+  return [...errors, ...bodyErrors(lines.slice(2))];
+}
+
+const EXAMPLE =
+  '\nExample:\nfix(STORY03/control): publish saved results through Game Authority\n\nWhy: Control-worker SQL writes bypassed the selected publication owner.\nEvidence: targeted custody tests PASS; connected browser run NOT RUN.\nRemaining: cold kind browser proof in TURN03.\n';
+
+function checkFile(path) {
+  try {
+    const errors = validateCommitMessage(readFileSync(path, 'utf8'));
+    if (errors.length) {
+      console.error(
+        '\nCommit message rejected:\n' +
+          errors.map((error) => '  - ' + error).join('\n'),
+      );
+      console.error(EXAMPLE);
+      process.exitCode = 1;
+    }
+  } catch (error) {
+    console.error('Commit message check failed: ' + error.message);
+    process.exitCode = 2;
+  }
 }
 
 const invokedAsScript =
@@ -115,21 +141,6 @@ if (invokedAsScript) {
     );
     process.exitCode = path === '--help' ? 0 : 2;
   } else {
-    try {
-      const errors = validateCommitMessage(readFileSync(path, 'utf8'));
-      if (errors.length) {
-        console.error(
-          '\nCommit message rejected:\n' +
-            errors.map((error) => '  - ' + error).join('\n'),
-        );
-        console.error(
-          '\nExample:\nfix(STORY03/control): publish saved results through Game Authority\n\nWhy: Control-worker SQL writes bypassed the selected publication owner.\nEvidence: targeted custody tests PASS; connected browser run NOT RUN.\nRemaining: cold kind browser proof in TURN03.\n',
-        );
-        process.exitCode = 1;
-      }
-    } catch (error) {
-      console.error('Commit message check failed: ' + error.message);
-      process.exitCode = 2;
-    }
+    checkFile(path);
   }
 }

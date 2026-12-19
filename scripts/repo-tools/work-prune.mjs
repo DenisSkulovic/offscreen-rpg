@@ -165,8 +165,10 @@ const removed = (target) =>
   !existsSync(target) &&
   tryGit('cat-file', '-e', `${head}:${target}`) !== undefined;
 const inline =
-  /(!?)\[([^\]]*)\]\(\s*(?:<([^>]+)>|([^)\s]+))(\s+"[^"]*")?\s*\)/g;
+  /(?<bang>!?)\[(?<label>[^\]]*)\]\(\s*(?:<(?<angled>[^>]+)>|(?<bare>[^)\s]+))(?<title>\s+"[^"]*")?\s*\)/g;
 const definition = /^(\s*\[[^\]]+\]:\s*)(?:<([^>]+)>|(\S+))(.*)$/;
+const gitKind = (resolved) =>
+  git('cat-file', '-t', `${head}:${resolved}`) === 'tree' ? 'tree' : 'blob';
 const permanent = (file, target, image) => {
   if (/^[a-z]+:|^#|^\//i.test(target)) return undefined;
   const [path, anchor = ''] = target.split(/(?=#)/);
@@ -180,11 +182,7 @@ const permanent = (file, target, image) => {
     .normalize(posix.join(posix.dirname(file), decoded))
     .replace(/\/$/, '');
   if (!removed(resolved)) return undefined;
-  const kind = image
-    ? 'raw'
-    : git('cat-file', '-t', `${head}:${resolved}`) === 'tree'
-      ? 'tree'
-      : 'blob';
+  const kind = image ? 'raw' : gitKind(resolved);
   return `${repository}/${kind}/${head}/${resolved}${anchor}`;
 };
 for (const file of git('ls-files', '*.md')
@@ -202,13 +200,11 @@ for (const file of git('ls-files', '*.md')
         const url = permanent(file, asDefinition[2] ?? asDefinition[3], false);
         return url ? `${asDefinition[1]}${url}${asDefinition[4]}` : line;
       }
-      return line.replace(
-        inline,
-        (link, bang, label, angled, bare, title = '') => {
-          const url = permanent(file, angled ?? bare, bang === '!');
-          return url ? `${bang}[${label}](${url}${title})` : link;
-        },
-      );
+      return line.replace(inline, (link, ...args) => {
+        const { bang, label, angled, bare, title = '' } = args.at(-1);
+        const url = permanent(file, angled ?? bare, bang === '!');
+        return url ? `${bang}[${label}](${url}${title})` : link;
+      });
     })
     .join('\n');
   if (rewritten !== text) {

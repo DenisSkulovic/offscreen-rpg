@@ -1,9 +1,10 @@
 import { join, relative } from 'node:path';
 import { runCommand } from '@offscreen/infra-verification/diagnostic-engine';
+import { INFRA_SECTION_BY_ID } from './manifest.mjs';
 import {
-  INFRA_SECTION_BY_ID,
-  infraScenarioHasFixtureProof,
-} from './manifest.mjs';
+  engineChildOutcome,
+  mapInfraScenarioFromChild,
+} from './child-mapping.mjs';
 
 const ALLOWED_CHILD_SUITES = new Set(['source', 'diagnostic']);
 const VERIFY_ENTRY = 'infra/verification/verify.mjs';
@@ -38,134 +39,6 @@ export function parseInfraChildReport(stdout) {
   } catch {
     return { ok: false, reason: 'child stdout was not valid json' };
   }
-}
-
-/**
- * @param {{ status?: string, reason?: string | null, detail?: string | null }} outcome
- */
-function engineChildOutcome(outcome) {
-  const status = outcome.status ?? 'FAIL';
-  if (!['PASS', 'FAIL', 'BLOCKED', 'NOT-RUN', 'TIMEOUT'].includes(status)) {
-    return {
-      status: 'FAIL',
-      reason: 'invalid-child-result',
-      reasonCode: 'invalid-child-result',
-    };
-  }
-  return {
-    status,
-    reason: typeof outcome.reason === 'string' ? outcome.reason : null,
-    reasonCode: typeof outcome.reason === 'string' ? outcome.reason : null,
-  };
-}
-
-/**
- * @param {string} sourceCoverage
- */
-function mapSourceCoverage(sourceCoverage) {
-  if (sourceCoverage === 'COVERED') return { status: 'PASS' };
-  if (sourceCoverage === 'BLOCKED') return { status: 'BLOCKED' };
-  if (sourceCoverage === 'GAP') return { status: 'FAIL', reason: 'source-gap' };
-  if (sourceCoverage === 'NOT-RUN') {
-    return { status: 'NOT-RUN', reason: 'not-in-source-suite' };
-  }
-  return {
-    status: 'FAIL',
-    reason: 'invalid-child-result',
-    reasonCode: 'invalid-child-result',
-  };
-}
-
-/**
- * @param {Array<{ status?: string }>} observations
- */
-function aggregateObservationStatus(observations) {
-  if (!Array.isArray(observations) || observations.length === 0) {
-    return { status: 'NOT-RUN', reason: 'no-observations' };
-  }
-  const statuses = observations.map((row) => row.status ?? 'FAIL');
-  if (statuses.some((status) => status === 'FAIL' || status === 'TIMEOUT')) {
-    return { status: 'FAIL', reason: 'fixture-observation-failed' };
-  }
-  if (statuses.some((status) => status === 'BLOCKED')) {
-    return { status: 'BLOCKED', reason: 'fixture-blocked' };
-  }
-  if (statuses.every((status) => status === 'PASS')) {
-    return { status: 'PASS' };
-  }
-  return {
-    status: 'FAIL',
-    reason: 'invalid-child-result',
-    reasonCode: 'invalid-child-result',
-  };
-}
-
-/**
- * @param {'source' | 'diagnostic'} childSuite
- * @param {object} childReport
- * @param {string} scenarioId
- * @param {boolean} _live
- */
-export function mapInfraScenarioFromChild(
-  childSuite,
-  childReport,
-  scenarioId,
-  _live,
-) {
-  if (childSuite === 'source') {
-    const scenarios = Array.isArray(childReport.scenarios)
-      ? childReport.scenarios
-      : [];
-    const row = scenarios.find((entry) => entry.id === scenarioId);
-    if (!row) {
-      return {
-        status: 'NOT-RUN',
-        reason: 'missing-scenario-in-child-report',
-        reasonCode: 'missing-scenario-in-child-report',
-      };
-    }
-    if (row.sourceCoverage) {
-      return mapSourceCoverage(row.sourceCoverage);
-    }
-    if (row.liveStatus === 'NOT-RUN') {
-      return { status: 'NOT-RUN', reason: 'live-not-run' };
-    }
-    return {
-      status: 'FAIL',
-      reason: 'invalid-child-result',
-      reasonCode: 'invalid-child-result',
-    };
-  }
-
-  const capabilities = Array.isArray(childReport.capabilities)
-    ? childReport.capabilities
-    : [];
-  const capability = capabilities.find((entry) => entry.id === scenarioId);
-  const fixtureBacked = infraScenarioHasFixtureProof(scenarioId);
-  if (!capability) {
-    return {
-      status: 'NOT-RUN',
-      reason: 'missing-scenario-in-child-report',
-      reasonCode: 'missing-scenario-in-child-report',
-    };
-  }
-
-  if (!fixtureBacked) {
-    const hasObservations =
-      Array.isArray(capability.observations) &&
-      capability.observations.length > 0;
-    return {
-      status: 'NOT-RUN',
-      reason: hasObservations
-        ? 'live-acceptance-not-run'
-        : 'live-not-authorized',
-      reasonCode: 'live-not-authorized',
-    };
-  }
-
-  return engineChildOutcome(
-    aggregateObservationStatus(capability.observations),
-  );
 }
 
 /**
@@ -237,6 +110,31 @@ export async function invokeInfraVerifyChild(options) {
   };
 }
 
+const failedChild = (code) => ({
+  ok: false,
+  outcome: { status: 'FAIL', reason: code, reasonCode: code },
+});
+
+function startSectionChild(sectionId, deps) {
+  const definition = INFRA_SECTION_BY_ID.get(sectionId);
+  if (!definition) return failedChild('unknown-section');
+  if (!definition.childSuite) return failedChild('invalid-child-suite');
+  return invokeInfraVerifyChild({
+    repoRoot: deps.repoRoot,
+    childSuite: definition.childSuite,
+    timeoutMs: definition.timeoutMs,
+    run: deps.run,
+    progress: deps.progress,
+  });
+}
+
+const repoRelativePath = (repoRoot, childReportPath) => {
+  const absolute = childReportPath.startsWith(repoRoot)
+    ? childReportPath
+    : join(repoRoot, childReportPath);
+  return relative(repoRoot, absolute).replace(/\\/g, '/');
+};
+
 /**
  * @param {object} plan
  * @param {{
@@ -248,50 +146,16 @@ export async function invokeInfraVerifyChild(options) {
 export function createInfraScenarioRunner(plan, deps) {
   /** @type {Map<string, Promise<object>>} */
   const inflight = new Map();
-  /** @type {Map<string, object>} */
-  const resolved = new Map();
 
-  /**
-   * @param {string} sectionId
-   */
-  async function loadSectionChild(sectionId) {
-    if (resolved.has(sectionId)) return resolved.get(sectionId);
-    if (inflight.has(sectionId)) return inflight.get(sectionId);
-
-    const definition = INFRA_SECTION_BY_ID.get(sectionId);
-    const pending = (async () => {
-      if (!definition) {
-        return {
-          ok: false,
-          outcome: {
-            status: 'FAIL',
-            reason: 'unknown-section',
-            reasonCode: 'unknown-section',
-          },
-        };
-      }
-      if (!definition.childSuite) {
-        return {
-          ok: false,
-          outcome: {
-            status: 'FAIL',
-            reason: 'invalid-child-suite',
-            reasonCode: 'invalid-child-suite',
-          },
-        };
-      }
-      return invokeInfraVerifyChild({
-        repoRoot: deps.repoRoot,
-        childSuite: definition.childSuite,
-        timeoutMs: definition.timeoutMs,
-        run: deps.run,
-        progress: deps.progress,
-      });
-    })();
-    inflight.set(sectionId, pending);
-    const child = await pending;
-    resolved.set(sectionId, child);
-    return child;
+  /** One child invocation per section, shared by all its scenarios. */
+  function loadSectionChild(sectionId) {
+    if (!inflight.has(sectionId)) {
+      inflight.set(
+        sectionId,
+        Promise.resolve(startSectionChild(sectionId, deps)),
+      );
+    }
+    return inflight.get(sectionId);
   }
 
   return async function runInfraScenario({ section, scenarioId, runContext }) {
@@ -304,12 +168,7 @@ export function createInfraScenarioRunner(plan, deps) {
     }
 
     if (!child.childSuite || !child.childReport) {
-      return {
-        status: 'FAIL',
-        reason: 'invalid-child-result',
-        reasonCode: 'invalid-child-result',
-        durationMs,
-      };
+      return { ...failedChild('invalid-child-result').outcome, durationMs };
     }
 
     const mapped = mapInfraScenarioFromChild(
@@ -320,12 +179,9 @@ export function createInfraScenarioRunner(plan, deps) {
     );
     const row = { ...engineChildOutcome(mapped), durationMs };
     if (child.childReportPath && scenarioId === section.scenarioIds[0]) {
-      const absolute = child.childReportPath.startsWith(deps.repoRoot)
-        ? child.childReportPath
-        : join(deps.repoRoot, child.childReportPath);
-      row.childReportPath = relative(deps.repoRoot, absolute).replace(
-        /\\/g,
-        '/',
+      row.childReportPath = repoRelativePath(
+        deps.repoRoot,
+        child.childReportPath,
       );
     }
     return row;

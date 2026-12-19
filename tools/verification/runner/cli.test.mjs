@@ -6,7 +6,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { REPO_ROOT } from './catalog.mjs';
-import { parseCliArgs, runVerifyCli } from './cli.mjs';
+import { parseCliArgs } from './args.mjs';
+import { runVerifyCli } from './cli.mjs';
 
 const CLI_PATH = join(dirname(fileURLToPath(import.meta.url)), 'cli.mjs');
 

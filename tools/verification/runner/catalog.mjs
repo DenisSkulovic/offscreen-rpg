@@ -157,6 +157,106 @@ export function resolveSubject(kind, name, repoRoot) {
   };
 }
 
+/** Planned sections from section ids and their definitions. */
+function plannedSections(ids, definitionOf, defaultTier, live) {
+  return ids.map((id) => {
+    const definition = definitionOf(id);
+    const requiresLive = definition?.tier === 'LIVE';
+    return {
+      id,
+      tier: definition?.tier ?? defaultTier(id),
+      plannedStatus: requiresLive && !live ? 'NOT-RUN' : 'PLANNED',
+      scenarioIds: definition?.scenarioIds ?? [],
+      timeoutMs: definition?.timeoutMs ?? null,
+    };
+  });
+}
+
+const isIncomplete = (sections, live) =>
+  !live && sections.some((row) => row.plannedStatus === 'NOT-RUN');
+
+function buildInfraPlan(subject, profileId, input) {
+  const profile = subject.profiles[profileId];
+  if (!profile) {
+    return { ok: false, message: `unknown profile: ${profileId}` };
+  }
+  const sectionIds = [...profile.sections];
+  if (input.section && !sectionIds.includes(input.section)) {
+    return {
+      ok: false,
+      message: `section ${input.section} is not in profile ${profileId}`,
+    };
+  }
+  const sections = plannedSections(
+    input.section ? [input.section] : sectionIds,
+    (id) => INFRA_SECTION_BY_ID.get(id),
+    (id) => (id === 'source-suite' ? 'SOURCE' : 'FIXTURE'),
+    input.live,
+  );
+  return {
+    ok: true,
+    plan: {
+      subject: { kind: 'infra', id: 'infra' },
+      profile: profileId,
+      live: Boolean(input.live),
+      mode: input.live ? 'live' : 'source',
+      incomplete: isIncomplete(sections, input.live),
+      sections,
+      adapter: subject.adapter,
+    },
+  };
+}
+
+function sectionSelectionError(input, profileId, profileSections, known) {
+  if (!input.section) return null;
+  if (!known.some((row) => row.id === input.section)) {
+    return `unknown section: ${input.section}`;
+  }
+  if (!profileSections.includes(input.section)) {
+    return `section ${input.section} is not in profile ${profileId}`;
+  }
+  return null;
+}
+
+function buildPackagePlan(subject, profileId, input) {
+  const profiles = subject.profiles;
+  if (!Object.prototype.hasOwnProperty.call(profiles, profileId)) {
+    return { ok: false, message: `unknown profile: ${profileId}` };
+  }
+  const sectionDefinitions = subject.sections ?? [];
+  const profileSections = [...profiles[profileId]];
+  const message = sectionSelectionError(
+    input,
+    profileId,
+    profileSections,
+    sectionDefinitions,
+  );
+  if (message) return { ok: false, message };
+
+  const definitionById = new Map(
+    sectionDefinitions.map((row) => [row.id, row]),
+  );
+  const sections = plannedSections(
+    input.section ? [input.section] : profileSections,
+    (id) => definitionById.get(id),
+    () => 'SOURCE',
+    input.live,
+  );
+  return {
+    ok: true,
+    plan: {
+      subject: { kind: 'package', manifestName: subject.manifestName },
+      profile: profileId,
+      live: Boolean(input.live),
+      mode: input.live ? 'live' : 'source',
+      sections,
+      manifestPath: subject.manifestPath,
+      adapter: subject.adapter ?? null,
+      incomplete: isIncomplete(sections, input.live),
+    },
+  };
+}
+
 /**
  * @param {{ subject: object, profile?: string, section?: string, live?: boolean }} input
  */
@@ -169,49 +269,9 @@ export function buildVerificationPlan(input) {
   if (!profileId) {
     return { ok: false, message: 'missing profile' };
   }
-
   if (subject.kind === 'infra') {
-    const profiles = subject.profiles;
-    if (!profiles[profileId]) {
-      return { ok: false, message: `unknown profile: ${profileId}` };
-    }
-    const sectionIds = [...profiles[profileId].sections];
-    if (input.section && !sectionIds.includes(input.section)) {
-      return {
-        ok: false,
-        message: `section ${input.section} is not in profile ${profileId}`,
-      };
-    }
-    const selected = input.section ? [input.section] : sectionIds;
-    const sections = selected.map((id) => {
-      const definition = INFRA_SECTION_BY_ID.get(id);
-      const requiresLive = definition?.tier === 'LIVE';
-      const plannedStatus = requiresLive && !input.live ? 'NOT-RUN' : 'PLANNED';
-      return {
-        id,
-        tier:
-          definition?.tier ?? (id === 'source-suite' ? 'SOURCE' : 'FIXTURE'),
-        plannedStatus,
-        scenarioIds: definition?.scenarioIds ?? [],
-        timeoutMs: definition?.timeoutMs ?? null,
-      };
-    });
-    const incomplete =
-      !input.live && sections.some((row) => row.plannedStatus === 'NOT-RUN');
-    return {
-      ok: true,
-      plan: {
-        subject: { kind: 'infra', id: 'infra' },
-        profile: profileId,
-        live: Boolean(input.live),
-        mode: input.live ? 'live' : 'source',
-        incomplete,
-        sections,
-        adapter: subject.adapter,
-      },
-    };
+    return buildInfraPlan(subject, profileId, input);
   }
-
   if (subject.implementationStatus === 'not-implemented') {
     return {
       ok: false,
@@ -219,74 +279,11 @@ export function buildVerificationPlan(input) {
       message: `suite not implemented: ${subject.manifestName}`,
     };
   }
-
   if (
     subject.implementationStatus === 'registered' ||
     subject.implementationStatus === 'placeholder'
   ) {
-    const profiles = subject.profiles;
-    if (!Object.prototype.hasOwnProperty.call(profiles, profileId)) {
-      return { ok: false, message: `unknown profile: ${profileId}` };
-    }
-
-    const sectionDefinitions = subject.sections ?? [];
-    const profileSections = [...profiles[profileId]];
-    if (input.section) {
-      const inProfile = profileSections.includes(input.section);
-      const knownSection = sectionDefinitions.some(
-        (row) => row.id === input.section,
-      );
-      if (!knownSection) {
-        return { ok: false, message: `unknown section: ${input.section}` };
-      }
-      if (!inProfile) {
-        return {
-          ok: false,
-          message: `section ${input.section} is not in profile ${profileId}`,
-        };
-      }
-    }
-
-    const selectedSectionIds = input.section
-      ? [input.section]
-      : profileSections;
-    const definitionById = new Map(
-      sectionDefinitions.map((row) => [row.id, row]),
-    );
-
-    const sections = selectedSectionIds.map((id) => {
-      const definition = definitionById.get(id);
-      const requiresLive = definition?.tier === 'LIVE';
-      const plannedStatus = requiresLive && !input.live ? 'NOT-RUN' : 'PLANNED';
-      return {
-        id,
-        tier: definition?.tier ?? 'SOURCE',
-        plannedStatus,
-        scenarioIds: definition?.scenarioIds ?? [],
-        timeoutMs: definition?.timeoutMs ?? null,
-      };
-    });
-
-    const incomplete =
-      !input.live && sections.some((row) => row.plannedStatus === 'NOT-RUN');
-
-    return {
-      ok: true,
-      plan: {
-        subject: {
-          kind: 'package',
-          manifestName: subject.manifestName,
-        },
-        profile: profileId,
-        live: Boolean(input.live),
-        mode: input.live ? 'live' : 'source',
-        sections,
-        manifestPath: subject.manifestPath,
-        adapter: subject.adapter ?? null,
-        incomplete,
-      },
-    };
+    return buildPackagePlan(subject, profileId, input);
   }
-
   return { ok: false, message: 'unsupported subject' };
 }

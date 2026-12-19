@@ -28,14 +28,18 @@ function readJson(file) {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
-// Offline metadata/inventory guard. The runtime migration runner retains its
-// own journal validation, applied-ledger checks and connection authority.
-export function validateHistory(folder) {
-  const meta = path.join(folder, 'meta');
-  requireFact(
-    lstatSync(folder).isDirectory() && lstatSync(meta).isDirectory(),
-    'directory identity',
-  );
+const SNAPSHOT_SECTIONS = [
+  'tables',
+  'enums',
+  'schemas',
+  'sequences',
+  'roles',
+  'policies',
+  'views',
+  '_meta',
+];
+
+function readJournal(meta) {
   const journal = readJson(path.join(meta, '_journal.json'));
   requireFact(
     record(journal) &&
@@ -47,26 +51,37 @@ export function validateHistory(folder) {
     Array.isArray(journal.entries) && journal.entries.length > 0,
     'journal entries',
   );
+  return journal;
+}
+
+function isValidEntry(entry, idx, when, tags) {
+  const prefix = String(idx).padStart(4, '0') + '_';
+  return (
+    record(entry) &&
+    entry.idx === idx &&
+    entry.version === '7' &&
+    Number.isSafeInteger(entry.when) &&
+    entry.when > when &&
+    typeof entry.tag === 'string' &&
+    entry.tag.startsWith(prefix) &&
+    /^\d{4,}_[A-Za-z0-9_-]+$/.test(entry.tag) &&
+    typeof entry.breakpoints === 'boolean' &&
+    !tags.has(entry.tag)
+  );
+}
+
+function collectTags(journal) {
   const tags = new Set();
   let when = 0;
   for (const [idx, entry] of journal.entries.entries()) {
-    const prefix = String(idx).padStart(4, '0') + '_';
-    requireFact(
-      record(entry) &&
-        entry.idx === idx &&
-        entry.version === '7' &&
-        Number.isSafeInteger(entry.when) &&
-        entry.when > when &&
-        typeof entry.tag === 'string' &&
-        entry.tag.startsWith(prefix) &&
-        /^\d{4,}_[A-Za-z0-9_-]+$/.test(entry.tag) &&
-        typeof entry.breakpoints === 'boolean' &&
-        !tags.has(entry.tag),
-      `journal entry ${idx}`,
-    );
+    requireFact(isValidEntry(entry, idx, when, tags), `journal entry ${idx}`);
     tags.add(entry.tag);
     when = entry.when;
   }
+  return tags;
+}
+
+function checkSqlInventory(folder, tags) {
   const sqlFiles = readdirSync(folder).filter((name) => name.endsWith('.sql'));
   deepStrictEqual(
     sqlFiles.sort(),
@@ -78,6 +93,9 @@ export function validateHistory(folder) {
       lstatSync(path.join(folder, name)).isFile(),
       `nonregular SQL ${name}`,
     );
+}
+
+function checkLoadedMigrations(folder, journal) {
   const loaded = readMigrationFiles({ migrationsFolder: folder });
   requireFact(loaded.length === journal.entries.length, 'loaded SQL count');
   for (const [idx, migration] of loaded.entries()) {
@@ -90,6 +108,9 @@ export function validateHistory(folder) {
       `loaded SQL entry ${idx}`,
     );
   }
+}
+
+function listSnapshots(meta, journal) {
   const snapshots = readdirSync(meta)
     .filter((name) => name.endsWith('_snapshot.json'))
     .map((name) => {
@@ -110,35 +131,53 @@ export function validateHistory(folder) {
     snapshots[0]?.idx === 0 && snapshots.at(-1)?.idx === finalIdx,
     `missing root or terminal snapshot ${finalIdx}`,
   );
+  return snapshots;
+}
+
+function isValidSnapshot(snapshot, ids, parent) {
+  return (
+    record(snapshot) &&
+    snapshot.version === '7' &&
+    snapshot.dialect === 'postgresql' &&
+    typeof snapshot.id === 'string' &&
+    uuid.test(snapshot.id) &&
+    !ids.has(snapshot.id) &&
+    snapshot.prevId === parent &&
+    SNAPSHOT_SECTIONS.every((key) => record(snapshot[key]))
+  );
+}
+
+function checkSnapshotLineage(meta, snapshots) {
   const ids = new Set([rootId]);
   let parent = rootId;
   let terminal;
   for (const { name } of snapshots) {
     const snapshot = readJson(path.join(meta, name));
     requireFact(
-      record(snapshot) &&
-        snapshot.version === '7' &&
-        snapshot.dialect === 'postgresql' &&
-        typeof snapshot.id === 'string' &&
-        uuid.test(snapshot.id) &&
-        !ids.has(snapshot.id) &&
-        snapshot.prevId === parent &&
-        [
-          'tables',
-          'enums',
-          'schemas',
-          'sequences',
-          'roles',
-          'policies',
-          'views',
-          '_meta',
-        ].every((key) => record(snapshot[key])),
+      isValidSnapshot(snapshot, ids, parent),
       `snapshot shape or lineage ${name}`,
     );
     ids.add(snapshot.id);
     parent = snapshot.id;
     terminal = snapshot;
   }
+  return terminal;
+}
+
+// Offline metadata/inventory guard. The runtime migration runner retains its
+// own journal validation, applied-ledger checks and connection authority.
+export function validateHistory(folder) {
+  const meta = path.join(folder, 'meta');
+  requireFact(
+    lstatSync(folder).isDirectory() && lstatSync(meta).isDirectory(),
+    'directory identity',
+  );
+  const journal = readJournal(meta);
+  const tags = collectTags(journal);
+  checkSqlInventory(folder, tags);
+  checkLoadedMigrations(folder, journal);
+  const snapshots = listSnapshots(meta, journal);
+  const terminal = checkSnapshotLineage(meta, snapshots);
   return { journal, terminal, terminalName: snapshots.at(-1).name };
 }
 

@@ -124,7 +124,23 @@ const prefixes = new Set([...statements.keys()].map((id) => id.split('-')[0]));
 const cites = new Map(); // id -> {tests: n, expectedFail: n}
 const untraced = new Map();
 const tracedTests = [];
-for (const file of files.filter((f) => TEST_FILE.test(f))) {
+function recordCitation(id, file, unit, expectedFail) {
+  tracedTests.push({ file: rel(file), id });
+  if (!statements.has(id)) {
+    report(
+      2,
+      unit ?? rel(dirname(file)),
+      `${rel(file)} cites ${id}, which does not exist`,
+    );
+    return;
+  }
+  const c = cites.get(id) ?? { tests: 0, expectedFail: 0 };
+  c.tests++;
+  if (expectedFail) c.expectedFail++;
+  cites.set(id, c);
+}
+
+function scanTestFile(file) {
   const unit = unitOf(file);
   const source = readFileSync(file, 'utf8');
   for (const m of source.matchAll(TEST_CALL)) {
@@ -137,23 +153,10 @@ for (const file of files.filter((f) => TEST_FILE.test(f))) {
     if (kind !== 'describe' && ids.length === 0 && unit) {
       untraced.set(unit, (untraced.get(unit) ?? 0) + 1);
     }
-    for (const id of ids) {
-      tracedTests.push({ file: rel(file), id });
-      if (!statements.has(id)) {
-        report(
-          2,
-          unit ?? rel(dirname(file)),
-          `${rel(file)} cites ${id}, which does not exist`,
-        );
-        continue;
-      }
-      const c = cites.get(id) ?? { tests: 0, expectedFail: 0 };
-      c.tests++;
-      if (expectedFail) c.expectedFail++;
-      cites.set(id, c);
-    }
+    for (const id of ids) recordCitation(id, file, unit, expectedFail);
   }
 }
+for (const file of files.filter((f) => TEST_FILE.test(f))) scanTestFile(file);
 
 // Rules 1 and 3 per statement.
 for (const [id, s] of statements) {
@@ -254,21 +257,22 @@ const TITLES = {
   3: '(not built) and expected-failure test disagree',
   4: 'unit without a set, or README without the set link',
 };
-let blocked = 0;
-for (const rule of [1, 2, 3, 4]) {
+function printRule(rule) {
   const list = byRule(rule);
   const mode = BLOCKING.has(rule) ? 'FAIL' : 'REPORT';
   console.log(`rule ${rule} ${mode}: ${TITLES[rule]}: ${list.length}`);
-  if (BLOCKING.has(rule)) blocked += list.length;
   const perUnit = new Map();
   for (const f of list)
     perUnit.set(f.unit, [...(perUnit.get(f.unit) ?? []), f.text]);
+  const showTexts = BLOCKING.has(rule) || process.env.TRACE_VERBOSE;
   for (const [unit, texts] of [...perUnit].sort()) {
     console.log(`  ${unit}: ${texts.length}`);
-    if (BLOCKING.has(rule) || process.env.TRACE_VERBOSE)
-      for (const t of texts) console.log(`    ${t}`);
+    if (showTexts) for (const t of texts) console.log(`    ${t}`);
   }
+  return BLOCKING.has(rule) ? list.length : 0;
 }
+let blocked = 0;
+for (const rule of [1, 2, 3, 4]) blocked += printRule(rule);
 const lead = [...untraced].sort();
 console.log(
   `untraced tests (leads, not errors): ${lead.reduce((n, [, c]) => n + c, 0)} in ${lead.length} units`,

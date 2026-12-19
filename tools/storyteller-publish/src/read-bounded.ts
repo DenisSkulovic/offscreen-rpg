@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { lstat, open, realpath } from 'node:fs/promises';
+import { lstat, open, realpath, type FileHandle } from 'node:fs/promises';
 import { join, win32 } from 'node:path';
 
 export class ReleaseValidationError extends Error {
@@ -28,16 +28,19 @@ export function decodeUtf8Fatal(bytes: Buffer, bom: 'keep' | 'strip'): string {
   }
 }
 
-export async function readBoundedBytes(
-  root: string,
-  logicalPath: string,
-  maxBytes: number,
-): Promise<Buffer> {
-  const unsafe = () =>
-    new ReleaseValidationError(
-      'unsafe-source-path',
-      'profile source must be a contained regular file',
-    );
+const unsafe = () =>
+  new ReleaseValidationError(
+    'unsafe-source-path',
+    'profile source must be a contained regular file',
+  );
+
+const tooLarge = (maxBytes: number) =>
+  new ReleaseValidationError(
+    'file-too-large',
+    `file exceeds ${String(maxBytes)} bytes`,
+  );
+
+function assertSafeLogicalPath(logicalPath: string): string[] {
   const parts = logicalPath.split('/');
   if (
     logicalPath.includes('\\') ||
@@ -47,17 +50,19 @@ export async function readBoundedBytes(
   ) {
     throw unsafe();
   }
+  return parts;
+}
+
+async function resolveContainedFile(root: string, parts: string[]) {
   if (!(await lstat(root)).isDirectory() || (await realpath(root)) !== root) {
     throw unsafe();
   }
-
   let filePath = root;
   for (const [index, part] of parts.entries()) {
     filePath = join(filePath, part);
     const metadata = await lstat(filePath);
-    if (
-      index < parts.length - 1 ? !metadata.isDirectory() : !metadata.isFile()
-    ) {
+    const isLast = index === parts.length - 1;
+    if (isLast ? !metadata.isFile() : !metadata.isDirectory()) {
       throw unsafe();
     }
   }
@@ -65,11 +70,36 @@ export async function readBoundedBytes(
   if (!expected.isFile() || (await realpath(filePath)) !== filePath) {
     throw unsafe();
   }
-  if (expected.size > maxBytes) {
-    throw new ReleaseValidationError(
-      'file-too-large',
-      `file exceeds ${String(maxBytes)} bytes`,
+  return { filePath, expected };
+}
+
+async function readUpTo(handle: FileHandle, maxBytes: number) {
+  const buffer = Buffer.alloc(maxBytes + 1);
+  let offset = 0;
+  while (offset < buffer.length) {
+    const { bytesRead } = await handle.read(
+      buffer,
+      offset,
+      buffer.length - offset,
+      offset,
     );
+    if (bytesRead === 0) {
+      break;
+    }
+    offset += bytesRead;
+  }
+  return { buffer, length: offset };
+}
+
+export async function readBoundedBytes(
+  root: string,
+  logicalPath: string,
+  maxBytes: number,
+): Promise<Buffer> {
+  const parts = assertSafeLogicalPath(logicalPath);
+  const { filePath, expected } = await resolveContainedFile(root, parts);
+  if (expected.size > maxBytes) {
+    throw tooLarge(maxBytes);
   }
 
   const handle = await open(
@@ -86,41 +116,22 @@ export async function readBoundedBytes(
       throw unsafe();
     }
     if (stat.size > maxBytes) {
-      throw new ReleaseValidationError(
-        'file-too-large',
-        `file exceeds ${String(maxBytes)} bytes`,
-      );
+      throw tooLarge(maxBytes);
     }
     if (stat.size === 0) {
       throw new ReleaseValidationError('empty-file', 'file is empty');
     }
-    const buffer = Buffer.alloc(maxBytes + 1);
-    let offset = 0;
-    while (offset < buffer.length) {
-      const { bytesRead } = await handle.read(
-        buffer,
-        offset,
-        buffer.length - offset,
-        offset,
-      );
-      if (bytesRead === 0) {
-        break;
-      }
-      offset += bytesRead;
+    const { buffer, length } = await readUpTo(handle, maxBytes);
+    if (length > maxBytes) {
+      throw tooLarge(maxBytes);
     }
-    if (offset > maxBytes) {
-      throw new ReleaseValidationError(
-        'file-too-large',
-        `file exceeds ${String(maxBytes)} bytes`,
-      );
-    }
-    if (offset !== stat.size) {
+    if (length !== stat.size) {
       throw new ReleaseValidationError(
         'read-error',
         'file length changed while reading',
       );
     }
-    return buffer.subarray(0, offset);
+    return buffer.subarray(0, length);
   } finally {
     await handle.close();
   }

@@ -9,9 +9,9 @@ import {
   createInfraScenarioRunner,
   extractChildReportPath,
   invokeInfraVerifyChild,
-  mapInfraScenarioFromChild,
   parseInfraChildReport,
 } from './adapter.mjs';
+import { mapInfraScenarioFromChild } from './child-mapping.mjs';
 
 test('parseInfraChildReport accepts explicit json only', () => {
   const ok = parseInfraChildReport(

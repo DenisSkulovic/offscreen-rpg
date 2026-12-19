@@ -21,12 +21,7 @@ function usage(): string {
   ].join('\n');
 }
 
-function parseArgs(argv: string[]) {
-  const [name, target, ...rest] = argv;
-  const command = COMMANDS.find((candidate) => candidate === name);
-  if (!command || !target) {
-    throw new Error(usage());
-  }
+function parseFlags(command: Command, rest: string[]) {
   let operator: string | undefined;
   let sourceRef: string | null = null;
   for (let index = 0; index < rest.length; index += 1) {
@@ -34,15 +29,21 @@ function parseArgs(argv: string[]) {
     if (token === '--operator') {
       operator = rest[index + 1];
       index += 1;
-      continue;
-    }
-    if (token === '--source-ref' && command === 'publish') {
+    } else if (token === '--source-ref' && command === 'publish') {
       sourceRef = rest[index + 1] ?? '';
       index += 1;
-      continue;
+    } else {
+      throw new Error(`unknown argument: ${String(token)}`);
     }
-    throw new Error(`unknown argument: ${String(token)}`);
   }
+  return { operator, sourceRef };
+}
+
+function checkFlagValues(
+  command: Command,
+  target: string,
+  { operator, sourceRef }: ReturnType<typeof parseFlags>,
+): void {
   if (command !== 'check' && !operator) {
     throw new Error(`${command} requires --operator <id>`);
   }
@@ -53,12 +54,25 @@ function parseArgs(argv: string[]) {
   if (sourceRef !== null && (sourceRef.length < 1 || sourceRef.length > 256)) {
     throw new Error('--source-ref must be 1 to 256 characters');
   }
-  if (
-    (command === 'archive' || command === 'restore') &&
-    !builtinManifestSchema.shape.key.safeParse(target).success
-  ) {
+  checkKey(command, target);
+}
+
+function checkKey(command: Command, target: string): void {
+  const takesKey = command === 'archive' || command === 'restore';
+  if (takesKey && !builtinManifestSchema.shape.key.safeParse(target).success) {
     throw new Error(`invalid built-in key: ${JSON.stringify(target)}`);
   }
+}
+
+function parseArgs(argv: string[]) {
+  const [name, target, ...rest] = argv;
+  const command = COMMANDS.find((candidate) => candidate === name);
+  if (!command || !target) {
+    throw new Error(usage());
+  }
+  const flags = parseFlags(command, rest);
+  checkFlagValues(command, target, flags);
+  const { operator, sourceRef } = flags;
   return { command, target, operator: operator ?? '', sourceRef };
 }
 async function runCheck(rootDir: string): Promise<number> {
@@ -107,8 +121,10 @@ async function runPublish(
       database.db,
       { operator, sourceRef },
       validated.profiles,
-      (outcome) => {
-        console.log(outcome.line);
+      {
+        report: (outcome) => {
+          console.log(outcome.line);
+        },
       },
     );
     return ok ? 0 : 1;

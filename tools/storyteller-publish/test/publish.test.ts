@@ -624,25 +624,27 @@ test('an unexpected publication error prints no message, fails the run and does 
     fakeDb(),
     { operator: 'ops', sourceRef: null },
     validated.profiles.slice(0, 2),
-    (outcome) => lines.push(outcome.line),
     {
-      publishBuiltinProfile: (_db, _context, profile) => {
-        if (profile.manifest.key === must(first).manifest.key) {
-          return Promise.reject(
-            new Error(`Failed query: insert ... params: ${secret}`, {
-              cause: Object.assign(new Error(secret), { code: '23505' }),
-            }),
-          );
-        }
-        return Promise.resolve({
-          status: 'published',
-          profileId: 'p',
-          revisionId: 'r',
-          sourceSequence: profile.manifest.sourceSequence,
-          manifestDigest: 'd',
-        });
+      report: (outcome) => lines.push(outcome.line),
+      steps: {
+        publishBuiltinProfile: (_db, _context, profile) => {
+          if (profile.manifest.key === must(first).manifest.key) {
+            return Promise.reject(
+              new Error(`Failed query: insert ... params: ${secret}`, {
+                cause: Object.assign(new Error(secret), { code: '23505' }),
+              }),
+            );
+          }
+          return Promise.resolve({
+            status: 'published',
+            profileId: 'p',
+            revisionId: 'r',
+            sourceSequence: profile.manifest.sourceSequence,
+            manifestDigest: 'd',
+          });
+        },
+        readRelease: () => Promise.reject(new Error('no readback')),
       },
-      readRelease: () => Promise.reject(new Error('no readback')),
     },
   );
   assert.equal(ok, false);
