@@ -171,7 +171,7 @@ Constrained by [operator and developer access](../../../docs/system/identity-and
 - **SP-146** (for SWB-12) Each inspected step reports the configuration it captured when it was created: the configuration revision, the profile's id and revision and the effective settings, the story's mode (a scripted run's amounts are synthetic) and the passage it published, once it has.
 - **SP-147** (for SWB-15) A developer can read the Library changes of one published passage, a page at a time: for each changed document its id, whether it was added, removed or replaced, and its path before and after. Document bodies are not part of this read.
 - **SP-148** (for SWB-7, SWB-8, SWB-9) A developer can follow a story's changes as a stream: its first event names the story and the developer, and one event follows each committed change of the story (SP-180). Every event is checked and audited as SP-141 says, and a denial ends the stream.
-- **SP-149** (for SWB-10) A live preview (SP-181) is delivered in batches that each name the first and last of the output pieces they hold, counted per attempt from the first piece a subscriber sees, so a consumer can tell that pieces were lost between two batches.
+- **SP-149** (for SWB-10) A live preview (SP-181) is delivered in batches that each name the first and last of the output pieces they hold, counted per attempt by the Worker that runs it, from 1, and kept as they are on the way, so a consumer can tell that pieces were lost between two batches, wherever they were lost.
 
 ### Public surface
 
@@ -217,7 +217,7 @@ Values marked **Policy** are proposed by the tech lead to satisfy the requiremen
 ## Best effort
 
 - **SP-180** A change notice to an open browser is attempted after every commit that changes what the story view shows. A lost notice is recovered by the next read.
-- **SP-181** Live preview of model output to a designated developer (SP-140) is attempted ([the model work it ran](../../../docs/product/experience/operator-investigation.md#required-behavior)). Its loss never blocks, retries, settles or cancels paid work, and it is never evidence. The Worker publishes each piece on a per-attempt channel of the dedicated preview user, and the process that serves developer inspection receives the pieces of every attempt and offers them to its hub, so a preview crosses from the Worker to the developer's stream; the hub numbers the pieces (SP-149).
+- **SP-181** Live preview of model output to a designated developer (SP-140) is attempted ([the model work it ran](../../../docs/product/experience/operator-investigation.md#required-behavior)). Its loss never blocks, retries, settles or cancels paid work, and it is never evidence. The Worker publishes each piece on a per-attempt channel of the dedicated preview user, and the process that serves developer inspection receives the pieces of every attempt and offers them to its hub, so a preview crosses from the Worker to the developer's stream. The Worker numbers the pieces and publishes each as its first and last number and its text; the hub keeps those numbers (SP-149).
 - **SP-182** Activity diagnostics (start and end of each durable activity, metadata only) are reported to the host ([diagnosability](../../../docs/system/observability-and-operability.md#required-behavior)). A failing report never changes an activity's result.
 
 ## Not required

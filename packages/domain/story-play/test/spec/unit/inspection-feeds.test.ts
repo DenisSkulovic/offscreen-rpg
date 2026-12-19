@@ -67,11 +67,11 @@ describe('preview batches', () => {
     const controller = new AbortController();
     const batches = iterate(hub.subscribe('a', controller.signal, allow));
     await Promise.resolve();
-    await hub.sink('a', 'x');
-    await hub.sink('a', 'y');
+    hub.receive('a', { from: 1, to: 1, text: 'x' });
+    hub.receive('a', { from: 2, to: 2, text: 'y' });
     const first = await batches.next();
     assert.deepEqual(first.value, { from: 1, to: 2, text: 'xy' });
-    await hub.sink('a', 'z');
+    hub.receive('a', { from: 3, to: 3, text: 'z' });
     assert.deepEqual((await batches.next()).value, {
       from: 3,
       to: 3,
@@ -85,7 +85,7 @@ describe('preview batches', () => {
     const controller = new AbortController();
     const batches = iterate(hub.subscribe('a', controller.signal, allow));
     for (let i = 0; i < PREVIEW_QUEUE_PIECES + 4; i += 1) {
-      await hub.sink('a', 'p');
+      hub.receive('a', { from: i + 1, to: i + 1, text: 'p' });
     }
     const result = await batches.next();
     assert.ok(result.done !== true);
@@ -124,7 +124,7 @@ describe('preview across processes', () => {
   it('SP-181 SP-149 a piece published by the Worker reaches the hub, numbered, for its attempt only', async () => {
     const cache = fakeCache();
     const hub = createPreviewHub();
-    await receivePreviews(cache, hub.sink);
+    await receivePreviews(cache, hub.receive);
     const controller = new AbortController();
     const batches = iterate(
       hub.subscribe('a1', controller.signal, () => Promise.resolve(true)),
@@ -141,6 +141,38 @@ describe('preview across processes', () => {
     controller.abort();
   });
 
+  it('SP-149 a piece lost between the Worker and the hub shows as a gap in the numbers', async () => {
+    const cache = fakeCache();
+    const hub = createPreviewHub();
+    await receivePreviews(cache, hub.receive);
+    const controller = new AbortController();
+    const batches = iterate(
+      hub.subscribe('a1', controller.signal, () => Promise.resolve(true)),
+    );
+    let sent = 0;
+    const publish = publishPreviewsTo({
+      publish: (channel, message) => {
+        sent += 1;
+        // The second message is lost on the way.
+        return sent === 2 ? Promise.resolve() : cache.publish(channel, message);
+      },
+    });
+    await publish('a1', 'one');
+    await publish('a1', 'two');
+    await publish('a1', 'three');
+    assert.deepEqual((await batches.next()).value, {
+      from: 1,
+      to: 1,
+      text: 'one',
+    });
+    assert.deepEqual((await batches.next()).value, {
+      from: 3,
+      to: 3,
+      text: 'three',
+    });
+    controller.abort();
+  });
+
   it('SP-181 a failing publisher and a reconnect change nothing for the attempt', async () => {
     const hub = createPreviewHub();
     let listen:
@@ -152,10 +184,11 @@ describe('preview across processes', () => {
           return Promise.resolve(() => Promise.resolve());
         },
       },
-      hub.sink,
+      hub.receive,
     );
     listen?.(null, null);
     listen?.('x', 'not-a-preview-channel');
+    listen?.('not json', 'preview:a1');
     const failing = publishPreviewsTo({
       publish: () => Promise.reject(new Error('down')),
     });
