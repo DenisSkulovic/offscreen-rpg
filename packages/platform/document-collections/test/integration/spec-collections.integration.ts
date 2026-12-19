@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
+import { Client } from 'pg';
 import type { Db } from '@offscreen/db';
 import {
   MAX_BATCH_BYTES,
@@ -923,3 +924,76 @@ test('DC-40 DC-41 DC-45 DC-87 DC-92 pages hold at most 100 items with a bound co
   assert.equal(listed.items.length, pageSize);
   assert.ok(listed.nextCursor !== undefined);
 });
+
+/**
+ * Copies one row of `table` matching `where` (stored ids only) with `patch` applied, as a superuser
+ * that bypasses every grant; the copy must still be refused by a key that includes the collection.
+ */
+async function refusedAcrossCollections(
+  table: string,
+  where: string,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  const client = new Client({ connectionString: must(fx).superUrl });
+  await client.connect();
+  try {
+    const found = await client.query(`SELECT 1 FROM ${table} WHERE ${where}`);
+    assert.ok(found.rowCount, `no ${table} row to copy`);
+    await assert.rejects(
+      client.query(
+        `INSERT INTO ${table} SELECT (jsonb_populate_record(NULL::${table}, to_jsonb(t) || $1::jsonb)).* FROM ${table} t WHERE ${where} LIMIT 1`,
+        [JSON.stringify(patch)],
+      ),
+      (error: unknown) => {
+        assert.equal(
+          Reflect.get(Object(error), 'code'),
+          '23503',
+          String(error),
+        );
+        assert.match(
+          String(Reflect.get(Object(error), 'constraint')),
+          /collection_id/,
+        );
+        return true;
+      },
+    );
+  } finally {
+    await client.end();
+  }
+}
+
+test(
+  'DC-67 DC-69 a document version, search text or search chunk naming a body of another collection is refused by the database',
+  { todo: 'TP-04 keys bodies by stored-text id' },
+  async () => {
+    const owner = user('scope');
+    const a = await newCollection(owner, 'A');
+    const b = await newCollection(owner, 'B');
+    committed(await commitAs(owner, a, [create('a.md', 'alpha body')]));
+    committed(await commitAs(owner, b, [create('b.md', 'beta body')]));
+    const [theirs] = (
+      await db.execute<{ body_text_id: string }>(
+        sql`SELECT body_text_id FROM collection_document_version WHERE collection_id = ${b}`,
+      )
+    ).rows;
+    const text = must(theirs).body_text_id;
+    await refusedAcrossCollections(
+      'collection_document_version',
+      `collection_id = '${a}'`,
+      {
+        id: randomUUID(),
+        body_text_id: text,
+      },
+    );
+    await refusedAcrossCollections(
+      'collection_search_text',
+      `collection_id = '${a}'`,
+      { text_id: text },
+    );
+    await refusedAcrossCollections(
+      'collection_search_chunk',
+      `collection_id = '${a}'`,
+      { text_id: text },
+    );
+  },
+);

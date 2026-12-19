@@ -239,4 +239,51 @@ describe('erasing a story', () => {
     assert.ok(operation !== null, 'the financial record was removed');
     assert.equal(operation.cap, opened.cap);
   });
+
+  it(
+    'SP-204 a model result delivered after erasure is settled with no result text and reaches no passage, and the attempt fails cancelled',
+    { todo: 'TP-03 builds the late-work outcome' },
+    async () => {
+      const owner = await h.participant();
+      const { storyId } = await h.startedStory(owner, 1);
+      const attemptId = await chooseFirst(owner, storyId);
+      const late = marker('late');
+      const storyteller = h.storyteller(submitting({ text: late }));
+      assert.equal(
+        (
+          await h.runAttempt(attemptId, storyteller, {
+            at: 'after_send',
+            call: 1,
+          })
+        ).state,
+        'interrupted',
+      );
+
+      await h.play.eraseStory(storyId);
+      const end = await h.runAttempt(attemptId, storyteller);
+
+      assert.deepEqual(end, { state: 'failed', reason: 'cancelled' });
+      assert.deepEqual(await tablesContaining(h, late), []);
+      const calls = await h.rows<{
+        state: string;
+        result_text_id: string | null;
+      }>(
+        'SELECT state, result_text_id FROM story_model_call WHERE attempt_id = $1',
+        [attemptId],
+      );
+      assert.ok(calls.length > 0);
+      assert.ok(
+        calls.every((c) => c.state === 'settled' && c.result_text_id === null),
+      );
+      assert.notEqual((await h.operationOf(attemptId))?.state, 'open');
+      assert.deepEqual(await h.play.readPassage(owner, storyId, 2), {
+        refused: 'not_found',
+      });
+    },
+  );
+
+  it(
+    'SP-204 work that meets an erased story without a cancellation request stores nothing readable and returns nothing (needs construction: a harness hook that settles an attempt erasure failed directly)',
+    { todo: 'TP-03 builds the late-work outcome' },
+  );
 });

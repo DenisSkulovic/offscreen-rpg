@@ -1,0 +1,383 @@
+// Specification tests of the store (TV-26 to TV-42), in real PostgreSQL with the real migration
+// history. Each is a node:test `todo` until TP-02 builds the store; TP-02 removes the marks.
+// The operation shapes used here (`putTexts` returning `{ erased, ids }`, `readTexts` returning
+// one `{ id, state, text? }` per id in input order) are the design's; TP-02 may adjust a shape
+// and keeps the asserted outcome. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, describe, test } from 'node:test';
+import { asRole, damage, provision, sqlState } from './postgres.mjs';
+
+const TODO = { todo: 'TP-02 builds the store' };
+let fx;
+before(async () => {
+  fx = await provision();
+});
+after(async () => {
+  await fx?.cleanup();
+});
+
+// Named indirectly until TP-02 adds the entry to the export map.
+const STORE = '@offscreen/text-versioning/store';
+const store = () => import(STORE);
+
+/** Stores the texts in one transaction of a fresh or given scope, each a delta of the one before when `chained`. */
+async function put(texts, { scope = randomUUID(), chained = false } = {}) {
+  const { prepareText, putTexts } = await store();
+  return fx.runtime.transaction(async (tx) => {
+    const ids = [];
+    let erased = false;
+    let base;
+    for (const text of texts) {
+      const prepared = await prepareText(text, chained ? base : undefined);
+      const result = await putTexts(tx, scope, [prepared]);
+      erased ||= result.erased;
+      ids.push(result.ids[0]);
+      base = { text, id: result.ids[0] };
+    }
+    return { scope, ids, erased };
+  });
+}
+
+async function read(scope, ids) {
+  const { readTexts } = await store();
+  return readTexts(fx.runtime, scope, ids);
+}
+
+async function erase(scope) {
+  const { eraseScope } = await store();
+  await fx.runtime.transaction((tx) => eraseScope(tx, scope));
+}
+
+async function rows(scope) {
+  return (
+    await asRole(
+      fx.migratorUrl,
+      'SELECT id, encoding, base_id, depth, payload, erased_at FROM stored_text WHERE scope_id = $1 ORDER BY created_at, id',
+      [scope],
+    )
+  ).rows;
+}
+
+async function refused(url, text, params, code) {
+  await assert.rejects(asRole(url, text, params), (error) => {
+    assert.equal(sqlState(error), code, String(error));
+    return true;
+  });
+}
+
+const versions = (n) =>
+  Array.from(
+    { length: n },
+    (_, i) => `chapter one\n${'a line. '.repeat(400)}\nrevision ${String(i)}`,
+  );
+
+describe('stored texts', () => {
+  test(
+    'TV-26 TV-29 TV-31 a stored text reads back exactly under its minted id, including empty text',
+    TODO,
+    async () => {
+      const { scope, ids } = await put(['', 'plain', ...versions(3)], {
+        chained: true,
+      });
+      assert.equal(new Set(ids).size, ids.length);
+      const got = await read(scope, ids);
+      assert.deepEqual(
+        got.map((r) => [r.state, r.text]),
+        [
+          ['present', ''],
+          ['present', 'plain'],
+          ...versions(3).map((v) => ['present', v]),
+        ],
+      );
+      assert.ok(
+        (await rows(scope)).some((r) => r.encoding === 'zstd-delta'),
+        'a delta was kept',
+      );
+    },
+  );
+
+  test(
+    'TV-29 a delta against a base of another scope, or an erased base, is stored as a full frame',
+    TODO,
+    async () => {
+      const { prepareText, putTexts } = await store();
+      const [first] = versions(1);
+      const other = await put([first]);
+      const prepared = await prepareText(`${first} and more`, {
+        text: first,
+        id: other.ids[0],
+      });
+      const scope = randomUUID();
+      const { ids } = await fx.runtime.transaction((tx) =>
+        putTexts(tx, scope, [prepared]),
+      );
+      const [row] = await rows(scope);
+      assert.equal(row.base_id, null);
+      assert.deepEqual(
+        (await read(scope, ids)).map((r) => r.text),
+        [`${first} and more`],
+      );
+    },
+  );
+
+  test(
+    'TV-30 TV-34 a write into an erased scope stores the texts already erased and reports the scope erased',
+    TODO,
+    async () => {
+      const { scopeErased } = await store();
+      const scope = randomUUID();
+      assert.equal(await scopeErased(fx.runtime, scope), false);
+      await erase(scope);
+      assert.equal(await scopeErased(fx.runtime, scope), true);
+      const { ids, erased } = await put(['late output'], { scope });
+      assert.equal(erased, true);
+      assert.deepEqual(
+        (await read(scope, ids)).map((r) => r.state),
+        ['erased'],
+      );
+      assert.equal((await rows(scope))[0].payload, null);
+    },
+  );
+
+  test(
+    'TV-31 TV-41 an id of another scope, or of no text, reads as missing',
+    TODO,
+    async () => {
+      const a = await put(['in a']);
+      const b = await put(['in b']);
+      const got = await read(a.scope, [b.ids[0], randomUUID(), a.ids[0]]);
+      assert.deepEqual(
+        got.map((r) => r.state),
+        ['missing', 'missing', 'present'],
+      );
+    },
+  );
+
+  test(
+    'TV-31 a text whose frame does not decode to its digest reads as corrupt and returns no text',
+    TODO,
+    async () => {
+      const { scope, ids } = await put(versions(2), { chained: true });
+      await damage(
+        fx.superUrl,
+        `UPDATE stored_text SET payload = $2 WHERE id = $1`,
+        [ids[0], Buffer.from('not a frame')],
+      );
+      const got = await read(scope, ids);
+      assert.deepEqual(
+        got.map((r) => [r.state, r.text]),
+        [
+          ['corrupt', undefined],
+          ['corrupt', undefined],
+        ],
+      );
+    },
+  );
+
+  test(
+    'TV-31 TV-42 a chain of more than 33 rows reads as corrupt, and one read of many ids issues a fixed number of statements',
+    { todo: 'TP-02 builds the store; the statement count needs its query log' },
+  );
+
+  test(
+    'TV-32 a chain of 32 deltas above its root reads back exactly',
+    TODO,
+    async () => {
+      const texts = versions(33);
+      const { scope, ids } = await put(texts, { chained: true });
+      assert.deepEqual(
+        (await read(scope, [ids.at(-1)])).map((r) => r.text),
+        [texts.at(-1)],
+      );
+    },
+  );
+
+  test(
+    'TV-33 the live text of a digest is the one stored first, and an erased text is never returned',
+    TODO,
+    async () => {
+      const { liveTextsByDigest } = await store();
+      const { digestOf } = await import('@offscreen/text-versioning');
+      const { scope, ids } = await put(['same', 'same', 'other']);
+      const found = await liveTextsByDigest(fx.runtime, scope, [
+        digestOf('same'),
+        digestOf('absent'),
+      ]);
+      assert.equal(found.get(digestOf('same')), ids[0]);
+      assert.equal(found.has(digestOf('absent')), false);
+      await erase(scope);
+      assert.equal(
+        (await liveTextsByDigest(fx.runtime, scope, [digestOf('same')])).size,
+        0,
+      );
+    },
+  );
+});
+
+describe('erasure', () => {
+  test(
+    'TV-35 erasure of raw, compressed and multi-level delta texts removes every frame and base and keeps identity',
+    TODO,
+    async () => {
+      const scope = randomUUID();
+      await put(['tiny'], { scope });
+      await put([`${'compressible '.repeat(2000)}`], { scope });
+      await put(versions(4), { scope, chained: true });
+      const before = await rows(scope);
+      assert.ok(
+        before.some((r) => r.encoding === 'zstd-delta' && r.depth >= 3),
+        'a delta of depth 3 exists',
+      );
+      assert.ok(
+        before.some((r) => r.encoding !== 'zstd-delta'),
+        'a root exists',
+      );
+      await erase(scope);
+      const afterRows = await rows(scope);
+      assert.deepEqual(
+        afterRows.map((r) => r.id),
+        before.map((r) => r.id),
+      );
+      assert.ok(
+        afterRows.every(
+          (r) =>
+            r.payload === null && r.base_id === null && r.erased_at !== null,
+        ),
+      );
+      assert.deepEqual(
+        afterRows.map((r) => [r.encoding, r.depth]),
+        before.map((r) => [r.encoding, r.depth]),
+      );
+      assert.ok(
+        (
+          await read(
+            scope,
+            before.map((r) => r.id),
+          )
+        ).every((r) => r.state === 'erased'),
+      );
+    },
+  );
+
+  test(
+    'TV-35 TV-40 erasing an erased scope changes nothing, and a later identical write revives nothing',
+    TODO,
+    async () => {
+      const { scope, ids } = await put(['secret']);
+      await erase(scope);
+      const once = await rows(scope);
+      await erase(scope);
+      assert.deepEqual(await rows(scope), once);
+      const again = await put(['secret'], { scope });
+      assert.deepEqual(
+        (await read(scope, [...ids, ...again.ids])).map((r) => r.state),
+        ['erased', 'erased'],
+      );
+    },
+  );
+
+  test(
+    'TV-35 erasing one scope leaves every other scope readable',
+    TODO,
+    async () => {
+      const a = await put(['a text']);
+      const b = await put(['b text']);
+      await erase(a.scope);
+      assert.deepEqual(
+        (await read(b.scope, b.ids)).map((r) => r.text),
+        ['b text'],
+      );
+    },
+  );
+});
+
+describe('owned data, enforced by PostgreSQL', () => {
+  test('TV-36 a delta base in another scope is refused', TODO, async () => {
+    const a = await put(['base']);
+    const b = await put(['child']);
+    await refused(
+      fx.runtimeUrl,
+      'UPDATE stored_text SET base_id = $1 WHERE id = $2',
+      [a.ids[0], b.ids[0]],
+      '23503',
+    );
+  });
+
+  test(
+    'TV-37 an erased text admits no change, and a live text changes only by erasure',
+    TODO,
+    async () => {
+      const { scope, ids } = await put(versions(2), { chained: true });
+      for (const url of [fx.runtimeUrl, fx.migratorUrl]) {
+        await refused(
+          url,
+          `UPDATE stored_text SET digest = repeat('0', 64) WHERE id = $1`,
+          [ids[0]],
+          'P0001',
+        );
+        await refused(
+          url,
+          'UPDATE stored_text SET payload = $2 WHERE id = $1',
+          [ids[0], Buffer.from('x')],
+          'P0001',
+        );
+      }
+      await erase(scope);
+      for (const url of [fx.runtimeUrl, fx.migratorUrl]) {
+        await refused(
+          url,
+          'UPDATE stored_text SET erased_at = NULL, payload = $2 WHERE id = $1',
+          [ids[0], Buffer.from('x')],
+          'P0001',
+        );
+      }
+    },
+  );
+
+  test(
+    'TV-37 a scope erased mark is never cleared, and a live text is never inserted into an erased scope',
+    TODO,
+    async () => {
+      const { scope } = await put(['x']);
+      await erase(scope);
+      for (const url of [fx.runtimeUrl, fx.migratorUrl]) {
+        await refused(
+          url,
+          'UPDATE text_scope SET erased_at = NULL WHERE id = $1',
+          [scope],
+          'P0001',
+        );
+        await refused(
+          url,
+          `INSERT INTO stored_text (id, scope_id, digest, byte_length, encoding, depth, chain_bytes, payload)
+         VALUES ($1, $2, repeat('0', 64), 1, 'raw', 0, 0, '\\x78')`,
+          [randomUUID(), scope],
+          'P0001',
+        );
+      }
+    },
+  );
+
+  test(
+    'TV-38 the runtime role cannot delete or truncate scopes or texts',
+    TODO,
+    async () => {
+      const { scope } = await put(['kept']);
+      await refused(
+        fx.runtimeUrl,
+        'DELETE FROM stored_text WHERE scope_id = $1',
+        [scope],
+        '42501',
+      );
+      await refused(
+        fx.runtimeUrl,
+        'DELETE FROM text_scope WHERE id = $1',
+        [scope],
+        '42501',
+      );
+      await refused(fx.runtimeUrl, 'TRUNCATE stored_text', [], '42501');
+      await refused(fx.runtimeUrl, 'TRUNCATE text_scope', [], '42501');
+    },
+  );
+});

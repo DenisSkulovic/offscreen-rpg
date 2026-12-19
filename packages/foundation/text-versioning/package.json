@@ -17,11 +17,14 @@
     "typecheck": "tsc --noEmit",
     "test": "c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage pnpm -s test:run",
     "test:run": "node --test test/unit/*.test.mjs test/public/*.test.mjs",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "test:integration": "node --test --test-concurrency=1 test/integration/*.integration.mjs"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
+    "@offscreen/db": "workspace:*",
     "@types/node": "catalog:",
+    "pg": "8.23.0",
     "typescript": "catalog:"
   }
 }

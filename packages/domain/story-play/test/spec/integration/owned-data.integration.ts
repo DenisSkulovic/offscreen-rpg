@@ -14,6 +14,7 @@ import {
   type ScriptedStep,
 } from '../harness.js';
 import { isRefusal, type LibraryEntry, type Result } from '../target.js';
+import { sql } from 'drizzle-orm';
 import { tablesContaining } from './stored-data.js';
 
 let h: Harness;
@@ -377,6 +378,123 @@ describe('serialization with Stories and Usage', () => {
       assert.equal(
         new Set(answers.map((a) => (isRefusal(a) ? '' : a.stepId))).size,
         stories.length,
+      );
+    },
+  );
+});
+
+/** A story's first step, attempt and passage text, read from its stored records. */
+async function recordsOf(storyId: string) {
+  const [row] = await h.rows<{
+    step_id: string;
+    attempt_id: string;
+    text_id: string;
+  }>(
+    `SELECT a.step_id, a.id AS attempt_id, p.text_id
+       FROM story_attempt a JOIN story_step s ON s.id = a.step_id
+       JOIN story_passage p ON p.story_id = s.story_id
+      WHERE s.story_id = $1 ORDER BY p.number LIMIT 1`,
+    [storyId],
+  );
+  assert.ok(row, 'the story has records');
+  return row;
+}
+
+/**
+ * Copies one stored row of `table` matching `where` (built from stored ids only), with `patch` applied, as the runtime role
+ * would insert it; the insert must be refused by a foreign key that includes the story.
+ */
+async function refusedAcrossStories(
+  table: string,
+  where: string,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  const [row] = await h.rows<{ n: number }>(
+    `SELECT count(*)::int AS n FROM ${table} WHERE ${where}`,
+  );
+  assert.ok(row && row.n > 0, `no ${table} row to copy`);
+  await assert.rejects(
+    h.db.execute(
+      sql.raw(
+        `INSERT INTO ${table} SELECT (jsonb_populate_record(NULL::${table}, to_jsonb(t) || '${JSON.stringify(patch)}'::jsonb)).* FROM ${table} t WHERE ${where} LIMIT 1`,
+      ),
+    ),
+    (error: unknown) => {
+      const cause: unknown = Reflect.get(Object(error), 'cause') ?? error;
+      assert.equal(Reflect.get(Object(cause), 'code'), '23503', String(error));
+      assert.match(
+        String(Reflect.get(Object(cause), 'constraint')),
+        /story_id/,
+      );
+      return true;
+    },
+  );
+}
+
+describe('scope integrity of the stored records', () => {
+  it(
+    'SP-205 a passage, model call, tool call or workspace revision naming a text, attempt or step of another story is refused by the database',
+    { todo: 'TP-03 adds the story keys' },
+    async () => {
+      const owner = await h.participant();
+      const a = await h.startedStory(owner, 2);
+      const b = await h.startedStory(owner, 2);
+      const theirs = await recordsOf(b.storyId);
+      const mine = await recordsOf(a.storyId);
+      const fresh = () => randomUUID();
+      await refusedAcrossStories('story_passage', `story_id = '${a.storyId}'`, {
+        number: 99,
+        text_id: theirs.text_id,
+      });
+      const call = `attempt_id = '${mine.attempt_id}'`;
+      for (const patch of [
+        { id: fresh(), attempt_id: theirs.attempt_id },
+        { id: fresh(), input_text_id: theirs.text_id },
+        { id: fresh(), result_text_id: theirs.text_id },
+      ]) {
+        await refusedAcrossStories('story_model_call', call, patch);
+      }
+      for (const patch of [
+        { effect_key: fresh(), attempt_id: theirs.attempt_id },
+        { effect_key: fresh(), result_text_id: theirs.text_id },
+      ]) {
+        await refusedAcrossStories('story_tool_call', call, patch);
+      }
+      const revision = `step_id = '${mine.step_id}'`;
+      for (const patch of [
+        { path: fresh(), step_id: theirs.step_id },
+        { path: fresh(), attempt_id: theirs.attempt_id },
+        { path: fresh(), text_id: theirs.text_id },
+      ]) {
+        await refusedAcrossStories('story_workspace_revision', revision, patch);
+      }
+    },
+  );
+
+  it(
+    'SP-205 an attempt is keyed to its step within the story, and a null text reference is admitted',
+    { todo: 'TP-03 adds the story keys' },
+    async () => {
+      // An attempt cannot be copied (its Usage operation is unique), so the key is read from the catalogue.
+      const keys = await h.rows<{ definition: string }>(
+        `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
+          WHERE conrelid = 'story_attempt'::regclass AND contype = 'f'`,
+      );
+      assert.ok(
+        keys.some((k) =>
+          k.definition.includes(
+            'FOREIGN KEY (story_id, step_id) REFERENCES story_step(story_id, id)',
+          ),
+        ),
+        JSON.stringify(keys),
+      );
+      const owner = await h.participant();
+      const { storyId } = await h.startedStory(owner, 1);
+      const mine = await recordsOf(storyId);
+      await h.db.execute(
+        sql.raw(
+          `INSERT INTO story_model_call SELECT (jsonb_populate_record(NULL::story_model_call, to_jsonb(t) || '{"id": "${randomUUID()}", "result_text_id": null, "ordinal": 999}'::jsonb)).* FROM story_model_call t WHERE attempt_id = '${mine.attempt_id}' LIMIT 1`,
+        ),
       );
     },
   );
