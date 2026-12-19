@@ -121,8 +121,24 @@ export function createMemoryFilesystem({
     async copyFile() {
       throw new Error('unsupported');
     },
-    async moveFile() {
-      throw new Error('unsupported');
+    async moveFile(src, dest, options = {}) {
+      guardWrite(dest);
+      const from = store.get(norm(src));
+      if (!from) {
+        observe({ kind: 'known-no-effect' });
+        throw new FileNotFoundError(src);
+      }
+      if (store.has(norm(dest)) && options.overwrite !== true) {
+        observe({ kind: 'known-no-effect' });
+        throw new FileExistsError(dest);
+      }
+      store.delete(norm(src));
+      clock += 1;
+      store.set(norm(dest), { ...from, modifiedAt: new Date(clock) });
+      observe({
+        kind: 'known-applied',
+        receiptRef: `receipt:move:${norm(src)}:${norm(dest)}`,
+      });
     },
     async mkdir() {
       void 0;

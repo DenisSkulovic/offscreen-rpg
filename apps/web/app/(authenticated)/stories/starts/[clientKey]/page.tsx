@@ -1,0 +1,18 @@
+import type { Metadata } from 'next';
+import { PageIdentity } from '@offscreen/authn-web';
+import { LaunchHost } from '@story-host';
+import { requireUser } from '@/src/server/session';
+
+export const metadata: Metadata = { title: 'Starting a story' };
+
+export default async function StartStatusPage({
+  params,
+}: PageProps<'/stories/starts/[clientKey]'>) {
+  const { clientKey } = await params;
+  const { ownerTag } = await requireUser();
+  return (
+    <PageIdentity ownerTag={ownerTag}>
+      <LaunchHost clientKey={clientKey} ownerTag={ownerTag} />
+    </PageIdentity>
+  );
+}

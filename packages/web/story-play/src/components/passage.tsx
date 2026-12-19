@@ -1,14 +1,14 @@
 import type { Ref } from 'react';
-import type { Publication } from '@offscreen/story-play/schemas';
+import type { Passage as PassageData } from '@offscreen/story-play/schemas';
 
 export interface PassageProps {
-  publication: Publication;
+  passage: PassageData;
   headingRef?: Ref<HTMLHeadingElement>;
 }
 
-/** The exact published paragraphs, as text. */
-export function Passage({ publication, headingRef }: PassageProps) {
-  const headingId = `passage-${publication.id}`;
+/** The exact published text, as text; erased and corrupt content are never shown as empty. */
+export function Passage({ passage, headingRef }: PassageProps) {
+  const headingId = `passage-${String(passage.number)}`;
   return (
     <article aria-labelledby={headingId} className="max-w-prose space-y-4">
       <h2
@@ -17,16 +17,15 @@ export function Passage({ publication, headingRef }: PassageProps) {
         tabIndex={-1}
         className="text-lg font-semibold"
       >
-        Passage {publication.passageOrdinal}
+        {passage.title ?? `Passage ${String(passage.number)}`}
       </h2>
-      {publication.paragraphs.map((paragraph) => (
-        <p
-          key={paragraph.id}
-          className="leading-relaxed break-words whitespace-pre-wrap"
-        >
-          {paragraph.text}
+      {passage.content === 'present' && (
+        <p className="leading-relaxed break-words whitespace-pre-wrap">
+          {passage.text}
         </p>
-      ))}
+      )}
+      {passage.content === 'erased' && <p>This passage has been erased.</p>}
+      {passage.content === 'corrupt' && <p>This passage could not be read.</p>}
     </article>
   );
 }

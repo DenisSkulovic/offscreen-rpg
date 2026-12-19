@@ -1,36 +1,28 @@
 // Composition only: builds the clients Story Play needs and hands them to its Activities.
 import { resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { createRedisClient } from '@offscreen/cache';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
-import {
-  startAgentTracing,
-  type AgentTracing,
-} from '@offscreen/observability/agent-tracing';
 import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
 import {
   createStepInvoker,
   createTransport,
-  lookupOpenRouterGeneration,
-  type OpenRouterGenerationLookupInput,
+  type GenerationScript,
   type WireScript,
 } from '@offscreen/models/execution';
 import { createObjectStorage } from '@offscreen/object-storage';
+import { composeStoryPlayConfig, type Mode } from '@offscreen/story-play';
+import { publishPreviewsTo } from '@offscreen/story-play/inspection';
 import {
-  ensureReconcileSchedule,
-  openRouterProviderRouting,
-} from '@offscreen/story-play/execution';
-import type { ExecutionMode } from '@offscreen/story-play/schemas';
-import {
-  createActivities,
-  storyTraceVocabulary,
-  type ActivityReport,
-} from '@offscreen/story-play/activities';
-import { createHintPublisher } from '@offscreen/story-play/progress';
-import { installPreviewPublisher } from '@offscreen/story-play/inspection';
+  composeAttemptDeps,
+  providerRouting,
+  startAttemptWith,
+} from '@offscreen/story-play/worker';
+import { readStarterRelease } from '@offscreen/content-packages';
 import { createDataConverter } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
 import { ConfigurationError, type WorkerConfig } from '../config/env.schema.js';
+import { storyPlayWorkload } from './story-play-workload.js';
 
 /** Bounds of one provider exchange; the request bound exceeds the step input bound. */
 const EXCHANGE = {
@@ -65,43 +57,54 @@ async function liveTransport(config: WorkerConfig) {
   });
 }
 
-function isCallable(value: unknown): value is (wire: Uint8Array) => unknown {
+function isCallable(value: unknown): value is (...args: unknown[]) => unknown {
   return typeof value === 'function';
 }
 
-/** A configured module is `unknown` until it exports a function that returns a `Response`. */
-function scriptFromModule(value: unknown): WireScript | undefined {
-  if (typeof value !== 'object' || value === null || !('script' in value)) {
+/** A configured module answers a request with a `Response`, and a generation id with the provider's record (WRK-50). */
+function asResponse(result: unknown): Response {
+  if (!(result instanceof Response)) {
+    throw new ConfigurationError(
+      'Invalid Worker configuration: MODELS_SCRIPT_MODULE',
+    );
+  }
+  return result;
+}
+
+function scriptFromModule(
+  value: unknown,
+): { script: WireScript; generation: GenerationScript } | undefined {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('script' in value) ||
+    !('generation' in value)
+  ) {
     return undefined;
   }
-  const { script } = value;
-  if (!isCallable(script)) {
+  const { script, generation } = value;
+  if (!isCallable(script) || !isCallable(generation)) {
     return undefined;
   }
-  return async (wire) => {
-    const result: unknown = await script(wire);
-    if (!(result instanceof Response)) {
-      throw new ConfigurationError(
-        'Invalid Worker configuration: MODELS_SCRIPT_MODULE',
-      );
-    }
-    return result;
+  return {
+    script: async (wire) => asResponse(await script(wire)),
+    generation: async (id) => asResponse(await generation(id)),
   };
 }
 
 async function scriptedTransport(config: WorkerConfig) {
-  let script: WireScript | undefined;
+  let scripted: ReturnType<typeof scriptFromModule>;
   try {
     const loaded: unknown = await import(
       pathToFileURL(
         resolve(required(config.MODELS_SCRIPT_MODULE, 'MODELS_SCRIPT_MODULE')),
       ).href
     );
-    script = scriptFromModule(loaded);
+    scripted = scriptFromModule(loaded);
   } catch {
     // Refused below.
   }
-  if (script === undefined) {
+  if (scripted === undefined) {
     throw new ConfigurationError(
       'Invalid Worker configuration: MODELS_SCRIPT_MODULE',
     );
@@ -112,35 +115,20 @@ async function scriptedTransport(config: WorkerConfig) {
     kind: 'scripted',
     baseURL: scriptedRoute.endpoint.slice(0, -SEND_PATH.length),
     endpointPath: SEND_PATH,
-    script,
+    ...scripted,
   });
 }
 
 function invokerFor(
-  transportMode: ExecutionMode,
+  mode: Mode,
   transport: Awaited<ReturnType<typeof createTransport>>,
   config: WorkerConfig,
 ) {
-  if (transportMode === 'live') {
-    const live = required(config.writerRoutes.live, 'WRITER_ROUTES');
-    return createStepInvoker({
-      transport,
-      model: live.modelId,
-      routing: openRouterProviderRouting(live),
-      caps: STREAM_CAPS,
-    });
-  }
-  const route = required(config.writerRoutes.scripted, 'WRITER_ROUTES');
+  const route = required(config.writerRoutes[mode], 'WRITER_ROUTES');
   return createStepInvoker({
     transport,
     model: route.modelId,
-    routing: {
-      only: [route.providerId],
-      allow_fallbacks: false,
-      require_parameters: true,
-      data_collection: 'deny',
-      zdr: true,
-    },
+    routing: providerRouting(route, mode),
     caps: STREAM_CAPS,
   });
 }
@@ -159,14 +147,12 @@ function databaseSettings() {
 export async function createStoryPlayRole(
   config: WorkerConfig,
   log: (message: string, error?: unknown) => void,
-  reportActivity: (report: ActivityReport) => void,
-  // Replaced only by tests.
-  startTracing: typeof startAgentTracing = startAgentTracing,
+  // The renewed attempt reports through its own records, not activity reports.
+  _reportActivity?: unknown,
 ) {
   const databaseConfig = databaseSettings();
-  const invokers: Partial<
-    Record<ExecutionMode, ReturnType<typeof createStepInvoker>>
-  > = {};
+  const invokers: Partial<Record<Mode, ReturnType<typeof createStepInvoker>>> =
+    {};
   if (config.writerRoutes.live) {
     invokers.live = invokerFor('live', await liveTransport(config), config);
   }
@@ -177,14 +163,9 @@ export async function createStoryPlayRole(
       config,
     );
   }
-  const generationLookup = config.writerRoutes.live
-    ? (input: OpenRouterGenerationLookupInput) =>
-        lookupOpenRouterGeneration(
-          { apiKey: required(config.MODELS_API_KEY, 'MODELS_API_KEY') },
-          input,
-        )
-    : undefined;
-
+  const release = await readStarterRelease(
+    required(config.STARTER_CONTENT_DIR, 'STARTER_CONTENT_DIR'),
+  );
   const objects = createObjectStorage(config.objectStorage);
   const dataConverter = createDataConverter({
     keyRing: config.PAYLOAD_CODEC_KEYS,
@@ -207,81 +188,64 @@ export async function createStoryPlayRole(
     }),
     'runtime',
   );
-
-  const redisFor = (url: string | undefined) => {
-    if (url === undefined) {
-      return undefined;
-    }
-    const redis = createRedisClient(url, () => {
-      log('redis error');
-    });
-    void redis.connect().catch(() => {
-      log('redis connection error');
-    });
-    return redis;
-  };
-  const cache = redisFor(config.REDIS_URL);
-  const previewCache = redisFor(config.PREVIEW_REDIS_URL);
-  const hints = cache && createHintPublisher(cache);
-  // Stays unset when tracing is off or could not start; nothing else changes then.
-  let tracing: AgentTracing | undefined;
-  const modelNames = (['live', 'scripted'] as const)
-    .map((mode) => config.writerRoutes[mode]?.modelId)
-    .filter((name): name is string => name !== undefined);
+  const cache =
+    config.REDIS_URL === undefined
+      ? undefined
+      : createRedisClient(config.REDIS_URL, () => {
+          log('redis error');
+        });
+  cache?.connect().catch(() => {
+    log('redis connection error');
+  });
+  // Development previews travel on their own Redis user, never on the cache's (WRK-52).
+  const previews =
+    config.PREVIEW_REDIS_URL === undefined
+      ? undefined
+      : createRedisClient(config.PREVIEW_REDIS_URL, () => {
+          log('redis error');
+        });
+  previews?.connect().catch(() => {
+    log('redis connection error');
+  });
+  const start = startAttemptWith(client, config.TEMPORAL_TASK_QUEUE);
+  const storyPlay = composeStoryPlayConfig({
+    db: database.db,
+    release,
+    deployment:
+      config.OFFSCREEN_DEPLOYMENT === 'development-poc'
+        ? 'development'
+        : 'release',
+    routes: config.writerRoutes,
+    startAttempt: start,
+    // Content-free and best effort (SP-180).
+    notify: (storyId) =>
+      cache?.publish(`story:${storyId}:hint`, '1').then(
+        () => undefined,
+        () => undefined,
+      ),
+  });
+  const depsFor = composeAttemptDeps({
+    config: storyPlay,
+    routes: config.writerRoutes,
+    invokers,
+    ...(previews && { preview: publishPreviewsTo(previews) }),
+  });
 
   return {
     dataConverter,
-    workflowsPath: fileURLToPath(
-      import.meta.resolve('@offscreen/story-play/workflows'),
-    ),
-    activities: createActivities({
-      db: database.db,
+    ...storyPlayWorkload({
       client,
       taskQueue: config.TEMPORAL_TASK_QUEUE,
-      log,
-      reportActivity,
-      traceActivity: (trace) => tracing?.record(trace),
-      authority: config.authority,
-      invokers,
-      ...(generationLookup !== undefined && { generationLookup }),
-      ...(hints && {
-        hints: { storyChanged: (storyId) => hints.publish(storyId) },
-      }),
-      preview: installPreviewPublisher(database.db, config, previewCache),
+      config: storyPlay,
+      depsFor,
     }),
-    async start(): Promise<void> {
-      await ensureReconcileSchedule(client, config.TEMPORAL_TASK_QUEUE);
-      // Agent traces go to the development trace store only.
-      if (config.OFFSCREEN_DEPLOYMENT !== 'development-poc') {
-        return;
-      }
-      try {
-        tracing = startTracing({
-          endpoint: config.AGENT_TRACING_ENDPOINT,
-          apiKey: config.AGENT_TRACING_API_KEY,
-          serviceName: 'game-worker',
-          projectName: 'offscreen-development',
-          vocabulary: storyTraceVocabulary(modelNames),
-          onDiagnostic: (code) => {
-            log(code);
-          },
-        });
-      } catch {
-        log('agent_tracing_start_failed');
-      }
-    },
     checkReady: () => database.checkConnection(),
     async close(): Promise<void> {
-      try {
-        cache?.destroy();
-        previewCache?.destroy();
-        await connection.close();
-        await database.close();
-        objects.destroy();
-      } finally {
-        // Bounded by the tracer; a slow or failed export is reported, never thrown.
-        await tracing?.shutdown();
-      }
+      cache?.destroy();
+      previews?.destroy();
+      await connection.close();
+      await database.close();
+      objects.destroy();
     },
   };
 }

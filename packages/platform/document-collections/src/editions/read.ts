@@ -10,6 +10,11 @@ import { NOT_AVAILABLE, type Actor, type NotAvailable } from '../operations.js';
 import type { Db, Tx } from '@offscreen/db';
 import { readTexts } from '../content/content.js';
 import { sliceUtf16 } from './range.js';
+import {
+  maskedOut,
+  normalizeMaskedIds,
+  type MaskRefusal,
+} from '../search/mask.js';
 
 /** The exact immutable pair every ordinary read selects. */
 export interface EditionRef {
@@ -71,7 +76,7 @@ async function authorizeRead(
  * One ordinary read = one read-committed transaction whose first act is the shared
  * member-row lock. A caller already holding a transaction may pass it.
  */
-function readTransaction<T>(
+export function readTransaction<T>(
   executor: Db | Tx,
   read: (tx: Tx) => Promise<T>,
 ): Promise<T> {
@@ -148,9 +153,14 @@ interface DocumentPage {
 async function pageDocuments(
   tx: Tx,
   ref: EditionRef,
-  afterPath: string | undefined,
-  requested: number | undefined,
+  page: {
+    afterPath: string | undefined;
+    limit: number | undefined;
+    excluded: ReadonlySet<string>;
+  },
 ): Promise<DocumentPage> {
+  const { afterPath, excluded } = page;
+  const requested = page.limit;
   const limit = Math.min(Math.max(requested ?? MAX_PAGE, 1), MAX_PAGE);
   const rows = await tx
     .select({
@@ -176,6 +186,7 @@ async function pageDocuments(
     .where(
       and(
         liveAt(ref),
+        maskedOut(collectionDocumentVersion.documentId, excluded),
         afterPath === undefined
           ? undefined
           : gt(collectionDocumentVersion.path, afterPath),
@@ -286,7 +297,11 @@ export function listDocuments(
     if (!(await editionExists(tx, ref))) {
       return NOT_AVAILABLE;
     }
-    return pageDocuments(tx, ref, input.afterPath, input.limit);
+    return pageDocuments(tx, ref, {
+      afterPath: input.afterPath,
+      limit: input.limit,
+      excluded: new Set(),
+    });
   });
 }
 
@@ -349,14 +364,28 @@ export async function listDocumentsAt(
     ref: EditionRef;
     afterPath?: string;
     limit?: number;
+    /** Documents to leave out before paging (DC-100); at most MAX_MASKED_DOCUMENTS. */
+    maskedDocumentIds?: ReadonlySet<string>;
     authorize: ExactAuthorize;
   },
-): Promise<DocumentPage | NotAvailable> {
+): Promise<
+  | DocumentPage
+  | NotAvailable
+  | { readonly kind: 'invalid-query'; readonly reason: MaskRefusal }
+> {
+  const masked = normalizeMaskedIds(input.maskedDocumentIds);
+  if (!masked.ok) {
+    return { kind: 'invalid-query', reason: masked.reason };
+  }
   await input.authorize(tx);
   if (!(await editionExists(tx, input.ref))) {
     return NOT_AVAILABLE;
   }
-  return pageDocuments(tx, input.ref, input.afterPath, input.limit);
+  return pageDocuments(tx, input.ref, {
+    afterPath: input.afterPath,
+    limit: input.limit,
+    excluded: masked.ids,
+  });
 }
 
 /** A document's retained versions, newest first, keyset on `from_edition`. */

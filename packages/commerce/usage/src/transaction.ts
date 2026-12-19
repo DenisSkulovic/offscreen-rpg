@@ -34,6 +34,7 @@ export const DENY_REASONS = [
   'execution_mismatch',
   'envelope_exceeded',
   'attempts_exhausted',
+  'reservation_mismatch',
   'attempt_missing',
   'not_authorized',
   'evidence_required',
@@ -94,13 +95,26 @@ export type FinanceResult<T> =
   | Conflict
   | CommitUnknown;
 
+/**
+ * The SQLSTATE of a database failure: a five-character `code` on an error that also has
+ * the driver's `severity`, on the error or its `cause` chain. The driver's class is not
+ * tested, because duplicate copies of the driver would defeat `instanceof`.
+ */
 const databaseCode = (error: unknown): string | undefined => {
   for (let layer = error, depth = 0; depth < 4; depth += 1) {
     if (typeof layer !== 'object' || layer === null) {
       return undefined;
     }
-    const { code, cause } = layer as { code?: unknown; cause?: unknown };
-    if (typeof code === 'string') {
+    const { code, severity, cause } = layer as {
+      code?: unknown;
+      severity?: unknown;
+      cause?: unknown;
+    };
+    if (
+      typeof code === 'string' &&
+      code.length === 5 &&
+      typeof severity === 'string'
+    ) {
       return code;
     }
     layer = cause;
@@ -110,8 +124,8 @@ const databaseCode = (error: unknown): string | undefined => {
 
 /**
  * Runs `body` in one transaction under Usage's lock. A
- * lock wait over `LOCK_WAIT` is `busy`; another database error before the body finished
- * is `transaction_failed`; any failure after it finished is `commitUnknown`. Anything else
+ * lock wait over `LOCK_WAIT` is `busy`; another database failure before the body finished,
+ * including a lock timeout inside the body, is `transaction_failed`; any failure after it finished is `commitUnknown`. Anything else
  * is a defect and propagates.
  */
 export async function financeTransaction<T>(
@@ -119,7 +133,7 @@ export async function financeTransaction<T>(
   body: (tx: Tx, fin: FinanceLock) => Promise<T>,
 ): Promise<FinanceResult<T>> {
   // A property, so the closure's assignment is not narrowed away at the catch.
-  const progress = { finished: false };
+  const progress = { locked: false, finished: false };
   try {
     const value = await db.transaction(async (tx) => {
       const { rows } = await tx.execute<{ previous: string | undefined }>(
@@ -133,6 +147,7 @@ export async function financeTransaction<T>(
       await tx.execute(
         sql`select set_config('lock_timeout', ${previous}, true)`,
       );
+      progress.locked = true;
       const fin = FinanceLock.open(tx);
       try {
         const result = await body(tx, fin);
@@ -148,7 +163,7 @@ export async function financeTransaction<T>(
       return { status: 'commitUnknown' };
     }
     const code = databaseCode(error);
-    if (code === '55P03') {
+    if (code === '55P03' && !progress.locked) {
       return denied('busy');
     }
     if (code !== undefined) {

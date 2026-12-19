@@ -8,13 +8,12 @@ test('API-72 the app entry exposes exactly the server timeouts and createApp', a
   assert.deepEqual(Object.keys(api).sort(), ['SERVER_TIMEOUTS', 'createApp']);
 });
 
-test('API-73 the config entry exposes exactly the five config readers', async () => {
+test('API-73 the config entry exposes exactly the four config readers', async () => {
   const api = await import('@offscreen/api/config');
   assert.deepEqual(Object.keys(api).sort(), [
     'readConfig',
     'readInspectionConfig',
     'readPreviewSubscriberUrl',
-    'readStoryArchiveEnabled',
     'readStoryConfig',
   ]);
 });

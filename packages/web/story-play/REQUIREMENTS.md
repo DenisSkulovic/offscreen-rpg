@@ -10,23 +10,22 @@ Let a participant read their story and steer it, with every state of continuing 
 
 **The current passage.** Constrained by [the current passage](../../../docs/product/experience/reading-and-choosing.md#the-current-passage).
 
-- **SPW-1** The screen shows the current published passage in full, as text, in order, with its title when it has one. (not built: the publication carries no title)
+- **SPW-1** The screen shows the current published passage in full, as text, in order, with its title when it has one.
 - **SPW-2** Every current option appears exactly once, in one group, never clipped or inside a nested scroll; a long passage or enlarged text makes the page grow.
-- **SPW-3** When the current passage offers no options and does not end the story, the screen offers to read on: one action that asks the Storyteller for the next passage, with its maximum shown, under the same rules as a choice (SPW-5 to SPW-13) ([continuing a story](../../../docs/product/story/options-and-choices.md#continuing-a-story)). (not built: a Story Play publication always carries one to four options and there is no read-on command)
 - **SPW-4** The journal and the story archive are reachable from the screen without competing with the current passage; the archive link appears only where the archive answers.
 
 **Choosing.** Constrained by [choosing](../../../docs/product/experience/reading-and-choosing.md#choosing) and [charges and spending](../../../docs/product/policies/charges-and-spending.md#invariants).
 
-- **SPW-5** Each option shows the maximum it may draw from the participant's allowance, as quoted by the server, and choosing it is the participant's consent to that maximum.
+- **SPW-5** Each option shows the maximum the next step may draw from the participant's allowance, as the story view reports it ([SP-91](../../domain/story-play/REQUIREMENTS.md#reading-a-story)). Choosing sends that maximum with the choice, as the participant's agreement ([SP-32](../../domain/story-play/REQUIREMENTS.md#admitting-a-step)). (not built: the screen obtains a signed quote)
 - **SPW-6** Choosing shows at once that the choice was received, and every option stops looking choosable while the next passage is written.
-- **SPW-7** If the fresh quote obtained on the click is above the maximum shown, nothing is sent and the participant is asked to choose again.
-- **SPW-8** A choice is sent once, under an identity frozen with its intent; it is never paused for a reconnect, queued, retried or replayed ([durability and recovery](../../../docs/system/durability-and-recovery.md#required-behavior)).
+- **SPW-7** If the server refuses a choice with `maximum_changed`, the screen says that nothing was admitted, shows the new maximum and asks the participant to choose again.
+- **SPW-8** A choice is sent once, identified by the story, the passage and the option it names; it is never paused for a reconnect, queued, retried or replayed ([durability and recovery](../../../docs/system/durability-and-recovery.md#required-behavior)).
 - **SPW-9** Before a choice is sent, a record of it is written to the tab's storage; if the record cannot be written, nothing is sent and the participant is told.
 - **SPW-10** The record is parsed with a schema when read. If it cannot be read, it is kept, no paid control can be used and the participant is told ([stack web](../../../.agents/rules/stack-web.md#state-and-data)).
-- **SPW-11** The record holds only the command's identity, kind, story, and its quote reference with the request that quote was bound to, and belongs to the session incarnation that wrote it.
-- **SPW-12** After a lost response or an unacknowledged result, the screen reads that same operation and never shows it as success or failure; the record is cleared only on proof that the story admitted it, proof that it never did, or when the story has moved past the passage it was made from ([reading and choosing, states](../../../docs/product/experience/reading-and-choosing.md#states)).
-- **SPW-13** A refusal that the API's published refusal codes mark as made before admission clears the record and shows its reason; any other failure keeps the record and reads the operation once.
-- **SPW-14** The screen never states a quote lifetime or other limit that the server did not send.
+- **SPW-11** The record holds only the command's kind, story, passage and option (for a retry, the failed attempt) and the maximum sent, and belongs to the session incarnation that wrote it. (not built: the record holds a quote reference)
+- **SPW-12** After a lost response or an unacknowledged result, the screen reads the story view and never shows the choice as success or failure until it does; the record is cleared only when the view shows a continuation of that passage (the choice was admitted, [SP-22](../../domain/story-play/REQUIREMENTS.md#continuing-a-story)), when it proves the choice was never admitted, or when the story has moved past the passage it was made from ([reading and choosing, states](../../../docs/product/experience/reading-and-choosing.md#states)).
+- **SPW-13** A refusal that the API's published refusal codes mark as made before admission clears the record and shows its reason; any other failure keeps the record and reads the story view once.
+- **SPW-14** The screen never states a limit that the server did not send.
 
 **States.** Constrained by the states table of [reading and choosing](../../../docs/product/experience/reading-and-choosing.md#states), [access and entitlements](../../../docs/product/policies/access-and-entitlements.md) and [responsiveness](../../../docs/product/policies/responsiveness.md#required-behavior). Each state has its own wording.
 
@@ -36,11 +35,10 @@ Let a participant read their story and steer it, with every state of continuing 
 - **SPW-18** Taking longer than expected: writing is still under way past the usual time, presented as neither failure nor success. (not built: the threshold is not settled, see below)
 - **SPW-19** Charge uncertain: whether the step was charged is not yet known. (not built: the story read does not say when a charge is uncertain)
 - **SPW-20** Allowance used up: the allowance shared across the participant's stories cannot pay; the choice is not shown as accepted, and a one-time allowance is never presented as renewing.
-- **SPW-21** Live writing not available, and daily steps used up with when the participant can continue: each named as such, never as failure or as an exhausted allowance. (not built: the API does not return these refusals)
+- **SPW-21** Live writing not available, and daily steps used up with when the participant can continue: each named as such, never as failure or as an exhausted allowance.
 - **SPW-22** Offline: a lost connection is shown as such, not as a story outcome.
 - **SPW-23** Out of date: options of a passage the story has moved past are inert, choosing one does nothing, and the current passage is shown.
 - **SPW-40** A response to an older read never replaces what a newer read showed.
-- **SPW-41** Ended: the story's last passage is shown as its ending, with no option and no way to read on, and the journal and archive stay reachable. (not built: Story Play does not model an ending)
 - **SPW-24** A refused or missing story removes its passages and history from the screen and from the cache, and reads "not available"; an outage reads as unavailable with a retry, never as empty.
 
 **While the Storyteller works.** Constrained by [while the Storyteller works](../../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works) and [a new passage](../../../docs/product/experience/reading-and-choosing.md#a-new-passage).
@@ -57,9 +55,9 @@ Let a participant read their story and steer it, with every state of continuing 
 - **SPW-30** From the journal the participant returns to the current passage in one step, and their place in the journal is kept when they come back. (unverified: the return to the journal entry is proven against a stand-in for Next navigation, not in a browser)
 - **SPW-31** An empty journal says there are no passages yet; a failed or refused journal is never shown as empty.
 
-**Starting a blocked opening.** Constrained by Story Play's [opening recovery](../../domain/story-play/REQUIREMENTS.md#starting-a-story).
+**Before the first passage.** Constrained by [starting](../../../docs/product/experience/story-creation.md#starting) and Story Play's [story view before passage 1](../../domain/story-play/REQUIREMENTS.md#reading-a-story).
 
-- **SPW-32** Where the story's opening is blocked, the screen shows why, and the maximum the opening may draw beside the control that starts it; starting it is an explicit consent, under the same send-once and unknown-outcome rules as a choice (SPW-8 to SPW-13). (not built: the story read does not say why the opening is blocked)
+- **SPW-44** Before passage 1 exists, the screen shows the opening step's state from the story view: being written with the Storyteller's activity, failed with its retry (under SPW-5 to SPW-13), or charge uncertain. (not built: the screen knows a blocked opening instead)
 
 **Accessibility.** Constrained by [reading and choosing, accessibility](../../../docs/product/experience/reading-and-choosing.md#accessibility) and [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
 
@@ -90,5 +88,6 @@ Let a participant read their story and steer it, with every state of continuing 
 ## Not required
 
 - Recaps after a break, contextual details, rule checks, forks and searching history: not built in Story Play's current scope ([Story Play, not required](../../domain/story-play/REQUIREMENTS.md#not-required)); each needs its provider first.
+- Reading on when a passage offers no options, and an ended story: held by the first increment's scope, which offers 2 to 5 options per passage and no ending ([SP-192](../../domain/story-play/REQUIREMENTS.md#bounds)). The former SPW-3 and SPW-41 return with them.
 - Free-text input to the story: [choosing](../../../docs/product/experience/reading-and-choosing.md#choosing).
 - Illustration, ambience and scene styling: no story carries them yet; the [design system](../design-system/REQUIREMENTS.md) owns how they are applied.

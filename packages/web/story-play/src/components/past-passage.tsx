@@ -1,16 +1,14 @@
-import type { Publication } from '@offscreen/story-play/schemas';
+import type { Passage as PassageData } from '@offscreen/story-play/schemas';
 import { Passage } from './passage';
 
 /** A published passage as it was published; its options are text, nothing can be chosen. */
-export function PastPassage({
-  publication,
-}: Readonly<{ publication: Publication }>) {
+export function PastPassage({ passage }: Readonly<{ passage: PassageData }>) {
   return (
     <>
-      <Passage publication={publication} />
+      <Passage passage={passage} />
       <ul aria-label="Options offered then" className="list-disc pl-5">
-        {publication.offeredIntentions.map((intention) => (
-          <li key={intention.ordinal}>{intention.label}</li>
+        {passage.options.map((option, index) => (
+          <li key={`${String(index)}:${option.label}`}>{option.label}</li>
         ))}
       </ul>
     </>

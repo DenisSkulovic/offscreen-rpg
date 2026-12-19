@@ -1,17 +1,50 @@
-import { and, eq } from 'drizzle-orm';
 import {
+  adoptCurrentEdition,
   requireAdoptableEdition,
   type Actor,
 } from '@offscreen/document-collections';
-import { collectionEdition } from '@offscreen/document-collections/db';
 import type { Tx } from '@offscreen/db';
 import { deriveAlias } from './alias.js';
-import type { ReferenceInput } from '../stories/schemas.js';
+
+/** A reference as requested: an exact edition, or `current` for the one current at admission. */
+export interface RequestedReference {
+  readonly collectionId: string;
+  readonly edition: number | 'current';
+}
 
 export interface ResolvedReference {
   readonly collectionId: string;
   readonly edition: number;
   readonly alias: string;
+}
+
+/** Admits each reference in the given (sorted) order, or names the first one not adoptable. */
+async function admitFresh(
+  tx: Tx,
+  actor: Actor,
+  fresh: readonly RequestedReference[],
+): Promise<
+  | Map<string, { edition: number; title: string }>
+  | { readonly unavailable: RequestedReference }
+> {
+  const admitted = new Map<string, { edition: number; title: string }>();
+  for (const ref of fresh) {
+    const adoption =
+      ref.edition === 'current'
+        ? await adoptCurrentEdition(tx, actor, ref.collectionId)
+        : await requireAdoptableEdition(tx, actor, {
+            collectionId: ref.collectionId,
+            edition: ref.edition,
+          });
+    if (adoption.kind !== 'ok') {
+      return { unavailable: ref };
+    }
+    admitted.set(ref.collectionId, {
+      edition: adoption.pin.edition,
+      title: adoption.title,
+    });
+  }
+  return admitted;
 }
 
 /**
@@ -20,20 +53,24 @@ export interface ResolvedReference {
  * edition and alias with no source recheck. New or changed ones are admitted
  * with `requireAdoptableEdition` under source-root locks taken in sorted
  * collection-id order, then get a server-derived alias in request order.
- * Returns `undefined` when any new source is not adoptable.
+ * Returns the request position of the first source that is not adoptable instead of references.
  */
 export async function resolveReferences(
   tx: Tx,
   actor: Actor,
-  requested: readonly ReferenceInput[],
+  requested: readonly RequestedReference[],
   carried: ReadonlyMap<string, { edition: number; alias: string }>,
-): Promise<ResolvedReference[] | undefined> {
+): Promise<ResolvedReference[] | { readonly unavailableAt: number }> {
   const kept = new Map<string, ResolvedReference>();
-  const fresh: ReferenceInput[] = [];
+  const fresh: RequestedReference[] = [];
   for (const ref of requested) {
     const previous = carried.get(ref.collectionId);
     if (previous?.edition === ref.edition) {
-      kept.set(ref.collectionId, { ...ref, alias: previous.alias });
+      kept.set(ref.collectionId, {
+        collectionId: ref.collectionId,
+        edition: previous.edition,
+        alias: previous.alias,
+      });
     } else {
       fresh.push(ref);
     }
@@ -45,25 +82,9 @@ export async function resolveReferences(
     }
     return a.collectionId < b.collectionId ? -1 : 1;
   });
-  const titles = new Map<string, string>();
-  for (const ref of sorted) {
-    const admitted = await requireAdoptableEdition(tx, actor, ref);
-    if (admitted.kind !== 'ok') {
-      return undefined;
-    }
-    const [row] = await tx
-      .select({ title: collectionEdition.title })
-      .from(collectionEdition)
-      .where(
-        and(
-          eq(collectionEdition.collectionId, ref.collectionId),
-          eq(collectionEdition.edition, ref.edition),
-        ),
-      );
-    if (row === undefined) {
-      return undefined;
-    }
-    titles.set(ref.collectionId, row.title);
+  const admitted = await admitFresh(tx, actor, sorted);
+  if ('unavailable' in admitted) {
+    return { unavailableAt: requested.indexOf(admitted.unavailable) };
   }
 
   const taken = new Set([...kept.values()].map((r) => r.alias));
@@ -74,11 +95,15 @@ export async function resolveReferences(
       resolved.push(existing);
       continue;
     }
-    const alias = deriveAlias(titles.get(ref.collectionId) ?? '', taken);
+    const adopted = admitted.get(ref.collectionId);
+    if (adopted === undefined) {
+      throw new Error('a fresh reference was not admitted');
+    }
+    const alias = deriveAlias(adopted.title, taken);
     taken.add(alias);
     resolved.push({
       collectionId: ref.collectionId,
-      edition: ref.edition,
+      edition: adopted.edition,
       alias,
     });
   }

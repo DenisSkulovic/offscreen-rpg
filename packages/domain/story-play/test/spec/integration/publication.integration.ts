@@ -1,0 +1,565 @@
+// Specification: the proposal and the publication of a passage
+// (SP-61 to SP-63, SP-80 to SP-85, SP-170, SP-171, SP-175).
+// VERIFICATION.md, Integration. Each test makes its own participants and stories.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, describe, it } from 'node:test';
+import {
+  call,
+  provision,
+  submitting,
+  tools,
+  type Harness,
+  type Participant,
+  type ScriptedStep,
+} from '../harness.js';
+import { isRefusal, type Proposal, type Result } from '../target.js';
+
+const PROMPT = 'A lighthouse keeper finds a door in the cliff.';
+
+function admitted<T extends object>(result: Result<T>): T {
+  if (isRefusal(result)) {
+    assert.fail(`refused with ${result.refused}`);
+  }
+  return result;
+}
+
+function attemptStartedSince(h: Harness, count: number): string {
+  assert.equal(h.started.length, count + 1, 'exactly one attempt was started');
+  const id = h.started[count];
+  if (id === undefined) {
+    assert.fail('no attempt was started');
+  }
+  return id;
+}
+
+/** Starts a scripted prompt story; the attempt is started but not yet run. */
+async function begin(h: Harness, owner: Participant) {
+  const count = h.started.length;
+  const started = admitted(
+    await h.play.start(owner, {
+      clientKey: randomUUID(),
+      mode: 'scripted',
+      maximum: h.policy.opening.scripted.cap,
+      source: { kind: 'prompt', prompt: PROMPT },
+    }),
+  );
+  return { storyId: started.storyId, attemptId: attemptStartedSince(h, count) };
+}
+
+async function openStory(
+  h: Harness,
+  owner: Participant,
+  steps: readonly ScriptedStep[] = submitting({}),
+) {
+  const { storyId, attemptId } = await begin(h, owner);
+  assert.deepEqual(await h.runAttempt(attemptId, h.storyteller(steps)), {
+    state: 'published',
+    passage: 1,
+  });
+  return { storyId, attemptId };
+}
+
+async function choose(
+  h: Harness,
+  actor: Participant,
+  storyId: string,
+  passage: number,
+  option = 0,
+) {
+  const count = h.started.length;
+  admitted(
+    await h.play.choose(actor, {
+      storyId,
+      passage,
+      option,
+      maximum: await h.maximumFor(actor, storyId),
+    }),
+  );
+  return attemptStartedSince(h, count);
+}
+
+/** A workspace write of `passage.md` and of each extra file, then one submission. */
+function proposalSteps(
+  files: Readonly<Record<string, string>>,
+  submit: Partial<Proposal>,
+  passage = 'The lamp gutters.',
+): ScriptedStep[] {
+  const writes = Object.entries(files).map(([path, text]) =>
+    call('write_file', { path, content: text }),
+  );
+  return [
+    tools(
+      call('write_file', { path: 'passage.md', content: passage }),
+      ...writes,
+    ),
+    submission(submit),
+  ];
+}
+
+function submission(submit: Partial<Proposal>): ScriptedStep {
+  return tools(
+    call('submit', {
+      passage: { file: 'passage.md' },
+      options: [{ label: 'Wait' }, { label: 'Go' }],
+      publish: [],
+      remove: [],
+      atHand: [],
+      ...submit,
+    }),
+  );
+}
+
+async function passageCount(
+  h: Harness,
+  actor: Participant,
+  storyId: string,
+): Promise<number> {
+  return admitted(await h.play.listPassages(actor, storyId)).items.length;
+}
+
+async function libraryPaths(
+  h: Harness,
+  actor: Participant,
+  storyId: string,
+  passage: number,
+) {
+  return admitted(
+    await h.play.readLibrary(actor, { storyId, passage }),
+  ).items.map((entry) => entry.path);
+}
+
+describe('publication', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ deployment: 'development' });
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  it('SP-61 an accepted proposal publishes its Markdown, title and options exactly', async () => {
+    const owner = await h.participant();
+    const text = '# Night\n\n*The lamp* gutters.\n\n- one\n- two \u{1F600}';
+    const options = [
+      { label: 'Wait', risk: 'the tide rises' },
+      { label: 'Go' },
+      { label: 'Call out' },
+    ];
+    const { storyId } = await openStory(
+      h,
+      owner,
+      submitting({ text, title: 'Night', options }),
+    );
+    const passage = admitted(await h.play.readPassage(owner, storyId, 1));
+    assert.equal(passage.text, text);
+    assert.equal(passage.title, 'Night');
+    assert.deepEqual(passage.options, options);
+  });
+
+  it('SP-61 the title is optional and the passage may be given as text instead of a file', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner, [
+      submission({ passage: { text: 'Inline text.' } }),
+    ]);
+    const passage = admitted(await h.play.readPassage(owner, storyId, 1));
+    assert.equal(passage.text, 'Inline text.');
+    assert.equal(passage.title, undefined);
+  });
+
+  it('SP-62 a proposal that could not publish is returned for correction and seals nothing', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await begin(h, owner);
+    const storyteller = h.storyteller([
+      tools(call('write_file', { path: 'passage.md', content: 'Corrected.' })),
+      submission({ title: 'WRONG-ONE', options: [{ label: 'Only' }] }),
+      submission({
+        title: 'WRONG-TWO',
+        publish: [{ file: 'missing.md', path: 'world/missing.md' }],
+      }),
+      submission({ title: 'Right' }),
+    ]);
+    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
+      state: 'published',
+      passage: 1,
+    });
+    assert.equal(
+      storyteller.requests.length,
+      4,
+      'the Storyteller saw each refusal and sent a new proposal',
+    );
+    const passage = admitted(await h.play.readPassage(owner, storyId, 1));
+    assert.equal(passage.title, 'Right');
+    assert.equal(passage.text, 'Corrected.');
+    assert.equal(await passageCount(h, owner, storyId), 1);
+    assert.deepEqual(await libraryPaths(h, owner, storyId, 1), []);
+  });
+
+  it('SP-62 SP-46 an attempt whose work limit ends after a refused submission fails as an invalid proposal, with nothing published', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await begin(h, owner);
+    const refused = submission({ options: [{ label: 'Only' }] });
+    const storyteller = h.storyteller([
+      tools(
+        call('write_file', {
+          path: 'passage.md',
+          content: 'Never published.',
+        }),
+      ),
+      ...Array.from(
+        { length: h.policy.opening.scripted.steps + 2 },
+        () => refused,
+      ),
+    ]);
+    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
+      state: 'failed',
+      reason: 'invalid_proposal',
+    });
+    assert.equal(
+      admitted(await h.play.readStory(owner, storyId)).passage,
+      null,
+    );
+    assert.equal(await passageCount(h, owner, storyId), 0);
+  });
+
+  it('SP-63 a new document is spoiler-sensitive unless classified ordinary, and a revised one keeps its class', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(
+      h,
+      owner,
+      proposalSteps(
+        { 'a.md': 'Secret.', 'b.md': 'Ordinary.' },
+        {
+          publish: [
+            { file: 'a.md', path: 'world/a.md' },
+            { file: 'b.md', path: 'world/b.md', spoiler: false },
+          ],
+        },
+      ),
+    );
+    assert.deepEqual(await libraryPaths(h, owner, storyId, 1), ['world/b.md']);
+    const attemptId = await choose(h, owner, storyId, 1);
+    const revising = h.storyteller(
+      proposalSteps(
+        { 'a.md': 'Secret, revised.', 'b.md': 'Ordinary, revised.' },
+        {
+          publish: [
+            { file: 'a.md', path: 'world/a.md', spoiler: false },
+            { file: 'b.md', path: 'world/b.md' },
+          ],
+        },
+        'Second.',
+      ),
+    );
+    assert.equal((await h.runAttempt(attemptId, revising)).state, 'published');
+    const library = admitted(
+      await h.play.readLibrary(owner, { storyId, passage: 2 }),
+    );
+    assert.deepEqual(
+      library.items.map((entry) => entry.path),
+      ['world/b.md'],
+    );
+    const first = admitted(
+      await h.play.readLibrary(owner, { storyId, passage: 1 }),
+    );
+    assert.notEqual(library.items[0]?.versionId, first.items[0]?.versionId);
+  });
+
+  it('SP-80 SP-171 a sealed proposal changes nothing the story has established until it publishes, and publishing only closes the operation as delivered', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await begin(h, owner);
+    const storyteller = h.storyteller(submitting({ text: 'Sealed.' }));
+    assert.equal(
+      (await h.runAttempt(attemptId, storyteller, { at: 'after_seal' })).state,
+      'interrupted',
+    );
+    assert.equal(
+      admitted(await h.play.readStory(owner, storyId)).passage,
+      null,
+    );
+    assert.equal(await passageCount(h, owner, storyId), 0);
+    const before = await h.operationOf(attemptId);
+    assert.equal(
+      before?.state,
+      'open',
+      'the operation stays open after the seal',
+    );
+    await h.recover({ executionEnded: true });
+    assert.equal(
+      admitted(await h.play.readPassage(owner, storyId, 1)).text,
+      'Sealed.',
+    );
+    assert.deepEqual(await h.operationOf(attemptId), {
+      ...before,
+      state: 'delivered',
+    });
+  });
+
+  it('SP-80 SP-82 a sealed attempt whose financial clearance is pending does not publish, then publishes after it, without being regenerated', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await begin(h, owner);
+    const storyteller = h.storyteller(submitting({ text: 'Cleared later.' }));
+    assert.equal(
+      (await h.runAttempt(attemptId, storyteller, { at: 'after_seal' })).state,
+      'interrupted',
+    );
+    const hold = await h.holdClearance(attemptId);
+    await h.recover({ executionEnded: true });
+    assert.equal(await passageCount(h, owner, storyId), 0);
+    assert.equal(
+      admitted(await h.play.readStory(owner, storyId)).passage,
+      null,
+    );
+    await hold.release();
+    await h.recover({ executionEnded: true });
+    assert.equal(
+      admitted(await h.play.readPassage(owner, storyId, 1)).text,
+      'Cleared later.',
+    );
+    assert.equal(storyteller.requests.length, 2, 'nothing was regenerated');
+    assert.deepEqual(storyteller.sends, [1, 1]);
+  });
+
+  it('SP-81 SP-171 SP-175 a publication that fails before its commit leaves nothing, and its retry commits everything together', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await begin(h, owner);
+    const storyteller = h.storyteller(
+      proposalSteps(
+        { 'key.md': 'The brass key.' },
+        {
+          publish: [{ file: 'key.md', path: 'world/key.md', spoiler: false }],
+          atHand: ['world/key.md'],
+        },
+      ),
+    );
+    assert.equal(
+      (
+        await h.runAttempt(attemptId, storyteller, {
+          at: 'before_publish_commit',
+        })
+      ).state,
+      'interrupted',
+    );
+    const view = admitted(await h.play.readStory(owner, storyId));
+    assert.equal(view.passage, null);
+    assert.equal(await passageCount(h, owner, storyId), 0);
+    assert.deepEqual(await h.play.readLibrary(owner, { storyId, passage: 1 }), {
+      refused: 'not_found',
+    });
+
+    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
+      state: 'published',
+      passage: 1,
+    });
+    const after = admitted(await h.play.readStory(owner, storyId));
+    assert.equal(after.passage?.number, 1);
+    assert.equal(after.continuation, null);
+    assert.deepEqual(await libraryPaths(h, owner, storyId, 1), [
+      'world/key.md',
+    ]);
+    const next = h.storyteller(submitting({}));
+    await h.runAttempt(await choose(h, owner, storyId, 1), next);
+    assert.ok(
+      [
+        next.requests[0]?.system ?? '',
+        ...(next.requests[0]?.messages.map((m) => m.content) ?? []),
+      ]
+        .join('\n')
+        .includes('The brass key.'),
+      'the document at hand was published with the passage',
+    );
+  });
+
+  it('SP-82 SP-170 a step publishes at most once, and a repeated publication returns the existing passage', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await openStory(
+      h,
+      owner,
+      submitting({ text: 'Only once.' }),
+    );
+    const again = h.storyteller(submitting({ text: 'Not this.' }));
+    assert.deepEqual(await h.runAttempt(attemptId, again), {
+      state: 'published',
+      passage: 1,
+    });
+    await h.recover({ executionEnded: true });
+    assert.equal(again.requests.length, 0);
+    assert.equal(await passageCount(h, owner, storyId), 1);
+    assert.equal(
+      admitted(await h.play.readPassage(owner, storyId, 1)).text,
+      'Only once.',
+    );
+  });
+
+  it('SP-83 passages are numbered from 1 in publication order, each one more than its base', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner, submitting({ text: 'One.' }));
+    for (const [base, text] of [
+      [1, 'Two.'],
+      [2, 'Three.'],
+    ] as const) {
+      const end = await h.runAttempt(
+        await choose(h, owner, storyId, base),
+        h.storyteller(submitting({ text })),
+      );
+      assert.deepEqual(end, { state: 'published', passage: base + 1 });
+    }
+    const list = admitted(await h.play.listPassages(owner, storyId));
+    assert.deepEqual(
+      list.items.map((p) => p.number),
+      [3, 2, 1],
+    );
+    assert.deepEqual(
+      await Promise.all(
+        [1, 2, 3].map(
+          async (n) =>
+            admitted(await h.play.readPassage(owner, storyId, n)).text,
+        ),
+      ),
+      ['One.', 'Two.', 'Three.'],
+    );
+  });
+
+  it('SP-84 a passage keeps its provenance, the profile revision it was written under and its Library edition', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(
+      h,
+      owner,
+      proposalSteps(
+        { 'a.md': 'Ordinary.' },
+        { publish: [{ file: 'a.md', path: 'world/a.md', spoiler: false }] },
+      ),
+    );
+    const first = admitted(await h.play.readPassage(owner, storyId, 1));
+    assert.equal(first.provenance, 'storyteller');
+    assert.equal(first.profile?.id, (await h.novelist()).id);
+    assert.ok(first.profile);
+    assert.equal(typeof first.profile.revision, 'number');
+    assert.equal(typeof first.settings, 'object');
+    await h.runAttempt(
+      await choose(h, owner, storyId, 1),
+      h.storyteller(
+        proposalSteps(
+          { 'b.md': 'More.' },
+          { publish: [{ file: 'b.md', path: 'world/b.md', spoiler: false }] },
+          'Two.',
+        ),
+      ),
+    );
+    const second = admitted(await h.play.readPassage(owner, storyId, 2));
+    assert.ok(
+      second.edition > first.edition,
+      'a publication with Library changes makes a new edition',
+    );
+    // Choosing from passage 1 adds the chosen option (SP-95); nothing it was published with changes.
+    assert.deepEqual(admitted(await h.play.readPassage(owner, storyId, 1)), {
+      ...first,
+      chosen: 0,
+    });
+  });
+
+  it('SP-84 the authored opening of a prepared story is published as authored, with no profile', async () => {
+    const owner = await h.participant();
+    const count = h.started.length;
+    const started = admitted(
+      await h.play.start(owner, {
+        clientKey: randomUUID(),
+        mode: 'scripted',
+        maximum: h.policy.opening.scripted.cap,
+        source: { kind: 'prepared', pin: h.preparedPin() },
+      }),
+    );
+    assert.equal(h.started.length, count, 'a prepared start runs no attempt');
+    const passage = admitted(
+      await h.play.readPassage(owner, started.storyId, 1),
+    );
+    assert.equal(passage.provenance, 'authored');
+    assert.equal(passage.profile, null);
+  });
+
+  it('SP-85 SP-171 a participant who lost play capability is fenced out of publication, and restoring it does not revive the attempt', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner);
+    const member = await h.addMember(storyId, owner, ['read', 'play']);
+    const attemptId = await choose(h, member, storyId, 1);
+    const storyteller = h.storyteller(submitting({ text: 'Fenced.' }));
+    assert.equal(
+      (await h.runAttempt(attemptId, storyteller, { at: 'after_seal' })).state,
+      'interrupted',
+    );
+    await h.removeMember(storyId, owner, member);
+    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
+      state: 'fenced',
+    });
+    assert.equal(await passageCount(h, owner, storyId), 1);
+    await h.addMember(storyId, owner, ['read', 'play'], member);
+    await h.recover({ executionEnded: true });
+    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
+      state: 'fenced',
+    });
+    assert.equal(await passageCount(h, owner, storyId), 1);
+    assert.deepEqual(await h.play.readPassage(owner, storyId, 2), {
+      refused: 'not_found',
+    });
+    const shown = admitted(await h.play.readStory(member, storyId));
+    assert.ok(shown.continuation?.state === 'failed');
+    assert.equal(shown.continuation.reason, 'cancelled');
+    const retried = await h.play.retry(member, {
+      storyId,
+      attemptId: shown.continuation.retry.attemptId,
+      maximum: shown.continuation.retry.maximum,
+    });
+    assert.ok(!isRefusal(retried));
+    assert.notEqual(retried.attemptId, attemptId);
+  });
+
+  it('SP-170 concurrent choices of one passage admit one continuation, and a step is started once', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner);
+    const count = h.started.length;
+    const maximum = await h.maximumFor(owner, storyId);
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        h.play.choose(owner, { storyId, passage: 1, option: i % 2, maximum }),
+      ),
+    );
+    const admittedSteps = new Set<string>();
+    for (const result of results) {
+      if (!isRefusal(result)) {
+        admittedSteps.add(result.stepId);
+      }
+    }
+    assert.equal(admittedSteps.size, 1);
+    assert.ok(
+      results.filter(isRefusal).every((r) => r.refused === 'already_chosen'),
+    );
+    assert.equal(h.started.length, count + 1);
+    const chosen = admitted(await h.play.readPassage(owner, storyId, 1)).chosen;
+    assert.ok(chosen === 0 || chosen === 1);
+  });
+
+  it('SP-175 duplicate deliveries and competing recovery passes converge on one publication', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await begin(h, owner);
+    const storyteller = h.storyteller(submitting({ text: 'Converged.' }));
+    assert.equal(
+      (await h.runAttempt(attemptId, storyteller, { at: 'after_seal' })).state,
+      'interrupted',
+    );
+    await Promise.all([
+      h.recover({ executionEnded: true }),
+      h.recover({ executionEnded: true }),
+    ]);
+    const ends = await Promise.all([
+      h.runAttempt(attemptId, storyteller),
+      h.runAttempt(attemptId, storyteller),
+    ]);
+    assert.ok(ends.every((end) => end.state === 'published'));
+    assert.equal(await passageCount(h, owner, storyId), 1);
+    assert.equal(
+      admitted(await h.play.readPassage(owner, storyId, 1)).text,
+      'Converged.',
+    );
+    assert.deepEqual(storyteller.sends, [1, 1]);
+  });
+});

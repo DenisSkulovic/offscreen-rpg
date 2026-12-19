@@ -139,6 +139,37 @@ function virtualTime(t) {
 
 // ---------------------------------------------------------------- classification
 
+test('a call to a tool the step did not offer is a proposal, whether or not the native layer refused it', async () => {
+  for (const name of ['nope', 'write']) {
+    const plain = setup({ native: [proposal([call('c1', name)])] });
+    const out = await plain.step();
+    assert.equal(out.kind, 'proposals', name);
+    assert.deepEqual(out.calls, [
+      { toolCallId: 'c1', toolName: name, input: { id: 'a' } },
+    ]);
+  }
+  const native = proposal(
+    [{ ...call('c1', 'nope'), dynamic: true, invalid: true }],
+    {
+      content: [
+        { type: 'tool-call', toolCallId: 'c1' },
+        { type: 'tool-error' },
+      ],
+      responseMessages: [
+        {
+          role: 'assistant',
+          content: [{ type: 'tool-call', toolCallId: 'c1', toolName: 'nope' }],
+        },
+        { role: 'tool', content: [] },
+      ],
+    },
+  );
+  const refused = await setup({ native: [native] }).step();
+  assert.equal(refused.kind, 'proposals');
+  assert.equal(refused.calls[0].toolName, 'nope');
+  assert.equal(refused.responseMessages.length, 1);
+});
+
 test('tool-calls with valid unique calls become proposals carrying the native responseMessages', async () => {
   const native = proposal([call('c1'), call('c2', 'read', { id: 'b' })]);
   const { step, ports } = setup({ native: [native] });
@@ -188,8 +219,6 @@ const rejects = {
     'no-tool-calls',
   ],
   'duplicate ids': [proposal([call('c1'), call('c1')]), 'duplicate-call-id'],
-  'unknown name': [proposal([call('c1', 'nope')]), 'unknown-tool'],
-  'name not exposed': [proposal([call('c1', 'write')]), 'unknown-tool'],
   'invalid input flag': [
     proposal([{ ...call('c1'), invalid: true }]),
     'invalid-input',

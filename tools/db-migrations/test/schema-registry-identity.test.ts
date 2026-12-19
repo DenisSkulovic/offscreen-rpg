@@ -125,7 +125,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0016_safe_maginty';
+const MIGRATION_TERMINAL_TAG = '0023_story_play_legacy_drop';
 
 const STORIES_TABLE_EXPORTS = [
   'story',
@@ -144,45 +144,35 @@ const STORIES_TERMINAL_TABLES = [
 ] as const;
 
 const STORY_PLAY_TABLE_EXPORTS = [
-  'storyPlayAdmission',
-  'storyPlayAttempt',
-  'storyPlayCommand',
-  'storyPlayContent',
-  'workingSet',
-  'workingFile',
-  'workingReceipt',
-  'storyPlayWorkingRevision',
-  'storyPlayToolEffect',
-  'storyPlayStep',
-  'storyDiagnosticDesignation',
-  'storyDiagnosticAccess',
-  'storyPublication',
-  'storyPublicationDocument',
-  'storyPublicationAtHand',
-  'storyRetainedDraft',
+  'storyPassage',
+  'storyChoice',
+  'storySetting',
+  'storyStep',
+  'storyAttempt',
+  'storyModelCall',
+  'storyToolCall',
+  'storyWorkspaceRevision',
+  'storyDocumentClass',
+  'storyInspectionAudit',
+  'storyText',
 ] as const;
 
 const STORY_PLAY_TERMINAL_TABLES = [
-  'public.story_diagnostic_access',
-  'public.story_diagnostic_designation',
-  'public.story_play_admission',
-  'public.story_play_attempt',
-  'public.story_play_command',
-  'public.story_play_content',
-  'public.story_play_step',
-  'public.story_play_tool_effect',
-  'public.story_play_working_revision',
-  'public.story_publication',
-  'public.story_publication_at_hand',
-  'public.story_publication_document',
-  'public.story_retained_draft',
-  'public.working_file',
-  'public.working_receipt',
-  'public.working_set',
+  'public.story_attempt',
+  'public.story_choice',
+  'public.story_document_class',
+  'public.story_inspection_audit',
+  'public.story_model_call',
+  'public.story_passage',
+  'public.story_setting',
+  'public.story_step',
+  'public.story_text',
+  'public.story_tool_call',
+  'public.story_workspace_revision',
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '87d2e76d3d9f7d5b0388d8fa09a123bedc40fa029162c7e0222e88278128f9f8';
+  '7b2960fed8179e8e06c9e2a324c10b4984ca86fa3bc859afe0fc4a424aae8716';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -568,7 +558,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = parseJournal(journalText);
-  assert.equal(journal.length, 17);
+  assert.equal(journal.length, 24);
   assert.equal(journal.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

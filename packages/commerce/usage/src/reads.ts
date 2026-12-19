@@ -16,7 +16,7 @@ import {
   type LimitUsage,
 } from './totals.js';
 import { denied, type Refusal } from './transaction.js';
-import { moneyOf } from './operations.js';
+import { liveBusy, moneyOf } from './operations.js';
 import { canonicalDecimal, parseDecimal } from './money.js';
 
 /* Read-only views (USG-35, USG-36, USG-51). They take no lock and write nothing. */
@@ -280,4 +280,13 @@ export async function countOperations(
     count: row.count,
     dayEndsAt: new Date(row.day_ends_at).toISOString(),
   };
+}
+
+/** USG-59: whether the live restriction of USG-50 is held now. Writes nothing, takes no lock. */
+export async function liveHeld(
+  db: Executor,
+): Promise<{ readonly status: 'held' | 'free' }> {
+  const held =
+    (await liveBusy(db, 'operation')) || (await liveBusy(db, 'call'));
+  return { status: held ? 'held' : 'free' };
 }

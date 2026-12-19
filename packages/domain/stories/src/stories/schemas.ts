@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   CREATIVE_SETTINGS_LIMITS,
   creativeSettingsInputSchema,
+  INVENTION_PRESETS,
   inventionSchema,
   STORY_LIMITS,
 } from '../schemas.js';
@@ -55,13 +56,32 @@ const referencesSchema = z
     { error: 'a collection may be referenced once' },
   );
 
+/** A creation names its sources by collection; Stories resolves each to its current edition. */
+const referenceIdsSchema = z
+  .array(z.uuid())
+  .max(STORY_LIMITS.maxReferences)
+  .refine((ids) => new Set(ids).size === ids.length, {
+    error: 'a collection may be referenced once',
+  });
+
+/**
+ * The profile as the caller chose it: a named exact revision, `default`, or `recommended`
+ * (only with a prepared origin, which names the release; otherwise not-available).
+ */
+const profileChoiceSchema = z.union([
+  z.literal('default'),
+  z.literal('recommended'),
+  profilePinSchema,
+]);
+
 export const createStorySchema = z.strictObject({
   operationId: keySchema,
   title: titleSchema,
-  profilePin: profilePinSchema,
+  profile: profileChoiceSchema,
   direction: directionSchema,
-  references: referencesSchema,
-  creativeSettings: creativeSettingsInputSchema,
+  references: referenceIdsSchema,
+  /** Absent only for a prepared origin, whose own recommended settings apply. */
+  creativeSettings: creativeSettingsInputSchema.optional(),
 });
 
 export const saveConfigurationSchema = z.strictObject({
@@ -92,6 +112,16 @@ export const creationOriginSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('prepared'),
     pin: originPinSchema,
+    /** The built-in profile release the experience recommends; `recommended` resolves it. */
+    recommendedProfile: z
+      .strictObject({
+        key: z.string().regex(/^[a-z0-9-]{1,64}$/),
+        sourceSequence: z.int().min(1).max(2_147_483_647),
+        digest: z.string().regex(/^[0-9a-f]{64}$/),
+      })
+      .optional(),
+    /** The release's own preset; with `releaseInvention` it is the default when the caller names no settings. */
+    releasePreset: z.enum(INVENTION_PRESETS),
     inventionCeiling: inventionSchema,
     releaseInvention: inventionSchema,
     locks: z

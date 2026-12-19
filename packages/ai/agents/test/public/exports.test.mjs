@@ -12,12 +12,16 @@ test('AGT-77 the turn entry exposes exactly the three runtime names', async () =
   ]);
 });
 
-test('AGT-78 the composition entry exposes exactly the eight runtime names', async () => {
+test('AGT-78 the composition entry exposes exactly its runtime names', async () => {
   const api = await import('@offscreen/agents/composition');
   assert.deepEqual(Object.keys(api).sort(), [
+    'FileExistsError',
+    'FileNotFoundError',
+    'IsDirectoryError',
     'LocalToolRefusal',
     'MASTRA_TOOL_VERSION',
     'WORKSPACE_TOOLS_CONFIG',
+    'Workspace',
     'bindLocalTool',
     'composeAgent',
     'settleInvocation',

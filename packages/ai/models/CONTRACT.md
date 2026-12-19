@@ -28,22 +28,28 @@ Turn one admitted generation step into either a validated result or a truthful a
 
 - **MOD-11** `invoke(request, context)` makes at most one physical send: no retry, resend, repair or regeneration, whatever the failure.
 - **MOD-12** A step that finishes with `stop`, no tool calls and non-empty text is an answer carrying that text. With an output specification it is an answer carrying the parsed object; an object that does not parse fails the step.
-- **MOD-13** A step that finishes with `tool-calls` is a set of proposals, each with a unique non-empty call id, the name of a tool the request offered and JSON input, in the native order, with the native response messages. A call that violates any of these fails the step. A tool call in a step that offered no tools is never accepted.
+- **MOD-13** A step that finishes with `tool-calls` is a set of proposals, each with a unique non-empty call id, a tool name and JSON input, in the native order, with the native response messages. Models reports what the supplier sent: a call to a tool the request did not offer, or whose input the tool's schema refuses, is a proposal like any other: the caller refuses the call (AGT-9) or its tool does. A call that violates any other of these fails the step. A tool call in a step that offered no tools is never accepted.
 - **MOD-14** A step fails when it finishes for any other reason, finishes `stop` with empty text or with tool calls, or contains content other than text, reasoning and tool calls.
 - **MOD-15** The only provider continuation state a result may carry is the empty OpenRouter `reasoning_details` marker on a tool-call part, corroborated by the native content for the same call id. Any other provider options or metadata, nonempty reasoning details, or reasoning or file parts in the response messages fail the step.
 - **MOD-16** When the caller's signal aborts, the step ends as cancelled. When the request's deadline passes, it ends as failed. A deadline already passed when `invoke` is called refuses the step before the permit is asked. A result that completes after the abort or the deadline is never accepted.
 - **MOD-17** The outcome states whether the request was proven unsent: the permit port was never asked, or refused. Every other outcome is possibly sent.
 - **MOD-18** A possibly sent step whose provider token usage is missing or malformed, whose stream cleanup is unconfirmed, or whose native call threw, hung or returned a malformed result is unknown, whatever else happened: never an answer, proposals, a failure or a cancellation.
 - **MOD-19** The outcome reports the provider's input and output token counts only as the provider reported them. A count the provider did not report is absent, never zero, and none is estimated.
-- **MOD-20** The step reports the provider effect id to the caller's effect-id port once, as soon as it is seen: the first configured response header that carries one, or else the first response id in the stream. The outcome carries the same id. A failing or slow port never delays or changes the step.
+- **MOD-20** The step reports the provider effect id to the caller's effect-id port once, as soon as it is seen: the first configured response header that carries one, or else the first response id in the stream. The outcome's evidence lists the same id, and a second, different id if the stream names one. A failing or slow port never delays or changes the step.
 
 **Supplier evidence.** Constrained by [a known charge is recorded once, at the exact supplier amount, matched by the supplier's durable identity](../../../docs/system/financial-integrity.md#required-behavior).
 
-- **MOD-21** After a possibly sent step with an effect id, the outcome carries the supplier's charge for that effect, read from the provider's generation record: the exact cost text the supplier wrote, and its input and output token counts. The read is a `GET`, never a generation request.
+- **MOD-21** After a possibly sent step with an effect id, the outcome's `evidence` carries the supplier's charge for that effect, read from the provider's generation record: the exact cost text the supplier wrote, and its input and output token counts. The read is a `GET`, never a generation request.
 - **MOD-22** The charge is known only when the record's id, model and provider match the step, the record is not bring-your-own-key and not cancelled, its finish reason is terminal, its cost is a nonnegative decimal number and its token counts are present. Otherwise the charge is unresolved with its reason, and a record for another identity is never known. If the stream names a second, different effect id, the charge is unresolved as an identity conflict.
 - **MOD-23** If the stream's reported token counts or cost disagree with the record, the charge is unresolved as contradictory.
 - **MOD-24** A transient read failure (network, timeout, HTTP 404, 408, 429 or 5xx, an incomplete record) is read again within the bound. An identity mismatch, a refused credential (401, 403), a malformed record and a caller abort are not.
-- **MOD-25** The charge is read through the step's transport, so a scripted step gets its charge from its script and never from the provider. `(not built)`
+- **MOD-25** The charge is read through the step's transport, so a scripted step gets its charge from its script and never from the provider.
+
+**Prepared native step.** Selected by the [generation-step design](../../../work/open/story-play-generation-step/PROPOSAL.md) for the Story Play renewal; Story Play composes the step's lifecycle around it ([SP-58, SP-65 to SP-69](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step)).
+
+- **MOD-35** A prepared native step keeps the admitted request options, supports the answer, object and tool-call terminals, validates its result, and enforces the one-send, cutoff and cleanup bounds of MOD-11, MOD-16 and MOD-30, with no financial port.
+- **MOD-36** Supplier evidence is qualified independently of whether the output is valid, and qualifying it never creates financial authority.
+- **MOD-37** An answer or proposals observation carries the step's input and output token counts, as the provider reported them and only those it reported, so the agent turn can sum them (for AGT-36).
 
 **Public surface.** The declared exports of `package.json`; a runtime name not listed here is not exported.
 

@@ -22,17 +22,18 @@ Get a signed-in participant back into the right story, or into a new one, with o
 - **STW-7** The list pages with the server's cursor; when a later page fails, the rows already shown stay and the failure offers a retry.
 - **STW-8** The list claims to be empty only after a complete, successful read.
 - **STW-9** Stories still being started are listed apart from playable ones.
-- **STW-38** An ended story is listed as ended, apart from stories that can be continued, and opens for reading. (not built: Story Play's story summary carries no ended state)
+- **STW-38** An ended story is listed as ended, apart from stories that can be continued, and opens for reading. (not built: Story Play has no ending in the first increment, [SP-192](../../domain/story-play/REQUIREMENTS.md#bounds); held with it)
 - **STW-10** Each story shows its premise, its current situation, whether it waits on the participant and when they last took part. (not built: Story Play's story summary has no premise, situation, waiting state or last participation)
 
 **Beginning a story.** Constrained by [two paths](../../../docs/product/experience/story-creation.md#two-paths) and [configuration bounds](../../../docs/product/story/configuration.md#bounds).
 
 - **STW-11** The Story Prompt field accepts up to the Stories prompt bound, counted in UTF-16 code units, keeps the text exactly as typed, and says when the text is over the bound; the bound is read from Stories, not restated.
 - **STW-12** Neither path asks for a title, character, profession, rules family, Storyteller profile, mode or review before starting; a participant may choose a profile, but never has to.
-- **STW-13** Before Play, a prepared experience shows what it fixes for the whole story and which adjustments it allows. (not built: the experience catalogue gives only a title and summary)
+- **STW-13** Before Play, a prepared experience shows what it fixes for the whole story and which adjustments it allows. The form lists every invention level the experience fixes, marking locked ones, and offers exactly its exposed adjustments: invention levels up to the experience's maximum, and, for `writer-settings`, one control for each of the five writer-facing settings with Stories' limits. It sends customization only for a change.
 - **STW-14** A refusal before admission names its reason, distinct from a failure: another reason the start cannot be admitted, an exhausted allowance or limit, live writing not held, and the day's steps used up with when the participant can continue. (not built: only some reasons are named; the API publishes no refusal code for the day's steps with the time the participant can continue)
-- **STW-34** Starting is one action: Play, or submitting the Story Prompt, obtains the server's quote and sends the start with the participant's consent in that same action, with the maximum it may draw shown beside the control; there is no separate cost step ([charges and spending](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much)).
-- **STW-15** Amounts are shown exactly, never rounded below the maximum the participant consents to ([exact amounts](../../../docs/system/financial-integrity.md#invariants)).
+- **STW-34** Starting is one action: Play, or submitting the Story Prompt, sends the start with the maximum shown beside the control as the participant's agreement ([SP-32](../../domain/story-play/REQUIREMENTS.md#admitting-a-step)); there is no separate cost step. A `maximum_changed` refusal shows the new maximum and starts nothing.
+- **STW-41** Where the start is refused, the Story Prompt and selection stay in the form exactly as typed, because the server keeps nothing from a refused start ([SP-19](../../domain/story-play/REQUIREMENTS.md#starting-a-story)) ([charges and spending](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much)).
+- **STW-15** Amounts are shown exactly, never rounded below the maximum the participant agrees to ([exact amounts](../../../docs/system/financial-integrity.md#invariants)).
 
 **Drafts.** Constrained by [drafts](../../../docs/product/experience/story-creation.md#drafts), [home](../../../docs/product/experience/stories-home.md#home) and [signing in](../../../docs/product/experience/first-contact.md#signing-in); stored by [Stories](../../domain/stories/REQUIREMENTS.md).
 
@@ -42,19 +43,19 @@ Get a signed-in participant back into the right story, or into a new one, with o
 
 **Starting once.** Constrained by [starting](../../../docs/product/experience/story-creation.md#starting), its [invariants](../../../docs/product/experience/story-creation.md#invariants) and [durability and recovery](../../../docs/system/durability-and-recovery.md#required-behavior).
 
-- **STW-16** A start is sent at most once per launch identity: a double click, a reload or a lost response never sends it again, and the command is never paused for a reconnect, queued or retried.
+- **STW-16** A start is sent at most once per client key ([SP-16](../../domain/story-play/REQUIREMENTS.md#starting-a-story)): a double click, a reload or a lost response never sends it again, and the command is never paused for a reconnect, queued or retried.
 - **STW-17** Before a start is sent, a record of it is written to the tab's storage; if the record cannot be written, nothing is sent and the participant is told.
 - **STW-18** The record is parsed with a schema when read. If it cannot be read, it is kept, nothing can be started from this tab and the participant is told.
-- **STW-19** The record holds only the launch identity, the quote reference and the participant's own selection, belongs to the session incarnation that wrote it, and is removed when the start resolves.
-- **STW-20** After a lost response or an unacknowledged result, the screen reads the status of that same start and shows it as uncertain, never as started or failed.
+- **STW-19** The record holds only the client key, the maximum sent and the participant's own selection, belongs to the session incarnation that wrote it, and is removed when the start resolves.
+- **STW-20** After a lost response or an unacknowledged result, the screen reads the state of that same start by its client key ([SP-18](../../domain/story-play/REQUIREMENTS.md#starting-a-story)) and shows it as uncertain until that read answers, never as started or failed.
 - **STW-21** A refusal that the API's published refusal codes mark as made before admission removes the record and shows its reason; any other failure keeps it.
 
-**Start progress.** Constrained by [starting](../../../docs/product/experience/story-creation.md#starting) and Story Play's [launch identity and status](../../domain/story-play/REQUIREMENTS.md#starting-a-story).
+**Start progress.** Constrained by [starting](../../../docs/product/experience/story-creation.md#starting) and Story Play's [start state](../../domain/story-play/REQUIREMENTS.md#starting-a-story).
 
-- **STW-22** The status screen shows a start as queued, being written, held, waiting for funding, failed or ready, and offers only the actions the server offers.
+- **STW-22** The status screen shows a start as being written (with the Storyteller's activity), charge uncertain, failed or ready, and offers only the actions the server offers ([SP-18, SP-89](../../domain/story-play/REQUIREMENTS.md#reading-a-story)).
 - **STW-23** A ready start shows an explicit Open for the first passage; opening is navigation.
-- **STW-24** A failed start says so and lets the participant try again with their Story Prompt kept.
-- **STW-25** A start is shown as never started only when the server proves it was not admitted; a not-found or an expired quote alone is shown as uncertain, with the earliest time it can be checked when the server gives one, and the participant can check again.
+- **STW-24** A failed start says so and offers the retry of its opening step, which continues from the preparation already made ([SP-40, SP-43](../../domain/story-play/REQUIREMENTS.md#retrying-a-step)).
+- **STW-25** A start is shown as never started only when the server's read by client key finds nothing for it; until a read answers, it is shown as uncertain and the participant can check again.
 - **STW-26** While a start is moving, its status is read at bounded, backing-off intervals, paused in a hidden tab and stopped at a final state or a failed read.
 - **STW-27** The host can frame the status screen with the story once the status names it, without remounting the screen or reading again.
 
@@ -71,7 +72,7 @@ Get a signed-in participant back into the right story, or into a new one, with o
 **Public surface.** The package exports TypeScript source through its export map; consumers import only these entries.
 
 - **STW-39** `@offscreen/stories-web` exports at runtime exactly `HomeScreen`, `LaunchStatusScreen`, `MyStoriesScreen`, `NewStoryScreen` and `StoriesSkeleton`, and nothing else.
-- **STW-40** `@offscreen/stories-web/server` exports at runtime exactly `fetchHome`, `fetchStoryPage`, `loadFirstStoryPage` and `loadHome`, and nothing else.
+- **STW-40** `@offscreen/stories-web/server` exports at runtime exactly `fetchStoryPage` and `loadFirstStoryPage`, and nothing else.
 
 ## Invariants
 

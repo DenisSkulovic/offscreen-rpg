@@ -38,6 +38,7 @@ function descriptor(overrides = {}) {
     },
     inventionPreset: 'custom',
     locks: [],
+    adjustments: [],
     recommendedProfile: {
       key: 'novelist',
       sourceSequence: 1,
@@ -215,5 +216,33 @@ test('narrative-start metadata refuses NUL, lone surrogates and bad versions', (
   refused(descriptor({ version: 2_147_483_648 }));
   assert.doesNotThrow(() =>
     validateNarrativeStart(descriptor({ version: 2_147_483_647 }), files()),
+  );
+});
+
+test('narrative-start states the adjustments it exposes and covers them in its digest', () => {
+  const prepared = (adjustments) =>
+    validateNarrativeStart(descriptor({ adjustments }), files());
+  const refused = (d) =>
+    assert.throws(() => validateNarrativeStart(d, files()));
+
+  assert.deepEqual(prepared([]).adjustments, []);
+  assert.deepEqual(
+    prepared(['writer-settings', 'invention.places']).adjustments,
+    ['writer-settings', 'invention.places'],
+  );
+  assert.notEqual(prepared([]).digest, prepared(['writer-settings']).digest);
+  assert.equal(
+    prepared(['invention.places', 'writer-settings']).digest,
+    prepared(['writer-settings', 'invention.places']).digest,
+  );
+  refused(descriptor({ adjustments: undefined }));
+  refused(descriptor({ adjustments: ['writer-settings', 'writer-settings'] }));
+  refused(descriptor({ adjustments: ['invention.weather'] }));
+  refused(descriptor({ adjustments: ['tone'] }));
+  refused(
+    descriptor({
+      locks: ['invention.places'],
+      adjustments: ['invention.places'],
+    }),
   );
 });

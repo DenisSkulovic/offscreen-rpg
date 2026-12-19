@@ -4,6 +4,7 @@ import {
   stepFailure,
   type Cause,
   type LaneCost,
+  type LaneNativeRequest,
   type LaneNativeResult,
   type LaneQuantity,
   type LaneStepObservation,
@@ -13,7 +14,11 @@ import {
   type Sent,
   type StepShape,
 } from './result.js';
-export type { LaneNativeResult, LaneStepObservation } from './result.js';
+export type {
+  LaneNativeRequest,
+  LaneNativeResult,
+  LaneStepObservation,
+} from './result.js';
 
 // Legacy generation lane (`stepOperation`): drives Story Play's reserve, authorize and settle ports around one send.
 // The step lifecycle belongs to Story Play (CONTRACT, Not required); this file goes when Story Play calls
@@ -83,15 +88,6 @@ export interface LaneStepRequest<Msg> extends StepShape {
   };
 }
 
-export interface LaneNativeRequest<Msg, Tools, Spec> {
-  readonly instructions: string;
-  readonly messages: readonly Msg[];
-  /** `none` and no `tools` key for a final-only step. */
-  readonly toolChoice: 'auto' | 'none';
-  readonly tools?: Tools;
-  readonly output?: Spec;
-  readonly abortSignal: AbortSignal;
-}
 /** What the lane tells the disposition port about one attempt. Absent is never zero. */
 export interface LaneObservation {
   /** False when `invokeNative` was never called for this attempt. */

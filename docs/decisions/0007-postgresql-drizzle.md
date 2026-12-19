@@ -19,7 +19,7 @@ Two later choices shaped the present form. The [package architecture convention 
 - **One owner per kind of data.** A package owns its declarations, writes and transactions; a shared database or foreign key confers no write authority ([data integrity invariants](../system/data-integrity.md#invariants), [information](../architecture/information.md)).
 - **Short transactions with database-enforced integrity.** Constraints, row locks and domain-owned idempotency inside short SQL-only transactions ([data integrity invariants](../system/data-integrity.md#invariants), [durability and recovery](../system/durability-and-recovery.md#required-behavior)).
 - **Reviewed, preserved schema history.** Generated migrations are reviewed and kept; incompatible changes go through expand and contract ([schema changes](../system/compatibility-and-delivery.md#schema-changes)).
-- **Exact historical reads.** A past publication reads back exactly as it was ([reading and history](../../packages/domain/story-play/REQUIREMENTS.md#reading-and-history)).
+- **Exact historical reads.** A past publication reads back exactly as it was ([reading and history](../../packages/domain/story-play/REQUIREMENTS.md#reading-a-story)).
 - **Maintainability.** An engineer new to the code can see the SQL that runs, and the locks it takes.
 
 ## Considered options

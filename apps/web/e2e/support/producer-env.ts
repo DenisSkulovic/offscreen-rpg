@@ -88,6 +88,8 @@ export const WRITER_ROUTES = JSON.stringify({
   scripted: SCRIPTED_WRITER_ROUTE,
 });
 
+const STARTER_CONTENT_DIR = join(REPO_ROOT, 'content/starter');
+
 export function serviceEnvs(input: EnvInput): ServiceEnvs {
   const codecKeys = JSON.stringify({
     current: { id: 'e2e', key: key() },
@@ -140,12 +142,16 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
       current: { kid: 'e2e', key: key() },
       previous: [],
     }),
-    STARTER_CONTENT_DIR: join(REPO_ROOT, 'content/starter'),
+    STARTER_CONTENT_DIR,
   });
   const worker = merged({
     ...guarded(input.egressLog),
     ...shared,
     WORKER_ROLE: 'story-play',
+    // A publication's notice reaches the API's event streams through Redis (CA-24).
+    REDIS_URL: input.redisUrl,
+    // The Worker reads the same starter content as the API (WL-20).
+    STARTER_CONTENT_DIR,
     HEALTH_HOST: '127.0.0.1',
     HEALTH_PORT: String(input.workerHealthPort),
     WORKER_DEPLOYMENT_NAME: DEPLOYMENT_NAME,

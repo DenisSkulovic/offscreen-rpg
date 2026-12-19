@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { notFound, useSearchParams } from 'next/navigation';
 import { type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
-import { type AgentTab, agentTab } from '../components/agent-panel';
 import { InspectionSession } from '../components/inspection-session';
 import {
   type OpenPanels,
@@ -114,17 +113,12 @@ function usePanelChoice(
  * The selection lives in the address. Each change is a history entry; Next keeps
  * `useSearchParams` in step with native `pushState` without a server round trip.
  */
-function pushSelection(changes: {
-  attempt?: string | undefined;
-  tab?: AgentTab;
-}) {
+function pushSelection(attempt: string | undefined) {
   const url = new URL(window.location.href);
-  for (const [name, value] of Object.entries(changes)) {
-    if (value === undefined) {
-      url.searchParams.delete(name);
-    } else {
-      url.searchParams.set(name, value);
-    }
+  if (attempt === undefined) {
+    url.searchParams.delete('attempt');
+  } else {
+    url.searchParams.set('attempt', attempt);
   }
   window.history.pushState(null, '', url);
 }
@@ -158,7 +152,6 @@ function WorkbenchShell({
   const identity = JSON.stringify([ownerTag, storyId]);
   const search = useSearchParams();
   const attempt = search.get('attempt') ?? undefined;
-  const tab = agentTab(search.get('tab'));
 
   /** The identity whose reads answered 404: no grant, or no such story. */
   const [concealedIdentity, setConcealedIdentity] = useState<string>();
@@ -183,7 +176,6 @@ function WorkbenchShell({
     null,
   );
   const [agentElement, setAgentElement] = useState<HTMLElement | null>(null);
-  const [statusElement, setStatusElement] = useState<HTMLElement | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const centerRef = useRef<HTMLDivElement>(null);
 
@@ -213,7 +205,6 @@ function WorkbenchShell({
                   documents: setDocumentsElement,
                   agent: setAgentElement,
                 },
-                statusRef: setStatusElement,
               }
             : undefined
         }
@@ -226,15 +217,8 @@ function WorkbenchShell({
           ownerTag={ownerTag}
           documentsElement={shown.documents ? documentsElement : null}
           agentElement={shown.agent ? agentElement : null}
-          statusElement={statusElement}
           attempt={attempt}
-          onPickAttempt={(picked) => {
-            pushSelection({ attempt: picked });
-          }}
-          tab={tab}
-          onTabChange={(next) => {
-            pushSelection({ tab: next });
-          }}
+          onPickAttempt={pushSelection}
           onConcealed={conceal}
         />
       )}

@@ -2,7 +2,6 @@
 // module registered, the local-only inspection routes included. Requests are anonymous unless a test signs in: a guard's refusal still
 // comes after the route matched, so no operation or database is needed.
 import assert from 'node:assert/strict';
-import { Buffer } from 'node:buffer';
 import { test } from 'node:test';
 import { metrics } from '@opentelemetry/api';
 import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
@@ -10,7 +9,6 @@ import { createAuth, deriveOwnerTag } from '@offscreen/authn';
 import { createLogger } from '@offscreen/observability';
 import { createApp } from '../dist/src/app.js';
 import { createLocalInspection } from '../dist/src/bootstrap/local-inspection.js';
-import { readInspectionConfig } from '../dist/src/config/env.schema.js';
 
 const ORIGIN = 'http://localhost:3000';
 const IDS = [
@@ -32,33 +30,29 @@ GET /api/collections
 GET /api/collections/:collectionId/editions/:edition/documents
 GET /api/collections/:collectionId/editions/:edition/documents/:documentId
 GET /api/dev/capabilities
+GET /api/dev/stories/:storyId/steps
+GET /api/dev/stories/:storyId/passages/:number/changes
 GET /api/dev/stories/:storyId/events
-GET /api/dev/stories/:storyId/workbench
-GET /api/dev/stories/:storyId/attempts/:attemptId/events
 GET /api/storyteller/profiles
 GET /api/creative-settings/options
 GET /api/starter/templates
 GET /api/starter/experiences
-GET /api/stories/home
 GET /api/stories
-GET /api/stories/:storyId/archive
-GET /api/stories/:storyId/archive/:publicationId/documents/:documentId
-GET /api/stories/:storyId/archive/:publicationId/documents/:documentId/history
-GET /api/stories/launches/:launchId
+GET /api/stories/start-offer
+GET /api/stories/starts/:clientKey
 GET /api/stories/:storyId
-GET /api/stories/:storyId/operations/:operationId
-GET /api/stories/:storyId/publications
-GET /api/stories/:storyId/publications/:sequence
+GET /api/stories/:storyId/passages
+GET /api/stories/:storyId/passages/:number
+GET /api/stories/:storyId/passages/:number/library
+GET /api/stories/:storyId/passages/:number/library/:documentId
+GET /api/stories/:storyId/passages/:number/library/:documentId/history
 GET /api/stories/:storyId/events
 POST /api/auth/sign-in/social
 POST /api/auth/sign-out
-POST /api/stories/launch-quotes
-POST /api/stories/:storyId/quotes
+POST /api/stories
+POST /api/stories/:storyId/passages/:number/choice
+POST /api/stories/:storyId/attempts/:attemptId/retry
 PUT /api/admin/accounts/:userId/usage/allowance/:commandId
-PUT /api/stories/launches/:launchId
-PUT /api/stories/:storyId/decisions/:operationId
-PUT /api/stories/:storyId/opening-start/:operationId
-PUT /api/stories/:storyId/retries/:operationId
 `
   .trim()
   .split('\n');
@@ -76,7 +70,7 @@ class CollectingReader extends MetricReader {
  * Runs `run` against the whole application and returns one `{ method, route, status,
  * outcome }` per metric series with its count, and the terminal log records.
  */
-async function observed(run, { signedIn = false, devOperations } = {}) {
+async function observed(run, { signedIn = false, events } = {}) {
   const reader = new CollectingReader();
   metrics.disable();
   metrics.setGlobalMeterProvider(new MeterProvider({ readers: [reader] }));
@@ -113,19 +107,14 @@ async function observed(run, { signedIn = false, devOperations } = {}) {
       },
     },
     storyArchive: {},
-    localInspection: createLocalInspection(devOperations),
+    localInspection: createLocalInspection(),
     story: {
-      keys: { current: { kid: 'k', key: Buffer.alloc(32) }, previous: [] },
-      quoteTtlSeconds: 600,
-      release: { listTemplates: () => [], listExperiences: () => [] },
-      subscriber: {
-        subscribe: async () => async () => {
-          void 0;
+      dev: {
+        inspectors: [],
+        inspection: {
+          events: events ?? (async () => ({ refused: 'not_found' })),
         },
       },
-      inspection: readInspectionConfig({
-        OFFSCREEN_DEPLOYMENT: 'development-poc',
-      }),
     },
   });
   await app.listen(0, '127.0.0.1');
@@ -209,9 +198,9 @@ test('API-50 a request without a trustworthy listed route is reported without on
       await call('HEAD', '/api/me'),
       await call('OPTIONS', '/api/me'),
       await call('DELETE', `/api/stories/${IDS[0]}`),
-      await call('POST', '/api/stories/launch-quotes', { headers: evil }),
+      await call('POST', '/api/stories', { headers: evil }),
       // Refused by the body parser that runs before any route.
-      await call('PUT', `/api/stories/${IDS[0]}/decisions/${IDS[1]}`, {
+      await call('POST', `/api/stories/${IDS[0]}/attempts/${IDS[1]}/retry`, {
         headers: json,
         body: '{SECRET-BODY',
       }),
@@ -230,17 +219,10 @@ test("API-50 a refusal by a route's own parser is reported under that route", as
   const { records } = await observed(async ({ call }) => {
     const headers = { 'content-type': 'application/json' };
     await call('POST', '/api/auth/sign-out', { headers, body: '{' });
-    await call('POST', '/api/stories/launch-quotes', {
-      headers: { ...headers, cookie: 'x.session_token=1' },
-      body: '{',
-    });
   });
   assert.deepEqual(
     records.map(({ route, status }) => [route, status]),
-    [
-      ['/api/auth/sign-out', 400],
-      ['/api/stories/launch-quotes', 400],
-    ],
+    [['/api/auth/sign-out', 400]],
   );
 });
 
@@ -248,7 +230,7 @@ for (const [name, status, openDevStream] of [
   [
     'before the headers',
     undefined,
-    (opened) => () => {
+    (opened) => async () => {
       opened();
       return new Promise(() => {
         void 0;
@@ -258,20 +240,18 @@ for (const [name, status, openDevStream] of [
   [
     'from an open stream',
     200,
-    (opened) => async () => {
-      let end;
-      const ended = new Promise((resolve) => (end = resolve));
-      return {
-        close: () => end(),
-        [Symbol.asyncIterator]: () => ({
-          next: async () => {
-            opened();
-            await ended;
-            return { done: true };
-          },
-        }),
-      };
-    },
+    (opened) => async (_developer, _storyId, signal) => ({
+      [Symbol.asyncIterator]: () => ({
+        next: async () => {
+          opened();
+          await new Promise((resolve) =>
+            signal.addEventListener('abort', resolve, { once: true }),
+          );
+          return { done: true };
+        },
+        return: async () => ({ done: true }),
+      }),
+    }),
   ],
 ]) {
   test(`API-49 API-50 a disconnect ${name} keeps the route and is recorded once`, async () => {
@@ -299,7 +279,7 @@ for (const [name, status, openDevStream] of [
       },
       {
         signedIn: true,
-        devOperations: { openDevStream: openDevStream(opened) },
+        events: openDevStream(opened),
       },
     );
     assert.deepEqual(points, [

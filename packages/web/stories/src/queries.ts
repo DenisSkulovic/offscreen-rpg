@@ -1,42 +1,38 @@
-import {
-  infiniteQueryOptions,
-  queryOptions,
-  skipToken,
-} from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { collectionPageSchema } from '@offscreen/document-collections/schemas';
-import type { ListStoriesQuery } from '@offscreen/stories/schemas';
 import {
   catalogueExperiencesSchema,
   catalogueProfilesSchema,
   catalogueTemplatesSchema,
-  homeViewSchema,
-  launchQuoteResponseSchema,
-  launchReceiptSchema,
-  launchViewSchema,
-  problemSchema,
+} from '@offscreen/story-play/schemas';
+import {
+  startOfferSchema,
+  startStateSchema,
   storyPageSchema,
-  type LaunchQuoteResponse,
-  type LaunchRequest,
-  type LaunchSelection,
-  type HomeView,
+  type StartInput,
+  type StartState,
   type StoryPage,
 } from '@offscreen/story-play/schemas';
 import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
-import { homePath, launchPath, storyListPath } from './paths';
+import {
+  readStartPath,
+  startOfferPath,
+  startPath,
+  storyListPath,
+} from './paths';
+import { acknowledgementSchema, problemSchema } from './wire';
 
 interface Call {
   ownerTag: string;
   signal?: AbortSignal;
-  method?: 'GET' | 'POST' | 'PUT';
+  method?: 'GET' | 'POST';
   body?: unknown;
-  expect?: number;
-  quoteToken?: string;
 }
 
 function call<T>(
   path: string,
   schema: JsonParser<T>,
-  { ownerTag, signal, method, body, expect, quoteToken }: Call,
+  { ownerTag, signal, method, body }: Call,
 ): Promise<T> {
   return requestJson({
     path,
@@ -46,8 +42,6 @@ function call<T>(
     ...(method ? { method } : {}),
     ...(body !== undefined ? { body } : {}),
     ...(signal ? { signal } : {}),
-    ...(expect !== undefined ? { expectedStatus: expect } : {}),
-    ...(quoteToken !== undefined ? { quoteToken } : {}),
   });
 }
 
@@ -81,18 +75,8 @@ export const devCapabilitiesOptions = (ownerTag: string) =>
     retry: false,
   });
 
-export function fetchHome(
-  ownerTag: string,
-  signal?: AbortSignal,
-): Promise<HomeView> {
-  return call(homePath, homeViewSchema, {
-    ownerTag,
-    ...(signal ? { signal } : {}),
-  });
-}
-
 export function fetchStoryPage(
-  cursor: ListStoriesQuery['cursor'],
+  cursor: string | undefined,
   ownerTag: string,
   signal?: AbortSignal,
 ): Promise<StoryPage> {
@@ -121,22 +105,13 @@ function isTransient(error: unknown): boolean {
 
 const STALE_TIME_MS = 30_000;
 
-export function homeQueryOptions(ownerTag: string) {
-  return queryOptions({
-    queryKey: ['stories', ownerTag, 'home'],
-    queryFn: ({ signal }) => fetchHome(ownerTag, signal),
-    staleTime: STALE_TIME_MS,
-    retry: retryTransientOnce,
-  });
-}
-
 export function storyListQueryOptions(ownerTag: string) {
   return infiniteQueryOptions({
     queryKey: ['stories', ownerTag, 'list'],
     queryFn: ({ pageParam, signal }) =>
       fetchStoryPage(pageParam, ownerTag, signal),
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    getNextPageParam: (lastPage) => lastPage.next,
     staleTime: STALE_TIME_MS,
     retry: retryTransientOnce,
   });
@@ -202,17 +177,6 @@ export function referenceCatalogueOptions(
   });
 }
 
-/** Asked again this long before the quote expires, so a start never carries an expiring consent. */
-const QUOTE_MARGIN_MS = 30_000;
-
-/** How long a quote may still be shown and consented to; 0 once it is about to expire. */
-export function quoteFreshFor(quote: LaunchQuoteResponse): number {
-  return Math.max(
-    0,
-    Date.parse(quote.expiresAt) - Date.now() - QUOTE_MARGIN_MS,
-  );
-}
-
 /** A 4xx answer is the server's refusal, named by its code; anything else is not. */
 export function refusalCode(error: unknown): string | null {
   return error instanceof ApiError && error.status >= 400 && error.status < 500
@@ -220,61 +184,76 @@ export function refusalCode(error: unknown): string | null {
     : null;
 }
 
-/**
- * The server's quote of one exact selection. A quote admits nothing, so it is read like a
- * query. It is fresh until shortly before it expires and is read again then, so the
- * maximum shown is always one that can still be consented to.
- */
-export function launchQuoteOptions(
+/** The start, sent once by its client key (SP-16); the answer is the start's state. */
+export function postStart(
   ownerTag: string,
-  selection: LaunchSelection | null,
-) {
-  return queryOptions({
-    queryKey: ['stories', ownerTag, 'launch-quote', selection],
-    queryFn: selection
-      ? ({ signal }) =>
-          call('/api/stories/launch-quotes', launchQuoteResponseSchema, {
-            ownerTag,
-            signal,
-            method: 'POST',
-            body: selection,
-          })
-      : skipToken,
-    staleTime: ({ state }) => (state.data ? quoteFreshFor(state.data) : 0),
-    // Re-read as the quote goes stale; after failed re-reads, wait longer each time (up to 30 s).
-    refetchInterval: ({ state }) =>
-      state.data
-        ? Math.max(
-            Math.min(30_000, 1_000 * 2 ** state.fetchFailureCount),
-            quoteFreshFor(state.data),
-          )
-        : false,
-    retry: retryTransientOnce,
-  });
-}
-
-export function putLaunch(
-  ownerTag: string,
-  launchId: string,
-  body: LaunchRequest,
-) {
-  return call(launchPath(launchId), launchReceiptSchema, {
+  input: StartInput,
+): Promise<StartState> {
+  return call(startPath, startStateSchema, {
     ownerTag,
-    method: 'PUT',
-    body,
-    expect: 202,
+    method: 'POST',
+    body: input,
   });
 }
 
-export function getLaunch(
+const START_POLL_MS = 2_000;
+const START_POLL_MAX_MS = 15_000;
+
+export const startStateKey = (ownerTag: string, clientKey: string) =>
+  ['stories', ownerTag, 'start', clientKey] as const;
+
+export function readStart(
   ownerTag: string,
-  launchId: string,
-  quoteToken?: string,
+  clientKey: string,
   signal?: AbortSignal,
-) {
-  return call(launchPath(launchId), launchViewSchema, {
+): Promise<StartState> {
+  return call(readStartPath(clientKey), startStateSchema, {
     ownerTag,
     ...(signal ? { signal } : {}),
-    ...(quoteToken !== undefined ? { quoteToken } : {}),
   });
+}
+
+/**
+ * The state of one start by its client key, read again at backing-off intervals while the server
+ * reports it as being started, never in a hidden tab, and not at all once it is final (STW-26).
+ */
+export function startStateOptions(ownerTag: string, clientKey: string) {
+  return queryOptions({
+    queryKey: startStateKey(ownerTag, clientKey),
+    queryFn: ({ signal }) => readStart(ownerTag, clientKey, signal),
+    staleTime: 0,
+    retry: false,
+    refetchIntervalInBackground: false,
+    refetchInterval: ({ state }) =>
+      state.data?.state === 'being_started' && state.status !== 'error'
+        ? Math.min(
+            START_POLL_MAX_MS,
+            START_POLL_MS * 2 ** state.dataUpdateCount,
+          )
+        : false,
+  });
+}
+
+/** What a start would draw at most, and why it would be refused now (SP-200); read before the click. */
+export const startOfferOptions = (ownerTag: string, mode: StartInput['mode']) =>
+  queryOptions({
+    queryKey: ['stories', ownerTag, 'start-offer', mode],
+    queryFn: ({ signal }) =>
+      call(startOfferPath(mode), startOfferSchema, { ownerTag, signal }),
+    staleTime: STALE_TIME_MS,
+    retry: retryTransientOnce,
+  });
+
+/** The retry of a failed opening, with the maximum the participant was shown (SP-40). */
+export function postRetry(
+  ownerTag: string,
+  storyId: string,
+  attemptId: string,
+  maximum: string,
+) {
+  return call(
+    `/api/stories/${encodeURIComponent(storyId)}/attempts/${encodeURIComponent(attemptId)}/retry`,
+    acknowledgementSchema,
+    { ownerTag, method: 'POST', body: { maximum } },
+  );
 }

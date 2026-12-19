@@ -39,15 +39,21 @@ export {
   readDocumentAt,
   readVersionMetadata,
 } from './editions/read.js';
+export { listDocumentsByPathAt } from './editions/list-by-path.js';
+export type { PathListing } from './editions/list-by-path.js';
 export { readEditionChanges } from './editions/changes.js';
 export type { EditionChange } from './editions/changes.js';
 export type { ExactAuthorize } from './editions/read.js';
 export type { Actor, GrantRole } from './operations.js';
-export { requireAdoptableEdition } from './adoption/require-adoptable-edition.js';
+export {
+  adoptCurrentEdition,
+  requireAdoptableEdition,
+} from './adoption/require-adoptable-edition.js';
 export type { AdoptableEdition } from './adoption/require-adoptable-edition.js';
 export {
   commitManagedEdition,
   createManagedCollection,
+  getManagedEdition,
   prepareManagedEdition,
 } from './managed/managed.js';
 export type {

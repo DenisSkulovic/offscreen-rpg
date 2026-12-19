@@ -36,7 +36,7 @@ export const deriveManagedCollectionOperationId = (
   key: string,
 ): string => deriveId(MANAGED_COLLECTION_OPERATION_LABEL, actor, key);
 
-function canonicalJson(value: unknown): string {
+export function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== 'object') {
     return JSON.stringify(value ?? null);
   }

@@ -86,6 +86,9 @@ const invoke = (
 const kind = (outcome: StepOutcome) => outcome.result.kind;
 const code = (outcome: StepOutcome) =>
   'code' in outcome.result ? outcome.result.code : undefined;
+/** Why the step's evidence did not qualify; undefined when it did or there is none. */
+const reasonOf = ({ evidence }: StepOutcome) =>
+  evidence !== undefined && !evidence.qualified ? evidence.reason : undefined;
 const notAccepted = (outcome: StepOutcome) => {
   assert.ok(
     kind(outcome) !== 'answer' && kind(outcome) !== 'proposals',
@@ -162,14 +165,6 @@ test('MOD-11: every kind of failure makes exactly one send', async () => {
           ),
     ],
     ['in-band error', () => sse([{ error: { message: 'boom', code: 500 } }])],
-    [
-      'invalid tool input',
-      () =>
-        completion(null, {
-          finish: 'tool_calls',
-          message: { tool_calls: [call('c1', 'read_record', '{not json')] },
-        }),
-    ],
   ];
   for (const [name, respond] of failures) {
     answer(respond);
@@ -221,10 +216,39 @@ test('MOD-13 MOD-15: tool-calls become proposals in native order with the native
   assert.equal(outcome.result.responseMessages.length, 1);
 });
 
-test('MOD-13: an unknown tool or invalid input fails the step; a call in a step without tools is never accepted', async () => {
+test('MOD-13: a call to a tool not offered is reported as a proposal for the caller to refuse', async () => {
+  answer(() =>
+    completion(null, {
+      finish: 'tool_calls',
+      message: { tool_calls: [call('c1', 'nope', '{"id":"a"}')] },
+    }),
+  );
+  const outcome = await invoke();
+  assert.equal(kind(outcome), 'proposals');
+  assert.ok(outcome.result.kind === 'proposals');
+  assert.deepEqual(outcome.result.calls, [
+    { toolCallId: 'c1', toolName: 'nope', input: { id: 'a' } },
+  ]);
+  assert.equal(outcome.result.responseMessages.length, 1);
+});
+
+test('MOD-13: a call whose input the schema refuses is reported as a proposal for its tool to refuse', async () => {
+  answer(() =>
+    completion(null, {
+      finish: 'tool_calls',
+      message: { tool_calls: [call('c1', 'read_record', '{"id":1}')] },
+    }),
+  );
+  const outcome = await invoke();
+  assert.equal(kind(outcome), 'proposals');
+  assert.ok(outcome.result.kind === 'proposals');
+  assert.deepEqual(outcome.result.calls, [
+    { toolCallId: 'c1', toolName: 'read_record', input: { id: 1 } },
+  ]);
+});
+
+test('MOD-13: a call in a step without tools is never accepted', async () => {
   const cases: [string, string, Over, string?][] = [
-    ['unknown tool', '{"id":"a"}', {}, 'failed'],
-    ['read_record', '{"id":1}', {}, 'failed'],
     ['read_record', '{"id":"a"}', noTools],
   ];
   for (const [name, args, req, expected] of cases) {
@@ -332,7 +356,7 @@ test('MOD-16 MOD-17: an aborted signal cancels and a passed deadline refuses, be
   assert.equal(kind(late), 'refused');
   for (const outcome of [cancelled, late]) {
     assert.equal(outcome.possiblySent, false);
-    assert.equal(outcome.charge, undefined);
+    assert.equal(outcome.evidence, undefined);
   }
   assert.equal(asked, 0);
   assert.equal(exchanges.length, 0);
@@ -371,7 +395,7 @@ test('MOD-18 MOD-19: missing usage or a failed send is unknown with absent count
   answer(() => completion('hello', { usage: null }));
   const missing = await invoke();
   assert.equal(kind(missing), 'unknown');
-  assert.deepEqual(missing.tokens, {});
+  assert.deepEqual(missing.evidence?.usage, {});
 
   answer(() => new Response('{"error":{"message":"x"}}', { status: 500 }));
   assert.equal(kind(await invoke()), 'unknown');
@@ -385,12 +409,19 @@ test('MOD-18 MOD-19: missing usage or a failed send is unknown with absent count
   );
   const zero = await invoke();
   assert.equal(kind(zero), 'answer');
-  assert.deepEqual(zero.tokens, { input: 0, output: 0 });
+  assert.deepEqual(zero.evidence?.usage, { input: 0, output: 0 });
 });
 
 test('MOD-19: token counts are the provider-reported ones', async () => {
   answer(() => completion('hello'));
-  assert.deepEqual((await invoke()).tokens, { input: 4, output: 3 });
+  assert.deepEqual((await invoke()).evidence?.usage, { input: 4, output: 3 });
+});
+
+test('MOD-37: an answer observation carries the provider-reported input and output counts', async () => {
+  answer(() => completion('hello'));
+  const { result } = await invoke();
+  assert.equal(result.kind, 'answer');
+  assert.deepEqual(result.usage, { inputTokens: 4, outputTokens: 3 });
 });
 
 // ---- effect id and supplier evidence ------------------------------------------------------------------------------
@@ -409,7 +440,7 @@ test('MOD-20: the header effect id reaches the port once, before any text, and i
   );
   await sleep(10);
   assert.deepEqual(events, [`id:${GENERATION_ID}`, 'text:hello']);
-  assert.equal(outcome.effectId, GENERATION_ID);
+  assert.deepEqual(outcome.evidence?.effectIds, [GENERATION_ID]);
 });
 
 test('MOD-20: a port that never settles or throws does not change the step', async () => {
@@ -432,10 +463,12 @@ test('MOD-21 MOD-26: a known charge is the exact supplier text and counts, read 
     () => record({}, '0.000123000'),
   );
   const outcome = await invoke();
-  assert.deepEqual(outcome.charge, {
-    state: 'known',
+  assert.deepEqual(outcome.evidence, {
+    qualified: true,
     amount: '0.000123000',
     tokens: { input: 4, output: 3 },
+    effectIds: [GENERATION_ID],
+    usage: { input: 4, output: 3 },
   });
   assert.equal(posts().length, 1);
   assert.equal(reads().length, 1);
@@ -462,7 +495,7 @@ test('MOD-22 MOD-24: a record that does not qualify is unresolved and read once'
       () => response.clone(),
     );
     const outcome = await invoke();
-    assert.equal(outcome.charge?.state, 'unresolved', name);
+    assert.equal(outcome.evidence?.qualified, false, name);
     assert.equal(reads().length, 1, name);
   }
 });
@@ -473,10 +506,7 @@ test('MOD-22: a second, different effect id leaves the charge unresolved as an i
   );
   const ids: string[] = [];
   const outcome = await invoke({}, { onEffectId: (id) => void ids.push(id) });
-  assert.deepEqual(outcome.charge, {
-    state: 'unresolved',
-    reason: 'identity-conflict',
-  });
+  assert.equal(reasonOf(outcome), 'identity-conflict');
   assert.deepEqual(ids, ['gen-header']);
 });
 
@@ -489,10 +519,7 @@ test('MOD-23: a record that contradicts the stream is unresolved', async () => {
       () => completion('hello'),
       () => response.clone(),
     );
-    assert.deepEqual((await invoke()).charge, {
-      state: 'unresolved',
-      reason: 'contradictory',
-    });
+    assert.equal(reasonOf(await invoke()), 'contradictory');
   }
 });
 
@@ -502,14 +529,14 @@ test('MOD-24: a transient miss is read again; a refused credential is not', asyn
     () => completion('hello'),
     () => ((n += 1), n === 1 ? new Response('', { status: 404 }) : record()),
   );
-  assert.equal((await invoke()).charge?.state, 'known');
+  assert.equal((await invoke()).evidence?.qualified, true);
   assert.equal(reads().length, 2);
 
   answer(
     () => completion('hello'),
     () => new Response('', { status: 401 }),
   );
-  assert.equal((await invoke()).charge?.state, 'unresolved');
+  assert.equal((await invoke()).evidence?.qualified, false);
   assert.equal(reads().length, 1);
 });
 
@@ -520,7 +547,7 @@ test('MOD-26 MOD-31: without a supplier cost the charge stays unresolved, by the
   );
   const started = Date.now();
   const outcome = await invoke({}, { deadlineAt: Date.now() + 1_000 });
-  assert.equal(outcome.charge?.state, 'unresolved');
+  assert.equal(outcome.evidence?.qualified, false);
   assert.ok(Date.now() - started < 2_000);
   assert.ok(reads().length >= 2);
 });
@@ -530,7 +557,7 @@ test('MOD-31: a record larger than the record bound is not read', async () => {
     () => completion('hello'),
     () => record({ padding: 'x'.repeat(70 * 1024) }),
   );
-  assert.equal((await invoke()).charge?.state, 'unresolved');
+  assert.equal((await invoke()).evidence?.qualified, false);
   assert.equal(reads().length, 1);
 });
 

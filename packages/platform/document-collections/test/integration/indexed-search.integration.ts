@@ -387,10 +387,8 @@ test('adopting an older edition indexes its digests and a later edit does not pr
   );
 
   const adopted = await adopt(id, 1);
-  assert.deepEqual(adopted, {
-    kind: 'ok',
-    pin: { collectionId: id, edition: 1 },
-  });
+  assert.ok(adopted.kind === 'ok');
+  assert.deepEqual(adopted.pin, { collectionId: id, edition: 1 });
   assert.equal(await indexedMode(id, 1), 'eager');
   assert.deepEqual(
     [...(await indexedDigests(id))].sort(),

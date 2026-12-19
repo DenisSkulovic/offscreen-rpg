@@ -241,6 +241,37 @@ test('USG-21 only a reserved attempt is released, and its amount returns to the 
   assert.equal((await attemptOf(operationId, sent)).state, 'authorized');
 });
 
+test('USG-21 an authorized attempt is released once, only on proof it was not sent and with no sign of a send', async () => {
+  const { accountId } = await fundedAccount(t);
+  const operationId = await openBound(t.db, accountId, { cap: 1_000n });
+  const releaseUnsent = (id: string) =>
+    run(t.db, (tx, fin) =>
+      releaseAttempt(tx, fin, {
+        attemptId: id,
+        execution: 'exec-1',
+        notSent: true,
+      }),
+    );
+  const unsent = await authorized(t.db, operationId, 300n);
+  assert.deepEqual(await releaseUnsent(unsent), { status: 'released' });
+  assert.deepEqual(await releaseUnsent(unsent), { status: 'not_reserved' });
+  assert.equal((await attemptOf(operationId, unsent)).state, 'released');
+  assert.equal((await view(operationId)).unreservedMicrousd, 1_000n);
+  assert.deepEqual(
+    await settle(unsent, { kind: 'unknown' }),
+    { status: 'denied', reason: 'not_authorized' },
+    'a released attempt settles no more',
+  );
+
+  const reported = await authorized(t.db, operationId, 300n);
+  await settle(reported, { kind: 'unknown' });
+  assert.deepEqual(await releaseUnsent(reported), { status: 'not_reserved' });
+  const identified = await authorized(t.db, operationId, 300n);
+  await settle(identified, { kind: 'unknown', effectId: effect() });
+  assert.deepEqual(await releaseUnsent(identified), { status: 'not_reserved' });
+  assert.equal((await attemptOf(operationId, identified)).state, 'authorized');
+});
+
 test('USG-22 USG-41 a charge books the exact cost rounded up once and returns the rest of the reservation', async () => {
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId, { cap: 1_000n });

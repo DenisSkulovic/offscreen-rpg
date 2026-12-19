@@ -20,6 +20,8 @@ import {
 
 export interface ConfigurationCapture {
   readonly storyId: string;
+  /** The story's Library: its managed collection, which holds its documents. */
+  readonly libraryId: string;
   readonly configurationRevision: number;
   readonly direction: string;
   readonly profile: {
@@ -110,7 +112,10 @@ export async function readCaptureForAdmission(
   revision?: number,
 ): Promise<ConfigurationCapture> {
   const [root] = await tx
-    .select({ revision: story.currentConfigurationRevision })
+    .select({
+      revision: story.currentConfigurationRevision,
+      libraryId: story.managedCollectionId,
+    })
     .from(story)
     .where(eq(story.id, storyId));
   if (!root) {
@@ -173,6 +178,7 @@ export async function readCaptureForAdmission(
     .orderBy(asc(storyConfigurationReference.alias));
   return {
     storyId,
+    libraryId: root.libraryId,
     configurationRevision: captured,
     direction: decodeDirection(config.direction),
     profile: {

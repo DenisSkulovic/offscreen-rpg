@@ -92,11 +92,11 @@ export async function buildWorkspace(
     cwd: REPO_ROOT,
     env,
   });
-  // The database fixtures are test sources of Usage.
+  // The database fixture is a test source of Story Play.
   await run({
     command: 'pnpm',
-    args: ['exec', 'tsc', '-p', 'tsconfig.test.json'],
-    cwd: join(REPO_ROOT, 'packages/commerce/usage'),
+    args: ['exec', 'tsc', '-p', 'test/spec/tsconfig.json'],
+    cwd: join(REPO_ROOT, 'packages/domain/story-play'),
     env,
   });
 }

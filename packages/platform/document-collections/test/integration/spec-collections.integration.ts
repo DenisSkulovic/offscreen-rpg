@@ -777,7 +777,8 @@ test('DC-79 a committed adoption keeps reading its exact edition after a later e
     assert.equal(await stillPending(revocation), true);
     return result;
   });
-  assert.deepEqual(admitted, { kind: 'ok', pin });
+  assert.ok(admitted.kind === 'ok');
+  assert.deepEqual(admitted.pin, pin);
   assert.equal((await must(revocation)).kind, 'grant-revoked');
   await retire(owner, id);
 

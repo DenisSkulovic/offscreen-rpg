@@ -47,19 +47,20 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 - **API-24** An event stream carries the tag as the `owner` query field instead, because a browser event source cannot send headers; the same refusals apply.
 - **API-25** Work that outlives the guard, such as an event stream or a staff disclosure, looks the session up again before it releases a response or a batch, and stops when that session is no longer the one that opened it.
 - **API-26** Developer inspection and staff routes run their additional server-side checks (allow-list, grant, the story's opt-in) before the operation, and a subject the caller is not granted answers the same `404` as a missing one. The rules are owned by [operator and developer access](../../docs/system/identity-and-access.md#operator-and-developer-access) and the owning packages.
+- **API-74** In `development-poc`, with `PREVIEW_SUBSCRIBER_REDIS_URL` naming a Redis user other than the cache's, the API receives the Worker's live previews and offers them to developer inspection ([SP-181](../../packages/domain/story-play/REQUIREMENTS.md#best-effort)); a failing or unavailable preview connection never stops the API or any route. Without the setting no preview exists.
 
 **Rate limits.** Constrained by [performance and capacity](../../docs/system/performance-and-capacity.md#required-behavior).
 
-- **API-27** Story creation (launch quotes and launches) and every command that starts Storyteller work are limited per account and per client address. A request over a limit answers `429` `rate_limited` with `Retry-After` and starts no work.
+- **API-27** Story creation and every command that starts Storyteller work are limited per account and per client address. A request over a limit answers `429` `rate_limited` with `Retry-After` and starts no work.
 - **API-28** Every other authenticated route is limited per account and every public route per client address, so no route is unlimited.
 - **API-29** A limit holds across all API processes that share the process Redis (`REDIS_URL`). Without `REDIS_URL`, and while Redis is unavailable or fails a count, each process enforces the same limits on its own. `REDIS_URL` alone is a complete setting (API-7); the story settings require it.
 - **API-30** The client address is the socket's, or the `X-Forwarded-For` address added by the configured number of trusted proxy hops. A forwarded address beyond those hops is ignored, and with no trusted hop configured the header is ignored.
 
 **Commands.** Constrained by [command identity](../../docs/system/data-integrity.md#required-behavior) and [unknown outcomes](../../docs/system/durability-and-recovery.md#required-behavior).
 
-- **API-31** An ordinary command (decision, opening start, retry) carries a client-supplied operation id in its path. A story launch carries the launch id the server minted inside its signed launch quote, one per quote, sent back unchanged. `(not built)`
-- **API-32** `202` means the command was durably acknowledged and its consequence may still be unsettled; an identical replay returns the same receipt, also as `202`. `200` on a command means the owner has committed its result. Each command route declares which of the two it returns.
-- **API-33** If starting the admitted work fails after the command was acknowledged, the command still answers `202` with its receipt, and one fixed warning without error text is logged; the owning package's reconciliation starts the work.
+- **API-31** A story command carries the identity Story Play defines for it ([SP-16, SP-22, SP-41](../../packages/domain/story-play/REQUIREMENTS.md#continuing-a-story)): a start carries the actor's client key; a choice names its story, passage and option; a retry names the failed attempt. Each command also carries the maximum the participant was shown ([SP-32](../../packages/domain/story-play/REQUIREMENTS.md#admitting-a-step)). The API mints no command identity and signs no quote. `(not built)`
+- **API-32** `202` means the command was durably admitted and its consequence may still be unsettled; an identical repeat returns the same step, also as `202`. `200` on a command means the owner has committed its result. Each command route declares which of the two it returns.
+- **API-33** If starting the admitted work fails after the command was acknowledged, the command still answers `202` with its step, and one fixed warning without error text is logged; the owning package's reconciliation starts the work.
 
 **Responses.** Constrained by [what a response carries](../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries).
 
@@ -82,7 +83,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 **Errors.** Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust-boundaries).
 
 - **API-41** Every error response under `/api` is RFC 9457 Problem Details (`application/problem+json`) with `type`, `title`, `status` and a stable `code` from the one closed refusal table in the source. This includes refusals made before routing and by the authentication mount.
-- **API-42** An error body carries nothing from the exception, the input, a library, the database or a provider. Its only other fields are `requestId` and, with `launch_unknown`, `certainAfter`.
+- **API-42** An error body carries nothing from the exception, the input, a library, the database or a provider. Its only other field is `requestId`, and, where a refusal carries one, the time it ends (`daily_steps_used_up`, [SP-35](../../packages/domain/story-play/REQUIREMENTS.md#admitting-a-step)). (not built: `launch_unknown` with `certainAfter` is still returned)
 - **API-43** A thrown value the API does not classify answers `500` `internal_error`. Each `5xx` writes one log record holding only its code, status and request id.
 - **API-44** If a failure happens after the response started, the response ends with no diagnostic payload.
 - **API-45** A `429`, and a `503` `content_busy`, carry `Retry-After`.
@@ -141,7 +142,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 - **API-64** **Limit:** a connection that has not delivered its request headers within the headers timeout, or its whole request within the request timeout, is closed and no operation is called. Event streams are exempt from the request timeout.
 - **API-65** **Limit:** shutdown completes within the drain deadline. Open event streams end without a payload when the drain begins; work still running at the deadline is abandoned, its outcome left to the owning package's recovery, and the process exits nonzero.
 - **API-66** **Limit:** when [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) refuses a player stream at its per-process or per-user limit, the API answers `429` `rate_limited` with `Retry-After` before any stream byte.
-- **Policy:** body limits 64 KiB, and 256 KiB on the two launch routes: [`launch-body-parser.ts`](src/http/launch-body-parser.ts) and [`configure-http.ts`](src/bootstrap/configure-http.ts).
+- **Policy:** body limits 64 KiB, and 256 KiB on the start route: [`launch-body-parser.ts`](src/http/launch-body-parser.ts) and [`configure-http.ts`](src/bootstrap/configure-http.ts).
 - **Policy:** request limits per minute (per route 300; story work 20 per account and 60 per address; each authentication operation 30 per address): `RATE_LIMITS` in [`rate-limit.ts`](src/http/rate-limit.ts). Server timeouts (headers 10 s, request 30 s, keep-alive 65 s): `SERVER_TIMEOUTS` in [`app.ts`](src/app.ts). Drain deadline 20 s within a 30 s termination grace period: `DRAIN_DEADLINE_MS` in [`process-lifecycle.ts`](src/bootstrap/process-lifecycle.ts). Trusted proxy hops: `API_TRUSTED_PROXY_HOPS`, 1 in release (the Gateway), 0 by default.
 
 ## Not required

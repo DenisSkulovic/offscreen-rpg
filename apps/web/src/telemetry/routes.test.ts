@@ -32,7 +32,7 @@ describe('route templates', () => {
     ['/stories', '/stories'],
     ['/stories/new', '/stories/new'],
     ['/stories/0b9e3c4f', '/stories/[storyId]'],
-    ['/stories/launches/abc', '/stories/launches/[launchId]'],
+    ['/stories/starts/abc', '/stories/starts/[clientKey]'],
     ['/stories/abc/history/12', '/stories/[storyId]/history/[sequence]'],
     ['/control/u1', '/control/[userId]'],
     ['/stories/abc/', '/stories/[storyId]'],

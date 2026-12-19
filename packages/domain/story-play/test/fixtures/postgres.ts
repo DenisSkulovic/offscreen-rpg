@@ -12,10 +12,9 @@ import {
   readDatabaseConfig,
   type Database,
 } from '@offscreen/db';
+import { REPO_ROOT } from './repo-root.js';
 import { applyMigrations, type MigrationTarget } from '@offscreen/db/migrate';
 
-// build/test/fixtures -> test -> build -> story-play -> domain -> packages -> repository root.
-const REPO_ROOT = resolve(__dirname, '../../../../../..');
 export const REAL_HISTORY = resolve(
   REPO_ROOT,
   'packages/foundation/db/migrations',

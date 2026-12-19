@@ -1,0 +1,52 @@
+import { z } from 'zod';
+import {
+  bindLocalTool,
+  LocalToolRefusal,
+  type LocalToolBinding,
+} from '@offscreen/agents/composition';
+import type { Db } from '@offscreen/db';
+import { readTexts } from '../content/read.js';
+import { findPassage } from '../reads/passages.js';
+
+const passageOutput = z.object({
+  number: z.number(),
+  title: z.string().optional(),
+  text: z.string(),
+});
+
+/** `passage_read`: a published passage of this story, as published (SP-54). */
+export function passageReadBinding(o: {
+  readonly db: Db;
+  readonly storyId: string;
+}): LocalToolBinding {
+  return bindLocalTool(
+    {
+      name: 'passage_read',
+      description: 'Read a published passage of this story by its number.',
+      kind: 'read',
+      inputSchema: z.strictObject({ number: z.int().min(1) }),
+      outputSchema: passageOutput,
+      maxOutputBytes: 256 * 1024,
+    },
+    async (input) => {
+      const { row, text } = await o.db.transaction(async (tx) => {
+        const found = await findPassage(tx, o.storyId, input.number);
+        const read =
+          found === undefined
+            ? undefined
+            : (await readTexts(tx, o.storyId, [found.textId])).get(
+                found.textId,
+              );
+        return { row: found, text: read };
+      });
+      if (row === undefined || text?.state !== 'present') {
+        throw new LocalToolRefusal('recoverable', 'not-found');
+      }
+      return {
+        number: row.number,
+        ...(row.title === '' ? {} : { title: row.title }),
+        text: text.text,
+      };
+    },
+  );
+}

@@ -2,11 +2,11 @@
 
 **Type:** runtime flow view. **Concern:** how does a new story reach its first passage, from a prepared experience or from a Story Prompt, and what happens when the opening cannot run? Each generated mission runs like a continuation ([continuing a story](continuing-a-story.md)).
 
-**Requirements this flow keeps:** [starting a story](../../../packages/domain/story-play/REQUIREMENTS.md#starting-a-story) and [commands, quotes and consent](../../../packages/domain/story-play/REQUIREMENTS.md#commands-quotes-and-consent) (Story Play); [financial integrity](../../system/financial-integrity.md#required-behavior) (spending).
+**Requirements this flow keeps:** [starting a story](../../../packages/domain/story-play/REQUIREMENTS.md#starting-a-story) and [admitting a step](../../../packages/domain/story-play/REQUIREMENTS.md#admitting-a-step) (Story Play); [financial integrity](../../system/financial-integrity.md#required-behavior) (spending).
 
 ## Prepared experience
 
-The launch transaction verifies the reviewed release, creates the story and publishes the release as its first passage. There is no workflow, no model call and no financial operation.
+One transaction verifies the reviewed release, creates the story and publishes the release as its first passage. There is no workflow, no model call and no financial operation.
 
 ## Story Prompt
 
@@ -22,25 +22,24 @@ sequenceDiagram
     participant PG as PostgreSQL
     participant W as Worker (story-play)
     P->>Web: Story Prompt, optional profile and settings
-    Web->>API: quote, then launch command with consent
-    API->>PG: one transaction: story, receipt, initialization admission, Usage operation
-    API-->>Web: launch id
-    API->>W: start initialization (through Temporal)
-    W->>PG: publish the foundation (documents only, no options)
-    W->>PG: admit the opening under the launch consent
-    W->>PG: publish the first passage and its options
-    Web->>API: launch status, then read the story
+    Web->>API: start (client key, echoed maximum)
+    API->>PG: one transaction: story, creation receipt, opening step, Usage operation
+    API-->>Web: the start's state
+    API->>W: start the attempt (through Temporal)
+    W->>PG: write the foundation and passage 1 in one step
+    W->>PG: publish both together
+    Web->>API: start status by client key, then open the story
 ```
 
-1. **Launch.** The launch is refused unless the initialization and the opening are affordable together. One transaction creates the story, the receipt and the initialization admission with its financial operation. The browser receives a launch id and can ask for its status at any time.
-2. **Initialization.** The Storyteller writes the story's foundation into its Library. The foundation is published, but offers no options.
-3. **Opening.** After the foundation commits, the opening is admitted automatically under the consent given at launch, funded separately, and written like a continuation. Its publication is the first passage.
+1. **Start.** The browser sends the start once, under a client key it wrote down first, with the maximum the start offer reported. One transaction creates the story, its creation receipt and one opening step with its financial operation. A start is refused before any effect when it cannot be admitted.
+2. **Opening step.** The Storyteller writes the Library's foundation and passage 1 in one step; they publish together.
+3. **Status.** The browser reads the start by its client key (`/stories/starts/<clientKey>`) and shows its state honestly; when it is playable the participant chooses to open the story.
 
 ## Failure paths
 
 | What fails | What happens | Who resolves it |
 | --- | --- | --- |
-| The launch is not affordable, or the quote is invalid | Refused before any effect; no story is created | Participant |
-| Consent expired or funding is short when the opening is due | The foundation is kept and the story records that its opening is blocked | Participant: a new quote and consent start the same opening, without regenerating the foundation |
-| The opening admission is lost | The reconcile workflow admits due openings | Reconcile workflow |
-| Initialization or opening fails | As for a continuation ([failure paths](continuing-a-story.md#failure-paths)) | As for a continuation |
+| The start cannot be admitted (allowance, limit, writing unavailable, maximum changed) | Refused before any effect; no story is created | Participant |
+| The browser loses the answer | The start status by client key tells whether it started; the start is never resent | Participant, by checking the status |
+| The workflow start is lost | The recovery schedule finds the unstarted attempt and starts it | Worker recovery |
+| The opening step fails | The story keeps no passage; a retry names the failed attempt and continues in the same workspace | Participant, by an explicit retry |

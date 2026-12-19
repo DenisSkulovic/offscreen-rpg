@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { usageAttempt, usageOperation } from './db/tables.js';
+import { usageAttempt, usageOperation, usageSettlement } from './db/tables.js';
 import {
   attemptInput,
+  releaseInput,
   reserveInput,
   type AttemptInput,
+  type ReleaseInput,
   type ReserveInput,
 } from './inputs.js';
 import {
@@ -120,7 +122,41 @@ async function reservationRefusal(
   return amount > unreserved ? 'envelope_exceeded' : undefined;
 }
 
-/** USG-16 to USG-18: reserves the quoted amount for one provider call. */
+/** Whether the attempt is still reserved with the call's original facts. */
+const sameReservation = (attempt: AttemptRow, call: Reservation): boolean =>
+  attempt.state === 'reserved' &&
+  attempt.source === call.source &&
+  attempt.provider === call.provider &&
+  attempt.item === call.item &&
+  attempt.amountMicrousd === call.amountMicrousd;
+
+/** USG-57: the stored reservation when it is still reserved and matches the call, else a refusal. Allocates nothing. */
+async function verifyExistingReservation(
+  tx: Tx,
+  call: Reservation,
+): Promise<
+  { readonly status: 'existing'; readonly attemptId: string } | Refusal
+> {
+  const mismatch = denied('reservation_mismatch');
+  const [found] = await tx
+    .select({ id: usageAttempt.id })
+    .from(usageAttempt)
+    .where(
+      and(
+        eq(usageAttempt.operationId, call.operationId),
+        eq(usageAttempt.attemptKey, call.attemptKey),
+      ),
+    );
+  const attempt = found && (await lockAttempt(tx, found.id));
+  const op = attempt && (await lockOperation(tx, attempt.operationId));
+  return attempt !== undefined &&
+    op?.execution === call.execution &&
+    sameReservation(attempt, call)
+    ? { status: 'existing', attemptId: attempt.id }
+    : mismatch;
+}
+
+/** USG-16 to USG-18, USG-57: reserves the quoted amount for one provider call. */
 export async function reserveAttempt(
   tx: Tx,
   fin: FinanceLock,
@@ -136,6 +172,9 @@ export async function reserveAttempt(
     return denied('invalid_input');
   }
   const call = parsed.data;
+  if (call.expect === 'existing') {
+    return verifyExistingReservation(tx, call);
+  }
   const op = await boundOperation(tx, call.operationId, call.execution);
   if ('status' in op) {
     return op;
@@ -172,9 +211,10 @@ export async function reserveAttempt(
 /** The attempt and its bound operation, or why the caller may not act on them. */
 async function ownAttempt(
   tx: Tx,
-  input: AttemptInput,
+  input: AttemptInput | ReleaseInput,
+  schema: typeof attemptInput | typeof releaseInput = attemptInput,
 ): Promise<{ attempt: AttemptRow; op: OperationRow } | Refusal> {
-  const parsed = attemptInput.safeParse(input);
+  const parsed = schema.safeParse(input);
   if (!parsed.success) {
     return denied('invalid_input');
   }
@@ -219,19 +259,34 @@ export async function authorizeAttempt(
   return { status: 'authorized' };
 }
 
-/** USG-21: returns a reserved attempt's amount to its operation. */
+/** Whether Usage holds any sign that the attempt's request was sent (USG-21). */
+async function showsSend(tx: Tx, attempt: AttemptRow): Promise<boolean> {
+  const reports = await tx
+    .select({ id: usageSettlement.id })
+    .from(usageSettlement)
+    .where(eq(usageSettlement.attemptId, attempt.id))
+    .limit(1);
+  return attempt.effectId !== null || reports.length > 0;
+}
+
+/** USG-21: returns an attempt's amount to its operation; an authorized one only on proof it was not sent. */
 export async function releaseAttempt(
   tx: Tx,
   fin: FinanceLock,
-  input: AttemptInput,
+  input: ReleaseInput,
 ): Promise<{ readonly status: 'released' | 'not_reserved' } | Refusal> {
   assertActive(fin, tx);
-  const owned = await ownAttempt(tx, input);
+  const owned = await ownAttempt(tx, input, releaseInput);
   if ('status' in owned) {
     return owned;
   }
   const { attempt, op } = owned;
-  if (attempt.state !== 'reserved') {
+  const releasable =
+    attempt.state === 'reserved' ||
+    (attempt.state === 'authorized' &&
+      input.notSent === true &&
+      !(await showsSend(tx, attempt)));
+  if (!releasable) {
     return { status: 'not_reserved' };
   }
   await tx

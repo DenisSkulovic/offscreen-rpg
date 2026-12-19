@@ -1,0 +1,67 @@
+import {
+  Controller,
+  Get,
+  Header,
+  Inject,
+  Param,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { z } from 'zod';
+import { uuidParam, VALIDATE } from '../../http/validation.js';
+import { type AuthenticatedRequest } from '../auth/auth.guard.js';
+import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
+import { numberParam, served } from '../story-play/story-play.http.js';
+import { DEV_INSPECTION, type DevInspection } from './dev-stories.providers.js';
+
+const changesQuery = z.strictObject({
+  cursor: z.string().min(1).max(512).optional(),
+});
+type ChangesQuery = z.infer<typeof changesQuery>;
+
+const PRIVATE_NO_STORE = 'private, no-store';
+
+/** Development inspection: every denial is the one `not_found` (SP-140 to SP-143). */
+@Controller('dev')
+@UseGuards(OwnerTagGuard)
+export class DevInspectionController {
+  constructor(@Inject(DEV_INSPECTION) private readonly dev: DevInspection) {}
+
+  /** What the allowlist offers this user; it says nothing about any story. */
+  @Get('capabilities')
+  @Header('Cache-Control', PRIVATE_NO_STORE)
+  capabilities(@Req() request: AuthenticatedRequest) {
+    return { inspect: this.dev.inspectors.includes(request.user.id) };
+  }
+
+  @Get('stories/:storyId/steps')
+  @Header('Cache-Control', PRIVATE_NO_STORE)
+  async steps(
+    @Req() request: AuthenticatedRequest,
+    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
+  ): Promise<unknown> {
+    return served(
+      await this.dev.inspection.listSteps({ userId: request.user.id }, storyId),
+    );
+  }
+
+  /** The documents one passage's publication changed (SP-147). */
+  @Get('stories/:storyId/passages/:number/changes')
+  @Header('Cache-Control', PRIVATE_NO_STORE)
+  async changes(
+    @Req() request: AuthenticatedRequest,
+    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
+    @Param('number', { schema: numberParam, pipes: [VALIDATE] }) number: number,
+    @Query({ schema: changesQuery, pipes: [VALIDATE] }) query: ChangesQuery,
+  ): Promise<unknown> {
+    return served(
+      await this.dev.inspection.listChanges(
+        { userId: request.user.id },
+        storyId,
+        number,
+        query.cursor,
+      ),
+    );
+  }
+}

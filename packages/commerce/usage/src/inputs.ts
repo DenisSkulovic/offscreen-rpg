@@ -94,14 +94,33 @@ export const reserveInput = z.strictObject({
   provider: text(),
   item: text(),
   amountMicrousd: micro,
+  /** Only verify the stored attempt of this key; never allocate (USG-57). */
+  expect: z.literal('existing').optional(),
 });
 export type ReserveInput = z.input<typeof reserveInput>;
+
+export const attemptClearanceInput = z.strictObject({
+  operationId: uuid,
+  attemptKey: text(),
+  /** The execution the operation is bound to. */
+  binding: text(),
+});
+export type AttemptClearanceInput = z.input<typeof attemptClearanceInput>;
+
+export const deliverabilityInput = z.strictObject({ operationId: uuid });
+export type DeliverabilityInput = z.input<typeof deliverabilityInput>;
 
 export const attemptInput = z.strictObject({
   attemptId: uuid,
   execution: text(),
 });
 export type AttemptInput = z.input<typeof attemptInput>;
+
+/** `notSent` is Models' proof that the request was never sent (USG-21). */
+export const releaseInput = attemptInput.extend({
+  notSent: z.literal(true).optional(),
+});
+export type ReleaseInput = z.input<typeof releaseInput>;
 
 export const outcome = z.discriminatedUnion('kind', [
   z.strictObject({

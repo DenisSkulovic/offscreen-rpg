@@ -166,9 +166,9 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
     {
       operationId: randomUUID(),
       title: 'Probe',
-      profilePin: { profileId: prof.profileId, revisionId: prof.revisionId },
+      profile: { profileId: prof.profileId, revisionId: prof.revisionId },
       direction: 'Begin.',
-      references: [{ collectionId: refSource, edition: 0 }],
+      references: [refSource],
       creativeSettings,
     },
   );

@@ -28,9 +28,11 @@ export async function withApp(options, run) {
   const owner = deriveOwnerTag(auth.ownerTagKey, 'user-1', 's-1');
   try {
     const url = await app.getUrl();
-    const raw = (path) =>
+    const raw = (path, init = {}) =>
       fetch(`${url}/api/${path}`, {
+        ...init,
         headers: {
+          ...init.headers,
           cookie: 'x.session_token=1',
           origin: ORIGIN,
           'x-offscreen-owner': owner,

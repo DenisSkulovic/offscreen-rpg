@@ -3,7 +3,6 @@
 // read where the application hands them to the export queue.
 // Own process (node --test runs each file separately): telemetry is process-global.
 import assert from 'node:assert/strict';
-import { Buffer } from 'node:buffer';
 import { after, test } from 'node:test';
 import { startTelemetry } from '@offscreen/observability/startup';
 import { isRequestSpan } from '../dist/src/bootstrap/request-span-admission.js';
@@ -39,8 +38,6 @@ const { createLocalInspection } =
 const { default: express } = await import('express');
 const { requestMetricsAndSpan } =
   await import('../dist/src/bootstrap/request-metrics.js');
-const { readInspectionConfig } =
-  await import('../dist/src/config/env.schema.js');
 
 const ORIGIN = 'http://localhost:3000';
 const CALLER_TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';
@@ -104,45 +101,29 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
   };
   let reached;
   const waiting = new Promise((resolve) => (reached = resolve));
-  const openDevStream = async ({ storyId } = {}) => {
+  const events = async (_developer, storyId, signal) => {
     if (storyId !== SECOND) {
       reached();
       return new Promise(() => {
         void 0;
       });
     }
-    let end;
-    const closed = new Promise((resolve) => (end = resolve));
     return {
-      close: () => end(),
       [Symbol.asyncIterator]: () => ({
         next: async () => {
-          await closed;
+          await new Promise((resolve) =>
+            signal.addEventListener('abort', resolve, { once: true }),
+          );
           return { done: true };
         },
+        return: async () => ({ done: true }),
       }),
     };
   };
-  let streams = 0;
   const app = await createApp(database, auth, ORIGIN, {
     logger,
-    localInspection: createLocalInspection({
-      openDevStream: (...input) =>
-        openDevStream(streams++ === 0 ? {} : { storyId: SECOND }, ...input),
-    }),
-    story: {
-      keys: { current: { kid: 'k', key: Buffer.alloc(32) }, previous: [] },
-      quoteTtlSeconds: 600,
-      release: { listTemplates: () => [], listExperiences: () => [] },
-      subscriber: {
-        subscribe: async () => async () => {
-          void 0;
-        },
-      },
-      inspection: readInspectionConfig({
-        OFFSCREEN_DEPLOYMENT: 'development-poc',
-      }),
-    },
+    localInspection: createLocalInspection(),
+    story: { dev: { inspectors: [], inspection: { events } } },
   });
   await app.listen(0, '127.0.0.1');
   const url = await app.getUrl();
@@ -176,10 +157,10 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
       headers: { cookie: 'x.session_token=boom' },
     }),
     await call('GET', '/api/SECRET-UNMATCHED?token=SECRET-QUERY'),
-    await call('POST', '/api/stories/launch-quotes', {
+    await call('POST', '/api/stories', {
       headers: { origin: 'http://evil.example' },
     }),
-    await call('PUT', `/api/stories/${FIRST}/decisions/${SECOND}`, {
+    await call('POST', `/api/stories/${FIRST}/attempts/${SECOND}/retry`, {
       headers: json,
       body: '{SECRET-BODY',
     }),
@@ -187,9 +168,9 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
       headers: json,
       body: '{"SECRET-BODY":1}',
     }),
-    await call('GET', `/api/stories/${FIRST}/publications/7`),
+    await call('GET', `/api/stories/${FIRST}/passages/7`),
     // Fails in the guard, after the route's parser has read the body from the socket.
-    await call('POST', '/api/stories/launch-quotes', {
+    await call('POST', '/api/stories', {
       headers: { ...json, cookie: 'x.session_token=boom' },
       body: '{"SECRET-BODY":1}',
     }),
@@ -219,16 +200,16 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
       ['GET /api/me', 500, 'completed', 2],
       ['GET', 404, 'completed', 0],
       ['POST', 403, 'completed', 0],
-      ['PUT', 400, 'completed', 0],
+      ['POST', 400, 'completed', 0],
       // Sign-out fails on the stub database.
       ['POST /api/auth/sign-out', 500, 'completed', 2],
       [
-        'GET /api/stories/:storyId/publications/:sequence',
+        'GET /api/stories/:storyId/passages/:number',
         statuses[6],
         'completed',
         0,
       ],
-      ['POST /api/stories/launch-quotes', 500, 'completed', 2],
+      ['POST /api/stories', 500, 'completed', 2],
       ['GET /api/dev/stories/:storyId/events', undefined, 'aborted', 0],
       ['GET /api/dev/stories/:storyId/events', 200, 'aborted', 0],
     ],

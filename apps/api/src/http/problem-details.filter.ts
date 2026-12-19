@@ -9,9 +9,7 @@ import {
 import { BaseExceptionFilter } from '@nestjs/core';
 import { AuthorityDenied } from '@offscreen/stories';
 import type { Logger } from '@offscreen/observability';
-import { AuditUnavailable } from '@offscreen/story-play/inspection';
 import { CodecBusyError } from '@offscreen/text-versioning';
-import { PlayerStreamLimitError } from '@offscreen/story-play/progress';
 import type { Request, Response } from 'express';
 import {
   REFUSAL_STATUS,
@@ -71,12 +69,6 @@ function classify(exception: unknown): Problem {
   if (exception instanceof AuthorityDenied) {
     return refusal('not_available');
   }
-  if (exception instanceof AuditUnavailable) {
-    return refusal('not_available');
-  }
-  if (exception instanceof PlayerStreamLimitError) {
-    return refusal('rate_limited');
-  }
   if (exception instanceof CodecBusyError) {
     return refusal('content_busy');
   }
@@ -119,7 +111,12 @@ export function sendProblem(
     response.end();
     return;
   }
-  const retryAfter = RETRY_AFTER_SECONDS[problem.code];
+  const until =
+    exception instanceof RefusalError ? exception.extra?.until : undefined;
+  const retryAfter =
+    until === undefined
+      ? RETRY_AFTER_SECONDS[problem.code]
+      : Math.max(1, Math.ceil((Date.parse(until) - Date.now()) / 1000));
   // A limiter that knows the exact wait has already set it.
   if (retryAfter !== undefined && !response.hasHeader('Retry-After')) {
     response.setHeader('Retry-After', String(retryAfter));
@@ -135,10 +132,7 @@ export function sendProblem(
         code: problem.code,
         ...(typeof request.id === 'string' &&
           REQUEST_ID.test(request.id) && { requestId: request.id }),
-        ...(problem.code === 'launch_unknown' &&
-          exception instanceof RefusalError && {
-            certainAfter: exception.certainAfter,
-          }),
+        ...(exception instanceof RefusalError && exception.extra),
       }),
     );
 }

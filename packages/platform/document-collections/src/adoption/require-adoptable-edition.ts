@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { hasCurrentGrant, isAdoptableRoot } from './eligibility.js';
 import { collectionEdition, collectionIndexedEdition } from '../db/tables.js';
@@ -21,6 +21,13 @@ export interface AdoptableEdition {
   readonly edition: number;
 }
 
+/** What an admission returns: the pin to persist and that edition's title. */
+export interface Adopted {
+  readonly kind: 'ok';
+  readonly pin: AdoptableEdition;
+  readonly title: string;
+}
+
 /**
  * Frozen adoption admission, called inside the consuming owner's transaction. Locks the
  * source root (so retirement or revocation either precedes this check or follows the
@@ -32,39 +39,62 @@ export interface AdoptableEdition {
  * statement errors are thrown so the caller's transaction rolls back. The consumer persists the pin itself; adopted
  * reads afterwards never consult this collection's grants.
  */
-export async function requireAdoptableEdition(
+export function requireAdoptableEdition(
   tx: Tx,
   actor: Actor,
   pin: AdoptableEdition,
-): Promise<
-  { readonly kind: 'ok'; readonly pin: AdoptableEdition } | NotAvailable
-> {
-  const root = await lockRoot(tx, pin.collectionId);
+): Promise<Adopted | NotAvailable> {
+  return admit(tx, actor, pin.collectionId, pin.edition);
+}
+
+/**
+ * Adoption admission of the collection's current edition: the same admission as
+ * `requireAdoptableEdition`, with the edition read under the source root lock, so the pin
+ * returned is the edition current when the lock was granted (DC-101).
+ */
+export function adoptCurrentEdition(
+  tx: Tx,
+  actor: Actor,
+  collectionId: string,
+): Promise<Adopted | NotAvailable> {
+  return admit(tx, actor, collectionId, 'current');
+}
+
+async function admit(
+  tx: Tx,
+  actor: Actor,
+  collectionId: string,
+  wanted: number | 'current',
+): Promise<Adopted | NotAvailable> {
+  const root = await lockRoot(tx, collectionId);
   if (!isAdoptableRoot(root)) {
     return NOT_AVAILABLE;
   }
-  if (
-    !hasCurrentGrant(await readGrantRole(tx, pin.collectionId, actor.userId))
-  ) {
+  if (!hasCurrentGrant(await readGrantRole(tx, collectionId, actor.userId))) {
     return NOT_AVAILABLE;
   }
   const [edition] = await tx
-    .select({ edition: collectionEdition.edition })
+    .select({
+      edition: collectionEdition.edition,
+      title: collectionEdition.title,
+    })
     .from(collectionEdition)
     .where(
-      and(
-        eq(collectionEdition.collectionId, pin.collectionId),
-        eq(collectionEdition.edition, pin.edition),
-      ),
-    );
+      wanted === 'current'
+        ? eq(collectionEdition.collectionId, collectionId)
+        : and(
+            eq(collectionEdition.collectionId, collectionId),
+            eq(collectionEdition.edition, wanted),
+          ),
+    )
+    .orderBy(desc(collectionEdition.edition))
+    .limit(1);
   if (edition === undefined) {
     return NOT_AVAILABLE;
   }
+  const pin = { collectionId, edition: edition.edition };
   await pinEdition(tx, pin);
-  return {
-    kind: 'ok',
-    pin: { collectionId: pin.collectionId, edition: pin.edition },
-  };
+  return { kind: 'ok', pin, title: edition.title };
 }
 
 /**

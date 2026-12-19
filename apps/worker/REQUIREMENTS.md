@@ -91,7 +91,7 @@ How each hosted transport meets the host statements. A source is written here wi
 
 **Temporal.**
 
-- **WRK-46** A Temporal source polls one task queue in one namespace, for the role's Activities and Workflows, with Worker Versioning on and pinned by default to the process's deployment name and build identity (WRK-45).
+- **WRK-46** A Temporal source polls one task queue in one namespace, for the role's Activities and Workflows, with Worker Versioning on and pinned by default to the process's deployment name and build identity (WRK-45). The Worker's configuration (`TEMPORAL_TASK_QUEUE`) owns the queue's name: no package exports one. The API starts Workflows on the queue its own `TEMPORAL_TASK_QUEUE` names, so a deployment sets the two to the same value; a start on a queue no Worker polls is never processed.
 - **WRK-47** Its caps are the Activity and Workflow task slots, and its drain deadline is the SDK's shutdown grace time.
 - **WRK-48** In staging and production, Workflows run from a prebuilt bundle; a missing bundle path is refused at startup.
 - **WRK-49** Its client and worker use the one data converter ([TP-23](../../packages/foundation/temporal-payloads/REQUIREMENTS.md#required-behavior)). (inspection)
@@ -100,12 +100,14 @@ How each hosted transport meets the host statements. A source is written here wi
 
 **Story Play.** Runs Story Play's Workflows and Activities on Temporal. Constrained by the [Story Play requirements](../../packages/domain/story-play/REQUIREMENTS.md) and [Redis progress hints](../../docs/decisions/0009-redis-progress-hints.md).
 
-- **WRK-50** A scripted writer route is accepted only in the `development-poc` deployment, and only with a `MODELS_SCRIPT_MODULE` that exports `script` ([scripted mode is development-only](../../packages/domain/story-play/REQUIREMENTS.md#execution-modes)).
+- **WRK-50** A scripted writer route is accepted only in the `development-poc` deployment, and only with a `MODELS_SCRIPT_MODULE` that exports `script` and `generation`: the scripted provider's answer to a request, and its record of each generation, which Models reads to qualify a scripted step's charge as it reads a supplier's (MOD-37) ([scripted mode is development-only](../../packages/domain/story-play/REQUIREMENTS.md#execution-modes)).
 - **WRK-51** No writer route has a default, and a live route is accepted only with a provider key.
 - **WRK-52** A preview channel is accepted only in the `development-poc` deployment, and only with a Redis user other than the cache's ([0009](../../docs/decisions/0009-redis-progress-hints.md)).
 - **WRK-53** Development inspectors are accepted only in the `development-poc` deployment ([development inspection](../../packages/domain/story-play/REQUIREMENTS.md#development-inspection)).
 - **WRK-54** Agent tracing starts only in the `development-poc` deployment, after the role has started. Absent settings leave it off; invalid settings or a failed start leave it off with a fixed diagnostic, and the role keeps running.
 - **WRK-55** When tracing is on, each Activity of the role reaches the tracer, and tracing is shut down after the rest of the role's resources are closed.
+- **WRK-60** The role registers the attempt Workflow and Activities and the recovery Workflow and Activity, and at start ensures Story Play's recovery schedule on its task queue ([SP-110](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)); the Workers of a deployment may all do so. A schedule that cannot be ensured fails startup.
+- **WRK-61** The role reads the starter content release from the directory `STARTER_CONTENT_DIR` names; without it, or with a release that cannot be read, the process refuses to start (WRK-2). The deployment sets it to the same release the API serves.
 
 ## Invariants
 

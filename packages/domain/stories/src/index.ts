@@ -18,9 +18,12 @@ export {
   createStory,
   createStoryInTransaction,
 } from './stories/create-story.js';
+export { readCreation } from './stories/read-creation.js';
+export type { CreationRead, CreationRequest } from './stories/read-creation.js';
 export type {
   CreateStoryResult,
   InvalidSettings,
+  NotAvailableSubject,
   SaveConfigurationResult,
 } from './stories/results.js';
 export type { CreationOrigin, OriginPin } from './stories/schemas.js';
@@ -33,3 +36,5 @@ export type {
 } from './configuration/creative-settings.js';
 export { listMemberStories } from './stories/list.js';
 export type { ListMemberStoriesResult } from './stories/list.js';
+export { readStoryTitle } from './stories/read-title.js';
+export { readStoryLibraryId } from './stories/read-library-id.js';

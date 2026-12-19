@@ -502,6 +502,7 @@ test('DC-42 DC-47 documentHistory authorizes first, validates the edition and th
     { kind: 'invalid-cursor' },
   );
   const versions = [3, 2, 1].map((n) => ({
+    documentId: ID,
     versionId: ID,
     fromEdition: n,
     toEdition: null,

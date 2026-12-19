@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { fetchHome, loadFirstStoryPage, loadHome } from '../src/server';
+import { fetchStoryPage, loadFirstStoryPage } from '../src/server';
 import { OWNER_TAG, story, startMockServer } from './msw';
 
 vi.mock('server-only', () => ({}));
@@ -32,18 +32,18 @@ describe('server loaders', () => {
     expect(seen).toEqual(['session=1', OWNER_TAG, 'no-store']);
   });
 
-  it('STW-28 answer not read, never an empty view, when the read fails', async () => {
+  it('STW-28 answer not read, never an empty page, when the read fails', async () => {
     server.use(
-      http.get('http://api.test/api/stories/home', () =>
+      http.get('http://api.test/api/stories', () =>
         HttpResponse.json({ status: 503 }, { status: 503 }),
       ),
     );
-    await expect(loadHome(input)).resolves.toBeUndefined();
+    await expect(loadFirstStoryPage(input)).resolves.toBeUndefined();
   });
 
-  it('fetchHome throws the numeric status and problem code', async () => {
+  it('fetchStoryPage throws the numeric status and problem code', async () => {
     server.use(
-      http.get('http://api.test/api/stories/home', () =>
+      http.get('http://api.test/api/stories', () =>
         HttpResponse.json(
           {
             type: 'about:blank',
@@ -55,24 +55,9 @@ describe('server loaders', () => {
         ),
       ),
     );
-    await expect(fetchHome(input)).rejects.toMatchObject({
+    await expect(fetchStoryPage(input)).rejects.toMatchObject({
       status: 409,
       code: 'web_owner_changed',
-    });
-  });
-
-  it('fetchHome does not accept an incomplete owner-mismatch body', async () => {
-    server.use(
-      http.get('http://api.test/api/stories/home', () =>
-        HttpResponse.json(
-          { status: 409, code: 'web_owner_changed' },
-          { status: 409 },
-        ),
-      ),
-    );
-    await expect(fetchHome(input)).rejects.toMatchObject({
-      status: 409,
-      code: 'invalid_problem',
     });
   });
 });

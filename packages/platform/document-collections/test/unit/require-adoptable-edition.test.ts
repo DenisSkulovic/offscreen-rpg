@@ -51,11 +51,12 @@ test('DC-63 a member of an active ordinary collection is admitted to an existing
   const fake = fakeTx([
     [root('ordinary')],
     [{ role: 'reader' }],
-    [{ edition: 0 }],
+    [{ edition: 0, title: 'Story' }],
   ]);
   assert.deepEqual(await fake.admit(), {
     kind: 'ok',
     pin,
+    title: 'Story',
   });
 });
 

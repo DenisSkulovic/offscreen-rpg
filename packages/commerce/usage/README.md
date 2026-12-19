@@ -1,6 +1,6 @@
 # @offscreen/usage
 
-**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md)** (USG-1..USG-50). Cross-package spending obligations: [financial integrity](../../../docs/system/financial-integrity.md). This README is the source map, consumer list, known gaps and verification notes.
+**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md)** (USG-1..USG-58). Cross-package spending obligations: [financial integrity](../../../docs/system/financial-integrity.md). This README is the source map, consumer list, known gaps and verification notes.
 
 The provider-expense ledger: paying accounts, limits per mode, scope and window, operations that hold a task's cap, attempts reserved, authorized once and settled at exact cost, flags, and the reads over them. Source-agnostic: a call is described by its source, provider and item. Native PostgreSQL/Drizzle under one advisory lock. Private workspace (`private: true`).
 
@@ -9,7 +9,7 @@ The provider-expense ledger: paying accounts, limits per mode, scope and window,
 | Subpath | Content | Consumers |
 | --- | --- | --- |
 | `@offscreen/usage` | `clearance`, `readOperation` and the shared types (`Mode`, `Outcome`, `DenyReason`, the result shapes) | Story Play (refusal-code types, reads) |
-| `@offscreen/usage/composition` | `financeTransaction`, `lockPayer`, `openOperation`, `checkHeadroom`, `bindExecution`, `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `settleAttempt`, `closeOperation`, `clearance`, `readOperation` | Story Play only; dependency-cruiser (`usage-composition-importers`) restricts importers |
+| `@offscreen/usage/composition` | `financeTransaction`, `lockPayer`, `openOperation`, `checkHeadroom`, `bindExecution`, `reserveAttempt`, `authorizeAttempt`, `releaseAttempt`, `settleAttempt`, `closeOperation`, `clearance`, `deliverability`, `attemptClearance`, `readOperation` | Story Play only; dependency-cruiser (`usage-composition-importers`) restricts importers |
 | `@offscreen/usage/administration` | `financeTransaction`, `createAccount`, `setAccountEnabled`, `setLimit`, `resolveAttempt`, `acknowledgeFlag`, `readAccountUsage`, `readOperation` | `@offscreen/admin` (account reads and lifetime limits); the local scripts in `infra/development/` load the built file |
 | `@offscreen/usage/db` | The eight Drizzle tables | `tools/db-migrations` schema registry and its identity test |
 
@@ -30,7 +30,8 @@ Other consumers:
 | `src/totals.ts` | Running totals, what each limit counts, and the headroom check |
 | `src/limits.ts` | `setLimit`: versioned, recorded limit changes |
 | `src/operations.ts` | Open, bind, close and clearance; the live restriction (USG-50) |
-| `src/attempts.ts` | Reserve, authorize and release |
+| `src/attempts.ts` | Reserve (including `expect: 'existing'`, the replay-only verification of USG-57), authorize and release |
+| `src/clearance.ts` | `clearance` (USG-34), `deliverability` (USG-58) and `attemptClearance`, the one-attempt read of USG-56 |
 | `src/settlement.ts` | Settle, operator resolution, flags and their acknowledgement |
 | `src/reads.ts` | `readOperation` and `readAccountUsage` |
 | `src/money.ts` | Exact decimal and micro-USD arithmetic |

@@ -20,7 +20,7 @@ for (const [returnTo, expected] of [
   ['/stories/new', '/stories/new'],
   ['https://example.com/', '/home'],
   ['//example.com', '/home'],
-  ['/account', '/home'],
+  ['/account', '/account'],
 ] as const) {
   test(`returnTo ${returnTo} leads to ${expected}`, async ({ page }) => {
     expect(
