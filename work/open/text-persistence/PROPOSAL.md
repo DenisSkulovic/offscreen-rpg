@@ -1,6 +1,6 @@
 # Versioned text persistence | design proposal
 
-**State:** Draft (E1, revision 2). **Standing:** [design review 01](reviews/design-review-01.md) of revision 1 (`c46a630dc`) was Changes requested (H1–H4); this revision answers every finding in its owning section ([disposition](#review-01-disposition)) and awaits re-review by impact, then the owner's baseline decision. Baseline: `main` a8bd45047 (2026-12-19).
+**State:** Draft (E1, revision 2). **Standing:** [design review 01](reviews/design-review-01.md) of revision 1 (`c46a630dc`) was Changes requested (H1–H4); revision 2 (`20afb5712`) answers every finding ([disposition](#review-01-disposition)), and [design review 02](reviews/design-review-02.md) **approved** it with no blocking finding. Its deferred M1–M4 and L1–L3 go to the plan; M1's two unread call sites were checked by the integrator (`publish-proposal` runs under `publish-step`'s `lockStoryRoot`; `publish-prepared` runs in the transaction that creates the story). Awaiting the owner's baseline decision on D1, D3 and D4. Baseline: `main` a8bd45047 (2026-12-19).
 
 **Kind of change:** a requirements change at component level. No product behavior changes, but contract boundaries move: storing, reading and erasing versioned text moves from Document Collections and Story Play into one owner, and SP-130 is made to hold for late writes.
 
