@@ -167,5 +167,12 @@ export function createSubscriptions(db: Db) {
     }
   }
 
-  return { subscribe, announce };
+  /** After a possible gap in notices: every open subscription rechecks and is told. */
+  function announceAll(): void {
+    for (const subscription of open) {
+      subscription.deliver();
+    }
+  }
+
+  return { subscribe, announce, announceAll };
 }
