@@ -1,4 +1,5 @@
 import { Module, type DynamicModule } from '@nestjs/common';
+import { DevEventsController } from './dev-events.controller.js';
 import { DevInspectionController } from './dev-inspection.controller.js';
 import { DEV_INSPECTION, type DevInspection } from './dev-stories.providers.js';
 
@@ -12,7 +13,7 @@ export class DevStoriesModule {
     return {
       module: DevStoriesModule,
       imports: [input.auth],
-      controllers: [DevInspectionController],
+      controllers: [DevInspectionController, DevEventsController],
       providers: [{ provide: DEV_INSPECTION, useValue: input.dev }],
     };
   }

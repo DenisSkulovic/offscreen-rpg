@@ -1,6 +1,7 @@
 import type { Db, Tx } from '@offscreen/db';
 import type { StarterRelease } from '@offscreen/content-packages';
 import type { ConfigurationCapture } from '@offscreen/stories';
+import type { ChangeHub } from '../inspection/change-hub.js';
 import type { RefusalCode } from '../schemas/refusals.js';
 import type { Microusd } from '../schemas/shapes.js';
 
@@ -27,6 +28,8 @@ export interface StoryPlayConfig {
   readonly deployment: 'development' | 'release';
   startAttempt(attemptId: string): Promise<void>;
   notify(storyId: string): void | Promise<void>;
+  /** Development only: told of every notice, as the subscribers are (SP-148). */
+  readonly changes?: ChangeHub;
   readonly clock: () => Date;
 }
 

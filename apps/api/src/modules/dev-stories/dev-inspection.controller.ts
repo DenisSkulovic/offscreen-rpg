@@ -4,25 +4,21 @@ import {
   Header,
   Inject,
   Param,
+  Query,
   Req,
-  Sse,
-  SseSignal,
   UseGuards,
-  type MessageEvent,
 } from '@nestjs/common';
-import type { Auth } from '@offscreen/authn';
-import type { Observable } from 'rxjs';
-import { RefusalError } from '../../http/refusal-codes.js';
+import { z } from 'zod';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
-import { AuthOperations } from '../auth/auth-operations.js';
-import {
-  AUTH,
-  sessionStillCurrent,
-  type AuthenticatedRequest,
-} from '../auth/auth.guard.js';
-import { OwnerQueryTagGuard, OwnerTagGuard } from '../auth/owner-tag.guard.js';
-import { messages, served } from '../story-play/story-play.http.js';
+import { type AuthenticatedRequest } from '../auth/auth.guard.js';
+import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
+import { numberParam, served } from '../story-play/story-play.http.js';
 import { DEV_INSPECTION, type DevInspection } from './dev-stories.providers.js';
+
+const changesQuery = z.strictObject({
+  cursor: z.string().min(1).max(512).optional(),
+});
+type ChangesQuery = z.infer<typeof changesQuery>;
 
 const PRIVATE_NO_STORE = 'private, no-store';
 
@@ -30,11 +26,7 @@ const PRIVATE_NO_STORE = 'private, no-store';
 @Controller('dev')
 @UseGuards(OwnerTagGuard)
 export class DevInspectionController {
-  constructor(
-    @Inject(DEV_INSPECTION) private readonly dev: DevInspection,
-    @Inject(AUTH) private readonly auth: Auth,
-    private readonly sessions: AuthOperations,
-  ) {}
+  constructor(@Inject(DEV_INSPECTION) private readonly dev: DevInspection) {}
 
   /** What the allowlist offers this user; it says nothing about any story. */
   @Get('capabilities')
@@ -54,38 +46,22 @@ export class DevInspectionController {
     );
   }
 
-  /** The live model output of one attempt, one `message` event per batch. */
-  @Sse('stories/:storyId/attempts/:attemptId/preview')
-  @UseGuards(OwnerQueryTagGuard)
-  async preview(
+  /** The documents one passage's publication changed (SP-147). */
+  @Get('stories/:storyId/passages/:number/changes')
+  @Header('Cache-Control', PRIVATE_NO_STORE)
+  async changes(
     @Req() request: AuthenticatedRequest,
-    @Param('attemptId', { schema: uuidParam, pipes: [VALIDATE] })
-    attemptId: string,
-    @SseSignal() signal: AbortSignal,
-  ): Promise<Observable<MessageEvent>> {
-    const response = request.res;
-    if (!response) {
-      throw new RefusalError('unavailable');
-    }
-    const abort = new AbortController();
-    signal.addEventListener(
-      'abort',
-      () => {
-        abort.abort();
-      },
-      { once: true },
-    );
-    const batches = served(
-      await this.dev.inspection.preview(
+    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
+    @Param('number', { schema: numberParam, pipes: [VALIDATE] }) number: number,
+    @Query({ schema: changesQuery, pipes: [VALIDATE] }) query: ChangesQuery,
+  ): Promise<unknown> {
+    return served(
+      await this.dev.inspection.listChanges(
         { userId: request.user.id },
-        attemptId,
-        abort.signal,
+        storyId,
+        number,
+        query.cursor,
       ),
     );
-    return messages(batches, (text) => ({ text }), {
-      response,
-      abort,
-      stillCurrent: sessionStillCurrent(this.auth, this.sessions, request),
-    });
   }
 }

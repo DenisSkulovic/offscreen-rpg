@@ -8,28 +8,17 @@ import {
   Post,
   Query,
   Req,
-  Sse,
-  SseSignal,
   UseGuards,
-  type MessageEvent,
 } from '@nestjs/common';
-import type { Observable } from 'rxjs';
-import type { Auth } from '@offscreen/authn';
 import type { StoryPlay } from '@offscreen/story-play/renewal';
 import { traceOperation } from '../../bootstrap/operation-tracing.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { StoryWork } from '../../http/rate-limit.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
-import { AuthOperations } from '../auth/auth-operations.js';
-import {
-  AUTH,
-  sessionStillCurrent,
-  type AuthenticatedRequest,
-} from '../auth/auth.guard.js';
-import { OwnerQueryTagGuard, OwnerTagGuard } from '../auth/owner-tag.guard.js';
+import { type AuthenticatedRequest } from '../auth/auth.guard.js';
+import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
 import {
   cursorQuery,
-  messages,
   numberParam,
   served,
   type CursorQuery,
@@ -52,8 +41,6 @@ function clientKeyOf(body: unknown): string {
 export class StoryPlayController {
   constructor(
     @Inject(STORY_PLAY) private readonly storyPlay: StoryPlay | undefined,
-    @Inject(AUTH) private readonly auth: Auth,
-    private readonly sessions: AuthOperations,
   ) {}
 
   private play(): StoryPlay {
@@ -188,33 +175,5 @@ export class StoryPlayController {
         number,
       ),
     );
-  }
-
-  /** Authorization and the subscription limits are decided before any header is written. */
-  @Sse(':storyId/events')
-  @UseGuards(OwnerQueryTagGuard)
-  async events(
-    @Req() request: AuthenticatedRequest,
-    @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
-    @SseSignal() signal: AbortSignal,
-  ): Promise<Observable<MessageEvent>> {
-    const play = this.play();
-    const response = request.res;
-    if (!response) {
-      throw new RefusalError('unavailable');
-    }
-    const abort = new AbortController();
-    const end = (): void => {
-      abort.abort();
-    };
-    signal.addEventListener('abort', end, { once: true });
-    const notices = served(
-      await play.subscribe({ userId: request.user.id }, storyId, abort.signal),
-    );
-    return messages(notices, ({ storyId: id }) => ({ storyId: id }), {
-      response,
-      abort,
-      stillCurrent: sessionStillCurrent(this.auth, this.sessions, request),
-    });
   }
 }

@@ -6,6 +6,7 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { StoryPlayController } from './story-play.controller.js';
+import { StoryEventsController } from './story-events.controller.js';
 import { StoryLibraryController } from './story-library.controller.js';
 import {
   STORY_PLAY,
@@ -36,7 +37,11 @@ export class StoryPlayModule {
     return {
       module: StoryPlayModule,
       imports: [input.auth],
-      controllers: [StoryPlayController, StoryLibraryController],
+      controllers: [
+        StoryPlayController,
+        StoryLibraryController,
+        StoryEventsController,
+      ],
       providers: [
         StoryConnections,
         { provide: STORY_RUNTIME_DEPENDENCIES, useValue: runtimeDependencies },

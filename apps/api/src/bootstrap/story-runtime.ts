@@ -9,6 +9,7 @@ import {
   createStoryPlay,
 } from '@offscreen/story-play/renewal';
 import {
+  createChangeHub,
   createInspection,
   createPreviewHub,
 } from '@offscreen/story-play/renewal/inspection';
@@ -61,11 +62,13 @@ export async function createStoryRuntime(
     .optional()
     .parse(env.OFFSCREEN_DEPLOYMENT);
   const start = startAttemptWith(client, taskQueue);
+  const changes = createChangeHub();
   const inspection = createInspection({
     db,
     deployment: deployment === 'development-poc' ? 'development' : 'release',
     allowlist: inspectionConfig.DEV_INSPECTORS ?? [],
     previews: createPreviewHub(),
+    changes,
   });
   const storyPlay = createStoryPlay(
     composeStoryPlayConfig({
@@ -73,6 +76,7 @@ export async function createStoryRuntime(
       release,
       deployment: deployment === 'development-poc' ? 'development' : 'release',
       routes: config.writerRoutes,
+      changes,
       // A failed start is left to recovery (API-33); only this fixed text is logged.
       startAttempt: (attemptId) =>
         start(attemptId).catch(() => {

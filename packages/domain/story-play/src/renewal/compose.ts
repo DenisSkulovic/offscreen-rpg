@@ -1,3 +1,4 @@
+import type { ChangeHub } from './inspection/change-hub.js';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { StarterRelease } from '@offscreen/content-packages';
@@ -91,6 +92,7 @@ export interface StoryPlayEnvironment {
   readonly routes: WriterRoutes;
   readonly startAttempt: (attemptId: string) => Promise<void>;
   readonly notify: (storyId: string) => void | Promise<void>;
+  readonly changes?: ChangeHub;
   readonly clock?: () => Date;
 }
 
@@ -107,6 +109,7 @@ export function composeStoryPlayConfig(
     modes: modesOf(routes),
     startAttempt: environment.startAttempt,
     notify: environment.notify,
+    ...(environment.changes && { changes: environment.changes }),
     clock: environment.clock ?? (() => new Date()),
   };
 }

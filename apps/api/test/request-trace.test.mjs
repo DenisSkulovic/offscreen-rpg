@@ -3,7 +3,6 @@
 // read where the application hands them to the export queue.
 // Own process (node --test runs each file separately): telemetry is process-global.
 import assert from 'node:assert/strict';
-import { Buffer } from 'node:buffer';
 import { after, test } from 'node:test';
 import { startTelemetry } from '@offscreen/observability/startup';
 import { isRequestSpan } from '../dist/src/bootstrap/request-span-admission.js';
@@ -39,8 +38,6 @@ const { createLocalInspection } =
 const { default: express } = await import('express');
 const { requestMetricsAndSpan } =
   await import('../dist/src/bootstrap/request-metrics.js');
-const { readInspectionConfig } =
-  await import('../dist/src/config/env.schema.js');
 
 const ORIGIN = 'http://localhost:3000';
 const CALLER_TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';
@@ -104,45 +101,29 @@ test('API-49 API-51 API-52 each request is one new server span, one observation 
   };
   let reached;
   const waiting = new Promise((resolve) => (reached = resolve));
-  const openDevStream = async ({ storyId } = {}) => {
+  const events = async (_developer, storyId, signal) => {
     if (storyId !== SECOND) {
       reached();
       return new Promise(() => {
         void 0;
       });
     }
-    let end;
-    const closed = new Promise((resolve) => (end = resolve));
     return {
-      close: () => end(),
       [Symbol.asyncIterator]: () => ({
         next: async () => {
-          await closed;
+          await new Promise((resolve) =>
+            signal.addEventListener('abort', resolve, { once: true }),
+          );
           return { done: true };
         },
+        return: async () => ({ done: true }),
       }),
     };
   };
-  let streams = 0;
   const app = await createApp(database, auth, ORIGIN, {
     logger,
-    localInspection: createLocalInspection({
-      openDevStream: (...input) =>
-        openDevStream(streams++ === 0 ? {} : { storyId: SECOND }, ...input),
-    }),
-    story: {
-      keys: { current: { kid: 'k', key: Buffer.alloc(32) }, previous: [] },
-      quoteTtlSeconds: 600,
-      release: { listTemplates: () => [], listExperiences: () => [] },
-      subscriber: {
-        subscribe: async () => async () => {
-          void 0;
-        },
-      },
-      inspection: readInspectionConfig({
-        OFFSCREEN_DEPLOYMENT: 'development-poc',
-      }),
-    },
+    localInspection: createLocalInspection(),
+    story: { dev: { inspectors: [], inspection: { events } } },
   });
   await app.listen(0, '127.0.0.1');
   const url = await app.getUrl();
