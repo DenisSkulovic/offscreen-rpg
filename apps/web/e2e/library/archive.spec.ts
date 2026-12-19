@@ -1,16 +1,15 @@
 // W6-11 T04 cases 3 to 5. NOT RUN.
 import type { Page } from '@playwright/test';
 import { z } from 'zod';
-import { beginButton, FUNDING, quotePrepared } from '../fixtures/first-story';
+import { FUNDING, choosePrepared, startAndOpen } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
 
-const DOCUMENT = '**/api/stories/*/archive/*/documents/*';
+const DOCUMENT = '**/api/stories/*/passages/*/library/*';
 const UNREADABLE = 'The archive could not be read right now.';
 
 async function openArchive(page: Page): Promise<string> {
-  await quotePrepared(page, true);
-  await beginButton(page).click();
-  await page.getByRole('link', { name: 'Open first scene' }).click();
+  await choosePrepared(page, true);
+  await startAndOpen(page);
   await page.getByRole('link', { name: 'Archive' }).click();
   await expect(documents(page).first()).toBeVisible();
   return new URL(page.url()).pathname;

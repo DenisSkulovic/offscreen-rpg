@@ -1,7 +1,7 @@
 // Specification: the step's private workspace (SP-70 to SP-74, SP-174).
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 // The tool inputs used here ({ path }, { query }, {}) are the ones the interface implies;
-// E1-INTERFACE.md fixes only the input of `workspace_write` and `submit`.
+// E1-INTERFACE.md fixes only the input of `write_file` and `submit`.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
@@ -103,13 +103,13 @@ function proposalSteps(
   submit: Partial<Proposal>,
 ): ScriptedStep[] {
   const writes = Object.entries(files).map(([path, text]) =>
-    call('workspace_write', { path, text }),
+    call('write_file', { path, content: text }),
   );
   return [
     tools(
-      call('workspace_write', {
+      call('write_file', {
         path: 'passage.md',
-        text: 'The lamp gutters.',
+        content: 'The lamp gutters.',
       }),
       ...writes,
     ),
@@ -199,9 +199,9 @@ describe('the workspace', () => {
     const { storyId, attemptId } = await begin(h, owner);
     const failing = h.storyteller([
       tools(
-        call('workspace_write', {
+        call('write_file', {
           path: 'notes.md',
-          text: 'RETRY-MARKER the first draft.',
+          content: 'RETRY-MARKER the first draft.',
         }),
       ),
       MODEL_FAILURE,
@@ -221,10 +221,7 @@ describe('the workspace', () => {
       }),
     );
     const second = h.storyteller([
-      tools(
-        call('workspace_list', {}),
-        call('workspace_read', { path: 'notes.md' }),
-      ),
+      tools(call('list_files', {}), call('read_file', { path: 'notes.md' })),
       ...submitting({ text: 'The second draft.' }),
     ]);
     assert.deepEqual(await h.runAttempt(retried.attemptId, second), {
@@ -253,10 +250,7 @@ describe('the workspace', () => {
     );
     const attemptId = await choose(h, owner, storyId, 1);
     const storyteller = h.storyteller([
-      tools(
-        call('workspace_list', {}),
-        call('workspace_read', { path: 'scratch.md' }),
-      ),
+      tools(call('list_files', {}), call('read_file', { path: 'scratch.md' })),
       ...submitting({ text: 'Later.' }),
     ]);
     assert.equal(
@@ -316,9 +310,9 @@ describe('the workspace', () => {
     const { storyId, attemptId } = await begin(h, owner);
     const failing = h.storyteller([
       tools(
-        call('workspace_write', {
+        call('write_file', {
           path: 'scratch.md',
-          text: 'WORKSPACE-MARKER-1',
+          content: 'WORKSPACE-MARKER-1',
         }),
       ),
       MODEL_FAILURE,
@@ -347,9 +341,10 @@ describe('the workspace', () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([
-      tools(call('workspace_write', { path: 'passage.md', text: 'First.' })),
-      tools(call('workspace_write', { path: 'passage.md', text: 'Second.' })),
-      tools(call('workspace_write', { path: 'notes.md', text: 'Notes.' })),
+      tools(call('write_file', { path: 'passage.md', content: 'First.' })),
+      tools(call('read_file', { path: 'passage.md' })),
+      tools(call('write_file', { path: 'passage.md', content: 'Second.' })),
+      tools(call('write_file', { path: 'notes.md', content: 'Notes.' })),
       tools(
         call('submit', {
           passage: { file: 'passage.md' },
@@ -387,12 +382,17 @@ describe('the workspace', () => {
       atHand: [],
     });
     const storyteller = h.storyteller([
-      tools(call('workspace_write', { path: 'a.md', text: 'one two' })),
+      tools(call('write_file', { path: 'a.md', content: 'one two' })),
+      tools(call('read_file', { path: 'a.md' })),
       tools(
-        call('workspace_edit', { path: 'a.md', find: 'two', replace: 'three' }),
+        call('edit_file', {
+          path: 'a.md',
+          old_string: 'two',
+          new_string: 'three',
+        }),
       ),
-      tools(call('workspace_move', { from: 'a.md', to: 'b.md' })),
-      tools(call('workspace_delete', { path: 'b.md' })),
+      tools(call('move_file', { source: 'a.md', destination: 'b.md' })),
+      tools(call('delete', { path: 'b.md' })),
       tools(submit),
     ]);
     assert.equal(
@@ -415,8 +415,9 @@ describe('the workspace', () => {
       'write, edit, move and delete each left a revision',
     );
     assert.deepEqual(
+      // The write, read, edit, move and delete, and the submission, which is a tool call too.
       step.attempts[0]?.toolCalls.map((c) => c.state),
-      ['applied', 'applied', 'applied', 'applied', 'applied'],
+      ['applied', 'applied', 'applied', 'applied', 'applied', 'applied'],
     );
   });
 
@@ -425,7 +426,7 @@ describe('the workspace', () => {
     const { storyId, attemptId } = await openStory(h, owner);
     const before = await firstStep(h, owner, storyId);
     const late = h.storyteller([
-      tools(call('workspace_write', { path: 'late.md', text: 'Too late.' })),
+      tools(call('write_file', { path: 'late.md', content: 'Too late.' })),
     ]);
     await h.runAttempt(attemptId, late);
     const after = await firstStep(h, owner, storyId);

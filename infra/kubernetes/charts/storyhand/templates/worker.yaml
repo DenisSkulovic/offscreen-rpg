@@ -32,6 +32,7 @@ spec:
           env:
             - {name: NODE_ENV, value: production}
             - {name: WORKER_ROLE, value: story-play}
+            - {name: STARTER_CONTENT_DIR, value: {{ .Values.starterContentDir | quote }}}
             - {name: OFFSCREEN_DEPLOYMENT, value: staging}
             - {name: HEALTH_HOST, value: 0.0.0.0}
             - {name: HEALTH_PORT, value: "8081"}

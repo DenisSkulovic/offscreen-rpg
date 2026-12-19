@@ -86,8 +86,8 @@ function publishing(
 ): ScriptedStep[] {
   return [
     tools(
-      call('workspace_write', { path: 'passage.md', text }),
-      call('workspace_write', { path: 'draft.md', text: document }),
+      call('write_file', { path: 'passage.md', content: text }),
+      call('write_file', { path: 'draft.md', content: document }),
     ),
     tools(
       call('submit', {
@@ -247,7 +247,7 @@ describe('the records of a step', () => {
     const note = `note${randomUUID().replaceAll('-', '')}`;
     const { storyId, attemptId } = await beginStory(owner);
     const steps = [
-      tools(call('workspace_write', { path: 'notes/scratch.md', text: note })),
+      tools(call('write_file', { path: 'notes/scratch.md', content: note })),
       ...submitting({ text: 'One.' }),
     ];
     assert.deepEqual(await h.runAttempt(attemptId, h.storyteller(steps)), {
@@ -338,7 +338,12 @@ describe('serialization with Stories and Usage', () => {
             lastAttempt(),
             h.storyteller(submitting({})),
           );
-          assert.equal(end.state, 'fenced');
+          // Revocation cancels the run (SP-64); one revoked after its last check is fenced at publication.
+          assert.ok(
+            end.state === 'fenced' ||
+              (end.state === 'failed' && end.reason === 'cancelled'),
+            JSON.stringify(end),
+          );
         }
         assert.deepEqual(await h.play.readStory(member, storyId), {
           refused: 'not_found',

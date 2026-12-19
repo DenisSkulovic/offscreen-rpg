@@ -108,6 +108,11 @@ export interface StoryView {
   } | null;
 }
 
+export type BlockedReason =
+  | 'live_writing_unavailable'
+  | 'writer_busy'
+  | { readonly code: 'daily_steps_used_up'; readonly until: string };
+
 export interface PassageSummary {
   readonly number: number;
   readonly title?: string;
@@ -163,6 +168,7 @@ export type StartSource =
       readonly prompt: string;
       readonly profile?: { readonly id: string; readonly revision: number };
       readonly references?: readonly string[];
+      readonly customization?: Customization;
     }
   | {
       readonly kind: 'prepared';
@@ -198,6 +204,15 @@ export interface StoryPlay {
     }>
   >;
   readStart(actor: Actor, clientKey: string): Promise<StartState>;
+  readStartOffer(
+    actor: Actor,
+    mode: Mode,
+  ): Promise<
+    Result<{
+      readonly maximum: Microusd;
+      readonly blocked?: BlockedReason;
+    }>
+  >;
   choose(
     actor: Actor,
     input: {
@@ -304,12 +319,13 @@ export const STORYTELLER_TOOLS = [
   'library_read',
   'library_history',
   'passage_read',
-  'workspace_list',
-  'workspace_read',
-  'workspace_write',
-  'workspace_edit',
-  'workspace_move',
-  'workspace_delete',
+  'list_files',
+  'read_file',
+  'grep',
+  'write_file',
+  'edit_file',
+  'move_file',
+  'delete',
   'skill',
   'skill_read',
   'submit',
@@ -317,14 +333,32 @@ export const STORYTELLER_TOOLS = [
 export type StorytellerTool = (typeof STORYTELLER_TOOLS)[number];
 
 /** Development inspection (SP-140 to SP-143); exists only in the development deployment. */
+export interface DiffLine {
+  readonly kind: 'same' | 'added' | 'removed';
+  readonly line: string;
+}
 export interface InspectionStep {
   readonly stepId: string;
+  readonly mode: string;
+  readonly configuration: {
+    readonly revision: number;
+    readonly profile: { readonly id: string; readonly revision: number } | null;
+    readonly settings: Readonly<Record<string, unknown>>;
+  };
+  readonly passage: number | null;
   readonly attempts: readonly {
     readonly attemptId: string;
     readonly state: string;
+    readonly failure: string | null;
+    readonly coverage: {
+      readonly calls: 'recorded' | 'not applicable';
+      readonly toolCalls: 'recorded' | 'not applicable';
+    };
     readonly calls: readonly {
       readonly input: string;
+      readonly inputContent: ContentState;
       readonly output: string | null;
+      readonly outputContent: ContentState | null;
     }[];
     readonly toolCalls: readonly {
       readonly name: string;
@@ -341,7 +375,35 @@ export interface InspectionStep {
     readonly path: string;
     readonly revision: number;
     readonly text: string;
+    readonly content: ContentState;
+    readonly diff: readonly DiffLine[] | null;
   }[];
+}
+export interface PreviewBatch {
+  readonly from: number;
+  readonly to: number;
+  readonly text: string;
+}
+export interface PublishedChanges {
+  readonly items: readonly {
+    readonly documentId: string;
+    readonly kind: 'added' | 'removed' | 'replaced';
+    readonly before: string | null;
+    readonly after: string | null;
+  }[];
+  readonly next?: string;
+}
+export type InspectionEvent =
+  | {
+      readonly type: 'ready';
+      readonly storyId: string;
+      readonly developerId: string;
+    }
+  | { readonly type: 'changed' };
+export interface ChangeHub {
+  announce(storyId: string): void;
+  announceAll(): void;
+  subscribe(storyId: string, signal: AbortSignal): AsyncIterable<void>;
 }
 export interface Inspection {
   listSteps(
@@ -352,17 +414,35 @@ export interface Inspection {
     developer: Actor,
     attemptId: string,
     signal: AbortSignal,
-  ): Promise<Result<AsyncIterable<string>>>;
+  ): Promise<Result<AsyncIterable<PreviewBatch>>>;
+  listChanges(
+    developer: Actor,
+    storyId: string,
+    passage: number,
+    cursor?: string,
+  ): Promise<Result<PublishedChanges>>;
+  events(
+    developer: Actor,
+    storyId: string,
+    signal: AbortSignal,
+  ): Promise<Result<AsyncIterable<InspectionEvent>>>;
 }
 export interface InspectionConfig {
   readonly db: Db;
   readonly deployment: 'development' | 'release';
   readonly allowlist: readonly string[];
-  audit(event: {
-    readonly developer: string;
-    readonly storyId: string;
-    readonly granted: boolean;
-  }): Promise<void>;
+  /** Where attempts report previews (the hub of `createPreviewHub`). */
+  readonly previews: PreviewHub;
+  readonly changes: ChangeHub;
+}
+/** The delivery of the live previews a process receives to its inspectors. */
+export interface PreviewHub {
+  readonly receive: (attemptId: string, batch: PreviewBatch) => void;
+  subscribe(
+    attemptId: string,
+    signal: AbortSignal,
+    permit: () => Promise<boolean>,
+  ): AsyncIterable<PreviewBatch>;
 }
 
 interface RootEntry {
@@ -386,6 +466,8 @@ const NOT_BUILT =
 
 interface InspectionEntry {
   readonly createInspection: (config: InspectionConfig) => Inspection | null;
+  readonly createPreviewHub: () => PreviewHub;
+  readonly createChangeHub: () => ChangeHub;
 }
 
 function provides<T extends object>(
@@ -399,7 +481,7 @@ function provides<T extends object>(
 
 /** Loads the package's root entry; fails each test that needs it until construction provides it. */
 export async function loadStoryPlay(): Promise<RootEntry> {
-  const entry: object = await import('../../src/renewal/index.js');
+  const entry: object = await import('../../src/index.js');
   if (!provides<RootEntry>(entry, ['createStoryPlay'])) {
     throw new Error(NOT_BUILT);
   }
@@ -408,8 +490,14 @@ export async function loadStoryPlay(): Promise<RootEntry> {
 
 /** Loads the `./inspection` entry. */
 export async function loadInspection(): Promise<InspectionEntry> {
-  const entry: object = await import('../../src/renewal/inspection/index.js');
-  if (!provides<InspectionEntry>(entry, ['createInspection'])) {
+  const entry: object = await import('../../src/inspection/index.js');
+  if (
+    !provides<InspectionEntry>(entry, [
+      'createInspection',
+      'createPreviewHub',
+      'createChangeHub',
+    ])
+  ) {
     throw new Error(NOT_BUILT);
   }
   return entry;
@@ -417,7 +505,7 @@ export async function loadInspection(): Promise<InspectionEntry> {
 
 /** Loads the proposal rules from the `./schemas` entry. */
 export async function loadProposalRules(): Promise<ProposalEntry> {
-  const entry: object = await import('../../src/renewal/schemas/index.js');
+  const entry: object = await import('../../src/schemas/index.js');
   if (!provides<ProposalEntry>(entry, ['checkProposal', 'activityOf'])) {
     throw new Error(NOT_BUILT);
   }

@@ -116,7 +116,7 @@ describe('the guarded model call', () => {
     const storyteller = h.storyteller(submitting({}));
     assert.deepEqual(
       await h.runAttempt(attemptId, storyteller, {
-        at: 'before_send',
+        at: 'unsent',
         call: 2,
       }),
       {
@@ -138,7 +138,8 @@ describe('the guarded model call', () => {
     );
     const done = await operation(h, attemptId);
     assert.equal(done.releases, 1, 'no second release');
-    assert.equal(done.sendPermits, 2, 'one send permission per sent call');
+    // One authorization per physical try (SP-58): the try proven unsent was authorized and released.
+    assert.equal(done.sendPermits, 3, 'one send permission per physical try');
   });
 
   it('SP-59 the exact input of a call is durably recorded before it is sent', async () => {
@@ -283,7 +284,7 @@ describe('the guarded model call', () => {
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([
       tools(
-        call('workspace_write', { path: 'passage.md', text: 'Never written.' }),
+        call('write_file', { path: 'passage.md', content: 'Never written.' }),
       ),
       ...submitting({}),
     ]);
@@ -297,7 +298,7 @@ describe('the guarded model call', () => {
     assert.deepEqual(storyteller.sends, [1]);
     const step = await firstStep(h, owner, storyId);
     assert.deepEqual(step.attempts[0]?.toolCalls, [
-      { name: 'workspace_write', state: 'not_invoked' },
+      { name: 'write_file', state: 'not_invoked' },
     ]);
     assert.deepEqual(step.workspace, []);
     const found = await operation(h, attemptId);

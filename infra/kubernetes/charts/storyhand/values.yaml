@@ -24,6 +24,8 @@ secrets:
   authn: storyhand-authn
   worker: storyhand-worker
   objectStorage: object-storage-worker
+# Where the API and the Worker read the starter content release (WL-20); the image or a volume supplies it.
+starterContentDir: /app/content/starter
 temporal:
   address: ''
   namespace: storyhand

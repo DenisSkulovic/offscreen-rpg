@@ -6,7 +6,6 @@ import type { Logger } from '@offscreen/observability';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import { AuthOperations } from '../modules/auth/auth-operations.js';
 import { mountAuthRoutes } from '../modules/auth/auth-http.js';
-import { mountLaunchBodyParser } from '../http/launch-body-parser.js';
 import {
   ProblemDetailsFilter,
   sendProblem,
@@ -59,7 +58,6 @@ export function configureHttp(
     limit: limitAuthRoute(app.get(ThrottlerStorage), input.logger),
     logger: input.logger,
   });
-  mountLaunchBodyParser(express);
   app.useBodyParser('json', { limit: '64kb' });
   app.useGlobalFilters(
     new ProblemDetailsFilter(app.getHttpAdapter(), input.logger),

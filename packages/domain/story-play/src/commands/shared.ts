@@ -1,0 +1,90 @@
+import type { Db, Tx } from '@offscreen/db';
+import type { StarterRelease } from '@offscreen/content-packages';
+import type { ConfigurationCapture } from '@offscreen/stories';
+import type { ChangeHub } from '../inspection/change-hub.js';
+import type { RefusalCode } from '../schemas/refusals.js';
+import type { Microusd } from '../schemas/shapes.js';
+
+export type Mode = 'live' | 'scripted';
+export type StepKind = 'opening' | 'continuation';
+
+export interface StepPolicy {
+  readonly cap: Microusd;
+  readonly steps: number;
+  readonly toolCalls: number;
+  readonly tokens: number;
+  readonly deadlineMs: number;
+}
+export interface ExecutionPolicy {
+  readonly opening: Readonly<Record<Mode, StepPolicy>>;
+  readonly continuation: Readonly<Record<Mode, StepPolicy>>;
+}
+
+export interface StoryPlayConfig {
+  readonly db: Db;
+  readonly release: StarterRelease;
+  readonly policy: ExecutionPolicy;
+  readonly modes: readonly Mode[];
+  readonly deployment: 'development' | 'release';
+  startAttempt(attemptId: string): Promise<void>;
+  notify(storyId: string): void | Promise<void>;
+  /** Development only: told of every notice, as the subscribers are (SP-148). */
+  readonly changes?: ChangeHub;
+  readonly clock: () => Date;
+}
+
+export interface Actor {
+  readonly userId: string;
+}
+
+export type Refusal =
+  | {
+      readonly refused: Exclude<
+        RefusalCode,
+        'daily_steps_used_up' | 'maximum_changed'
+      >;
+    }
+  | { readonly refused: 'daily_steps_used_up'; readonly until: string }
+  | { readonly refused: 'maximum_changed'; readonly maximum: Microusd };
+export type Result<T> = T | Refusal;
+
+/** Thrown inside a command's transaction so the whole body rolls back. */
+export class Refused extends Error {
+  constructor(readonly refusal: Refusal) {
+    super(refusal.refused);
+    this.name = 'Refused';
+  }
+}
+
+export const refuse = (
+  refused: Exclude<RefusalCode, 'daily_steps_used_up' | 'maximum_changed'>,
+): Refusal => ({ refused });
+
+/** The lock or the database was not available; the command did nothing (SP-38). */
+export class StoryPlayUnavailable extends Error {
+  /** The refusal a host answers with; a code survives a second copy of this module, a class does not. */
+  readonly code = 'unavailable';
+  constructor(reason: string, options?: ErrorOptions) {
+    super(`story play unavailable: ${reason}`, options);
+    this.name = 'StoryPlayUnavailable';
+  }
+}
+
+/** The commit was not acknowledged; the client repeats the command (SP-22). */
+export class StoryPlayOutcomeUnknown extends Error {
+  readonly code = 'outcome_unknown';
+  constructor() {
+    super('the command outcome is unknown; repeat the command');
+    this.name = 'StoryPlayOutcomeUnknown';
+  }
+}
+
+export type Capture = Omit<ConfigurationCapture, 'direction'>;
+
+/** A step keeps its captured configuration without the Story Prompt, which Stories owns. */
+export function captureOf(capture: ConfigurationCapture): Capture {
+  const { direction: _direction, ...rest } = capture;
+  return rest;
+}
+
+export type { Tx };

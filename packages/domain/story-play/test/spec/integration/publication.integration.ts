@@ -86,11 +86,11 @@ function proposalSteps(
   passage = 'The lamp gutters.',
 ): ScriptedStep[] {
   const writes = Object.entries(files).map(([path, text]) =>
-    call('workspace_write', { path, text }),
+    call('write_file', { path, content: text }),
   );
   return [
     tools(
-      call('workspace_write', { path: 'passage.md', text: passage }),
+      call('write_file', { path: 'passage.md', content: passage }),
       ...writes,
     ),
     submission(submit),
@@ -171,9 +171,7 @@ describe('publication', () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([
-      tools(
-        call('workspace_write', { path: 'passage.md', text: 'Corrected.' }),
-      ),
+      tools(call('write_file', { path: 'passage.md', content: 'Corrected.' })),
       submission({ title: 'WRONG-ONE', options: [{ label: 'Only' }] }),
       submission({
         title: 'WRONG-TWO',
@@ -203,9 +201,9 @@ describe('publication', () => {
     const refused = submission({ options: [{ label: 'Only' }] });
     const storyteller = h.storyteller([
       tools(
-        call('workspace_write', {
+        call('write_file', {
           path: 'passage.md',
-          text: 'Never published.',
+          content: 'Never published.',
         }),
       ),
       ...Array.from(
@@ -434,7 +432,7 @@ describe('publication', () => {
     );
     const first = admitted(await h.play.readPassage(owner, storyId, 1));
     assert.equal(first.provenance, 'storyteller');
-    assert.equal(first.profile?.id, 'novelist');
+    assert.equal(first.profile?.id, (await h.novelist()).id);
     assert.ok(first.profile);
     assert.equal(typeof first.profile.revision, 'number');
     assert.equal(typeof first.settings, 'object');
@@ -453,10 +451,11 @@ describe('publication', () => {
       second.edition > first.edition,
       'a publication with Library changes makes a new edition',
     );
-    assert.deepEqual(
-      admitted(await h.play.readPassage(owner, storyId, 1)),
-      first,
-    );
+    // Choosing from passage 1 adds the chosen option (SP-95); nothing it was published with changes.
+    assert.deepEqual(admitted(await h.play.readPassage(owner, storyId, 1)), {
+      ...first,
+      chosen: 0,
+    });
   });
 
   it('SP-84 the authored opening of a prepared story is published as authored, with no profile', async () => {
@@ -493,7 +492,7 @@ describe('publication', () => {
       state: 'fenced',
     });
     assert.equal(await passageCount(h, owner, storyId), 1);
-    await h.addMember(storyId, owner, ['read', 'play']);
+    await h.addMember(storyId, owner, ['read', 'play'], member);
     await h.recover({ executionEnded: true });
     assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
       state: 'fenced',

@@ -63,10 +63,12 @@ describe('development inspection', () => {
     const { storyId, attemptId } = await inspectedOpening(h, owner);
     const steps = [
       tools(
-        call('workspace_write', { path: 'passage.md', text: 'First draft.' }),
+        call('write_file', { path: 'passage.md', content: 'First draft.' }),
       ),
+      // The workspace refuses to overwrite a file the turn has not read (AGT-60).
       tools(
-        call('workspace_write', { path: 'passage.md', text: 'Second draft.' }),
+        call('read_file', { path: 'passage.md' }),
+        call('write_file', { path: 'passage.md', content: 'Second draft.' }),
       ),
       tools(
         call('submit', {
@@ -83,11 +85,11 @@ describe('development inspection', () => {
       passage: 1,
     });
 
-    const audits = h.audits.length;
+    const audits = (await h.audits()).length;
     const listed = granted(
       await inspectionOf(h, owner).listSteps(owner, storyId),
     );
-    assert.deepEqual(h.audits.slice(audits), [
+    assert.deepEqual((await h.audits()).slice(audits), [
       { developer: owner.userId, storyId, granted: true },
     ]);
 
@@ -109,8 +111,9 @@ describe('development inspection', () => {
     assert.deepEqual(
       attempt.toolCalls.map((t) => [t.name, t.state]),
       [
-        ['workspace_write', 'applied'],
-        ['workspace_write', 'applied'],
+        ['write_file', 'applied'],
+        ['read_file', 'applied'],
+        ['write_file', 'applied'],
         ['submit', 'applied'],
       ],
     );
@@ -127,8 +130,8 @@ describe('development inspection', () => {
     const { storyId, attemptId } = await inspectedOpening(h, owner);
     const steps = [
       tools(
-        call('workspace_write', { path: 'passage.md', text: 'Lamps.' }),
-        call('workspace_write', { path: 'draft.md', text: 'The lamp ledger.' }),
+        call('write_file', { path: 'passage.md', content: 'Lamps.' }),
+        call('write_file', { path: 'draft.md', content: 'The lamp ledger.' }),
       ),
       tools(
         call('submit', {
@@ -195,12 +198,12 @@ describe('development inspection', () => {
     ];
     const answers: unknown[] = [];
     for (const denied of cases) {
-      const audits = h.audits.length;
+      const audits = (await h.audits()).length;
       const answer = await denied.read();
       assert.deepEqual(answer, { refused: 'not_found' }, denied.name);
       answers.push(answer);
       assert.deepEqual(
-        h.audits.slice(audits),
+        (await h.audits()).slice(audits),
         [
           {
             developer: denied.developer.userId,
@@ -224,13 +227,24 @@ describe('development inspection', () => {
     granted(await inspection.listSteps(developer, storyId));
 
     await h.removeMember(storyId, owner, developer);
-    const audits = h.audits.length;
+    const audits = (await h.audits()).length;
     assert.deepEqual(await inspection.listSteps(developer, storyId), {
       refused: 'not_found',
     });
-    assert.deepEqual(h.audits.slice(audits), [
+    assert.deepEqual((await h.audits()).slice(audits), [
       { developer: developer.userId, storyId, granted: false },
     ]);
+  });
+});
+
+// Recovery looks at every unfinished attempt of the deployment, so this one runs alone.
+describe('a developer who inspects', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision({ deployment: 'development' });
+  });
+  after(async () => {
+    await h.cleanup();
   });
 
   it('SP-143 grants the developer no starting, retrying, spending, publication, recovery or cancellation', async () => {
@@ -239,7 +253,12 @@ describe('development inspection', () => {
     await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
     const developer = await h.addMember(storyId, owner, ['read']);
     const inspection = inspectionOf(h, developer);
-    assert.deepEqual(Object.keys(inspection).sort(), ['listSteps', 'preview']);
+    assert.deepEqual(Object.keys(inspection).sort(), [
+      'events',
+      'listChanges',
+      'listSteps',
+      'preview',
+    ]);
 
     const view = granted(await h.play.readStory(owner, storyId));
     assert.ok(view.continuation?.state === 'failed');
@@ -298,14 +317,14 @@ describe('the preview of model output', () => {
   it('SP-141 SP-181 refuses a preview of a story that did not opt in, audited as denied', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await inspectedOpening(h, owner, false);
-    const audits = h.audits.length;
+    const audits = (await h.audits()).length;
     const answer = await inspectionOf(h, owner).preview(
       owner,
       attemptId,
       new AbortController().signal,
     );
     assert.deepEqual(answer, { refused: 'not_found' });
-    assert.deepEqual(h.audits.slice(audits), [
+    assert.deepEqual((await h.audits()).slice(audits), [
       { developer: owner.userId, storyId, granted: false },
     ]);
   });

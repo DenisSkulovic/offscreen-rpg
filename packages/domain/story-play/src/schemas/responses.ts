@@ -1,0 +1,95 @@
+import { z } from 'zod';
+import { microusdSchema, optionSchema, stepStateSchema } from './shapes.js';
+
+/** The shapes of Story Play's reads and start outcomes, as the browser parses them (SP-150). */
+
+export const contentStateSchema = z.enum(['present', 'erased', 'corrupt']);
+
+export const passageSchema = z.strictObject({
+  number: z.int().min(1),
+  title: z.string().optional(),
+  text: z.string(),
+  content: contentStateSchema,
+  options: z.array(optionSchema),
+  chosen: z.int().min(0).optional(),
+  provenance: z.enum(['authored', 'storyteller']),
+  profile: z
+    .strictObject({ id: z.string(), revision: z.int().min(1) })
+    .nullable(),
+  settings: z.record(z.string(), z.unknown()),
+  edition: z.int().min(0),
+  publishedAt: z.string(),
+});
+export type Passage = z.infer<typeof passageSchema>;
+
+/** A listed passage carries its options, shown as inert text in the journal (SPW-28). */
+export const passageSummarySchema = z.strictObject({
+  number: z.int().min(1),
+  title: z.string().optional(),
+  preview: z.string(),
+  options: z.array(optionSchema),
+  publishedAt: z.string(),
+});
+export type PassageSummary = z.infer<typeof passageSummarySchema>;
+
+export const blockedSchema = z.union([
+  z.literal('live_writing_unavailable'),
+  z.literal('writer_busy'),
+  z.strictObject({ code: z.literal('daily_steps_used_up'), until: z.string() }),
+]);
+
+export const storyViewSchema = z.strictObject({
+  storyId: z.string(),
+  title: z.string(),
+  mode: z.enum(['live', 'scripted']),
+  passage: passageSchema.nullable(),
+  continuation: stepStateSchema.nullable(),
+  next: z
+    .strictObject({
+      maximum: microusdSchema,
+      blocked: blockedSchema.optional(),
+    })
+    .nullable(),
+});
+export type StoryView = z.infer<typeof storyViewSchema>;
+
+export const passagePageSchema = z.strictObject({
+  items: z.array(passageSummarySchema),
+  next: z.string().optional(),
+});
+export type PassagePage = z.infer<typeof passagePageSchema>;
+
+export const storySummarySchema = z.strictObject({
+  storyId: z.string(),
+  title: z.string(),
+  state: z.enum(['being_started', 'opening_failed', 'playable']),
+  profileName: z.string().optional(),
+  retry: z
+    .strictObject({ attemptId: z.string(), maximum: microusdSchema })
+    .optional(),
+});
+export type StorySummary = z.infer<typeof storySummarySchema>;
+
+export const storyPageSchema = z.strictObject({
+  items: z.array(storySummarySchema),
+  next: z.string().optional(),
+});
+export type StoryPage = z.infer<typeof storyPageSchema>;
+
+/** The state of a start, read by its client key (SP-18). */
+export const startStateSchema = z.discriminatedUnion('state', [
+  z.strictObject({ state: z.literal('not_found') }),
+  z.strictObject({
+    state: z.enum(['being_started', 'failed', 'held', 'playable']),
+    storyId: z.string(),
+    step: stepStateSchema.optional(),
+  }),
+]);
+export type StartState = z.infer<typeof startStateSchema>;
+
+/** What a start would draw at most, and why it would be refused now, if it would (SP-200). */
+export const startOfferSchema = z.strictObject({
+  maximum: microusdSchema,
+  blocked: blockedSchema.optional(),
+});
+export type StartOffer = z.infer<typeof startOfferSchema>;

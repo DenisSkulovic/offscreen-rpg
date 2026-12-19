@@ -9,7 +9,7 @@ const ROUTES = [
   '/home',
   '/stories',
   '/stories/new',
-  '/stories/launches/[launchId]',
+  '/stories/starts/[clientKey]',
   '/stories/[storyId]',
   '/stories/[storyId]/archive',
   '/stories/[storyId]/history',

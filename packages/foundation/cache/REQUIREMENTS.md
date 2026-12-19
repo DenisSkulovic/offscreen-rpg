@@ -37,7 +37,8 @@ Give each process that uses Redis, for optional cache-aside reads, shared counte
 
 **Public surface.** The package's one entry is the contract consumers import.
 
-- **CA-23** `@offscreen/cache` exports at runtime exactly `createRedisClient`, `createSubscriber` and `readRedisConfig`, and the types `RedisClient` and `RedisSubscriber`; nothing else is exported.
+- **CA-24** `subscribePattern(pattern, listener)` behaves as `subscribe` for every channel matching the glob `pattern`: it resolves once the server has confirmed, the listener receives each message with the channel it was published on, it follows CA-12 to CA-15 and CA-18 (restoring calls the listener once with `null` and `null`), and its release removes only that listener. For SP-180: one pattern subscription covers every story's notices. (for SP-180)
+- **CA-23** `@offscreen/cache` exports at runtime exactly `createRedisClient`, `createSubscriber` and `readRedisConfig`, and the types `RedisClient`, `RedisSubscriber` and `PatternListener`; nothing else is exported.
 
 ## Invariants
 

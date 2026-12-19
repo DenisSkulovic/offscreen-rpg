@@ -52,5 +52,11 @@ test('content/starter matches the SCP discriminator table and reads as a release
   assert.equal(release.listExperiences().length, 1);
   const experience = release.listExperiences()[0];
   assert.equal(experience.key, 'bell-beneath-the-tide');
-  assert.equal(experience.version, 1);
+  assert.equal(experience.version, 2);
+  assert.deepEqual(experience.locks, []);
+  assert.deepEqual(experience.adjustments, [
+    'writer-settings',
+    'invention.characters',
+    'invention.history',
+  ]);
 });

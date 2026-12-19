@@ -18,13 +18,13 @@ export function useNewPassage(
   view: StoryView | undefined,
   headingRef: RefObject<HTMLHeadingElement | null>,
 ) {
-  const publicationId = view ? (view.publication?.id ?? null) : undefined;
-  const [openedId, setOpenedId] = useState<string | null>();
+  const publicationId = view ? (view.passage?.number ?? null) : undefined;
+  const [openedId, setOpenedId] = useState<number | null>();
   if (publicationId !== undefined && openedId === undefined) {
     setOpenedId(publicationId);
   }
-  const [offer, setOffer] = useState<string | null>(null);
-  const lastIdRef = useRef<string | null>(undefined);
+  const [offer, setOffer] = useState<number | null>(null);
+  const lastIdRef = useRef<number | null>(undefined);
   useLayoutEffect(() => {
     if (publicationId === undefined || publicationId === lastIdRef.current) {
       return;

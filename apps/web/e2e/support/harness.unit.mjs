@@ -48,7 +48,10 @@ test('no production module imports the Better Auth test utilities', () => {
 
 test('the Temporal CLI digest matches the durable fixture', () => {
   const fixture = readFileSync(
-    join(root, 'packages/ai/models/test/integration/durable/fixture-server.ts'),
+    join(
+      root,
+      'packages/foundation/temporal-payloads/test/integration/fixtures/harness.ts',
+    ),
     'utf8',
   );
   assert.ok(fixture.includes(`'${TEMPORAL_CLI_SHA256}'`));

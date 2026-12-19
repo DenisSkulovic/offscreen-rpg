@@ -1,12 +1,10 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import {
-  attemptEventsPageSchema,
-  attemptExpensePageSchema,
-  problemSchema,
-  publicationChangesPageSchema,
-  workbenchSchema,
+  inspectionStepsSchema,
+  publishedChangesSchema,
 } from '@offscreen/story-play/schemas';
-import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
+import { problemSchema } from '@offscreen/story-play/schemas';
+import { ApiError, requestJson } from '@offscreen/web-http';
 
 /**
  * A callback that starts a read. TanStack Query records the outcome in the query state and does
@@ -20,135 +18,52 @@ export const startRead = (read: () => Promise<unknown>) => (): void => {
 export const isConcealed = (error: unknown): boolean =>
   error instanceof ApiError && error.status === 404;
 
-function get<T>(
-  path: string,
-  schema: JsonParser<T>,
-  ownerTag: string,
-  signal: AbortSignal,
-): Promise<T> {
-  return requestJson({
-    path: `/api/dev/stories/${path}`,
-    ownerTag,
-    signal,
-    schema,
-    problemSchema,
-  });
-}
-
 /** The `dev` tier never shares a key with a player read. */
 export const devKeys = {
   story: (ownerTag: string, storyId: string) =>
     [ownerTag, 'dev', storyId] as const,
 };
 
-const PRIVATE = {
-  retry: false,
-  staleTime: Infinity,
-  gcTime: 0,
-  refetchOnWindowFocus: false,
-} as const;
-
-/** Without `attempt` the server selects the latest one. */
-export function workbenchOptions(
-  ownerTag: string,
-  storyId: string,
-  attempt: string | undefined,
-) {
+/** Every step of the story with what its attempts did, as inspection discloses it (SP-140). */
+export function stepsOptions(ownerTag: string, storyId: string) {
   return queryOptions({
-    queryKey: [
-      ...devKeys.story(ownerTag, storyId),
-      'workbench',
-      attempt ?? 'latest',
-    ],
-    queryFn: ({ signal }) => {
-      const search = attempt ? `?${new URLSearchParams({ attempt })}` : '';
-      return get(
-        `${encodeURIComponent(storyId)}/workbench${search}`,
-        workbenchSchema,
+    queryKey: [...devKeys.story(ownerTag, storyId), 'steps'],
+    queryFn: ({ signal }) =>
+      requestJson({
+        path: `/api/dev/stories/${encodeURIComponent(storyId)}/steps`,
         ownerTag,
         signal,
-      );
-    },
-    ...PRIVATE,
+        schema: inspectionStepsSchema,
+        problemSchema,
+      }),
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
   });
 }
 
-export function attemptEventsOptions(
+/** The Library changes of one published passage, a page at a time (SP-147). */
+export function changesOptions(
   ownerTag: string,
   storyId: string,
-  attemptId: string,
+  passage: number,
 ) {
   return infiniteQueryOptions({
-    queryKey: [...devKeys.story(ownerTag, storyId), 'events', attemptId],
-    queryFn: ({ pageParam, signal }) => {
-      const search = pageParam
-        ? `?${new URLSearchParams({ after: pageParam })}`
-        : '';
-      return get(
-        `${encodeURIComponent(storyId)}/attempts/${encodeURIComponent(attemptId)}/events${search}`,
-        attemptEventsPageSchema,
+    queryKey: [...devKeys.story(ownerTag, storyId), 'changes', passage],
+    queryFn: ({ pageParam, signal }) =>
+      requestJson({
+        path: `/api/dev/stories/${encodeURIComponent(storyId)}/passages/${String(passage)}/changes${pageParam ? `?${new URLSearchParams({ cursor: pageParam })}` : ''}`,
         ownerTag,
         signal,
-      );
-    },
+        schema: publishedChangesSchema,
+        problemSchema,
+      }),
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => (last.more ? last.cursor : undefined),
-    ...PRIVATE,
-  });
-}
-
-/** The committed changes of one publication, a page at a time. */
-export function publicationChangesOptions(
-  ownerTag: string,
-  storyId: string,
-  publicationId: string,
-) {
-  return infiniteQueryOptions({
-    queryKey: [
-      ...devKeys.story(ownerTag, storyId),
-      'publication-changes',
-      publicationId,
-    ],
-    queryFn: ({ pageParam, signal }) => {
-      const search = pageParam
-        ? `?${new URLSearchParams({ after: pageParam })}`
-        : '';
-      return get(
-        `${encodeURIComponent(storyId)}/publications/${encodeURIComponent(publicationId)}/changes${search}`,
-        publicationChangesPageSchema,
-        ownerTag,
-        signal,
-      );
-    },
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) =>
-      last.state === 'available' ? (last.nextCursor ?? undefined) : undefined,
-    ...PRIVATE,
-  });
-}
-
-/** The recorded expense of one attempt, a page of dispatches at a time. */
-export function attemptUsageOptions(
-  ownerTag: string,
-  storyId: string,
-  attemptId: string,
-) {
-  return infiniteQueryOptions({
-    queryKey: [...devKeys.story(ownerTag, storyId), 'usage', attemptId],
-    queryFn: ({ pageParam, signal }) => {
-      const search = pageParam
-        ? `?${new URLSearchParams({ after: pageParam })}`
-        : '';
-      return get(
-        `${encodeURIComponent(storyId)}/attempts/${encodeURIComponent(attemptId)}/usage${search}`,
-        attemptExpensePageSchema,
-        ownerTag,
-        signal,
-      );
-    },
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) =>
-      last.state === 'available' ? (last.nextCursor ?? undefined) : undefined,
-    ...PRIVATE,
+    getNextPageParam: (last) => last.next,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
   });
 }

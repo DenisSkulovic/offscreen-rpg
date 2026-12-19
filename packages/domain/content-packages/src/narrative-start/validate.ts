@@ -41,6 +41,7 @@ export interface PreparedNarrativeStart {
   readonly recommendedInvention: Readonly<Invention>;
   readonly inventionPreset: InventionPreset;
   readonly locks: readonly string[];
+  readonly adjustments: readonly string[];
   readonly recommendedProfile: {
     readonly key: string;
     readonly sourceSequence: number;
@@ -119,6 +120,7 @@ export function narrativeStartDigest(
       prepared.recommendedProfile.sourceSequence,
       prepared.recommendedProfile.digest,
     ],
+    [...prepared.adjustments].sort(),
   ];
   return createHash('sha256').update(JSON.stringify(tuple)).digest('hex');
 }
@@ -190,6 +192,7 @@ export function validateNarrativeStart(
     recommendedInvention: { ...descriptor.recommendedInvention },
     inventionPreset: descriptor.inventionPreset,
     locks: [...descriptor.locks],
+    adjustments: [...descriptor.adjustments],
     recommendedProfile: { ...descriptor.recommendedProfile },
   };
   return { ...withoutDigest, digest: narrativeStartDigest(withoutDigest) };

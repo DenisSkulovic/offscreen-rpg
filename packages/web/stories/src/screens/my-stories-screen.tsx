@@ -56,9 +56,9 @@ export function MyStoriesScreen({
       : {}),
   });
   const stories = data?.pages.flatMap((page) => page.items) ?? [];
-  // A story without its first passage is still being started.
-  const started = stories.filter((story) => story.firstPublished);
-  const starting = stories.filter((story) => !story.firstPublished);
+  // The server reports which stories are still being started (STW-9).
+  const started = stories.filter((story) => story.state !== 'being_started');
+  const starting = stories.filter((story) => story.state === 'being_started');
   // Empty is claimed only by a successful read of the whole collection.
   const verifiedEmpty =
     data !== undefined && !isError && !hasNextPage && stories.length === 0;

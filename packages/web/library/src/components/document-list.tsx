@@ -2,22 +2,22 @@ import type {
   InfiniteData,
   UseInfiniteQueryResult,
 } from '@tanstack/react-query';
-import type { ArchivePage } from '@offscreen/story-play/schemas';
+import type { LibraryPage } from '@offscreen/story-play/schemas';
 import type { OpenDocument } from '../address';
 import { DocumentTree } from './document-tree';
 import { Loading, NextPage, ReadFailure, readOnClick } from './read-status';
 
-export type Documents = UseInfiniteQueryResult<InfiniteData<ArchivePage>>;
+export type Documents = UseInfiniteQueryResult<InfiniteData<LibraryPage>>;
 
-/** The documents region: the publication's committed documents as a tree of their paths. */
+/** The documents region: the passage's Library documents as a tree of their paths. */
 export function DocumentList({
   storyId,
-  publicationId,
+  passage,
   open,
   documents,
 }: Readonly<{
   storyId: string;
-  publicationId: string;
+  passage: number;
   open: OpenDocument | undefined;
   documents: Documents;
 }>) {
@@ -26,7 +26,7 @@ export function DocumentList({
       <h2 className="font-semibold">Documents</h2>
       <DocumentListBody
         storyId={storyId}
-        publicationId={publicationId}
+        passage={passage}
         open={open}
         documents={documents}
       />
@@ -36,12 +36,12 @@ export function DocumentList({
 
 function DocumentListBody({
   storyId,
-  publicationId,
+  passage,
   open,
   documents,
 }: Readonly<{
   storyId: string;
-  publicationId: string;
+  passage: number;
   open: OpenDocument | undefined;
   documents: Documents;
 }>) {
@@ -59,21 +59,17 @@ function DocumentListBody({
   }
   const { pages } = documents.data;
   const items = pages.flatMap((page) => page.items);
-  const edition = pages[0]?.edition;
   return (
     <>
-      {edition === undefined ? null : (
-        <p className="text-sm text-muted-foreground">Exact edition {edition}</p>
-      )}
       {items.length === 0 && !documents.hasNextPage ? (
         <p>
-          There are no documents in this publication. The link above leads back
-          to the story.
+          There are no documents at this passage. The link above leads back to
+          the story.
         </p>
       ) : (
         <DocumentTree
           storyId={storyId}
-          publicationId={publicationId}
+          passage={passage}
           open={open}
           documents={items}
         />

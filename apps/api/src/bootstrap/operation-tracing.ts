@@ -9,20 +9,9 @@ export const OPERATION_SCOPE = 'offscreen.api.operations';
 /** Every operation span name. The Collector keeps a second copy of this list. */
 export const OPERATION_NAMES = [
   'auth.verify_session',
-  'story.quote_launch',
-  'story.quote_command',
-  'story.launch',
-  'story.admit_decision',
-  'story.admit_opening_start',
-  'story.admit_retry',
-  'story.read_launch_status',
-  'story.read_operation_status',
-  'story.read_view',
-  'story.list_publications',
-  'story.read_publication',
-  'story.read_home',
-  'story.list',
-  'story.request_attempt_start',
+  'story.start',
+  'story.choose',
+  'story.retry',
 ] as const;
 export type OperationName = (typeof OPERATION_NAMES)[number];
 

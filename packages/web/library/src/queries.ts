@@ -1,10 +1,10 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import { problemSchema } from '@offscreen/story-play/schemas';
 import {
-  archiveDocumentSchema,
-  archiveHistorySchema,
-  archivePageSchema,
-  problemSchema,
-  publicationPageSchema,
+  libraryDocumentSchema,
+  libraryHistorySchema,
+  libraryPageSchema,
+  passagePageSchema,
 } from '@offscreen/story-play/schemas';
 import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
 import type { OpenDocument } from './address';
@@ -79,22 +79,24 @@ const keyOf = (archive: StoryArchive) =>
   ['archive', archive.ownerTag, archive.storyId] as const;
 
 /*
- * What a concrete publication shows never changes, so those reads stay fresh for the visit.
+ * What a concrete passage shows never changes, so those reads stay fresh for the visit.
  * The passage list grows as the story goes on, so it uses the ordinary 30 s.
  */
 const FIXED = { staleTime: Infinity, retry: retryTransientOnce } as const;
 
+const passagePath = (passage: number) => `passages/${String(passage)}/library`;
+
 /**
- * Resolves "latest" to a concrete publication. Nothing is kept once the screen no longer asks,
- * so the next visit resolves it again (LW-2).
+ * Resolves "latest" to a concrete passage (the list is newest first). Nothing is kept once the
+ * screen no longer asks, so the next visit resolves it again (LW-2).
  */
-export function latestPublicationOptions(archive: StoryArchive) {
+export function latestPassageOptions(archive: StoryArchive) {
   return queryOptions({
     queryKey: [...keyOf(archive), 'latest'],
     queryFn: ({ signal }) =>
       archive.readJson(
-        storyPath(archive, 'archive', { limit: 1 }),
-        archivePageSchema,
+        storyPath(archive, 'passages'),
+        passagePageSchema,
         signal,
       ),
     ...FIXED,
@@ -102,56 +104,50 @@ export function latestPublicationOptions(archive: StoryArchive) {
   });
 }
 
-export function publicationsOptions(archive: StoryArchive) {
+export function passagesOptions(archive: StoryArchive) {
   return infiniteQueryOptions({
-    queryKey: [...keyOf(archive), 'publications'],
+    queryKey: [...keyOf(archive), 'passages'],
     queryFn: ({ pageParam, signal }) =>
       archive.readJson(
-        storyPath(archive, 'publications', { cursor: pageParam }),
-        publicationPageSchema,
+        storyPath(archive, 'passages', { cursor: pageParam }),
+        passagePageSchema,
         signal,
       ),
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.nextCursor,
+    getNextPageParam: (last) => last.next,
     staleTime: 30_000,
     retry: retryTransientOnce,
   });
 }
 
-export function documentsOptions(archive: StoryArchive, publicationId: string) {
+export function documentsOptions(archive: StoryArchive, passage: number) {
   return infiniteQueryOptions({
-    queryKey: [...keyOf(archive), publicationId, 'documents'],
+    queryKey: [...keyOf(archive), passage, 'documents'],
     queryFn: ({ pageParam, signal }) =>
       archive.readJson(
-        storyPath(archive, 'archive', {
-          publicationId,
-          cursor: pageParam,
-          limit: 100,
-        }),
-        archivePageSchema,
+        storyPath(archive, passagePath(passage), { cursor: pageParam }),
+        libraryPageSchema,
         signal,
       ),
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.nextCursor,
+    getNextPageParam: (last) => last.next,
     ...FIXED,
   });
 }
 
 export function documentOptions(
   archive: StoryArchive,
-  publicationId: string,
-  { documentId, versionId, start }: OpenDocument,
+  passage: number,
+  { documentId, versionId }: OpenDocument,
 ) {
   return queryOptions({
-    queryKey: [...keyOf(archive), publicationId, documentId, versionId, start],
+    queryKey: [...keyOf(archive), passage, documentId, versionId],
     queryFn: ({ signal }) =>
       archive.readJson(
-        storyPath(
-          archive,
-          `archive/${segment(publicationId)}/documents/${segment(documentId)}`,
-          { versionId, start: start || undefined },
-        ),
-        archiveDocumentSchema,
+        storyPath(archive, `${passagePath(passage)}/${segment(documentId)}`, {
+          versionId,
+        }),
+        libraryDocumentSchema,
         signal,
       ),
     ...FIXED,
@@ -160,23 +156,20 @@ export function documentOptions(
 
 export function historyOptions(
   archive: StoryArchive,
-  publicationId: string,
+  passage: number,
   documentId: string,
 ) {
-  return infiniteQueryOptions({
-    queryKey: [...keyOf(archive), publicationId, documentId, 'history'],
-    queryFn: ({ pageParam, signal }) =>
+  return queryOptions({
+    queryKey: [...keyOf(archive), passage, documentId, 'history'],
+    queryFn: ({ signal }) =>
       archive.readJson(
         storyPath(
           archive,
-          `archive/${segment(publicationId)}/documents/${segment(documentId)}/history`,
-          { cursor: pageParam },
+          `${passagePath(passage)}/${segment(documentId)}/history`,
         ),
-        archiveHistorySchema,
+        libraryHistorySchema,
         signal,
       ),
-    initialPageParam: undefined as number | undefined,
-    getNextPageParam: (last) => last.nextCursor,
     ...FIXED,
   });
 }

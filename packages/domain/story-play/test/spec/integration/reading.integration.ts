@@ -97,11 +97,11 @@ function publishing(
 ): ScriptedStep[] {
   return [
     tools(
-      call('workspace_write', { path: 'passage.md', text }),
+      call('write_file', { path: 'passage.md', content: text }),
       ...documents.map((d, i) =>
-        call('workspace_write', {
+        call('write_file', {
           path: `draft/${String(i)}.md`,
-          text: d.text,
+          content: d.text,
         }),
       ),
     ),
@@ -214,10 +214,12 @@ describe('the Storyteller activity', () => {
   const research = tools(call('library_search', { query: 'lamp' }));
   const reading = tools(call('passage_read', { number: 1 }));
   const draft = tools(
-    call('workspace_write', { path: 'passage.md', text: 'A first draft.' }),
+    call('write_file', { path: 'passage.md', content: 'A first draft.' }),
   );
+  // The workspace refuses to overwrite a file the attempt has not read since writing it.
+  const reread = tools(call('read_file', { path: 'passage.md' }));
   const redraft = tools(
-    call('workspace_write', { path: 'passage.md', text: 'A better draft.' }),
+    call('write_file', { path: 'passage.md', content: 'A better draft.' }),
   );
   const cases: readonly {
     name: string;
@@ -238,7 +240,7 @@ describe('the Storyteller activity', () => {
     },
     {
       name: 'a later workspace write shows revising',
-      done: [draft, redraft],
+      done: [draft, reread, redraft],
       activity: 'revising',
     },
   ];
@@ -289,6 +291,13 @@ describe('what the next step needs', () => {
     const { attemptId } = await choose(other, held.storyId, 1);
     await h.runAttempt(attemptId, h.storyteller([UNKNOWN_OUTCOME]));
     assert.equal((await viewOf(owner, storyId)).next?.blocked, 'writer_busy');
+    // Settle the held call and let recovery fail the attempt, so the writer is free for the tests after.
+    await h.deliverEvidence(attemptId, 1, 'settled');
+    await h.recover({ executionEnded: true });
+    assert.notEqual(
+      (await viewOf(owner, storyId)).next?.blocked,
+      'writer_busy',
+    );
   });
 
   it('SP-91 reports daily steps used up with the time the day ends', async () => {
@@ -564,21 +573,25 @@ describe('reading the Library as of a passage', () => {
         path: `vault/d${String(from + i)}.md`,
         text: `Secret ${String(from + i)}.`,
       }));
-    let passage = 1;
-    for (let from = 0; from < 5000; from += 200) {
-      await advance(
-        owner,
-        storyId,
-        passage,
-        publishing('Next.', batch(from, 200)),
-      );
-      passage += 1;
-    }
-    // The 5,001st spoiler-sensitive document is refused and writes nothing.
-    await assert.rejects(
-      advance(owner, storyId, passage, publishing('More.', batch(5000, 1))),
-      /spoiler-limit/,
-    );
+    // The Library already holds 5,000 spoiler-sensitive documents; publishing them through
+    // attempts would exceed the per-step work limits, which this case does not test.
+    await h.seedLibrary(owner, storyId, batch(0, 5000));
+    // The 5,001st spoiler-sensitive document is refused (SP-62) each time it is proposed, so the
+    // work runs out after a refused submission: an invalid proposal (SP-46) that writes nothing.
+    const { attemptId } = await choose(owner, storyId, 1);
+    const [writes, submit] = publishing('More.', batch(5000, 1));
+    assert.ok(writes !== undefined && submit !== undefined);
+    const limit = h.policy.continuation.scripted.steps;
+    const stubborn = h.storyteller([
+      writes,
+      ...Array.from({ length: limit + 2 }, () => submit),
+    ]);
+    assert.deepEqual(await h.runAttempt(attemptId, stubborn), {
+      state: 'failed',
+      reason: 'invalid_proposal',
+    });
+    const view = await viewOf(owner, storyId);
+    assert.equal(view.passage?.number, 1, 'no passage was published');
   });
 
   it('SP-96 a listing page never ends at, or counts, a withheld document', async () => {
@@ -589,7 +602,8 @@ describe('reading the Library as of a passage', () => {
       text: `Document ${String(i)}.`,
       spoiler: i === 49,
     }));
-    await advance(owner, storyId, 1, publishing('Two.', documents));
+    await h.seedLibrary(owner, storyId, documents);
+    await advance(owner, storyId, 1, publishing('Two.', []));
 
     const first = granted(
       await h.play.readLibrary(owner, { storyId, passage: 2 }),
@@ -681,6 +695,17 @@ describe('the story list', () => {
       theirs.items.map((s) => s.storyId),
       [foreign.storyId],
     );
+  });
+});
+
+describe('the story list names the profile', () => {
+  it('SP-97 names the profile that writes a started story', async () => {
+    const owner = await h.participant();
+    const started = await h.startedStory(owner, 1);
+    const page = granted(await h.play.listStories(owner));
+    const item = page.items.find((i) => i.storyId === started.storyId);
+    assert.equal(typeof item?.profileName, 'string');
+    assert.notEqual(item?.profileName, '');
   });
 });
 

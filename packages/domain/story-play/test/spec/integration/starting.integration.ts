@@ -286,7 +286,10 @@ describe('starting a story', () => {
 
   it('SP-13 a customization within the invention ceiling and the locks is accepted; one over the ceiling or against a lock is refused with nothing created', async () => {
     // The Bell experience: ceiling places 'compatible-additions', recommended history 'compatible-additions'.
-    const pin = h.preparedPin({ locks: ['invention.history'] });
+    const pin = h.preparedPin({
+      locks: ['invention.history'],
+      adjustments: ['invention.characters', 'invention.places'],
+    });
     const recommended = {
       characters: 'compatible-additions',
       places: 'reference-only',
@@ -311,6 +314,36 @@ describe('starting a story', () => {
     const overCeiling = custom({ ...recommended, places: 'broad' });
     const againstLock = custom({ ...recommended, history: 'broad' });
     for (const refused of [overCeiling, againstLock]) {
+      assert.deepEqual(
+        await keepsNothing(h, () =>
+          h.play.start(other, preparedStart(h, pin, refused)),
+        ),
+        { refused: 'customization_not_offered' },
+      );
+    }
+    assert.equal(await storyCount(h, other), 0);
+  });
+
+  it('SP-13 a customization the experience does not expose is refused with customization_not_offered and nothing created', async () => {
+    const pin = h.preparedPin({ adjustments: ['invention.characters'] });
+    const other = await h.participant();
+    const groups = {
+      overrides: {},
+      invention: {
+        characters: 'compatible-additions',
+        places: 'reference-only',
+        groups: 'compatible-additions',
+        worldElements: 'reference-only',
+        history: 'compatible-additions',
+      },
+      inventionPreset: 'custom',
+    } satisfies Customization;
+    const tone = {
+      ...groups,
+      invention: { ...groups.invention, groups: 'reference-only' },
+      overrides: { tone: { tags: ['wry'] } },
+    } satisfies Customization;
+    for (const refused of [groups, tone]) {
       assert.deepEqual(
         await keepsNothing(h, () =>
           h.play.start(other, preparedStart(h, pin, refused)),
@@ -438,13 +471,13 @@ describe('starting a story', () => {
     );
     const storyteller = h.storyteller([
       tools(
-        call('workspace_write', {
+        call('write_file', {
           path: 'passage.md',
-          text: 'The bell rings once.',
+          content: 'The bell rings once.',
         }),
-        call('workspace_write', {
+        call('write_file', {
           path: 'world.md',
-          text: 'The sea is shallow here.',
+          content: 'The sea is shallow here.',
         }),
       ),
       tools(
@@ -724,5 +757,52 @@ describe('starting when a fault follows the story insert', () => {
     assert.deepEqual(await snapshot(h), before);
     assert.equal(h.started.length, 0);
     assert.equal(await storyCount(h, owner), 0);
+  });
+});
+
+describe('the start offer', () => {
+  let h: Harness;
+  before(async () => {
+    h = await provision();
+  });
+  beforeEach(async () => {
+    await h.endOpenLiveOperations();
+  });
+  after(async () => {
+    await h.cleanup();
+  });
+
+  it('SP-200 reports the maximum a start must echo, and a start echoing it is admitted', async () => {
+    const owner = await h.participant();
+    const offer = admitted(await h.play.readStartOffer(owner, 'scripted'));
+    assert.equal(offer.maximum, h.policy.opening.scripted.cap);
+    assert.equal(offer.blocked, undefined);
+    admitted(
+      await h.play.start(owner, {
+        ...promptStart(h, 'A harbour at dusk.'),
+        maximum: offer.maximum,
+      }),
+    );
+  });
+
+  it('SP-200 SP-98 reads change nothing and report why a live start would be refused', async () => {
+    const live = await h.participant({
+      allowance: ALLOWANCE,
+      liveWriting: false,
+      dailySteps: 3,
+    });
+    const before = await snapshot(h);
+    assert.deepEqual(await h.play.readStartOffer(live, 'live'), {
+      maximum: h.policy.opening.live.cap,
+      blocked: 'live_writing_unavailable',
+    });
+    assert.deepEqual(await snapshot(h), before);
+  });
+
+  it('SP-200 refuses a mode that is not a mode', async () => {
+    const owner = await h.participant();
+    assert.deepEqual(await h.play.readStartOffer(owner, 'slow' as Mode), {
+      refused: 'invalid_input',
+    });
   });
 });

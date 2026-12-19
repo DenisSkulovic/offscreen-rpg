@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   attemptClearanceInput,
+  releaseInput,
   reserveInput,
   settleInput,
 } from '../../src/inputs.js';
@@ -69,4 +70,15 @@ test('USG-56 a clearance read names the operation, the attempt key and the bindi
   assert.equal(read({ binding: '' }), false);
   assert.equal(read({ attemptKey: undefined }), false);
   assert.equal(read({ extra: 1 }), false);
+});
+
+test('USG-21 a release may carry only the proof that nothing was sent', () => {
+  const release = (extra: Record<string, unknown>) =>
+    releaseInput.safeParse({ attemptId, execution: 'exec-1', ...extra })
+      .success;
+  assert.equal(release({}), true);
+  assert.equal(release({ notSent: true }), true);
+  assert.equal(release({ notSent: false }), false);
+  assert.equal(release({ notSent: 'yes' }), false);
+  assert.equal(release({ other: true }), false);
 });

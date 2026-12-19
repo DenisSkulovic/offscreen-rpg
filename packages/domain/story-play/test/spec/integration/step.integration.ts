@@ -1,7 +1,6 @@
 // Specification: the Storyteller's step (SP-50 to SP-60, SP-64).
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
-// The tool inputs used here ({ path }, { query }, {}) are the ones the interface implies;
-// E1-INTERFACE.md fixes only the input of `workspace_write` and `submit`.
+// The workspace tools are Agents' bindings (AGT-58); a file is read before it is overwritten or edited.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
@@ -108,11 +107,11 @@ function proposalSteps(
   passage = 'The lamp gutters.',
 ): ScriptedStep[] {
   const writes = Object.entries(files).map(([path, text]) =>
-    call('workspace_write', { path, text }),
+    call('write_file', { path, content: text }),
   );
   return [
     tools(
-      call('workspace_write', { path: 'passage.md', text: passage }),
+      call('write_file', { path: 'passage.md', content: passage }),
       ...writes,
     ),
     tools(
@@ -320,9 +319,9 @@ describe('the Storyteller step', () => {
     const secondA = await choose(h, ownerA, a.storyId, 1);
     const failing = h.storyteller([
       tools(
-        call('workspace_write', {
+        call('write_file', {
           path: 'draft.md',
-          text: 'A-WORKSPACE-MARKER',
+          content: 'A-WORKSPACE-MARKER',
         }),
       ),
       MODEL_FAILURE,
@@ -334,8 +333,8 @@ describe('the Storyteller step', () => {
       tools(
         call('library_search', { query: 'lantern' }),
         call('library_read', { path: 'world/secret-a.md' }),
-        call('workspace_list', {}),
-        call('workspace_read', { path: 'draft.md' }),
+        call('list_files', {}),
+        call('read_file', { path: 'draft.md' }),
       ),
       ...submitting({}),
     ]);
@@ -413,9 +412,10 @@ describe('the Storyteller step', () => {
     const nothing = requestAt(searching, 2).messages.at(-1)?.content ?? '';
     assert.ok(!nothing.includes('world/lighthouse.md'));
     assert.match(nothing, /"matches":\s*\[\s*\]/);
-    const step = await firstStep(h, owner, storyId);
+    // The searches ran in the step after the opening one.
+    const step = (await stepsOf(h, owner, storyId)).at(-1);
     const searches =
-      step.attempts[0]?.toolCalls.filter((c) => c.name === 'library_search') ??
+      step?.attempts[0]?.toolCalls.filter((c) => c.name === 'library_search') ??
       [];
     assert.deepEqual(
       searches.map((c) => c.state),
@@ -427,9 +427,11 @@ describe('the Storyteller step', () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(submitting({ text: 'Once.' }));
+    // The crash comes after the write was applied and before the next call is sent. A crash after a
+    // send would leave that call possibly sent, which SP-58 holds rather than sends again.
     const crash = await h.runAttempt(attemptId, storyteller, {
-      at: 'after_send',
-      call: 1,
+      at: 'before_send',
+      call: 2,
     });
     assert.equal(crash.state, 'interrupted');
     assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
@@ -508,13 +510,20 @@ describe('the Storyteller step', () => {
   it('SP-60 nothing is sent once the deadline has passed, and the failure is known', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
-    h.clock.advance(h.policy.opening.scripted.deadlineMs + 1);
-    const storyteller = h.storyteller(submitting({}));
+    // The deadline runs from the moment the attempt begins running (SP-197), so the clock passes it
+    // while the first call is being prepared, before anything is sent.
+    const storyteller = h.storyteller([
+      {
+        kind: 'advance_clock',
+        ms: h.policy.opening.scripted.deadlineMs + 1,
+      },
+      ...submitting({}),
+    ]);
     assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
       state: 'failed',
       reason: 'deadline',
     });
-    assert.equal(storyteller.requests.length, 0);
+    assert.ok(storyteller.sends.every((sends) => sends === 0));
     const view = admitted(await h.play.readStory(owner, storyId));
     assert.equal(
       view.continuation?.state === 'failed' ? view.continuation.reason : null,
@@ -526,7 +535,7 @@ describe('the Storyteller step', () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([
-      tools(call('workspace_write', { path: 'passage.md', text: 'Kept.' })),
+      tools(call('write_file', { path: 'passage.md', content: 'Kept.' })),
       tools(call('library_list', {})),
       ...submitting({}),
     ]);

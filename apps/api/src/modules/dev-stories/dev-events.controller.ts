@@ -1,25 +1,20 @@
-import { once } from 'node:events';
 import {
-  type BeforeApplicationShutdown,
   Controller,
   Inject,
-  type MessageEvent,
   Param,
+  Query,
   Req,
   Sse,
   SseSignal,
   UseGuards,
+  type MessageEvent,
 } from '@nestjs/common';
-import type { Database } from '@offscreen/db';
-import { createStreamLimits } from '@offscreen/story-play/progress';
-import type { DevStream } from '@offscreen/story-play/inspection';
-import { devCursorPattern } from '@offscreen/story-play/schemas';
-import type { Response } from 'express';
-import { Observable } from 'rxjs';
-import { DATABASE } from '../../database-token.js';
+import type { Auth } from '@offscreen/authn';
+import type { InspectionFrame } from '@offscreen/story-play/schemas';
+import type { Observable } from 'rxjs';
+import { z } from 'zod';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
-import type { Auth } from '@offscreen/authn';
 import { AuthOperations } from '../auth/auth-operations.js';
 import {
   AUTH,
@@ -27,128 +22,79 @@ import {
   type AuthenticatedRequest,
 } from '../auth/auth.guard.js';
 import { OwnerQueryTagGuard } from '../auth/owner-tag.guard.js';
-import { concealed, requestCorrelation } from './dev-stories-http.js';
+import { messages, served } from '../story-play/story-play.http.js';
 import {
-  DEV_OPERATIONS,
-  DEV_STORY_DEPENDENCIES,
-  type DevOperations,
-  type DevStoryDependencies,
-} from './dev-stories.providers.js';
+  frames,
+  heartbeats,
+  interleave,
+  previewFrames,
+  single,
+} from './dev-frames.js';
+import { DEV_INSPECTION, type DevInspection } from './dev-stories.providers.js';
 
-/** Pulls only while the socket accepts bytes, as the player stream does. */
-function messages(
-  stream: DevStream,
-  response: Response,
-  resumedFrom: string,
-): Observable<MessageEvent> {
-  return new Observable((subscriber) => {
-    const gone = new AbortController();
-    // Nest writes an `id:` line for every frame, and an empty one erases the browser's
-    // `Last-Event-ID`. So each frame repeats the position of the last timeline row, which
-    // only a timeline row advances and a snapshot discards.
-    let id = resumedFrom;
-    void (async () => {
-      for await (const event of stream) {
-        if (event.type === 'timeline') {
-          id = event.id;
-        } else if (event.type === 'snapshot') {
-          id = '';
-        }
-        // The heartbeat is a typed frame too: `EventSource` never sees an SSE comment.
-        subscriber.next({ type: event.type, id, data: event });
-        if (response.writableNeedDrain) {
-          await once(response, 'drain', { signal: gone.signal }).catch(
-            () => undefined,
-          );
-        }
-      }
-      subscriber.complete();
-    })().catch(() => {
-      gone.abort();
-      stream.close();
-      if (!subscriber.closed) {
-        subscriber.complete();
-      }
-    });
-    return () => {
-      gone.abort();
-      stream.close();
-    };
-  });
-}
+/** `owner` is the stream's owner-tag query field (`EventSource` sends no header). */
+const eventsQuery = z.strictObject({
+  owner: z.string().min(1),
+  attempt: uuidParam.optional(),
+});
+type EventsQuery = z.infer<typeof eventsQuery>;
 
+/**
+ * One stream for the workbench: `ready` (with the request's owner tag), `changed` per commit,
+ * `heartbeat`, and the preview batches of the attempt named by `attempt` (SP-148, SP-149).
+ */
 @Controller('dev/stories')
-export class DevEventsController implements BeforeApplicationShutdown {
-  private readonly open = new Set<DevStream>();
-  private readonly limits = createStreamLimits();
-
+export class DevEventsController {
   constructor(
-    @Inject(DATABASE) private readonly database: Database,
-    @Inject(DEV_STORY_DEPENDENCIES)
-    private readonly dependencies: DevStoryDependencies,
-    @Inject(DEV_OPERATIONS) private readonly operations: DevOperations,
+    @Inject(DEV_INSPECTION) private readonly dev: DevInspection,
     @Inject(AUTH) private readonly auth: Auth,
     private readonly sessions: AuthOperations,
   ) {}
 
-  /** Authority, its audit row and the caps are decided before any header is written. */
   @Sse(':storyId/events')
   @UseGuards(OwnerQueryTagGuard)
   async events(
     @Req() request: AuthenticatedRequest,
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
+    @Query({ schema: eventsQuery, pipes: [VALIDATE] }) query: EventsQuery,
     @SseSignal() signal: AbortSignal,
   ): Promise<Observable<MessageEvent>> {
-    const { subscriber, previewSubscriber, inspection } = this.dependencies;
     const response = request.res;
-    if (!subscriber || !response) {
+    if (!response) {
       throw new RefusalError('unavailable');
     }
-    const header = request.headers['last-event-id'];
-    const lastEventId = typeof header === 'string' ? header : undefined;
-    const stream = await concealed(() =>
-      this.operations.openDevStream(
-        {
-          db: this.database.db,
-          inspection,
-          subscriber,
-          previewSubscriber,
-          verifySession: sessionStillCurrent(this.auth, this.sessions, request),
-          readEvents: this.operations.readDevEvents,
-          limits: this.limits,
-        },
-        { userId: request.user.id },
-        storyId,
-        lastEventId,
-        {
-          owner: request.user.ownerTag,
-          requestCorrelation: requestCorrelation(),
-        },
-      ),
+    const abort = new AbortController();
+    signal.addEventListener(
+      'abort',
+      () => {
+        abort.abort();
+      },
+      { once: true },
     );
-    this.open.add(stream);
-    const end = () => {
-      this.open.delete(stream);
-      stream.close();
-    };
-    if (signal.aborted) {
-      end();
-    } else {
-      signal.addEventListener('abort', end, { once: true });
+    const developer = { userId: request.user.id };
+    const changes = served(
+      await this.dev.inspection.events(developer, storyId, abort.signal),
+    );
+    const sources: AsyncIterable<InspectionFrame>[] = [
+      frames(changes, query.owner),
+      heartbeats(abort.signal),
+    ];
+    if (query.attempt !== undefined) {
+      const previews = await this.dev.inspection.preview(
+        developer,
+        query.attempt,
+        abort.signal,
+      );
+      sources.push(
+        'refused' in previews
+          ? single({ type: 'preview-unavailable' })
+          : previewFrames(previews, query.attempt),
+      );
     }
-    return messages(
-      stream,
-
+    return messages(interleave(sources), (frame) => frame, {
       response,
-      lastEventId !== undefined && devCursorPattern.test(lastEventId)
-        ? lastEventId
-        : '',
-    );
-  }
-
-  beforeApplicationShutdown(): void {
-    for (const stream of this.open) {
-      stream.close();
-    }
+      abort,
+      stillCurrent: sessionStillCurrent(this.auth, this.sessions, request),
+    });
   }
 }

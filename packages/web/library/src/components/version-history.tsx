@@ -1,15 +1,12 @@
-import type {
-  InfiniteData,
-  UseInfiniteQueryResult,
-} from '@tanstack/react-query';
-import type { ArchiveHistory } from '@offscreen/story-play/schemas';
+import type { UseQueryResult } from '@tanstack/react-query';
+import type { LibraryHistory } from '@offscreen/story-play/schemas';
 import { archiveHref, type OpenDocument } from '../address';
-import { Loading, NextPage, ReadFailure, readOnClick } from './read-status';
+import { Loading, ReadFailure, readOnClick } from './read-status';
 import { SelectionLink } from './selection-link';
 
-type History = UseInfiniteQueryResult<InfiniteData<ArchiveHistory>>;
+type History = UseQueryResult<LibraryHistory>;
 
-/** The history region: the open document's versions up to the shown publication, newest first. */
+/** The history region: the open document's versions up to the shown passage, newest first. */
 export function VersionHistory({
   storyId,
   open,
@@ -33,7 +30,7 @@ function VersionHistoryBody({
   if (history.isPending) {
     return <Loading label="Loading the version history" />;
   }
-  if (history.isError && !history.isFetchNextPageError) {
+  if (history.isError) {
     return (
       <ReadFailure
         title="The version history could not be read"
@@ -42,10 +39,11 @@ function VersionHistoryBody({
       />
     );
   }
-  const versions = history.data.pages.flatMap((page) => page.versions);
-  const hasEarlierVersions =
-    history.hasNextPage ||
-    versions.some((version) => version.versionId !== open.versionId);
+  // Oldest first in the read; the list shows the newest first.
+  const versions = history.data.toReversed();
+  const hasEarlierVersions = versions.some(
+    (version) => version.versionId !== open.versionId,
+  );
   return (
     <>
       {hasEarlierVersions ? null : (
@@ -53,28 +51,22 @@ function VersionHistoryBody({
       )}
       <ul className="space-y-1">
         {versions.map((version) => (
-          <li key={`${version.versionId}:${String(version.fromEdition)}`}>
+          <li key={version.versionId}>
             <SelectionLink
               href={archiveHref(storyId, {
-                publicationId: version.publicationId,
+                passage: version.passage,
                 open: {
                   documentId: open.documentId,
                   versionId: version.versionId,
-                  start: 0,
                 },
               })}
               isCurrent={version.versionId === open.versionId}
             >
-              Edition {String(version.fromEdition)}: {version.path}
+              Version from passage {String(version.passage)}
             </SelectionLink>
           </li>
         ))}
       </ul>
-      <NextPage
-        read={history}
-        label="Older versions"
-        failure="Older versions could not be read"
-      />
     </>
   );
 }

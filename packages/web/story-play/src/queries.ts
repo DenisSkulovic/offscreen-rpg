@@ -3,33 +3,28 @@ import {
   type QueryClient,
   queryOptions,
 } from '@tanstack/react-query';
+import { z } from 'zod';
+import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
 import {
-  archivePageSchema,
-  commandQuoteResponseSchema,
-  type CommandQuoteRequest,
-  operationViewSchema,
-  problemSchema,
-  type Publication,
-  publicationPageSchema,
-  publicationSchema,
+  passagePageSchema,
+  passageSchema,
   type StoryView,
   storyViewSchema,
 } from '@offscreen/story-play/schemas';
-import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
+import { acknowledgementSchema, problemSchema } from './wire';
 
 interface CallOptions {
   ownerTag: string;
-  method?: 'GET' | 'POST' | 'PUT';
+  method?: 'GET' | 'POST';
   body?: unknown;
   signal?: AbortSignal | undefined;
   expectedStatus?: number;
-  quoteToken?: string | undefined;
 }
 
 function call<T>(
   path: string,
   schema: JsonParser<T>,
-  { ownerTag, method, body, signal, expectedStatus, quoteToken }: CallOptions,
+  { ownerTag, method, body, signal, expectedStatus }: CallOptions,
 ): Promise<T> {
   return requestJson({
     path: `/api/stories/${path}`,
@@ -40,7 +35,6 @@ function call<T>(
     ...(body !== undefined ? { body } : {}),
     ...(signal ? { signal } : {}),
     ...(expectedStatus !== undefined ? { expectedStatus } : {}),
-    ...(quoteToken !== undefined ? { quoteToken } : {}),
   });
 }
 
@@ -66,10 +60,8 @@ const segment = encodeURIComponent;
 export const storyKeys = {
   story: (ownerTag: string, storyId: string) =>
     [ownerTag, 'story', storyId, 'view'] as const,
-  publications: (ownerTag: string, storyId: string) =>
-    [ownerTag, 'story', storyId, 'publications'] as const,
-  quote: (ownerTag: string, storyId: string, request: QuoteTuple) =>
-    [ownerTag, 'story', storyId, 'quote', request] as const,
+  passages: (ownerTag: string, storyId: string) =>
+    [ownerTag, 'story', storyId, 'passages'] as const,
   /** Outlives the story snapshot, so it sits outside the `story` prefix. */
   refusal: (ownerTag: string, storyId: string) =>
     [ownerTag, 'story-refusal', storyId] as const,
@@ -108,13 +100,13 @@ function refuseStory(client: QueryClient, ownerTag: string, storyId: string) {
     REFUSED,
   );
   client.removeQueries({
-    queryKey: storyKeys.publications(ownerTag, storyId),
+    queryKey: storyKeys.passages(ownerTag, storyId),
   });
 }
 
 /*
  * Ordering is Query's own: a newer read cancels the older one, and a cancelled `queryFn`
- * has no side effect, even if the transport answered anyway. `version` is never ordered.
+ * has no side effect, even if the transport answered anyway.
  */
 export function storyViewOptions(
   ownerTag: string,
@@ -142,13 +134,7 @@ export function storyViewOptions(
       client.removeQueries({
         queryKey: storyKeys.refusal(ownerTag, storyId),
       });
-      const cached = client.getQueryData<StorySnapshot>(
-        storyKeys.story(ownerTag, storyId),
-      );
-      // Equal versions keep the same object: no re-render and no focus change.
-      return cached?.kind === 'story' && cached.view.version === view.version
-        ? cached
-        : { kind: 'story', view };
+      return { kind: 'story', view };
     },
     ...(initial && {
       initialData: { kind: 'story', view: initial },
@@ -188,42 +174,42 @@ async function readHistory<T>(
   }
 }
 
-export type HistoryPage =
+export type PassagePage =
   | {
       kind: 'page';
-      publications: Publication[];
-      nextCursor?: string | undefined;
+      items: z.infer<typeof passagePageSchema>['items'];
+      next?: string | undefined;
     }
   | Refused;
 
-export function publicationPagesOptions(ownerTag: string, storyId: string) {
+/** Newest first; `before` is the server's cursor. */
+export function passagePagesOptions(ownerTag: string, storyId: string) {
   return infiniteQueryOptions({
-    queryKey: storyKeys.publications(ownerTag, storyId),
-    queryFn: ({ client, signal, pageParam }): Promise<HistoryPage> =>
+    queryKey: storyKeys.passages(ownerTag, storyId),
+    queryFn: ({ client, signal, pageParam }): Promise<PassagePage> =>
       readHistory(client, signal, ownerTag, storyId, async () => {
-        const query = pageParam ? `?cursor=${segment(pageParam)}` : '';
+        const query = pageParam ? `?before=${segment(pageParam)}` : '';
         const page = await call(
-          `${segment(storyId)}/publications${query}`,
-          publicationPageSchema,
+          `${segment(storyId)}/passages${query}`,
+          passagePageSchema,
           { ownerTag, signal },
         );
         return { kind: 'page' as const, ...page };
       }),
     initialPageParam: '',
-    getNextPageParam: (last) =>
-      last.kind === 'page' ? last.nextCursor : undefined,
+    getNextPageParam: (last) => (last.kind === 'page' ? last.next : undefined),
     staleTime: 30_000,
     retry: retryTransient,
   });
 }
 
-export function publicationOptions(
+export function passageOptions(
   ownerTag: string,
   storyId: string,
-  sequence: number,
+  number: number,
 ) {
   return queryOptions({
-    queryKey: [...storyKeys.publications(ownerTag, storyId), sequence],
+    queryKey: [...storyKeys.passages(ownerTag, storyId), number],
     queryFn: ({ client, signal }) =>
       readHistory(
         client,
@@ -231,10 +217,10 @@ export function publicationOptions(
         ownerTag,
         storyId,
         async () => ({
-          kind: 'publication' as const,
-          publication: await call(
-            `${segment(storyId)}/publications/${String(sequence)}`,
-            publicationSchema,
+          kind: 'passage' as const,
+          passage: await call(
+            `${segment(storyId)}/passages/${String(number)}`,
+            passageSchema,
             { ownerTag, signal },
           ),
         }),
@@ -245,95 +231,53 @@ export function publicationOptions(
   });
 }
 
-type WithoutKey<T> = T extends unknown ? Omit<T, 'commandKey'> : never;
-/** The purpose and exact tuple a quote is bound to. */
-export type QuoteTuple = WithoutKey<CommandQuoteRequest>;
+/** The body of a command: the passage and option it names, or the attempt, and the maximum. */
+export type CommandBody =
+  | { kind: 'choose'; passage: number; option: number; maximum: string }
+  | { kind: 'retry'; attemptId: string; maximum: string };
 
-/** A quote has no effect. Each one is bound to the new command key it returns. */
-export function requestQuote(
+/** A command is sent once; its 202 body is only an acknowledgement. */
+export function postCommand(
   ownerTag: string,
   storyId: string,
-  request: QuoteTuple,
-  signal?: AbortSignal,
+  command: CommandBody,
 ) {
-  return call(`${segment(storyId)}/quotes`, commandQuoteResponseSchema, {
+  const path =
+    command.kind === 'choose'
+      ? `${segment(storyId)}/passages/${String(command.passage)}/choice`
+      : `${segment(storyId)}/attempts/${segment(command.attemptId)}/retry`;
+  const body =
+    command.kind === 'choose'
+      ? { option: command.option, maximum: command.maximum }
+      : { maximum: command.maximum };
+  return call(path, acknowledgementSchema, {
     ownerTag,
     method: 'POST',
-    body: { ...request, commandKey: crypto.randomUUID() },
-    signal,
+    body,
+    expectedStatus: 202,
   });
-}
-
-/** The maximum shown on a control. It is replaced only by a click or a new tuple. */
-export function quoteOptions(
-  ownerTag: string,
-  storyId: string,
-  request: QuoteTuple,
-) {
-  return queryOptions({
-    queryKey: storyKeys.quote(ownerTag, storyId, request),
-    queryFn: ({ signal }) => requestQuote(ownerTag, storyId, request, signal),
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: false,
-  });
-}
-
-const COMMAND_PATHS = {
-  decision: 'decisions',
-  'opening-start': 'opening-start',
-  retry: 'retries',
-} as const;
-
-/** The 202 receipt is only an acknowledgement; its fields are read again from the story. */
-export function putCommand(
-  ownerTag: string,
-  storyId: string,
-  purpose: QuoteTuple['purpose'],
-  operationId: string,
-  body: unknown,
-  receiptSchema: JsonParser<unknown>,
-) {
-  return call(
-    `${segment(storyId)}/${COMMAND_PATHS[purpose]}/${segment(operationId)}`,
-    receiptSchema,
-    { ownerTag, method: 'PUT', body, expectedStatus: 202 },
-  );
-}
-
-export function getOperation(
-  ownerTag: string,
-  storyId: string,
-  operationId: string,
-  /** The command's own quote; once expired it lets the server prove non-admission. */
-  quoteToken?: string,
-) {
-  return call(
-    `${segment(storyId)}/operations/${segment(operationId)}`,
-    operationViewSchema,
-    { ownerTag, quoteToken },
-  );
 }
 
 /**
- * Whether this deployment serves this story's archive. Any refusal, including the 404 of a
- * deployment without the routes, means no link. Asked again after a new passage.
+ * Whether this deployment serves the story's archive at this passage. Any refusal, including
+ * the 404 of a deployment without the routes, means no link. Asked again after a new passage.
  */
 export function archiveAvailableOptions(
   ownerTag: string,
   storyId: string,
-  publicationId: string | null,
+  passage: number | null,
 ) {
   return queryOptions({
-    queryKey: [ownerTag, 'story', storyId, 'archive', publicationId],
+    queryKey: [ownerTag, 'story', storyId, 'archive', passage],
     queryFn: async ({ signal }) => {
-      await call(`${segment(storyId)}/archive?limit=1`, archivePageSchema, {
-        ownerTag,
-        signal,
-      });
+      await call(
+        `${segment(storyId)}/passages/${String(passage)}/library`,
+        z.unknown() as JsonParser<unknown>,
+        { ownerTag, signal },
+      );
       return true;
     },
+    enabled: passage !== null,
     retry: false,
     staleTime: Infinity,
   });

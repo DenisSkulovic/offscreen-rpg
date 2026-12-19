@@ -32,6 +32,12 @@ const ceiling = {
 
 export type { Preset };
 
+/** The creative settings a prompt start sends: the preset's levels, without a ceiling (SP-11). */
+export function customizationFor(preset: Preset) {
+  const { inventionCeiling: _ceiling, ...customization } = settingsFor(preset);
+  return customization;
+}
+
 /** The settings a custom world sends for a preset. */
 export function settingsFor(preset: Preset) {
   const invention = expandPreset(preset, ceiling);

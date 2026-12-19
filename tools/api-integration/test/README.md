@@ -9,6 +9,7 @@
 | --- | --- | --- |
 | Disabled email routes | `auth-email-disabled.test.ts` | Ephemeral listener and admission |
 | API startup | `bootstrap.test.ts` | Ephemeral HTTP, health, removed routes, error redaction |
+| Story journey | `story-journey.integration.ts` | Over a running stack with a scripted route: start, replayed start, passage 1, choose, passage 2 (`API_ORIGIN`, `API_COOKIE`, `API_OWNER_TAG`, `STARTER_PIN`; not run by `test`) |
 | Native authentication | `auth-native.integration.ts` (`test:native`) | Real API, Better Auth and PostgreSQL with a GitHub stand-in on `fetch`: sign-in and sign-out through the mount, 503 for an unavailable identity store, the sanitized raw-mount boundary, and shutdown waiting for a stalled callback with a disconnected client |
 
 Helpers live beside them.

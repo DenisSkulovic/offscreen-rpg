@@ -10,7 +10,7 @@ Let a participant read their story and steer it, with every state of continuing 
 
 **The current passage.** Constrained by [the current passage](../../../docs/product/experience/reading-and-choosing.md#the-current-passage).
 
-- **SPW-1** The screen shows the current published passage in full, as text, in order, with its title when it has one. (not built: the publication carries no title)
+- **SPW-1** The screen shows the current published passage in full, as text, in order, with its title when it has one.
 - **SPW-2** Every current option appears exactly once, in one group, never clipped or inside a nested scroll; a long passage or enlarged text makes the page grow.
 - **SPW-4** The journal and the story archive are reachable from the screen without competing with the current passage; the archive link appears only where the archive answers.
 
@@ -18,7 +18,7 @@ Let a participant read their story and steer it, with every state of continuing 
 
 - **SPW-5** Each option shows the maximum the next step may draw from the participant's allowance, as the story view reports it ([SP-91](../../domain/story-play/REQUIREMENTS.md#reading-a-story)). Choosing sends that maximum with the choice, as the participant's agreement ([SP-32](../../domain/story-play/REQUIREMENTS.md#admitting-a-step)). (not built: the screen obtains a signed quote)
 - **SPW-6** Choosing shows at once that the choice was received, and every option stops looking choosable while the next passage is written.
-- **SPW-7** If the server refuses a choice with `maximum_changed`, the screen says that nothing was admitted, shows the new maximum and asks the participant to choose again. (not built)
+- **SPW-7** If the server refuses a choice with `maximum_changed`, the screen says that nothing was admitted, shows the new maximum and asks the participant to choose again.
 - **SPW-8** A choice is sent once, identified by the story, the passage and the option it names; it is never paused for a reconnect, queued, retried or replayed ([durability and recovery](../../../docs/system/durability-and-recovery.md#required-behavior)).
 - **SPW-9** Before a choice is sent, a record of it is written to the tab's storage; if the record cannot be written, nothing is sent and the participant is told.
 - **SPW-10** The record is parsed with a schema when read. If it cannot be read, it is kept, no paid control can be used and the participant is told ([stack web](../../../.agents/rules/stack-web.md#state-and-data)).
@@ -35,7 +35,7 @@ Let a participant read their story and steer it, with every state of continuing 
 - **SPW-18** Taking longer than expected: writing is still under way past the usual time, presented as neither failure nor success. (not built: the threshold is not settled, see below)
 - **SPW-19** Charge uncertain: whether the step was charged is not yet known. (not built: the story read does not say when a charge is uncertain)
 - **SPW-20** Allowance used up: the allowance shared across the participant's stories cannot pay; the choice is not shown as accepted, and a one-time allowance is never presented as renewing.
-- **SPW-21** Live writing not available, and daily steps used up with when the participant can continue: each named as such, never as failure or as an exhausted allowance. (not built: the API does not return these refusals)
+- **SPW-21** Live writing not available, and daily steps used up with when the participant can continue: each named as such, never as failure or as an exhausted allowance.
 - **SPW-22** Offline: a lost connection is shown as such, not as a story outcome.
 - **SPW-23** Out of date: options of a passage the story has moved past are inert, choosing one does nothing, and the current passage is shown.
 - **SPW-40** A response to an older read never replaces what a newer read showed.

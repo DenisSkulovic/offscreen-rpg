@@ -100,12 +100,14 @@ How each hosted transport meets the host statements. A source is written here wi
 
 **Story Play.** Runs Story Play's Workflows and Activities on Temporal. Constrained by the [Story Play requirements](../../packages/domain/story-play/REQUIREMENTS.md) and [Redis progress hints](../../docs/decisions/0009-redis-progress-hints.md).
 
-- **WRK-50** A scripted writer route is accepted only in the `development-poc` deployment, and only with a `MODELS_SCRIPT_MODULE` that exports `script` ([scripted mode is development-only](../../packages/domain/story-play/REQUIREMENTS.md#execution-modes)).
+- **WRK-50** A scripted writer route is accepted only in the `development-poc` deployment, and only with a `MODELS_SCRIPT_MODULE` that exports `script` and `generation`: the scripted provider's answer to a request, and its record of each generation, which Models reads to qualify a scripted step's charge as it reads a supplier's (MOD-37) ([scripted mode is development-only](../../packages/domain/story-play/REQUIREMENTS.md#execution-modes)).
 - **WRK-51** No writer route has a default, and a live route is accepted only with a provider key.
 - **WRK-52** A preview channel is accepted only in the `development-poc` deployment, and only with a Redis user other than the cache's ([0009](../../docs/decisions/0009-redis-progress-hints.md)).
 - **WRK-53** Development inspectors are accepted only in the `development-poc` deployment ([development inspection](../../packages/domain/story-play/REQUIREMENTS.md#development-inspection)).
 - **WRK-54** Agent tracing starts only in the `development-poc` deployment, after the role has started. Absent settings leave it off; invalid settings or a failed start leave it off with a fixed diagnostic, and the role keeps running.
 - **WRK-55** When tracing is on, each Activity of the role reaches the tracer, and tracing is shut down after the rest of the role's resources are closed.
+- **WRK-60** The role registers the attempt Workflow and Activities and the recovery Workflow and Activity, and at start ensures Story Play's recovery schedule on its task queue ([SP-110](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)); the Workers of a deployment may all do so. A schedule that cannot be ensured fails startup.
+- **WRK-61** The role reads the starter content release from the directory `STARTER_CONTENT_DIR` names; without it, or with a release that cannot be read, the process refuses to start (WRK-2). The deployment sets it to the same release the API serves.
 
 ## Invariants
 

@@ -1,7 +1,7 @@
 {
   "format": "offscreen.narrative-start.v1",
   "key": "bell-beneath-the-tide",
-  "version": 1,
+  "version": 2,
   "title": "The Bell Beneath the Tide",
   "summary": "A small original narrative-only composition at a location-centered coastal settlement, with three foundation documents, a verbatim opening, and three offered intentions.",
   "start": "START.md",
@@ -42,6 +42,11 @@
     "history": "compatible-additions"
   },
   "inventionPreset": "custom",
+  "adjustments": [
+    "writer-settings",
+    "invention.characters",
+    "invention.history"
+  ],
   "locks": [],
   "recommendedProfile": {
     "key": "novelist",
