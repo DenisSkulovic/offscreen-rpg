@@ -35,6 +35,7 @@ The 2026-12-19 audit at `e6c836bb8` ([evidence](evidence/)) found the rules most
 | [HEALTH-13](health-13-hook-fresh-worktree/ISSUE.md)     | **Done.** Pre-commit builds what the staged change affects before type-aware lint, so a fresh worktree can commit                                                                       | HEALTH-09                                     |
 | [HEALTH-12](health-12-tooling-structure-debt/ISSUE.md)  | **Done.** `tools/` and `scripts/` meet the structure rules (108 findings to 3, all in the protected gate script), with characterization tests for the stack scripts                     | HEALTH-09                                     |
 | [HEALTH-15](health-15-kind-manager-tests/ISSUE.md)      | **Done.** The Kind manager and release tests run in `release:check`, and the stale foreign-context test is corrected                                                                    | HEALTH-14                                     |
+| [HEALTH-17](health-17-gate-structure/ISSUE.md)          | **Done.** The structure gate script has no nested ternary; its max-lines finding stays because the gate runs as one file over stdin                                                     | HEALTH-15                                     |
 
 Order: 06 first, because every landing now waits for CI (owner, 2026-12-19); done. Next 03 and 04. HEALTH-05 (local hooks) was absorbed into 06, which builds the hooks on the shared cache.
 

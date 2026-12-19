@@ -183,13 +183,15 @@ const dependencies = (m) => ({
   devDependencies: tools(m?.devDependencies),
   optionalDependencies: tools(m?.optionalDependencies),
 });
+const compare = (a, b) => {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+};
 // Key order is not meaning: objects compare with sorted keys.
 const canonical = (value) =>
   JSON.stringify(value, (_, v) =>
     v && typeof v === 'object' && !Array.isArray(v)
-      ? Object.fromEntries(
-          Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-        )
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => compare(a, b)))
       : v,
   );
 const settings = (revision) => {
@@ -332,6 +334,15 @@ const reviewedInherited =
   authorized === undefined ? undefined : inheritedAt(reference);
 const candidateInherited = inheritedAt();
 let inherited = candidateInherited ?? [];
+const candidateProblems = (list) => {
+  if (list === undefined)
+    return [`${INHERITED} is missing; an empty allowance is [].`];
+  if (list === null)
+    return [
+      `${INHERITED} must be a sorted array of unique workspace directories.`,
+    ];
+  return [];
+};
 const inheritedProblems = [
   ...(targetInherited === null
     ? [`${INHERITED} at the target is malformed.`]
@@ -341,11 +352,7 @@ const inheritedProblems = [
         `${INHERITED} is missing or malformed at the reviewed revision ${authorized}.`,
       ]
     : []),
-  ...(candidateInherited === undefined
-    ? [`${INHERITED} is missing; an empty allowance is [].`]
-    : candidateInherited === null
-      ? [`${INHERITED} must be a sorted array of unique workspace directories.`]
-      : []),
+  ...candidateProblems(candidateInherited),
 ];
 const unallowed = inheritedProblems.length
   ? []
