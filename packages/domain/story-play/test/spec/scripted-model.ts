@@ -61,6 +61,25 @@ function textOf(content: unknown): string {
   return '';
 }
 
+/** Agents hands the task to the model as the JSON `{ mission, input }`; the input is what the product composed. */
+function taskInput(content: string): string {
+  try {
+    const task: unknown = JSON.parse(content);
+    if (
+      typeof task === 'object' &&
+      task !== null &&
+      'mission' in task &&
+      'input' in task &&
+      typeof task.input === 'string'
+    ) {
+      return task.input;
+    }
+  } catch {
+    // Not the task envelope.
+  }
+  return content;
+}
+
 /** The decoded model input of one wire: system text, messages and the offered tool names. */
 export function decodeWire(wire: Uint8Array): ModelRequest {
   const body: unknown = JSON.parse(DECODER.decode(wire));
@@ -73,7 +92,7 @@ export function decodeWire(wire: Uint8Array): ModelRequest {
     const item = typeof message === 'object' && message !== null ? message : {};
     return {
       role: 'role' in item ? String(item.role) : '',
-      content: 'content' in item ? textOf(item.content) : '',
+      content: 'content' in item ? taskInput(textOf(item.content)) : '',
     };
   });
   const offered: unknown[] =
@@ -279,10 +298,15 @@ function answer(
 ): Response {
   const step = state.steps[position];
   const effect = `gen-${String(index + 1)}-${Math.random().toString(36).slice(2, 10)}`;
-  if (step === undefined || step.kind === 'failure') {
+  if (step === undefined) {
     return new Response('upstream error', { status: 500 });
   }
   switch (step.kind) {
+    case 'failure':
+      // A step the supplier charged and recorded whose answer Models refuses (a call to a tool the
+      // step does not offer), so the failure is known; a bare HTTP error would be unknown (MOD-18).
+      KIND_OF_EFFECT.set(effect, { kind: step.kind, cost: COST });
+      return completion(effect, [{ name: 'not_offered', input: {} }]);
     case 'tools':
       KIND_OF_EFFECT.set(effect, { kind: step.kind, cost: COST });
       return completion(effect, step.calls);
