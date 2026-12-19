@@ -324,9 +324,13 @@ describe(
           },
         );
         assert.equal(chosen.status, 202, JSON.stringify(chosen.body));
-        const frame = await chunk(reader);
-        assert.ok(frame && !frame.done, 'no notice after the choice');
-        const text = new TextDecoder().decode(frame.value);
+        // A transport flush (a bare newline) is not an event: read on to the first frame.
+        let text = '';
+        for (let reads = 0; reads < 5 && !/data:/.test(text); reads += 1) {
+          const frame = await chunk(reader);
+          assert.ok(frame && !frame.done, 'no notice after the choice');
+          text += new TextDecoder().decode(frame.value);
+        }
         assert.match(text, /event: message|data:/);
         assert.ok(!/ready/.test(text), text);
         assert.ok(text.includes(storyId));

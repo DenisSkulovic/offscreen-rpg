@@ -10,11 +10,6 @@ import { BaseExceptionFilter } from '@nestjs/core';
 import { AuthorityDenied } from '@offscreen/stories';
 import type { Logger } from '@offscreen/observability';
 import { CodecBusyError } from '@offscreen/text-versioning';
-import {
-  StoryPlayOutcomeUnknown,
-  StoryPlayUnavailable,
-  SubscriptionLimitReached,
-} from '@offscreen/story-play';
 import type { Request, Response } from 'express';
 import {
   REFUSAL_STATUS,
@@ -73,15 +68,6 @@ function classify(exception: unknown): Problem {
   // Concealment: a denied membership and a missing resource are one body.
   if (exception instanceof AuthorityDenied) {
     return refusal('not_available');
-  }
-  if (exception instanceof SubscriptionLimitReached) {
-    return refusal('rate_limited');
-  }
-  if (exception instanceof StoryPlayUnavailable) {
-    return refusal('unavailable');
-  }
-  if (exception instanceof StoryPlayOutcomeUnknown) {
-    return refusal('outcome_unknown');
   }
   if (exception instanceof CodecBusyError) {
     return refusal('content_busy');

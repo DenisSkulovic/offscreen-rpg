@@ -62,6 +62,8 @@ export const refuse = (
 
 /** The lock or the database was not available; the command did nothing (SP-38). */
 export class StoryPlayUnavailable extends Error {
+  /** The refusal a host answers with; a code survives a second copy of this module, a class does not. */
+  readonly code = 'unavailable';
   constructor(reason: string, options?: ErrorOptions) {
     super(`story play unavailable: ${reason}`, options);
     this.name = 'StoryPlayUnavailable';
@@ -70,6 +72,7 @@ export class StoryPlayUnavailable extends Error {
 
 /** The commit was not acknowledged; the client repeats the command (SP-22). */
 export class StoryPlayOutcomeUnknown extends Error {
+  readonly code = 'outcome_unknown';
   constructor() {
     super('the command outcome is unknown; repeat the command');
     this.name = 'StoryPlayOutcomeUnknown';
