@@ -2,6 +2,7 @@
 import {
   choosePrepared,
   openLink,
+  PREPARED_OPENING_TITLE,
   premiseBox,
   startButton,
   startPosts,
@@ -23,7 +24,11 @@ test('a prepared experience opens with Play and nothing to fill in', async ({
   await expect(openLink(page)).toBeVisible();
   expect(posts).toHaveLength(1);
   await openLink(page).click();
-  await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
+  await expect(
+    page
+      .getByRole('article')
+      .getByRole('heading', { name: PREPARED_OPENING_TITLE }),
+  ).toBeVisible();
 });
 
 test('closing the tab after the start was sent recovers from the server', async ({

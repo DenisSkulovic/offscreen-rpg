@@ -10,7 +10,7 @@ Let a participant read their story and steer it, with every state of continuing 
 
 **The current passage.** Constrained by [the current passage](../../../docs/product/experience/reading-and-choosing.md#the-current-passage).
 
-- **SPW-1** The screen shows the current published passage in full, as text, in order, with its title when it has one. (not built: the publication carries no title)
+- **SPW-1** The screen shows the current published passage in full, as text, in order, with its title when it has one.
 - **SPW-2** Every current option appears exactly once, in one group, never clipped or inside a nested scroll; a long passage or enlarged text makes the page grow.
 - **SPW-4** The journal and the story archive are reachable from the screen without competing with the current passage; the archive link appears only where the archive answers.
 

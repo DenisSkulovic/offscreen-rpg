@@ -2,7 +2,11 @@
 // A story of two hundred passages cannot be played through the scripted stack, so the browser checks
 // the part the participant sees: a chosen option leads to the next passage and the Journal shows the
 // earlier passage exactly as published. The recall by research is checked by the Story Play suites.
-import { choosePrepared, startAndOpen } from '../fixtures/first-story';
+import {
+  choosePrepared,
+  PREPARED_OPENING_TITLE,
+  startAndOpen,
+} from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
 
 test('the Journal shows an earlier passage exactly as it was published', async ({
@@ -23,6 +27,6 @@ test('the Journal shows an earlier passage exactly as it was published', async (
   });
   await page.getByRole('link', { name: 'Journal' }).click();
   await expect(
-    page.getByRole('article').filter({ hasText: 'Passage 1' }),
+    page.getByRole('article').filter({ hasText: PREPARED_OPENING_TITLE }),
   ).toHaveText(first, { useInnerText: true });
 });

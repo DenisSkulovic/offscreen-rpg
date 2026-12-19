@@ -48,12 +48,19 @@ export async function choosePrepared(
   await showCost(page);
 }
 
-/** Starts the story the form describes and waits for the playable story's passage 1. */
+/** The prepared experience's opening passage carries its title (SPW-1, SP-61). */
+export const PREPARED_OPENING_TITLE = 'The Bell Beneath the Tide';
+
+/** Starts the prepared story the form describes and waits for its titled opening passage. */
 export async function startAndOpen(page: Page): Promise<void> {
   await startButton(page).click();
   await page.waitForURL(/\/stories\/starts\//);
   await openLink(page).click();
-  await expect(page.getByRole('heading', { name: 'Passage 1' })).toBeVisible();
+  await expect(
+    page
+      .getByRole('article')
+      .getByRole('heading', { name: PREPARED_OPENING_TITLE }),
+  ).toBeVisible();
 }
 
 /** Records every POST that starts a story. */
