@@ -24,7 +24,9 @@ const PUBLISH_RUN_TIMEOUT_MS = 10 * 60_000;
 const paid = proxyActivities<AttemptActivities>({
   startToCloseTimeout: RUN_TIMEOUT,
   heartbeatTimeout: HEARTBEAT_TIMEOUT,
-  retry: { maximumAttempts: 1 },
+  // SP-50: a lost Worker is retried in the same run, which replays from the recorded calls and
+  // tool rows under the same execution; a send is never repeated without proven release (SP-67).
+  retry: { maximumAttempts: 3, initialInterval: '5 seconds' },
   cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
 });
 const publication = proxyActivities<AttemptActivities>({
