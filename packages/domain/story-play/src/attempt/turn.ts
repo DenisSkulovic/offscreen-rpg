@@ -132,10 +132,16 @@ export async function runStoryteller(
     ports,
   );
   const result = generator.stopped() ?? resultOf(outcome.code);
-  // SP-46: a work limit that ends the attempt after its last submission was refused is an invalid proposal.
-  return submission.refused &&
+  // SP-46: the work ran out (a limit, or a final step that did not submit, AGT-9); that is an invalid
+  // proposal only when the last submission was refused.
+  const ranOut =
     result.kind === 'failed' &&
-    result.reason === 'work_limit'
-    ? { kind: 'failed', reason: 'invalid_proposal' }
-    : result;
+    (result.reason === 'work_limit' || outcome.code === 'invalid-proposal');
+  if (!ranOut) {
+    return result;
+  }
+  return {
+    kind: 'failed',
+    reason: submission.refused ? 'invalid_proposal' : 'work_limit',
+  };
 }
