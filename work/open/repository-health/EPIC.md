@@ -32,6 +32,7 @@ The 2026-12-19 audit at `e6c836bb8` ([evidence](evidence/)) found the rules most
 | [HEALTH-10](health-10-coverage-admission/ISSUE.md)      | Coverage comes from the ordinary test run; CI refuses a drop against `main`'s numbers; existing gaps reported                                                                           | HEALTH-08                                     |
 | [HEALTH-11](health-11-temporal-port-flake/ISSUE.md)     | **Done.** The launcher test's port helper no longer reissues a port, so the Temporal setup test stops colliding with Redis's                                                            | HEALTH-09                                     |
 | [HEALTH-14](health-14-review-change-fixture/ISSUE.md)   | **Done.** The change-review test builds a temporary Git repository and runs in the package's unit pass                                                                                  | HEALTH-09                                     |
+| [HEALTH-13](health-13-hook-fresh-worktree/ISSUE.md)     | **Done.** Pre-commit builds what the staged change affects before type-aware lint, so a fresh worktree can commit                                                                       | HEALTH-09                                     |
 
 Order: 06 first, because every landing now waits for CI (owner, 2026-12-19); done. Next 03 and 04. HEALTH-05 (local hooks) was absorbed into 06, which builds the hooks on the shared cache.
 

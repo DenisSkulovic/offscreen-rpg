@@ -9,6 +9,13 @@ cd "$(git rev-parse --show-toplevel)"
 export NODE_OPTIONS="${NODE_OPTIONS:-} --max-old-space-size=6144"
 git diff --cached --name-only --diff-filter=ACMR -z |
   xargs -0 -r pnpm -s exec prettier --check --cache --cache-strategy content --ignore-unknown
+lint_files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.mjs' '*.cjs')
+[ -z "$lint_files" ] && exit 0
+# Type-aware lint resolves workspace packages through their dist/. Build the packages with staged
+# or uncommitted changes and their dependencies first: a cache hit in a built worktree, a real
+# build in a fresh one. A failed build shows its compiler output.
+out=$(TURBO_PRINT_VERSION_DISABLED=1 pnpm -s exec turbo run build --filter='[HEAD]' --output-logs=errors-only 2>&1) ||
+  { printf '%s\n' "$out" >&2; exit 1; }
 # The suppressions file of product code, as `lint:root` uses; the structure gate keeps its own.
 git diff --cached --name-only --diff-filter=ACMR -z -- '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.mjs' '*.cjs' |
   xargs -0 -r pnpm -s exec eslint --max-warnings 0 --no-warn-ignored \
