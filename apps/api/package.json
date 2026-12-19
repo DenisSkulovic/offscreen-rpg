@@ -20,6 +20,7 @@
     "start": "bash ../../scripts/dev.sh api-start",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
+    "test:integration": "pnpm -C ../../packages/domain/story-play exec tsc -p test/spec/tsconfig.json && node --test --test-concurrency=1 test/integration/*.integration.mjs",
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
