@@ -99,17 +99,8 @@ function withRunOut(
   };
 }
 
-/**
- * The Storyteller's turn (SP-50, SP-60): Agents' turn over this attempt's tools and its guarded
- * model calls. A step's outcome is read from the database by `runModelCall`, never from memory,
- * so a rerun after a crash replays what was recorded. `signal` cancels the turn from outside.
- */
-export async function runStoryteller(
-  deps: AttemptDeps,
-  context: AttemptContext,
-  deadlineAt: number,
-  signal: AbortSignal,
-): Promise<TurnResult> {
+/** The Storyteller's tools for this step, composed with the mode's work limits. */
+async function composeStoryteller(deps: AttemptDeps, context: AttemptContext) {
   const { db } = deps.config;
   const bindings: LocalToolBinding[] = [
     ...(await stepToolBindings({
@@ -129,6 +120,25 @@ export async function runStoryteller(
   if (!composed.ok) {
     throw new Error(`the Storyteller does not compose: ${composed.code}`);
   }
+  return { bindings, composed, policy };
+}
+
+/**
+ * The Storyteller's turn (SP-50, SP-60): Agents' turn over this attempt's tools and its guarded
+ * model calls. A step's outcome is read from the database by `runModelCall`, never from memory,
+ * so a rerun after a crash replays what was recorded. `signal` cancels the turn from outside.
+ */
+export async function runStoryteller(
+  deps: AttemptDeps,
+  context: AttemptContext,
+  deadlineAt: number,
+  signal: AbortSignal,
+): Promise<TurnResult> {
+  const { db } = deps.config;
+  const { bindings, composed, policy } = await composeStoryteller(
+    deps,
+    context,
+  );
   const cancel = cancellation(deps, context, signal);
   // SP-64, SP-131: a cancelled attempt reads nothing and sends nothing; erased content cannot be read.
   if (await cancelledAtStart(cancel)) {
