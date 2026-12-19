@@ -17,6 +17,7 @@
     "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/unit/*.test.mjs test/public/exports.test.mjs",
+    "coverage": "c8 --check-coverage --lines 90 --branches 85 pnpm -s test",
     "lint": "eslint . --max-warnings 0",
     "test:integration": "node --test test/integration/*.test.mjs"
   },

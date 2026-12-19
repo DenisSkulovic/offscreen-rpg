@@ -8,6 +8,7 @@
     "serve": "bash ../../scripts/dev.sh play worker",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
+    "coverage": "c8 --check-coverage --lines 70 --branches 60 pnpm -s test",
     "start": "node dist/main.js",
     "lint": "eslint . --max-warnings 0"
   },

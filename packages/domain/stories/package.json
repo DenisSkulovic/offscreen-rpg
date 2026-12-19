@@ -20,6 +20,7 @@
     "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/unit/*.test.js test/public/exports.test.mjs",
+    "coverage": "c8 --check-coverage --lines 85 --branches 75 pnpm -s test",
     "test:integration": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 build/test/integration/*.integration.js",
     "lint": "eslint . --max-warnings 0"
   },

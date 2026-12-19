@@ -10,7 +10,8 @@
     "check:history": "node scripts/check-history.mjs",
     "review:change": "node scripts/review-change.mjs",
     "generate": "node scripts/check-history.mjs && drizzle-kit generate",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "coverage": "c8 --check-coverage --lines 70 --branches 60 pnpm -s test"
   },
   "dependencies": {
     "@offscreen/admin": "workspace:*",

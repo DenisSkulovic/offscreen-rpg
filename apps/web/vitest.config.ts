@@ -5,6 +5,10 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   test: {
+    coverage: {
+      include: ['src/**'],
+      thresholds: { lines: 70, branches: 60 },
+    },
     // happy-dom keeps Node's fetch so msw/node can intercept; jsdom's fetch bypasses it.
     environment: 'happy-dom',
     setupFiles: ['./src/test/setup.ts'],

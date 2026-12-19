@@ -9,6 +9,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "coverage": "vitest run --coverage.enabled --coverage.reporter=text",
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {

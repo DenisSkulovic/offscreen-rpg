@@ -10,6 +10,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",
+    "coverage": "vitest run --coverage.enabled --coverage.reporter=text --project unit",
     "storybook": "storybook dev --disable-telemetry --host 127.0.0.1 --port 6006 --exact-port --no-open",
     "storybook:build": "storybook build --disable-telemetry --output-dir storybook-static",
     "test:browser": "vitest run --project browser --project stories-light --project stories-dark",

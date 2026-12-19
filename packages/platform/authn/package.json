@@ -22,6 +22,7 @@
     "typecheck": "tsc --noEmit",
     "schema:generate": "auth generate --config scripts/auth.generate.ts --output src/db/tables.ts --yes",
     "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/*.test.js test/public/*.test.mjs",
+    "coverage": "c8 --check-coverage --lines 85 --branches 75 pnpm -s test",
     "test:native": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 build/test/native/*.native.js",
     "lint": "eslint . --max-warnings 0"
   },

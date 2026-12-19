@@ -32,6 +32,7 @@
     "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "rm -rf build/spec && tsc -p test/spec/tsconfig.json && node --test build/spec/test/spec/unit/*.test.js",
+    "coverage": "c8 --check-coverage --lines 85 --branches 75 pnpm -s test",
     "test:integration": "rm -rf build/spec && tsc -p test/spec/tsconfig.json && node --test --test-concurrency=1 build/spec/test/spec/integration/*.integration.js",
     "test:durable": "rm -rf build/spec && tsc -p test/spec/tsconfig.json && node --test --test-concurrency=1 build/spec/test/spec/durable/*.durable.js",
     "lint": "eslint . --max-warnings 0"

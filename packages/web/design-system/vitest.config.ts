@@ -40,6 +40,10 @@ const storyProject = (scheme: 'light' | 'dark') => ({
 export default defineConfig({
   plugins: [react()],
   test: {
+    coverage: {
+      include: ['src/**'],
+      thresholds: { lines: 80, branches: 70 },
+    },
     clearMocks: true,
     restoreMocks: true,
     projects: [

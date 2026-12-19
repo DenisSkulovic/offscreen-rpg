@@ -10,7 +10,8 @@
     "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "tsc && node --test dist/test/*.test.js",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "coverage": "c8 --check-coverage --lines 70 --branches 60 pnpm -s test"
   },
   "dependencies": {
     "@mastra/core": "catalog:",

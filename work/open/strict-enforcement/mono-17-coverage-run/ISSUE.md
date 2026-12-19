@@ -10,13 +10,13 @@
 
 ## Outcome
 
-Unexercised code is a lead to classify ([verification](../../../../.agents/rules/verification.md#tests-are-specification)); this gives the report that finds it, with no threshold and no gate.
+Unexercised code is a lead to classify ([verification](../../../../.agents/rules/verification.md#tests-are-specification)); this gives the report that finds it, with no threshold and no gate (the floors of [HEALTH-08](../../repository-health/health-08-coverage-floors/ISSUE.md) later added a threshold per unit).
 
 ## Requirements
 
 - A Node-test unit reports per-file line and branch coverage of its `src/**`, mapped through source maps to the TypeScript, including files no test loads (`c8`, `.c8rc.json`: `all`, `exclude-after-remap`).
 - A Vitest unit reports the same through the Vitest v8 provider (`@vitest/coverage-v8`, version equal to `vitest`).
-- `pnpm coverage` and `pnpm coverage:web` run every unit one at a time and keep going past a failing unit.
+- `pnpm coverage` runs every unit one at a time and keep going past a failing unit.
 
 ## Verification record
 

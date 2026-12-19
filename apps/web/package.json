@@ -8,6 +8,7 @@
     "build": "next build",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "coverage": "vitest run --coverage.enabled --coverage.reporter=text",
     "test:watch": "vitest",
     "test:e2e": "node --test e2e/support/harness.unit.mjs && playwright test",
     "test:server": "turbo run build --filter=@offscreen/web --output-logs=errors-only && playwright test -c test/server/playwright.config.ts",

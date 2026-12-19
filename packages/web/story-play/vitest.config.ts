@@ -4,6 +4,10 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   test: {
+    coverage: {
+      include: ['src/**'],
+      thresholds: { lines: 80, branches: 70 },
+    },
     environment: 'happy-dom',
     environmentOptions: {
       happyDOM: { url: 'http://localhost:3000' },
