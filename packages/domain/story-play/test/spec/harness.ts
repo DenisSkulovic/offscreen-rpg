@@ -124,6 +124,8 @@ export type Fault =
   | { readonly at: 'after_seal' }
   | { readonly at: 'before_publish_commit' }
   | { readonly at: 'cancel'; readonly afterCall: number }
+  /** Models proves call N unsent (its send is not permitted), then the run stops before the next try (SP-58, SP-67). */
+  | { readonly at: 'unsent'; readonly call: number }
   /** The tool call's effect is applied but its acknowledgement is lost (SP-57). */
   | { readonly at: 'tool_unknown'; readonly call: number }
   /** Recording the model call's exact input fails (SP-59). */

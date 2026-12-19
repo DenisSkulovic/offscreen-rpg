@@ -206,8 +206,12 @@ export function createDriver(env: DriverEnvironment) {
     fault: Fault | undefined,
     cancel: () => void,
   ): Pick<StepInvoker, 'prepareWire' | 'invoke'> {
+    let unsentProven = false;
     return {
       async prepareWire(request) {
+        if (unsentProven) {
+          throw new FaultInjected(fault ?? { at: 'unsent', call: 0 });
+        }
         const wire = await base.prepareWire(request);
         const index = register(state, wire.bytes);
         if (fault?.at === 'before_send' && fault.call === index + 1) {
@@ -218,6 +222,11 @@ export function createDriver(env: DriverEnvironment) {
       async invoke(request, ctx) {
         const wire = await base.prepareWire(request);
         const index = register(state, wire.bytes);
+        if (fault?.at === 'unsent' && fault.call === index + 1) {
+          // The permit is withheld, so Models itself proves the call unsent; the next try stops the run.
+          unsentProven = true;
+          return base.invoke(request, { ...ctx, consume: () => false });
+        }
         const outcome = await base.invoke(request, ctx);
         if (fault?.at === 'after_send' && fault.call === index + 1) {
           throw new FaultInjected(fault);
