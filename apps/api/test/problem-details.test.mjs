@@ -1,4 +1,3 @@
-import { Buffer } from 'node:buffer';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HttpException, NotFoundException } from '@nestjs/common';
@@ -237,12 +236,12 @@ test('API-43 each 5xx writes one diagnostic of its classification and request id
 
 test('API-6 API-7 story configuration is absent or complete and reports names only', () => {
   assert.equal(readStoryConfig({}), undefined);
-  for (const PAYLOAD_CODEC_KEYS of ['{"secret-canary', 'secret-canary']) {
+  for (const payloadCodecKeys of ['{"secret-canary', 'secret-canary']) {
     assert.throws(
       () =>
         readStoryConfig({
           STARTER_CONTENT_DIR: '/srv/starter',
-          PAYLOAD_CODEC_KEYS,
+          PAYLOAD_CODEC_KEYS: payloadCodecKeys,
         }),
       (error) =>
         error.message.includes('Invalid API configuration') &&
