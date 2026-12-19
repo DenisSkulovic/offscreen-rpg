@@ -63,3 +63,22 @@ export type {
   LibraryPage,
   PublishedChangesPage,
 } from './reads.js';
+export {
+  catalogueExperiencesSchema,
+  catalogueProfilesSchema,
+  catalogueTemplatesSchema,
+  creativeOptionsSchema,
+} from './catalogue.js';
+export type {
+  CatalogueExperiences,
+  CatalogueProfiles,
+  CatalogueTemplates,
+} from './catalogue.js';
+export { problemSchema } from './problem.js';
+export type { Problem } from './problem.js';
+export {
+  inspectionConfigSchema,
+  offscreenDeploymentSchema,
+} from './environment.js';
+export { writerRoutesSchema } from './writer-routes.js';
+export type { WriterRoute, WriterRoutes } from './writer-routes.js';

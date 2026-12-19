@@ -1,5 +1,5 @@
 import 'server-only';
-import { problemSchema } from '@offscreen/story-play/schemas';
+import { problemSchema } from '@offscreen/story-play/renewal/schemas';
 import { ApiError, requestJson } from '@offscreen/web-http/server';
 
 export interface LoadCanInspectInput {

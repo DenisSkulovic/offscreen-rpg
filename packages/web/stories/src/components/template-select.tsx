@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@offscreen/design-system';
-import type { CatalogueTemplates } from '@offscreen/story-play/schemas';
+import type { CatalogueTemplates } from '@offscreen/story-play/renewal/schemas';
 
 type Template = CatalogueTemplates['items'][number];
 

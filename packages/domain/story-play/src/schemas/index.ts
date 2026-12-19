@@ -142,14 +142,3 @@ export type {
   ExecutionMode,
   LaunchSelection,
 } from './selection.js';
-export {
-  catalogueExperiencesSchema,
-  catalogueProfilesSchema,
-  catalogueTemplatesSchema,
-  creativeOptionsSchema,
-} from './catalogue.js';
-export type {
-  CatalogueExperiences,
-  CatalogueProfiles,
-  CatalogueTemplates,
-} from './catalogue.js';

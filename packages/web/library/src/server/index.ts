@@ -5,7 +5,7 @@ import {
   type DehydratedState,
   QueryClient,
 } from '@tanstack/react-query';
-import { problemSchema } from '@offscreen/story-play/schemas';
+import { problemSchema } from '@offscreen/story-play/renewal/schemas';
 import { requestJson } from '@offscreen/web-http/server';
 import { archiveHref, readArchiveAddress } from '../address';
 import {

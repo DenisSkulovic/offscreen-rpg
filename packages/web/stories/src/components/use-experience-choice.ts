@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { CatalogueExperiences } from '@offscreen/story-play/schemas';
+import type { CatalogueExperiences } from '@offscreen/story-play/renewal/schemas';
 import { EMPTY_WRITING, type WritingDraft } from './writer-settings-editor';
 import type { Invention } from '@offscreen/stories/schemas';
 

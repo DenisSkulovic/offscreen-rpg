@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { Label, RadioGroup, RadioGroupItem } from '@offscreen/design-system';
-import type { CatalogueExperiences } from '@offscreen/story-play/schemas';
+import type { CatalogueExperiences } from '@offscreen/story-play/renewal/schemas';
 
 export function PreparedList({
   experiences,

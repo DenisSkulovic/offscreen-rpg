@@ -3,7 +3,7 @@ import {
   inspectionStepsSchema,
   publishedChangesSchema,
 } from '@offscreen/story-play/renewal/schemas';
-import { problemSchema } from '@offscreen/story-play/schemas';
+import { problemSchema } from '@offscreen/story-play/renewal/schemas';
 import { ApiError, requestJson } from '@offscreen/web-http';
 
 /**

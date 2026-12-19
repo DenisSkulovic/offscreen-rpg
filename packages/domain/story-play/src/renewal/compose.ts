@@ -25,36 +25,16 @@ import {
 } from './db/tables/progression.js';
 import { readLibrary } from './reads/library.js';
 import { stepContext } from './step-context.js';
+import type { WriterRoute, WriterRoutes } from './schemas/writer-routes.js';
 
-const amount = z.string().regex(/^(0|[1-9][0-9]{0,18})$/);
-const route = z.object({
-  providerId: z.string().min(1),
-  modelId: z.string().min(1),
-  endpoint: z.string().min(1),
-  unitPrices: z.object({
-    inputMicrousdPerMillionTokens: amount,
-    outputMicrousdPerMillionTokens: amount,
-  }),
-  maxOutputTokensPerStep: z.int().positive(),
-  /** Live routes bound the input; a scripted route is charged for its wire bytes. */
-  maxInputTokensPerStep: z.int().positive().optional(),
-  capMicrousd: z.object({ opening: amount, continuation: amount }),
-});
-
-/** The deployment's writer routes by mode (`WRITER_ROUTES`); at least one. */
-export const writerRoutesSchema = z
-  .object({ live: route.optional(), scripted: route.optional() })
-  .refine(
-    (routes) => routes.live !== undefined || routes.scripted !== undefined,
-  );
-export type WriterRoute = z.infer<typeof route>;
-export type WriterRoutes = z.infer<typeof writerRoutesSchema>;
+/** The deadline of one step: the Worker's shutdown grace time exceeds it. */
+export const STEP_DEADLINE_MS = 5 * 60_000;
 
 const STEP_LIMITS = {
   steps: 40,
   toolCalls: 80,
   tokens: 200_000,
-  deadlineMs: 5 * 60_000,
+  deadlineMs: STEP_DEADLINE_MS,
 } as const;
 
 const stepPolicy = (cap: string): StepPolicy => ({ cap, ...STEP_LIMITS });

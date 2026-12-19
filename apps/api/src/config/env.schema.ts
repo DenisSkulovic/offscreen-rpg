@@ -1,8 +1,10 @@
 import { readRedisConfig } from '@offscreen/cache';
 import { readObjectStorageConfig } from '@offscreen/object-storage';
-import { offscreenDeploymentSchema } from '@offscreen/story-play';
-import { writerRoutesSchema } from '@offscreen/story-play/renewal';
-import { inspectionConfigSchema } from '@offscreen/story-play/inspection';
+import {
+  inspectionConfigSchema,
+  offscreenDeploymentSchema,
+  writerRoutesSchema,
+} from '@offscreen/story-play/renewal/schemas';
 import { readKeyRing } from '@offscreen/temporal-payloads';
 import { z } from 'zod';
 

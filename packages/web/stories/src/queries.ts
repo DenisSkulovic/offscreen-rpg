@@ -4,7 +4,7 @@ import {
   catalogueExperiencesSchema,
   catalogueProfilesSchema,
   catalogueTemplatesSchema,
-} from '@offscreen/story-play/schemas';
+} from '@offscreen/story-play/renewal/schemas';
 import {
   startOfferSchema,
   startStateSchema,

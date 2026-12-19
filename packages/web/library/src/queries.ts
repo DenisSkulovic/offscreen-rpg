@@ -1,5 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import { problemSchema } from '@offscreen/story-play/schemas';
+import { problemSchema } from '@offscreen/story-play/renewal/schemas';
 import {
   libraryDocumentSchema,
   libraryHistorySchema,

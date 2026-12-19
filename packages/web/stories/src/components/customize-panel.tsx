@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@offscreen/design-system';
-import type { CatalogueProfiles } from '@offscreen/story-play/schemas';
+import type { CatalogueProfiles } from '@offscreen/story-play/renewal/schemas';
 import {
   expandPreset,
   INVENTION_DOMAINS,

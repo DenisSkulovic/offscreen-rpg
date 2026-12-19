@@ -6,7 +6,7 @@ import {
   catalogueProfilesSchema,
   catalogueTemplatesSchema,
   creativeOptionsSchema,
-} from '@offscreen/story-play/schemas';
+} from '@offscreen/story-play/renewal/schemas';
 import {
   CREATIVE_SETTINGS_LIMITS,
   INVENTION_DOMAINS,
