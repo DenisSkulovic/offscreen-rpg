@@ -1,97 +1,134 @@
 'use client';
 
 import Link from 'next/link';
-import type { ReactNode } from 'react';
-import type { LaunchViewDto } from '@offscreen/story-play/schemas';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, type ReactNode } from 'react';
 import { Button } from '@offscreen/design-system';
-import { LaunchStatus, statusLabel } from '../components/launch-status';
+import type { StartState } from '@offscreen/story-play/renewal/schemas';
 import { TEXT_LINK } from '../components/link-styles';
 import { StoriesPage } from '../components/stories-page';
-import { useLaunchStatus } from '../use-launch-status';
+import { startStateOptions } from '../queries';
+import { clearStartRecord } from '../use-start';
 
-/** The polite announcement: the server's status, or that a check is under way. */
-function announcementOf(
-  view: LaunchViewDto | undefined,
-  checking: boolean,
-): string {
-  if (view) {
-    return statusLabel(view);
-  }
-  return checking ? 'Checking whether your story started.' : '';
+const ACTIVITY_LABEL: Record<string, string> = {
+  orienting: 'getting oriented',
+  researching: 'researching',
+  reading: 'reading',
+  drafting: 'drafting',
+  revising: 'revising',
+  submitting: 'finishing',
+};
+
+const ANNOUNCEMENT: Record<StartState['state'], string> = {
+  not_found: 'This story was never started.',
+  being_started: 'Your story is being written.',
+  failed: 'The opening of your story failed.',
+  held: 'The opening of your story is held.',
+  playable: 'Your story is ready.',
+};
+
+/** The Storyteller's activity, only while the server reports the start as being written. */
+function activityOf(state: StartState): string {
+  return state.state === 'being_started' && state.step?.state === 'writing'
+    ? ` The Storyteller is ${ACTIVITY_LABEL[state.step.activity] ?? 'working'}.`
+    : '';
 }
 
-/** A start whose outcome is not known: never shown as started or failed. */
-function Uncertain({
-  stale,
-  certainAfter,
-}: Readonly<{ stale: boolean; certainAfter: string | undefined }>) {
-  return (
-    <div role="alert" className="space-y-2">
-      <p>
-        {stale
-          ? 'This status may be out of date.'
-          : 'We do not know yet whether this story started. Do not begin it again.'}
-      </p>
-      {certainAfter ? (
-        <p>
-          We can be certain after{' '}
-          <time dateTime={certainAfter}>
-            {new Date(certainAfter).toLocaleTimeString()}
-          </time>
-          .
-        </p>
-      ) : null}
-    </div>
-  );
+/** The polite announcement: only what the server reported, or that a read is under way. */
+function announcementOf(state: StartState | undefined, checking: boolean) {
+  if (!state) {
+    return checking ? 'Checking whether your story started.' : '';
+  }
+  return `${ANNOUNCEMENT[state.state]}${activityOf(state)}`;
+}
+
+/** The actions the server offers for the reported state (STW-22 to STW-24). */
+function Offered({ state }: Readonly<{ state: StartState }>) {
+  switch (state.state) {
+    case 'not_found':
+      return (
+        <div role="alert" className="space-y-2">
+          <p>The server has no record of this start, so nothing was started.</p>
+          <Link className={TEXT_LINK} href="/stories/new">
+            Start again
+          </Link>
+        </div>
+      );
+    case 'failed':
+      return (
+        <Link className={TEXT_LINK} href={`/stories/${state.storyId}`}>
+          Open the story to retry its opening
+        </Link>
+      );
+    case 'playable':
+      return (
+        <Link className={TEXT_LINK} href={`/stories/${state.storyId}`}>
+          Open
+        </Link>
+      );
+    case 'being_started':
+    case 'held':
+      return null;
+  }
 }
 
 export function LaunchStatusScreen({
+  clientKey,
+  ownerTag,
   renderFrame,
-  ...props
 }: Readonly<{
-  launchId: string;
+  clientKey: string;
   ownerTag: string;
   /**
    * Lets the host put something around this screen. `storyId` is undefined until the
-   * launch status names the story. Pass it from a client component only.
+   * status names the story. Pass it from a client component only.
    */
   renderFrame?: (storyId: string | undefined, screen: ReactNode) => ReactNode;
 }>) {
-  const { view, error, notAdmitted, certainAfter, premise, checking, check } =
-    useLaunchStatus(props);
+  const read = useQuery(startStateOptions(ownerTag, clientKey));
+  const state = read.data;
+
+  // Whatever the server answers resolves this tab's record of the start.
+  const answered = state !== undefined;
+  useEffect(() => {
+    if (answered) {
+      clearStartRecord(ownerTag, clientKey);
+    }
+  }, [answered, ownerTag, clientKey]);
 
   const screen = (
     <StoriesPage title="Starting your story">
       {/* One polite region whose text changes; an acknowledged start is not announced as started. */}
       <p role="status" className="text-lg">
-        {announcementOf(view, checking && !notAdmitted)}
+        {announcementOf(state, read.isFetching)}
       </p>
-      {view ? <LaunchStatus view={view} /> : null}
-      {notAdmitted ? (
+      {state ? <Offered state={state} /> : null}
+      {read.isError ? (
         <div role="alert" className="space-y-2">
-          <p>This story was not started and nothing was drawn.</p>
-          <Link className={TEXT_LINK} href="/stories/new">
-            Start again
-          </Link>
+          <p>
+            {state
+              ? 'This status may be out of date.'
+              : 'We do not know yet whether this story started. Do not begin it again.'}
+          </p>
         </div>
       ) : null}
-      {error && !notAdmitted ? (
-        <Uncertain stale={view !== undefined} certainAfter={certainAfter} />
-      ) : null}
-      {!view && premise !== undefined ? (
-        <section aria-label="Your premise">
-          <h2 className="font-medium">Your premise</h2>
-          <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-            {premise}
-          </p>
-        </section>
-      ) : null}
-      {!notAdmitted && (error || view?.actions.checkStatus) ? (
-        <Button type="button" disabled={checking} onClick={check}>
+      {read.isError || state?.state === 'held' ? (
+        <Button
+          type="button"
+          disabled={read.isFetching}
+          onClick={() => {
+            read.refetch().catch(() => undefined);
+          }}
+        >
           Check status
         </Button>
       ) : null}
     </StoriesPage>
   );
-  return renderFrame ? renderFrame(view?.storyId, screen) : screen;
+  return renderFrame
+    ? renderFrame(
+        state && state.state !== 'not_found' ? state.storyId : undefined,
+        screen,
+      )
+    : screen;
 }

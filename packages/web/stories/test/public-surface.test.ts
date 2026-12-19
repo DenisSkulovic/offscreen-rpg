@@ -20,13 +20,8 @@ describe('public surface', () => {
     );
   });
 
-  it('STW-40 the server entry exports exactly the four loaders', () => {
-    expect(names(server)).toEqual([
-      'fetchHome',
-      'fetchStoryPage',
-      'loadFirstStoryPage',
-      'loadHome',
-    ]);
+  it('STW-40 the server entry exports exactly the two loaders', () => {
+    expect(names(server)).toEqual(['fetchStoryPage', 'loadFirstStoryPage']);
     expect(Object.values(server).every((v) => typeof v === 'function')).toBe(
       true,
     );

@@ -72,6 +72,7 @@ export const storyPageSchema = z.strictObject({
   items: z.array(storySummarySchema),
   next: z.string().optional(),
 });
+export type StoryPage = z.infer<typeof storyPageSchema>;
 
 /** The state of a start, read by its client key (SP-18). */
 export const startStateSchema = z.discriminatedUnion('state', [

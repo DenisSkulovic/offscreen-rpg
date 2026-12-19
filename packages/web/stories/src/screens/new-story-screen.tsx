@@ -2,87 +2,60 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { ExecutionMode } from '@offscreen/story-play/schemas';
-import { CustomizePanel, type Preset } from '../components/customize-panel';
+import type { StartInput } from '@offscreen/story-play/renewal/schemas';
 import { PreparedList } from '../components/prepared-list';
 import { PremiseField } from '../components/premise-field';
-import { selectionForLaunch } from '../components/launch-selection';
 import {
   ReferencePicker,
   type ChosenReference,
 } from '../components/reference-picker';
+import { startSource } from '../components/start-source';
 import {
   DeveloperOption,
   StartControl,
   StartProblems,
-  StorytellerField,
   UnresolvedStart,
 } from '../components/start-form-parts';
 import { TemplateSelect } from '../components/template-select';
 import {
   devCapabilitiesOptions,
   experiencesOptions,
-  profilesOptions,
   templatesOptions,
 } from '../queries';
-import { useLaunch } from '../use-launch';
-import { useStartQuote } from '../use-start-quote';
+import { useStart } from '../use-start';
+
+/** The maximum is shown only once the server has reported it; the first start probes for it. */
+const UNREPORTED_MAXIMUM = '0';
 
 export function NewStoryScreen({
   ownerTag,
   requestedExecutionMode,
 }: Readonly<{
   ownerTag: string;
-  requestedExecutionMode: ExecutionMode;
+  requestedExecutionMode: StartInput['mode'];
 }>) {
-  const profiles = useQuery(profilesOptions(ownerTag));
   const templates = useQuery(templatesOptions(ownerTag));
   const experiences = useQuery(experiencesOptions(ownerTag));
   const capabilities = useQuery(devCapabilitiesOptions(ownerTag));
-  const launch = useLaunch({ ownerTag });
+  const start = useStart({ ownerTag });
 
   const [premise, setPremise] = useState('');
   const [templateKey, setTemplateKey] = useState('');
-  const [profileId, setProfileId] = useState('');
-  const [preset, setPreset] = useState<Preset>('open-world');
   const [experienceKey, setExperienceKey] = useState('');
   const [references, setReferences] = useState<ChosenReference[]>([]);
   const [inspect, setInspect] = useState(false);
   const canInspect = capabilities.data?.inspect === true;
-  const [hold, setHold] = useState(false);
-  const canHold = capabilities.data?.hold === true;
 
-  // A participant may choose a Storyteller; without a choice the server's default writes.
-  const shownId = profileId || (profiles.data?.default?.profileId ?? '');
-  const shownProfile = profiles.data?.items.find(
-    (p) => p.profileId === shownId,
-  );
-  const chosen = profileId ? shownProfile : undefined;
   const experience = experiences.data?.items.find(
     (e) => e.key === experienceKey,
   );
-
-  const selection = selectionForLaunch({
-    experience,
-    premise,
-    profilePin: chosen && {
-      profileId: chosen.profileId,
-      revisionId: chosen.headRevisionId,
-    },
-    references,
-    preset,
-    template: templates.data?.items.find((t) => t.key === templateKey),
-    inspect: canInspect && inspect,
-    executionMode: requestedExecutionMode,
-  });
-  // A prepared experience always continues into its opening.
-  const openingPolicy = canHold && hold && !experience ? 'hold' : 'continue';
-  const quote = useStartQuote(
-    ownerTag,
-    selection,
-    !launch.blocked && !launch.sending,
-  );
-  const unresolved = launch.sending ? null : launch.record;
+  const source = startSource({ experience, premise, references });
+  // The maximum beside the control is the one the server reported with its last refusal.
+  const reported =
+    typeof start.outcome === 'object' && start.outcome !== null
+      ? (start.outcome.maximum ?? null)
+      : null;
+  const unresolved = start.sending ? null : start.record;
 
   return (
     <main className="mx-auto w-full max-w-xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
@@ -93,9 +66,13 @@ export function NewStoryScreen({
         className="space-y-6"
         onSubmit={(event) => {
           event.preventDefault();
-          // The click consents to the quote shown with the control, and only to it.
-          if (selection && quote.shown) {
-            launch.start({ quote: quote.shown, selection, openingPolicy });
+          if (source) {
+            start.start({
+              mode: requestedExecutionMode,
+              maximum: reported ?? UNREPORTED_MAXIMUM,
+              source,
+              ...(canInspect && inspect ? { inspect: true as const } : {}),
+            });
           }
         }}
       >
@@ -120,17 +97,6 @@ export function NewStoryScreen({
                 }
               }}
             />
-            <StorytellerField
-              profiles={profiles.data}
-              failed={profiles.isError}
-              value={profileId}
-              onChange={setProfileId}
-            />
-            <CustomizePanel
-              preset={preset}
-              onPreset={setPreset}
-              defaults={shownProfile?.creativeDefaults}
-            />
             <ReferencePicker
               ownerTag={ownerTag}
               value={references}
@@ -146,31 +112,20 @@ export function NewStoryScreen({
             onChange={setInspect}
           />
         ) : null}
-        {canHold && !experience ? (
-          <DeveloperOption
-            id="hold"
-            label="Hold after initialization (developer)"
-            checked={hold}
-            onChange={setHold}
-          />
-        ) : null}
         {requestedExecutionMode === 'scripted' ? (
           <p className="text-sm text-muted-foreground">
             Scripted mode (development only): writer steps use the built-in
             scripted model, not a live provider.
           </p>
         ) : null}
-        <StartProblems
-          outcome={launch.outcome}
-          quoteRefused={quote.refused}
-          unreadable={launch.unreadable}
-        />
+        <StartProblems outcome={start.outcome} unreadable={start.unreadable} />
         <StartControl
           label={experience ? 'Play' : 'Begin'}
-          shown={quote.shown}
-          reading={quote.reading}
-          sending={launch.sending}
-          blocked={launch.blocked}
+          maximum={reported}
+          scripted={requestedExecutionMode === 'scripted'}
+          sending={start.sending}
+          blocked={start.blocked}
+          disabled={source === null}
         />
       </form>
     </main>

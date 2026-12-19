@@ -15,10 +15,7 @@ describe('My Stories', () => {
     server.use(
       http.get('*/api/stories', () =>
         HttpResponse.json({
-          items: [
-            story(1, 'Tides'),
-            { ...story(2, 'Bells'), firstPublished: false, canPlay: false },
-          ],
+          items: [story(1, 'Tides'), story(2, 'Bells', 'being_started')],
         }),
       ),
     );
@@ -33,7 +30,7 @@ describe('My Stories', () => {
     expect(playable).not.toHaveTextContent('Bells');
   });
 
-  it('STW-6 STW-7 pages with the server cursor and keeps earlier rows', async () => {
+  it('STW-7 pages with the server cursor and keeps earlier rows', async () => {
     const cursors: (string | null)[] = [];
     server.use(
       http.get('*/api/stories', ({ request }) => {
@@ -41,9 +38,7 @@ describe('My Stories', () => {
         cursors.push(cursor);
         expect(request.headers.get('x-offscreen-owner')).toBe(OWNER_TAG);
         return HttpResponse.json(
-          cursor
-            ? { items: [{ ...story(2), profileName: 'Noir' }] }
-            : { items: [story(1)], nextCursor: 'a+b/=' },
+          cursor ? { items: [story(2)] } : { items: [story(1)], next: 'a+b/=' },
         );
       }),
     );
@@ -55,7 +50,9 @@ describe('My Stories', () => {
     expect(
       await screen.findByRole('link', { name: 'Open Story 2' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Noir')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Open Story 2' }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Open Story 1' }),
     ).toBeInTheDocument();
@@ -70,7 +67,7 @@ describe('My Stories', () => {
     server.use(
       http.get('*/api/stories', ({ request }) => {
         if (!new URL(request.url).searchParams.has('cursor')) {
-          return HttpResponse.json({ items: [story(1)], nextCursor: 'next' });
+          return HttpResponse.json({ items: [story(1)], next: 'next' });
         }
         return fail
           ? new HttpResponse(null, { status: 503 })

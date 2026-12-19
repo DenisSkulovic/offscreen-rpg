@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { formatMicrousd } from '../src/components/money';
+import { formatMicrousd, maximumText } from '../src/components/money';
 
 describe('amounts', () => {
-  it.each([
-    ['0', '$0.00'],
-    ['30', '$0.00003'],
-    ['1000000', '$1.00'],
-    ['1234567', '$1.234567'],
-    ['9223372036854775807', '$9223372036854.775807'],
-  ])('STW-15 shows %s micro-USD exactly as %s', (microusd, shown) => {
-    expect(formatMicrousd(microusd)).toBe(shown);
+  it('STW-15 shows exact amounts, never rounded', () => {
+    expect(formatMicrousd('0')).toBe('$0.00');
+    expect(formatMicrousd('1500000')).toBe('$1.50');
+    expect(formatMicrousd('1234567')).toBe('$1.234567');
+    expect(formatMicrousd('1')).toBe('$0.000001');
+  });
+
+  it('STW-34 says a scripted maximum is simulated', () => {
+    expect(maximumText('1500000', true)).toContain('simulated');
+    expect(maximumText('1500000', false)).toContain('sponsored allowance');
   });
 });

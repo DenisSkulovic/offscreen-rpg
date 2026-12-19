@@ -1,0 +1,133 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { afterEach, describe, expect, it } from 'vitest';
+import { LaunchStatusScreen } from '../src';
+import { id, OWNER_TAG, startMockServer, startRecord } from './msw';
+import { renderScoped } from './render';
+
+const server = startMockServer();
+afterEach(() => {
+  window.sessionStorage.clear();
+});
+
+const KEY = `offscreen.start.${OWNER_TAG}`;
+const answer = (body: object) => {
+  server.use(
+    http.get('*/api/stories/starts/:clientKey', () => HttpResponse.json(body)),
+  );
+};
+const show = () =>
+  renderScoped(<LaunchStatusScreen clientKey={id(9)} ownerTag={OWNER_TAG} />);
+
+describe('Start status', () => {
+  it('STW-22 shows a start as being written, with the Storyteller activity', async () => {
+    answer({
+      state: 'being_started',
+      storyId: id(3),
+      step: { state: 'writing', activity: 'drafting' },
+    });
+    show();
+    expect(await screen.findByText(/being written/)).toHaveTextContent(
+      'drafting',
+    );
+    expect(screen.queryByRole('link')).not.toHaveTextContent('Open');
+  });
+
+  it('STW-23 STW-22 a playable start shows an explicit Open for the story', async () => {
+    window.sessionStorage.setItem(KEY, JSON.stringify(startRecord(id(9))));
+    answer({ state: 'playable', storyId: id(3) });
+    show();
+    expect(await screen.findByRole('link', { name: 'Open' })).toHaveAttribute(
+      'href',
+      `/stories/${id(3)}`,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('ready');
+    await waitFor(() => {
+      expect(window.sessionStorage.getItem(KEY)).toBeNull();
+    });
+  });
+
+  it('STW-24 a failed start says so and leads to the retry of its opening', async () => {
+    answer({
+      state: 'failed',
+      storyId: id(3),
+      step: {
+        state: 'failed',
+        reason: 'deadline',
+        retry: { attemptId: id(4), maximum: '1000' },
+      },
+    });
+    show();
+    expect(
+      await screen.findByText(/opening of your story failed/),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: /retry its opening/ }),
+    ).toHaveAttribute('href', `/stories/${id(3)}`);
+  });
+
+  it('STW-22 a held start is shown as held and offers only a check', async () => {
+    answer({ state: 'held', storyId: id(3) });
+    show();
+    expect(
+      await screen.findByText(/opening of your story is held/),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('link', { name: 'Open' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check status' })).toBeVisible();
+  });
+
+  it('STW-25 never started is shown only when the read finds nothing', async () => {
+    answer({ state: 'not_found' });
+    show();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'nothing was started',
+    );
+    expect(screen.getByRole('link', { name: 'Start again' })).toHaveAttribute(
+      'href',
+      '/stories/new',
+    );
+  });
+
+  it('STW-25 a failed read is uncertain, keeps the record and can be checked again', async () => {
+    window.sessionStorage.setItem(KEY, JSON.stringify(startRecord(id(9))));
+    server.use(
+      http.get('*/api/stories/starts/:clientKey', () => HttpResponse.error()),
+    );
+    show();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Do not begin it again',
+    );
+    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+    expect(screen.queryByText(/never started/)).not.toBeInTheDocument();
+    answer({ state: 'playable', storyId: id(3) });
+    await userEvent.click(screen.getByRole('button', { name: 'Check status' }));
+    expect(await screen.findByRole('link', { name: 'Open' })).toBeVisible();
+  });
+
+  it('STW-27 frames the screen with the story once the status names it, without a new read', async () => {
+    let reads = 0;
+    server.use(
+      http.get('*/api/stories/starts/:clientKey', () => {
+        reads += 1;
+        return HttpResponse.json({ state: 'playable', storyId: id(3) });
+      }),
+    );
+    renderScoped(
+      <LaunchStatusScreen
+        clientKey={id(9)}
+        ownerTag={OWNER_TAG}
+        renderFrame={(storyId, body) => (
+          <div data-testid="frame" data-story={storyId ?? ''}>
+            {body}
+          </div>
+        )}
+      />,
+    );
+    await screen.findByRole('link', { name: 'Open' });
+    expect(screen.getByTestId('frame')).toHaveAttribute('data-story', id(3));
+    expect(reads).toBe(1);
+  });
+});

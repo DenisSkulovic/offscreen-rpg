@@ -40,6 +40,7 @@ export type {
   Passage,
   PassageSummary,
   StartState,
+  StoryPage,
   StoryView,
   StorySummary,
 } from './responses.js';

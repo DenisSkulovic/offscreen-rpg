@@ -1,55 +1,65 @@
 import Link from 'next/link';
 import { Button, Checkbox, Label } from '@offscreen/design-system';
-import type {
-  CatalogueProfiles,
-  LaunchQuoteResponse,
-} from '@offscreen/story-play/schemas';
-import type { LaunchOutcome, LaunchRecord } from '../use-launch';
+import { formatMicrousd, maximumText } from './money';
 import { TEXT_LINK } from './link-styles';
-import { quoteText } from './money';
-import { ProfileSelect } from './profile-select';
+import type { StartOutcome, StartRecord } from '../use-start';
 
 const REFUSALS = new Map<string, string>([
+  ['allowance_used_up', 'Your sponsored allowance is not enough for this.'],
   [
-    'insufficient_allowance',
-    'Your sponsored allowance is not enough for this.',
+    'live_writing_unavailable',
+    'Live writing is not available to you right now.',
   ],
-  ['selection_stale', 'One of your choices has changed. Reload the choices.'],
-  ['quote_expired', 'The cost expired. Begin again to ask for it again.'],
+  ['writing_unavailable', 'Writing is unavailable right now. Try again soon.'],
+  ['writer_busy', 'The Storyteller is busy. Try again in a moment.'],
   [
-    'default_profile_unavailable',
-    'The default storyteller is unavailable; choose one to continue.',
+    'profile_unavailable',
+    'That Storyteller is unavailable; choose another or none.',
   ],
-  ['premise_too_long', 'Your Story Prompt is too long.'],
+  ['experience_unavailable', 'That prepared story is no longer offered.'],
+  ['invalid_input', 'Your Story Prompt or choices could not be accepted.'],
 ]);
-const refusalText = (code: string) =>
-  REFUSALS.get(code) ?? 'This could not be started. Nothing was sent twice.';
 
-/** What the last start or quote says to the participant; an unknown start is shown apart. */
-function problemText(
-  outcome: LaunchOutcome | null,
-  quoteRefused: string | null,
-): string | null {
+function refusalText(
+  refused: string,
+  until: string | undefined,
+  maximum: string | undefined,
+): string {
+  if (refused === 'maximum_changed') {
+    return maximum
+      ? `The most this may draw changed to ${formatMicrousd(maximum)}. Nothing was started; start again to agree.`
+      : 'The most this may draw changed. Nothing was started.';
+  }
+  if (refused === 'daily_steps_used_up') {
+    return until
+      ? `Today's steps are used up. You can continue after ${new Date(until).toLocaleString()}.`
+      : "Today's steps are used up.";
+  }
+  return (
+    REFUSALS.get(refused) ?? 'This could not be started. Nothing was started.'
+  );
+}
+
+/** What the last start says to the participant; an unknown start is shown apart. */
+function problemText(outcome: StartOutcome | null): string | null {
   if (outcome === 'storage_unavailable') {
     return 'This browser cannot keep a record of the start, so nothing was sent. Allow site storage and try again.';
   }
-  if (typeof outcome === 'object' && outcome !== null) {
-    return refusalText(outcome.refused);
+  if (outcome === 'never_started') {
+    return 'The server has no record of that start, so it was not started. You can begin again.';
   }
-  return quoteRefused ? refusalText(quoteRefused) : null;
+  if (typeof outcome === 'object' && outcome !== null) {
+    return refusalText(outcome.refused, outcome.until, outcome.maximum);
+  }
+  return null;
 }
 
 /** One alert region whose content changes. */
 export function StartProblems({
   outcome,
-  quoteRefused,
   unreadable,
-}: Readonly<{
-  outcome: LaunchOutcome | null;
-  quoteRefused: string | null;
-  unreadable: boolean;
-}>) {
-  const problem = problemText(outcome, quoteRefused);
+}: Readonly<{ outcome: StartOutcome | null; unreadable: boolean }>) {
+  const problem = problemText(outcome);
   return (
     <div role="alert">
       {problem ? <p>{problem}</p> : null}
@@ -64,89 +74,59 @@ export function StartProblems({
   );
 }
 
-export function UnresolvedStart({
-  record,
-}: Readonly<{ record: LaunchRecord }>) {
+export function UnresolvedStart({ record }: Readonly<{ record: StartRecord }>) {
   return (
     <div role="alert" className="space-y-1">
       <p>
         We do not know yet whether your last story started. Check it before
         beginning another.
       </p>
-      <Link className={TEXT_LINK} href={`/stories/launches/${record.launchId}`}>
+      <Link
+        className={TEXT_LINK}
+        href={`/stories/starts/${encodeURIComponent(record.clientKey)}`}
+      >
         Check status
       </Link>
     </div>
   );
 }
 
-function costText(
-  sending: boolean,
-  shown: LaunchQuoteResponse | null,
-  reading: boolean,
-): string {
-  if (sending) {
-    return 'Starting your story.';
-  }
-  if (shown) {
-    return quoteText(shown);
-  }
-  return reading ? 'Reading the cost.' : '';
-}
-
-/** The start control with the maximum it may draw beside it, in a polite region. */
+/** The start control with the maximum the server last reported beside it, in a polite region. */
 export function StartControl({
   label,
-  shown,
-  reading,
+  maximum,
+  scripted,
   sending,
   blocked,
+  disabled,
 }: Readonly<{
   label: string;
-  shown: LaunchQuoteResponse | null;
-  reading: boolean;
+  /** Only what the server reported; absent until it has. */
+  maximum: string | null;
+  scripted: boolean;
   sending: boolean;
   blocked: boolean;
+  disabled: boolean;
 }>) {
+  let text = '';
+  if (sending) {
+    text = 'Starting your story.';
+  } else if (maximum !== null) {
+    text = maximumText(maximum, scripted);
+  }
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Button
         type="submit"
         aria-describedby="start-cost"
-        disabled={!shown || sending || blocked}
+        disabled={disabled || sending || blocked}
       >
         {label}
       </Button>
       <p id="start-cost" role="status" className="text-sm">
-        {costText(sending, shown, reading)}
+        {text}
       </p>
     </div>
-  );
-}
-
-/** The Storyteller choice; without one, the server's default writes. */
-export function StorytellerField({
-  profiles,
-  failed,
-  value,
-  onChange,
-}: Readonly<{
-  profiles: CatalogueProfiles | undefined;
-  failed: boolean;
-  value: string;
-  onChange: (profileId: string) => void;
-}>) {
-  if (profiles) {
-    return (
-      <ProfileSelect profiles={profiles} value={value} onChange={onChange} />
-    );
-  }
-  return (
-    <p className="text-sm">
-      {failed
-        ? 'Storytellers could not be read. The default storyteller will write your story.'
-        : 'Loading storytellers'}
-    </p>
   );
 }
 
