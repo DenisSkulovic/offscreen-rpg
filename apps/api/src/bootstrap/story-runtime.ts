@@ -14,7 +14,7 @@ import {
   createInspection,
   createPreviewHub,
   receivePreviews,
-  type PreviewSink,
+  type PreviewHub,
 } from '@offscreen/story-play/inspection';
 import { startAttemptWith } from '@offscreen/story-play/worker';
 import { createDataConverter } from '@offscreen/temporal-payloads';
@@ -107,7 +107,7 @@ export async function createStoryRuntime(
     });
   // The Worker's previews, on the dedicated user: only with inspection and its own setting.
   const stopPreviews = inspection
-    ? openPreviews(env, logger, previews.sink)
+    ? openPreviews(env, logger, previews.receive)
     : Promise.resolve(undefined);
   let closed: Promise<void> | undefined;
   return {
@@ -142,7 +142,7 @@ function openHintSubscribers(redis: RedisClient, logger: Logger) {
 async function openPreviews(
   env: Record<string, string | undefined>,
   logger: Logger,
-  sink: PreviewSink,
+  receive: PreviewHub['receive'],
 ): Promise<(() => Promise<void>) | undefined> {
   const url = readPreviewSubscriberUrl(env);
   if (url === undefined) {
@@ -155,7 +155,7 @@ async function openPreviews(
   try {
     const subscriber = createSubscriber(client, report);
     await subscriber.connect();
-    const stop = await receivePreviews(subscriber, sink);
+    const stop = await receivePreviews(subscriber, receive);
     return async () => {
       await stop();
       subscriber.close();

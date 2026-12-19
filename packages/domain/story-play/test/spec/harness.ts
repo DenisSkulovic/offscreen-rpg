@@ -825,6 +825,7 @@ export async function provision(
     }
     const inspectionEntry = await loadInspection().catch(() => undefined);
     const previews = inspectionEntry?.createPreviewHub();
+    const previewCounts = new Map<string, number>();
     const diagnostics: {
       activity: string;
       phase: 'start' | 'end';
@@ -858,7 +859,9 @@ export async function provision(
         if (options.previewFails === true) {
           throw new Error('injected preview failure');
         }
-        Promise.resolve(previews?.sink(attemptId, text)).catch(() => undefined);
+        const number = (previewCounts.get(attemptId) ?? 0) + 1;
+        previewCounts.set(attemptId, number);
+        previews?.receive(attemptId, { from: number, to: number, text });
       },
       sql,
     });

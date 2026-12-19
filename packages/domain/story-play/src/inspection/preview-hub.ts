@@ -1,5 +1,3 @@
-import type { PreviewSink } from './sinks.js';
-
 /** A subscriber that does not keep up loses its oldest pieces; the preview is never evidence. */
 export const PREVIEW_QUEUE_PIECES = 256;
 
@@ -11,8 +9,8 @@ export interface PreviewBatch {
 }
 
 export interface PreviewHub {
-  /** The sink the attempt reports model output to. */
-  readonly sink: PreviewSink;
+  /** Offers a batch numbered by the Worker that ran the attempt; its numbers are kept (SP-149). */
+  readonly receive: (attemptId: string, batch: PreviewBatch) => void;
   /**
    * The output of one attempt from now on, one string per batch. `permit` is asked before every
    * batch is returned; a refusal or a failure ends the stream.
@@ -25,8 +23,26 @@ export interface PreviewHub {
 }
 
 interface Subscriber {
-  queue: { seq: number; text: string }[];
+  queue: PreviewBatch[];
   wake: (() => void) | undefined;
+}
+
+/** One batch holds only consecutive pieces, so its numbers never hide a gap (SP-149). */
+function takeConsecutive(queue: PreviewBatch[]) {
+  let count = 1;
+  while (
+    queue[count] !== undefined &&
+    queue[count]?.from === (queue[count - 1]?.to ?? 0) + 1
+  ) {
+    count += 1;
+  }
+  const taken = queue.slice(0, count);
+  const batch: PreviewBatch = {
+    from: taken[0]?.from ?? 0,
+    to: taken.at(-1)?.to ?? 0,
+    text: taken.map((p) => p.text).join(''),
+  };
+  return { batch, rest: queue.slice(count) };
 }
 
 async function* batchesOf(
@@ -47,13 +63,8 @@ async function* batchesOf(
         subscriber.wake = undefined;
         continue;
       }
-      const pieces = subscriber.queue;
-      subscriber.queue = [];
-      const batch = {
-        from: pieces[0]?.seq ?? 0,
-        to: pieces.at(-1)?.seq ?? 0,
-        text: pieces.map((p) => p.text).join(''),
-      };
+      const { batch, rest } = takeConsecutive(subscriber.queue);
+      subscriber.queue = rest;
       if (!(await permit().catch(() => false))) {
         return;
       }
@@ -65,10 +76,9 @@ async function* batchesOf(
   }
 }
 
-/** In-process delivery of live previews to the inspectors of the same process (development only). */
+/** Delivery of the live previews received by this process to its inspectors (development only). */
 export function createPreviewHub(): PreviewHub {
   const byAttempt = new Map<string, Set<Subscriber>>();
-  const counters = new Map<string, number>();
 
   const subscribe: PreviewHub['subscribe'] = (attemptId, signal, permit) => {
     const subscriber: Subscriber = { queue: [], wake: undefined };
@@ -77,7 +87,6 @@ export function createPreviewHub(): PreviewHub {
       subscribers?.delete(subscriber);
       if (subscribers?.size === 0) {
         byAttempt.delete(attemptId);
-        counters.delete(attemptId);
       }
       subscriber.wake?.();
     };
@@ -92,22 +101,18 @@ export function createPreviewHub(): PreviewHub {
     return batchesOf(subscriber, signal, permit, leave);
   };
 
+  const receive: PreviewHub['receive'] = (attemptId, batch) => {
+    for (const subscriber of byAttempt.get(attemptId) ?? []) {
+      subscriber.queue.push(batch);
+      if (subscriber.queue.length > PREVIEW_QUEUE_PIECES) {
+        subscriber.queue.shift();
+      }
+      subscriber.wake?.();
+    }
+  };
+
   return {
-    sink(attemptId, text) {
-      const subscribers = byAttempt.get(attemptId);
-      if (subscribers === undefined) {
-        return;
-      }
-      const seq = (counters.get(attemptId) ?? 0) + 1;
-      counters.set(attemptId, seq);
-      for (const subscriber of subscribers) {
-        subscriber.queue.push({ seq, text });
-        if (subscriber.queue.length > PREVIEW_QUEUE_PIECES) {
-          subscriber.queue.shift();
-        }
-        subscriber.wake?.();
-      }
-    },
+    receive,
     subscribe,
   };
 }

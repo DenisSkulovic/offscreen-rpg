@@ -10,41 +10,27 @@ import { listenHealth } from '../dist/health.js';
 const main = new URL('../dist/main.js', import.meta.url).pathname;
 
 const liveWriterRoute = {
-  transport: 'live',
-  routeId: 'live',
-  routeVersion: '1',
   providerId: 'openai',
   modelId: 'openai/gpt-4o-mini',
-  issuer: 'i',
-  billingNamespace: 'b',
   endpoint: 'https://openrouter.ai/api/v1/chat/completions',
-  priceVersion: '1',
   unitPrices: {
     inputMicrousdPerMillionTokens: '150000',
     outputMicrousdPerMillionTokens: '600000',
   },
   maxInputTokensPerStep: 128_000,
-  maxPhysicalDispatches: 1,
   maxOutputTokensPerStep: 8192,
-  capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
+  capMicrousd: { opening: '1', continuation: '1' },
 };
 const scriptedWriterRoute = {
-  transport: 'scripted',
-  routeId: 'r',
-  routeVersion: '1',
   providerId: 'p',
   modelId: 'm',
-  issuer: 'i',
-  billingNamespace: 'b',
   endpoint: 'https://provider.invalid/v1/chat/completions',
-  priceVersion: '1',
   unitPrices: {
     inputMicrousdPerMillionTokens: '1',
     outputMicrousdPerMillionTokens: '1',
   },
-  maxPhysicalDispatches: 1,
   maxOutputTokensPerStep: 65536,
-  capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
+  capMicrousd: { opening: '1', continuation: '1' },
 };
 const WRITER_ROUTES_SCRIPTED = JSON.stringify({
   scripted: scriptedWriterRoute,
@@ -169,8 +155,8 @@ test('WRK-51: writer routes and provider credentials have no default', () => {
   };
   delete liveOnly.MODELS_SCRIPT_MODULE;
   assert.equal(
-    readWorkerConfig({ ...liveOnly, ...database }).writerRoutes.live?.transport,
-    'live',
+    readWorkerConfig({ ...liveOnly, ...database }).writerRoutes.live?.modelId,
+    liveWriterRoute.modelId,
   );
   const missingKey = {
     ...valid,
@@ -194,8 +180,11 @@ test('WRK-50 WRK-51: live and scripted routes are accepted together', () => {
     MODELS_API_KEY: 'k',
     MODELS_SCRIPT_MODULE: script,
   });
-  assert.equal(config.writerRoutes.live?.transport, 'live');
-  assert.equal(config.writerRoutes.scripted?.transport, 'scripted');
+  assert.equal(config.writerRoutes.live?.modelId, liveWriterRoute.modelId);
+  assert.equal(
+    config.writerRoutes.scripted?.modelId,
+    scriptedWriterRoute.modelId,
+  );
 });
 
 test('WRK-2 WRK-50: the role names a missing database or script setting', () => {
@@ -340,7 +329,7 @@ test('WRK-27 WRK-29: the health paths follow their probes and other paths are 40
   }
 });
 
-test('WRK-51: a live route with its key composes the live policy', () => {
+test('WRK-51: a live route with its key is accepted with its route', () => {
   const live = {
     ...valid,
     ...database,
@@ -349,7 +338,8 @@ test('WRK-51: a live route with its key composes the live policy', () => {
   };
   delete live.MODELS_SCRIPT_MODULE;
   const config = readWorkerConfig(live);
-  assert.equal(config.authority.live?.initialization.transport, 'live');
+  assert.equal(config.writerRoutes.live?.modelId, liveWriterRoute.modelId);
+  assert.equal(config.writerRoutes.live?.capMicrousd.opening, '1');
 });
 
 test('WRK-1: a role that is not compiled in is refused', () => {

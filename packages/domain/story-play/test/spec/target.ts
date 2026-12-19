@@ -435,9 +435,9 @@ export interface InspectionConfig {
   readonly previews: PreviewHub;
   readonly changes: ChangeHub;
 }
-/** The in-process delivery of live previews to inspectors. */
+/** The delivery of the live previews a process receives to its inspectors. */
 export interface PreviewHub {
-  sink(attemptId: string, text: string): void | Promise<void>;
+  readonly receive: (attemptId: string, batch: PreviewBatch) => void;
   subscribe(
     attemptId: string,
     signal: AbortSignal,
