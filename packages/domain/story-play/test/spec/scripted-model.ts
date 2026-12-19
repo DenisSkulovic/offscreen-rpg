@@ -310,11 +310,6 @@ function answer(
     });
   }
   switch (step.kind) {
-    case 'failure':
-      // A step the supplier charged and recorded whose answer Models refuses (a call to a tool the
-      // step does not offer), so the failure is known; a bare HTTP error would be unknown (MOD-18).
-      KIND_OF_EFFECT.set(effect, { kind: step.kind, cost: COST });
-      return completion(effect, [{ name: 'not_offered', input: {} }]);
     case 'tools':
       KIND_OF_EFFECT.set(effect, { kind: step.kind, cost: COST });
       return completion(effect, step.calls);

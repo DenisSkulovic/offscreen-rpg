@@ -21,7 +21,6 @@ import {
 import { begin } from '../../src/attempt/begin.js';
 import { orientationOf } from '../../src/compose.js';
 import type { StoryPlayConfig } from '../../src/commands/shared.js';
-import { orientationOf } from '../../src/compose.js';
 import {
   newStoryteller,
   register,
