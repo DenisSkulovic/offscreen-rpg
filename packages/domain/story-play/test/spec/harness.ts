@@ -202,7 +202,7 @@ export interface Harness {
     sql: string,
     params?: readonly unknown[],
   ): Promise<readonly T[]>;
-  /** The maximum the story view currently shows for the next step. */
+  /** The maximum the story view shows for the next step, or the mode's continuation maximum while a step is in flight. */
   maximumFor(actor: Actor, storyId: string): Promise<Microusd>;
   /** An exact prepared-experience pin from the harness release; `stale` names a superseded one. */
   preparedPin(options?: {
@@ -842,10 +842,12 @@ export async function provision(
       maximumCap: (mode) => policy.opening[mode].cap,
       maximumFor: async (actor, storyId) => {
         const view = await play.readStory(actor, storyId);
-        if ('refused' in view || view.next === null) {
-          throw new Error('the story view shows no next maximum');
+        if ('refused' in view) {
+          throw new Error('the story view is refused');
         }
-        return view.next.maximum;
+        // A story with a step in flight shows no control (SP-91); a repeated or
+        // refused command then echoes the step's maximum for its mode (SP-32).
+        return view.next?.maximum ?? policy.continuation[view.mode].cap;
       },
       startAttempt: (attemptId) => {
         started.push(attemptId);
@@ -941,10 +943,12 @@ export async function provision(
       },
       async maximumFor(actor, storyId) {
         const view = await play.readStory(actor, storyId);
-        if ('refused' in view || view.next === null) {
-          throw new Error('the story view shows no next maximum');
+        if ('refused' in view) {
+          throw new Error('the story view is refused');
         }
-        return view.next.maximum;
+        // A story with a step in flight shows no control (SP-91); a repeated or
+        // refused command then echoes the step's maximum for its mode (SP-32).
+        return view.next?.maximum ?? policy.continuation[view.mode].cap;
       },
       preparedPin(pinOptions) {
         starter.state.locks = pinOptions?.locks ?? [];
