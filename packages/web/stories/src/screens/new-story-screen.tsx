@@ -3,7 +3,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { StartInput } from '@offscreen/story-play/renewal/schemas';
+import type { Invention } from '@offscreen/stories/schemas';
 import { CustomizePanel, type Preset } from '../components/customize-panel';
+import { ExperienceAdjustments } from '../components/experience-adjustments';
 import { PreparedList } from '../components/prepared-list';
 import { PremiseField } from '../components/premise-field';
 import {
@@ -48,6 +50,7 @@ export function NewStoryScreen({
   const [profileId, setProfileId] = useState('');
   const [preset, setPreset] = useState<Preset>('open-world');
   const [experienceKey, setExperienceKey] = useState('');
+  const [adjusted, setAdjusted] = useState<Partial<Invention>>({});
   const [references, setReferences] = useState<ChosenReference[]>([]);
   const [inspect, setInspect] = useState(false);
   const canInspect = capabilities.data?.inspect === true;
@@ -67,6 +70,7 @@ export function NewStoryScreen({
     references,
     profile: chosen && { id: chosen.profileId, revision: chosen.headRevision },
     preset,
+    adjusted,
   });
   // A refusal's maximum is the newest the server reported; else the offer read before the click.
   const refusedMaximum =
@@ -101,8 +105,18 @@ export function NewStoryScreen({
         <PreparedList
           experiences={experiences.data?.items ?? []}
           value={experienceKey}
-          onChange={setExperienceKey}
+          onChange={(next) => {
+            setExperienceKey(next);
+            setAdjusted({});
+          }}
         />
+        {experience ? (
+          <ExperienceAdjustments
+            experience={experience}
+            chosen={adjusted}
+            onChange={setAdjusted}
+          />
+        ) : null}
         {experience ? null : (
           <>
             <PremiseField value={premise} onChange={setPremise} />
