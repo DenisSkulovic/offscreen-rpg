@@ -1,7 +1,7 @@
 import { readRedisConfig } from '@offscreen/cache';
 import { readObjectStorageConfig } from '@offscreen/object-storage';
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
-import { writerRoutesConfigurationSchema } from '@offscreen/story-play/execution';
+import { writerRoutesSchema } from '@offscreen/story-play/renewal';
 import { inspectionConfigSchema } from '@offscreen/story-play/inspection';
 import { readKeyRing } from '@offscreen/temporal-payloads';
 import { z } from 'zod';
@@ -40,24 +40,6 @@ const schema = z.object({
 
 // Matches the quote signer's ring: kid is a segment of the token, keys are raw bytes
 // of at least 32, written here as unpadded base64url.
-const quoteKeySchema = z.strictObject({
-  kid: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/),
-  key: z
-    .base64url()
-    .transform((text) => Buffer.from(text, 'base64url'))
-    .refine((key) => key.length >= 32),
-});
-
-const quoteKeyRingSchema = z
-  .strictObject({
-    current: quoteKeySchema,
-    previous: z.array(quoteKeySchema.extend({ retiredAt: z.iso.datetime() })),
-  })
-  .refine(({ current, previous }) => {
-    const kids = [current, ...previous].map((entry) => entry.kid);
-    return new Set(kids).size === kids.length;
-  });
-
 const json = z.string().transform((text, context): unknown => {
   try {
     return JSON.parse(text);
@@ -81,20 +63,13 @@ const payloadKeyRing = z.string().transform((value, context) => {
 
 const storySchema = z
   .object({
-    STORY_QUOTE_TTL: z
-      .string()
-      .regex(/^\d+$/)
-      .transform(Number)
-      .pipe(z.number().int().min(1).max(600))
-      .prefault('600'),
-    STORY_QUOTE_KEYS: json.pipe(quoteKeyRingSchema),
     STARTER_CONTENT_DIR: z.string().min(1),
     TEMPORAL_ADDRESS: z.string().min(1),
     TEMPORAL_NAMESPACE: z.string().min(1),
     TEMPORAL_TASK_QUEUE: z.string().min(1),
     PAYLOAD_CODEC_KEYS: payloadKeyRing,
     WRITER_ROUTES: json.pipe(
-      writerRoutesConfigurationSchema.superRefine((routes, context) => {
+      writerRoutesSchema.superRefine((routes, context) => {
         for (const route of [routes.live, routes.scripted]) {
           if (route && !route.endpoint.endsWith('/chat/completions')) {
             context.addIssue({ code: 'custom', path: ['WRITER_ROUTES'] });
@@ -117,21 +92,6 @@ const storySchema = z
       env.OFFSCREEN_DEPLOYMENT !== 'development-poc'
     ) {
       context.addIssue({ code: 'custom', path: ['WRITER_ROUTES'] });
-      context.addIssue({ code: 'custom', path: ['OFFSCREEN_DEPLOYMENT'] });
-    }
-  });
-
-// The unfiltered archive exists only in the one named development deployment.
-const archiveSchema = z
-  .object({
-    OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema,
-    OFFSCREEN_STORY_ARCHIVE: z.enum(['unfiltered-poc']).optional(),
-  })
-  .superRefine((env, context) => {
-    if (
-      env.OFFSCREEN_STORY_ARCHIVE !== undefined &&
-      env.OFFSCREEN_DEPLOYMENT !== 'development-poc'
-    ) {
       context.addIssue({ code: 'custom', path: ['OFFSCREEN_DEPLOYMENT'] });
     }
   });
@@ -175,8 +135,6 @@ export function readStoryConfig(env: Record<string, string | undefined>) {
     );
   }
   return {
-    quoteTtlSeconds: data.STORY_QUOTE_TTL,
-    quoteKeys: data.STORY_QUOTE_KEYS,
     starterContentDir: data.STARTER_CONTENT_DIR,
     temporal: {
       address: data.TEMPORAL_ADDRESS,
@@ -187,15 +145,6 @@ export function readStoryConfig(env: Record<string, string | undefined>) {
     writerRoutes: data.WRITER_ROUTES,
     objectStorage,
   };
-}
-
-/** Whether the archive routes are registered. Unset means off. */
-export function readStoryArchiveEnabled(
-  env: Record<string, string | undefined>,
-): boolean {
-  return (
-    parseEnv(archiveSchema, env).OFFSCREEN_STORY_ARCHIVE === 'unfiltered-poc'
-  );
 }
 
 /** Development inspection. A set `DEV_INSPECTORS` outside `development-poc` refuses to boot. */

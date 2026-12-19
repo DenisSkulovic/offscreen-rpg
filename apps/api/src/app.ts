@@ -38,8 +38,6 @@ export type CreateAppOptions = Readonly<{
   httpsOptions?: HostTlsOptions | undefined;
   /** The story routes; absent means they are not registered. */
   story?: StoryRuntimeDependencies | undefined;
-  /** The archive routes; absent means they do not exist. */
-  storyArchive?: BuildAppModuleInput['storyArchive'];
   collectionOperations?: BuildAppModuleInput['collectionOperations'];
   /** The local staff routes; the app closes `admin` when it shuts down. */
   admin?: BuildAppModuleInput['admin'];
@@ -92,7 +90,6 @@ export async function createApp(
         logger: options.logger,
         onShutdown: options.onShutdown,
         story: options.story,
-        storyArchive: options.storyArchive,
         collectionOperations: options.collectionOperations,
         localInspection: options.localInspection,
         admin: options.admin,

@@ -371,6 +371,9 @@ importers:
       '@offscreen/cache':
         specifier: workspace:*
         version: link:../../packages/foundation/cache
+      '@offscreen/content-packages':
+        specifier: workspace:*
+        version: link:../../packages/domain/content-packages
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../packages/foundation/db

@@ -4,16 +4,11 @@ import {
   type ObjectStorageConfig,
 } from '@offscreen/object-storage';
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
+import { WRITER_EXECUTION } from '@offscreen/story-play/execution';
 import {
-  composeStoryPlayAuthorities,
-  writerAdmissionPolicy,
-  writerRoutesConfigurationSchema,
-  WRITER_EXECUTION,
-  type StoryPlayAuthorityByTransport,
-  type WriterAdmissionPolicy,
-  type WriterRoutesConfiguration,
-} from '@offscreen/story-play/execution';
-import type { ExecutionMode } from '@offscreen/story-play/schemas';
+  writerRoutesSchema,
+  type WriterRoutes,
+} from '@offscreen/story-play/renewal';
 import { inspectionConfigSchema } from '@offscreen/story-play/inspection';
 import { readKeyRing } from '@offscreen/temporal-payloads';
 import { z } from 'zod';
@@ -84,7 +79,7 @@ const schema = z
     WORKFLOW_BUNDLE_PATH: text.optional(),
     PAYLOAD_CODEC_KEYS: payloadKeyRing,
     WRITER_ROUTES: json.pipe(
-      writerRoutesConfigurationSchema.superRefine((routes, context) => {
+      writerRoutesSchema.superRefine((routes, context) => {
         for (const route of [routes.live, routes.scripted]) {
           if (route && !route.endpoint.endsWith(SEND_PATH)) {
             context.addIssue({ code: 'custom', path: ['WRITER_ROUTES'] });
@@ -92,6 +87,7 @@ const schema = z
         }
       }),
     ),
+    STARTER_CONTENT_DIR: text,
     MODELS_API_KEY: text.optional(),
     MODELS_SCRIPT_MODULE: text.optional(),
     WORKER_ACTIVITY_SLOTS: integer(20, 1, 500),
@@ -169,23 +165,6 @@ export function readWorkerConfig(
       `Invalid Worker configuration: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  const policies: Partial<
-    Record<ExecutionMode, ReturnType<typeof writerAdmissionPolicy>>
-  > = {};
-  if (data.WRITER_ROUTES.live) {
-    policies.live = writerAdmissionPolicy(data.WRITER_ROUTES.live);
-  }
-  if (data.WRITER_ROUTES.scripted) {
-    policies.scripted = writerAdmissionPolicy(data.WRITER_ROUTES.scripted);
-  }
-  let authority;
-  try {
-    authority = composeStoryPlayAuthorities(policies);
-  } catch (error) {
-    throw new ConfigurationError(
-      `Invalid Worker configuration: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
   const providerBaseUrl = data.WRITER_ROUTES.live
     ? data.WRITER_ROUTES.live.endpoint.slice(0, -SEND_PATH.length)
     : undefined;
@@ -193,17 +172,13 @@ export function readWorkerConfig(
     ...data,
     writerRoutes: data.WRITER_ROUTES,
     objectStorage,
-    policies,
-    authority,
     providerBaseUrl,
   };
 }
 
 export interface WorkerConfig extends z.output<typeof schema> {
-  readonly writerRoutes: WriterRoutesConfiguration;
+  readonly writerRoutes: WriterRoutes;
   readonly objectStorage: ObjectStorageConfig;
-  readonly policies: Partial<Record<ExecutionMode, WriterAdmissionPolicy>>;
-  readonly authority: StoryPlayAuthorityByTransport;
   readonly providerBaseUrl: string | undefined;
 }
 

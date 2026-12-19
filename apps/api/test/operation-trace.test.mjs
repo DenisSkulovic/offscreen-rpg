@@ -3,7 +3,6 @@
 // the export queue.
 // Own process (node --test runs each file separately): telemetry is process-global.
 import assert from 'node:assert/strict';
-import { Buffer } from 'node:buffer';
 import { after, test } from 'node:test';
 import { startTelemetry } from '@offscreen/observability/startup';
 import {
@@ -42,42 +41,20 @@ const ORIGIN = 'http://localhost:3000';
 const ID = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
 const USER = { id: 'user-1', name: 'Ada', email: 'ada@example.com' };
-const admitted = {
-  status: 'admitted',
-  storyId: ID,
-  admissionId: ID,
-  attemptId: OTHER,
-};
-const decision = {
-  quoteToken: 't',
-  expectedPublicationId: ID,
-  optionOrdinal: 0,
-};
-const quoteBody = {
-  purpose: 'retry',
-  commandKey: OTHER,
-  tuple: { expectedAttemptId: ID },
-};
-const OPERATIONS = {
-  quoteLaunch: async () => ({ status: 'quoted' }),
-  quoteCommand: async () => ({ status: 'quoted' }),
-  launchStory: async () => ({
-    status: 'replayed',
-    launchId: ID,
-    storyId: OTHER,
-    attemptId: null,
-  }),
-  admitDecision: async () => admitted,
-  admitOpeningStart: async () => admitted,
-  admitRetry: async () => admitted,
-  readLaunchStatus: async () => ({ status: 'found', launch: {} }),
-  readOperationStatus: async () => ({ status: 'found', operation: {} }),
-  readStoryView: async () => ({}),
-  listPublications: async () => ({ kind: 'ok' }),
-  readPublication: async () => ({ kind: 'ok', publication: {} }),
-  readHome: async () => ({}),
-  listStories: async () => ({ kind: 'ok' }),
-};
+const admitted = { status: 'admitted', storyId: ID };
+const START = ['POST', 'stories', {}, ['story.start']];
+const CHOOSE = [
+  'POST',
+  `stories/${ID}/passages/1/choice`,
+  { option: 0, maximum: '1' },
+  ['story.choose'],
+];
+const RETRY = [
+  'POST',
+  `stories/${ID}/attempts/${OTHER}/retry`,
+  { maximum: '1' },
+  ['story.retry'],
+];
 
 async function until(condition) {
   for (let i = 0; i < 200 && !condition(); i++) {
@@ -86,16 +63,14 @@ async function until(condition) {
   assert.ok(condition(), 'timed out');
 }
 
-/** The real app with a signed-in session and provider-free story operations. */
-async function withApp(operations, run) {
+/** The real app with a signed-in session and a Story Play that does no work. */
+async function withApp(storyPlay, run) {
   const lines = [];
-  const starts = [];
-  // `startAdmitted` reads the pending attempt row before it asks Temporal.
   const database = {
     close: async () => {
       void 0;
     },
-    db: { execute: async () => ({ rows: [{}] }) },
+    db: {},
   };
   const auth = createAuth(database.db, {
     origin: ORIGIN,
@@ -110,28 +85,12 @@ async function withApp(operations, run) {
       { write: (line) => lines.push(JSON.parse(line)) },
     ),
     story: {
-      keys: { current: { kid: 'k', key: Buffer.alloc(32) }, previous: [] },
-      quoteTtlSeconds: 600,
-      release: { listTemplates: () => [], listExperiences: () => [] },
-      subscriber: {
-        subscribe: async () => async () => {
-          void 0;
-        },
+      storyPlay: {
+        start: async () => admitted,
+        choose: async () => admitted,
+        retry: async () => admitted,
+        ...storyPlay,
       },
-      writer: { policy: {} },
-      execution: {
-        taskQueue: 'q',
-        client: {
-          withDeadline: (_deadline, start) => start(),
-          workflow: {
-            start: async () => {
-              starts.push('start');
-              throw new Error('SECRET temporal down');
-            },
-          },
-        },
-      },
-      operations: { ...OPERATIONS, ...operations },
     },
   });
   await app.listen(0, '127.0.0.1');
@@ -154,7 +113,7 @@ async function withApp(operations, run) {
       return response.status;
     });
   try {
-    await run({ call, lines, starts });
+    await run({ call, lines });
   } finally {
     await app.close();
   }
@@ -192,169 +151,84 @@ async function traceOf(act) {
   };
 }
 
-const launchBody = {
-  selection: {
-    kind: 'prepared',
-    experiencePin: { key: 'k', version: 1, digest: 'a'.repeat(64) },
-    supportedCustomization: {
-      profilePin: { profileId: ID, revisionId: ID },
-      references: [],
-      creativeSettings: {
-        overrides: {},
-        invention: Object.fromEntries(
-          ['characters', 'places', 'groups', 'worldElements', 'history'].map(
-            (domain) => [domain, 'broad'],
-          ),
-        ),
-        inventionPreset: 'open-world',
-      },
-    },
-    inspect: false,
-  },
-  quoteToken: 't',
-};
-
 test('API-51 every instrumented route has its session check and its operation as children', async () => {
-  const start = 'story.request_attempt_start';
-  const routes = [
-    ['GET', 'me', undefined, []],
-    ['GET', 'stories/home', undefined, ['story.read_home']],
-    ['GET', 'stories', undefined, ['story.list']],
-    ['GET', `stories/launches/${ID}`, undefined, ['story.read_launch_status']],
-    ['GET', `stories/${ID}`, undefined, ['story.read_view']],
-    [
-      'GET',
-      `stories/${ID}/operations/${OTHER}`,
-      undefined,
-      ['story.read_operation_status'],
-    ],
-    [
-      'GET',
-      `stories/${ID}/publications`,
-      undefined,
-      ['story.list_publications'],
-    ],
-    [
-      'GET',
-      `stories/${ID}/publications/7`,
-      undefined,
-      ['story.read_publication'],
-    ],
-    ['POST', 'stories/launch-quotes', {}, ['story.quote_launch']],
-    ['POST', `stories/${ID}/quotes`, quoteBody, ['story.quote_command']],
-    ['PUT', `stories/launches/${ID}`, launchBody, ['story.launch', start]],
-    [
-      'PUT',
-      `stories/${ID}/decisions/${OTHER}`,
-      decision,
-      ['story.admit_decision', start],
-    ],
-    [
-      'PUT',
-      `stories/${ID}/opening-start/${OTHER}`,
-      { quoteToken: 't', expectedFoundationId: ID },
-      ['story.admit_opening_start', start],
-    ],
-    [
-      'PUT',
-      `stories/${ID}/retries/${OTHER}`,
-      { quoteToken: 't', expectedAttemptId: ID },
-      ['story.admit_retry', start],
-    ],
-  ];
   const seen = new Set();
-  await withApp({}, async ({ call, lines, starts }) => {
-    for (const [method, path, body, operations] of routes) {
+  await withApp({}, async ({ call }) => {
+    for (const [method, path, body, operations] of [
+      ['GET', 'me', undefined, []],
+      START,
+      CHOOSE,
+      RETRY,
+    ]) {
       const result = await traceOf(() => call(method, path, body));
       assert.ok(result.status < 300, `${method} ${path} ${result.status}`);
       assert.deepEqual(result.names, ['auth.verify_session', ...operations]);
       for (const [name, outcome, code] of result.outcomes) {
-        // The Temporal start fails here; the request to start still returns.
         assert.deepEqual([outcome, code], ['returned', 0], name);
         seen.add(name);
       }
     }
-    // The launch replay has no attempt to start; the three admissions do.
-    assert.equal(starts.length, 3);
-    // A record written inside an operation names that child span.
-    const warned = lines.find(
-      (line) =>
-        line.msg === 'story play attempt start failed; left to the reconciler',
-    );
-    const child = ended.find(
-      (span) =>
-        span.name === start && span.spanContext().spanId === warned.span_id,
-    );
-    assert.equal(child.spanContext().traceId, warned.trace_id);
-    assert.ok(!JSON.stringify(lines).includes('SECRET'));
   });
   assert.deepEqual([...seen].sort(), [...OPERATION_NAMES].sort());
 });
 
 test('API-51 a returned refusal is returned; a thrown failure is an error without detail', async () => {
-  let result = async () => ({ status: 'refused', code: 'stale_head' });
-  await withApp(
-    { admitDecision: () => result() },
-    async ({ call, lines, starts }) => {
-      const put = () =>
-        call('PUT', `stories/${ID}/decisions/${OTHER}`, decision);
-      const refused = await traceOf(put);
-      assert.equal(refused.status, 409);
-      assert.deepEqual(refused.outcomes, [
-        ['auth.verify_session', 'returned', SpanStatusCode.UNSET],
-        ['story.admit_decision', 'returned', SpanStatusCode.UNSET],
-      ]);
+  let result = async () => ({ refused: 'out_of_date' });
+  await withApp({ choose: () => result() }, async ({ call, lines }) => {
+    const [method, path, body] = CHOOSE;
+    const put = () => call(method, path, body);
+    const refused = await traceOf(put);
+    assert.equal(refused.status, 409);
+    assert.deepEqual(refused.outcomes, [
+      ['auth.verify_session', 'returned', SpanStatusCode.UNSET],
+      ['story.choose', 'returned', SpanStatusCode.UNSET],
+    ]);
 
-      result = async () => {
-        throw new Error('SECRET-EXCEPTION');
-      };
-      const failed = await traceOf(put);
-      assert.equal(failed.status, 500);
-      assert.deepEqual(failed.outcomes[1], [
-        'story.admit_decision',
-        'threw',
-        SpanStatusCode.ERROR,
-      ]);
-      const [, child] = failed.children;
-      assert.deepEqual(
-        [child.status, child.events, child.attributes],
-        [
-          { code: SpanStatusCode.ERROR },
-          [],
-          { 'offscreen.operation.outcome': 'threw' },
-        ],
-      );
-      // Neither stops short of the other: no start after a failed admission.
-      assert.equal(starts.length, 0);
-      assert.ok(lines.some((line) => line.msg === 'request exception'));
-    },
-  );
+    result = async () => {
+      throw new Error('SECRET-EXCEPTION');
+    };
+    const failed = await traceOf(put);
+    assert.equal(failed.status, 500);
+    assert.deepEqual(failed.outcomes[1], [
+      'story.choose',
+      'threw',
+      SpanStatusCode.ERROR,
+    ]);
+    const [, child] = failed.children;
+    assert.deepEqual(
+      [child.status, child.events, child.attributes],
+      [
+        { code: SpanStatusCode.ERROR },
+        [],
+        { 'offscreen.operation.outcome': 'threw' },
+      ],
+    );
+    assert.ok(lines.some((line) => line.msg === 'request exception'));
+    assert.ok(!JSON.stringify(lines).includes('SECRET'));
+  });
 });
 
 test('API-51 overlapping requests keep their own children', async () => {
   const gates = {};
-  const gated = (name, value) => () =>
-    new Promise((resolve) => (gates[name] = () => resolve(value)));
+  const gated = (name) => () =>
+    new Promise((resolve) => (gates[name] = () => resolve(admitted)));
   await withApp(
-    {
-      readHome: gated('home', {}),
-      readStoryView: gated('view', {}),
-    },
+    { start: gated('start'), retry: gated('retry') },
     async ({ call }) => {
       const from = ended.length;
-      const home = call('GET', 'stories/home');
-      await until(() => gates.home);
-      const view = call('GET', `stories/${ID}`);
-      await until(() => gates.view);
-      gates.home();
-      await home;
-      gates.view();
-      await view;
+      const first = call(...START.slice(0, 3));
+      await until(() => gates.start);
+      const second = call(...RETRY.slice(0, 3));
+      await until(() => gates.retry);
+      gates.start();
+      await first;
+      gates.retry();
+      await second;
       await until(() => ended.slice(from).filter(isRequestSpan).length === 2);
       const spans = ended.slice(from);
       for (const [route, operation] of [
-        ['GET /api/stories/home', 'story.read_home'],
-        ['GET /api/stories/:storyId', 'story.read_view'],
+        ['POST /api/stories', 'story.start'],
+        ['POST /api/stories/:storyId/attempts/:attemptId/retry', 'story.retry'],
       ]) {
         const request = spans.find((span) => span.name === route);
         assert.deepEqual(
@@ -372,38 +246,26 @@ test('API-51 a client leaving does not end the operation span early', async () =
   let finish;
   await withApp(
     {
-      admitDecision: () =>
+      choose: () =>
         new Promise((resolve) => (finish = () => resolve(admitted))),
     },
-    async ({ call, starts }) => {
+    async ({ call }) => {
       const from = ended.length;
       const leaving = new AbortController();
-      const put = call(
-        'PUT',
-        `stories/${ID}/decisions/${OTHER}`,
-        decision,
-        leaving.signal,
-      );
+      const [method, path, body] = CHOOSE;
+      const post = call(method, path, body, leaving.signal);
       await until(() => finish);
       leaving.abort();
-      await assert.rejects(put, { name: 'AbortError' });
+      await assert.rejects(post, { name: 'AbortError' });
       await until(() => ended.slice(from).some(isRequestSpan));
-      const admit = () =>
-        ended.slice(from).find((span) => span.name === 'story.admit_decision');
-      assert.equal(admit(), undefined);
-      // Nothing is asked to start while the admission is still running.
-      assert.equal(starts.length, 0);
+      const choose = () =>
+        ended.slice(from).find((span) => span.name === 'story.choose');
+      assert.equal(choose(), undefined);
       finish();
-      await until(() => starts.length === 1);
+      await until(() => choose() !== undefined);
       assert.equal(
-        admit().attributes['offscreen.operation.outcome'],
+        choose().attributes['offscreen.operation.outcome'],
         'returned',
-      );
-      // The request's span had ended before the start was asked for, so it gets no child.
-      assert.ok(
-        !ended
-          .slice(from)
-          .some((span) => span.name === 'story.request_attempt_start'),
       );
     },
   );
@@ -413,7 +275,7 @@ test('API-63 without a recording request span the operation just runs', async ()
   const from = ended.length;
   let calls = 0;
   const run = () =>
-    traceOperation('story.list', async () => {
+    traceOperation('story.start', async () => {
       calls += 1;
       return 'value';
     });
@@ -444,7 +306,7 @@ test('API-51 only the exact operation span is admitted', () => {
   ) => {
     const {
       scope = 'offscreen.api.operations',
-      name = 'story.list',
+      name = 'story.start',
       kind = SpanKind.INTERNAL,
       from = under,
       links,
@@ -534,12 +396,12 @@ test('API-63 a tracing fault neither repeats the operation nor changes what it d
     let calls = 0;
     await context.with(recording, async () => {
       assert.equal(
-        await traceOperation('story.list', async () => ++calls),
+        await traceOperation('story.start', async () => ++calls),
         1,
         fault,
       );
       await assert.rejects(
-        traceOperation('story.list', async () => {
+        traceOperation('story.start', async () => {
           calls += 1;
           throw failure;
         }),

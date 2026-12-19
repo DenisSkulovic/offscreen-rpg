@@ -196,19 +196,19 @@ test('API-27 API-45 story creation is limited per account with Retry-After', asy
   await withApi(
     async ({ call, signedIn }) => {
       const quote = () =>
-        call('/api/stories/launch-quotes', {
+        call('/api/stories', {
           method: 'POST',
           headers: {
             ...signedIn,
             origin: ORIGIN,
             'content-type': 'application/json',
           },
-          body: JSON.stringify({ kind: 'prepared' }),
+          body: JSON.stringify({}),
         });
       // No story settings here: the route answers unavailable, but every call is counted,
       // and the story-work limit is far below the per-route one.
       const limited = await untilLimited(quote, 100);
-      assert.ok(limited, 'no 429 within 100 launch quotes');
+      assert.ok(limited, 'no 429 within 100 starts');
       assert.equal((await limited.json()).code, 'rate_limited');
       assert.match(limited.headers.get('retry-after') ?? '', /^\d+$/);
     },
@@ -272,14 +272,14 @@ async function withTwoApis(redis, run) {
         async (second) => {
           const apis = [first, second];
           const quote = (index) =>
-            apis[index].call('/api/stories/launch-quotes', {
+            apis[index].call('/api/stories', {
               method: 'POST',
               headers: {
                 ...apis[index].signedIn,
                 origin: ORIGIN,
                 'content-type': 'application/json',
               },
-              body: JSON.stringify({ kind: 'prepared' }),
+              body: JSON.stringify({}),
             });
           await run(quote);
         },
@@ -325,14 +325,6 @@ test('API-29 while the shared store fails, each process enforces the same limits
     });
   }
 });
-
-test(
-  'API-31 a story launch carries the launch id minted inside its signed quote',
-  { todo: 'API-31 is not built: the launch id is client-supplied' },
-  () => {
-    assert.fail('API-31: written with the Story Play launch-id change');
-  },
-);
 
 test('API-64 the server closes slow headers and slow requests, and outlives the Gateway idle timeout', async () => {
   await withApi(async ({ app }) => {

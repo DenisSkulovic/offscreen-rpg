@@ -15,3 +15,21 @@ export type {
   AttemptRun,
   PublishRetry,
 } from './attempt/index.js';
+export {
+  composeAttemptDeps,
+  composeStoryPlayConfig,
+  providerRouting,
+  writerRoutesSchema,
+} from './compose.js';
+export type {
+  StoryPlayEnvironment,
+  WriterRoute,
+  WriterRoutes,
+} from './compose.js';
+export type { Actor, Mode } from './commands/shared.js';
+export {
+  StoryPlayOutcomeUnknown,
+  StoryPlayUnavailable,
+} from './commands/shared.js';
+export { SubscriptionLimitReached } from './progress/subscribe.js';
+export type { Refusal } from './commands/shared.js';

@@ -39,26 +39,21 @@ GET /api/storyteller/profiles
 GET /api/creative-settings/options
 GET /api/starter/templates
 GET /api/starter/experiences
-GET /api/stories/home
 GET /api/stories
-GET /api/stories/:storyId/archive
-GET /api/stories/:storyId/archive/:publicationId/documents/:documentId
-GET /api/stories/:storyId/archive/:publicationId/documents/:documentId/history
-GET /api/stories/launches/:launchId
+GET /api/stories/starts/:clientKey
 GET /api/stories/:storyId
-GET /api/stories/:storyId/operations/:operationId
-GET /api/stories/:storyId/publications
-GET /api/stories/:storyId/publications/:sequence
+GET /api/stories/:storyId/passages
+GET /api/stories/:storyId/passages/:number
+GET /api/stories/:storyId/passages/:number/library
+GET /api/stories/:storyId/passages/:number/library/:documentId
+GET /api/stories/:storyId/passages/:number/library/:documentId/history
 GET /api/stories/:storyId/events
 POST /api/auth/sign-in/social
 POST /api/auth/sign-out
-POST /api/stories/launch-quotes
-POST /api/stories/:storyId/quotes
+POST /api/stories
+POST /api/stories/:storyId/passages/:number/choice
+POST /api/stories/:storyId/attempts/:attemptId/retry
 PUT /api/admin/accounts/:userId/usage/allowance/:commandId
-PUT /api/stories/launches/:launchId
-PUT /api/stories/:storyId/decisions/:operationId
-PUT /api/stories/:storyId/opening-start/:operationId
-PUT /api/stories/:storyId/retries/:operationId
 `
   .trim()
   .split('\n');
@@ -209,9 +204,9 @@ test('API-50 a request without a trustworthy listed route is reported without on
       await call('HEAD', '/api/me'),
       await call('OPTIONS', '/api/me'),
       await call('DELETE', `/api/stories/${IDS[0]}`),
-      await call('POST', '/api/stories/launch-quotes', { headers: evil }),
+      await call('POST', '/api/stories', { headers: evil }),
       // Refused by the body parser that runs before any route.
-      await call('PUT', `/api/stories/${IDS[0]}/decisions/${IDS[1]}`, {
+      await call('POST', `/api/stories/${IDS[0]}/attempts/${IDS[1]}/retry`, {
         headers: json,
         body: '{SECRET-BODY',
       }),
@@ -230,17 +225,10 @@ test("API-50 a refusal by a route's own parser is reported under that route", as
   const { records } = await observed(async ({ call }) => {
     const headers = { 'content-type': 'application/json' };
     await call('POST', '/api/auth/sign-out', { headers, body: '{' });
-    await call('POST', '/api/stories/launch-quotes', {
-      headers: { ...headers, cookie: 'x.session_token=1' },
-      body: '{',
-    });
   });
   assert.deepEqual(
     records.map(({ route, status }) => [route, status]),
-    [
-      ['/api/auth/sign-out', 400],
-      ['/api/stories/launch-quotes', 400],
-    ],
+    [['/api/auth/sign-out', 400]],
   );
 });
 
