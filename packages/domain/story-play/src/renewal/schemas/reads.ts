@@ -2,24 +2,11 @@ import { z } from 'zod';
 import { microusdSchema } from './shapes.js';
 
 /*
- * Browser-safe response shapes of the passage list, the Library reads and the development
+ * Browser-safe response shapes of the Library reads and the development
  * inspection read. They mirror the read methods' results; the web packages parse with them.
  */
 
 const contentSchema = z.enum(['present', 'erased', 'corrupt']);
-
-export const passageSummaryPageSchema = z.strictObject({
-  items: z.array(
-    z.strictObject({
-      number: z.number().int().positive(),
-      title: z.string().optional(),
-      preview: z.string(),
-      publishedAt: z.string(),
-    }),
-  ),
-  next: z.string().optional(),
-});
-export type PassageSummaryPage = z.infer<typeof passageSummaryPageSchema>;
 
 export const libraryPageSchema = z.strictObject({
   items: z.array(

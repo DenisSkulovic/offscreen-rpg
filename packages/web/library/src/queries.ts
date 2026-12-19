@@ -4,7 +4,7 @@ import {
   libraryDocumentSchema,
   libraryHistorySchema,
   libraryPageSchema,
-  passageSummaryPageSchema,
+  passagePageSchema,
 } from '@offscreen/story-play/renewal/schemas';
 import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
 import type { OpenDocument } from './address';
@@ -96,7 +96,7 @@ export function latestPassageOptions(archive: StoryArchive) {
     queryFn: ({ signal }) =>
       archive.readJson(
         storyPath(archive, 'passages'),
-        passageSummaryPageSchema,
+        passagePageSchema,
         signal,
       ),
     ...FIXED,
@@ -110,7 +110,7 @@ export function passagesOptions(archive: StoryArchive) {
     queryFn: ({ pageParam, signal }) =>
       archive.readJson(
         storyPath(archive, 'passages', { cursor: pageParam }),
-        passageSummaryPageSchema,
+        passagePageSchema,
         signal,
       ),
     initialPageParam: undefined as string | undefined,

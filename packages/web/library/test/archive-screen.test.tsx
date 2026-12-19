@@ -32,6 +32,7 @@ const entry = (documentId: string, path: string, versionId = V2) => ({
 const summary = (number: number) => ({
   number,
   preview: `passage ${String(number)}`,
+  options: [],
   publishedAt: '2026-12-19T00:00:00.000Z',
 });
 const refusal = (status: number, code: string) =>

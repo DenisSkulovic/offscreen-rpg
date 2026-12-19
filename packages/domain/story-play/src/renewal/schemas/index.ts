@@ -39,6 +39,7 @@ export {
 } from './responses.js';
 export type {
   Passage,
+  PassagePage,
   PassageSummary,
   StartOffer,
   StartState,
@@ -52,7 +53,6 @@ export {
   libraryDocumentSchema,
   libraryHistorySchema,
   libraryPageSchema,
-  passageSummaryPageSchema,
   publishedChangesSchema,
 } from './reads.js';
 export type {
@@ -61,6 +61,5 @@ export type {
   LibraryDocument,
   LibraryHistory,
   LibraryPage,
-  PassageSummaryPage,
   PublishedChangesPage,
 } from './reads.js';

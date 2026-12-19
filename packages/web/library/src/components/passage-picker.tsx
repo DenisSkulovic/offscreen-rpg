@@ -12,13 +12,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@offscreen/design-system';
-import type { PassageSummaryPage } from '@offscreen/story-play/renewal/schemas';
+import type { PassagePage } from '@offscreen/story-play/renewal/schemas';
 import { archiveHref, showSelection } from '../address';
 import { Loading, NextPage, ReadFailure, readOnClick } from './read-status';
 import { TEXT_LINK } from './text-link';
 
-type Passages = UseInfiniteQueryResult<InfiniteData<PassageSummaryPage>>;
-type Passage = PassageSummaryPage['items'][number];
+type Passages = UseInfiniteQueryResult<InfiniteData<PassagePage>>;
+type Passage = PassagePage['items'][number];
 
 /** The passages region: which passage the archive shows, newest first. */
 export function PassagePicker({
