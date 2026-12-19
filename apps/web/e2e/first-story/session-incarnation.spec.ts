@@ -2,8 +2,9 @@
 import type { APIRequestContext } from '@playwright/test';
 import {
   FUNDING,
-  startPosts,
   premiseBox,
+  startButton,
+  startPosts,
   writePrompt,
 } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
@@ -46,9 +47,13 @@ test('a switched account cannot spend from the old tab or see its draft', async 
   await writePrompt(page, 'Only A wrote this.', true);
   await sessions.signIn(page, { name: 'B' });
   const newTag = await ownerTag(page.request);
-  const refused = page.waitForResponse((response) => response.status() === 409);
-  // The quote an edit asks for still carries A's tag.
+  const refused = page.waitForResponse(
+    (response) =>
+      response.status() === 409 && response.request().method() === 'POST',
+  );
+  // The start the old tab sends still carries A's tag, so the API refuses it (AW-17).
   await premiseBox(page).fill('Only A wrote this, edited.');
+  await startButton(page).click();
   await refused;
   await expect(page.getByRole('main')).toContainText(
     'Your session needs refreshing. Reload to continue securely.',
@@ -66,7 +71,8 @@ test('a switched account cannot spend from the old tab or see its draft', async 
   await writePrompt(page, 'A lighthouse keeper hears a second bell.', true);
   expect(later).toContain(newTag);
   expect(later).not.toContain(oldTag);
-  expect(puts).toEqual([]);
+  // The one start the old tab sent was refused, so nothing was spent.
+  expect(puts).toHaveLength(1);
 });
 
 test('a soft navigation under another session reloads the whole document', async ({
