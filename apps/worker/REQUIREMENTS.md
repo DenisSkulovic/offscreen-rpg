@@ -100,7 +100,7 @@ How each hosted transport meets the host statements. A source is written here wi
 
 **Story Play.** Runs Story Play's Workflows and Activities on Temporal. Constrained by the [Story Play requirements](../../packages/domain/story-play/REQUIREMENTS.md) and [Redis progress hints](../../docs/decisions/0009-redis-progress-hints.md).
 
-- **WRK-50** A scripted writer route is accepted only in the `development-poc` deployment, and only with a `MODELS_SCRIPT_MODULE` that exports `script` ([scripted mode is development-only](../../packages/domain/story-play/REQUIREMENTS.md#execution-modes)).
+- **WRK-50** A scripted writer route is accepted only in the `development-poc` deployment, and only with a `MODELS_SCRIPT_MODULE` that exports `script` and `generation`: the scripted provider's answer to a request, and its record of each generation, which Models reads to qualify a scripted step's charge as it reads a supplier's (MOD-37) ([scripted mode is development-only](../../packages/domain/story-play/REQUIREMENTS.md#execution-modes)).
 - **WRK-51** No writer route has a default, and a live route is accepted only with a provider key.
 - **WRK-52** A preview channel is accepted only in the `development-poc` deployment, and only with a Redis user other than the cache's ([0009](../../docs/decisions/0009-redis-progress-hints.md)).
 - **WRK-53** Development inspectors are accepted only in the `development-poc` deployment ([development inspection](../../packages/domain/story-play/REQUIREMENTS.md#development-inspection)).

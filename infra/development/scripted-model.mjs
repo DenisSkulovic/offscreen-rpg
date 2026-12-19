@@ -1,6 +1,6 @@
-// The provider-free sender (local development and e2e) of `MODELS_SCRIPT_MODULE`: one `submit_proposal` call framed as the provider's
-// completion stream, as in `story-play/test/integration/durable/attempt.integration.ts`. Every call is
-// recorded. A request that does not offer `submit_proposal` is refused.
+// The provider-free sender (local development and e2e) of `MODELS_SCRIPT_MODULE`: one Story Play `submit`
+// call framed as the provider's completion stream, with the supplier's generation id and cost. Every call is
+// recorded. A request that does not offer `submit` is refused.
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
 
@@ -15,32 +15,27 @@ export function script(wire) {
     call = readFileSync(log, 'utf8').split('\n').filter(Boolean).length;
   }
   const request = JSON.parse(new TextDecoder().decode(wire));
-  const submit = request.tools?.find(
-    (tool) => tool.function.name === 'submit_proposal',
+  const offered = request.tools?.some(
+    (tool) => tool.function.name === 'submit',
   );
-  if (!submit)
+  if (!offered)
     return new Response('{"error":{"message":"no scripted reply"}}', {
       status: 400,
       headers: { 'content-type': 'application/json' },
     });
-  const narrates = 'passage' in submit.function.parameters.properties;
+  // One renewed Story Play proposal (SP-61): the passage as text, three options, no Library change.
   const proposal = {
-    changes: [],
-    privateRetain: [],
-    releaseDrafts: [],
-    ...(narrates
-      ? {
-          passage: {
-            kind: 'direct',
-            text: `The bell rings beneath the tide (scripted reply ${call}).`,
-          },
-          offeredIntentions: [
-            { label: 'Go down to the water', intent: 'Walk to the shore.' },
-            { label: 'Wake the keeper', intent: 'Rouse the keeper.' },
-            { label: 'Wait for the bell', intent: 'Stay and listen.' },
-          ],
-        }
-      : {}),
+    passage: {
+      text: `The bell rings beneath the tide (scripted reply ${call}).`,
+    },
+    options: [
+      { label: 'Go down to the water' },
+      { label: 'Wake the keeper' },
+      { label: 'Wait for the bell' },
+    ],
+    publish: [],
+    remove: [],
+    atHand: [],
   };
   const id = `gen-${randomUUID()}`;
   const head = {
@@ -64,7 +59,7 @@ export function script(wire) {
             id: `call-${call}`,
             type: 'function',
             function: {
-              name: 'submit_proposal',
+              name: 'submit',
               arguments: JSON.stringify(proposal),
             },
           },
@@ -90,5 +85,32 @@ export function script(wire) {
       status: 200,
       headers: { 'content-type': 'text/event-stream', 'x-generation-id': id },
     },
+  );
+}
+
+/**
+ * The scripted provider's record of one of its generations (WRK-50), as the supplier's generation
+ * lookup returns it: the same model, provider and cost as the reply, so Models qualifies the charge.
+ * @param {string} id
+ */
+export function generation(id) {
+  if (!id.startsWith('gen-')) {
+    return new Response('not found', { status: 404 });
+  }
+  return new Response(
+    JSON.stringify({
+      data: {
+        id,
+        model: 'e2e/scripted',
+        provider_name: 'e2e-provider',
+        is_byok: false,
+        cancelled: false,
+        finish_reason: 'tool_calls',
+        native_tokens_prompt: 4,
+        native_tokens_completion: 3,
+        total_cost: 0.000001,
+      },
+    }),
+    { status: 200, headers: { 'content-type': 'application/json' } },
   );
 }

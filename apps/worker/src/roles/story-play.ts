@@ -7,6 +7,7 @@ import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
 import {
   createStepInvoker,
   createTransport,
+  type GenerationScript,
   type WireScript,
 } from '@offscreen/models/execution';
 import { createObjectStorage } from '@offscreen/object-storage';
@@ -56,43 +57,54 @@ async function liveTransport(config: WorkerConfig) {
   });
 }
 
-function isCallable(value: unknown): value is (wire: Uint8Array) => unknown {
+function isCallable(value: unknown): value is (...args: unknown[]) => unknown {
   return typeof value === 'function';
 }
 
-/** A configured module is `unknown` until it exports a function that returns a `Response`. */
-function scriptFromModule(value: unknown): WireScript | undefined {
-  if (typeof value !== 'object' || value === null || !('script' in value)) {
+/** A configured module answers a request with a `Response`, and a generation id with the provider's record (WRK-50). */
+function asResponse(result: unknown): Response {
+  if (!(result instanceof Response)) {
+    throw new ConfigurationError(
+      'Invalid Worker configuration: MODELS_SCRIPT_MODULE',
+    );
+  }
+  return result;
+}
+
+function scriptFromModule(
+  value: unknown,
+): { script: WireScript; generation: GenerationScript } | undefined {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('script' in value) ||
+    !('generation' in value)
+  ) {
     return undefined;
   }
-  const { script } = value;
-  if (!isCallable(script)) {
+  const { script, generation } = value;
+  if (!isCallable(script) || !isCallable(generation)) {
     return undefined;
   }
-  return async (wire) => {
-    const result: unknown = await script(wire);
-    if (!(result instanceof Response)) {
-      throw new ConfigurationError(
-        'Invalid Worker configuration: MODELS_SCRIPT_MODULE',
-      );
-    }
-    return result;
+  return {
+    script: async (wire) => asResponse(await script(wire)),
+    generation: async (id) => asResponse(await generation(id)),
   };
 }
 
 async function scriptedTransport(config: WorkerConfig) {
-  let script: WireScript | undefined;
+  let scripted: ReturnType<typeof scriptFromModule>;
   try {
     const loaded: unknown = await import(
       pathToFileURL(
         resolve(required(config.MODELS_SCRIPT_MODULE, 'MODELS_SCRIPT_MODULE')),
       ).href
     );
-    script = scriptFromModule(loaded);
+    scripted = scriptFromModule(loaded);
   } catch {
     // Refused below.
   }
-  if (script === undefined) {
+  if (scripted === undefined) {
     throw new ConfigurationError(
       'Invalid Worker configuration: MODELS_SCRIPT_MODULE',
     );
@@ -103,7 +115,7 @@ async function scriptedTransport(config: WorkerConfig) {
     kind: 'scripted',
     baseURL: scriptedRoute.endpoint.slice(0, -SEND_PATH.length),
     endpointPath: SEND_PATH,
-    script,
+    ...scripted,
   });
 }
 
