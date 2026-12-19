@@ -427,9 +427,11 @@ describe('the Storyteller step', () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(submitting({ text: 'Once.' }));
+    // The crash comes after the write was applied and before the next call is sent. A crash after a
+    // send would leave that call possibly sent, which SP-58 holds rather than sends again.
     const crash = await h.runAttempt(attemptId, storyteller, {
-      at: 'after_send',
-      call: 1,
+      at: 'before_send',
+      call: 2,
     });
     assert.equal(crash.state, 'interrupted');
     assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
