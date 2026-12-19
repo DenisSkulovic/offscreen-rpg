@@ -39,6 +39,7 @@ export default [
         { max: 60, skipBlankLines: true, skipComments: true },
       ],
       'max-params': ['error', 4],
+      'sonarjs/cognitive-complexity': ['error', 15],
       'no-nested-ternary': 'error',
       '@typescript-eslint/no-non-null-assertion': 'error',
     },

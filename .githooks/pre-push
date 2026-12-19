@@ -3,6 +3,12 @@
 # Runs origin/main's copy of the gate, so a branch cannot weaken the gate that checks it.
 # A selected tooling issue declares its reviewed revision: CHECK_STRUCTURE_FLAGS="--allow-control-change <sha>".
 set -eu
+# A push that only deletes refs carries no commits to check.
+deletes_only=1
+while read -r _ local_sha _ _; do
+  case $local_sha in *[!0]*) deletes_only=0 ;; esac
+done
+[ "$deletes_only" = 1 ] && exit 0
 cd "$(git rev-parse --show-toplevel)"
 gate=$(git show origin/main:scripts/repo-tools/check-structure.mjs 2>/dev/null || cat scripts/repo-tools/check-structure.mjs) # local copy only before the gate exists on main
 printf '%s\n' "$gate" | node --input-type=module - --target origin/main ${CHECK_STRUCTURE_FLAGS:-}

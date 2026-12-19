@@ -5,6 +5,8 @@
 # It fixes nothing and never stashes; run `pnpm format` or fix the reported lines, then stage again.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
+# Type-aware lint of a large staged set (a squashed change) exceeds Node's default heap.
+export NODE_OPTIONS="${NODE_OPTIONS:-} --max-old-space-size=6144"
 git diff --cached --name-only --diff-filter=ACMR -z |
   xargs -0 -r pnpm -s exec prettier --check --cache --cache-strategy content --ignore-unknown
 # The suppressions file of product code, as `lint:root` uses; the structure gate keeps its own.
