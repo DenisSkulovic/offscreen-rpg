@@ -125,5 +125,6 @@ export async function runStoryteller(
     },
     ports,
   );
+  generator.crash();
   return generator.stopped() ?? resultOf(outcome.code);
 }

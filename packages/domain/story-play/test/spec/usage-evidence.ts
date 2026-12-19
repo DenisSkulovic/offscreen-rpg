@@ -58,12 +58,12 @@ export async function deliverEvidence(
               costUsd: '0.000123',
               effectId: `late-${randomUUID()}`,
             }
-          : { kind: 'not_charged', effectId: null },
+          : { kind: 'not_charged', effectId: `late-${randomUUID()}` },
       operatorId: 'harness',
       reason: 'the supplier delivered its evidence late',
     }),
   );
-  if (result.status !== 'committed') {
+  if (result.status !== 'committed' || 'reason' in result.value) {
     throw new Error(`harness evidence: ${JSON.stringify(result)}`);
   }
 }
