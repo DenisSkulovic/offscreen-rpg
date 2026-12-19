@@ -1,10 +1,10 @@
-import { asc, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { StoryPlayConfig } from '../commands/shared.js';
 import { storyAttempt } from '../db/tables/progression.js';
 import { publishStep } from '../publication/publish-step.js';
 import { failAttempt, holdAttempt } from './close.js';
 import { readAttempt } from './context.js';
-import { allCallsKnown } from './recovery-calls.js';
+import { allCallsKnown, everyCallAccepted } from './recovery-calls.js';
 
 /** The longest an attempt's Workflow runs; the engine not knowing a run after this is its answer (SP-111). */
 export const ATTEMPT_RUN_TIMEOUT_MS = 24 * 60 * 60 * 1000;
@@ -103,6 +103,16 @@ async function recoverUnsealed(run: RecoveryRun, row: AttemptRow) {
   });
   if (!known) {
     await holdAttempt(config, row.id);
+    return;
+  }
+  if (row.state === 'held' && (await everyCallAccepted(config.db, row.id))) {
+    // Every model result is committed, so the hold was an effect now resolved: the attempt runs
+    // again under its execution and its replay applies the write once (SP-110, SP-172).
+    await config.db
+      .update(storyAttempt)
+      .set({ state: 'running', updatedAt: config.clock().toISOString() })
+      .where(and(eq(storyAttempt.id, row.id), eq(storyAttempt.state, 'held')));
+    await run.startAttempt(row.id);
     return;
   }
   const policy =

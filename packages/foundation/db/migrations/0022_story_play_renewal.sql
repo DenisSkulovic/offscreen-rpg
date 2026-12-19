@@ -197,9 +197,10 @@ CREATE INDEX "story_text_story_id_idx" ON "story_text" USING btree ("story_id");
 CREATE INDEX "story_text_base_id_idx" ON "story_text" USING btree ("base_id");--> statement-breakpoint
 CREATE INDEX "story_workspace_revision_step_id_revision_idx" ON "story_workspace_revision" USING btree ("step_id","revision");--> statement-breakpoint
 ALTER TABLE "story_text" ALTER COLUMN "payload" SET STORAGE EXTERNAL;--> statement-breakpoint
--- Nothing the renewal stores is deleted by the runtime role. Passages, choices, workspace revisions,
+-- Nothing the renewal stores is deleted by the runtime role, except an `unknown` tool call row that recovery
+-- proves unapplied (SP-112); a row a revision references cannot be deleted (foreign key). Passages, choices, workspace revisions,
 -- inspection audit rows and document classes and the story setting are insert-only (SP-161); text changes only by erasure.
-REVOKE DELETE ON TABLE "public"."story_passage", "public"."story_choice", "public"."story_setting", "public"."story_step", "public"."story_attempt", "public"."story_model_call", "public"."story_tool_call", "public"."story_workspace_revision", "public"."story_document_class", "public"."story_inspection_audit", "public"."story_text" FROM "game_runtime";--> statement-breakpoint
+REVOKE DELETE ON TABLE "public"."story_passage", "public"."story_choice", "public"."story_setting", "public"."story_step", "public"."story_attempt", "public"."story_model_call", "public"."story_workspace_revision", "public"."story_document_class", "public"."story_inspection_audit", "public"."story_text" FROM "game_runtime";--> statement-breakpoint
 REVOKE UPDATE ON TABLE "public"."story_passage", "public"."story_choice", "public"."story_setting", "public"."story_workspace_revision", "public"."story_document_class", "public"."story_inspection_audit", "public"."story_text", "public"."story_step", "public"."story_attempt" FROM "game_runtime";--> statement-breakpoint
 GRANT UPDATE ("base_id", "payload", "erased_at") ON TABLE "public"."story_text" TO "game_runtime";--> statement-breakpoint
 GRANT UPDATE ("published_passage") ON TABLE "public"."story_step" TO "game_runtime";--> statement-breakpoint
