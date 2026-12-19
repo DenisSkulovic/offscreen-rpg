@@ -1,6 +1,9 @@
 # SPR-01 | Usage: exact attempt clearance and replay-only reservation
 
-Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined (USG-56, USG-57 are `(not built)`). **State:** planned.
+**State:** Done
+Joined the renewal, merged to `main` in `e6c836bb8`; epic acceptance (built-result review, scripted journeys) pending.
+
+Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined (USG-56, USG-57 are `(not built)`).
 
 **Outcome:** Story Play can ask, inside `financeTransaction`, whether one exact physical attempt is settled with no open flag, and can replay a reservation without any risk of a new allocation.
 

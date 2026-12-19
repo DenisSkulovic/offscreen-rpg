@@ -1,6 +1,8 @@
 # GRAF-D01-04 | Joint D1-G1–G4 native proof, explicit limitations and operator runbook
 
-**State: SUPERSEDED 2026-12-10 by OBS-REQ-02 ([development group requirements](../../../../../infra/platform/observability/dev/REQUIREMENTS.md)).** The owner retired this qualification machinery (decision 3) and replaced the value-level admission of D1 with admission by names and keys (decision 5). The development group is now specified as [`OBG`](../../../../../infra/platform/observability/dev/REQUIREMENTS.md) and verified by its Docker specification suite (`pnpm test:observability`). Its unmet obligations carried there: free-disk refusal before `up` (OBG-21, not built) and the 1.25 GiB memory objective (OBG-28, not measured).
+**State:** Superseded
+
+**Standing:** Superseded 2026-12-10 by OBS-REQ-02 ([development group requirements](../../../../../infra/platform/observability/dev/REQUIREMENTS.md)). The owner retired this qualification machinery (decision 3) and replaced the value-level admission of D1 with admission by names and keys (decision 5). The development group is now specified as [`OBG`](../../../../../infra/platform/observability/dev/REQUIREMENTS.md) and verified by its Docker specification suite (`pnpm test:observability`). Its unmet obligations carried there: free-disk refusal before `up` (OBG-21, not built) and the 1.25 GiB memory objective (OBG-28, not measured).
 
 Outcome: Joint D1-G1–G4 native proof, explicit limitations and operator runbook. Prerequisite: Fixture/runbook preparation may overlap 03 on disjoint files; actual native execution only after 01–03 joined, 04 fixture source committed on that integrated source, exact tested revision and capacity/resource ownership verified.
 

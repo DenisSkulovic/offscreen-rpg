@@ -1,5 +1,7 @@
 # DC-CONF-01 | Document Collections: building the unbuilt statements
 
+**State:** Baselined
+
 **Type:** design proposal for the remaining `(not built)` statements of the [Document Collections requirements](../../../packages/platform/document-collections/REQUIREMENTS.md). **Standing:** owner decided 2026-12-10 (D1–D4 as recommended): retirement is built now; public reading, copy and fork wait for the product issue that exposes each. Written against `main` a48423b82 plus part 1 (`7327a1dd0`, DC-42, DC-45, DC-57, DC-76 built). DC-8 is amended and DC-93 added in the requirement set.
 
 ## Problem

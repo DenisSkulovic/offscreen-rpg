@@ -1,7 +1,8 @@
 # MONO-17 | A unit's coverage is one command
 
 **Type:** Improvement (tooling)
-**State:** Done (owner acceptance pending)
+**State:** Done
+**Standing:** owner acceptance pending.
 **Blocked:** no.
 **Parent:** [Strict enforcement](../EPIC.md)
 **Target branch:** `main`

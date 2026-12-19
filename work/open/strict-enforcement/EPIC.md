@@ -1,6 +1,8 @@
 # Strict enforcement | the monorepo forces one standard on every contributor
 
-**State:** In progress; MONO-REQ-02 Done (baseline approved 2026-12-11). **Owner decision (2026-12-11):** strict rules land at full strength; existing violations are reported, never baselined or suppressed, and fixed afterwards.
+**State:** In progress
+
+**Standing:** MONO-REQ-02 Done (baseline approved 2026-12-11). **Owner decision (2026-12-11):** strict rules land at full strength; existing violations are reported, never baselined or suppressed, and fixed afterwards.
 
 ## Outcome
 

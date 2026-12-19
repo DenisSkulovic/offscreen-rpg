@@ -1,5 +1,8 @@
 # SPG-D01 | Story Play generation-step simplification
 
+**State:** Superseded
+**Standing:** Superseded by the Story Play renewal (owner decision D6, 2026-12-18): the semantics live in Story Play SP-65 to SP-69 and SP-115, Models MOD-35 and MOD-36, and Usage USG-56 and USG-57.
+
 **Standing:** owner-ratified 2026-12-09 at the defended architecture; **implementation planning authorized**, not construction, commission, expanded Temporal decoder permissions or live spending. Independent [committee pass 03](reviews/design-review-03.md) **DEFENDED** the ratified reviewed candidate `8b7208fd99d44caf1ff12c040bba083968975122` (dossier blob `afbf017df02a1be2c46d21fa3bab2d957509684d`, integration baseline `d332844823a96e523e76d755a2adc92ea528e52a`, pass-03 blob bound at persistence). [Pass 01](reviews/design-review-01.md) (blob `55e28cfc591b1d329020c96583540387a8d82657`) and [pass 02](reviews/design-review-02.md) (blob `253672040d963f48ee96515dbaaf64ff84c7fe9d`) preserved unchanged. All seven findings closed at design level (see [Closure map](#committee-closure-map)); architectural direction not reopened.
 
 - Ratification records the exact defended candidate above, not a later design-branch tip. No source change is authorized by ratification or planning alone.
@@ -32,9 +35,9 @@ What did not move:
 
 **Contracts:**
 
-- [Story Play requirements](../../../packages/domain/story-play/REQUIREMENTS.md);
+- [Story Play requirements](../../../../../packages/domain/story-play/REQUIREMENTS.md);
 - DUR-D01 [E2 candidate §7.1–7.2](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/other/2026-12-10--first-playable/durable-agent-execution/E2-CANDIDATE.md#71-generation-step);
-- the [Models contract](../../../packages/ai/models/CONTRACT.md);
+- the [Models contract](../../../../../packages/ai/models/CONTRACT.md);
 - the Usage package.
 
 **Deliberate interface changes:**

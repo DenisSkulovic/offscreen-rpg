@@ -1,7 +1,7 @@
 # HEALTH-06 | Fast checks: one task cache for agents, hooks and CI, and parallel CI
 
 **Type:** Improvement
-**State:** In progress
+**State:** Done
 **Blocked:** no
 **Parent:** [Repository health](../EPIC.md)
 **Target branch:** `main`

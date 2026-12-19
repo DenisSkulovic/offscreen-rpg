@@ -1,6 +1,8 @@
 # GRAF-D01 | D1 epic
 
-**State: source on `main` (2026-12-08); owner-authorized provisional local development use; GRAF-D01-04 open with joint G1–G4 not passed.** Owner commission for 01–03, exact words:
+**State:** In progress
+
+**Standing:** Source on `main` (2026-12-08); owner-authorized provisional local development use; GRAF-D01-04 open with joint G1–G4 not passed. Owner commission for 01–03, exact words:
 
 > I commission GRAF-D01-01, 02 and 03 under independent readiness pass 02, conditional on successful publication of the planner correction. Authorize bounded construction, routine Change joins and source-only main checkpoints for 01/02 after their required proof and review. Keep 04 and operational activation held.
 

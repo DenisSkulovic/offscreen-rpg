@@ -1,5 +1,8 @@
 # SPR-06 | dependency fit
 
+**State:** Done
+Joined the renewal, merged to `main` in `e6c836bb8`; epic acceptance (built-result review, scripted journeys) pending.
+
 **Standing:** planned 2026-12-18 from [dependency fit review 01](../../reviews/dependency-fit-01.md); before SPR-04. [Plan review 03](../../reviews/plan-review-03.md) asked for the revisions below.
 
 **Outcome:** each need Story Play has of another unit is met by that unit's own requirement and interface, so Story Play carries no workaround for it: replay identity in Stories, deliverability and database-failure classification in Usage, a stated cross-unit lock order, trusted managed-collection reads and listing exclusion in Document Collections, a valid checked-in novelist, a workspace move in Agents, and one owner of the task queue. Story Play's side drops the workarounds each change removes.

@@ -1,7 +1,8 @@
 # OBG-CONF-32 | The Overview dashboard shows every Worker source
 
 **Type:** Fix
-**State:** Done (2026-12-11).
+**State:** Done
+**Standing:** Closed 2026-12-11.
 **Blocked:** no
 **Parent:** [Component requirements](../EPIC.md), following [WRK-CONF-03](../wrk-conf-03-worker-unit-ends/ISSUE.md)
 **Target branch:** `main`

@@ -1,7 +1,8 @@
 # HEALTH-03 | Work records are checked, not trusted
 
 **Type:** Improvement
-**State:** Selected
+**State:** Done
+**Branch:** `change/health-03-work-check`
 **Blocked:** no.
 **Parent:** [Repository health](../EPIC.md)
 **Target branch:** `main`
@@ -24,9 +25,7 @@ Today's drift is reconciled at the same time.
 
 - **Kind of change:** requirements change to the process (state enums for every record type, the required fields), plus new tooling.
 - **Requirements built to:** [WORKFLOW](../../../../WORKFLOW.md) work items and states; [work layout](../../../README.md); [issue record template](../../../../.agents/skills/issue-workflow/assets/issue-record.md).
-- **Open questions:**
-  - D3, for the owner.
-  - Whether "Done" means archived (WORKFLOW:177, `git-lifecycle.md:75`) or stays inside its open epic (`work/README.md:40`). Recommended: the latter, with the other two corrected.
+- **Open questions:** none. The owner approved D3 (STATUS.md is a short page that the check keeps fresh; session minutes only on an unfinished hand-off), and Done stays inside its open epic, with WORKFLOW and the Git lifecycle corrected.
 
 ## Scope
 
@@ -77,4 +76,14 @@ Today's drift is reconciled at the same time.
 
 ## Progress
 
-Proposed. Next: owner selection, and D3.
+Built on `change/health-03-work-check`; not landed.
+
+- Statements WK-9 to WK-15 in [work requirements](../../../REQUIREMENTS.md), proved by spec tests in `work/test/work.test.mjs` (fixture trees, one failing case per refusal).
+- `pnpm check:work` (`scripts/repo-tools/check-work.mjs`), run first in `docs:check`.
+- State enums in WORKFLOW (issue states gain Superseded; proposals are Exploring, Baselined, Done, Cancelled, Superseded); the State line is the value alone.
+- The issue template gains an optional `**Branch:**` line. The merged-branch check (WK-14) sees a branch that is a strict ancestor of `main`; a squash merge leaves the branch unmerged by Git's test, so it does not fire for squashed branches.
+- STATUS.md rewritten as a short page with an `**As of:**` date (at most 30 days old); session minutes are written only on an unfinished hand-off.
+- Reconciled: every open record has a valid State line, SPR-01 and SPR-02 read Ready and SPR-03 to SPR-06 Proposed, HEALTH-06 reads Done, the SPG-D01 folder is archived as Superseded (its links rewritten), the Open table lists the three missing rows. `open/domain-capabilities/` was already gone.
+- Not done: the two Story Play worktrees and branches stay until the SPR-E1 closure.
+
+**Coordinator corrections before landing:** SPR-01 to SPR-06 are Done, not Ready or Proposed: each joined the renewal, merged to `main` in `e6c836bb8`, with only the epic's acceptance pending. SPG-D01's archive follows owner decision D6. WK-14 does not see squash merges, which is how this repository lands; it catches only a merged branch named in an open record. The new STATUS text was written from the previous page and not re-verified line by line.

@@ -1,7 +1,8 @@
 # WRK-REQ-02 | The release chart owes the Worker its grace period and probes
 
 **Type:** Documentation
-**State:** Done (2026-12-11).
+**State:** Done
+**Standing:** Closed 2026-12-11.
 **Blocked:** no
 **Parent:** [Component requirements](../EPIC.md), following [WRK-REQ-01](../wrk-req-01-worker-requirements/ISSUE.md)
 **Target branch:** `main`

@@ -1,5 +1,7 @@
 # Story Play renewal | design proposal
 
+**State:** Baselined
+
 **Standing:** **owner-approved 2026-12-18** ("proceed" on the decision briefing): D1 to D6 as recommended, with D2 option A, the roadmap's scope. [Design review 01](reviews/design-review-01.md) was REVISE, and every finding is answered here ([disposition](#review-01-disposition)). The revision was not re-reviewed before approval. The baseline is promoted into the [Story Play set](../../../packages/domain/story-play/REQUIREMENTS.md) and its dependents. Next: the specification tests, then a construction epic. Approval authorizes neither live spending nor merging into `main`. Nothing here authorizes source changes. Rigor level 3 ([rigor levels](../../../WORKFLOW.md#rigor-levels)): a redesign of the package that composes money, durable execution and the story's authoritative history.
 
 **Requirement set:** baselined as [Story Play requirements](../../../packages/domain/story-play/REQUIREMENTS.md). Target interface: [E1-INTERFACE.md](E1-INTERFACE.md); verification plan: [VERIFICATION.md](VERIFICATION.md). Reviews go in `reviews/`.
@@ -22,7 +24,7 @@ Evolving this code toward the product one patch at a time would keep every accid
 
 ## Sources read
 
-The product pages for the story, the Storyteller and the experiences named in the candidate set; the [roadmap's first increment](../../../ROADMAP.md#current-direction--first-increment-of-storyhand); the system concerns for identity, data integrity, durability, financial integrity, privacy, security and capacity; the requirement sets of Stories, Usage, Entitlements, Agents, Models, Document Collections, Content Packages and story-play-web; the runtime views [starting a story](../../../docs/architecture/runtime/starting-a-story.md) and [continuing a story](../../../docs/architecture/runtime/continuing-a-story.md); the current Story Play set, README and tables as claims to check; the [generation-step design](../story-play-generation-step/PROPOSAL.md) (SPG-D01).
+The product pages for the story, the Storyteller and the experiences named in the candidate set; the [roadmap's first increment](../../../ROADMAP.md#current-direction--first-increment-of-storyhand); the system concerns for identity, data integrity, durability, financial integrity, privacy, security and capacity; the requirement sets of Stories, Usage, Entitlements, Agents, Models, Document Collections, Content Packages and story-play-web; the runtime views [starting a story](../../../docs/architecture/runtime/starting-a-story.md) and [continuing a story](../../../docs/architecture/runtime/continuing-a-story.md); the current Story Play set, README and tables as claims to check; the [generation-step design](../../archive/2026-12/story-play/2026-12-19--story-play-generation-step/PROPOSAL.md) (SPG-D01).
 
 ## The target in one page
 

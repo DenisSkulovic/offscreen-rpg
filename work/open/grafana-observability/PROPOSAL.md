@@ -1,5 +1,7 @@
 # GRAF-D01 | Operational observability and Grafana
 
+**State:** Baselined
+
 **Standing:** D1 owner-ratified 2026-12-07 at exact independently defended `8c8a79de157816c132053db1fb908073cb5a76cf` ([pass 02](reviews/design-review-02.md), 0C/0H/4M/1L; [owner acceptance](D1-BASELINE-APPROVAL.md)). H01–H03 closed at design-contract scope. Canonical [local observability target](../../../infra/platform/observability/dev/REQUIREMENTS.md) and [implementation group](implementation/EPIC.md) prepared against main `e4ff5f7c2353d3dc6c59ec361ba4c104a04e055c`. The source (01–03 and GAME-OBS-04) is on `main` and the owner authorized provisional local development use on 2026-12-08. 04 stays open: S1–S9 remain revision-specific, native results are partial and no joint D1-G1–G4 gate has passed ([proof](implementation/graf-d01-04-qualification/VERIFICATION.md)). No release operation or dev Kubernetes. D2/R remain separate.
 
 ## Mandate and selected evolution boundary

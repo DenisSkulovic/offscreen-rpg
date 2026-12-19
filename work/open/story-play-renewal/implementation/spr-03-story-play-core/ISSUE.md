@@ -1,6 +1,9 @@
 # SPR-03 | Story Play core: admission, publication and reads on the new tables
 
-Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined. **State:** planned.
+**State:** Done
+Joined the renewal, merged to `main` in `e6c836bb8`; epic acceptance (built-result review, scripted journeys) pending.
+
+Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined.
 
 **Outcome:** a participant can start a story (prompt or prepared), read its start by client key, choose, retry a failed attempt and read everything they may read, through `createStoryPlay`, on the new tables. Attempts are admitted and their Usage operations opened, but nothing runs them yet (SPR-04). A prepared start publishes passage 1 at once.
 

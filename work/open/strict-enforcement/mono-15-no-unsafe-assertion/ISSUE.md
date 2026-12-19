@@ -1,7 +1,8 @@
 # MONO-15 | An unsafe type assertion is a lint error
 
 **Type:** Improvement (tooling; changes quality controls)
-**State:** Done (owner acceptance pending)
+**State:** Done
+**Standing:** owner acceptance pending.
 **Blocked:** no.
 **Parent:** [Strict enforcement](../EPIC.md)
 **Target branch:** `main`

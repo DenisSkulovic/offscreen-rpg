@@ -4,22 +4,14 @@
 
 ## When to write
 
-- **One logical log per local day (Europe/Vilnius)** with meaningful repository work or planning. It is made of independent, immutable entries:
-  - path: `work/sessions/entries/YYYY-MM-DD/<scope>--<episode>--<id>.md`;
-  - scope and episode: lowercase alphanumeric slugs separated by hyphens, never with a double hyphen;
-  - id: a random 32-character lowercase hex UUID, allocated once per episode or handoff.
-- **One file per episode.**
-  - A new substantive episode creates a new file. Never edit a shared daily file.
-  - Retrying the same episode reuses the same path and exact bytes. A different payload at an existing identity is a conflict, not an overwrite.
+- **Only on an unfinished hand-off.** Write an entry when work stops with something a fresh agent must continue or avoid: an interrupted episode, a switch of session or agent, or an owner decision, constraint or doubt that no issue record or specification holds yet. Work that finished leaves its state in its issue record, the specifications and Git; do not write a session entry for it, and do not log greetings, typo fixes, tool calls or empty days.
+- **Entries are independent, immutable files.**
+  - Path: `work/sessions/entries/YYYY-MM-DD/<scope>--<episode>--<id>.md`.
+  - Scope and episode: lowercase alphanumeric slugs separated by hyphens, never with a double hyphen. Id: a random 32-character lowercase hex UUID, allocated once per episode or hand-off.
+  - One file per episode. Never edit a shared daily file. Retrying the same episode reuses the same path and exact bytes; a different payload at an existing identity is a conflict, not an overwrite.
   - A correction is a new entry that references the earlier identity.
-  - The date is the day of the discussion, not the commit. Give the exact time only when known; filename order is not causality.
-- **Write as you go, not when the context is nearly full.** Update the minutes at the next safe opportunity after any of these:
-  - a significant owner message, decision or change of priority;
-  - an accepted or rejected architecture, or a design objection;
-  - an investigation finding or an implementation outcome;
-  - a meaningful unresolved problem.
-
-  At an interruption, handoff, the end of a substantial session or a move to a new session, do a final continuity pass. Do not log greetings, typo fixes, individual tool calls or empty days.
+  - The date is the day of the discussion, not the commit. Give the exact time only when known.
+- **Write at the hand-off, not when the context is nearly full.** Include the owner's significant messages, accepted or rejected architectures and design objections, investigation findings and meaningful unresolved problems that the hand-off depends on.
 
 - **Extract every distinct point from a long owner message.** Keep:
   - negative constraints ("not now", "not this way");
@@ -73,4 +65,3 @@ Never write credentials, tokens, provider payloads, unredacted personal data, un
 - List `work/sessions/entries/<date>/` and read the relevant entries. Do not rely on a manually maintained index.
 - `git show <ref>:<path>` reads an entry from another revision.
 - A read-only GitHub agent lists the date directory the same way.
-- Log all meaningful work, not only work that produced an issue record.

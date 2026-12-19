@@ -169,12 +169,15 @@ Classify by outcome, not by verb. "Test the Storyteller" may be a feature (add a
 | In verification | Built; required review or verification remains                |
 | Done            | Meets the Definition of Done                                  |
 | Cancelled       | Stopped with a recorded reason; unique findings preserved     |
+| Superseded      | Replaced by other work, named in the record                   |
+
+**Initiatives and epics** use the issue states. **Design proposals** are Exploring, Baselined (the baseline is approved), Done, Cancelled or Superseded. Done, Cancelled and Superseded are terminal. A record holds its state alone on its first `**State:**` line, with any qualifier on the line after it; `pnpm check:work` refuses a state outside the enum, and a top-level item in a terminal state still under `work/open/` ([work requirements](work/REQUIREMENTS.md)).
 
 **Blocked** is a flag on any state. It names the missing decision, prerequisite or permission and who owns it.
 
 **Definition of Ready.** The outcome is stated and falsifiable. The requirements it builds to are baselined and linked; for maintenance, the unchanged requirements are named. The affected source has been investigated at the current revision. Consequential semantics are decided, not left to the developer. Predecessors and shared resources are named. The verification plan says what must be proved and where. Ready is not authorization to start.
 
-**Definition of Done.** The outcome exists on its target branch, and on `main` the landed commit is green (every required check succeeded on it). The structure gate passed. The assigned verification passed, and anything NOT RUN is named with an owner. The independent review left no open Critical or High finding. Affected specifications, status and links are current. The issue record is closed and archived. A passing subtask, a green test run or a merged commit is not Done by itself. An epic is Done when its increment passes acceptance; an initiative when its outcome is validated.
+**Definition of Done.** The outcome exists on its target branch, and on `main` the landed commit is green (every required check succeeded on it). The structure gate passed. The assigned verification passed, and anything NOT RUN is named with an owner. The independent review left no open Critical or High finding. Affected specifications, status and links are current. The issue record is Done; a top-level item is also archived, and a nested one stays inside its open epic until the epic closes. A passing subtask, a green test run or a merged commit is not Done by itself. An epic is Done when its increment passes acceptance; an initiative when its outcome is validated.
 
 **Selection.** [work/QUEUE.md](work/QUEUE.md) names the currently selected work; the owner may also select a named issue or batch directly. Catalogs, Ready status and roadmap position never select anything, and selection never grants a permission that needs separate authority: spending, live systems, destructive operations.
 

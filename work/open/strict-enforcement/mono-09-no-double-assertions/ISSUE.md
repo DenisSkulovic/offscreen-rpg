@@ -1,7 +1,7 @@
 # MONO-09 | A double assertion is a lint error
 
-**State:** Done (joined 43d6276a4; owner acceptance pending)
-**State:** In progress
+**State:** Done
+**Standing:** Joined 43d6276a4; owner acceptance pending
 **Blocked:** no.
 **Parent:** [Strict enforcement](../EPIC.md)
 **Target branch:** `main`

@@ -1,7 +1,9 @@
 # INFRA-REQ-01 | The infrastructure has target requirement sets
 
 **Type:** Documentation
-**State:** In progress. The owner approved D1 to D7 as recommended (2026-12-11, in conversation). Sets are written unit by unit; see [progress](#progress).
+**State:** In progress
+
+**Standing:** The owner approved D1 to D7 as recommended (2026-12-11, in conversation). Sets are written unit by unit; see [progress](#progress).
 **Parent:** [Component requirements](../EPIC.md)
 **Target branch:** `main`
 **Selected by:** owner, 2026-12-11 (in conversation)
@@ -152,6 +154,33 @@ All seven were approved as recommended by the owner on 2026-12-11, including the
 - **D5 Production safeguards in scope now.** Recommended as required in the definition (enabled or sized per environment): TLS through cert-manager, PostgreSQL continuous backup to object storage with retention, default-deny NetworkPolicies, Pod Security `restricted`, PodDisruptionBudgets, an HA instance count as a value. Secrets stay plain Kubernetes Secrets created per environment; External Secrets is not required now.
 - **D6 Workstation tooling.** `host/` and `monitoring/` are workstation tools, not product infrastructure. **Recommendation:** move them to `tools/` in their conformance issue; `monitoring/` keeps its set.
 - **D7 Verification.** Replace `infra/verification/` (custom verify and diagnostic engines, the chaos controller, past work-item acceptance such as `turn03`, `release-acceptance`, skeleton fixtures) with a `helm test` smoke per release plus one end-to-end release smoke (route, API health, migration applied). This retires those tools; their still-required guarantees are restated as `KUB`/`WL` statements first.
+
+## Scope
+
+- **In scope:** the requirement set and its specification tests, as the Outcome states.
+- **Out of scope:** changes to production or harness source; each unmet statement is `(not built)` and owned by its own conformance issue.
+
+## Specification impact
+
+| Specification | Disposition | Evidence or decision                                 |
+| ------------- | ----------- | ---------------------------------------------------- |
+| Product       | Unchanged   | No product behavior                                  |
+| System        | Unchanged   | Rules cited as sources keep their statements         |
+| Component     | Changed     | The unit's requirement set, written by this issue    |
+| Related pages | Changed     | The component requirements epic lists the unit's set |
+
+## Plan
+
+Write the set unit by unit, then its specification tests, then record the conformance findings in this record.
+
+## Verification plan
+
+- **Acceptance criteria:** every machine-checkable statement has a passing specification test; every other statement is marked inspection or `(not built)`.
+- **Checks:** the unit's specification tests and `pnpm docs:check`.
+
+## Footprint
+
+Documentation and specification tests only; counts are in `git log` for the branch.
 
 ## Progress
 

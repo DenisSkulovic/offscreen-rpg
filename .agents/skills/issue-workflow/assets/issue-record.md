@@ -3,10 +3,11 @@
 <!-- Template. Delete these comments and any section that does not apply to the issue's type. Keep the record current: rewrite sections in place, never append corrections. -->
 
 **Type:** Feature | Fix | Improvement | Documentation | Spike | Operation
-**State:** Proposed | Ready | Selected | In progress | In verification | Done | Cancelled
+**State:** Proposed | Ready | Selected | In progress | In verification | Done | Cancelled | Superseded (the value alone; qualifiers go on the next line)
 **Blocked:** <no | what is missing and who owns it>
 **Parent:** <epic, design proposal or initiative link, or none>
 **Target branch:** <`main`, or the epic branch `implementation/<slug>`>
+**Branch:** <`change/<slug>`, once it exists; `pnpm check:work` refuses a record that is not closed after this branch is merged into `main`>
 **Selected by:** <owner and date, or not selected>
 
 ## Outcome

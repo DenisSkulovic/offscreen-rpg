@@ -1,7 +1,8 @@
 # WRK-CONF-03 | Every failed or unstarted unit and every lost connection is reported
 
 **Type:** Fix
-**State:** Done (2026-12-11).
+**State:** Done
+**Standing:** Closed 2026-12-11.
 **Blocked:** no
 **Parent:** [Component requirements](../EPIC.md), following [WRK-CONF-02](../wrk-conf-02-worker-observability/ISSUE.md)
 **Target branch:** `main`

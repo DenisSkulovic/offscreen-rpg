@@ -1,7 +1,8 @@
 # MONO-16 | Every package's declared surface is specified and tested; unexercised code is classified
 
 **Type:** Improvement (requirements and verification conformance)
-**State:** In progress (public surface done for every unit with an `exports` map; coverage classification and unverified statements remain)
+**State:** In progress
+**Standing:** public surface done for every unit with an `exports` map; coverage classification and unverified statements remain.
 **Blocked:** no.
 **Parent:** [Strict enforcement](../EPIC.md)
 **Target branch:** `main`
@@ -66,3 +67,30 @@ Leads, none removed: (D, unreachable) `commands/transaction.ts` `case 'conflict'
 Leads for the owner, none removed: (C) `PageIdentity` throws outside `OwnerScope` (authn-web); an image without alt text is shown by its address (document-viewer, DV-2 says only 'its alternative text'); the focus-return release branches (AW-14 says only 'visible focus'); in stories-web the template selection, customization panel, reference picker and prepared-experience list have no statement beyond STW-12 and STW-13 (STW-13 is 'not built' and only describes the detail view, so the list is not a conflict). (D) document-viewer `markdown-mode.tsx` percent-escape catch and the exhaustive `default: return null`; admin `notSavedReason` non-ApiError arm; http `input.ts:107` origin re-check (keep: security boundary); workbench `parseEvent` non-string guard; stories `use-launch.ts:199` inner abort check. Not classified (branch arms or not read): library `queries.ts`, `document-list`, `document-tree`, `publication-picker`; stories `my-stories-screen`, `read-failure`, `shared-list`, `customize-panel`; story-play `live/use-story-events`, `paid-button`, `use-command.ts` 104, 297, 330, 373, 385, 394; story-workbench `queries.ts`, `attempt-selector`, `document-panel` 71, 78-92, `timeline` 94-98.
 
 Remaining for MONO-16: classify each unit's unexercised code from `pnpm coverage` and `pnpm coverage:web` (owner requirement decides: missing test, missing statement, or removal), number the unnumbered statements of the five sets that had no IDs, and retire the 81 unverified statements (42 in two observability units). Then classify each unit's unexercised code from the coverage report, and retire the unverified statements.
+
+## Scope
+
+- **In scope:** the declared surface (the `exports` map) of every unit, specified and tested, and the classification of unexercised code, as the Outcome states.
+- **Out of scope:** changes to production behavior; an unmet statement is `(not built)` and owned by its own issue.
+
+## Specification impact
+
+| Specification | Disposition | Evidence or decision                          |
+| ------------- | ----------- | --------------------------------------------- |
+| Product       | Unchanged   | No product behavior                           |
+| System        | Unchanged   | No guarantee of the system changes            |
+| Component     | Changed     | Each unit's requirement set gains its surface |
+| Related pages | Unchanged   | The strict enforcement epic lists this issue  |
+
+## Verification plan
+
+- **Acceptance criteria:** every unit with an `exports` map has a surface statement and a passing test; unexercised code is classified.
+- **Checks:** each unit's specification tests and `pnpm check:structure`.
+
+## Footprint
+
+Specifications and specification tests; counts are in `git log` for the branch.
+
+## Progress
+
+Public surface is done for every unit with an `exports` map; coverage classification and unverified statements remain (see Verification record and Coverage classification).

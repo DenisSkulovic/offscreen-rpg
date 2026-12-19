@@ -37,7 +37,7 @@ open/<issue>/ISSUE.md                        a standalone issue
 
 Supporting folders inside an item: `reviews/` (design and plan reviews, each bound to the revision it reviewed), `prototypes/` (throwaway code that answers a design question; never imported by production code) and `evidence/`.
 
-**State.** The folder (`open/`, `backlog/`, `archive/`) gives the state of the top-level item. A nested item records its own state in its record; a Done issue stays inside its open epic until the epic closes. When a top-level item closes, its whole folder moves to `archive/`; [retention](REQUIREMENTS.md) says when `pnpm work:prune` deletes it.
+**State.** The folder (`open/`, `backlog/`, `archive/`) gives the state of the top-level item. A nested item records its own state in its record ([enums](../WORKFLOW.md#work-items)); a Done issue stays inside its open epic until the epic closes. `pnpm check:work` ([requirements](REQUIREMENTS.md)) keeps the records, this table and `STATUS.md` consistent. When a top-level item closes, its whole folder moves to `archive/`; [retention](REQUIREMENTS.md) says when `pnpm work:prune` deletes it.
 
 ## Open
 
@@ -45,7 +45,9 @@ Standing is summarized here; each record owns the detail.
 
 | Item | Standing |
 | --- | --- |
-| [SPG-D01 Story Play generation step](open/story-play-generation-step/PROPOSAL.md) | Baseline approved 2026-12-09; [epic](open/story-play-generation-step/implementation/EPIC.md): SPG-01 planned, not selected |
+| [Story Play renewal](open/story-play-renewal/PROPOSAL.md) | Approved 2026-12-18; [SPR-E1](open/story-play-renewal/implementation/EPIC.md) plan reviewed; SPR-01 and SPR-02 built on the integration branch, not joined |
+| [DC-CONF-01 Document Collections conformance](open/document-collections-conformance/PROPOSAL.md) | Decided 2026-12-10: retirement is built now; public reading, copy and fork wait for their product issue |
+| [ENT-PRD-01 Entitlements](open/entitlements/PROPOSAL.md) | Decided 2026-12-10 and written into the requirement sets; next: Story Play and Admin consume it |
 | [Agent observability](open/agent-observability/EPIC.md) (epic) | Boundary A approved ([design](open/agent-observability/WRITER-QUALITY-EVALUATION.md)); OBS-01 to OBS-03 merged; [OBS-06](open/agent-observability/obs-06-local-acceptance/ISSUE.md) open |
 | [Component requirements](open/component-requirements/EPIC.md) (epic) | Skill, template, worked example and stubs in place; one issue per unit, not selected |
 | [Strict enforcement](open/strict-enforcement/EPIC.md) (epic) | Baseline approved 2026-12-11 (MONO-REQ-02); MONO-05 Done; [MONO-04A](open/strict-enforcement/mono-04a-restricted-disables/ISSUE.md) Done; [fix inventory](open/strict-enforcement/mono-fix-inventory/ISSUE.md) recorded; MONO-06 next remaining tooling |

@@ -1,5 +1,7 @@
 # Component requirements | epic plan
 
+**State:** In progress
+
 **Outcome:** every package with consumers, every app, every tool and every infrastructure unit has a target specification, a requirement set and its specification tests, that passes the [component requirements self-audit](../../../.agents/skills/component-requirements/SKILL.md#self-audit). This closes item 6 (coverage) of the [technical documentation audit](../../../.agents/rules/technical-documentation.md#compliance-audit) with written sets rather than Needs clarification notes.
 
 **Kind of change:** specification. Each set describes what a sound unit of its kind must provide, not the current code, which was built from loose ideas. A statement traced only to current code is listed for the owner, not promoted; a statement drawn from convention for the unit's kind is proposed and enters the set only with the owner's approval ([authority](../../../.agents/skills/component-requirements/SKILL.md#authority-what-you-may-write)). Production code does not change here: a statement the code does not meet is marked `(not built)` and its specification test is an expected failure, and bringing the code into conformance is a separate issue per unit.

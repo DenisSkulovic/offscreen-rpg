@@ -1,7 +1,8 @@
 # WRK-REQ-01 | The Worker app has a target requirement set
 
 **Type:** Documentation
-**State:** Done (2026-12-11). Merged to `main` on the owner's direction.
+**State:** Done
+**Standing:** Closed 2026-12-11. Merged to `main` on the owner's direction.
 **Blocked:** no
 **Parent:** [Component requirements](../EPIC.md)
 **Target branch:** `main`

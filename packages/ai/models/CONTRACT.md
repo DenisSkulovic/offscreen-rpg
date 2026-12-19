@@ -45,7 +45,7 @@ Turn one admitted generation step into either a validated result or a truthful a
 - **MOD-24** A transient read failure (network, timeout, HTTP 404, 408, 429 or 5xx, an incomplete record) is read again within the bound. An identity mismatch, a refused credential (401, 403), a malformed record and a caller abort are not.
 - **MOD-25** The charge is read through the step's transport, so a scripted step gets its charge from its script and never from the provider.
 
-**Prepared native step.** Selected by the [generation-step design](../../../work/open/story-play-generation-step/PROPOSAL.md) for the Story Play renewal; Story Play composes the step's lifecycle around it ([SP-58, SP-65 to SP-69](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step)).
+**Prepared native step.** Selected by the [generation-step design](../../../work/archive/2026-12/story-play/2026-12-19--story-play-generation-step/PROPOSAL.md) for the Story Play renewal; Story Play composes the step's lifecycle around it ([SP-58, SP-65 to SP-69](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step)).
 
 - **MOD-35** A prepared native step keeps the admitted request options, supports the answer, object and tool-call terminals, validates its result, and enforces the one-send, cutoff and cleanup bounds of MOD-11, MOD-16 and MOD-30, with no financial port.
 - **MOD-36** Supplier evidence is qualified independently of whether the output is valid, and qualifying it never creates financial authority.

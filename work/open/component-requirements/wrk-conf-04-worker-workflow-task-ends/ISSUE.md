@@ -1,7 +1,8 @@
 # WRK-CONF-04 | Bound and count Workflow tasks that cannot run
 
 **Type:** Fix
-**State:** Done (2026-12-11).
+**State:** Done
+**Standing:** Closed 2026-12-11.
 **Blocked:** no
 **Parent:** [Component requirements](../EPIC.md), following [WRK-CONF-03](../wrk-conf-03-worker-unit-ends/ISSUE.md)
 **Target branch:** `main`

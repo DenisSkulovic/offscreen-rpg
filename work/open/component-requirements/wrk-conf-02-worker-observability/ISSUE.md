@@ -1,7 +1,8 @@
 # WRK-CONF-02 | Every Worker unit is identified, measured and traced
 
 **Type:** Fix
-**State:** Done (2026-12-11).
+**State:** Done
+**Standing:** Closed 2026-12-11.
 **Blocked:** no
 **Parent:** [Component requirements](../EPIC.md), following [WRK-CONF-01](../wrk-conf-01-worker-lifecycle/ISSUE.md)
 **Target branch:** `main`

@@ -1,7 +1,8 @@
 # WRK-CONF-05 | Count every failed Workflow task
 
 **Type:** Fix
-**State:** Done (2026-12-11).
+**State:** Done
+**Standing:** Closed 2026-12-11.
 **Blocked:** no
 **Parent:** [Component requirements](../EPIC.md), following [WRK-CONF-04](../wrk-conf-04-worker-workflow-task-ends/ISSUE.md)
 **Target branch:** `main`

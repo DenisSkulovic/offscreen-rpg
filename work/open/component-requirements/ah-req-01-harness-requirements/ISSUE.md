@@ -1,7 +1,9 @@
 # AH-REQ-01 | The coding-agent harness has a target requirement set and specification tests
 
 **Type:** Documentation
-**State:** Set accepted; first conformance batch done (every machine-checked statement passes). Inspection conformance and the linter selection remain.
+**State:** In progress
+
+**Standing:** Set accepted; first conformance batch done (every machine-checked statement passes). Inspection conformance and the linter selection remain.
 **Parent:** [Component requirements](../EPIC.md)
 **Target branch:** `main`
 **Selected by:** owner, in conversation
@@ -62,3 +64,34 @@ The coding-agent harness (root `AGENTS.md`, `.agents/` and the client adapters) 
 - B/D/A rule tiers: map to RFC 2119 MUST / SHOULD / MAY.
 - `change/` issue-branch prefix: use the issue type (`feat/`, `fix/`, `docs/`).
 - In-repo issue tracking: keep (no external tracker is available to every client), stating the reason in `WORKFLOW.md`.
+
+## Scope
+
+- **In scope:** the requirement set and its specification tests, as the Outcome states.
+- **Out of scope:** changes to production or harness source; each unmet statement is `(not built)` and owned by its own conformance issue.
+
+## Specification impact
+
+| Specification | Disposition | Evidence or decision                                 |
+| ------------- | ----------- | ---------------------------------------------------- |
+| Product       | Unchanged   | No product behavior                                  |
+| System        | Unchanged   | Rules cited as sources keep their statements         |
+| Component     | Changed     | The unit's requirement set, written by this issue    |
+| Related pages | Changed     | The component requirements epic lists the unit's set |
+
+## Plan
+
+Write the set unit by unit, then its specification tests, then record the conformance findings in this record.
+
+## Verification plan
+
+- **Acceptance criteria:** every machine-checkable statement has a passing specification test; every other statement is marked inspection or `(not built)`.
+- **Checks:** the unit's specification tests and `pnpm docs:check`.
+
+## Footprint
+
+Documentation and specification tests only; counts are in `git log` for the branch.
+
+## Progress
+
+See Conformance done and Handoff above; the remaining work is the inspection conformance and the linter selection.

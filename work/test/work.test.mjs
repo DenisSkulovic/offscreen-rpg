@@ -334,3 +334,167 @@ describe('invariants', () => {
     );
   });
 });
+
+// The open records (WK-9 to WK-15), checked by pnpm check:work against fixture trees.
+const checkWork = join(root, 'scripts/repo-tools/check-work.mjs');
+const issueHeadings = [
+  'Outcome',
+  'Requirements',
+  'Scope',
+  'Specification impact',
+  'Plan',
+  'Verification plan',
+  'Footprint',
+  'Progress',
+];
+const issueRecord = (state, extra = '') =>
+  `# X-1 | x\n\n**State:** ${state}\n${extra}\n${issueHeadings.map((h) => `## ${h}\n\nx\n`).join('\n')}`;
+
+// A passing tree: one top-level epic holding one issue, a listed row and a fresh STATUS.md.
+const openTree = (today = '2026-12-19') => {
+  const base = mkdtempSync(join(tmpdir(), 'work-check-'));
+  const write = (path, text) => {
+    mkdirSync(join(base, path, '..'), { recursive: true });
+    writeFileSync(join(base, path), text);
+  };
+  write('STATUS.md', `# Status\n\n**As of:** ${today}\n`);
+  write(
+    'work/README.md',
+    '## Open\n\n| Item | Standing |\n| --- | --- |\n| [E](open/e/EPIC.md) | x |\n\n## Elsewhere\n',
+  );
+  write('work/open/e/EPIC.md', '# E\n\n**State:** In progress\n');
+  write('work/open/e/i/ISSUE.md', issueRecord('Done'));
+  return { base, write };
+};
+const runCheck = (base, today = '2026-12-19') =>
+  spawnSync(process.execPath, [checkWork, '--root', base, '--today', today], {
+    encoding: 'utf8',
+  });
+const refuses = (base, cause, today) => {
+  const r = runCheck(base, today);
+  assert.notEqual(r.status, 0, r.stdout);
+  assert.match(r.stdout + r.stderr, cause);
+};
+
+describe('the open records', () => {
+  test('WK-9 to WK-15 a consistent tree passes', () => {
+    const { base } = openTree();
+    const r = runCheck(base);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  });
+
+  test('WK-9 an item folder without a record is refused', () => {
+    const { base, write } = openTree();
+    write('work/open/e/stray/notes.md', 'x');
+    refuses(base, /WK-9.*e\/stray/);
+  });
+
+  test('WK-9 supporting folders need no record', () => {
+    const { base, write } = openTree();
+    write('work/open/e/reviews/r.md', 'x');
+    assert.equal(runCheck(base).status, 0);
+  });
+
+  test('WK-10 an unknown state, or a state with a qualifier on the line, is refused', () => {
+    const a = openTree();
+    a.write('work/open/e/i/ISSUE.md', issueRecord('Finished'));
+    refuses(a.base, /WK-10.*i\/ISSUE\.md/);
+    const b = openTree();
+    b.write('work/open/e/i/ISSUE.md', issueRecord('Done (2026-12-11)'));
+    refuses(b.base, /WK-10/);
+  });
+
+  test('WK-10 a proposal takes the proposal states, not the issue states', () => {
+    const { base, write } = openTree();
+    write('work/open/e/p/PROPOSAL.md', '# P\n\n**State:** Baselined\n');
+    assert.equal(runCheck(base).status, 0);
+    write('work/open/e/p/PROPOSAL.md', '# P\n\n**State:** In progress\n');
+    refuses(base, /WK-10/);
+  });
+
+  test('WK-11 a top-level item in a terminal state is refused', () => {
+    const { base, write } = openTree();
+    write('work/open/e/EPIC.md', '# E\n\n**State:** Cancelled\n');
+    refuses(base, /WK-11.*work\/open\/e/);
+  });
+
+  test('WK-11 a terminal nested item under a terminal parent is refused', () => {
+    const { base, write } = openTree();
+    write('work/open/e/p/PROPOSAL.md', '# P\n\n**State:** Done\n');
+    write('work/open/e/p/i2/ISSUE.md', issueRecord('Done'));
+    refuses(base, /WK-11.*i2/);
+  });
+
+  test('WK-12 an Open table that misses a top-level folder, or lists a missing one, is refused', () => {
+    const a = openTree();
+    a.write('work/open/f/ISSUE.md', issueRecord('Proposed'));
+    refuses(a.base, /WK-12.*f/);
+    const b = openTree();
+    b.write(
+      'work/README.md',
+      '## Open\n\n| Item | Standing |\n| --- | --- |\n| [E](open/e/EPIC.md) | x |\n| [G](open/g/EPIC.md) | x |\n\n## Elsewhere\n',
+    );
+    refuses(b.base, /WK-12.*g/);
+  });
+
+  test('WK-13 an issue in progress without the template headings is refused', () => {
+    const { base, write } = openTree();
+    write(
+      'work/open/e/i/ISSUE.md',
+      '# X\n\n**State:** In progress\n\n## Outcome\n',
+    );
+    refuses(base, /WK-13.*Footprint/);
+    write('work/open/e/i/ISSUE.md', '# X\n\n**State:** Proposed\n');
+    assert.equal(runCheck(base).status, 0);
+  });
+
+  test('WK-14 an issue whose merged branch is not closed is refused', () => {
+    const { base, write } = openTree();
+    const git = (...a) =>
+      execFileSync('git', ['-C', base, ...a], { stdio: 'ignore' });
+    write(
+      'work/open/e/i/ISSUE.md',
+      issueRecord('In progress', '**Branch:** `change/x`\n'),
+    );
+    git('init', '-b', 'main');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'add', '.');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-m', 'a');
+    git('branch', 'change/x');
+    git(
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@t',
+      'commit',
+      '--allow-empty',
+      '-m',
+      'b',
+    );
+    refuses(base, /WK-14.*change\/x/);
+    write(
+      'work/open/e/i/ISSUE.md',
+      issueRecord('Done', '**Branch:** `change/x`\n'),
+    );
+    assert.equal(runCheck(base).status, 0);
+    write(
+      'work/open/e/i/ISSUE.md',
+      issueRecord('In progress', '**Branch:** `change/unknown`\n'),
+    );
+    assert.equal(runCheck(base).status, 0);
+  });
+
+  test('WK-15 a STATUS.md older than 30 days, or without an As of line, is refused', () => {
+    const { base, write } = openTree('2026-11-01');
+    refuses(base, /WK-15/);
+    write('STATUS.md', '# Status\n');
+    refuses(base, /WK-15/);
+  });
+
+  test('WK-9 to WK-15 this repository passes', () => {
+    const r = spawnSync(process.execPath, [checkWork], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  });
+});

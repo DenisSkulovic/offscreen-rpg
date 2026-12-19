@@ -1,6 +1,9 @@
 # SPR-04 | Story Play attempt: durable execution, model calls, workspace, recovery, inspection
 
-Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined. **State:** planned.
+**State:** Done
+Joined the renewal, merged to `main` in `e6c836bb8`; epic acceptance (built-result review, scripted journeys) pending.
+
+Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined.
 
 **Outcome:** an admitted attempt runs as durable background work: the Storyteller orients, uses its tools on the Library and its workspace, makes guarded paid model calls, submits one proposal, seals, and the step publishes through SPR-03's `publishStep`; failures, holds, cancellation and recovery behave as required; development inspection shows it.
 
@@ -8,7 +11,7 @@ Part of [SPR-E1](../EPIC.md). **Kind:** requirements change, baselined. **State:
 
 **Requires:** SPR-01 (USG-56, USG-57), SPR-02 (MOD-35, MOD-36, and MOD-25 for scripted settlement), SPR-03 (tables, commands, `publishStep`, harness bodies).
 
-**Requirements:** [Story Play](../../../../../packages/domain/story-play/REQUIREMENTS.md): The Storyteller's step (SP-50 to SP-69), The workspace (SP-70 to SP-74), Retrying (SP-43 to SP-46, execution side), Recovery (SP-110 to SP-115), Execution modes (SP-120 to SP-122), Erasure (SP-131), Development inspection (SP-140 to SP-143), Best effort (SP-181, SP-182), Invariants (SP-172, SP-173), Bounds (SP-196, SP-197, SP-199). Binding design for the model-call lifecycle: [generation-step design](../../../story-play-generation-step/PROPOSAL.md) sections I1/H05, I2/H02, I3–I4/H03, I3/H04, H01 and I7. Specification tests: `test/spec/integration/{step,model-calls,workspace,publication,recovery,modes,inspection}.integration.ts`, the execution-side cases of `retrying`, `reading` and `erasure`, and `test/spec/durable/*`.
+**Requirements:** [Story Play](../../../../../packages/domain/story-play/REQUIREMENTS.md): The Storyteller's step (SP-50 to SP-69), The workspace (SP-70 to SP-74), Retrying (SP-43 to SP-46, execution side), Recovery (SP-110 to SP-115), Execution modes (SP-120 to SP-122), Erasure (SP-131), Development inspection (SP-140 to SP-143), Best effort (SP-181, SP-182), Invariants (SP-172, SP-173), Bounds (SP-196, SP-197, SP-199). Binding design for the model-call lifecycle: [generation-step design](../../../../archive/2026-12/story-play/2026-12-19--story-play-generation-step/PROPOSAL.md) sections I1/H05, I2/H02, I3–I4/H03, I3/H04, H01 and I7. Specification tests: `test/spec/integration/{step,model-calls,workspace,publication,recovery,modes,inspection}.integration.ts`, the execution-side cases of `retrying`, `reading` and `erasure`, and `test/spec/durable/*`.
 
 **Mechanism map:**
 
