@@ -7,8 +7,16 @@ import type { StoryPlayConfig } from '../commands/shared.js';
 import { storyAttempt } from '../db/tables/progression.js';
 import type { AttemptContext, FailureReason } from './context.js';
 
-/** The states an executor may still end: erasure marks `failed` before the attempt notices. */
-const ENDABLE = new Set(['running', 'sealed', 'failed']);
+/** The states an executor or recovery may still end; erasure marks `failed` before the attempt notices. */
+const ENDABLE = new Set(['admitted', 'running', 'sealed', 'held', 'failed']);
+
+/** What closing an attempt needs: its operation and the execution it is bound to (null: never bound). */
+export type ClosingAttempt = Pick<
+  AttemptContext,
+  'attemptId' | 'operationId'
+> & {
+  readonly executionRef: string | null;
+};
 
 /**
  * A known failure (SP-46, SP-172): the attempt is `failed` with its reason and the operation is
@@ -18,7 +26,7 @@ const ENDABLE = new Set(['running', 'sealed', 'failed']);
  */
 export async function failAttempt(
   config: Pick<StoryPlayConfig, 'db' | 'clock'>,
-  context: AttemptContext,
+  context: ClosingAttempt,
   reason: FailureReason,
 ): Promise<'failed' | 'other'> {
   const result = await financeTransaction(config.db, async (tx, fin) => {

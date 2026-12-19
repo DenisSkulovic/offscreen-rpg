@@ -42,6 +42,8 @@ import {
 import { provision as provisionDatabase } from '../fixtures/postgres.js';
 import { REPO_ROOT } from '../fixtures/starter.js';
 import { createDriver } from './attempt-driver.js';
+import type { AttemptDeps } from '../../src/renewal/attempt/index.js';
+import type { StoryPlayConfig } from '../../src/renewal/commands/shared.js';
 import { deliverEvidence, holdClearance } from './usage-evidence.js';
 import { loadInspection, loadStoryPlay } from './target.js';
 import type {
@@ -133,7 +135,15 @@ export type AttemptEnd =
   | { readonly state: 'fenced' }
   | { readonly state: 'interrupted' };
 
+/** What the durable harness needs of the in-process one: the product's config and attempt deps. */
+export interface HarnessInternals {
+  readonly config: StoryPlayConfig;
+  attemptDeps(): AttemptDeps;
+  bind(storyteller: ScriptedStoryteller): void;
+}
+
 export interface Harness {
+  readonly internals: HarnessInternals;
   readonly play: StoryPlay;
   readonly db: Db;
   /** Attempt ids passed to `startAttempt`, in order. */
@@ -268,6 +278,8 @@ export interface ProvisionOptions {
   readonly policy?: Partial<ExecutionPolicy>;
   /** Makes `startAttempt` throw after the command commits. */
   readonly startFails?: boolean;
+  /** The durable harness's real start: runs after the attempt id is recorded in `started`. */
+  readonly startWith?: (attemptId: string) => Promise<void>;
   /** Makes `notify` throw. */
   readonly notifyFails?: boolean;
   /** Removes the built-in `novelist` profile's current revision. */
@@ -726,7 +738,7 @@ export async function provision(
         started.push(attemptId);
         return options.startFails === true
           ? Promise.reject(new Error('injected startAttempt failure'))
-          : Promise.resolve();
+          : (options.startWith?.(attemptId) ?? Promise.resolve());
       },
       notify(storyId) {
         notices.push(storyId);
@@ -844,6 +856,13 @@ export async function provision(
       sql,
     });
     const harness: Harness = {
+      internals: {
+        config: { ...config, release: starter.release },
+        attemptDeps: () => driver.attemptDeps(),
+        bind: (storyteller) => {
+          driver.bind(storyteller);
+        },
+      },
       play,
       db: fixture.runtime,
       started,
@@ -1225,8 +1244,10 @@ export const CONFLICTING_EFFECT_IDS: ScriptedStep = {
   kind: 'conflicting_effect_ids',
 };
 
-export function provisionDurable(
-  _options?: ProvisionOptions,
+export async function provisionDurable(
+  options?: ProvisionOptions,
 ): Promise<DurableHarness> {
-  return Promise.reject(new Error(NOT_BUILT));
+  // Loaded when used: the durable harness is built on `provision`.
+  const entry = await import('./durable-harness.js');
+  return entry.provisionDurable(options);
 }

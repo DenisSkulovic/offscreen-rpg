@@ -1,5 +1,6 @@
 import type { Client } from '@temporalio/client';
 import { WorkflowExecutionAlreadyStartedError } from '@temporalio/client';
+import { ATTEMPT_RUN_TIMEOUT_MS } from '../attempt/index.js';
 
 /** The Workflow's type and id: one Workflow per attempt, started at most once. */
 const WORKFLOW_TYPE = 'storyAttemptWorkflow';
@@ -20,7 +21,7 @@ export function startAttemptWith(
         workflowId: storyAttemptWorkflowId(attemptId),
         taskQueue,
         args: [{ attemptId }],
-        workflowRunTimeout: '24 hours',
+        workflowRunTimeout: ATTEMPT_RUN_TIMEOUT_MS,
         workflowIdReusePolicy: 'REJECT_DUPLICATE',
       });
     } catch (error) {
